@@ -86,7 +86,8 @@ public sealed class SoundFontCache
 
     private static void ConvertDlsToSf2(string dlsPath, string sf2Path)
     {
-        throw new NotImplementedException(
-            "DLS → SF2 converter not yet implemented. Next phase ports the converter from spessasynth_core.");
+        var dls = Dls.DownloadableSounds.Load(dlsPath);
+        var sf2Bytes = Dls.DlsToSf2Converter.Convert(dls);
+        File.WriteAllBytes(sf2Path, sf2Bytes);
     }
 }
