@@ -44,7 +44,11 @@
       "Bash(git -c safe.directory=\"C:/Users/mmc99/source/repos/OTWINRe\" log --oneline)",
       "Bash(git -c safe.directory=\"C:/Users/mmc99/source/repos/OTWINRe\" ls-files --others --exclude-standard)",
       "Bash(git -c safe.directory=C:/Users/mmc99/source/repos/OTWINRe add .claude/settings.json .gitignore CMakeLists.txt Directory.Build.props OregonTrailViewer.slnx README.md)",
-      "Bash(git -c safe.directory=C:/Users/mmc99/source/repos/OTWINRe add docs/ include/ src/ tests/ tools/)"
+      "Bash(git -c safe.directory=C:/Users/mmc99/source/repos/OTWINRe add docs/ include/ src/ tests/ tools/)",
+      "Bash(git -c safe.directory=C:/Users/mmc99/source/repos/OTWINRe commit -m ' *)",
+      "Bash(git -c safe.directory=\"C:/Users/mmc99/source/repos/OTWINRe\" log --oneline -1)",
+      "Bash(git -c safe.directory=\"C:/Users/mmc99/source/repos/OTWINRe\" status --short)",
+      "Bash(git -c safe.directory=C:/Users/mmc99/source/repos/OTWINRe add src/OregonTrailViewer/Core/Dls/ tests/OregonTrailViewer.Tests/Core/DownloadableSoundsTests.cs .claude/settings.json)"
     ]
   }
 }
