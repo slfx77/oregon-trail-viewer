@@ -1,0 +1,85 @@
+# OTWINRe
+
+Reverse-engineering workspace for the Windows 3.1 / Windows 95 releases of *The Oregon Trail*.
+
+The long-term target is a source tree that can produce a byte-for-byte or behaviorally matching executable for the original game, while also supporting a separate modernization path for fixing compatibility issues on current Windows versions.
+
+This initial pass sets up three things:
+
+- a clean C++ repo in this directory instead of treating the disc image as the repo
+- a small host-side probe tool for identifying executables and asset containers
+- working notes for the decompilation workflow and future standalone viewer
+
+## Current Targets
+
+- `Sample/Oregon Trail CD/OTWIN/OREGON.EXE`: Win16-era executable dated 1995-09-07
+- `Sample/Oregon Trail CD/OTWIN32/Oregon32.exe`: Win32 launcher dated 1996-04-05
+- `Sample/Oregon Trail CD/OTWIN32/OREGON32.DLL`: large Win32 game payload dated 1996-03-09
+
+The sample disc under `Sample/` is intentionally ignored by git so local reference media does not become part of source control by default.
+
+## Layout
+
+- `include/otwin/`, `src/otwin/`: host-side C++ library code
+- `tools/otprobe/`: first inspection CLI
+- `tools/otresdump/`: positioned-bitmap descriptor / BMP extractor used by the viewer
+- `src/OregonTrailViewer/`: standalone C# (WinUI 3) asset viewer
+- `tests/OregonTrailViewer.Tests/`: xUnit tests for the viewer's Core parsers
+- `docs/reverse-engineering-plan.md`: phased decompilation plan
+- `docs/binary-inventory.md`: concrete observations from the local sample disc
+- `docs/standalone-viewer-roadmap.md`: plan for the standalone C# viewer
+- `docs/viewer-handoff-plan.md`: concrete handoff for starting the viewer in a separate parallel session
+
+The viewer follows the layout conventions of `NeversoftMultitool` — unpackaged WinUI 3, code-behind + `x:Bind`, xUnit 3 — but is Oregon Trail-specific and has no runtime dependency on that project.
+
+## Build
+
+### Native (C++)
+
+Use a Visual Studio developer shell, or call `vcvars64.bat` before configuring with Ninja.
+
+```powershell
+cmake -S . -B build -G Ninja
+cmake --build build
+ctest --test-dir build --output-on-failure
+```
+
+### Viewer (C# / WinUI 3)
+
+Independent of the CMake build. Requires the .NET 10 SDK with Windows workload.
+
+```powershell
+dotnet build OregonTrailViewer.slnx
+dotnet test OregonTrailViewer.slnx
+dotnet run --project src/OregonTrailViewer -f net10.0-windows10.0.19041.0
+```
+
+Inside the viewer, use **Open Dump Folder...** and select `tools/ghidra/otwin32/output/trail_descriptor_dump/` (produced by `otresdump`) to browse decoded descriptors and preview bitmaps.
+
+MIDI files are rendered to WAV offline via DirectMusic + Windows' built-in Microsoft GS Wavetable Synthesizer (`gm.dls`), so converted WAVs sound the same as the in-app MCI preview. No external soundfont or bank file required.
+
+## Usage
+
+Probe a single file:
+
+```powershell
+build\bin\otprobe.exe "Sample\Oregon Trail CD\OTWIN\LOGO.BMP"
+```
+
+Probe a whole directory recursively:
+
+```powershell
+build\bin\otprobe.exe "Sample\Oregon Trail CD\OTWIN32"
+```
+
+Summary only:
+
+```powershell
+build\bin\otprobe.exe "Sample\Oregon Trail CD\OTWIN32" --summary-only
+```
+
+## Project Principles
+
+- Keep matching work and modernization work separate. Matching should reconstruct original behavior first; fixes can layer on top after that baseline is understood.
+- Treat host-side tools as disposable research support. They should help inventory resources, decode formats, and confirm hypotheses without dictating the final recovered game architecture.
+- Prefer documented file format knowledge over one-off scripts. That will make it much easier to stand up a reliable standalone viewer in this repo once the graphics and palette formats are understood.

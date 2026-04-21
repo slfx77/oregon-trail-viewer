@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Window
+  x:Class="OregonTrailViewer.MainWindow"
+  xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+  xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+  xmlns:pages="using:OregonTrailViewer"
+  Title="Oregon Trail Converter">
+
+  <Grid>
+    <Grid
+      x:Name="AppTitleBar"
+      Height="32"
+      Margin="48,0,0,0"
+      HorizontalAlignment="Stretch"
+      VerticalAlignment="Top"
+      Background="Transparent">
+      <TextBlock
+        Text="Oregon Trail Converter"
+        VerticalAlignment="Center"
+        Margin="12,0,0,0"
+        FontSize="12" />
+    </Grid>
+
+    <NavigationView
+      x:Name="NavView"
+      Background="Transparent"
+      IsBackButtonVisible="Collapsed"
+      IsPaneToggleButtonVisible="True"
+      IsSettingsVisible="False"
+      IsTitleBarAutoPaddingEnabled="True"
+      OpenPaneLength="200"
+      PaneDisplayMode="LeftCompact">
+
+      <NavigationView.MenuItems>
+        <NavigationViewItemHeader Content="Convert" />
+        <NavigationViewItem
+          Content="Game Folder"
+          IsSelected="True"
+          Tag="BatchConverter">
+          <NavigationViewItem.Icon>
+            <FontIcon Glyph="&#xE8B7;" />
+          </NavigationViewItem.Icon>
+        </NavigationViewItem>
+      </NavigationView.MenuItems>
+
+      <Grid Background="Transparent">
+        <Grid.RowDefinitions>
+          <RowDefinition Height="32" />
+          <RowDefinition Height="*" />
+          <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <Border
+          Grid.Row="1"
+          Background="{ThemeResource LayerOnMicaBaseAltFillColorDefaultBrush}"
+          CornerRadius="8,0,0,8">
+          <pages:BatchConverterPage
+            x:Name="BatchConverterPageContent"
+            VerticalAlignment="Stretch" />
+        </Border>
+
+        <Grid
+          Grid.Row="2"
+          Height="24"
+          Padding="15,0,16,0"
+          Background="Transparent">
+          <TextBlock
+            x:Name="GlobalStatusTextBlock"
+            VerticalAlignment="Center"
+            FontSize="12"
+            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+            Text="" />
+        </Grid>
+      </Grid>
+    </NavigationView>
+  </Grid>
+</Window>
