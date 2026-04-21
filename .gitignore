@@ -1,0 +1,30 @@
+build/
+out/
+artifacts/
+.vs/
+.idea/
+.vscode/
+
+# .NET / MSBuild outputs for the C# viewer.
+bin/
+obj/
+*.user
+
+*.obj
+*.pdb
+*.ilk
+*.idb
+*.ipch
+*.pch
+*.log
+*.suo
+*.VC.db
+*.VC.opendb
+
+CMakeUserPresets.json
+
+# Local game media and extracted reference material stay outside source control by default.
+Sample/
+
+# Generated reverse-engineering projects and logs.
+tools/ghidra/**/output/

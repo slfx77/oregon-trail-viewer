@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="src/OregonTrailViewer/OregonTrailViewer.csproj" />
+  <Project Path="tests/OregonTrailViewer.Tests/OregonTrailViewer.Tests.csproj" />
+</Solution>
