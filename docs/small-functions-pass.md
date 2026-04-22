@@ -180,8 +180,8 @@ The first real C++ match candidates are in:
 Current VC4 semantic matching status:
 
 - Total functions in `tools/ghidra/otwin32/output/function_match_manifest_all.csv`: `787`
-- Accepted real-C++ byte-identical matches in `tools/otmatch/functions.vc40-real-cpp.csv`: `79`
-- Coverage: `79/787`, crossing the initial `10%` semantic C++ threshold.
+- Accepted real-C++ byte-identical matches in `tools/otmatch/functions.vc40-real-cpp.csv`: `84`
+- Coverage: `84/787` (`10.67%`), continuing toward the `20%` semantic C++ threshold.
 - Verification command:
 
 ```powershell
@@ -241,7 +241,7 @@ result:
 
 - `tools/otmatch/functions.real-cpp.csv`: `18/18` matched with the modern candidate DLL.
 - `tools/otmatch/functions.csv`: `19/19` matched with the modern candidate DLL.
-- `tools/otmatch/functions.vc40-real-cpp.csv`: `36/36` matched with the VC4 candidate DLL.
+- `tools/otmatch/functions.vc40-real-cpp.csv`: `84/84` matched with the VC4 candidate DLL.
 - generated `<=20` bootstrap remains `353/353` matched with the VC4 candidate DLL.
 - generated `50pct` coverage bootstrap is `50/50` matched with the VC4 candidate DLL.
 - generated `60pct` coverage bootstrap is `69/69` matched with the VC4 candidate DLL.
@@ -273,7 +273,7 @@ The `50pct`, `60pct`, and `70pct` bootstraps add the next smallest unmatched
 contiguous functions to cross the fifty-, sixty-, and seventy-percent coverage
 thresholds.
 The semantic real-C++ subset is tracked separately by
-`tools/otmatch/functions.vc40-real-cpp.csv`, currently `36/36`.
+`tools/otmatch/functions.vc40-real-cpp.csv`, currently `84/84`.
 
 ## Visual C++ 4.0 Toolchain Trial
 
@@ -305,7 +305,7 @@ Initial VC4 match results against the modern-focused manifests:
 Current accepted VC4 real-C++ manifest:
 
 - Manifest: `tools/otmatch/functions.vc40-real-cpp.csv`
-- Result: `36/36` matched.
+- Result: `84/84` matched.
 - New no-op callback promotion: `OtNoopCallback_0042aac0`.
 - New dialog/window promotion: `OtResizeControl`.
 - New trail-state promotions: `OtResetTrailActionState` and `OtMarkTrailDialogActive`.
@@ -318,6 +318,8 @@ Current accepted VC4 real-C++ manifest:
 - New trail-overlay/bitmap promotions: `OtShowTrailOverlayWindow`, `OtHideTrailOverlayWindow`, `OtShowWindowIfHidden`, `OtInitAndLoadPositionedBitmap`, and `OtResetTrailMapProgressLine`.
 - New travel-scene brush promotions: `OtCreateTrailGroundBrush` and `OtCreateTrailSkyBrush`.
 - New sprite cleanup promotion: `OtFreeSpriteBlitter`.
+- New route/progress promotions: `OtLoadRouteDescriptor` and `OtComputeTrailProgressRange`.
+- New CRT/runtime promotions: `getSystemCP`, `_CPtoLCID`, and `__freebuf`.
 
 Current VC4 real-C++ mismatches:
 
@@ -339,3 +341,4 @@ Additional helpers investigated but not promoted in this pass:
 - `OtFreeBlock` and `OtFlushPendingTrailDistance`: investigated but not promoted because current MSVC emits tailcalls or non-immediate 16-bit clears compared with the original byte ranges.
 - `OtCrtForwardRuntimeValue` at `00431ee0`: investigated but not promoted because current MSVC emits a direct memory push for the runtime global instead of the original `mov eax, [global]` then `push eax` sequence.
 - `OtShowRiverCrossingView`: semantic C++ is clear and speed-oriented VC4 codegen is close, but current source shaping assigns `this` and the HDC argument to the opposite saved registers from the original wrapper.
+- `AdjustPointer`, `siglookup`, `x_ismbbtype`, and `OtDrawTrailMapProgressSegment`: semantic C++ is clear or close, but current VC4 source shaping still differs in commutative addressing, boolean normalization, saved-register allocation, or final GDI argument-register order.
