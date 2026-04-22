@@ -3,8 +3,8 @@ using System.Buffers.Binary;
 namespace OregonTrailViewer.Core.Dls;
 
 /// <summary>
-/// A single DLS articulation connection block (cdl / art1 / art2 format).
-/// Maps a source transform to a destination parameter with a signed 32-bit scale value.
+///     A single DLS articulation connection block (cdl / art1 / art2 format).
+///     Maps a source transform to a destination parameter with a signed 32-bit scale value.
 /// </summary>
 public readonly record struct DlsConnectionBlock(
     ushort Source,
@@ -14,10 +14,10 @@ public readonly record struct DlsConnectionBlock(
     int Scale);
 
 /// <summary>
-/// DLS articulation data: a flat list of connection blocks that describe
-/// how modulation sources drive synthesis parameters (envelopes, LFOs,
-/// filters, etc.). Lives in an art1 or art2 chunk, either at the instrument
-/// level (lart list) or region level (lar2 list).
+///     DLS articulation data: a flat list of connection blocks that describe
+///     how modulation sources drive synthesis parameters (envelopes, LFOs,
+///     filters, etc.). Lives in an art1 or art2 chunk, either at the instrument
+///     level (lart list) or region level (lar2 list).
 /// </summary>
 public sealed class DlsArticulation
 {
@@ -39,6 +39,7 @@ public sealed class DlsArticulation
                 }
             }
         }
+
         return result;
     }
 
@@ -47,13 +48,11 @@ public sealed class DlsArticulation
         var span = chunk.Data.Span;
         if (span.Length < 8) return;
 
-        var cbSize = (int)BinaryPrimitives.ReadUInt32LittleEndian(span[0..4]);
+        var cbSize = (int)BinaryPrimitives.ReadUInt32LittleEndian(span[..4]);
         var connectionCount = (int)BinaryPrimitives.ReadUInt32LittleEndian(span[4..8]);
-        if (cbSize != 8)
-        {
-            // Tolerate non-standard header sizes by trusting cbSize.
-            if (cbSize < 8 || cbSize > span.Length) return;
-        }
+        // Tolerate non-standard header sizes (cbSize != 8) as long as the
+        // value is within-bounds; reject obviously corrupt entries.
+        if (cbSize < 8 || cbSize > span.Length) return;
 
         var offset = cbSize;
         for (var i = 0; i < connectionCount; i++)
@@ -71,8 +70,8 @@ public sealed class DlsArticulation
 }
 
 /// <summary>
-/// DLS Level 2 connection-source enumeration. Only the values we actually
-/// use during GM conversion are named here.
+///     DLS Level 2 connection-source enumeration. Only the values we actually
+///     use during GM conversion are named here.
 /// </summary>
 public enum DlsSource : ushort
 {
@@ -94,12 +93,12 @@ public enum DlsSource : ushort
     Cc93 = 0x00DD,
     RPN0 = 0x0100,
     RPN1 = 0x0101,
-    RPN2 = 0x0102,
+    RPN2 = 0x0102
 }
 
 /// <summary>
-/// DLS Level 2 connection-destination enumeration. Lists the parameters our
-/// DLS-to-SF2 mapping can route to.
+///     DLS Level 2 connection-destination enumeration. Lists the parameters our
+///     DLS-to-SF2 mapping can route to.
 /// </summary>
 public enum DlsDestination : ushort
 {
@@ -135,5 +134,5 @@ public enum DlsDestination : ushort
     EG2DelayTime = 0x030F,
     EG2HoldTime = 0x0310,
     FilterCutoff = 0x0500,
-    FilterQ = 0x0501,
+    FilterQ = 0x0501
 }

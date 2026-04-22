@@ -8,7 +8,9 @@ public static class MidiToWavConverter
     private const int SampleRate = 44100;
 
     public static ConversionResult Convert(ScanNode node, string outputRoot)
-        => Convert(node, outputRoot, SoundFontCache.DefaultInstance);
+    {
+        return Convert(node, outputRoot, SoundFontCache.DefaultInstance);
+    }
 
     internal static ConversionResult Convert(ScanNode node, string outputRoot, SoundFontCache cache)
     {

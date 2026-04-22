@@ -32,14 +32,18 @@ public sealed class BatchConverter
                 var result = node.Kind switch
                 {
                     NodeKind.PeBitmapDescriptor => BitmapResourceConverter.Convert(node, OutputRoot),
+                    NodeKind.PeRawBitmap => RawBitmapConverter.Convert(node, OutputRoot),
+                    NodeKind.PeCursor => CursorConverter.Convert(node, OutputRoot),
+                    NodeKind.PeEmbeddedWav => EmbeddedWaveConverter.Convert(node, OutputRoot),
                     NodeKind.PeStringTable => StringTableConverter.Convert(node, OutputRoot),
                     NodeKind.LooseBmp => LooseBmpConverter.Convert(node, OutputRoot),
                     NodeKind.LooseMid => MidiToWavConverter.Convert(node, OutputRoot),
                     NodeKind.LooseWav => WaveAudioConverter.Convert(node, OutputRoot),
-                    _ => ConversionResult.Fail(node, $"Unsupported node kind: {node.Kind}"),
+                    _ => ConversionResult.Fail(node, $"Unsupported node kind: {node.Kind}")
                 };
                 results.Add(result);
             }
+
             progress?.Report(new ConversionProgress(items.Count, items.Count, null));
         }, cancellationToken).ConfigureAwait(false);
 

@@ -11,7 +11,7 @@ public sealed class StringTableConverterTests
     {
         var bytes = BuildBlock([("Hello", true), ("", false), ("World!", true)]);
 
-        var strings = StringTableConverter.ParseStringBlock(bytes, blockId: 1);
+        var strings = StringTableConverter.ParseStringBlock(bytes, 1);
 
         Assert.Equal(2, strings.Count);
         Assert.Equal((0, "Hello"), strings[0]);
@@ -23,7 +23,7 @@ public sealed class StringTableConverterTests
     {
         var bytes = BuildBlock([("First", true)]);
 
-        var strings = StringTableConverter.ParseStringBlock(bytes, blockId: 3);
+        var strings = StringTableConverter.ParseStringBlock(bytes, 3);
 
         Assert.Single(strings);
         Assert.Equal(32, strings[0].Id);
@@ -35,7 +35,7 @@ public sealed class StringTableConverterTests
         var valid = BuildBlock([("Full", true)]);
         var truncated = valid[..6];
 
-        var strings = StringTableConverter.ParseStringBlock(truncated, blockId: 1);
+        var strings = StringTableConverter.ParseStringBlock(truncated, 1);
 
         Assert.Empty(strings);
     }
@@ -51,10 +51,12 @@ public sealed class StringTableConverterTests
                 writer.Write((ushort)0);
                 continue;
             }
+
             var text = entries[i].Text;
             writer.Write((ushort)text.Length);
             writer.Write(Encoding.Unicode.GetBytes(text));
         }
+
         return ms.ToArray();
     }
 }

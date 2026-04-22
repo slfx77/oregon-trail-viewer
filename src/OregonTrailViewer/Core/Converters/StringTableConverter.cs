@@ -69,6 +69,7 @@ public static class StringTableConverter
             offset += byteCount;
             results.Add((baseId + i, value));
         }
+
         return results;
     }
 

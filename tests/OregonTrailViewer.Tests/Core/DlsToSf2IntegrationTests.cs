@@ -63,13 +63,17 @@ public sealed class DlsToSf2IntegrationTests
                 break;
             }
         }
+
         Assert.True(hasAudio, "Expected non-silent PCM from MeltySynth rendering the first 5s of GRUELING.MID");
     }
 
-    private static string GmDlsPath() => Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.System),
-        "drivers",
-        "gm.dls");
+    private static string GmDlsPath()
+    {
+        return Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.System),
+            "drivers",
+            "gm.dls");
+    }
 
     private static string? FindSampleMidi()
     {
@@ -81,6 +85,7 @@ public sealed class DlsToSf2IntegrationTests
             if (File.Exists(candidate)) return candidate;
             dir = dir.Parent;
         }
+
         return null;
     }
 }

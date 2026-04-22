@@ -4,9 +4,9 @@ using System.Text;
 namespace OregonTrailViewer.Core.Dls;
 
 /// <summary>
-/// Top-level parser for a DLS Level 1/2 file (gm.dls and similar).
-/// Reads the RIFF/DLS structure into in-memory <see cref="DlsSample"/> and
-/// <see cref="DlsInstrument"/> lists that a downstream SF2 writer can consume.
+///     Top-level parser for a DLS Level 1/2 file (gm.dls and similar).
+///     Reads the RIFF/DLS structure into in-memory <see cref="DlsSample" /> and
+///     <see cref="DlsInstrument" /> lists that a downstream SF2 writer can consume.
 /// </summary>
 public sealed class DownloadableSounds
 {
@@ -31,11 +31,12 @@ public sealed class DownloadableSounds
     {
         if (data.Length < 12) throw new InvalidDataException("Not a RIFF file");
         var span = data.Span;
-        var header = Encoding.ASCII.GetString(span[0..4]);
+        var header = Encoding.ASCII.GetString(span[..4]);
         if (header != "RIFF")
         {
             throw new InvalidDataException($"Expected RIFF, got {header}");
         }
+
         var totalSize = (int)BinaryPrimitives.ReadUInt32LittleEndian(span[4..8]);
         var form = Encoding.ASCII.GetString(span[8..12]).ToLowerInvariant();
         if (form != "dls ")
@@ -53,12 +54,12 @@ public sealed class DownloadableSounds
         ReadInfo(chunks, dls);
 
         var colh = chunks.FindByHeader("colh")
-            ?? throw new InvalidDataException("DLS file has no colh chunk");
+                   ?? throw new InvalidDataException("DLS file has no colh chunk");
         if (colh.Size < 4) throw new InvalidDataException("colh chunk truncated");
-        var expectedInstruments = (int)BinaryPrimitives.ReadUInt32LittleEndian(colh.Data.Span[0..4]);
+        var expectedInstruments = (int)BinaryPrimitives.ReadUInt32LittleEndian(colh.Data.Span[..4]);
 
         var waveList = chunks.FindList("wvpl")
-            ?? throw new InvalidDataException("DLS file has no wvpl list");
+                       ?? throw new InvalidDataException("DLS file has no wvpl list");
         foreach (var waveChunk in waveList.ReadListChildren())
         {
             if (waveChunk.Header != "LIST" || waveChunk.ListType != "wave") continue;
@@ -66,7 +67,7 @@ public sealed class DownloadableSounds
         }
 
         var instrumentList = chunks.FindList("lins")
-            ?? throw new InvalidDataException("DLS file has no lins list");
+                             ?? throw new InvalidDataException("DLS file has no lins list");
         foreach (var instChunk in instrumentList.ReadListChildren())
         {
             if (instChunk.Header != "LIST" || instChunk.ListType != "ins ") continue;
@@ -77,6 +78,7 @@ public sealed class DownloadableSounds
         {
             // Not fatal; gm.dls is well-formed but some DLS files lie about colh. Leave it.
         }
+
         return dls;
     }
 

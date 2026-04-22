@@ -5,8 +5,8 @@ namespace OregonTrailViewer.Core.Dls;
 public readonly record struct Range8Bit(byte Min, byte Max);
 
 /// <summary>
-/// A region inside a DLS instrument: maps a key/velocity range to a wave
-/// sample plus an optional articulation override.
+///     A region inside a DLS instrument: maps a key/velocity range to a wave
+///     sample plus an optional articulation override.
 /// </summary>
 public sealed class DlsRegion
 {
@@ -59,11 +59,15 @@ public sealed class DlsRegion
             throw new InvalidDataException("DLS rgnh chunk is truncated");
         }
 
-        var keyMin = BinaryPrimitives.ReadUInt16LittleEndian(headerSpan[0..2]);
+        var keyMin = BinaryPrimitives.ReadUInt16LittleEndian(headerSpan[..2]);
         var keyMax = BinaryPrimitives.ReadUInt16LittleEndian(headerSpan[2..4]);
         var velMin = BinaryPrimitives.ReadUInt16LittleEndian(headerSpan[4..6]);
         var velMax = BinaryPrimitives.ReadUInt16LittleEndian(headerSpan[6..8]);
-        if (velMin == 0 && velMax == 0) { velMin = 0; velMax = 127; }
+        if (velMin == 0 && velMax == 0)
+        {
+            velMin = 0;
+            velMax = 127;
+        }
 
         var fusOptions = BinaryPrimitives.ReadUInt16LittleEndian(headerSpan[8..10]);
         var keyGroup = BinaryPrimitives.ReadUInt16LittleEndian(headerSpan[10..12]);
@@ -82,7 +86,7 @@ public sealed class DlsRegion
             Options = fusOptions,
             KeyGroup = keyGroup,
             Layer = layer,
-            Articulation = DlsArticulation.ReadFrom(children),
+            Articulation = DlsArticulation.ReadFrom(children)
         };
         return region;
     }

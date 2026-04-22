@@ -1,8 +1,8 @@
 namespace OregonTrailViewer.Core.Sf2;
 
 /// <summary>
-/// Standard SF2 generator enumeration (SoundFont 2.04 spec).
-/// Only values we actually emit during DLS-to-SF2 conversion are named.
+///     Standard SF2 generator enumeration (SoundFont 2.04 spec).
+///     Only values we actually emit during DLS-to-SF2 conversion are named.
 /// </summary>
 public enum Sf2Generator : ushort
 {
@@ -57,7 +57,7 @@ public enum Sf2Generator : ushort
     SampleModes = 54,
     ScaleTuning = 56,
     ExclusiveClass = 57,
-    OverridingRootKey = 58,
+    OverridingRootKey = 58
 }
 
 public enum Sf2SampleType : ushort
@@ -66,7 +66,7 @@ public enum Sf2SampleType : ushort
     Right = 2,
     Left = 4,
     Linked = 8,
-    RomMono = 0x8001,
+    RomMono = 0x8001
 }
 
 public enum Sf2SampleMode : short
@@ -74,7 +74,7 @@ public enum Sf2SampleMode : short
     NoLoop = 0,
     ContinuousLoop = 1,
     NoLoopReserved = 2,
-    LoopThenRelease = 3,
+    LoopThenRelease = 3
 }
 
 public readonly record struct Sf2GenEntry(Sf2Generator Type, short Value);
@@ -112,6 +112,7 @@ public sealed class Sf2InstrumentZone
                 return;
             }
         }
+
         Generators.Add(new Sf2GenEntry(type, value));
     }
 
@@ -127,7 +128,10 @@ public sealed class Sf2InstrumentZone
         SetGenerator(Sf2Generator.VelRange, packed);
     }
 
-    public void SetSampleId(ushort id) => SetGenerator(Sf2Generator.SampleId, (short)id);
+    public void SetSampleId(ushort id)
+    {
+        SetGenerator(Sf2Generator.SampleId, (short)id);
+    }
 }
 
 public sealed class Sf2Instrument
@@ -151,6 +155,7 @@ public sealed class Sf2PresetZone
                 return;
             }
         }
+
         Generators.Add(new Sf2GenEntry(Sf2Generator.Instrument, (short)id));
     }
 }

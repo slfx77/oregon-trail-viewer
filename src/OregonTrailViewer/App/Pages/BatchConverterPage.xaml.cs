@@ -10,17 +10,19 @@ using OregonTrailViewer.Core.Converters;
 
 namespace OregonTrailViewer;
 
-public sealed partial class BatchConverterPage : UserControl
+public sealed partial class BatchConverterPage : UserControl, IDisposable
 {
     private const int TimerIntervalMs = 200;
-
-    private ScanResult? _scan;
     private readonly McidiPlayer _midiPlayer = new();
     private MediaPlayer? _mediaPlayer;
-    private DispatcherTimer? _positionTimer;
-    private bool _updatingSlider;
-    private PreviewMode _previewMode = PreviewMode.None;
     private int _midiLengthMs;
+    private DispatcherTimer? _positionTimer;
+    private PreviewMode _previewMode = PreviewMode.None;
+
+    private ScanResult? _scan;
+    private SortColumn _sortColumn = SortColumn.Name;
+    private bool _sortDescending;
+    private bool _updatingSlider;
 
     public BatchConverterPage()
     {
@@ -29,11 +31,16 @@ public sealed partial class BatchConverterPage : UserControl
         Unloaded += OnUnloaded;
     }
 
-    private void OnUnloaded(object sender, RoutedEventArgs e)
+    public void Dispose()
     {
         StopPositionTimer();
         TeardownMediaPlayer();
         _midiPlayer.Dispose();
+    }
+
+    private void OnUnloaded(object sender, RoutedEventArgs e)
+    {
+        Dispose();
     }
 
     private async void OpenGameFolder_Click(object sender, RoutedEventArgs e)
@@ -70,30 +77,32 @@ public sealed partial class BatchConverterPage : UserControl
         FilesTree.RootNodes.Clear();
         if (_scan is null) return;
 
-        foreach (var child in _scan.Root.Children)
+        var comparer = GetNodeComparer();
+        foreach (var child in _scan.Root.Children.OrderBy(c => c, comparer))
         {
-            FilesTree.RootNodes.Add(BuildTreeNode(child));
+            FilesTree.RootNodes.Add(BuildTreeNode(child, comparer));
         }
     }
 
-    private static TreeViewNode BuildTreeNode(ScanNode node)
+    private static TreeViewNode BuildTreeNode(ScanNode node, IComparer<ScanNode> comparer)
     {
         var tvn = new TreeViewNode
         {
             Content = node,
-            IsExpanded = node.Kind is NodeKind.Folder or NodeKind.PeContainer,
+            IsExpanded = node.Kind is NodeKind.Folder or NodeKind.PeContainer
         };
-        foreach (var child in node.Children)
+        foreach (var child in node.Children.OrderBy(c => c, comparer))
         {
-            tvn.Children.Add(BuildTreeNode(child));
+            tvn.Children.Add(BuildTreeNode(child, comparer));
         }
+
         return tvn;
     }
 
     private void TypeFilter_Click(object sender, RoutedEventArgs e)
     {
         if (sender is ToggleButton toggle && toggle.Tag is string tagString
-            && Enum.TryParse<NodeKind>(tagString, out var kind))
+                                          && Enum.TryParse<NodeKind>(tagString, out var kind))
         {
             var selected = toggle.IsChecked == true;
             foreach (var node in AllNodes())
@@ -104,6 +113,7 @@ public sealed partial class BatchConverterPage : UserControl
                     node.RecomputeAncestorCheckStates();
                 }
             }
+
             UpdateSelectionText();
         }
     }
@@ -118,6 +128,7 @@ public sealed partial class BatchConverterPage : UserControl
                 node.IsChecked = true;
             }
         }
+
         RecomputeAllContainerStates();
         UpdateSelectionText();
     }
@@ -129,6 +140,7 @@ public sealed partial class BatchConverterPage : UserControl
         {
             node.IsChecked = false;
         }
+
         UpdateSelectionText();
     }
 
@@ -148,11 +160,12 @@ public sealed partial class BatchConverterPage : UserControl
         UpdateSelectionText();
     }
 
-    private async void FilesTree_ItemInvoked(
+    private async void FilesTree_SelectionChanged(
         TreeView sender,
-        TreeViewItemInvokedEventArgs args)
+        TreeViewSelectionChangedEventArgs args)
     {
-        if (args.InvokedItem is not TreeViewNode tvn) return;
+        if (args.AddedItems.Count == 0) return;
+        if (args.AddedItems[0] is not TreeViewNode tvn) return;
         if (tvn.Content is not ScanNode node) return;
         await UpdatePreviewAsync(node);
     }
@@ -176,12 +189,24 @@ public sealed partial class BatchConverterPage : UserControl
                     break;
 
                 case NodeKind.PeBitmapDescriptor:
-                    await ShowPeBitmapPreviewAsync(node);
+                    await ShowImagePreviewAsync(node, BitmapResourceConverter.RenderToPngStream);
+                    break;
+
+                case NodeKind.PeRawBitmap:
+                    await ShowImagePreviewAsync(node, RawBitmapConverter.RenderToPngStream);
+                    break;
+
+                case NodeKind.PeCursor:
+                    await ShowImagePreviewAsync(node, CursorConverter.RenderToPngStream);
                     break;
 
                 case NodeKind.LooseWav:
                     ShowAudioPreview(node, PreviewMode.Wav);
                     SetupMediaPlayer(node.FilePath);
+                    break;
+
+                case NodeKind.PeEmbeddedWav:
+                    await ShowEmbeddedWavPreviewAsync(node);
                     break;
 
                 case NodeKind.LooseMid:
@@ -204,12 +229,12 @@ public sealed partial class BatchConverterPage : UserControl
         }
     }
 
-    private async Task ShowPeBitmapPreviewAsync(ScanNode node)
+    private async Task ShowImagePreviewAsync(ScanNode node, Action<ScanNode, Stream> render)
     {
         var pngBytes = await Task.Run(() =>
         {
             using var ms = new MemoryStream();
-            BitmapResourceConverter.RenderToPngStream(node, ms);
+            render(node, ms);
             return ms.ToArray();
         });
 
@@ -329,12 +354,41 @@ public sealed partial class BatchConverterPage : UserControl
         _mediaPlayer.MediaFailed += MediaPlayer_MediaFailed;
     }
 
+    private async Task ShowEmbeddedWavPreviewAsync(ScanNode node)
+    {
+        var bytes = await Task.Run(() => EmbeddedWaveConverter.LoadBytes(node));
+
+        TeardownMediaPlayer();
+        var raStream = new Windows.Storage.Streams.InMemoryRandomAccessStream();
+        var writer = new Windows.Storage.Streams.DataWriter(raStream);
+        writer.WriteBytes(bytes);
+        await writer.StoreAsync();
+        await writer.FlushAsync();
+        writer.DetachStream();
+        raStream.Seek(0);
+
+        ShowAudioPreview(node, PreviewMode.Wav);
+        _mediaPlayer = new MediaPlayer { Source = MediaSource.CreateFromStream(raStream, "audio/wav") };
+        _mediaPlayer.MediaEnded += MediaPlayer_MediaEnded;
+        _mediaPlayer.MediaFailed += MediaPlayer_MediaFailed;
+    }
+
     private void TeardownMediaPlayer()
     {
         if (_mediaPlayer is null) return;
         _mediaPlayer.MediaEnded -= MediaPlayer_MediaEnded;
         _mediaPlayer.MediaFailed -= MediaPlayer_MediaFailed;
-        try { _mediaPlayer.Pause(); } catch { }
+        try
+        {
+            _mediaPlayer.Pause();
+        }
+        catch (Exception)
+        {
+            // Pause can throw if the playback session is already torn down
+            // (common during navigation / unload); we're about to Dispose
+            // the player anyway, so swallow and proceed.
+        }
+
         _mediaPlayer.Source = null;
         _mediaPlayer.Dispose();
         _mediaPlayer = null;
@@ -424,6 +478,7 @@ public sealed partial class BatchConverterPage : UserControl
             PlaybackSlider.Value = Math.Clamp(positionMs / (double)_midiLengthMs * 100, 0, 100);
             _updatingSlider = false;
         }
+
         CurrentTimeText.Text = FormatTime(positionMs);
         TotalTimeText.Text = FormatTime(_midiLengthMs);
 
@@ -511,10 +566,11 @@ public sealed partial class BatchConverterPage : UserControl
     private string? GetCurrentMidiPath()
     {
         if (FilesTree.SelectedItem is TreeViewNode tvn && tvn.Content is ScanNode node
-            && node.Kind == NodeKind.LooseMid)
+                                                       && node.Kind == NodeKind.LooseMid)
         {
             return node.FilePath;
         }
+
         return null;
     }
 
@@ -528,12 +584,14 @@ public sealed partial class BatchConverterPage : UserControl
                     _mediaPlayer.Pause();
                     _mediaPlayer.PlaybackSession.Position = TimeSpan.Zero;
                 }
+
                 break;
             case PreviewMode.Midi:
                 _midiPlayer.Stop();
                 _midiLengthMs = 0;
                 break;
         }
+
         StopPositionTimer();
         _updatingSlider = true;
         PlaybackSlider.Value = 0;
@@ -556,6 +614,7 @@ public sealed partial class BatchConverterPage : UserControl
                     _mediaPlayer.PlaybackSession.Position = TimeSpan.FromMilliseconds(
                         e.NewValue / 100.0 * duration.TotalMilliseconds);
                 }
+
                 break;
             case PreviewMode.Midi:
                 if (_midiLengthMs > 0 && _midiPlayer.IsOpen)
@@ -563,6 +622,7 @@ public sealed partial class BatchConverterPage : UserControl
                     var ms = (int)(e.NewValue / 100.0 * _midiLengthMs);
                     _midiPlayer.Seek(ms);
                 }
+
                 break;
         }
     }
@@ -586,6 +646,15 @@ public sealed partial class BatchConverterPage : UserControl
 
         try
         {
+            if (selected.Any(n => n.Kind == NodeKind.LooseMid)
+                && !SoundFontCache.DefaultInstance.IsPrepared)
+            {
+                const string prepareMessage = "Preparing soundfont from gm.dls...";
+                MainWindow.Instance?.SetStatus(prepareMessage);
+                ProgressText.Text = prepareMessage;
+                await Task.Run(() => SoundFontCache.DefaultInstance.GetOrCreate());
+            }
+
             var results = await converter.RunAsync(selected, progress);
             var failures = results.Count(r => !r.Success);
             var summary = failures == 0
@@ -635,6 +704,7 @@ public sealed partial class BatchConverterPage : UserControl
                 node.IsChecked = NodePassesFilters(node);
             }
         }
+
         RecomputeAllContainerStates();
     }
 
@@ -653,11 +723,14 @@ public sealed partial class BatchConverterPage : UserControl
         return node.Kind switch
         {
             NodeKind.PeBitmapDescriptor => BitmapFilterToggle.IsChecked == true,
+            NodeKind.PeRawBitmap => RawBitmapFilterToggle.IsChecked == true,
+            NodeKind.PeCursor => CursorFilterToggle.IsChecked == true,
+            NodeKind.PeEmbeddedWav => EmbeddedWavFilterToggle.IsChecked == true,
             NodeKind.PeStringTable => StringsFilterToggle.IsChecked == true,
             NodeKind.LooseBmp => LooseBmpFilterToggle.IsChecked == true,
             NodeKind.LooseMid => MidiFilterToggle.IsChecked == true,
             NodeKind.LooseWav => WaveFilterToggle.IsChecked == true,
-            _ => true,
+            _ => true
         };
     }
 
@@ -681,7 +754,137 @@ public sealed partial class BatchConverterPage : UserControl
             : ts.ToString(@"m\:ss", CultureInfo.InvariantCulture);
     }
 
-    private enum PreviewMode { None, Image, Wav, Midi, Strings }
+    private void SortHeader_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button btn || btn.Tag is not string tag) return;
+        if (!Enum.TryParse<SortColumn>(tag, out var col)) return;
+
+        if (_sortColumn == col)
+        {
+            _sortDescending = !_sortDescending;
+        }
+        else
+        {
+            _sortColumn = col;
+            _sortDescending = false;
+        }
+
+        ApplyTreeSort();
+        UpdateSortIndicators();
+    }
+
+    private void ApplyTreeSort()
+    {
+        if (_scan is null) return;
+        var selected = FilesTree.SelectedNode;
+        var comparer = GetNodeComparer();
+
+        var roots = FilesTree.RootNodes.ToList();
+        SortTreeViewNodeList(roots, comparer);
+        FilesTree.RootNodes.Clear();
+        foreach (var root in roots)
+        {
+            FilesTree.RootNodes.Add(root);
+            SortTreeViewNodeChildren(root, comparer);
+        }
+
+        if (selected is not null)
+        {
+            FilesTree.SelectedNode = selected;
+        }
+    }
+
+    private static void SortTreeViewNodeList(List<TreeViewNode> items, IComparer<ScanNode> comparer)
+    {
+        items.Sort((a, b) =>
+        {
+            if (a.Content is ScanNode sa && b.Content is ScanNode sb) return comparer.Compare(sa, sb);
+            return 0;
+        });
+    }
+
+    private static void SortTreeViewNodeChildren(TreeViewNode node, IComparer<ScanNode> comparer)
+    {
+        if (node.Children.Count == 0) return;
+        var items = node.Children.ToList();
+        SortTreeViewNodeList(items, comparer);
+        node.Children.Clear();
+        foreach (var item in items)
+        {
+            node.Children.Add(item);
+            SortTreeViewNodeChildren(item, comparer);
+        }
+    }
+
+    private ScanNodeComparer GetNodeComparer() => new(_sortColumn, _sortDescending);
+
+    private void UpdateSortIndicators()
+    {
+        const string ChevronUp = "\uE70E";
+        const string ChevronDown = "\uE70D";
+        var glyph = _sortDescending ? ChevronDown : ChevronUp;
+
+        SortGlyphName.Visibility = _sortColumn == SortColumn.Name ? Visibility.Visible : Visibility.Collapsed;
+        SortGlyphDetail.Visibility = _sortColumn == SortColumn.Detail ? Visibility.Visible : Visibility.Collapsed;
+        SortGlyphSize.Visibility = _sortColumn == SortColumn.Size ? Visibility.Visible : Visibility.Collapsed;
+
+        if (_sortColumn == SortColumn.Name) SortGlyphName.Glyph = glyph;
+        else if (_sortColumn == SortColumn.Detail) SortGlyphDetail.Glyph = glyph;
+        else if (_sortColumn == SortColumn.Size) SortGlyphSize.Glyph = glyph;
+    }
+
+    private enum PreviewMode
+    {
+        None,
+        Image,
+        Wav,
+        Midi,
+        Strings
+    }
+
+    private enum SortColumn
+    {
+        Name,
+        Detail,
+        Size
+    }
+
+    private sealed class ScanNodeComparer : IComparer<ScanNode>
+    {
+        private readonly SortColumn _column;
+        private readonly bool _descending;
+
+        public ScanNodeComparer(SortColumn column, bool descending)
+        {
+            _column = column;
+            _descending = descending;
+        }
+
+        public int Compare(ScanNode? x, ScanNode? y)
+        {
+            if (ReferenceEquals(x, y)) return 0;
+            if (x is null) return -1;
+            if (y is null) return 1;
+
+            // Folders and PE containers always sort before leaves within the same parent.
+            var xContainer = x.Children.Count > 0;
+            var yContainer = y.Children.Count > 0;
+            if (xContainer != yContainer) return xContainer ? -1 : 1;
+
+            var result = _column switch
+            {
+                SortColumn.Size => x.SizeBytes.CompareTo(y.SizeBytes),
+                SortColumn.Detail => string.Compare(x.Detail, y.Detail, StringComparison.OrdinalIgnoreCase),
+                _ => string.Compare(x.DisplayName, y.DisplayName, StringComparison.OrdinalIgnoreCase)
+            };
+            if (result == 0 && _column != SortColumn.Name)
+            {
+                result = string.Compare(x.DisplayName, y.DisplayName, StringComparison.OrdinalIgnoreCase);
+            }
+
+            return _descending ? -result : result;
+        }
+    }
 }
 
 public sealed record StringPreviewRow(int Id, string Value);

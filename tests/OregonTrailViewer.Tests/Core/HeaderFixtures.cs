@@ -9,7 +9,7 @@ internal static class HeaderFixtures
     {
         var path = Path.Combine(dir, name);
         var absHeight = Math.Abs(height);
-        var stride = ((width * bpp + 31) / 32) * 4;
+        var stride = (width * bpp + 31) / 32 * 4;
         var pixelBytes = stride * absHeight;
         const int headerSize = 54;
         var fileSize = headerSize + pixelBytes;
@@ -27,7 +27,8 @@ internal static class HeaderFixtures
         return path;
     }
 
-    public static string WriteWave(string dir, string name, int sampleRate, int channels, int bitsPerSample, int durationMs)
+    public static string WriteWave(string dir, string name, int sampleRate, int channels, int bitsPerSample,
+        int durationMs)
     {
         var path = Path.Combine(dir, name);
         var byteRate = sampleRate * channels * bitsPerSample / 8;
@@ -77,7 +78,7 @@ internal static class HeaderFixtures
         using var ms = new MemoryStream();
         using var writer = new BinaryWriter(ms);
 
-        WriteBigEndian(writer, new byte[] { (byte)'M', (byte)'T', (byte)'h', (byte)'d' });
+        WriteBigEndian(writer, new[] { (byte)'M', (byte)'T', (byte)'h', (byte)'d' });
         WriteUInt32Be(writer, 6u);
         WriteUInt16Be(writer, 0);
         WriteUInt16Be(writer, 1);
@@ -87,22 +88,32 @@ internal static class HeaderFixtures
         var tw = new BinaryWriter(track);
 
         WriteVarLen(tw, 0);
-        tw.Write((byte)0xFF); tw.Write((byte)0x51); tw.Write((byte)0x03);
-        tw.Write((byte)0x07); tw.Write((byte)0xA1); tw.Write((byte)0x20);
+        tw.Write((byte)0xFF);
+        tw.Write((byte)0x51);
+        tw.Write((byte)0x03);
+        tw.Write((byte)0x07);
+        tw.Write((byte)0xA1);
+        tw.Write((byte)0x20);
 
         WriteVarLen(tw, (uint)noteOnDelay);
-        tw.Write((byte)0x90); tw.Write((byte)0x3C); tw.Write((byte)0x64);
+        tw.Write((byte)0x90);
+        tw.Write((byte)0x3C);
+        tw.Write((byte)0x64);
 
         WriteVarLen(tw, (uint)noteOffDelay);
-        tw.Write((byte)0x80); tw.Write((byte)0x3C); tw.Write((byte)0x40);
+        tw.Write((byte)0x80);
+        tw.Write((byte)0x3C);
+        tw.Write((byte)0x40);
 
         WriteVarLen(tw, 0);
-        tw.Write((byte)0xFF); tw.Write((byte)0x2F); tw.Write((byte)0x00);
+        tw.Write((byte)0xFF);
+        tw.Write((byte)0x2F);
+        tw.Write((byte)0x00);
 
         tw.Flush();
         var trackBytes = track.ToArray();
 
-        WriteBigEndian(writer, new byte[] { (byte)'M', (byte)'T', (byte)'r', (byte)'k' });
+        WriteBigEndian(writer, new[] { (byte)'M', (byte)'T', (byte)'r', (byte)'k' });
         WriteUInt32Be(writer, (uint)trackBytes.Length);
         writer.Write(trackBytes);
 
@@ -111,7 +122,10 @@ internal static class HeaderFixtures
         return path;
     }
 
-    private static void WriteBigEndian(BinaryWriter writer, byte[] bytes) => writer.Write(bytes);
+    private static void WriteBigEndian(BinaryWriter writer, byte[] bytes)
+    {
+        writer.Write(bytes);
+    }
 
     private static void WriteUInt16Be(BinaryWriter writer, ushort value)
     {
@@ -135,6 +149,7 @@ internal static class HeaderFixtures
             buffer <<= 8;
             buffer |= 0x80u | (value & 0x7Fu);
         }
+
         while (true)
         {
             writer.Write((byte)(buffer & 0xFF));
