@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Runtime.InteropServices;
-using System.Text;
 
 namespace OregonTrailViewer.Core;
 
@@ -12,6 +11,13 @@ public sealed class McidiPlayer : IDisposable
     public bool IsOpen => _alias is not null;
 
     public string? CurrentFilePath { get; private set; }
+
+    public void Dispose()
+    {
+        if (_disposed) return;
+        _disposed = true;
+        Stop();
+    }
 
     public void Play(string filePath)
     {
@@ -53,11 +59,20 @@ public sealed class McidiPlayer : IDisposable
         }
     }
 
-    public int GetPositionMs() => QueryInt("position");
+    public int GetPositionMs()
+    {
+        return QueryInt("position");
+    }
 
-    public int GetLengthMs() => QueryInt("length");
+    public int GetLengthMs()
+    {
+        return QueryInt("length");
+    }
 
-    public string GetMode() => QueryString("mode");
+    public string GetMode()
+    {
+        return QueryString("mode");
+    }
 
     public void Stop()
     {
@@ -71,15 +86,9 @@ public sealed class McidiPlayer : IDisposable
         {
             // Best-effort cleanup
         }
+
         _alias = null;
         CurrentFilePath = null;
-    }
-
-    public void Dispose()
-    {
-        if (_disposed) return;
-        _disposed = true;
-        Stop();
     }
 
     private int QueryInt(string what)
@@ -93,27 +102,34 @@ public sealed class McidiPlayer : IDisposable
     private string QueryString(string what)
     {
         if (_alias is null) return string.Empty;
-        var buffer = new StringBuilder(128);
-        var rc = mciSendStringW($"status {_alias} {what}", buffer, (uint)buffer.Capacity, IntPtr.Zero);
-        return rc == 0 ? buffer.ToString() : string.Empty;
+        var buffer = new char[128];
+        var rc = mciSendStringW($"status {_alias} {what}", buffer, (uint)buffer.Length, IntPtr.Zero);
+        return rc == 0 ? NullTerminatedString(buffer) : string.Empty;
     }
 
     private static void Send(string command)
     {
-        var buffer = new StringBuilder(256);
-        var result = mciSendStringW(command, buffer, (uint)buffer.Capacity, IntPtr.Zero);
+        var buffer = new char[256];
+        var result = mciSendStringW(command, buffer, (uint)buffer.Length, IntPtr.Zero);
         if (result != 0)
         {
-            var error = new StringBuilder(256);
-            _ = mciGetErrorStringW(result, error, (uint)error.Capacity);
+            var error = new char[256];
+            _ = mciGetErrorStringW(result, error, (uint)error.Length);
             throw new InvalidOperationException(
-                $"MCI command '{command}' failed (0x{result:X8}): {error}");
+                $"MCI command '{command}' failed (0x{result:X8}): {NullTerminatedString(error)}");
         }
     }
 
+    private static string NullTerminatedString(char[] buffer)
+    {
+        var end = Array.IndexOf(buffer, '\0');
+        return new string(buffer, 0, end < 0 ? buffer.Length : end);
+    }
+
     [DllImport("winmm.dll", EntryPoint = "mciSendStringW", CharSet = CharSet.Unicode, SetLastError = true)]
-    private static extern uint mciSendStringW(string command, StringBuilder? returnBuffer, uint returnLength, IntPtr hwndCallback);
+    private static extern uint mciSendStringW(string command, [Out] char[]? returnBuffer, uint returnLength,
+        IntPtr hwndCallback);
 
     [DllImport("winmm.dll", EntryPoint = "mciGetErrorStringW", CharSet = CharSet.Unicode)]
-    private static extern int mciGetErrorStringW(uint error, StringBuilder buffer, uint length);
+    private static extern int mciGetErrorStringW(uint error, [Out] char[] buffer, uint length);
 }

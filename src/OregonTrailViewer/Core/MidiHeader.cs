@@ -13,7 +13,7 @@ public readonly record struct MidiHeader(int Format, int TrackCount, int Divisio
             if (stream.Read(buffer) != 14) return null;
 
             if (buffer[0] != (byte)'M' || buffer[1] != (byte)'T'
-                || buffer[2] != (byte)'h' || buffer[3] != (byte)'d') return null;
+                                       || buffer[2] != (byte)'h' || buffer[3] != (byte)'d') return null;
 
             var headerSize = BinaryPrimitives.ReadUInt32BigEndian(buffer[4..8]);
             if (headerSize < 6) return null;

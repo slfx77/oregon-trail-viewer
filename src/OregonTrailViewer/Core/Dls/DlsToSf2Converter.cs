@@ -3,15 +3,14 @@ using OregonTrailViewer.Core.Sf2;
 namespace OregonTrailViewer.Core.Dls;
 
 /// <summary>
-/// Converts an in-memory <see cref="DownloadableSounds"/> to a SoundFont 2.04
-/// model suitable for serialization by <see cref="Sf2Writer"/>.
-///
-/// Scope: the GM-oriented subset we need to render MIDI faithfully. DLS
-/// wave samples become SF2 samples, DLS regions become SF2 instrument
-/// zones, and each DLS instrument becomes a paired SF2 instrument + preset
-/// (a single preset zone that points at the instrument). Articulation
-/// connections are translated into SF2 generators where the mapping is
-/// direct; unknown destinations are ignored.
+///     Converts an in-memory <see cref="DownloadableSounds" /> to a SoundFont 2.04
+///     model suitable for serialization by <see cref="Sf2Writer" />.
+///     Scope: the GM-oriented subset we need to render MIDI faithfully. DLS
+///     wave samples become SF2 samples, DLS regions become SF2 instrument
+///     zones, and each DLS instrument becomes a paired SF2 instrument + preset
+///     (a single preset zone that points at the instrument). Articulation
+///     connections are translated into SF2 generators where the mapping is
+///     direct; unknown destinations are ignored.
 /// </summary>
 public static class DlsToSf2Converter
 {
@@ -21,7 +20,7 @@ public static class DlsToSf2Converter
 
         var sf2 = new SoundFont2
         {
-            Name = string.IsNullOrWhiteSpace(dls.Name) ? "OregonTrailViewer" : dls.Name,
+            Name = string.IsNullOrWhiteSpace(dls.Name) ? "OregonTrailViewer" : dls.Name
         };
 
         foreach (var dlsSample in dls.Samples)
@@ -40,6 +39,7 @@ public static class DlsToSf2Converter
             {
                 presetZone.SetInstrument(instrumentIndex);
             }
+
             sf2.Presets.Add(preset);
         }
 
@@ -56,14 +56,15 @@ public static class DlsToSf2Converter
             SampleRate = (uint)dls.SampleRate,
             OriginalPitch = (byte)Math.Clamp(dls.WaveSample.UnityNote, 0, 127),
             PitchCorrection = ClampFineTune(dls.WaveSample.FineTune),
-            SampleType = Sf2SampleType.Mono,
+            SampleType = Sf2SampleType.Mono
         };
         if (dls.WaveSample.Loops.Count > 0)
         {
             var loop = dls.WaveSample.Loops[0];
             sample.StartLoop = (uint)Math.Max(0, loop.Start);
-            sample.EndLoop = (uint)Math.Max(sample.StartLoop, (uint)(loop.Start + loop.Length));
+            sample.EndLoop = Math.Max(sample.StartLoop, (uint)(loop.Start + loop.Length));
         }
+
         return sample;
     }
 
@@ -80,7 +81,7 @@ public static class DlsToSf2Converter
         {
             Name = TrimName(dls.Name),
             Program = (ushort)(dls.Program & 0x7F),
-            Bank = dls.IsDrumKit ? (ushort)128 : (ushort)(dls.BankMsb & 0x7F),
+            Bank = dls.IsDrumKit ? (ushort)128 : (ushort)(dls.BankMsb & 0x7F)
         };
         preset.Zones.Add(new Sf2PresetZone());
         return (instrument, preset);
@@ -116,7 +117,7 @@ public static class DlsToSf2Converter
             var mode = region.WaveSample.Loops[0].Type switch
             {
                 DlsLoopType.Release => Sf2SampleMode.LoopThenRelease,
-                _ => Sf2SampleMode.ContinuousLoop,
+                _ => Sf2SampleMode.ContinuousLoop
             };
             zone.SetGenerator(Sf2Generator.SampleModes, (short)mode);
         }
@@ -141,8 +142,8 @@ public static class DlsToSf2Converter
             // Only convert unmodulated constant connections. DLS uses
             // source=None + control=None for "default value on destination".
             var isConstant = block.Source == (ushort)DlsSource.None
-                && block.Control == (ushort)DlsSource.None
-                && block.Transform == 0;
+                             && block.Control == (ushort)DlsSource.None
+                             && block.Transform == 0;
             if (!isConstant) continue;
 
             var generator = MapDestination((DlsDestination)block.Destination);
@@ -153,32 +154,35 @@ public static class DlsToSf2Converter
         }
     }
 
-    private static Sf2Generator? MapDestination(DlsDestination destination) => destination switch
+    private static Sf2Generator? MapDestination(DlsDestination destination)
     {
-        DlsDestination.EG1AttackTime => Sf2Generator.AttackVolEnv,
-        DlsDestination.EG1DecayTime => Sf2Generator.DecayVolEnv,
-        DlsDestination.EG1ReleaseTime => Sf2Generator.ReleaseVolEnv,
-        DlsDestination.EG1SustainLevel => Sf2Generator.SustainVolEnv,
-        DlsDestination.EG1DelayTime => Sf2Generator.DelayVolEnv,
-        DlsDestination.EG1HoldTime => Sf2Generator.HoldVolEnv,
-        DlsDestination.EG2AttackTime => Sf2Generator.AttackModEnv,
-        DlsDestination.EG2DecayTime => Sf2Generator.DecayModEnv,
-        DlsDestination.EG2ReleaseTime => Sf2Generator.ReleaseModEnv,
-        DlsDestination.EG2SustainLevel => Sf2Generator.SustainModEnv,
-        DlsDestination.EG2DelayTime => Sf2Generator.DelayModEnv,
-        DlsDestination.EG2HoldTime => Sf2Generator.HoldModEnv,
-        DlsDestination.Pan => Sf2Generator.Pan,
-        DlsDestination.FilterCutoff => Sf2Generator.InitialFilterFc,
-        DlsDestination.FilterQ => Sf2Generator.InitialFilterQ,
-        DlsDestination.LfoFrequency => Sf2Generator.FreqModLfo,
-        DlsDestination.LfoStartDelay => Sf2Generator.DelayModLfo,
-        DlsDestination.VibLfoFrequency => Sf2Generator.FreqVibLfo,
-        DlsDestination.VibLfoStartDelay => Sf2Generator.DelayVibLfo,
-        DlsDestination.ChorusGain => Sf2Generator.ChorusEffectsSend,
-        DlsDestination.ReverbGain => Sf2Generator.ReverbEffectsSend,
-        DlsDestination.Gain => Sf2Generator.InitialAttenuation,
-        _ => null,
-    };
+        return destination switch
+        {
+            DlsDestination.EG1AttackTime => Sf2Generator.AttackVolEnv,
+            DlsDestination.EG1DecayTime => Sf2Generator.DecayVolEnv,
+            DlsDestination.EG1ReleaseTime => Sf2Generator.ReleaseVolEnv,
+            DlsDestination.EG1SustainLevel => Sf2Generator.SustainVolEnv,
+            DlsDestination.EG1DelayTime => Sf2Generator.DelayVolEnv,
+            DlsDestination.EG1HoldTime => Sf2Generator.HoldVolEnv,
+            DlsDestination.EG2AttackTime => Sf2Generator.AttackModEnv,
+            DlsDestination.EG2DecayTime => Sf2Generator.DecayModEnv,
+            DlsDestination.EG2ReleaseTime => Sf2Generator.ReleaseModEnv,
+            DlsDestination.EG2SustainLevel => Sf2Generator.SustainModEnv,
+            DlsDestination.EG2DelayTime => Sf2Generator.DelayModEnv,
+            DlsDestination.EG2HoldTime => Sf2Generator.HoldModEnv,
+            DlsDestination.Pan => Sf2Generator.Pan,
+            DlsDestination.FilterCutoff => Sf2Generator.InitialFilterFc,
+            DlsDestination.FilterQ => Sf2Generator.InitialFilterQ,
+            DlsDestination.LfoFrequency => Sf2Generator.FreqModLfo,
+            DlsDestination.LfoStartDelay => Sf2Generator.DelayModLfo,
+            DlsDestination.VibLfoFrequency => Sf2Generator.FreqVibLfo,
+            DlsDestination.VibLfoStartDelay => Sf2Generator.DelayVibLfo,
+            DlsDestination.ChorusGain => Sf2Generator.ChorusEffectsSend,
+            DlsDestination.ReverbGain => Sf2Generator.ReverbEffectsSend,
+            DlsDestination.Gain => Sf2Generator.InitialAttenuation,
+            _ => null
+        };
+    }
 
     private static short ScaleForDestination(DlsDestination destination, int scale)
     {
@@ -218,6 +222,7 @@ public static class DlsToSf2Converter
         {
             return source.ToArray();
         }
+
         if (bytesPerSample == 1)
         {
             var output = new byte[source.Length * 2];
@@ -227,13 +232,17 @@ public static class DlsToSf2Converter
                 output[i * 2] = (byte)(s & 0xFF);
                 output[i * 2 + 1] = (byte)((s >> 8) & 0xFF);
             }
+
             return output;
         }
+
         throw new NotSupportedException($"Unsupported DLS bytes-per-sample: {bytesPerSample}");
     }
 
-    private static sbyte ClampFineTune(short fineTune) =>
-        (sbyte)Math.Clamp((int)fineTune, -99, 99);
+    private static sbyte ClampFineTune(short fineTune)
+    {
+        return (sbyte)Math.Clamp((int)fineTune, -99, 99);
+    }
 
     private static string TrimName(string name)
     {
@@ -253,6 +262,7 @@ public static class DlsToSf2Converter
                 break;
             }
         }
+
         if (sampleIdIndex < 0 || sampleIdIndex == zone.Generators.Count - 1) return;
         var entry = zone.Generators[sampleIdIndex];
         zone.Generators.RemoveAt(sampleIdIndex);

@@ -4,10 +4,10 @@ using System.Text;
 namespace OregonTrailViewer.Core.Sf2;
 
 /// <summary>
-/// Writes a <see cref="SoundFont2"/> in-memory model to a valid SF2 file.
-/// Implements the subset of the SoundFont 2.04 spec needed to round-trip
-/// GM-style banks through MeltySynth: INFO/sdta/pdta lists with phdr,
-/// pbag, pmod, pgen, inst, ibag, imod, igen, shdr sub-chunks.
+///     Writes a <see cref="SoundFont2" /> in-memory model to a valid SF2 file.
+///     Implements the subset of the SoundFont 2.04 spec needed to round-trip
+///     GM-style banks through MeltySynth: INFO/sdta/pdta lists with phdr,
+///     pbag, pmod, pgen, inst, ibag, imod, igen, shdr sub-chunks.
 /// </summary>
 public static class Sf2Writer
 {
@@ -47,7 +47,7 @@ public static class Sf2Writer
         writer.Write(Ascii("INFO"));
 
         // ifil: SoundFont version (major 2, minor 4)
-        WriteChunk(writer, "ifil", (uint)4, writer =>
+        WriteChunk(writer, "ifil", 4, writer =>
         {
             writer.Write((ushort)2);
             writer.Write((ushort)4);
@@ -73,16 +73,16 @@ public static class Sf2Writer
             var sampleShorts = soundFont.Samples[i].Data.Length / 2;
             totalShorts += sampleShorts + SampleTerminatorZeroes;
         }
+
         starts[^1] = (uint)totalShorts;
 
         var totalBytes = totalShorts * 2;
         var smplData = new byte[totalBytes];
         var offset = 0;
-        foreach (var sample in soundFont.Samples)
+        foreach (var data in soundFont.Samples.Select(s => s.Data))
         {
-            Array.Copy(sample.Data, 0, smplData, offset, sample.Data.Length);
-            offset += sample.Data.Length;
-            offset += SampleTerminatorZeroes * 2;
+            Array.Copy(data, 0, smplData, offset, data.Length);
+            offset += data.Length + SampleTerminatorZeroes * 2;
         }
 
         using var ms = new MemoryStream();
@@ -125,6 +125,7 @@ public static class Sf2Writer
                 }
             }
         }
+
         // Terminal entries
         phdr.Add(("EOP", 0, 0, (ushort)pbag.Count));
         pbag.Add(((ushort)pgen.Count, 0));
@@ -154,10 +155,7 @@ public static class Sf2Writer
         });
 
         // No preset modulators
-        WriteChunk(writer, "pmod", 10, w =>
-        {
-            w.Write(new byte[10]);
-        });
+        WriteChunk(writer, "pmod", 10, w => { w.Write(new byte[10]); });
 
         WriteChunk(writer, "pgen", (uint)(pgen.Count * 4), w =>
         {
@@ -185,6 +183,7 @@ public static class Sf2Writer
                 }
             }
         }
+
         inst.Add(("EOI", (ushort)ibag.Count));
         ibag.Add(((ushort)igen.Count, 0));
         igen.Add(new Sf2GenEntry(0, 0));
@@ -207,10 +206,7 @@ public static class Sf2Writer
             }
         });
 
-        WriteChunk(writer, "imod", 10, w =>
-        {
-            w.Write(new byte[10]);
-        });
+        WriteChunk(writer, "imod", 10, w => { w.Write(new byte[10]); });
 
         WriteChunk(writer, "igen", (uint)(igen.Count * 4), w =>
         {
@@ -243,12 +239,18 @@ public static class Sf2Writer
                 w.Write((ushort)0); // sampleLink
                 w.Write((ushort)sample.SampleType);
             }
+
             // Terminal EOS
             WriteFixedString(w, "EOS", 20);
-            w.Write(0u); w.Write(0u);
-            w.Write(0u); w.Write(0u);
-            w.Write(0u); w.Write((byte)0); w.Write((byte)0);
-            w.Write((ushort)0); w.Write((ushort)0);
+            w.Write(0u);
+            w.Write(0u);
+            w.Write(0u);
+            w.Write(0u);
+            w.Write(0u);
+            w.Write((byte)0);
+            w.Write((byte)0);
+            w.Write((ushort)0);
+            w.Write((ushort)0);
         });
 
         var list = ms.ToArray();
@@ -290,5 +292,8 @@ public static class Sf2Writer
         if (writer.BaseStream.Length % 2 == 1) writer.Write((byte)0);
     }
 
-    private static byte[] Ascii(string s) => Encoding.ASCII.GetBytes(s);
+    private static byte[] Ascii(string s)
+    {
+        return Encoding.ASCII.GetBytes(s);
+    }
 }

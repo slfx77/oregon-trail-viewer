@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
+using System.Globalization;
 using System.Runtime.CompilerServices;
 
 namespace OregonTrailViewer.Core;
@@ -27,6 +28,10 @@ public sealed class ScanNode : INotifyPropertyChanged
 
     public long SizeBytes { get; init; }
 
+    public int? BitmapWidth { get; init; }
+
+    public int? BitmapHeight { get; init; }
+
     public string Detail { get; set; } = string.Empty;
 
     public ObservableCollection<ScanNode> Children { get; } = [];
@@ -45,12 +50,18 @@ public sealed class ScanNode : INotifyPropertyChanged
     }
 
     public bool IsConvertible => Kind is NodeKind.PeBitmapDescriptor
+        or NodeKind.PeRawBitmap
+        or NodeKind.PeCursor
+        or NodeKind.PeEmbeddedWav
         or NodeKind.PeStringTable
         or NodeKind.LooseBmp
         or NodeKind.LooseMid
         or NodeKind.LooseWav;
 
     public bool IsPreviewable => Kind is NodeKind.PeBitmapDescriptor
+        or NodeKind.PeRawBitmap
+        or NodeKind.PeCursor
+        or NodeKind.PeEmbeddedWav
         or NodeKind.LooseBmp
         or NodeKind.LooseWav
         or NodeKind.LooseMid
@@ -62,6 +73,8 @@ public sealed class ScanNode : INotifyPropertyChanged
 
     public string SizeDisplay => SizeBytes > 0 ? FormatSize(SizeBytes) : string.Empty;
 
+    public event PropertyChangedEventHandler? PropertyChanged;
+
     private static string FormatSize(long bytes)
     {
         string[] units = ["B", "KB", "MB", "GB"];
@@ -72,10 +85,9 @@ public sealed class ScanNode : INotifyPropertyChanged
             size /= 1024;
             unit++;
         }
-        return size.ToString(unit == 0 ? "0" : "0.#", System.Globalization.CultureInfo.InvariantCulture) + " " + units[unit];
-    }
 
-    public event PropertyChangedEventHandler? PropertyChanged;
+        return size.ToString(unit == 0 ? "0" : "0.#", CultureInfo.InvariantCulture) + " " + units[unit];
+    }
 
     public IEnumerable<ScanNode> Descendants()
     {
@@ -117,20 +129,19 @@ public sealed class ScanNode : INotifyPropertyChanged
     private void RecomputeCheckFromChildren()
     {
         if (Children.Count == 0) return;
-        var anyTrue = false;
-        var anyFalseOrMixed = false;
-        foreach (var child in Children)
+        if (Children.All(c => c.IsChecked == true))
         {
-            if (child.IsChecked == true) anyTrue = true;
-            else if (child.IsChecked == false) anyFalseOrMixed = true;
-            else { anyTrue = true; anyFalseOrMixed = true; }
+            IsChecked = true;
+            return;
         }
-        IsChecked = (anyTrue, anyFalseOrMixed) switch
+
+        if (Children.All(c => c.IsChecked == false))
         {
-            (true, false) => true,
-            (false, true) => false,
-            _ => null,
-        };
+            IsChecked = false;
+            return;
+        }
+
+        IsChecked = null;
     }
 
     private void OnPropertyChanged([CallerMemberName] string? propertyName = null)

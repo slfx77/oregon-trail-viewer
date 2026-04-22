@@ -4,9 +4,9 @@ using System.Text;
 namespace OregonTrailViewer.Core.Dls;
 
 /// <summary>
-/// A single wave sample in a DLS file (an entry in the "wvpl" list).
-/// Represents the raw audio payload plus the "wsmp" articulation defaults
-/// (unity note, fine tune, gain, loop points).
+///     A single wave sample in a DLS file (an entry in the "wvpl" list).
+///     Represents the raw audio payload plus the "wsmp" articulation defaults
+///     (unity note, fine tune, gain, loop points).
 /// </summary>
 public sealed class DlsSample
 {
@@ -31,31 +31,32 @@ public sealed class DlsSample
 
         var children = waveChunk.ReadListChildren();
         var fmt = children.FindByHeader("fmt ")
-            ?? throw new InvalidDataException("DLS wave has no fmt chunk");
+                  ?? throw new InvalidDataException("DLS wave has no fmt chunk");
         if (fmt.Size < 16)
         {
             throw new InvalidDataException($"DLS fmt chunk is too small ({fmt.Size} bytes)");
         }
 
         var fmtSpan = fmt.Data.Span;
-        var formatTag = BinaryPrimitives.ReadUInt16LittleEndian(fmtSpan[0..2]);
+        var formatTag = BinaryPrimitives.ReadUInt16LittleEndian(fmtSpan[..2]);
         var channels = BinaryPrimitives.ReadUInt16LittleEndian(fmtSpan[2..4]);
         if (channels != 1)
         {
             throw new NotSupportedException($"DLS samples must be mono; got {channels} channels");
         }
+
         var sampleRate = (int)BinaryPrimitives.ReadUInt32LittleEndian(fmtSpan[4..8]);
         var bitsPerSample = BinaryPrimitives.ReadUInt16LittleEndian(fmtSpan[14..16]);
 
         var data = children.FindByHeader("data")
-            ?? throw new InvalidDataException("DLS wave has no data chunk");
+                   ?? throw new InvalidDataException("DLS wave has no data chunk");
 
         var sample = new DlsSample
         {
             FormatTag = formatTag,
             BytesPerSample = bitsPerSample / 8,
             SampleRate = sampleRate,
-            SampleData = data.Data,
+            SampleData = data.Data
         };
 
         var info = children.FindList("INFO");
@@ -76,6 +77,7 @@ public sealed class DlsSample
         {
             sample.WaveSample = DlsWaveSample.Read(wsmp);
         }
+
         return sample;
     }
 
@@ -88,7 +90,7 @@ public sealed class DlsSample
 }
 
 /// <summary>
-/// The "wsmp" chunk data: default articulation for a sample or region override.
+///     The "wsmp" chunk data: default articulation for a sample or region override.
 /// </summary>
 public sealed class DlsWaveSample
 {
@@ -111,6 +113,7 @@ public sealed class DlsWaveSample
         {
             throw new InvalidDataException($"Expected wsmp chunk, got {wsmp.Header}");
         }
+
         var span = wsmp.Data.Span;
         if (span.Length < 20)
         {
@@ -118,7 +121,7 @@ public sealed class DlsWaveSample
         }
 
         var result = new DlsWaveSample();
-        var cbSize = BinaryPrimitives.ReadUInt32LittleEndian(span[0..4]);
+        var cbSize = BinaryPrimitives.ReadUInt32LittleEndian(span[..4]);
         result.UnityNote = BinaryPrimitives.ReadUInt16LittleEndian(span[4..6]);
         result.FineTune = BinaryPrimitives.ReadInt16LittleEndian(span[6..8]);
         result.Gain = BinaryPrimitives.ReadInt32LittleEndian(span[8..12]);
@@ -132,6 +135,7 @@ public sealed class DlsWaveSample
             {
                 break;
             }
+
             _ = BinaryPrimitives.ReadUInt32LittleEndian(span[offset..(offset + 4)]);
             var loopType = BinaryPrimitives.ReadUInt32LittleEndian(span[(offset + 4)..(offset + 8)]);
             var loopStart = BinaryPrimitives.ReadUInt32LittleEndian(span[(offset + 8)..(offset + 12)]);
@@ -139,6 +143,7 @@ public sealed class DlsWaveSample
             result.Loops.Add(new DlsLoop((DlsLoopType)loopType, (int)loopStart, (int)loopLength));
             offset += 16;
         }
+
         return result;
     }
 }
@@ -148,11 +153,11 @@ public readonly record struct DlsLoop(DlsLoopType Type, int Start, int Length);
 public enum DlsLoopType : uint
 {
     Forward = 0,
-    Release = 1,
+    Release = 1
 }
 
 /// <summary>
-/// A "wlnk" chunk: links a region back to an entry in the wave pool.
+///     A "wlnk" chunk: links a region back to an entry in the wave pool.
 /// </summary>
 public sealed class DlsWaveLink
 {
@@ -170,17 +175,19 @@ public sealed class DlsWaveLink
         {
             throw new InvalidDataException($"Expected wlnk chunk, got {wlnk.Header}");
         }
+
         var span = wlnk.Data.Span;
         if (span.Length < 12)
         {
             throw new InvalidDataException("wlnk chunk is truncated");
         }
+
         return new DlsWaveLink
         {
-            Options = BinaryPrimitives.ReadUInt16LittleEndian(span[0..2]),
+            Options = BinaryPrimitives.ReadUInt16LittleEndian(span[..2]),
             PhaseGroup = BinaryPrimitives.ReadUInt16LittleEndian(span[2..4]),
             Channel = BinaryPrimitives.ReadUInt32LittleEndian(span[4..8]),
-            TableIndex = (int)BinaryPrimitives.ReadUInt32LittleEndian(span[8..12]),
+            TableIndex = (int)BinaryPrimitives.ReadUInt32LittleEndian(span[8..12])
         };
     }
 }

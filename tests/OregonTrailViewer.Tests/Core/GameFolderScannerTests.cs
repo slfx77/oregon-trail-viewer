@@ -17,7 +17,7 @@ public sealed class GameFolderScannerTests : IDisposable
     {
         if (Directory.Exists(_root))
         {
-            Directory.Delete(_root, recursive: true);
+            Directory.Delete(_root, true);
         }
     }
 
@@ -73,8 +73,7 @@ public sealed class GameFolderScannerTests : IDisposable
     [Fact]
     public void Scan_ThrowsWhenRootMissing()
     {
-        Assert.Throws<DirectoryNotFoundException>(
-            () => GameFolderScanner.Scan(Path.Combine(_root, "nonexistent")));
+        Assert.Throws<DirectoryNotFoundException>(() => GameFolderScanner.Scan(Path.Combine(_root, "nonexistent")));
     }
 
     [Fact]

@@ -66,7 +66,7 @@ public sealed class ScanNodeTriStateTests
         var leaf = new ScanNode(NodeKind.PeBitmapDescriptor, "bmp", "/root/sub/exe")
         {
             ResourceTypeId = 0x7d2,
-            ResourceNameId = 0x1000,
+            ResourceNameId = 0x1000
         };
         root.AddChild(folder);
         folder.AddChild(container);

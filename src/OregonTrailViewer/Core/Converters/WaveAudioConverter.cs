@@ -24,7 +24,7 @@ public static class WaveAudioConverter
             Directory.CreateDirectory(outDir);
             var outPath = Path.Combine(outDir, BuildOutputFileName(node.FilePath));
 
-            File.Copy(node.FilePath, outPath, overwrite: true);
+            File.Copy(node.FilePath, outPath, true);
             return ConversionResult.Ok(node, outPath);
         }
         catch (Exception ex)

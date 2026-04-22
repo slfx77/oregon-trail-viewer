@@ -1,3 +1,5 @@
+using OregonTrailViewer.Core.Dls;
+
 namespace OregonTrailViewer.Core;
 
 public sealed class SoundFontCache
@@ -76,7 +78,10 @@ public sealed class SoundFontCache
         }
     }
 
-    private void WriteMeta() => File.WriteAllText(MetaPath, DescribeSource());
+    private void WriteMeta()
+    {
+        File.WriteAllText(MetaPath, DescribeSource());
+    }
 
     private string DescribeSource()
     {
@@ -86,8 +91,8 @@ public sealed class SoundFontCache
 
     private static void ConvertDlsToSf2(string dlsPath, string sf2Path)
     {
-        var dls = Dls.DownloadableSounds.Load(dlsPath);
-        var sf2Bytes = Dls.DlsToSf2Converter.Convert(dls);
+        var dls = DownloadableSounds.Load(dlsPath);
+        var sf2Bytes = DlsToSf2Converter.Convert(dls);
         File.WriteAllBytes(sf2Path, sf2Bytes);
     }
 }

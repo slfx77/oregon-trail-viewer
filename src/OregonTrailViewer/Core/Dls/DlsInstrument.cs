@@ -3,9 +3,9 @@ using System.Buffers.Binary;
 namespace OregonTrailViewer.Core.Dls;
 
 /// <summary>
-/// A DLS instrument: identified by bank MSB/LSB + program, carries a list of
-/// regions (key/velocity zones), an optional articulation default, and a
-/// drum-or-melodic flag taken from the top bit of ulBank.
+///     A DLS instrument: identified by bank MSB/LSB + program, carries a list of
+///     regions (key/velocity zones), an optional articulation default, and a
+///     drum-or-melodic flag taken from the top bit of ulBank.
 /// </summary>
 public sealed class DlsInstrument
 {
@@ -32,14 +32,14 @@ public sealed class DlsInstrument
 
         var children = chunk.ReadListChildren();
         var insh = children.FindByHeader("insh")
-            ?? throw new InvalidDataException("DLS instrument has no insh header");
+                   ?? throw new InvalidDataException("DLS instrument has no insh header");
         if (insh.Size < 12)
         {
             throw new InvalidDataException("DLS insh chunk is truncated");
         }
 
         var inshSpan = insh.Data.Span;
-        var regionCount = (int)BinaryPrimitives.ReadUInt32LittleEndian(inshSpan[0..4]);
+        var regionCount = (int)BinaryPrimitives.ReadUInt32LittleEndian(inshSpan[..4]);
         var ulBank = BinaryPrimitives.ReadUInt32LittleEndian(inshSpan[4..8]);
         var ulInstrument = BinaryPrimitives.ReadUInt32LittleEndian(inshSpan[8..12]);
 
@@ -48,8 +48,8 @@ public sealed class DlsInstrument
             Program = (int)(ulInstrument & 0x7F),
             BankMsb = (int)((ulBank >> 8) & 0x7F),
             BankLsb = (int)(ulBank & 0x7F),
-            IsDrumKit = (ulBank >> 31) != 0,
-            Articulation = DlsArticulation.ReadFrom(children),
+            IsDrumKit = ulBank >> 31 != 0,
+            Articulation = DlsArticulation.ReadFrom(children)
         };
 
         var info = children.FindList("INFO");
@@ -84,6 +84,7 @@ public sealed class DlsInstrument
                 regionsRead++;
             }
         }
+
         return instrument;
     }
 }

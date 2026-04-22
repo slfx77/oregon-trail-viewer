@@ -23,6 +23,7 @@ The sample disc under `Sample/` is intentionally ignored by git so local referen
 - `include/otwin/`, `src/otwin/`: host-side C++ library code
 - `tools/otprobe/`: first inspection CLI
 - `tools/otresdump/`: positioned-bitmap descriptor / BMP extractor used by the viewer
+- `tools/otmatch/`: manifest-driven function byte matcher for original-vs-rebuilt verification
 - `src/OregonTrailViewer/`: standalone C# (WinUI 3) asset viewer
 - `tests/OregonTrailViewer.Tests/`: xUnit tests for the viewer's Core parsers
 - `docs/reverse-engineering-plan.md`: phased decompilation plan
@@ -77,6 +78,23 @@ Summary only:
 ```powershell
 build\bin\otprobe.exe "Sample\Oregon Trail CD\OTWIN32" --summary-only
 ```
+
+## Function Matching
+
+Recovered C++ under `src/otwin/reconstructed/` is compiled by CMake as a syntax
+and drift check. Byte matching is tracked separately with explicit function
+manifests:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\otmatch\match-functions.ps1 `
+  -ManifestPath tools\otmatch\functions.example.csv `
+  -OriginalPath "Sample\Oregon Trail CD\OTWIN32\Oregon32.exe" `
+  -CandidatePath "Sample\Oregon Trail CD\OTWIN32\Oregon32.exe"
+```
+
+Use `tools\ghidra\otwin32\run_function_match_manifest.ps1` to export original
+function ranges from Ghidra, then fill in rebuilt candidate RVAs or symbols as
+matching C++ functions become real compiled code.
 
 ## Project Principles
 

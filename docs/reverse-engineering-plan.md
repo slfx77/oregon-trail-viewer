@@ -43,6 +43,7 @@ This phase is where format understanding and the future standalone graphics-view
 ## Phase 3: Matching Build Strategy
 
 - Infer original compiler assumptions from the binary, debug strings, resource layout, and codegen patterns.
+- Current Win32 evidence points to Microsoft Visual C++ 4.0-era x86 tooling with a statically linked runtime; matching trials should use that as the first compiler target.
 - Keep recovered code in a form that can later be targeted at an older compiler or a compatibility build system.
 - Avoid premature rewrites during recovery. Name things clearly, but do not "clean up" behavior until it is proven.
 

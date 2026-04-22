@@ -62,7 +62,7 @@ public sealed class Sf2WriterTests
             SampleRate = 44100,
             OriginalPitch = 60,
             SampleType = Sf2SampleType.Mono,
-            EndLoop = (uint)(sampleBytes.Length / 2),
+            EndLoop = (uint)(sampleBytes.Length / 2)
         });
 
         var instrument = new Sf2Instrument { Name = "TestInstrument" };

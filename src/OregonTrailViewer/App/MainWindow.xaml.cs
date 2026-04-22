@@ -71,8 +71,8 @@ public sealed partial class MainWindow : Window
         if (titleBar is null) return;
 
         var isDark = (Content as FrameworkElement)?.ActualTheme == ElementTheme.Dark
-            || ((Content as FrameworkElement)?.ActualTheme == ElementTheme.Default
-                && Application.Current.RequestedTheme == ApplicationTheme.Dark);
+                     || ((Content as FrameworkElement)?.ActualTheme == ElementTheme.Default
+                         && Application.Current.RequestedTheme == ApplicationTheme.Dark);
 
         if (isDark)
         {

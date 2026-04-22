@@ -15,13 +15,13 @@ public sealed class MidiHeaderTests : IDisposable
 
     public void Dispose()
     {
-        if (Directory.Exists(_dir)) Directory.Delete(_dir, recursive: true);
+        if (Directory.Exists(_dir)) Directory.Delete(_dir, true);
     }
 
     [Fact]
     public void TryRead_ReturnsFormatTracksAndDivision()
     {
-        var path = HeaderFixtures.WriteMidi(_dir, "song.mid", format: 1, tracks: 3, division: 480);
+        var path = HeaderFixtures.WriteMidi(_dir, "song.mid", 1, 3, 480);
 
         var header = MidiHeader.TryRead(path);
 

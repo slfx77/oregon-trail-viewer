@@ -9,6 +9,33 @@ set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 
 include(CTest)
 
+add_library(otwinreconstructed_notes OBJECT
+    src/otwin/reconstructed/app/crt_allocation.cpp
+    src/otwin/reconstructed/app/crt_locale.cpp
+    src/otwin/reconstructed/app/crt_termination.cpp
+    src/otwin/reconstructed/app/import_thunks.cpp
+    src/otwin/reconstructed/app/runtime_audio.cpp
+    src/otwin/reconstructed/audio/mci_audio.cpp
+    src/otwin/reconstructed/graphics/positioned_bitmap.cpp
+    src/otwin/reconstructed/graphics/raw_indexed_bitmap.cpp
+    src/otwin/reconstructed/graphics/sprite_blitter.cpp
+    src/otwin/reconstructed/graphics/window_helpers.cpp
+    src/otwin/reconstructed/hunt/hunt_dialog.cpp
+    src/otwin/reconstructed/hunt/hunt_sprites.cpp
+    src/otwin/reconstructed/river/rafting_audio.cpp
+    src/otwin/reconstructed/river/river_crossing_graphics.cpp
+    src/otwin/reconstructed/trail/small_state_helpers.cpp
+    src/otwin/reconstructed/trail/trail_map_display.cpp
+)
+
+target_compile_features(otwinreconstructed_notes PRIVATE cxx_std_20)
+
+if(MSVC)
+    target_compile_options(otwinreconstructed_notes PRIVATE /W4 /permissive- /EHsc)
+else()
+    target_compile_options(otwinreconstructed_notes PRIVATE -Wall -Wextra -Wpedantic)
+endif()
+
 add_library(otwincore
     src/otwin/probe.cpp
 )

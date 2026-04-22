@@ -44,6 +44,38 @@ powershell -ExecutionPolicy Bypass -File tools\ghidra\otwin32\run_graphics_api_t
 
 That generates `output/graphics_api_callers.txt`, which groups caller functions around the imported resource-loading and palette/blit APIs.
 
+## Function Match Manifests
+
+When a function is ready to become compiled reconstruction work, export its
+original range into a matcher manifest:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\ghidra\otwin32\run_function_match_manifest.ps1 `
+  -Addresses 0x0040b690,0x0040b720
+```
+
+That writes `output/function_match_manifest.csv`. Copy the rows that are being
+actively reconstructed into a tracked manifest under `tools/otmatch/`, then use
+`tools/otmatch/match-functions.ps1` to compare original bytes against a rebuilt
+candidate PE.
+
+Use `-AllFunctions` only when intentionally creating a full-program inventory;
+the normal workflow is to track verified functions one subsystem at a time.
+
+## Small Function Inventory
+
+To find low-risk matching candidates by instruction count:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\ghidra\otwin32\run_small_function_inventory.ps1 `
+  -MaxInstructions 20 `
+  -TextOnly
+```
+
+That writes `output/small_functions_le20_text.csv`, sorted by instruction count,
+byte size, and address. The tracked pass summary lives in
+`docs/small-functions-pass.md`.
+
 ## Recommended Interactive Focus
 
 Start with `Oregon32.exe` and work outward from imported Win32 APIs:
