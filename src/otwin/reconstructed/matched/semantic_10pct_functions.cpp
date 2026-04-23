@@ -13,7 +13,7 @@ extern "C" int DAT_0043bc04;
 extern "C" int DAT_00439108;
 extern "C" int DAT_0043a68c = 0;
 
-extern "C" int __cdecl OtComputePartyHealthScoreDependency_RealCpp();
+extern "C" short __cdecl OtComputePartyHealthScoreDependency_RealCpp();
 extern "C" int __cdecl OtRandomBelow_RealCpp(int upper_bound);
 extern "C" short __cdecl OtResolveBrokenSupplyEventDependency_RealCpp(
     void* event,
@@ -274,7 +274,7 @@ struct RuntimeWindowState_00405720 {
     char reserved_00[4];
     void* main_window;
 
-    void OtToggleMenuItemCheckState_RealCpp(unsigned int menu_item_id);
+    void OtToggleMenuItemCheckState_RealCpp(int unused, unsigned int menu_item_id);
 };
 
 struct TrailUiState_0042b370 {
@@ -434,7 +434,7 @@ extern "C" void* DAT_004390bc = 0;
 extern "C" TrailGamePainter_0042f5c0* DAT_0043bc00 = 0;
 extern "C" short DAT_00439cf0[12] = { 0 };
 
-extern "C" int __cdecl OtComputePartyHealthScoreDependency_RealCpp()
+extern "C" short __cdecl OtComputePartyHealthScoreDependency_RealCpp()
 {
     return 0;
 }
@@ -607,18 +607,18 @@ int MainWindowCloseState_00403470::OtIsCloseConfirmationState_RealCpp() const
 // Maps the computed party health score into the trail-HUD condition string ID.
 extern "C" int __cdecl OtGetPartyHealthClassStringId_RealCpp()
 {
-    int score = OtComputePartyHealthScoreDependency_RealCpp();
+    short score = OtComputePartyHealthScoreDependency_RealCpp();
     register int string_id = 0x90;
 
-    if (static_cast<short>(score) > 1000) {
+    if (score > 1000) {
         string_id = 0x91;
     }
 
-    if (static_cast<short>(score) > 2000) {
+    if (score > 2000) {
         ++string_id;
     }
 
-    if (static_cast<short>(score) > 3000) {
+    if (score > 3000) {
         ++string_id;
     }
 
@@ -994,6 +994,7 @@ void HuntSpriteList_00412ea0::OtRemoveHuntSpriteSlot_RealCpp(int slot_index)
 // Toggles a check mark on the application's Options submenu and redraws the
 // menu bar.
 void RuntimeWindowState_00405720::OtToggleMenuItemCheckState_RealCpp(
+    int,
     unsigned int menu_item_id)
 {
     void* menu = PTR_GetMenu_00405720(main_window);
@@ -1150,8 +1151,8 @@ extern "C" short __fastcall OtChooseRandomLivingPartyMemberSlot_RealCpp(
     JourneyState_00424e30* journey)
 {
     short living_slots[5];
-    short slot = 1;
     short count = 0;
+    short slot = 1;
 
     living_slots[0] = 0;
     living_slots[1] = 0;
@@ -1159,13 +1160,13 @@ extern "C" short __fastcall OtChooseRandomLivingPartyMemberSlot_RealCpp(
     living_slots[3] = 0;
     living_slots[4] = 0;
 
-    do {
+    while (slot < 5) {
         if (journey->member_state[slot] != 0x0f) {
+            living_slots[count] = slot;
             ++count;
-            living_slots[count - 1] = slot;
         }
         ++slot;
-    } while (slot < 5);
+    }
 
     if (count == 0) {
         return 0;
@@ -1193,13 +1194,12 @@ extern "C" void __fastcall OtConsumeDailyFood_RealCpp(JourneyState_00424e30* jou
             static_cast<short>(journey->food_from_hunting - food_used);
     }
 
-    food_used = journey->food_from_hunting;
-    if (food_used < 0) {
-        food_used = static_cast<short>(journey->food_from_plants + food_used);
-        journey->food_from_plants = food_used;
+    if (journey->food_from_hunting < 0) {
+        journey->food_from_plants = static_cast<short>(
+            journey->food_from_plants + journey->food_from_hunting);
         journey->food_from_hunting = 0;
 
-        if (food_used < 0) {
+        if (journey->food_from_plants < 0) {
             journey->food_from_plants = 0;
         }
     }
@@ -1212,36 +1212,13 @@ extern "C" void __fastcall OtConsumeDailyFood_RealCpp(JourneyState_00424e30* jou
 extern "C" int __fastcall OtComputePartyHealthScore_RealCpp(
     JourneyState_00424e30* journey)
 {
-    short score = journey->health_penalty_b;
     short scale = 20;
-
-    score = static_cast<short>(score / scale);
-
-    {
-        short value = journey->wagon_wheels;
-        value = static_cast<short>(value * scale);
-        score = static_cast<short>(score + value);
-    }
-
-    {
-        short value = journey->wagon_tongues;
-        value = static_cast<short>(value + 10);
-        value = static_cast<short>(value * 25);
-        score = static_cast<short>(score + value);
-    }
-
-    {
-        short value = journey->wagon_axles;
-        value = static_cast<short>(value * 35);
-        score = static_cast<short>(score + value);
-    }
-
-    {
-        short value = journey->health_penalty_a;
-        value = static_cast<short>(value * 3);
-        score = static_cast<short>(value + score * 2);
-    }
-
+    short score = static_cast<short>(journey->health_penalty_b / scale);
+    score = static_cast<short>(score + journey->wagon_wheels * scale);
+    score = static_cast<short>(
+        score + (journey->wagon_tongues + 10) * 25);
+    score = static_cast<short>(score + journey->wagon_axles * 35);
+    score = static_cast<short>(journey->health_penalty_a * 3 + score * 2);
     score = static_cast<short>(score + journey->food_from_plants);
     score = static_cast<short>(score + journey->food_from_hunting);
     return score;

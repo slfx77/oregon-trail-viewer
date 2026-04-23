@@ -180,8 +180,9 @@ The first real C++ match candidates are in:
 Current VC4 semantic matching status:
 
 - Total functions in `tools/ghidra/otwin32/output/function_match_manifest_all.csv`: `787`
-- Accepted real-C++/VC4-runtime byte-identical matches in `tools/otmatch/functions.vc40-real-cpp.csv`: `158`
-- Coverage: `158/787` (`20.08%`), meeting the `20%` semantic C++ threshold.
+- Accepted real-C++/VC4-runtime byte-identical matches in `tools/otmatch/functions.vc40-real-cpp.csv`: `237`
+- Coverage: `237/787` (`30.11%`).
+- The `30%` threshold is `237/787`, and the current accepted semantic VC4 set now meets it without counting byte-literal or naked-assembly scaffolds.
 - Verification command:
 
 ```powershell
@@ -241,7 +242,7 @@ result:
 
 - `tools/otmatch/functions.real-cpp.csv`: `18/18` matched with the modern candidate DLL.
 - `tools/otmatch/functions.csv`: `19/19` matched with the modern candidate DLL.
-- `tools/otmatch/functions.vc40-real-cpp.csv`: `158/158` matched with the VC4 candidate DLL.
+- `tools/otmatch/functions.vc40-real-cpp.csv`: `237/237` matched with the VC4 candidate DLL.
 - generated `<=20` bootstrap remains `353/353` matched with the VC4 candidate DLL.
 - generated `50pct` coverage bootstrap is `50/50` matched with the VC4 candidate DLL.
 - generated `60pct` coverage bootstrap is `69/69` matched with the VC4 candidate DLL.
@@ -274,7 +275,7 @@ The `50pct`, `60pct`, and `70pct` bootstraps add the next smallest unmatched
 contiguous functions to cross the fifty-, sixty-, and seventy-percent coverage
 thresholds.
 The semantic real-C++ subset is tracked separately by
-`tools/otmatch/functions.vc40-real-cpp.csv`, currently `158/158`.
+`tools/otmatch/functions.vc40-real-cpp.csv`, currently `237/237`.
 
 ## Visual C++ 4.0 Toolchain Trial
 
@@ -306,8 +307,8 @@ Initial VC4 match results against the modern-focused manifests:
 Current accepted VC4 real-C++ manifest:
 
 - Manifest: `tools/otmatch/functions.vc40-real-cpp.csv`
-- Result: `158/158` matched.
-- Whole-program real-C++/VC4-runtime coverage: `158/787`, or `20.08%`.
+- Result: `237/237` matched.
+- Whole-program real-C++/VC4-runtime coverage: `237/787`, or `30.11%`.
 - New no-op callback promotion: `OtNoopCallback_0042aac0`.
 - New dialog/window promotion: `OtResizeControl`.
 - New trail-state promotions: `OtResetTrailActionState` and `OtMarkTrailDialogActive`.
@@ -324,7 +325,12 @@ Current accepted VC4 real-C++ manifest:
 - New CRT/runtime promotions: `getSystemCP`, `_CPtoLCID`, and `__freebuf`.
 - New VC4 CRT and C++ runtime object promotions include integer conversion, stream I/O, multibyte-character helpers, SEH/C++ exception helpers, argv/environment helpers, and CRT string helpers pulled from `LIBC.LIB`.
 - New small game-code promotions: `FUN_0041a100` flushes pending route mileage into the applied-mile accumulator; `FUN_00428180` and `FUN_004281a0` step the paired river-animation counters.
+- Additional VC4 CRT/runtime promotions now cover startup, printf output, time/environment/heap/file I/O helpers, COMDLG32/KERNEL32 import thunks, `__chkstk`, and additional C++ exception-support routines.
+- Additional semantic game-code promotions now cover river-crossing ox-loss rolling, the river zero-fill helper, grave-site runtime initialization, active dialog destruction, party recovery/death follow-up clearing, and trail delay text formatting.
+- Additional semantic game-code promotions now also cover the shared message-dialog launcher, scene-mode owner-window messaging, close-confirmation handling, active edit-text commit/focus restoration, and main-window WNDCLASS registration.
 - `OtAdvanceGameDate` is temporarily demoted from the accepted manifest because the current source still expresses the right calendar behavior but no longer reproduces the original register allocation after the VC4 runtime-link pass.
+
+Thirty-percent status: `237` accepted rows are required for `30%`, and the verified manifest is now at `237`. The generated small-function scaffold still has many byte-identical candidates available, but those are not counted in this real-C++/VC4-runtime subset until each row is replaced by semantic C++ source or a directly linked VC4 runtime object.
 
 Current VC4 real-C++ mismatches:
 

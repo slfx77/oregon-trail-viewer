@@ -150,6 +150,14 @@ struct RiverZeroBlock_0042fd80 {
     char reserved_00[4];
     unsigned long dwords[0x4d];
     unsigned short tail;
+
+    RiverZeroBlock_0042fd80* OtClearRiverZeroBlock_RealCpp();
+};
+
+struct GraveSiteRuntime_00411ee0 {
+    short active_grave_index;
+
+    GraveSiteRuntime_00411ee0* OtInitGraveSiteRuntime_RealCpp();
 };
 #pragma pack(pop)
 
@@ -406,8 +414,8 @@ void RiverCrossingView_00427f00::OtShowRiverCrossingView_RealCpp(
     void* dc,
     void* owner)
 {
-    register void* draw_dc = dc;
-    register RiverCrossingView_00427f00* view = this;
+    RiverCrossingView_00427f00* view = this;
+    void* draw_dc = dc;
 
     PTR_ShowWindow_00427f00_next(view->child_window, 5);
     view->base_bitmap->OtBlitRawIndexedBitmapDependency_RealCpp(draw_dc, 0x3b, 1);
@@ -427,8 +435,9 @@ void TrailMapView_00405fb0::OtDrawTrailMapProgressSegment_RealCpp(
             progress_points[previous_index].x,
             progress_points[previous_index].y,
             0);
-        int y = progress_points[current_index].y;
-        int x = progress_points[current_index].x;
+        TrailMapPoint_00405fb0* current_point = &progress_points[current_index];
+        int y = current_point->y;
+        int x = current_point->x;
         PTR_LineTo_00405fb0(
             dc,
             x,
@@ -460,6 +469,20 @@ void TrailProgressView_0042c0b0::OtComputeTrailProgressRange_RealCpp(
     }
 
     *last_mile = DAT_00439d58->current_route_mile - *first_mile + marker;
+}
+
+// Clears the river/travel scratch block after the leading vtable/state word.
+RiverZeroBlock_0042fd80* RiverZeroBlock_0042fd80::OtClearRiverZeroBlock_RealCpp()
+{
+    memset(dwords, 0, sizeof(dwords) + sizeof(tail));
+    return this;
+}
+
+// Initializes the grave-site runtime block before loading grave records.
+GraveSiteRuntime_00411ee0* GraveSiteRuntime_00411ee0::OtInitGraveSiteRuntime_RealCpp()
+{
+    active_grave_index = -1;
+    return this;
 }
 
 #pragma optimize("", on)

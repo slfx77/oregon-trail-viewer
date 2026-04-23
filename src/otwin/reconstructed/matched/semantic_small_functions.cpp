@@ -31,6 +31,9 @@ extern "C" void __cdecl OtStopWaveAudioDependency_RealCpp();
 extern "C" int __cdecl OtTimeDependency_RealCpp(int* timer);
 extern "C" void __cdecl OtSeedRandomDependency_RealCpp(unsigned int seed);
 extern "C" int __cdecl OtRandomDependency_RealCpp();
+extern "C" void* __cdecl memset(void* destination, int value, unsigned int size);
+
+#pragma intrinsic(memset)
 
 extern "C" int (__stdcall *PTR_GetOpenFileNameA_00430550)(void* open_file_name) = 0;
 extern "C" int (__stdcall *PTR_GetSaveFileNameA_00430556)(void* open_file_name) = 0;
@@ -410,11 +413,7 @@ void PartyFollowupEventObject_004165c0::OtSetPartyRecoveryEventPendingState_Real
 {
     pending = static_cast<short>(pending_value);
     if (pending_value == 0) {
-        member_followup_flags[0] = 0;
-        member_followup_flags[1] = 0;
-        member_followup_flags[2] = 0;
-        member_followup_flags[3] = 0;
-        member_followup_flags[4] = 0;
+        memset(member_followup_flags, 0, sizeof(member_followup_flags));
     }
 }
 #pragma optimize("", on)
@@ -430,11 +429,7 @@ void PartyFollowupEventObject_004165c0::OtSetPartyDeathEventPendingState_RealCpp
 {
     pending = static_cast<short>(pending_value);
     if (pending_value == 0) {
-        member_followup_flags[0] = 0;
-        member_followup_flags[1] = 0;
-        member_followup_flags[2] = 0;
-        member_followup_flags[3] = 0;
-        member_followup_flags[4] = 0;
+        memset(member_followup_flags, 0, sizeof(member_followup_flags));
     }
 }
 #pragma optimize("", on)
@@ -637,13 +632,13 @@ void RiverCrossingState_00428e80::OtRenderRiverCrossingSpriteLayerDependency_Rea
 #pragma optimize("t", on)
 void RiverCrossingState_00428e80::OtShowRiverCrossingView_RealCpp(void* dc, void* owner_window)
 {
+    register RiverCrossingState_00428e80* state = this;
     register void* render_dc = dc;
     void* owner = owner_window;
-    void* window = caption_window;
 
-    PTR_ShowWindow_00427f00(window, 5);
-    base_bitmap->OtBlitRawIndexedBitmapDependency_RealCpp(render_dc, 0x3b, 1);
-    OtUpdateRiverCrossingOverlayDependency_RealCpp(render_dc, owner);
+    PTR_ShowWindow_00427f00(state->caption_window, 5);
+    state->base_bitmap->OtBlitRawIndexedBitmapDependency_RealCpp(render_dc, 0x3b, 1);
+    state->OtUpdateRiverCrossingOverlayDependency_RealCpp(render_dc, owner);
 }
 #pragma optimize("", on)
 
