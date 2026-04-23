@@ -15,6 +15,10 @@ extern "C" int DAT_0043a68c = 0;
 
 extern "C" int __cdecl OtComputePartyHealthScoreDependency_RealCpp();
 extern "C" int __cdecl OtRandomBelow_RealCpp(int upper_bound);
+extern "C" short __cdecl OtResolveBrokenSupplyEventDependency_RealCpp(
+    void* event,
+    short supply_count,
+    unsigned short shortage_flag);
 extern "C" void __cdecl OtTriggerTrailEventById_RealCpp(short event_id);
 extern "C" short __fastcall OtChooseRandomLivingPartyMemberSlotDependency_RealCpp(const void* party);
 extern "C" int __cdecl OtStrToLongDependency_RealCpp(const char* text);
@@ -250,6 +254,9 @@ struct TrailEventRunner_00416c50 {
     void OtRunSnowboundWagonEvent_RealCpp();
     void OtRunWrongTrailEvent_RealCpp();
     void OtRunOxSickEvent_RealCpp();
+    void OtRunBrokenWagonWheelEvent_RealCpp();
+    void OtRunBrokenWagonAxleEvent_RealCpp();
+    void OtRunBrokenWagonTongueEvent_RealCpp();
 };
 
 struct TrailEventTextState_0041ac80 {
@@ -388,6 +395,7 @@ extern "C" TrailEventTextState_0041ac80 DAT_0043b6a0;
 extern "C" void* DAT_0043b6a8 = 0;
 extern "C" char DAT_0043b650[1] = { 0 };
 extern "C" void* DAT_0043b64c = 0;
+extern "C" char DAT_0043b678[0x1d] = { 0 };
 extern "C" void* DAT_00439bd4 = 0;
 extern "C" void* DAT_004390a8 = 0;
 extern "C" void* DAT_004390ac = 0;
@@ -484,6 +492,14 @@ extern "C" void __cdecl OtFreeHeapBlockDependency_RealCpp(void*)
 
 extern "C" void __cdecl OtResetTrailEventRuntimeDependency_RealCpp()
 {
+}
+
+extern "C" short __cdecl OtResolveBrokenSupplyEventDependency_RealCpp(
+    void*,
+    short,
+    unsigned short)
+{
+    return 0;
 }
 
 extern "C" short __cdecl OtChooseFordRiverResultDependency_RealCpp()
@@ -1484,6 +1500,96 @@ void TrailEventRunner_00416c50::OtRunWrongTrailEvent_RealCpp()
             static_cast<unsigned short>(event->message_count),
             reinterpret_cast<long>(DAT_0043b650));
     }
+}
+
+// 004173d0
+//
+// Handles a broken wagon wheel event, consuming the route-stop spare flag when
+// possible before committing the remaining wheel count.
+void TrailEventRunner_00416c50::OtRunBrokenWagonWheelEvent_RealCpp()
+{
+    TrailEventRunner_00416c50* event = this;
+
+    PTR_LoadStringA_004177e0(DAT_004390a8, 0x38a, DAT_0043b678, 0x1d);
+    JourneyState_00424e30* source = DAT_00439d58;
+    DAT_0043b6a8 = DAT_0043b678;
+    short wheels = OtResolveBrokenSupplyEventDependency_RealCpp(
+        event,
+        source->wagon_wheels,
+        2);
+    JourneyState_00424e30* journey = DAT_00439d58;
+    short* flags = &journey->route_stop_flags;
+    short route_stop_flags = *flags;
+    short spare_flag = static_cast<short>(route_stop_flags & 2);
+
+    if (spare_flag != 0 && wheels > 0) {
+        if (spare_flag != 0) {
+            *flags = static_cast<short>(route_stop_flags ^ 2);
+        }
+        --wheels;
+    }
+
+    journey->wagon_wheels = wheels;
+}
+
+// 004172d0
+//
+// Handles a broken wagon axle event, using the same broken-supply flow as
+// wheels but with the axle inventory and shortage bit.
+void TrailEventRunner_00416c50::OtRunBrokenWagonAxleEvent_RealCpp()
+{
+    TrailEventRunner_00416c50* event = this;
+
+    PTR_LoadStringA_004177e0(DAT_004390a8, 0x38c, DAT_0043b678, 0x1d);
+    JourneyState_00424e30* source = DAT_00439d58;
+    DAT_0043b6a8 = DAT_0043b678;
+    short axles = OtResolveBrokenSupplyEventDependency_RealCpp(
+        event,
+        source->wagon_axles,
+        4);
+    JourneyState_00424e30* journey = DAT_00439d58;
+    short* flags = &journey->route_stop_flags;
+    short route_stop_flags = *flags;
+    short spare_flag = static_cast<short>(route_stop_flags & 4);
+
+    if (spare_flag != 0 && axles > 0) {
+        if (spare_flag != 0) {
+            *flags = static_cast<short>(route_stop_flags ^ 4);
+        }
+        --axles;
+    }
+
+    journey->wagon_axles = axles;
+}
+
+// 00417350
+//
+// Handles a broken wagon tongue event, updating tongue inventory and the
+// matching spare/shortage bit after the shared broken-supply resolution.
+void TrailEventRunner_00416c50::OtRunBrokenWagonTongueEvent_RealCpp()
+{
+    TrailEventRunner_00416c50* event = this;
+
+    PTR_LoadStringA_004177e0(DAT_004390a8, 0x38e, DAT_0043b678, 0x1d);
+    JourneyState_00424e30* source = DAT_00439d58;
+    DAT_0043b6a8 = DAT_0043b678;
+    short tongues = OtResolveBrokenSupplyEventDependency_RealCpp(
+        event,
+        source->wagon_tongues,
+        8);
+    JourneyState_00424e30* journey = DAT_00439d58;
+    short* flags = &journey->route_stop_flags;
+    short route_stop_flags = *flags;
+    short spare_flag = static_cast<short>(route_stop_flags & 8);
+
+    if (spare_flag != 0 && tongues > 0) {
+        if (spare_flag != 0) {
+            *flags = static_cast<short>(route_stop_flags ^ 8);
+        }
+        --tongues;
+    }
+
+    journey->wagon_tongues = tongues;
 }
 
 // 00416de0

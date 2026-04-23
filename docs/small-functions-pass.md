@@ -180,8 +180,8 @@ The first real C++ match candidates are in:
 Current VC4 semantic matching status:
 
 - Total functions in `tools/ghidra/otwin32/output/function_match_manifest_all.csv`: `787`
-- Accepted real-C++ byte-identical matches in `tools/otmatch/functions.vc40-real-cpp.csv`: `84`
-- Coverage: `84/787` (`10.67%`), continuing toward the `20%` semantic C++ threshold.
+- Accepted real-C++/VC4-runtime byte-identical matches in `tools/otmatch/functions.vc40-real-cpp.csv`: `158`
+- Coverage: `158/787` (`20.08%`), meeting the `20%` semantic C++ threshold.
 - Verification command:
 
 ```powershell
@@ -241,7 +241,7 @@ result:
 
 - `tools/otmatch/functions.real-cpp.csv`: `18/18` matched with the modern candidate DLL.
 - `tools/otmatch/functions.csv`: `19/19` matched with the modern candidate DLL.
-- `tools/otmatch/functions.vc40-real-cpp.csv`: `84/84` matched with the VC4 candidate DLL.
+- `tools/otmatch/functions.vc40-real-cpp.csv`: `158/158` matched with the VC4 candidate DLL.
 - generated `<=20` bootstrap remains `353/353` matched with the VC4 candidate DLL.
 - generated `50pct` coverage bootstrap is `50/50` matched with the VC4 candidate DLL.
 - generated `60pct` coverage bootstrap is `69/69` matched with the VC4 candidate DLL.
@@ -254,6 +254,7 @@ The current whole-program denominator comes from Ghidra's full function manifest
 - Source: `tools/ghidra/otwin32/output/function_match_manifest_all.csv`
 - Total functions: `787`
 - Ten-percent threshold: `79` functions.
+- Twenty-percent threshold: `158` functions.
 - Fifty-percent threshold: `394` functions.
 - Sixty-percent threshold: `473` functions.
 - Seventy-percent threshold: `551` functions.
@@ -273,7 +274,7 @@ The `50pct`, `60pct`, and `70pct` bootstraps add the next smallest unmatched
 contiguous functions to cross the fifty-, sixty-, and seventy-percent coverage
 thresholds.
 The semantic real-C++ subset is tracked separately by
-`tools/otmatch/functions.vc40-real-cpp.csv`, currently `84/84`.
+`tools/otmatch/functions.vc40-real-cpp.csv`, currently `158/158`.
 
 ## Visual C++ 4.0 Toolchain Trial
 
@@ -305,7 +306,8 @@ Initial VC4 match results against the modern-focused manifests:
 Current accepted VC4 real-C++ manifest:
 
 - Manifest: `tools/otmatch/functions.vc40-real-cpp.csv`
-- Result: `84/84` matched.
+- Result: `158/158` matched.
+- Whole-program real-C++/VC4-runtime coverage: `158/787`, or `20.08%`.
 - New no-op callback promotion: `OtNoopCallback_0042aac0`.
 - New dialog/window promotion: `OtResizeControl`.
 - New trail-state promotions: `OtResetTrailActionState` and `OtMarkTrailDialogActive`.
@@ -320,6 +322,9 @@ Current accepted VC4 real-C++ manifest:
 - New sprite cleanup promotion: `OtFreeSpriteBlitter`.
 - New route/progress promotions: `OtLoadRouteDescriptor` and `OtComputeTrailProgressRange`.
 - New CRT/runtime promotions: `getSystemCP`, `_CPtoLCID`, and `__freebuf`.
+- New VC4 CRT and C++ runtime object promotions include integer conversion, stream I/O, multibyte-character helpers, SEH/C++ exception helpers, argv/environment helpers, and CRT string helpers pulled from `LIBC.LIB`.
+- New small game-code promotions: `FUN_0041a100` flushes pending route mileage into the applied-mile accumulator; `FUN_00428180` and `FUN_004281a0` step the paired river-animation counters.
+- `OtAdvanceGameDate` is temporarily demoted from the accepted manifest because the current source still expresses the right calendar behavior but no longer reproduces the original register allocation after the VC4 runtime-link pass.
 
 Current VC4 real-C++ mismatches:
 
@@ -333,7 +338,7 @@ source shaping.
 Additional helpers investigated but not promoted in this pass:
 
 - `OtCanAdvanceTrailAnimation` and `OtSelectRouteLocationBitmapResourceId`: semantic C++ is clear, but current MSVC emits different branch/register structure around the same predicates.
-- `OtFlushPendingTrailMileage`, `OtGetPartyHealthClassStringId`, and `OtAddTrailDelayDays`: semantic C++ is clear, but the current codegen reorders small 16-bit operations or uses volatile registers where the original preserves a nonvolatile delay pointer.
+- `OtGetPartyHealthClassStringId` and `OtAddTrailDelayDays`: semantic C++ is clear, but the current codegen reorders small 16-bit operations or uses volatile registers where the original preserves a nonvolatile delay pointer.
 - `OtInitTrailWeatherState`, `OtFlushPendingTrailStopDistance`, and `OtFindCharOrTerminator`: semantic behavior is understood, but current MSVC register allocation or 16-bit store shaping does not yet reproduce the original byte ranges.
 - `OtSetPartyRecoveryEventPendingState` and `OtSetPartyDeathEventPendingState`: semantic C++ is clear, but current MSVC emits the same pending/flag stores without the original dead final this-pointer adjustment.
 - `OtStepRiverCrashSpriteUpLeftA/B`, `OtRunCrtInitializerRange`, and `OtInvokeRuntimeCallback`: investigated as small-match candidates but not promoted because current MSVC emits different arithmetic or branch/register shapes.
@@ -341,4 +346,4 @@ Additional helpers investigated but not promoted in this pass:
 - `OtFreeBlock` and `OtFlushPendingTrailDistance`: investigated but not promoted because current MSVC emits tailcalls or non-immediate 16-bit clears compared with the original byte ranges.
 - `OtCrtForwardRuntimeValue` at `00431ee0`: investigated but not promoted because current MSVC emits a direct memory push for the runtime global instead of the original `mov eax, [global]` then `push eax` sequence.
 - `OtShowRiverCrossingView`: semantic C++ is clear and speed-oriented VC4 codegen is close, but current source shaping assigns `this` and the HDC argument to the opposite saved registers from the original wrapper.
-- `AdjustPointer`, `siglookup`, `x_ismbbtype`, and `OtDrawTrailMapProgressSegment`: semantic C++ is clear or close, but current VC4 source shaping still differs in commutative addressing, boolean normalization, saved-register allocation, or final GDI argument-register order.
+- `siglookup`, `x_ismbbtype`, and `OtDrawTrailMapProgressSegment`: semantic C++ is clear or close, but current VC4 source shaping still differs in boolean normalization, saved-register allocation, or final GDI argument-register order.

@@ -34,10 +34,22 @@ extern "C" unsigned int (__stdcall *PTR_GetOEMCP_00433f00)() = 0;
 
 extern "C" int DAT_0043ad34 = 0;
 extern "C" unsigned int DAT_0043b3f0 = 0;
+extern "C" unsigned char DAT_0043ac18[0x101] = { 0 };
 extern "C" unsigned char DAT_0043ac19[0x100] = { 0 };
 extern "C" unsigned short DAT_0043a6a2[0x100] = { 0 };
 extern "C" int DAT_0043ac00 = 0;
+extern "C" int DAT_0043ad1c = 0;
+extern "C" int DAT_0043ad20 = 0;
+extern "C" int DAT_0043ad28 = 0;
+extern "C" int DAT_0043ad2c = 0;
+extern "C" int DAT_0043ad30 = 0;
 extern "C" void __cdecl OtFreeDependency_00432030(void* block);
+extern "C" unsigned int __cdecl OtStringLengthDependency2_RealCpp(const char* text);
+extern "C" void* __cdecl OtMallocDependency2_RealCpp(unsigned int size);
+extern "C" char* __cdecl OtStringCopyDependency2_RealCpp(char* destination, const char* source);
+extern "C" void* __cdecl memset(void* destination, int value, unsigned int size);
+
+#pragma intrinsic(memset)
 
 #pragma pack(push, 1)
 struct Pmd_00431d60 {
@@ -107,6 +119,38 @@ struct SignalLookupEntry_00435cb0 {
     int signal;
     int flags;
 };
+
+struct SbcsTable_00433fb0 {
+    unsigned long dwords[0x40];
+    unsigned char tail;
+};
+
+struct PendingMileageState_0041a100 {
+    char reserved_00[0x5c];
+    short applied_miles;
+    char reserved_5e[0x2c];
+    short pending_miles;
+};
+
+struct RiverCounterBlock_00428180 {
+    char reserved_00[0x28];
+    short timer_a;
+    short timer_b;
+};
+
+struct RiverCounterOwner_00428180 {
+    char reserved_000[0x98];
+    RiverCounterBlock_00428180* counters;
+
+    void OtStepRiverCounterPairA_RealCpp(int flags);
+    void OtStepRiverCounterPairB_RealCpp(int flags);
+};
+
+struct RiverZeroBlock_0042fd80 {
+    char reserved_00[4];
+    unsigned long dwords[0x4d];
+    unsigned short tail;
+};
 #pragma pack(pop)
 
 extern "C" SignalLookupEntry_00435cb0 DAT_0043ab80[0x10] = { 0 };
@@ -118,6 +162,21 @@ extern "C" JourneyState_0042c0b0* DAT_00439d58;
 
 extern "C" void __cdecl OtFreeDependency_00432030(void*)
 {
+}
+
+extern "C" unsigned int __cdecl OtStringLengthDependency2_RealCpp(const char*)
+{
+    return 0;
+}
+
+extern "C" void* __cdecl OtMallocDependency2_RealCpp(unsigned int)
+{
+    return 0;
+}
+
+extern "C" char* __cdecl OtStringCopyDependency2_RealCpp(char* destination, const char*)
+{
+    return destination;
 }
 
 void RawIndexedBitmap_00427f00::OtBlitRawIndexedBitmapDependency_RealCpp(
@@ -170,6 +229,77 @@ extern "C" void __stdcall OtLoadRouteDescriptor_RealCpp(short route_id)
     *static_cast<RouteDescriptorBlock_00424dd0*>(DAT_0043a094) = *source;
 
     PTR_FreeResource_00424dd0(resource_handle);
+}
+
+// Resets the VC runtime multibyte-character tables to single-byte mode.
+extern "C" void __cdecl setSBCS_RealCpp()
+{
+    memset(DAT_0043ac18, 0, sizeof(SbcsTable_00433fb0));
+    DAT_0043ad28 = 0;
+    DAT_0043ad1c = 0;
+    DAT_0043ad20 = 0;
+    DAT_0043ad2c = 0;
+    DAT_0043ad30 = 0;
+}
+
+// Moves a pending route-mile adjustment into the applied-mile accumulator.
+extern "C" void __fastcall OtFlushPendingMileageAdjustment_RealCpp(
+    PendingMileageState_0041a100* state)
+{
+    short pending_miles = state->pending_miles;
+    state->pending_miles = 0;
+    state->applied_miles = static_cast<short>(state->applied_miles + pending_miles);
+}
+
+// Decrements two river-animation counters unless the caller marks the tick as skipped.
+void RiverCounterOwner_00428180::OtStepRiverCounterPairA_RealCpp(int flags)
+{
+    if ((flags & 1) == 0) {
+        counters->timer_a = static_cast<short>(counters->timer_a - 2);
+        --counters->timer_b;
+    }
+}
+
+// Same counter-pair update used by a second river-animation phase.
+void RiverCounterOwner_00428180::OtStepRiverCounterPairB_RealCpp(int flags)
+{
+    if ((flags & 1) == 0) {
+        counters->timer_a = static_cast<short>(counters->timer_a - 2);
+        --counters->timer_b;
+    }
+}
+
+// Counts characters up to either a nul terminator or a maximum count.
+extern "C" unsigned int __cdecl _strncnt_RealCpp(const char* text, unsigned int max_count)
+{
+    const char* cursor = text;
+
+    if (max_count != 0) {
+        do {
+            if (*cursor == 0) {
+                break;
+            }
+            ++cursor;
+        } while (--max_count != 0);
+    }
+
+    return cursor - text;
+}
+
+// Duplicates a string using the CRT heap and multibyte-safe copy helper.
+extern "C" char* __cdecl __strdup_RealCpp(const char* text)
+{
+    char* duplicate = 0;
+
+    if (text != 0) {
+        duplicate = static_cast<char*>(
+            OtMallocDependency2_RealCpp(OtStringLengthDependency2_RealCpp(text) + 1));
+        if (duplicate != 0) {
+            OtStringCopyDependency2_RealCpp(duplicate, text);
+        }
+    }
+
+    return duplicate;
 }
 
 // Resolves CRT code-page sentinels to the current Windows ANSI/OEM code page.
