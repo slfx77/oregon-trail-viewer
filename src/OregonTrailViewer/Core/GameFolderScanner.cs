@@ -342,7 +342,10 @@ public static class GameFolderScanner
         }
 
         if (!hasPalette) return null;
-        if (!PeRawBitmapRegistry.TryGet(entry.Name.Id, out var definition)) return null;
+        var registry = module.Format == ContainerFormat.Ne
+            ? NeRawBitmapRegistry.Instance
+            : PeRawBitmapRegistry.Instance;
+        if (!registry.TryGet(entry.Name.Id, out var definition)) return null;
         return BuildRawBitmapNode(module, entry, definition, containerPath);
     }
 
@@ -371,7 +374,7 @@ public static class GameFolderScanner
     private static ScanNode? BuildRawBitmapNode(
         IResourceContainer module,
         ResourceEntry entry,
-        PeRawBitmapDefinition definition,
+        RawBitmapDefinition definition,
         string containerPath)
     {
         var size = module.GetResourceSize(entry.Type.Id, entry.Name.Id);
@@ -379,35 +382,19 @@ public static class GameFolderScanner
 
         int width;
         var height = definition.Height;
-        var displaySize = (long)size;
-
-        // NE resources are zero-padded up to a sector boundary, so the
-        // reported size overshoots the actual bitmap bytes. Trim the
-        // trailing zeros before dividing or we'll compute a too-wide
-        // stride for filmstrips and render a diagonally-sheared image;
-        // even for fixed-width entries we want the displayed size to
-        // reflect the real payload rather than the sector allocation.
-        uint effective = size;
-        if (module.Format == ContainerFormat.Ne)
-        {
-            var bytes = module.LoadResource(entry.Type.Id, entry.Name.Id);
-            var lastNonZero = bytes.Length;
-            while (lastNonZero > 0 && bytes[lastNonZero - 1] == 0) lastNonZero--;
-            effective = (uint)lastNonZero;
-            displaySize = lastNonZero;
-        }
-
         if (definition.FixedWidth is int fixedWidth)
         {
             width = fixedWidth;
         }
         else
         {
-            // Filmstrip: recover the strip width from the effective payload.
+            // Filmstrip: recover the strip width from the payload size.
             // Reject payloads that don't divide cleanly — likely not the
-            // format we expect.
-            if (effective == 0 || effective % (uint)height != 0) return null;
-            width = (int)(effective / (uint)height);
+            // format we expect. NE registry entries always carry an explicit
+            // FixedWidth, so this branch only runs on the PE side where the
+            // reported size is exact.
+            if (size % (uint)height != 0) return null;
+            width = (int)(size / (uint)height);
         }
 
         var prefix = definition.DisplayPrefix ?? definition.Category;
@@ -418,7 +405,7 @@ public static class GameFolderScanner
         {
             ResourceTypeId = entry.Type.Id,
             ResourceNameId = entry.Name.Id,
-            SizeBytes = displaySize,
+            SizeBytes = size,
             BitmapWidth = width,
             BitmapHeight = height,
             Detail = $"{width}x{height}, 8bpp"
