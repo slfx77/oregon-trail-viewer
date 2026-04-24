@@ -5,19 +5,21 @@ namespace OregonTrailViewer.Core.Converters;
 
 public static class StringTableConverter
 {
+    static StringTableConverter()
+    {
+        // NE string tables decode with Windows-1252, which is not bundled
+        // with .NET on non-Windows TFMs; the CodePages provider backfills it.
+        Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+    }
+
     public static ConversionResult Convert(ScanNode node, string outputRoot)
     {
         ArgumentNullException.ThrowIfNull(node);
         ArgumentException.ThrowIfNullOrEmpty(outputRoot);
 
-        if (node.Kind != NodeKind.PeStringTable)
+        if (node.Kind != NodeKind.StringTable)
         {
-            return ConversionResult.Fail(node, "Not a PE string table");
-        }
-
-        if (!OperatingSystem.IsWindows())
-        {
-            return ConversionResult.Fail(node, "PE resource extraction requires Windows");
+            return ConversionResult.Fail(node, "Not a string table");
         }
 
         if (node.ResourceNameId is not int blockId)
@@ -25,11 +27,13 @@ public static class StringTableConverter
             return ConversionResult.Fail(node, "Missing block id");
         }
 
+        var layout = node.StringTableLayout ?? StringTableLayout.Utf16Block16;
+
         try
         {
-            using var module = PeResources.Load(node.FilePath);
-            var bytes = PeResources.LoadResource(module, PeResources.RtString, (ushort)blockId);
-            var strings = ParseStringBlock(bytes, blockId);
+            using var module = ResourceContainer.Load(node.FilePath);
+            var bytes = module.LoadResource(PeResources.RtString, (ushort)blockId);
+            var strings = ParseStringBlock(bytes, blockId, layout);
 
             var container = Path.GetFileNameWithoutExtension(node.FilePath);
             var outDir = Path.Combine(outputRoot, "strings");
@@ -52,9 +56,19 @@ public static class StringTableConverter
         }
     }
 
-    public static IReadOnlyList<(int Id, string Value)> ParseStringBlock(byte[] bytes, int blockId)
+    public static IReadOnlyList<(int Id, string Value)> ParseStringBlock(
+        byte[] bytes, int blockId, StringTableLayout layout = StringTableLayout.Utf16Block16)
     {
         ArgumentNullException.ThrowIfNull(bytes);
+        return layout switch
+        {
+            StringTableLayout.NePascalAscii => ParseNePascalBlock(bytes, blockId),
+            _ => ParseUtf16Block16(bytes, blockId)
+        };
+    }
+
+    private static List<(int Id, string Value)> ParseUtf16Block16(byte[] bytes, int blockId)
+    {
         var results = new List<(int Id, string Value)>();
         var baseId = (blockId - 1) * 16;
         var offset = 0;
@@ -67,6 +81,31 @@ public static class StringTableConverter
             if (offset + byteCount > bytes.Length) break;
             var value = Encoding.Unicode.GetString(bytes, offset, byteCount);
             offset += byteCount;
+            results.Add((baseId + i, value));
+        }
+
+        return results;
+    }
+
+    private static List<(int Id, string Value)> ParseNePascalBlock(byte[] bytes, int blockId)
+    {
+        // NE RT_STRING uses the same 16-slot block model as PE, but each slot
+        // is a Pascal ASCII (u8 length + Windows-1252 bytes) record — not a
+        // u16 length + UTF-16 payload. Windows-1252 is the right decoder for
+        // the US-English Oregon Trail CD; Encoding.GetEncoding(1252) is always
+        // available in .NET for Windows releases.
+        var results = new List<(int Id, string Value)>();
+        var ansi = Encoding.GetEncoding(1252);
+        var baseId = (blockId - 1) * 16;
+        var offset = 0;
+        for (var i = 0; i < 16 && offset < bytes.Length; i++)
+        {
+            int length = bytes[offset];
+            offset += 1;
+            if (length == 0) continue;
+            if (offset + length > bytes.Length) break;
+            var value = ansi.GetString(bytes, offset, length);
+            offset += length;
             results.Add((baseId + i, value));
         }
 

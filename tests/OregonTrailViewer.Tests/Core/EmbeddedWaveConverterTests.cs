@@ -27,7 +27,7 @@ public sealed class EmbeddedWaveConverterTests : IDisposable
         if (dll is null) return;
 
         // 0x09C4 is the smallest embedded WAV in OREGON32.DLL (~4.6 KB).
-        var node = new ScanNode(NodeKind.PeEmbeddedWav, "Embedded WAV 0x09C4", dll)
+        var node = new ScanNode(NodeKind.EmbeddedWav, "Embedded WAV 0x09C4", dll)
         {
             ResourceTypeId = PeResources.RtRcData,
             ResourceNameId = 0x09C4

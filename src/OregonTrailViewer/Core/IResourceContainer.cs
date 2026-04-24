@@ -1,0 +1,52 @@
+using System.Runtime.InteropServices;
+
+namespace OregonTrailViewer.Core;
+
+/// <summary>
+///     Format-agnostic view over an executable's resource section. Implemented
+///     by both <see cref="PeResources.PeModule" /> (PE/LoadLibraryEx) and
+///     <see cref="NeResources.NeModule" /> (16-bit NE parsed from file bytes).
+/// </summary>
+public interface IResourceContainer : IDisposable
+{
+    ContainerFormat Format { get; }
+
+    IReadOnlyList<ResourceEntry> EnumerateResources();
+
+    byte[] LoadResource(ushort typeId, ushort nameId);
+
+    uint GetResourceSize(ushort typeId, ushort nameId);
+
+    byte[] LoadResourcePreview(ushort typeId, ushort nameId, int maxBytes);
+
+    byte[] LoadResourceBytesById(ResourceEntry entry);
+}
+
+public enum ContainerFormat
+{
+    Pe,
+    Ne
+}
+
+public readonly record struct ResourceId(bool IsName, ushort Id, string? Name)
+{
+    public static ResourceId FromIntPtr(IntPtr raw)
+    {
+        var value = raw.ToInt64();
+        if (value >> 16 == 0)
+        {
+            return new ResourceId(false, (ushort)(value & 0xFFFF), null);
+        }
+
+        var name = Marshal.PtrToStringUni(raw) ?? string.Empty;
+        return new ResourceId(true, 0, name);
+    }
+
+    public static ResourceId FromId(ushort id) => new(false, id, null);
+
+    public static ResourceId FromName(string name) => new(true, 0, name);
+
+    public override string ToString() => IsName ? Name ?? string.Empty : $"0x{Id:X4}";
+}
+
+public readonly record struct ResourceEntry(ResourceId Type, ResourceId Name);

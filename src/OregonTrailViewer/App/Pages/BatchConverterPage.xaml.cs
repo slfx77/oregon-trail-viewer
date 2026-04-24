@@ -89,7 +89,7 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable
         var tvn = new TreeViewNode
         {
             Content = node,
-            IsExpanded = node.Kind is NodeKind.Folder or NodeKind.PeContainer
+            IsExpanded = node.Kind is NodeKind.Folder or NodeKind.Container
         };
         foreach (var child in node.Children.OrderBy(c => c, comparer))
         {
@@ -188,16 +188,24 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable
                     PreviewImage.Source = new BitmapImage(new Uri(node.FilePath));
                     break;
 
-                case NodeKind.PeBitmapDescriptor:
+                case NodeKind.BitmapDescriptor:
                     await ShowImagePreviewAsync(node, BitmapResourceConverter.RenderToPngStream);
                     break;
 
-                case NodeKind.PeRawBitmap:
+                case NodeKind.RawBitmap:
                     await ShowImagePreviewAsync(node, RawBitmapConverter.RenderToPngStream);
                     break;
 
-                case NodeKind.PeCursor:
+                case NodeKind.Cursor:
                     await ShowImagePreviewAsync(node, CursorConverter.RenderToPngStream);
+                    break;
+
+                case NodeKind.Icon:
+                    await ShowImagePreviewAsync(node, IconConverter.RenderToPngStream);
+                    break;
+
+                case NodeKind.StandardBitmap:
+                    await ShowImagePreviewAsync(node, StandardBitmapConverter.RenderToPngStream);
                     break;
 
                 case NodeKind.LooseWav:
@@ -205,7 +213,7 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable
                     SetupMediaPlayer(node.FilePath);
                     break;
 
-                case NodeKind.PeEmbeddedWav:
+                case NodeKind.EmbeddedWav:
                     await ShowEmbeddedWavPreviewAsync(node);
                     break;
 
@@ -213,7 +221,7 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable
                     ShowAudioPreview(node, PreviewMode.Midi);
                     break;
 
-                case NodeKind.PeStringTable:
+                case NodeKind.StringTable:
                     ShowStringsPreview(node);
                     break;
 
@@ -255,7 +263,7 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable
 
     private void ShowStringsPreview(ScanNode node)
     {
-        if (!OperatingSystem.IsWindows() || node.ResourceNameId is not int blockId)
+        if (node.ResourceNameId is not int blockId)
         {
             ClearPreview();
             PreviewDetailText.Text = "String table preview unavailable";
@@ -271,9 +279,10 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable
 
         try
         {
-            using var module = PeResources.Load(node.FilePath);
-            var bytes = PeResources.LoadResource(module, PeResources.RtString, (ushort)blockId);
-            var strings = StringTableConverter.ParseStringBlock(bytes, blockId);
+            using var module = ResourceContainer.Load(node.FilePath);
+            var bytes = module.LoadResource(PeResources.RtString, (ushort)blockId);
+            var layout = node.StringTableLayout ?? StringTableLayout.Utf16Block16;
+            var strings = StringTableConverter.ParseStringBlock(bytes, blockId, layout);
             var rows = strings.Select(s => new StringPreviewRow(s.Id, s.Value)).ToList();
             StringsPreviewList.ItemsSource = rows;
             PreviewDetailText.Text = rows.Count == 0
@@ -722,11 +731,13 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable
     {
         return node.Kind switch
         {
-            NodeKind.PeBitmapDescriptor => BitmapFilterToggle.IsChecked == true,
-            NodeKind.PeRawBitmap => RawBitmapFilterToggle.IsChecked == true,
-            NodeKind.PeCursor => CursorFilterToggle.IsChecked == true,
-            NodeKind.PeEmbeddedWav => EmbeddedWavFilterToggle.IsChecked == true,
-            NodeKind.PeStringTable => StringsFilterToggle.IsChecked == true,
+            NodeKind.BitmapDescriptor => BitmapFilterToggle.IsChecked == true,
+            NodeKind.RawBitmap => RawBitmapFilterToggle.IsChecked == true,
+            NodeKind.StandardBitmap => StandardBitmapFilterToggle.IsChecked == true,
+            NodeKind.Cursor => CursorFilterToggle.IsChecked == true,
+            NodeKind.Icon => IconFilterToggle.IsChecked == true,
+            NodeKind.EmbeddedWav => EmbeddedWavFilterToggle.IsChecked == true,
+            NodeKind.StringTable => StringsFilterToggle.IsChecked == true,
             NodeKind.LooseBmp => LooseBmpFilterToggle.IsChecked == true,
             NodeKind.LooseMid => MidiFilterToggle.IsChecked == true,
             NodeKind.LooseWav => WaveFilterToggle.IsChecked == true,

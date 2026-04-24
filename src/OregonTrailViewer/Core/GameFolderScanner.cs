@@ -5,8 +5,6 @@ namespace OregonTrailViewer.Core;
 
 public static class GameFolderScanner
 {
-    private static readonly byte[] PeDosSignature = [(byte)'M', (byte)'Z'];
-
     private static readonly ConcurrentDictionary<string, bool>
         SiblingPaletteCache = new(StringComparer.OrdinalIgnoreCase);
 
@@ -93,8 +91,9 @@ public static class GameFolderScanner
 
         if (ext is ".exe" or ".dll")
         {
-            if (!LooksLikePe(path)) return null;
-            return BuildPeContainerNode(path, info);
+            var format = ResourceContainer.DetectFormat(path);
+            if (format is null) return null;
+            return BuildResourceContainerNode(path, info, format.Value);
         }
 
         return null;
@@ -135,21 +134,23 @@ public static class GameFolderScanner
 
     private static readonly (NodeKind Kind, string Label)[] ContainerSummaryLabels =
     [
-        (NodeKind.PeBitmapDescriptor, "descriptors"),
-        (NodeKind.PeRawBitmap, "raw bitmaps"),
-        (NodeKind.PeCursor, "cursors"),
-        (NodeKind.PeEmbeddedWav, "WAVs"),
-        (NodeKind.PeStringTable, "string blocks")
+        (NodeKind.BitmapDescriptor, "descriptors"),
+        (NodeKind.RawBitmap, "raw bitmaps"),
+        (NodeKind.StandardBitmap, "DIBs"),
+        (NodeKind.Cursor, "cursors"),
+        (NodeKind.Icon, "icons"),
+        (NodeKind.EmbeddedWav, "WAVs"),
+        (NodeKind.StringTable, "string blocks")
     ];
 
-    private static ScanNode? BuildPeContainerNode(string path, FileInfo info)
+    private static ScanNode? BuildResourceContainerNode(string path, FileInfo info, ContainerFormat format)
     {
-        if (!OperatingSystem.IsWindows()) return null;
+        if (format == ContainerFormat.Pe && !OperatingSystem.IsWindows()) return null;
 
-        PeResources.PeModule? module;
+        IResourceContainer? module;
         try
         {
-            module = PeResources.Load(path);
+            module = ResourceContainer.Load(path);
         }
         catch
         {
@@ -158,10 +159,10 @@ public static class GameFolderScanner
 
         using (module)
         {
-            IReadOnlyList<PeResources.ResourceEntry> entries;
+            IReadOnlyList<ResourceEntry> entries;
             try
             {
-                entries = PeResources.EnumerateResources(module);
+                entries = module.EnumerateResources();
             }
             catch
             {
@@ -170,9 +171,9 @@ public static class GameFolderScanner
 
             var hasPalette = entries.Any(e =>
                                  !e.Type.IsName && !e.Name.IsName && e.Type.Id == PeResources.PaletteType)
-                             || SiblingPeHasPalette(path);
+                             || SiblingContainerHasPalette(path);
 
-            var container = new ScanNode(NodeKind.PeContainer, info.Name, path)
+            var container = new ScanNode(NodeKind.Container, info.Name, path)
             {
                 SizeBytes = info.Length
             };
@@ -180,45 +181,119 @@ public static class GameFolderScanner
             foreach (var entry in entries.OrderBy(e => e.Type.ToString()).ThenBy(e => e.Name.ToString()))
             {
                 if (entry.Type.IsName || entry.Name.IsName) continue;
-                var child = TryBuildChildNode(module, entry, path, hasPalette);
+                var child = TryBuildChildNode(module, entry, path, hasPalette, format);
                 if (child is not null) container.AddChild(child);
             }
 
             if (container.Children.Count == 0) return null;
 
-            container.Detail = BuildContainerDetail(container);
+            container.Detail = BuildContainerDetail(container, format);
             return container;
         }
     }
 
     private static ScanNode? TryBuildChildNode(
-        PeResources.PeModule module,
-        PeResources.ResourceEntry entry,
+        IResourceContainer module,
+        ResourceEntry entry,
         string containerPath,
-        bool hasPalette)
+        bool hasPalette,
+        ContainerFormat format)
     {
         return entry.Type.Id switch
         {
             PeResources.PositionedBitmapType when hasPalette =>
                 BuildDescriptorNode(module, entry, containerPath),
             PeResources.RtString =>
-                BuildStringTableNode(module, entry, containerPath),
+                BuildStringTableNode(module, entry, containerPath, format),
             PeResources.RtRcData =>
                 BuildRcDataNode(module, entry, containerPath, hasPalette),
+            PeResources.RtBitmap =>
+                BuildStandardBitmapNode(module, entry, containerPath),
             PeResources.RtGroupCursor =>
                 BuildCursorNode(module, entry, containerPath),
+            PeResources.RtGroupIcon =>
+                BuildIconNode(module, entry, containerPath),
             _ => null
         };
     }
 
+    private static ScanNode? BuildStandardBitmapNode(
+        IResourceContainer module,
+        ResourceEntry entry,
+        string containerPath)
+    {
+        // Peek the BITMAPINFOHEADER to surface dimensions in the tree.
+        var header = module.LoadResourcePreview(entry.Type.Id, entry.Name.Id, 40);
+        if (header.Length < 40) return null;
+        var width = System.Buffers.Binary.BinaryPrimitives.ReadInt32LittleEndian(header.AsSpan(4));
+        var height = System.Buffers.Binary.BinaryPrimitives.ReadInt32LittleEndian(header.AsSpan(8));
+        var bitCount = System.Buffers.Binary.BinaryPrimitives.ReadUInt16LittleEndian(header.AsSpan(14));
+        if (width <= 0 || height == 0) return null;
+
+        var size = module.GetResourceSize(entry.Type.Id, entry.Name.Id);
+        return new ScanNode(
+            NodeKind.StandardBitmap,
+            $"Standard bitmap 0x{entry.Name.Id:X4}",
+            containerPath)
+        {
+            ResourceTypeId = entry.Type.Id,
+            ResourceNameId = entry.Name.Id,
+            SizeBytes = size,
+            BitmapWidth = width,
+            BitmapHeight = Math.Abs(height),
+            Detail = $"{width}x{Math.Abs(height)}, {bitCount}bpp"
+        };
+    }
+
+    private static ScanNode? BuildIconNode(
+        IResourceContainer module,
+        ResourceEntry entry,
+        string containerPath)
+    {
+        // Peek the GROUP_ICON directory entry (same 14-byte layout as
+        // CURSORDIR) to surface dimensions in the tree.
+        try
+        {
+            var group = module.LoadResource(entry.Type.Id, entry.Name.Id);
+            if (group.Length < 6 + 14) return null;
+            var count = (ushort)(group[4] | (group[5] << 8));
+            if (count == 0) return null;
+
+            var firstEntry = group.AsSpan(6, 14);
+            int width = firstEntry[0] == 0 ? 256 : firstEntry[0];
+            int height = firstEntry[1] == 0 ? 256 : firstEntry[1];
+            var iconId = (ushort)(firstEntry[12] | (firstEntry[13] << 8));
+            var pixelSize = module.GetResourceSize(PeResources.RtIcon, iconId);
+            if (pixelSize == 0) return null;
+            var suffix = count > 1 ? $" (+{count - 1} more)" : string.Empty;
+
+            return new ScanNode(
+                NodeKind.Icon,
+                $"Icon 0x{entry.Name.Id:X4}{suffix}",
+                containerPath)
+            {
+                ResourceTypeId = entry.Type.Id,
+                ResourceNameId = entry.Name.Id,
+                SizeBytes = pixelSize,
+                BitmapWidth = width,
+                BitmapHeight = height,
+                Detail = $"{width}x{height} icon"
+            };
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
     private static ScanNode? BuildDescriptorNode(
-        PeResources.PeModule module,
-        PeResources.ResourceEntry entry,
+        IResourceContainer module,
+        ResourceEntry entry,
         string containerPath)
     {
         if (!TryReadDescriptor(module, entry.Name.Id, out var descriptor)) return null;
         return new ScanNode(
-            NodeKind.PeBitmapDescriptor,
+            NodeKind.BitmapDescriptor,
             $"Bitmap descriptor 0x{entry.Name.Id:X4}",
             containerPath)
         {
@@ -230,27 +305,32 @@ public static class GameFolderScanner
     }
 
     private static ScanNode BuildStringTableNode(
-        PeResources.PeModule module,
-        PeResources.ResourceEntry entry,
-        string containerPath)
+        IResourceContainer module,
+        ResourceEntry entry,
+        string containerPath,
+        ContainerFormat format)
     {
         var firstId = (entry.Name.Id - 1) * 16;
-        var size = PeResources.GetResourceSize(module, entry.Type.Id, entry.Name.Id);
+        var size = module.GetResourceSize(entry.Type.Id, entry.Name.Id);
+        var layout = format == ContainerFormat.Ne
+            ? StringTableLayout.NePascalAscii
+            : StringTableLayout.Utf16Block16;
         return new ScanNode(
-            NodeKind.PeStringTable,
+            NodeKind.StringTable,
             $"String table block {entry.Name.Id}",
             containerPath)
         {
             ResourceTypeId = entry.Type.Id,
             ResourceNameId = entry.Name.Id,
             SizeBytes = size,
+            StringTableLayout = layout,
             Detail = $"strings {firstId}..{firstId + 15}"
         };
     }
 
     private static ScanNode? BuildRcDataNode(
-        PeResources.PeModule module,
-        PeResources.ResourceEntry entry,
+        IResourceContainer module,
+        ResourceEntry entry,
         string containerPath,
         bool hasPalette)
     {
@@ -266,7 +346,7 @@ public static class GameFolderScanner
         return BuildRawBitmapNode(module, entry, definition, containerPath);
     }
 
-    private static string BuildContainerDetail(ScanNode container)
+    private static string BuildContainerDetail(ScanNode container, ContainerFormat format)
     {
         var countsByKind = container.Children
             .GroupBy(c => c.Kind)
@@ -280,16 +360,21 @@ public static class GameFolderScanner
             }
         }
 
-        return string.Join(", ", parts);
+        var summary = string.Join(", ", parts);
+        return format switch
+        {
+            ContainerFormat.Ne => parts.Count == 0 ? "NE" : $"NE: {summary}",
+            _ => summary
+        };
     }
 
     private static ScanNode? BuildRawBitmapNode(
-        PeResources.PeModule module,
-        PeResources.ResourceEntry entry,
+        IResourceContainer module,
+        ResourceEntry entry,
         PeRawBitmapDefinition definition,
         string containerPath)
     {
-        var size = PeResources.GetResourceSize(module, entry.Type.Id, entry.Name.Id);
+        var size = module.GetResourceSize(entry.Type.Id, entry.Name.Id);
         if (size == 0) return null;
 
         int width;
@@ -309,7 +394,7 @@ public static class GameFolderScanner
 
         var prefix = definition.DisplayPrefix ?? definition.Category;
         return new ScanNode(
-            NodeKind.PeRawBitmap,
+            NodeKind.RawBitmap,
             $"{prefix} 0x{entry.Name.Id:X4}",
             containerPath)
         {
@@ -322,24 +407,24 @@ public static class GameFolderScanner
         };
     }
 
-    private static bool IsRiffWaveResource(PeResources.PeModule module, PeResources.ResourceEntry entry)
+    private static bool IsRiffWaveResource(IResourceContainer module, ResourceEntry entry)
     {
-        var header = PeResources.LoadResourcePreview(module, entry.Type.Id, entry.Name.Id, 12);
+        var header = module.LoadResourcePreview(entry.Type.Id, entry.Name.Id, 12);
         if (header.Length < 12) return false;
         return header[0] == (byte)'R' && header[1] == (byte)'I' && header[2] == (byte)'F' && header[3] == (byte)'F'
             && header[8] == (byte)'W' && header[9] == (byte)'A' && header[10] == (byte)'V' && header[11] == (byte)'E';
     }
 
     private static ScanNode? BuildEmbeddedWavNode(
-        PeResources.PeModule module,
-        PeResources.ResourceEntry entry,
+        IResourceContainer module,
+        ResourceEntry entry,
         string containerPath)
     {
-        var size = PeResources.GetResourceSize(module, entry.Type.Id, entry.Name.Id);
+        var size = module.GetResourceSize(entry.Type.Id, entry.Name.Id);
         if (size == 0) return null;
 
         return new ScanNode(
-            NodeKind.PeEmbeddedWav,
+            NodeKind.EmbeddedWav,
             $"Embedded WAV 0x{entry.Name.Id:X4}",
             containerPath)
         {
@@ -351,15 +436,15 @@ public static class GameFolderScanner
     }
 
     private static ScanNode? BuildCursorNode(
-        PeResources.PeModule module,
-        PeResources.ResourceEntry entry,
+        IResourceContainer module,
+        ResourceEntry entry,
         string containerPath)
     {
         // Peek at the GROUP_CURSOR entry to surface the cursor dimensions
         // in the tree without fully decoding it at scan time.
         try
         {
-            var group = PeResources.LoadResource(module, entry.Type.Id, entry.Name.Id);
+            var group = module.LoadResource(entry.Type.Id, entry.Name.Id);
             if (group.Length < 6 + 14) return null;
             var count = (ushort)(group[4] | (group[5] << 8));
             if (count == 0) return null;
@@ -368,7 +453,7 @@ public static class GameFolderScanner
             int width = firstEntry[0] == 0 ? 256 : firstEntry[0];
             int heightStacked = firstEntry[1] == 0 ? 256 : firstEntry[1];
             var cursorId = (ushort)(firstEntry[12] | (firstEntry[13] << 8));
-            var pixelSize = PeResources.GetResourceSize(module, PeResources.RtCursor, cursorId);
+            var pixelSize = module.GetResourceSize(PeResources.RtCursor, cursorId);
             if (pixelSize == 0) return null;
 
             // The stacked height in the directory entry is XOR + AND (so the
@@ -377,7 +462,7 @@ public static class GameFolderScanner
             var suffix = count > 1 ? $" (+{count - 1} more)" : string.Empty;
 
             return new ScanNode(
-                NodeKind.PeCursor,
+                NodeKind.Cursor,
                 $"Cursor 0x{entry.Name.Id:X4}{suffix}",
                 containerPath)
             {
@@ -396,12 +481,12 @@ public static class GameFolderScanner
     }
 
     private static bool TryReadDescriptor(
-        PeResources.PeModule module, ushort descriptorId, out DescriptorInfo info)
+        IResourceContainer module, ushort descriptorId, out DescriptorInfo info)
     {
         info = default;
         try
         {
-            var bytes = PeResources.LoadResource(module, PeResources.PositionedBitmapType, descriptorId);
+            var bytes = module.LoadResource(PeResources.PositionedBitmapType, descriptorId);
             if (bytes.Length < 10) return false;
             var width = (short)(bytes[4] | (bytes[5] << 8));
             var height = (short)(bytes[6] | (bytes[7] << 8));
@@ -411,7 +496,7 @@ public static class GameFolderScanner
             // Verify the referenced RT_RCDATA payload actually exists in this
             // container. Some PE entries point at bitmap ids that were removed
             // or belong to a sibling module; those cannot be converted here.
-            var pixelBytes = PeResources.GetResourceSize(module, PeResources.RtRcData, (ushort)bitmapId);
+            var pixelBytes = module.GetResourceSize(PeResources.RtRcData, (ushort)bitmapId);
             if (pixelBytes == 0) return false;
 
             info = new DescriptorInfo(width, height, pixelBytes);
@@ -423,54 +508,30 @@ public static class GameFolderScanner
         }
     }
 
-    private static bool SiblingPeHasPalette(string containerPath)
+    private static bool SiblingContainerHasPalette(string containerPath)
     {
-        if (!OperatingSystem.IsWindows()) return false;
         var dir = Path.GetDirectoryName(containerPath);
         if (string.IsNullOrEmpty(dir)) return false;
-        return SiblingPaletteCache.GetOrAdd(dir, d =>
-        {
-            foreach (var sibling in Directory.EnumerateFiles(d))
-            {
-                if (string.Equals(sibling, containerPath, StringComparison.OrdinalIgnoreCase)) continue;
-                var ext = Path.GetExtension(sibling);
-                if (!string.Equals(ext, ".exe", StringComparison.OrdinalIgnoreCase)
-                    && !string.Equals(ext, ".dll", StringComparison.OrdinalIgnoreCase))
-                {
-                    continue;
-                }
-
-                if (!LooksLikePe(sibling)) continue;
-                try
-                {
-                    using var sibMod = PeResources.Load(sibling);
-                    var sibEntries = PeResources.EnumerateResources(sibMod);
-                    foreach (var e in sibEntries)
-                    {
-                        if (!e.Type.IsName && !e.Name.IsName && e.Type.Id == PeResources.PaletteType)
-                        {
-                            return true;
-                        }
-                    }
-                }
-                catch
-                {
-                    // Try the next sibling
-                }
-            }
-
-            return false;
-        });
+        return SiblingPaletteCache.GetOrAdd(dir,
+            d => Directory.EnumerateFiles(d).Any(s => IsSiblingWithPalette(s, containerPath)));
     }
 
-    private static bool LooksLikePe(string path)
+    private static bool IsSiblingWithPalette(string sibling, string containerPath)
     {
+        if (string.Equals(sibling, containerPath, StringComparison.OrdinalIgnoreCase)) return false;
+        var ext = Path.GetExtension(sibling);
+        if (!string.Equals(ext, ".exe", StringComparison.OrdinalIgnoreCase)
+            && !string.Equals(ext, ".dll", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        if (ResourceContainer.DetectFormat(sibling) is null) return false;
         try
         {
-            using var stream = File.OpenRead(path);
-            Span<byte> header = stackalloc byte[2];
-            if (stream.Read(header) != 2) return false;
-            return header[0] == PeDosSignature[0] && header[1] == PeDosSignature[1];
+            using var sibMod = ResourceContainer.Load(sibling);
+            return sibMod.EnumerateResources().Any(e =>
+                !e.Type.IsName && !e.Name.IsName && e.Type.Id == PeResources.PaletteType);
         }
         catch
         {

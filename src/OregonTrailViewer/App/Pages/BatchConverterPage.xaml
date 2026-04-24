@@ -94,34 +94,46 @@
                     </StackPanel.Resources>
                     <ToggleButton
                         x:Name="BitmapFilterToggle"
-                        Content="PE Bitmaps"
+                        Content="Bitmaps"
                         IsChecked="True"
                         Click="TypeFilter_Click"
-                        Tag="PeBitmapDescriptor" />
+                        Tag="BitmapDescriptor" />
                     <ToggleButton
                         x:Name="RawBitmapFilterToggle"
-                        Content="PE Raw Bitmaps"
+                        Content="Raw Bitmaps"
                         IsChecked="True"
                         Click="TypeFilter_Click"
-                        Tag="PeRawBitmap" />
+                        Tag="RawBitmap" />
+                    <ToggleButton
+                        x:Name="StandardBitmapFilterToggle"
+                        Content="DIBs"
+                        IsChecked="True"
+                        Click="TypeFilter_Click"
+                        Tag="StandardBitmap" />
                     <ToggleButton
                         x:Name="CursorFilterToggle"
-                        Content="PE Cursors"
+                        Content="Cursors"
                         IsChecked="True"
                         Click="TypeFilter_Click"
-                        Tag="PeCursor" />
+                        Tag="Cursor" />
+                    <ToggleButton
+                        x:Name="IconFilterToggle"
+                        Content="Icons"
+                        IsChecked="True"
+                        Click="TypeFilter_Click"
+                        Tag="Icon" />
                     <ToggleButton
                         x:Name="EmbeddedWavFilterToggle"
-                        Content="PE Embedded WAVs"
+                        Content="Embedded WAVs"
                         IsChecked="True"
                         Click="TypeFilter_Click"
-                        Tag="PeEmbeddedWav" />
+                        Tag="EmbeddedWav" />
                     <ToggleButton
                         x:Name="StringsFilterToggle"
-                        Content="PE Strings"
+                        Content="Strings"
                         IsChecked="True"
                         Click="TypeFilter_Click"
-                        Tag="PeStringTable" />
+                        Tag="StringTable" />
                     <ToggleButton
                         x:Name="LooseBmpFilterToggle"
                         Content="Loose BMPs"

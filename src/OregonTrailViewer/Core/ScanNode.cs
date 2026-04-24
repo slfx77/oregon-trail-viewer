@@ -32,6 +32,8 @@ public sealed class ScanNode : INotifyPropertyChanged
 
     public int? BitmapHeight { get; init; }
 
+    public StringTableLayout? StringTableLayout { get; init; }
+
     public string Detail { get; set; } = string.Empty;
 
     public ObservableCollection<ScanNode> Children { get; } = [];
@@ -49,23 +51,27 @@ public sealed class ScanNode : INotifyPropertyChanged
         }
     }
 
-    public bool IsConvertible => Kind is NodeKind.PeBitmapDescriptor
-        or NodeKind.PeRawBitmap
-        or NodeKind.PeCursor
-        or NodeKind.PeEmbeddedWav
-        or NodeKind.PeStringTable
+    public bool IsConvertible => Kind is NodeKind.BitmapDescriptor
+        or NodeKind.RawBitmap
+        or NodeKind.StandardBitmap
+        or NodeKind.Cursor
+        or NodeKind.Icon
+        or NodeKind.EmbeddedWav
+        or NodeKind.StringTable
         or NodeKind.LooseBmp
         or NodeKind.LooseMid
         or NodeKind.LooseWav;
 
-    public bool IsPreviewable => Kind is NodeKind.PeBitmapDescriptor
-        or NodeKind.PeRawBitmap
-        or NodeKind.PeCursor
-        or NodeKind.PeEmbeddedWav
+    public bool IsPreviewable => Kind is NodeKind.BitmapDescriptor
+        or NodeKind.RawBitmap
+        or NodeKind.StandardBitmap
+        or NodeKind.Cursor
+        or NodeKind.Icon
+        or NodeKind.EmbeddedWav
         or NodeKind.LooseBmp
         or NodeKind.LooseWav
         or NodeKind.LooseMid
-        or NodeKind.PeStringTable;
+        or NodeKind.StringTable;
 
     public bool IsExpandable => Children.Count > 0;
 

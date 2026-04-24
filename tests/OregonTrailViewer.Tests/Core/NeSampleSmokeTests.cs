@@ -1,0 +1,224 @@
+using OregonTrailViewer.Core;
+using OregonTrailViewer.Core.Converters;
+using Xunit;
+
+namespace OregonTrailViewer.Tests.Core;
+
+/// <summary>
+///     End-to-end smoke test for the 16-bit NE binaries shipped with the
+///     Oregon Trail CD. Validates that the NE parser resolves the resource
+///     table and the scanner dispatches all expected node kinds.
+/// </summary>
+public sealed class NeSampleSmokeTests
+{
+    [Fact]
+    public void ResourceContainer_DetectsNe_ForBothOregonBinaries()
+    {
+        var otwin = FindOtwinFolder();
+        if (otwin is null) return;
+
+        var exe = Path.Combine(otwin, "OREGON.EXE");
+        var dll = Path.Combine(otwin, "OREGONSP.DLL");
+        if (!File.Exists(exe) || !File.Exists(dll)) return;
+
+        Assert.Equal(ContainerFormat.Ne, ResourceContainer.DetectFormat(exe));
+        Assert.Equal(ContainerFormat.Ne, ResourceContainer.DetectFormat(dll));
+    }
+
+    [Fact]
+    public void NeResources_Load_OregonExe_ExposesKnownResourceTypes()
+    {
+        var otwin = FindOtwinFolder();
+        if (otwin is null) return;
+
+        var exe = Path.Combine(otwin, "OREGON.EXE");
+        if (!File.Exists(exe)) return;
+
+        using var module = ResourceContainer.Load(exe);
+        var entries = module.EnumerateResources();
+        var byType = entries
+            .Where(e => !e.Type.IsName)
+            .GroupBy(e => e.Type.Id)
+            .ToDictionary(g => g.Key, g => g.Count());
+
+        // From the recon report.
+        Assert.Equal(2, byType[PeResources.RtBitmap]);
+        Assert.Equal(46, byType[PeResources.RtString]);
+        Assert.Equal(187, byType[PeResources.RtRcData]);
+        Assert.Equal(122, byType[PeResources.PositionedBitmapType]);
+        Assert.Equal(1, byType[PeResources.PaletteType]);
+    }
+
+    [Fact]
+    public void Scanner_Scan_OtwinFolder_PopulatesNeContainers()
+    {
+        var otwin = FindOtwinFolder();
+        if (otwin is null) return;
+
+        var exe = Path.Combine(otwin, "OREGON.EXE");
+        if (!File.Exists(exe)) return;
+
+        var scan = GameFolderScanner.Scan(otwin);
+        var containers = scan.Root.Descendants()
+            .Where(n => n.Kind == NodeKind.Container)
+            .ToDictionary(n => n.DisplayName, StringComparer.OrdinalIgnoreCase);
+
+        Assert.True(containers.ContainsKey("OREGON.EXE"),
+            "OREGON.EXE should appear as a scanned NE container");
+        Assert.True(containers.ContainsKey("OREGONSP.DLL"),
+            "OREGONSP.DLL should appear as a scanned NE container");
+
+        var oregon = containers["OREGON.EXE"];
+        Assert.Contains("NE", oregon.Detail);
+        Assert.True(oregon.Children.Any(c => c.Kind == NodeKind.BitmapDescriptor),
+            "OREGON.EXE should expose 0x07D2 bitmap descriptors");
+        Assert.True(oregon.Children.Any(c => c.Kind == NodeKind.EmbeddedWav),
+            "OREGON.EXE should expose RIFF/WAVE RCDATA entries");
+        Assert.True(oregon.Children.Any(c => c.Kind == NodeKind.StringTable),
+            "OREGON.EXE should expose RT_STRING blocks");
+    }
+
+    [Fact]
+    public void EmbeddedWaveConverter_ExtractsRiffPayload_FromOregonExe()
+    {
+        var otwin = FindOtwinFolder();
+        if (otwin is null) return;
+
+        var exe = Path.Combine(otwin, "OREGON.EXE");
+        if (!File.Exists(exe)) return;
+
+        var scan = GameFolderScanner.Scan(otwin);
+        var wavNode = scan.Root.Descendants().FirstOrDefault(n =>
+            n.Kind == NodeKind.EmbeddedWav
+            && string.Equals(Path.GetFileName(n.FilePath), "OREGON.EXE", StringComparison.OrdinalIgnoreCase));
+        if (wavNode is null) return;
+
+        var outputRoot = Path.Combine(Path.GetTempPath(), $"OtvNeWav_{Guid.NewGuid():N}");
+        Directory.CreateDirectory(outputRoot);
+        try
+        {
+            var result = EmbeddedWaveConverter.Convert(wavNode, outputRoot);
+            Assert.True(result.Success, result.Message);
+            var bytes = File.ReadAllBytes(result.OutputPath!);
+            Assert.True(bytes.Length > 44);
+            Assert.Equal((byte)'R', bytes[0]);
+            Assert.Equal((byte)'I', bytes[1]);
+            Assert.Equal((byte)'F', bytes[2]);
+            Assert.Equal((byte)'F', bytes[3]);
+            Assert.Equal((byte)'W', bytes[8]);
+            Assert.Equal((byte)'A', bytes[9]);
+            Assert.Equal((byte)'V', bytes[10]);
+            Assert.Equal((byte)'E', bytes[11]);
+        }
+        finally
+        {
+            if (Directory.Exists(outputRoot)) Directory.Delete(outputRoot, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void StringTableConverter_ExtractsMonthNames_FromOregonExe()
+    {
+        var otwin = FindOtwinFolder();
+        if (otwin is null) return;
+
+        var exe = Path.Combine(otwin, "OREGON.EXE");
+        if (!File.Exists(exe)) return;
+
+        var scan = GameFolderScanner.Scan(otwin);
+        var firstStringBlock = scan.Root.Descendants().FirstOrDefault(n =>
+            n.Kind == NodeKind.StringTable
+            && string.Equals(Path.GetFileName(n.FilePath), "OREGON.EXE", StringComparison.OrdinalIgnoreCase)
+            && n.ResourceNameId == 1);
+        if (firstStringBlock is null) return;
+
+        Assert.Equal(StringTableLayout.NePascalAscii, firstStringBlock.StringTableLayout);
+
+        var outputRoot = Path.Combine(Path.GetTempPath(), $"OtvNeStr_{Guid.NewGuid():N}");
+        Directory.CreateDirectory(outputRoot);
+        try
+        {
+            var result = StringTableConverter.Convert(firstStringBlock, outputRoot);
+            Assert.True(result.Success, result.Message);
+            var csv = File.ReadAllText(result.OutputPath!);
+            // The first RT_STRING block in OREGON.EXE starts with month names.
+            Assert.Contains("January", csv, StringComparison.Ordinal);
+            Assert.Contains("February", csv, StringComparison.Ordinal);
+        }
+        finally
+        {
+            if (Directory.Exists(outputRoot)) Directory.Delete(outputRoot, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void IconConverter_ExtractsPng_FromOregonExe()
+    {
+        var otwin = FindOtwinFolder();
+        if (otwin is null) return;
+
+        var exe = Path.Combine(otwin, "OREGON.EXE");
+        if (!File.Exists(exe)) return;
+
+        var scan = GameFolderScanner.Scan(otwin);
+        var iconNode = scan.Root.Descendants().FirstOrDefault(n =>
+            n.Kind == NodeKind.Icon
+            && string.Equals(Path.GetFileName(n.FilePath), "OREGON.EXE", StringComparison.OrdinalIgnoreCase));
+        if (iconNode is null) return;
+
+        var outputRoot = Path.Combine(Path.GetTempPath(), $"OtvNeIcon_{Guid.NewGuid():N}");
+        Directory.CreateDirectory(outputRoot);
+        try
+        {
+            var result = IconConverter.Convert(iconNode, outputRoot);
+            Assert.True(result.Success, result.Message);
+            Assert.True(new FileInfo(result.OutputPath!).Length > 0);
+        }
+        finally
+        {
+            if (Directory.Exists(outputRoot)) Directory.Delete(outputRoot, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void CursorConverter_ExtractsPng_FromOregonspDll()
+    {
+        var otwin = FindOtwinFolder();
+        if (otwin is null) return;
+
+        var dll = Path.Combine(otwin, "OREGONSP.DLL");
+        if (!File.Exists(dll)) return;
+
+        var scan = GameFolderScanner.Scan(otwin);
+        var cursorNode = scan.Root.Descendants().FirstOrDefault(n =>
+            n.Kind == NodeKind.Cursor
+            && string.Equals(Path.GetFileName(n.FilePath), "OREGONSP.DLL", StringComparison.OrdinalIgnoreCase));
+        if (cursorNode is null) return;
+
+        var outputRoot = Path.Combine(Path.GetTempPath(), $"OtvNeCursor_{Guid.NewGuid():N}");
+        Directory.CreateDirectory(outputRoot);
+        try
+        {
+            var result = CursorConverter.Convert(cursorNode, outputRoot);
+            Assert.True(result.Success, result.Message);
+            Assert.True(new FileInfo(result.OutputPath!).Length > 0);
+        }
+        finally
+        {
+            if (Directory.Exists(outputRoot)) Directory.Delete(outputRoot, recursive: true);
+        }
+    }
+
+    private static string? FindOtwinFolder()
+    {
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null)
+        {
+            var candidate = Path.Combine(dir.FullName, "Sample", "Oregon Trail CD", "OTWIN");
+            if (Directory.Exists(candidate)) return candidate;
+            dir = dir.Parent;
+        }
+
+        return null;
+    }
+}

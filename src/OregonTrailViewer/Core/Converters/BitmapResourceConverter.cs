@@ -10,9 +10,9 @@ public static class BitmapResourceConverter
         ArgumentNullException.ThrowIfNull(node);
         ArgumentException.ThrowIfNullOrEmpty(outputRoot);
 
-        if (node.Kind != NodeKind.PeBitmapDescriptor)
+        if (node.Kind != NodeKind.BitmapDescriptor)
         {
-            return ConversionResult.Fail(node, "Not a PE bitmap descriptor");
+            return ConversionResult.Fail(node, "Not a bitmap descriptor");
         }
 
         try
@@ -37,9 +37,9 @@ public static class BitmapResourceConverter
     {
         ArgumentNullException.ThrowIfNull(node);
         ArgumentNullException.ThrowIfNull(destination);
-        if (node.Kind != NodeKind.PeBitmapDescriptor)
+        if (node.Kind != NodeKind.BitmapDescriptor)
         {
-            throw new InvalidOperationException("Not a PE bitmap descriptor");
+            throw new InvalidOperationException("Not a bitmap descriptor");
         }
 
         using var image = RenderImage(node);
@@ -53,19 +53,14 @@ public static class BitmapResourceConverter
 
     private static Image<Rgba32> RenderImage(ScanNode node)
     {
-        if (!OperatingSystem.IsWindows())
-        {
-            throw new PlatformNotSupportedException("PE resource extraction requires Windows");
-        }
-
         if (node.ResourceTypeId is not int typeId || node.ResourceNameId is not int descriptorId)
         {
             throw new InvalidOperationException("Missing resource type/name ids");
         }
 
-        using var module = PeResources.Load(node.FilePath);
+        using var module = ResourceContainer.Load(node.FilePath);
         var palette = PalettedImageRenderer.GetPalette(module, node.FilePath);
-        var descriptorBytes = PeResources.LoadResource(module, (ushort)typeId, (ushort)descriptorId);
+        var descriptorBytes = module.LoadResource((ushort)typeId, (ushort)descriptorId);
 
         if (descriptorBytes.Length < 10)
         {
@@ -81,7 +76,7 @@ public static class BitmapResourceConverter
             throw new InvalidDataException("Descriptor has no bitmap resource id");
         }
 
-        var pixels = PeResources.LoadResource(module, PeResources.RtRcData, (ushort)bitmapResourceId);
+        var pixels = module.LoadResource(PeResources.RtRcData, (ushort)bitmapResourceId);
         return PalettedImageRenderer.Render(pixels, width, height, palette);
     }
 
