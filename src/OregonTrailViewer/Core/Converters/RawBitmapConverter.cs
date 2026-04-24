@@ -16,9 +16,9 @@ public static class RawBitmapConverter
         ArgumentNullException.ThrowIfNull(node);
         ArgumentException.ThrowIfNullOrEmpty(outputRoot);
 
-        if (node.Kind != NodeKind.PeRawBitmap)
+        if (node.Kind != NodeKind.RawBitmap)
         {
-            return ConversionResult.Fail(node, "Not a PE raw bitmap");
+            return ConversionResult.Fail(node, "Not a raw bitmap");
         }
 
         try
@@ -43,9 +43,9 @@ public static class RawBitmapConverter
     {
         ArgumentNullException.ThrowIfNull(node);
         ArgumentNullException.ThrowIfNull(destination);
-        if (node.Kind != NodeKind.PeRawBitmap)
+        if (node.Kind != NodeKind.RawBitmap)
         {
-            throw new InvalidOperationException("Not a PE raw bitmap");
+            throw new InvalidOperationException("Not a raw bitmap");
         }
 
         using var image = RenderImage(node);
@@ -54,11 +54,6 @@ public static class RawBitmapConverter
 
     private static Image<Rgba32> RenderImage(ScanNode node)
     {
-        if (!OperatingSystem.IsWindows())
-        {
-            throw new PlatformNotSupportedException("PE resource extraction requires Windows");
-        }
-
         if (node.ResourceNameId is not int resourceId)
         {
             throw new InvalidOperationException("Missing resource name id");
@@ -70,9 +65,9 @@ public static class RawBitmapConverter
                 $"Resource 0x{resourceId:X4} has no dimensions recorded on the scan node");
         }
 
-        using var module = PeResources.Load(node.FilePath);
+        using var module = ResourceContainer.Load(node.FilePath);
         var palette = PalettedImageRenderer.GetPalette(module, node.FilePath);
-        var pixels = PeResources.LoadResource(module, PeResources.RtRcData, (ushort)resourceId);
+        var pixels = module.LoadResource(PeResources.RtRcData, (ushort)resourceId);
         return PalettedImageRenderer.Render(pixels, width, height, palette);
     }
 }

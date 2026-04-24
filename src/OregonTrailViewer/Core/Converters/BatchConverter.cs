@@ -31,11 +31,13 @@ public sealed class BatchConverter
 
                 var result = node.Kind switch
                 {
-                    NodeKind.PeBitmapDescriptor => BitmapResourceConverter.Convert(node, OutputRoot),
-                    NodeKind.PeRawBitmap => RawBitmapConverter.Convert(node, OutputRoot),
-                    NodeKind.PeCursor => CursorConverter.Convert(node, OutputRoot),
-                    NodeKind.PeEmbeddedWav => EmbeddedWaveConverter.Convert(node, OutputRoot),
-                    NodeKind.PeStringTable => StringTableConverter.Convert(node, OutputRoot),
+                    NodeKind.BitmapDescriptor => BitmapResourceConverter.Convert(node, OutputRoot),
+                    NodeKind.RawBitmap => RawBitmapConverter.Convert(node, OutputRoot),
+                    NodeKind.StandardBitmap => StandardBitmapConverter.Convert(node, OutputRoot),
+                    NodeKind.Cursor => CursorConverter.Convert(node, OutputRoot),
+                    NodeKind.Icon => IconConverter.Convert(node, OutputRoot),
+                    NodeKind.EmbeddedWav => EmbeddedWaveConverter.Convert(node, OutputRoot),
+                    NodeKind.StringTable => StringTableConverter.Convert(node, OutputRoot),
                     NodeKind.LooseBmp => LooseBmpConverter.Convert(node, OutputRoot),
                     NodeKind.LooseMid => MidiToWavConverter.Convert(node, OutputRoot),
                     NodeKind.LooseWav => WaveAudioConverter.Convert(node, OutputRoot),

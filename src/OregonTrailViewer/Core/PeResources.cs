@@ -8,18 +8,18 @@ public static class PeResources
     public const ushort RtString = 6;
     public const ushort RtBitmap = 2;
     public const ushort RtCursor = 1;
+    public const ushort RtIcon = 3;
     public const ushort RtGroupCursor = 12;
+    public const ushort RtGroupIcon = 14;
 
     public const ushort PositionedBitmapType = 0x07d2;
     public const ushort PaletteType = 0x07d8;
     public const ushort DefaultPaletteId = 0x0258;
 
-    private const uint LoadLibraryAsDataFile = 0x00000002u;
-
     public static PeModule Load(string path)
     {
         ArgumentException.ThrowIfNullOrEmpty(path);
-        var handle = LoadLibraryExW(path, IntPtr.Zero, LoadLibraryAsDataFile);
+        var handle = PeModule.LoadLibraryExW(path, IntPtr.Zero, PeModule.LoadLibraryAsDataFile);
         if (handle == IntPtr.Zero)
         {
             throw new InvalidOperationException(
@@ -29,131 +29,20 @@ public static class PeResources
         return new PeModule(handle);
     }
 
-    public static IReadOnlyList<ResourceEntry> EnumerateResources(PeModule module)
+    public sealed class PeModule : IResourceContainer
     {
-        ArgumentNullException.ThrowIfNull(module);
-        var entries = new List<ResourceEntry>();
+        internal const uint LoadLibraryAsDataFile = 0x00000002u;
 
-        bool TypeCallback(IntPtr hMod, IntPtr typePtr, IntPtr param)
-        {
-            _ = param;
-            var type = ResourceId.FromIntPtr(typePtr);
-
-            bool NameCallback(IntPtr hModInner, IntPtr typeInner, IntPtr namePtr, IntPtr paramInner)
-            {
-                _ = hModInner;
-                _ = typeInner;
-                _ = paramInner;
-                entries.Add(new ResourceEntry(type, ResourceId.FromIntPtr(namePtr)));
-                return true;
-            }
-
-            return EnumResourceNamesW(hMod, typePtr, NameCallback, IntPtr.Zero);
-        }
-
-        if (!EnumResourceTypesW(module.Handle, TypeCallback, IntPtr.Zero))
-        {
-            var err = Marshal.GetLastPInvokeError();
-            if (err != 0)
-            {
-                throw new InvalidOperationException(
-                    $"EnumResourceTypesW failed: error 0x{err:X8}");
-            }
-        }
-
-        return entries;
-    }
-
-    public static byte[] LoadResource(PeModule module, ushort typeId, ushort nameId)
-    {
-        ArgumentNullException.ThrowIfNull(module);
-        var hResInfo = FindResourceW(module.Handle, nameId, typeId);
-        if (hResInfo == IntPtr.Zero)
-        {
-            throw new InvalidOperationException(
-                $"FindResourceW failed for type=0x{typeId:X4} name=0x{nameId:X4}");
-        }
-
-        return LoadResourceBytes(module, hResInfo);
-    }
-
-    public static uint GetResourceSize(PeModule module, ushort typeId, ushort nameId)
-    {
-        ArgumentNullException.ThrowIfNull(module);
-        var hResInfo = FindResourceW(module.Handle, nameId, typeId);
-        return hResInfo == IntPtr.Zero ? 0u : SizeofResource(module.Handle, hResInfo);
-    }
-
-    public static byte[] LoadResourcePreview(PeModule module, ushort typeId, ushort nameId, int maxBytes)
-    {
-        ArgumentNullException.ThrowIfNull(module);
-        if (maxBytes <= 0) return [];
-        var hResInfo = FindResourceW(module.Handle, nameId, typeId);
-        if (hResInfo == IntPtr.Zero) return [];
-        var size = SizeofResource(module.Handle, hResInfo);
-        if (size == 0) return [];
-        var hRes = LoadResource(module.Handle, hResInfo);
-        if (hRes == IntPtr.Zero) return [];
-        var ptr = LockResource(hRes);
-        if (ptr == IntPtr.Zero) return [];
-        var count = Math.Min(maxBytes, (int)size);
-        var bytes = new byte[count];
-        Marshal.Copy(ptr, bytes, 0, count);
-        return bytes;
-    }
-
-    public static byte[] LoadResourceBytes(PeModule module, IntPtr hResInfo)
-    {
-        var hRes = LoadResource(module.Handle, hResInfo);
-        if (hRes == IntPtr.Zero)
-        {
-            throw new InvalidOperationException("LoadResource failed");
-        }
-
-        var size = SizeofResource(module.Handle, hResInfo);
-        var ptr = LockResource(hRes);
-        if (ptr == IntPtr.Zero || size == 0)
-        {
-            throw new InvalidOperationException("LockResource failed");
-        }
-
-        var bytes = new byte[size];
-        Marshal.Copy(ptr, bytes, 0, (int)size);
-        return bytes;
-    }
-
-    [DllImport("kernel32.dll", EntryPoint = "LoadLibraryExW", CharSet = CharSet.Unicode, SetLastError = true)]
-    private static extern IntPtr LoadLibraryExW(string lpLibFileName, IntPtr hFile, uint dwFlags);
-
-    [DllImport("kernel32.dll", EntryPoint = "FindResourceW", CharSet = CharSet.Unicode, SetLastError = true)]
-    private static extern IntPtr FindResourceW(IntPtr hModule, IntPtr lpName, IntPtr lpType);
-
-    [DllImport("kernel32.dll", EntryPoint = "LoadResource", SetLastError = true)]
-    private static extern IntPtr LoadResource(IntPtr hModule, IntPtr hResInfo);
-
-    [DllImport("kernel32.dll", EntryPoint = "LockResource")]
-    private static extern IntPtr LockResource(IntPtr hResData);
-
-    [DllImport("kernel32.dll", EntryPoint = "SizeofResource", SetLastError = true)]
-    private static extern uint SizeofResource(IntPtr hModule, IntPtr hResInfo);
-
-    [DllImport("kernel32.dll", EntryPoint = "EnumResourceTypesW", CharSet = CharSet.Unicode, SetLastError = true)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool EnumResourceTypesW(IntPtr hModule, EnumResTypeProc lpEnumFunc, IntPtr lParam);
-
-    [DllImport("kernel32.dll", EntryPoint = "EnumResourceNamesW", CharSet = CharSet.Unicode, SetLastError = true)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static extern bool EnumResourceNamesW(IntPtr hModule, IntPtr lpType, EnumResNameProc lpEnumFunc,
-        IntPtr lParam);
-
-    public sealed class PeModule : IDisposable
-    {
         internal PeModule(IntPtr handle)
         {
             Handle = handle;
         }
 
         public IntPtr Handle { get; private set; }
+
+#pragma warning disable S2325 // Interface implementation — must be instance.
+        public ContainerFormat Format => ContainerFormat.Pe;
+#pragma warning restore S2325
 
         public void Dispose()
         {
@@ -164,9 +53,74 @@ public static class PeResources
             }
         }
 
-        [DllImport("kernel32.dll", SetLastError = true)]
-        [return: MarshalAs(UnmanagedType.Bool)]
-        private static extern bool FreeLibrary(IntPtr hModule);
+        public IReadOnlyList<ResourceEntry> EnumerateResources()
+        {
+            var entries = new List<ResourceEntry>();
+
+            bool TypeCallback(IntPtr hMod, IntPtr typePtr, IntPtr param)
+            {
+                _ = param;
+                var type = ResourceId.FromIntPtr(typePtr);
+
+                bool NameCallback(IntPtr hModInner, IntPtr typeInner, IntPtr namePtr, IntPtr paramInner)
+                {
+                    _ = hModInner;
+                    _ = typeInner;
+                    _ = paramInner;
+                    entries.Add(new ResourceEntry(type, ResourceId.FromIntPtr(namePtr)));
+                    return true;
+                }
+
+                return EnumResourceNamesW(hMod, typePtr, NameCallback, IntPtr.Zero);
+            }
+
+            if (!EnumResourceTypesW(Handle, TypeCallback, IntPtr.Zero))
+            {
+                var err = Marshal.GetLastPInvokeError();
+                if (err != 0)
+                {
+                    throw new InvalidOperationException(
+                        $"EnumResourceTypesW failed: error 0x{err:X8}");
+                }
+            }
+
+            return entries;
+        }
+
+        public byte[] LoadResource(ushort typeId, ushort nameId)
+        {
+            var hResInfo = FindResourceW(Handle, nameId, typeId);
+            if (hResInfo == IntPtr.Zero)
+            {
+                throw new InvalidOperationException(
+                    $"FindResourceW failed for type=0x{typeId:X4} name=0x{nameId:X4}");
+            }
+
+            return ReadResourceBytes(hResInfo);
+        }
+
+        public uint GetResourceSize(ushort typeId, ushort nameId)
+        {
+            var hResInfo = FindResourceW(Handle, nameId, typeId);
+            return hResInfo == IntPtr.Zero ? 0u : SizeofResource(Handle, hResInfo);
+        }
+
+        public byte[] LoadResourcePreview(ushort typeId, ushort nameId, int maxBytes)
+        {
+            if (maxBytes <= 0) return [];
+            var hResInfo = FindResourceW(Handle, nameId, typeId);
+            if (hResInfo == IntPtr.Zero) return [];
+            var size = SizeofResource(Handle, hResInfo);
+            if (size == 0) return [];
+            var hRes = LoadResourceHandle(Handle, hResInfo);
+            if (hRes == IntPtr.Zero) return [];
+            var ptr = LockResource(hRes);
+            if (ptr == IntPtr.Zero) return [];
+            var count = Math.Min(maxBytes, (int)size);
+            var bytes = new byte[count];
+            Marshal.Copy(ptr, bytes, 0, count);
+            return bytes;
+        }
 
         public byte[] LoadResourceBytesById(ResourceEntry entry)
         {
@@ -182,35 +136,61 @@ public static class PeResources
                     $"FindResourceW failed for type=0x{entry.Type.Id:X4} name=0x{entry.Name.Id:X4}");
             }
 
-            return LoadResourceBytes(this, hResInfo);
+            return ReadResourceBytes(hResInfo);
         }
-    }
 
-    public readonly record struct ResourceId(bool IsName, ushort Id, string? Name)
-    {
-        public static ResourceId FromIntPtr(IntPtr raw)
+        private byte[] ReadResourceBytes(IntPtr hResInfo)
         {
-            var value = raw.ToInt64();
-            if (value >> 16 == 0)
+            var hRes = LoadResourceHandle(Handle, hResInfo);
+            if (hRes == IntPtr.Zero)
             {
-                return new ResourceId(false, (ushort)(value & 0xFFFF), null);
+                throw new InvalidOperationException("LoadResource failed");
             }
 
-            var name = Marshal.PtrToStringUni(raw) ?? string.Empty;
-            return new ResourceId(true, 0, name);
+            var size = SizeofResource(Handle, hResInfo);
+            var ptr = LockResource(hRes);
+            if (ptr == IntPtr.Zero || size == 0)
+            {
+                throw new InvalidOperationException("LockResource failed");
+            }
+
+            var bytes = new byte[size];
+            Marshal.Copy(ptr, bytes, 0, (int)size);
+            return bytes;
         }
 
-        public override string ToString()
-        {
-            return IsName ? Name ?? string.Empty : $"0x{Id:X4}";
-        }
+        [DllImport("kernel32.dll", EntryPoint = "LoadLibraryExW", CharSet = CharSet.Unicode, SetLastError = true)]
+        internal static extern IntPtr LoadLibraryExW(string lpLibFileName, IntPtr hFile, uint dwFlags);
+
+        [DllImport("kernel32.dll", EntryPoint = "FindResourceW", CharSet = CharSet.Unicode, SetLastError = true)]
+        private static extern IntPtr FindResourceW(IntPtr hModule, IntPtr lpName, IntPtr lpType);
+
+        [DllImport("kernel32.dll", EntryPoint = "LoadResource", SetLastError = true)]
+        private static extern IntPtr LoadResourceHandle(IntPtr hModule, IntPtr hResInfo);
+
+        [DllImport("kernel32.dll", EntryPoint = "LockResource")]
+        private static extern IntPtr LockResource(IntPtr hResData);
+
+        [DllImport("kernel32.dll", EntryPoint = "SizeofResource", SetLastError = true)]
+        private static extern uint SizeofResource(IntPtr hModule, IntPtr hResInfo);
+
+        [DllImport("kernel32.dll", EntryPoint = "EnumResourceTypesW", CharSet = CharSet.Unicode, SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool EnumResourceTypesW(IntPtr hModule, EnumResTypeProc lpEnumFunc, IntPtr lParam);
+
+        [DllImport("kernel32.dll", EntryPoint = "EnumResourceNamesW", CharSet = CharSet.Unicode, SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool EnumResourceNamesW(IntPtr hModule, IntPtr lpType, EnumResNameProc lpEnumFunc,
+            IntPtr lParam);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        [return: MarshalAs(UnmanagedType.Bool)]
+        private static extern bool FreeLibrary(IntPtr hModule);
+
+        [UnmanagedFunctionPointer(CallingConvention.StdCall, CharSet = CharSet.Unicode)]
+        private delegate bool EnumResTypeProc(IntPtr hModule, IntPtr lpType, IntPtr lParam);
+
+        [UnmanagedFunctionPointer(CallingConvention.StdCall, CharSet = CharSet.Unicode)]
+        private delegate bool EnumResNameProc(IntPtr hModule, IntPtr lpType, IntPtr lpName, IntPtr lParam);
     }
-
-    public readonly record struct ResourceEntry(ResourceId Type, ResourceId Name);
-
-    [UnmanagedFunctionPointer(CallingConvention.StdCall, CharSet = CharSet.Unicode)]
-    private delegate bool EnumResTypeProc(IntPtr hModule, IntPtr lpType, IntPtr lParam);
-
-    [UnmanagedFunctionPointer(CallingConvention.StdCall, CharSet = CharSet.Unicode)]
-    private delegate bool EnumResNameProc(IntPtr hModule, IntPtr lpType, IntPtr lpName, IntPtr lParam);
 }

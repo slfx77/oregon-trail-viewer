@@ -48,13 +48,13 @@ public sealed class ScanNodeTests
     }
 
     [Theory]
-    [InlineData(NodeKind.PeBitmapDescriptor, true)]
-    [InlineData(NodeKind.PeStringTable, true)]
+    [InlineData(NodeKind.BitmapDescriptor, true)]
+    [InlineData(NodeKind.StringTable, true)]
     [InlineData(NodeKind.LooseBmp, true)]
     [InlineData(NodeKind.LooseMid, true)]
     [InlineData(NodeKind.LooseWav, true)]
     [InlineData(NodeKind.Folder, false)]
-    [InlineData(NodeKind.PeContainer, false)]
+    [InlineData(NodeKind.Container, false)]
     [InlineData(NodeKind.Unsupported, false)]
     public void IsConvertible_ReflectsKind(NodeKind kind, bool expected)
     {

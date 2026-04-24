@@ -14,14 +14,9 @@ public static class EmbeddedWaveConverter
         ArgumentNullException.ThrowIfNull(node);
         ArgumentException.ThrowIfNullOrEmpty(outputRoot);
 
-        if (node.Kind != NodeKind.PeEmbeddedWav)
+        if (node.Kind != NodeKind.EmbeddedWav)
         {
             return ConversionResult.Fail(node, "Not an embedded WAV");
-        }
-
-        if (!OperatingSystem.IsWindows())
-        {
-            return ConversionResult.Fail(node, "PE resource extraction requires Windows");
         }
 
         if (node.ResourceTypeId is not int typeId || node.ResourceNameId is not int nameId)
@@ -31,8 +26,8 @@ public static class EmbeddedWaveConverter
 
         try
         {
-            using var module = PeResources.Load(node.FilePath);
-            var bytes = PeResources.LoadResource(module, (ushort)typeId, (ushort)nameId);
+            using var module = ResourceContainer.Load(node.FilePath);
+            var bytes = module.LoadResource((ushort)typeId, (ushort)nameId);
             var container = Path.GetFileNameWithoutExtension(node.FilePath);
             var outDir = Path.Combine(outputRoot, "audio", container);
             Directory.CreateDirectory(outDir);
@@ -49,7 +44,7 @@ public static class EmbeddedWaveConverter
     public static byte[] LoadBytes(ScanNode node)
     {
         ArgumentNullException.ThrowIfNull(node);
-        if (node.Kind != NodeKind.PeEmbeddedWav)
+        if (node.Kind != NodeKind.EmbeddedWav)
         {
             throw new InvalidOperationException("Not an embedded WAV");
         }
@@ -59,7 +54,7 @@ public static class EmbeddedWaveConverter
             throw new InvalidOperationException("Missing resource type/name ids");
         }
 
-        using var module = PeResources.Load(node.FilePath);
-        return PeResources.LoadResource(module, (ushort)typeId, (ushort)nameId);
+        using var module = ResourceContainer.Load(node.FilePath);
+        return module.LoadResource((ushort)typeId, (ushort)nameId);
     }
 }

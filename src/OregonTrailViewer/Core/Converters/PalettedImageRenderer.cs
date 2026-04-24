@@ -47,7 +47,7 @@ public static class PalettedImageRenderer
         return image;
     }
 
-    public static IReadOnlyList<Rgb24> GetPalette(PeResources.PeModule module, string containerPath)
+    public static IReadOnlyList<Rgb24> GetPalette(IResourceContainer module, string containerPath)
     {
         ArgumentNullException.ThrowIfNull(module);
         ArgumentException.ThrowIfNullOrEmpty(containerPath);
@@ -60,7 +60,7 @@ public static class PalettedImageRenderer
     }
 
     private static IReadOnlyList<Rgb24> LoadPaletteWithFallback(
-        PeResources.PeModule module, string containerPath)
+        IResourceContainer module, string containerPath)
     {
         try
         {
@@ -70,7 +70,7 @@ public static class PalettedImageRenderer
         {
             // The game's runtime uses a single shared palette across sibling
             // modules (EXE + DLL pair). If this container has none, probe
-            // other PE files in the same folder.
+            // other PE/NE files in the same folder.
         }
 
         var dir = Path.GetDirectoryName(containerPath);
@@ -91,9 +91,10 @@ public static class PalettedImageRenderer
             }
 
             if (PaletteCache.TryGetValue(sibling, out var cached)) return cached;
+            if (ResourceContainer.DetectFormat(sibling) is null) continue;
             try
             {
-                using var sibMod = PeResources.Load(sibling);
+                using var sibMod = ResourceContainer.Load(sibling);
                 var palette = LoadPalette(sibMod);
                 PaletteCache.TryAdd(sibling, palette);
                 return palette;
@@ -108,25 +109,25 @@ public static class PalettedImageRenderer
             "No readable palette (type 0x07D8) resource found in container or siblings");
     }
 
-    private static Rgb24[] LoadPalette(PeResources.PeModule module)
+    private static Rgb24[] LoadPalette(IResourceContainer module)
     {
         var bytes = LoadPaletteBytes(module)
             ?? throw new InvalidDataException("No readable palette (type 0x07D8) resource found in container");
         return ParsePalette(bytes);
     }
 
-    private static byte[]? LoadPaletteBytes(PeResources.PeModule module)
+    private static byte[]? LoadPaletteBytes(IResourceContainer module)
     {
         try
         {
-            return PeResources.LoadResource(module, PeResources.PaletteType, PeResources.DefaultPaletteId);
+            return module.LoadResource(PeResources.PaletteType, PeResources.DefaultPaletteId);
         }
         catch (InvalidOperationException)
         {
             // Default id missing — fall through to an enumeration scan.
         }
 
-        foreach (var entry in PeResources.EnumerateResources(module))
+        foreach (var entry in module.EnumerateResources())
         {
             if (entry.Type.IsName || entry.Name.IsName) continue;
             if (entry.Type.Id != PeResources.PaletteType) continue;

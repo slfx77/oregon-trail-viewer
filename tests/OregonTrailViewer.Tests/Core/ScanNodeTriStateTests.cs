@@ -62,8 +62,8 @@ public sealed class ScanNodeTriStateTests
     {
         var root = new ScanNode(NodeKind.Folder, "root", "/root");
         var folder = new ScanNode(NodeKind.Folder, "sub", "/root/sub");
-        var container = new ScanNode(NodeKind.PeContainer, "exe", "/root/sub/exe");
-        var leaf = new ScanNode(NodeKind.PeBitmapDescriptor, "bmp", "/root/sub/exe")
+        var container = new ScanNode(NodeKind.Container, "exe", "/root/sub/exe");
+        var leaf = new ScanNode(NodeKind.BitmapDescriptor, "bmp", "/root/sub/exe")
         {
             ResourceTypeId = 0x7d2,
             ResourceNameId = 0x1000
@@ -84,10 +84,10 @@ public sealed class ScanNodeTriStateTests
         out ScanNode a, out ScanNode b, out ScanNode c, out ScanNode container)
     {
         var root = new ScanNode(NodeKind.Folder, "root", "/root");
-        container = new ScanNode(NodeKind.PeContainer, "exe", "/root/exe");
-        a = new ScanNode(NodeKind.PeBitmapDescriptor, "a", "/root/exe");
-        b = new ScanNode(NodeKind.PeBitmapDescriptor, "b", "/root/exe");
-        c = new ScanNode(NodeKind.PeBitmapDescriptor, "c", "/root/exe");
+        container = new ScanNode(NodeKind.Container, "exe", "/root/exe");
+        a = new ScanNode(NodeKind.BitmapDescriptor, "a", "/root/exe");
+        b = new ScanNode(NodeKind.BitmapDescriptor, "b", "/root/exe");
+        c = new ScanNode(NodeKind.BitmapDescriptor, "c", "/root/exe");
         root.AddChild(container);
         container.AddChild(a);
         container.AddChild(b);

@@ -26,7 +26,7 @@ public sealed class RawBitmapConverterTests : IDisposable
         var dll = FindOregon32Dll();
         if (dll is null) return;
 
-        var node = new ScanNode(NodeKind.PeRawBitmap, "hunt background 0x4B00", dll)
+        var node = new ScanNode(NodeKind.RawBitmap, "hunt background 0x4B00", dll)
         {
             ResourceTypeId = PeResources.RtRcData,
             ResourceNameId = 0x4B00,
@@ -50,7 +50,7 @@ public sealed class RawBitmapConverterTests : IDisposable
         var dll = FindOregon32Dll();
         if (dll is null) return;
 
-        var node = new ScanNode(NodeKind.PeRawBitmap, "event image 0x4EEA", dll)
+        var node = new ScanNode(NodeKind.RawBitmap, "event image 0x4EEA", dll)
         {
             ResourceTypeId = PeResources.RtRcData,
             ResourceNameId = 0x4EEA,
@@ -74,7 +74,7 @@ public sealed class RawBitmapConverterTests : IDisposable
 
         // Target 5 primary is 416×43 (8 frames of 52×43). Known from the
         // CSV plus payload-size division verified in the scanner logic.
-        var node = new ScanNode(NodeKind.PeRawBitmap, "hunt target 5 primary 0x07D5", dll)
+        var node = new ScanNode(NodeKind.RawBitmap, "hunt target 5 primary 0x07D5", dll)
         {
             ResourceTypeId = PeResources.RtRcData,
             ResourceNameId = 0x07D5,
@@ -96,7 +96,7 @@ public sealed class RawBitmapConverterTests : IDisposable
         var dll = FindOregon32Dll();
         if (dll is null) return;
 
-        var node = new ScanNode(NodeKind.PeRawBitmap, "bogus", dll)
+        var node = new ScanNode(NodeKind.RawBitmap, "bogus", dll)
         {
             ResourceTypeId = PeResources.RtRcData,
             ResourceNameId = 0xFFFE

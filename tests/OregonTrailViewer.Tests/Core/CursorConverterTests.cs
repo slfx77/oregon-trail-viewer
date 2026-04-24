@@ -28,7 +28,7 @@ public sealed class CursorConverterTests : IDisposable
         var dll = FindOregon32Dll();
         if (dll is null) return;
 
-        var node = new ScanNode(NodeKind.PeCursor, "Cursor 0x0960", dll)
+        var node = new ScanNode(NodeKind.Cursor, "Cursor 0x0960", dll)
         {
             ResourceTypeId = PeResources.RtGroupCursor,
             ResourceNameId = 0x0960
