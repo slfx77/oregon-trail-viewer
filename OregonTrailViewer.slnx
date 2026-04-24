@@ -1,4 +1,5 @@
 <Solution>
   <Project Path="src/OregonTrailViewer/OregonTrailViewer.csproj" />
   <Project Path="tests/OregonTrailViewer.Tests/OregonTrailViewer.Tests.csproj" />
+  <Project Path="tools/otnedump/otnedump.csproj" />
 </Solution>
