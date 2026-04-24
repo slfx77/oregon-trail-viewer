@@ -210,7 +210,7 @@ public sealed class NeSampleSmokeTests
     }
 
     [Fact]
-    public void Scanner_OregonspHuntTarget0x07D4_UsesTrimmedWidth()
+    public void Scanner_OregonspHuntTarget0x07D4_HasExplicitNeRegistryDimensions()
     {
         var otwin = FindOtwinFolder();
         if (otwin is null) return;
@@ -224,14 +224,13 @@ public sealed class NeSampleSmokeTests
             && string.Equals(Path.GetFileName(n.FilePath), "OREGONSP.DLL", StringComparison.OrdinalIgnoreCase)
             && n.ResourceNameId == 0x07D4);
 
-        // If the registry entry is matched at all, the width must reflect
-        // trimmed (23688-byte) content at height 47, not the 24064-byte
-        // sector-padded allocation that would yield the skewed 512 stride.
-        if (node is null) return;
-
-        Assert.Equal(47, node.BitmapHeight);
+        // The NE registry carries explicit (504x47) dimensions for hunt
+        // target 4 primary, derived from the 16-bit Ghidra pipeline. Without
+        // this the scanner would compute the wrong stride from the sector-
+        // padded RT_RCDATA size and render a diagonally-sheared image.
+        Assert.NotNull(node);
+        Assert.Equal(47, node!.BitmapHeight);
         Assert.Equal(504, node.BitmapWidth);
-        Assert.Equal(23688, node.SizeBytes);
     }
 
     private static string? FindOtwinFolder()

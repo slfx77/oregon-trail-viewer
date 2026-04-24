@@ -7,11 +7,11 @@ namespace OregonTrailViewer.Core;
 ///     id we surface in the viewer is defined here.
 ///     Entries fall into two shapes:
 ///       - Fixed-dimension bitmaps (hunt backgrounds, location backgrounds,
-///         event images): both <see cref="PeRawBitmapDefinition.FixedWidth"/>
-///         and <see cref="PeRawBitmapDefinition.Height"/> are known up front.
+///         event images): both <see cref="RawBitmapDefinition.FixedWidth"/>
+///         and <see cref="RawBitmapDefinition.Height"/> are known up front.
 ///       - Filmstrip sprites (hunt target primary/mirror sheets): only
-///         <see cref="PeRawBitmapDefinition.Height"/> is fixed;
-///         <see cref="PeRawBitmapDefinition.FixedWidth"/> is null and the
+///         <see cref="RawBitmapDefinition.Height"/> is fixed;
+///         <see cref="RawBitmapDefinition.FixedWidth"/> is null and the
 ///         scanner derives the strip width at runtime as
 ///         <c>payload_size / height</c>.
 ///     Data sourced from the Ghidra dumps under
@@ -40,27 +40,41 @@ public static class PeRawBitmapRegistry
         0x4F28, 0x4F29, 0x4F2A, 0x4F2B,
     ];
 
-    private static readonly Dictionary<ushort, PeRawBitmapDefinition> Definitions = Build();
+    private static readonly Dictionary<ushort, RawBitmapDefinition> Definitions = Build();
 
-    public static IReadOnlyDictionary<ushort, PeRawBitmapDefinition> ById => Definitions;
+    public static IReadOnlyDictionary<ushort, RawBitmapDefinition> ById => Definitions;
 
-    public static bool TryGet(ushort resourceId, out PeRawBitmapDefinition definition)
+    public static IRawBitmapRegistry Instance { get; } = new Adapter();
+
+    public static bool TryGet(ushort resourceId, out RawBitmapDefinition definition)
     {
         return Definitions.TryGetValue(resourceId, out definition!);
     }
 
-    private static Dictionary<ushort, PeRawBitmapDefinition> Build()
+    private sealed class Adapter : IRawBitmapRegistry
     {
-        var map = new Dictionary<ushort, PeRawBitmapDefinition>();
+#pragma warning disable S2325, S3218 // Interface method, intentionally named to match the public static TryGet.
+        public bool TryGet(ushort resourceId, out RawBitmapDefinition definition)
+            => PeRawBitmapRegistry.TryGet(resourceId, out definition);
+#pragma warning restore S2325, S3218
+    }
+
+    private static Dictionary<ushort, RawBitmapDefinition> Build()
+    {
+        var map = new Dictionary<ushort, RawBitmapDefinition>();
         AddHuntBackgrounds(map);
         AddLocationBackgrounds(map);
         AddEventImages(map);
         AddHuntTargetSprites(map);
         AddRaftingAssets(map);
+        AddTrailMapAssets(map);
+        AddOverlandTravelAssets(map);
+        AddTrailMapFrameAssets(map);
+        AddShopLocationBackdrops(map);
         return map;
     }
 
-    private static void AddHuntBackgrounds(Dictionary<ushort, PeRawBitmapDefinition> map)
+    private static void AddHuntBackgrounds(Dictionary<ushort, RawBitmapDefinition> map)
     {
         // 10 terrain classes × 6 seasonal variants at 580×306, base ids
         // 0x4B00 + terrain*0x0A. Terrain 9 has only 4 variants.
@@ -70,12 +84,12 @@ public static class PeRawBitmapRegistry
             for (var v = 0; v < variants; v++)
             {
                 var id = (ushort)(0x4B00 + terrain * 0x0A + v);
-                map[id] = new PeRawBitmapDefinition(id, "Hunt background", 580, 306);
+                map[id] = new RawBitmapDefinition(id, "Hunt background", 580, 306);
             }
         }
     }
 
-    private static void AddLocationBackgrounds(Dictionary<ushort, PeRawBitmapDefinition> map)
+    private static void AddLocationBackgrounds(Dictionary<ushort, RawBitmapDefinition> map)
     {
         // 17 routes × 4 unique slot bitmaps at 300×177, base ids
         // 0x3C28 + route*0x0A + slot. A handful of routes also reference
@@ -88,12 +102,12 @@ public static class PeRawBitmapRegistry
             for (var slot = 0; slot < slotCount; slot++)
             {
                 var id = (ushort)(routeBase + slot);
-                map[id] = new PeRawBitmapDefinition(id, "Location background", 300, 177);
+                map[id] = new RawBitmapDefinition(id, "Location background", 300, 177);
             }
         }
     }
 
-    private static void AddEventImages(Dictionary<ushort, PeRawBitmapDefinition> map)
+    private static void AddEventImages(Dictionary<ushort, RawBitmapDefinition> map)
     {
         // 34 trail events × up to 4 slots referencing RT_RCDATA ids. All
         // slots share the same on-screen region via layout descriptors
@@ -102,11 +116,11 @@ public static class PeRawBitmapRegistry
         // gaps like 0x4EF1 or 0x4EFE.
         foreach (var id in EventImageIds)
         {
-            map[id] = new PeRawBitmapDefinition(id, "Event image", 300, 228);
+            map[id] = new RawBitmapDefinition(id, "Event image", 300, 228);
         }
     }
 
-    private static void AddRaftingAssets(Dictionary<ushort, PeRawBitmapDefinition> map)
+    private static void AddRaftingAssets(Dictionary<ushort, RawBitmapDefinition> map)
     {
         // River-fording minigame: one background, five sprite filmstrips
         // (ox/wagon/raft/ferry animations), and a river-surface strip. All
@@ -114,21 +128,21 @@ public static class PeRawBitmapRegistry
         // recovered from size, since the CSV gives us exact values).
         // Source: tools/ghidra/otwin32/output/rafting_asset_dump/rafting_assets.csv
         const string spriteCategory = "Rafting sprite";
-        map[0x0BB8] = new PeRawBitmapDefinition(0x0BB8, "Rafting background", 541, 384);
-        map[0x0C1C] = new PeRawBitmapDefinition(0x0C1C, spriteCategory, 432, 61,
+        map[0x0BB8] = new RawBitmapDefinition(0x0BB8, "Rafting background", 541, 384);
+        map[0x0C1C] = new RawBitmapDefinition(0x0C1C, spriteCategory, 432, 61,
             DisplayPrefix: "Rafting sprite sheet 0");
-        map[0x0C1D] = new PeRawBitmapDefinition(0x0C1D, spriteCategory, 378, 24,
+        map[0x0C1D] = new RawBitmapDefinition(0x0C1D, spriteCategory, 378, 24,
             DisplayPrefix: "Rafting sprite sheet 1");
-        map[0x0C1E] = new PeRawBitmapDefinition(0x0C1E, spriteCategory, 315, 23,
+        map[0x0C1E] = new RawBitmapDefinition(0x0C1E, spriteCategory, 315, 23,
             DisplayPrefix: "Rafting sprite sheet 2");
-        map[0x0C1F] = new PeRawBitmapDefinition(0x0C1F, spriteCategory, 434, 28,
+        map[0x0C1F] = new RawBitmapDefinition(0x0C1F, spriteCategory, 434, 28,
             DisplayPrefix: "Rafting sprite sheet 3");
-        map[0x0C20] = new PeRawBitmapDefinition(0x0C20, spriteCategory, 11, 11,
+        map[0x0C20] = new RawBitmapDefinition(0x0C20, spriteCategory, 11, 11,
             DisplayPrefix: "Rafting sprite sheet 4");
-        map[0x0C21] = new PeRawBitmapDefinition(0x0C21, "Rafting river strip", 576, 152);
+        map[0x0C21] = new RawBitmapDefinition(0x0C21, "Rafting river strip", 576, 152);
     }
 
-    private static void AddHuntTargetSprites(Dictionary<ushort, PeRawBitmapDefinition> map)
+    private static void AddHuntTargetSprites(Dictionary<ushort, RawBitmapDefinition> map)
     {
         // 10 target types × 2 directions (primary + mirror). Each RCDATA is
         // an 8-bit paletted filmstrip of N animation frames laid out
@@ -142,13 +156,13 @@ public static class PeRawBitmapRegistry
         {
             var primaryId = (ushort)(0x07D0 + target);
             var mirrorId = (ushort)(0x0834 + target);
-            map[primaryId] = new PeRawBitmapDefinition(
+            map[primaryId] = new RawBitmapDefinition(
                 primaryId,
                 "Hunt target sprite",
                 FixedWidth: null,
                 Height: primaryHeights[target],
                 DisplayPrefix: $"Hunt target {target} primary");
-            map[mirrorId] = new PeRawBitmapDefinition(
+            map[mirrorId] = new RawBitmapDefinition(
                 mirrorId,
                 "Hunt target sprite",
                 FixedWidth: null,
@@ -159,23 +173,95 @@ public static class PeRawBitmapRegistry
         // Hunt projectile (bullet): single 5×5 indexed sprite spawned by
         // the shoot code (sprite type 0x63). Payload is 40 bytes = stride 8
         // × 5 rows, with 0xE1 transparent corners framing an opaque plus.
-        map[0x0898] = new PeRawBitmapDefinition(0x0898, "Hunt projectile", 5, 5);
+        map[0x0898] = new RawBitmapDefinition(0x0898, "Hunt projectile", 5, 5);
     }
 
+    private static void AddTrailMapAssets(Dictionary<ushort, RawBitmapDefinition> map)
+    {
+        // Trail map overview: single 300×133 paletted bitmap blitted at
+        // screen offset (59, 68) by composite descriptor 0x0FA2. The raw
+        // RCDATA is actually ~60 KB (300×200) but the game only blits the
+        // top 300×133 region; staying with 300×133 matches the on-screen
+        // render faithfully.
+        // Source: tools/ghidra/otwin32/output/trailmap_asset_dump/trail_map_assets.csv
+        map[0x3B60] = new RawBitmapDefinition(0x3B60, "Trail map", 300, 133);
+    }
+
+    private static void AddOverlandTravelAssets(Dictionary<ushort, RawBitmapDefinition> map)
+    {
+        // Overland travel scene: two parallax background strips plus two
+        // sets of animated sprite frames (primary wagon/ox cycle and a
+        // weather/state overlay cycle). Layout lives in composite viewport
+        // 0x0FA7. The route progress strip at 0x3B0F is NOT included here
+        // because a standard 0x07D2 descriptor (route_visual 0x3B0F) already
+        // points at that bitmap — the existing descriptor pipeline extracts
+        // it, and a registry entry would produce a duplicate tree node.
+        // Source: tools/ghidra/otwin32/output/travel_asset_dump/trail_travel_assets.csv
+        const string backgroundCategory = "Overland travel background";
+        const string spriteCategory = "Overland travel sprite";
+
+        map[0x3B2E] = new RawBitmapDefinition(0x3B2E, backgroundCategory, 637, 14,
+            DisplayPrefix: "Travel base layer 0");
+        map[0x3B2F] = new RawBitmapDefinition(0x3B2F, backgroundCategory, 787, 6,
+            DisplayPrefix: "Travel base layer 1");
+
+        // Animated base frames (5): the primary wagon/ox animation cycle.
+        for (var frame = 0; frame < 5; frame++)
+        {
+            var id = (ushort)(0x3AFE + frame);
+            map[id] = new RawBitmapDefinition(id, spriteCategory, 67, 25,
+                DisplayPrefix: $"Travel frame {frame}");
+        }
+
+        // Overlay frames (6): weather/state overlay cycle played on top of
+        // the base animation.
+        for (var frame = 0; frame < 6; frame++)
+        {
+            var id = (ushort)(0x3B12 + frame);
+            map[id] = new RawBitmapDefinition(id, spriteCategory, 67, 25,
+                DisplayPrefix: $"Travel overlay {frame}");
+        }
+    }
+
+    private static void AddTrailMapFrameAssets(Dictionary<ushort, RawBitmapDefinition> map)
+    {
+        // 12 animated "you-are-here" pointer frames displayed on top of the
+        // trail map. Frame 0x109A is a placeholder descriptor with
+        // bitmap_id=0; the game rotates RCDATA ids 0x3CF1..0x3CFC into the
+        // slot at runtime. No 0x07D2 descriptor points at these bitmaps so
+        // they need registry entries.
+        // Source: tools/ghidra/otwin32/output/trailui_asset_dump/trail_ui_assets.csv
+        for (var frame = 0; frame < 12; frame++)
+        {
+            var id = (ushort)(0x3CF1 + frame);
+            map[id] = new RawBitmapDefinition(id, "Trail map pointer", 32, 32,
+                DisplayPrefix: $"Trail map pointer {frame}");
+        }
+    }
+
+    private static void AddShopLocationBackdrops(Dictionary<ushort, RawBitmapDefinition> map)
+    {
+        // Full-screen 620×381 backdrops shown at fort/trading-post stops.
+        // Only 6 forts actually have unique backdrops; the remaining 12
+        // route entries point at bitmap id 0x0000 and fall back to the
+        // generic location animation. Referenced via custom-type 0x04B0
+        // route resources (NOT 0x07D2 descriptors), so the existing
+        // descriptor pipeline does not reach them.
+        // Source: tools/ghidra/otwin32/output/shop_asset_dump/shop_location_images.csv
+        var forts = new (ushort Id, string Name)[]
+        {
+            (0x4A56, "Independence, Missouri"),
+            (0x4A57, "Fort Boise"),
+            (0x4A58, "Fort Laramie"),
+            (0x4A59, "Fort Bridger / Fort Hall"),
+            (0x4A5A, "Fort Kearney"),
+            (0x4A5B, "Fort Walla Walla")
+        };
+        foreach (var (id, name) in forts)
+        {
+            map[id] = new RawBitmapDefinition(id, "Shop location backdrop", 620, 381,
+                DisplayPrefix: $"Shop backdrop {name}");
+        }
+    }
 }
 
-/// <summary>
-///     Single entry in <see cref="PeRawBitmapRegistry"/>. When
-///     <see cref="FixedWidth"/> is null the bitmap is a variable-width
-///     filmstrip and the scanner computes the width from the payload size
-///     divided by <see cref="Height"/>. <see cref="DisplayPrefix"/>
-///     overrides the default tree label (which is
-///     <c>"{Category} 0x{ResourceId:X4}"</c>) for cases where more specific
-///     naming is useful.
-/// </summary>
-public sealed record PeRawBitmapDefinition(
-    ushort ResourceId,
-    string Category,
-    int? FixedWidth,
-    int Height,
-    string? DisplayPrefix = null);
