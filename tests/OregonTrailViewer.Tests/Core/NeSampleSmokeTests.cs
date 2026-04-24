@@ -209,6 +209,31 @@ public sealed class NeSampleSmokeTests
         }
     }
 
+    [Fact]
+    public void Scanner_OregonspHuntTarget0x07D4_UsesTrimmedWidth()
+    {
+        var otwin = FindOtwinFolder();
+        if (otwin is null) return;
+
+        var dll = Path.Combine(otwin, "OREGONSP.DLL");
+        if (!File.Exists(dll)) return;
+
+        var scan = GameFolderScanner.Scan(otwin);
+        var node = scan.Root.Descendants().FirstOrDefault(n =>
+            n.Kind == NodeKind.RawBitmap
+            && string.Equals(Path.GetFileName(n.FilePath), "OREGONSP.DLL", StringComparison.OrdinalIgnoreCase)
+            && n.ResourceNameId == 0x07D4);
+
+        // If the registry entry is matched at all, the width must reflect
+        // trimmed (23688-byte) content at height 47, not the 24064-byte
+        // sector-padded allocation that would yield the skewed 512 stride.
+        if (node is null) return;
+
+        Assert.Equal(47, node.BitmapHeight);
+        Assert.Equal(504, node.BitmapWidth);
+        Assert.Equal(23688, node.SizeBytes);
+    }
+
     private static string? FindOtwinFolder()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
