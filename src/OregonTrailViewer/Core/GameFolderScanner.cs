@@ -379,17 +379,35 @@ public static class GameFolderScanner
 
         int width;
         var height = definition.Height;
+        var displaySize = (long)size;
+
+        // NE resources are zero-padded up to a sector boundary, so the
+        // reported size overshoots the actual bitmap bytes. Trim the
+        // trailing zeros before dividing or we'll compute a too-wide
+        // stride for filmstrips and render a diagonally-sheared image;
+        // even for fixed-width entries we want the displayed size to
+        // reflect the real payload rather than the sector allocation.
+        uint effective = size;
+        if (module.Format == ContainerFormat.Ne)
+        {
+            var bytes = module.LoadResource(entry.Type.Id, entry.Name.Id);
+            var lastNonZero = bytes.Length;
+            while (lastNonZero > 0 && bytes[lastNonZero - 1] == 0) lastNonZero--;
+            effective = (uint)lastNonZero;
+            displaySize = lastNonZero;
+        }
+
         if (definition.FixedWidth is int fixedWidth)
         {
             width = fixedWidth;
         }
         else
         {
-            // Filmstrip: recover the strip width from the payload size.
+            // Filmstrip: recover the strip width from the effective payload.
             // Reject payloads that don't divide cleanly — likely not the
             // format we expect.
-            if (size % (uint)height != 0) return null;
-            width = (int)(size / (uint)height);
+            if (effective == 0 || effective % (uint)height != 0) return null;
+            width = (int)(effective / (uint)height);
         }
 
         var prefix = definition.DisplayPrefix ?? definition.Category;
@@ -400,7 +418,7 @@ public static class GameFolderScanner
         {
             ResourceTypeId = entry.Type.Id,
             ResourceNameId = entry.Name.Id,
-            SizeBytes = size,
+            SizeBytes = displaySize,
             BitmapWidth = width,
             BitmapHeight = height,
             Detail = $"{width}x{height}, 8bpp"
