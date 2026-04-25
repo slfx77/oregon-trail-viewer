@@ -19,6 +19,17 @@ public sealed class PeRawBitmapRegistryTests
     [InlineData(0x0C20, 11, 11, "Rafting sprite")]
     [InlineData(0x0C21, 576, 152, "Rafting river strip")]
     [InlineData(0x0898, 5, 5, "Hunt projectile")]
+    [InlineData(0x3B60, 300, 133, "Trail map")]
+    [InlineData(0x3B2E, 637, 14, "Overland travel background")]
+    [InlineData(0x3B2F, 787, 6, "Overland travel background")]
+    [InlineData(0x3AFE, 67, 25, "Overland travel sprite")]
+    [InlineData(0x3B02, 67, 25, "Overland travel sprite")]
+    [InlineData(0x3B12, 67, 25, "Overland travel sprite")]
+    [InlineData(0x3B17, 67, 25, "Overland travel sprite")]
+    [InlineData(0x3CF1, 32, 32, "Trail map pointer")]
+    [InlineData(0x3CFC, 32, 32, "Trail map pointer")]
+    [InlineData(0x4A56, 620, 381, "Shop location backdrop")]
+    [InlineData(0x4A5B, 620, 381, "Shop location backdrop")]
     public void Registry_FixedDimensionEntries(int id, int width, int height, string category)
     {
         Assert.True(PeRawBitmapRegistry.TryGet((ushort)id, out var def));
@@ -45,17 +56,14 @@ public sealed class PeRawBitmapRegistryTests
 
     [Theory]
     [InlineData(0x4B06)]  // gap between hunt terrain variants
-    [InlineData(0x4B5E)]  // past the last hunt entry
     [InlineData(0x3C2E)]  // gap in location frames
-    [InlineData(0x4EF1)]  // documented gap in event range
-    [InlineData(0x4EFE)]
-    [InlineData(0x4F05)]
-    [InlineData(0x4F09)]
     [InlineData(0x07CF)]  // below primary hunt target base
     [InlineData(0x07DA)]  // above primary (this is the bounds-rect type id)
     [InlineData(0x0833)]  // below mirror base
     [InlineData(0x083E)]  // above mirror range
-    [InlineData(0x0000)]
+    [InlineData(0x4B60)]  // past every hunt-background terrain+variant
+    [InlineData(0x3F34)]  // just below the guidebook illustration range
+    [InlineData(0x3F4C)]  // just above the guidebook illustration range
     public void Registry_ExcludesNonMembers(int id)
     {
         Assert.False(PeRawBitmapRegistry.TryGet((ushort)id, out _));
@@ -68,14 +76,24 @@ public sealed class PeRawBitmapRegistryTests
             .GroupBy(d => d.Category)
             .ToDictionary(g => g.Key, g => g.Count());
 
-        Assert.Equal(58, byCategory["Hunt background"]);
-        Assert.Equal(66, byCategory["Event image"]);
+        Assert.Equal(60, byCategory["Hunt background"]);
+        Assert.Equal(72, byCategory["Event image"]);
         Assert.Equal(20, byCategory["Hunt target sprite"]);
         Assert.True(byCategory["Location background"] > 0);
         Assert.Equal(1, byCategory["Rafting background"]);
         Assert.Equal(5, byCategory["Rafting sprite"]);
         Assert.Equal(1, byCategory["Rafting river strip"]);
         Assert.Equal(1, byCategory["Hunt projectile"]);
+        Assert.Equal(1, byCategory["Trail map"]);
+        Assert.Equal(2, byCategory["Overland travel background"]);
+        Assert.Equal(11, byCategory["Overland travel sprite"]);
+        Assert.Equal(12, byCategory["Trail map pointer"]);
+        Assert.Equal(6, byCategory["Shop location backdrop"]);
+        Assert.Equal(1, byCategory["River crossing backdrop"]);
+        Assert.Equal(2, byCategory["River crossing layer"]);
+        Assert.Equal(6, byCategory["River crossing wagon"]);
+        Assert.Equal(4, byCategory["River crossing crash piece"]);
+        Assert.Equal(23, byCategory["Guidebook illustration"]);
     }
 
     [Fact]

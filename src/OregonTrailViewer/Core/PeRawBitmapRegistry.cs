@@ -28,12 +28,16 @@ public static class PeRawBitmapRegistry
         // Layout 0x12C3 (event 0x0001 "Burying and Mourning the Dead").
         0x3CD2, 0x3CD3, 0x3CD4, 0x3CD5,
 
-        // Layout 0x12C0 (events 0x0002..0x0022).
+        // Layout 0x12C0 (events 0x0002..0x0022). Gap ids (0x4EF1, 0x4EFE,
+        // 0x4F05..0x4F07, 0x4F09) were originally excluded as unreferenced by
+        // the 32-bit event table, but the payloads exist in OREGONSP.DLL at
+        // the same 300×228 dimensions — surface them anyway for the "every
+        // paletted bitmap" completeness goal.
         0x4EE8, 0x4EE9, 0x4EEA, 0x4EEB, 0x4EEC, 0x4EED, 0x4EEE, 0x4EEF,
-        0x4EF0, 0x4EF2, 0x4EF3, 0x4EF4, 0x4EF5, 0x4EF6, 0x4EF7, 0x4EF8,
-        0x4EF9, 0x4EFA, 0x4EFB, 0x4EFC, 0x4EFD, 0x4EFF,
-        0x4F00, 0x4F01, 0x4F02, 0x4F03, 0x4F04, 0x4F08,
-        0x4F0A, 0x4F0B, 0x4F0C, 0x4F0D, 0x4F0E, 0x4F0F,
+        0x4EF0, 0x4EF1, 0x4EF2, 0x4EF3, 0x4EF4, 0x4EF5, 0x4EF6, 0x4EF7,
+        0x4EF8, 0x4EF9, 0x4EFA, 0x4EFB, 0x4EFC, 0x4EFD, 0x4EFE, 0x4EFF,
+        0x4F00, 0x4F01, 0x4F02, 0x4F03, 0x4F04, 0x4F05, 0x4F06, 0x4F07,
+        0x4F08, 0x4F09, 0x4F0A, 0x4F0B, 0x4F0C, 0x4F0D, 0x4F0E, 0x4F0F,
         0x4F10, 0x4F11, 0x4F12, 0x4F13, 0x4F14, 0x4F15, 0x4F16, 0x4F17,
         0x4F18, 0x4F19, 0x4F1A, 0x4F1B, 0x4F1C, 0x4F1D, 0x4F1E, 0x4F1F,
         0x4F20, 0x4F21, 0x4F22, 0x4F23, 0x4F24, 0x4F25, 0x4F26, 0x4F27,
@@ -72,7 +76,23 @@ public static class PeRawBitmapRegistry
         AddTrailMapFrameAssets(map);
         AddShopLocationBackdrops(map);
         AddRiverCrossingAssets(map);
+        AddGuidebookIllustrations(map);
         return map;
+    }
+
+    private static void AddGuidebookIllustrations(Dictionary<ushort, RawBitmapDefinition> map)
+    {
+        // 23 paletted illustrations accompanying the trail-guide text at
+        // 0x5654..0x569C (one per guide entry). 256×192 half-VGA portrait
+        // fits the 49152-byte payload exactly. These have no 0x07D2
+        // descriptor and no entry in the 32-bit asset dumps — discovered
+        // by cut-content survey of OREGONSP.DLL's unreferenced RT_RCDATA.
+        for (var i = 0; i < 23; i++)
+        {
+            var id = (ushort)(0x3F35 + i);
+            map[id] = new RawBitmapDefinition(id, "Guidebook illustration", 256, 192,
+                DisplayPrefix: $"Guidebook illustration {i}");
+        }
     }
 
     private static void AddRiverCrossingAssets(Dictionary<ushort, RawBitmapDefinition> map)
@@ -125,11 +145,13 @@ public static class PeRawBitmapRegistry
     private static void AddHuntBackgrounds(Dictionary<ushort, RawBitmapDefinition> map)
     {
         // 10 terrain classes × 6 seasonal variants at 580×306, base ids
-        // 0x4B00 + terrain*0x0A. Terrain 9 has only 4 variants.
+        // 0x4B00 + terrain*0x0A. Terrain 9 variants 4 and 5 (0x4B5E,
+        // 0x4B5F) are unreferenced by the 32-bit hunt spawn table but the
+        // payloads exist in OREGONSP.DLL at the expected 580×306 — surface
+        // them rather than silently drop.
         for (var terrain = 0; terrain < 10; terrain++)
         {
-            var variants = terrain == 9 ? 4 : 6;
-            for (var v = 0; v < variants; v++)
+            for (var v = 0; v < 6; v++)
             {
                 var id = (ushort)(0x4B00 + terrain * 0x0A + v);
                 map[id] = new RawBitmapDefinition(id, "Hunt background", 580, 306);
@@ -140,9 +162,11 @@ public static class PeRawBitmapRegistry
     private static void AddLocationBackgrounds(Dictionary<ushort, RawBitmapDefinition> map)
     {
         // 17 routes × 4 unique slot bitmaps at 300×177, base ids
-        // 0x3C28 + route*0x0A + slot. A handful of routes also reference
-        // two "extra" ids at base+4, base+5 for longer animation loops.
-        var extraSlotRoutes = new[] { 0x0000, 0x0003, 0x0005 };
+        // 0x3C28 + route*0x0A + slot. Routes 0, 3, 5, 6 each additionally
+        // reference slots 4 and 5 (longer animation loops, or unreferenced
+        // but present in the container — route 6's extras 0x3C68/0x3C69
+        // fall in the latter bucket).
+        var extraSlotRoutes = new[] { 0x0000, 0x0003, 0x0005, 0x0006 };
         for (var route = 0; route < 17; route++)
         {
             var routeBase = 0x3C28 + route * 0x0A;
