@@ -264,6 +264,15 @@ public sealed class NeSampleSmokeTests
         Assert.Contains(exeNodes, n => n.ResourceNameId == 0x3AFE); // overland travel frame 0
         Assert.Contains(exeNodes, n => n.ResourceNameId == 0x4E36); // river crossing backdrop
         Assert.Contains(exeNodes, n => n.ResourceNameId == 0x4E2F); // river ford wagon
+
+        // RcDataText entries should also surface (developer credits in the
+        // EXE, trail-guide prose in the DLL).
+        var rcText = scan.Root.Descendants()
+            .Where(n => n.Kind == NodeKind.RcDataText)
+            .ToLookup(n => Path.GetFileName(n.FilePath), StringComparer.OrdinalIgnoreCase);
+        Assert.Contains(rcText["OREGONSP.DLL"], n => n.ResourceNameId == 0x5654);
+        Assert.Contains(rcText["OREGON.EXE"], n => n.ResourceNameId == 0x5DC0);
+        Assert.Contains(rcText["OREGON.EXE"], n => n.ResourceNameId == 0x7D01);
     }
 
     private static string? FindOtwinFolder()

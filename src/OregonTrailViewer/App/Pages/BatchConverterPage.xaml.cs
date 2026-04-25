@@ -225,6 +225,10 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable
                     ShowStringsPreview(node);
                     break;
 
+                case NodeKind.RcDataText:
+                    ShowRcDataTextPreview(node);
+                    break;
+
                 default:
                     ClearPreview();
                     break;
@@ -274,6 +278,7 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable
         ImagePreviewScroll.Visibility = Visibility.Collapsed;
         AudioPreviewPanel.Visibility = Visibility.Collapsed;
         AudioTransportPanel.Visibility = Visibility.Collapsed;
+        TextPreviewScroll.Visibility = Visibility.Collapsed;
         StringsPreviewList.Visibility = Visibility.Visible;
         _previewMode = PreviewMode.Strings;
 
@@ -296,11 +301,36 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable
         }
     }
 
+    private void ShowRcDataTextPreview(ScanNode node)
+    {
+        PreviewPlaceholder.Visibility = Visibility.Collapsed;
+        ImagePreviewScroll.Visibility = Visibility.Collapsed;
+        AudioPreviewPanel.Visibility = Visibility.Collapsed;
+        AudioTransportPanel.Visibility = Visibility.Collapsed;
+        StringsPreviewList.Visibility = Visibility.Collapsed;
+        TextPreviewScroll.Visibility = Visibility.Visible;
+        _previewMode = PreviewMode.Strings;
+
+        try
+        {
+            TextPreviewBlock.Text = RcDataTextConverter.LoadText(node);
+            PreviewDetailText.Text = string.IsNullOrEmpty(node.Detail)
+                ? node.DisplayName
+                : $"{node.DisplayName}  ·  {node.Detail}";
+        }
+        catch (Exception ex)
+        {
+            TextPreviewBlock.Text = string.Empty;
+            PreviewDetailText.Text = $"Failed to read text: {ex.Message}";
+        }
+    }
+
     private void ShowAudioPreview(ScanNode node, PreviewMode mode)
     {
         PreviewPlaceholder.Visibility = Visibility.Collapsed;
         ImagePreviewScroll.Visibility = Visibility.Collapsed;
         StringsPreviewList.Visibility = Visibility.Collapsed;
+        TextPreviewScroll.Visibility = Visibility.Collapsed;
         AudioPreviewPanel.Visibility = Visibility.Visible;
         AudioTransportPanel.Visibility = Visibility.Visible;
         AudioPreviewInfoText.Text = string.IsNullOrEmpty(node.Detail)
@@ -322,6 +352,7 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable
         AudioPreviewPanel.Visibility = Visibility.Collapsed;
         AudioTransportPanel.Visibility = Visibility.Collapsed;
         StringsPreviewList.Visibility = Visibility.Collapsed;
+        TextPreviewScroll.Visibility = Visibility.Collapsed;
         _previewMode = PreviewMode.Image;
     }
 
@@ -337,6 +368,8 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable
         AudioTransportPanel.Visibility = Visibility.Collapsed;
         StringsPreviewList.Visibility = Visibility.Collapsed;
         StringsPreviewList.ItemsSource = null;
+        TextPreviewScroll.Visibility = Visibility.Collapsed;
+        TextPreviewBlock.Text = string.Empty;
         PreviewTitleText.Text = "Preview";
         PreviewDetailText.Text = string.Empty;
         _previewMode = PreviewMode.None;
@@ -738,6 +771,7 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable
             NodeKind.Icon => IconFilterToggle.IsChecked == true,
             NodeKind.EmbeddedWav => EmbeddedWavFilterToggle.IsChecked == true,
             NodeKind.StringTable => StringsFilterToggle.IsChecked == true,
+            NodeKind.RcDataText => RcDataTextFilterToggle.IsChecked == true,
             NodeKind.LooseBmp => LooseBmpFilterToggle.IsChecked == true,
             NodeKind.LooseMid => MidiFilterToggle.IsChecked == true,
             NodeKind.LooseWav => WaveFilterToggle.IsChecked == true,

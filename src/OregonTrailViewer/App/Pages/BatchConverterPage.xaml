@@ -135,6 +135,12 @@
                         Click="TypeFilter_Click"
                         Tag="StringTable" />
                     <ToggleButton
+                        x:Name="RcDataTextFilterToggle"
+                        Content="Text"
+                        IsChecked="True"
+                        Click="TypeFilter_Click"
+                        Tag="RcDataText" />
+                    <ToggleButton
                         x:Name="LooseBmpFilterToggle"
                         Content="Loose BMPs"
                         IsChecked="True"
@@ -408,9 +414,23 @@
                             </ListView.ItemTemplate>
                         </ListView>
 
+                        <ScrollViewer
+                            x:Name="TextPreviewScroll"
+                            Visibility="Collapsed"
+                            VerticalScrollBarVisibility="Auto"
+                            HorizontalScrollBarVisibility="Disabled">
+                            <TextBlock
+                                x:Name="TextPreviewBlock"
+                                FontFamily="Consolas,Cascadia Mono,Courier New"
+                                FontSize="12"
+                                TextWrapping="Wrap"
+                                IsTextSelectionEnabled="True"
+                                Padding="8" />
+                        </ScrollViewer>
+
                         <TextBlock
                             x:Name="PreviewPlaceholder"
-                            Text="Select a bitmap, audio file, or string table to preview"
+                            Text="Select a bitmap, audio file, or text resource to preview"
                             HorizontalAlignment="Center"
                             VerticalAlignment="Center"
                             Foreground="{ThemeResource TextFillColorTertiaryBrush}"

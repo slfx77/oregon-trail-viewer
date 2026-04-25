@@ -58,6 +58,7 @@ public sealed class ScanNode : INotifyPropertyChanged
         or NodeKind.Icon
         or NodeKind.EmbeddedWav
         or NodeKind.StringTable
+        or NodeKind.RcDataText
         or NodeKind.LooseBmp
         or NodeKind.LooseMid
         or NodeKind.LooseWav;
@@ -71,7 +72,8 @@ public sealed class ScanNode : INotifyPropertyChanged
         or NodeKind.LooseBmp
         or NodeKind.LooseWav
         or NodeKind.LooseMid
-        or NodeKind.StringTable;
+        or NodeKind.StringTable
+        or NodeKind.RcDataText;
 
     public bool IsExpandable => Children.Count > 0;
 
