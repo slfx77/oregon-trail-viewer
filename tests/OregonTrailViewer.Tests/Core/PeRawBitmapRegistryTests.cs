@@ -86,7 +86,8 @@ public sealed class PeRawBitmapRegistryTests
         Assert.Equal(1, byCategory["Hunt projectile"]);
         Assert.Equal(1, byCategory["Trail map"]);
         Assert.Equal(2, byCategory["Overland travel background"]);
-        Assert.Equal(11, byCategory["Overland travel sprite"]);
+        // 11 base + overlay frames plus the 0x3B11 transition frame.
+        Assert.Equal(12, byCategory["Overland travel sprite"]);
         Assert.Equal(12, byCategory["Trail map pointer"]);
         Assert.Equal(6, byCategory["Shop location backdrop"]);
         Assert.Equal(1, byCategory["River crossing backdrop"]);
@@ -94,6 +95,8 @@ public sealed class PeRawBitmapRegistryTests
         Assert.Equal(6, byCategory["River crossing wagon"]);
         Assert.Equal(4, byCategory["River crossing crash piece"]);
         Assert.Equal(23, byCategory["Guidebook illustration"]);
+        Assert.Equal(4, byCategory["Splash illustration"]);
+        Assert.Equal(1, byCategory["Trail incident illustration"]);
     }
 
     [Fact]

@@ -79,7 +79,47 @@ public static class NeRawBitmapRegistry
         AddShopLocationBackdrops(map);
         AddRiverCrossingAssets(map);
         AddGuidebookIllustrations(map);
+        AddSplashIllustrations(map);
+        AddTrailIncidentIllustration(map);
+        AddOverlandTravelTransition(map);
         return map;
+    }
+
+    private static void AddSplashIllustrations(Dictionary<ushort, RawBitmapDefinition> map)
+    {
+        // 4 painted scene illustrations at 300×177 stashed at unusually low
+        // ids (0x0001..0x0004). Likely the title-card / about-screen
+        // rotation. Discovered by cut-content survey.
+        var entries = new (ushort Id, string Label)[]
+        {
+            (0x0001, "Splash settler scene 1"),
+            (0x0002, "Splash settler scene 2"),
+            (0x0003, "Splash snowy forest"),
+            (0x0004, "Splash red-rock coast"),
+        };
+        foreach (var (id, label) in entries)
+        {
+            map[id] = new RawBitmapDefinition(id, "Splash illustration", 300, 177,
+                DisplayPrefix: label);
+        }
+    }
+
+    private static void AddTrailIncidentIllustration(Dictionary<ushort, RawBitmapDefinition> map)
+    {
+        // Larger 376×229 illustration that sits one id past the
+        // "Burying and Mourning the Dead" event panels (0x3CD2..0x3CD5).
+        // Abandoned wagon + scattered bones in tall grass.
+        map[0x3CD6] = new RawBitmapDefinition(0x3CD6, "Trail incident illustration", 376, 229,
+            DisplayPrefix: "Trail tragedy scene");
+    }
+
+    private static void AddOverlandTravelTransition(Dictionary<ushort, RawBitmapDefinition> map)
+    {
+        // 12th overland travel sprite at 0x3B11, sitting in the gap between
+        // the 5 base frames (0x3AFE..0x3B02) and the 6 overlay frames
+        // (0x3B12..0x3B17). Same 67×25 sprite layout as the others.
+        map[0x3B11] = new RawBitmapDefinition(0x3B11, "Overland travel sprite", 67, 25,
+            DisplayPrefix: "Travel transition frame");
     }
 
     private static void AddGuidebookIllustrations(Dictionary<ushort, RawBitmapDefinition> map)

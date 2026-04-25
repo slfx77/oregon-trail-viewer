@@ -77,7 +77,56 @@ public static class PeRawBitmapRegistry
         AddShopLocationBackdrops(map);
         AddRiverCrossingAssets(map);
         AddGuidebookIllustrations(map);
+        AddSplashIllustrations(map);
+        AddTrailIncidentIllustration(map);
+        AddOverlandTravelTransition(map);
         return map;
+    }
+
+    private static void AddSplashIllustrations(Dictionary<ushort, RawBitmapDefinition> map)
+    {
+        // 4 painted scene illustrations at 300×177, stored at unusually low
+        // resource ids (0x0001..0x0004). Discovered by cut-content survey.
+        // Visually: 0x0001/0x0002 are settler-arrival vignettes (covered
+        // wagon + oxen approaching a wooden fort, wheat fields, mountains);
+        // 0x0003 is a snowy pine-forest scene; 0x0004 is a red-rock cliff
+        // coast. Plausibly the title-card series or About-screen rotation.
+        var entries = new (ushort Id, string Label)[]
+        {
+            (0x0001, "Splash settler scene 1"),
+            (0x0002, "Splash settler scene 2"),
+            (0x0003, "Splash snowy forest"),
+            (0x0004, "Splash red-rock coast"),
+        };
+        foreach (var (id, label) in entries)
+        {
+            map[id] = new RawBitmapDefinition(id, "Splash illustration", 300, 177,
+                DisplayPrefix: label);
+        }
+    }
+
+    private static void AddTrailIncidentIllustration(Dictionary<ushort, RawBitmapDefinition> map)
+    {
+        // Single 376×229 illustration paired with the "Burying and Mourning
+        // the Dead" event (layout 0x12C3 owns the four 300×228 panels at
+        // 0x3CD2..0x3CD5; 0x3CD6 sits one id past them). Visually: an
+        // abandoned wagon with scattered animal bones in tall grass under
+        // mountains. Stored as 376×229 = 86104 pixel bytes inside an 86528-
+        // byte sector. Discovered by cut-content survey.
+        map[0x3CD6] = new RawBitmapDefinition(0x3CD6, "Trail incident illustration", 376, 229,
+            DisplayPrefix: "Trail tragedy scene");
+    }
+
+    private static void AddOverlandTravelTransition(Dictionary<ushort, RawBitmapDefinition> map)
+    {
+        // 12th overland travel sprite frame at 0x3B11, sitting in the gap
+        // between the 5 base frames (0x3AFE..0x3B02) and the 6 overlay
+        // frames (0x3B12..0x3B17). 67×25 stored with 1 byte trailing
+        // padding, same format as the others. Unreferenced by the
+        // overland-travel descriptor chain; discovered by cut-content
+        // survey.
+        map[0x3B11] = new RawBitmapDefinition(0x3B11, "Overland travel sprite", 67, 25,
+            DisplayPrefix: "Travel transition frame");
     }
 
     private static void AddGuidebookIllustrations(Dictionary<ushort, RawBitmapDefinition> map)
