@@ -84,14 +84,15 @@ public static class NeRawBitmapRegistry
 
     private static void AddGuidebookIllustrations(Dictionary<ushort, RawBitmapDefinition> map)
     {
-        // 23 paletted illustrations accompanying the trail-guide text
-        // entries at 0x5654..0x569C. 256×192 half-VGA fits the 49152-byte
-        // payloads exactly. No 0x07D2 descriptor, no 32-bit asset dump —
-        // discovered by cut-content survey of OREGONSP.DLL.
+        // 23 paletted character portraits at 196×250, one per trail-guide
+        // text entry at 0x5654..0x569C. Stored payload = 49152 bytes with
+        // 152 trailing footer/padding bytes (real pixels = 49000). Width
+        // recovered by autocorrelation; verified visually (top-hat-with-
+        // character portrait at 0x3F35).
         for (var i = 0; i < 23; i++)
         {
             var id = (ushort)(0x3F35 + i);
-            map[id] = new RawBitmapDefinition(id, "Guidebook illustration", 256, 192,
+            map[id] = new RawBitmapDefinition(id, "Guidebook illustration", 196, 250,
                 DisplayPrefix: $"Guidebook illustration {i}");
         }
     }
