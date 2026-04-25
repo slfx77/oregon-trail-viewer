@@ -82,15 +82,17 @@ public static class PeRawBitmapRegistry
 
     private static void AddGuidebookIllustrations(Dictionary<ushort, RawBitmapDefinition> map)
     {
-        // 23 paletted illustrations accompanying the trail-guide text at
-        // 0x5654..0x569C (one per guide entry). 256×192 half-VGA portrait
-        // fits the 49152-byte payload exactly. These have no 0x07D2
-        // descriptor and no entry in the 32-bit asset dumps — discovered
-        // by cut-content survey of OREGONSP.DLL's unreferenced RT_RCDATA.
+        // 23 paletted character portraits accompanying the trail-guide text
+        // at 0x5654..0x569C (one per guide entry). Real dimensions 196×250
+        // = 49000 pixel bytes; the resource is allocated to a 49152-byte
+        // sector with the trailing 152 bytes unused. Width recovered by
+        // autocorrelation peak at stride 196 (score 5.18 vs 20+ for any
+        // other candidate). These have no 0x07D2 descriptor and no entry
+        // in the 32-bit asset dumps — discovered by cut-content survey.
         for (var i = 0; i < 23; i++)
         {
             var id = (ushort)(0x3F35 + i);
-            map[id] = new RawBitmapDefinition(id, "Guidebook illustration", 256, 192,
+            map[id] = new RawBitmapDefinition(id, "Guidebook illustration", 196, 250,
                 DisplayPrefix: $"Guidebook illustration {i}");
         }
     }
