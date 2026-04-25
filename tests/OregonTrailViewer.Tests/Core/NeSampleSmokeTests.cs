@@ -262,6 +262,8 @@ public sealed class NeSampleSmokeTests
         Assert.Contains(exeNodes, n => n.ResourceNameId == 0x3B60); // trail map
         Assert.Contains(exeNodes, n => n.ResourceNameId == 0x3CF1); // pointer frame 0
         Assert.Contains(exeNodes, n => n.ResourceNameId == 0x3AFE); // overland travel frame 0
+        Assert.Contains(exeNodes, n => n.ResourceNameId == 0x4E36); // river crossing backdrop
+        Assert.Contains(exeNodes, n => n.ResourceNameId == 0x4E2F); // river ford wagon
     }
 
     private static string? FindOtwinFolder()

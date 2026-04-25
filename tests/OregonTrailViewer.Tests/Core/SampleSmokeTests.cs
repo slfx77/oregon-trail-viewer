@@ -48,6 +48,15 @@ public sealed class SampleSmokeTests
         var embeddedWavs = descendants.Count(n => n.Kind == NodeKind.EmbeddedWav);
         Assert.True(embeddedWavs >= 18,
             $"Expected at least 18 embedded WAVs across the containers, got {embeddedWavs}");
+
+        // River crossing minigame (ford/ferry/float at small rivers, separate
+        // from the Columbia rafting minigame). Resource ids recovered from
+        // src/otwin/reconstructed/river/river_crossing_graphics.cpp.
+        var riverBackdrop = descendants.FirstOrDefault(n =>
+            n.Kind == NodeKind.RawBitmap && n.ResourceNameId == 0x4E36);
+        Assert.NotNull(riverBackdrop);
+        Assert.Equal(300, riverBackdrop!.BitmapWidth);
+        Assert.Equal(177, riverBackdrop.BitmapHeight);
     }
 
     private static string? FindSampleOtwin32()

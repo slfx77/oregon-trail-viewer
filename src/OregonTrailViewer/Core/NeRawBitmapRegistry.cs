@@ -76,7 +76,51 @@ public static class NeRawBitmapRegistry
         AddOverlandTravelAssets(map);
         AddTrailMapFrameAssets(map);
         AddShopLocationBackdrops(map);
+        AddRiverCrossingAssets(map);
         return map;
+    }
+
+    private static void AddRiverCrossingAssets(Dictionary<ushort, RawBitmapDefinition> map)
+    {
+        // River-crossing minigame at the small fordable rivers (Kansas, Big
+        // Blue, Snake, etc.) — distinct from the Columbia rafting minigame
+        // (0x0BB8..0x0C21). All 13 resources live in OREGON.EXE, not
+        // OREGONSP.DLL. Per-frame dimensions from the reconstructed
+        // OtCreateRiverCrossingState (src/otwin/reconstructed/river/
+        // river_crossing_graphics.cpp); stored strip widths verified against
+        // OREGON.EXE RT_RCDATA payload sizes (all EXACT after trim).
+        const string layerCategory = "River crossing layer";
+        const string wagonCategory = "River crossing wagon";
+        const string crashCategory = "River crossing crash piece";
+
+        map[0x4E36] = new RawBitmapDefinition(0x4E36, "River crossing backdrop", 300, 177);
+        map[0x4E37] = new RawBitmapDefinition(0x4E37, layerCategory, 110, 74,
+            DisplayPrefix: "River primary layer");
+        map[0x4E38] = new RawBitmapDefinition(0x4E38, layerCategory, 110, 74,
+            DisplayPrefix: "River secondary layer");
+
+        map[0x4E2F] = new RawBitmapDefinition(0x4E2F, wagonCategory, 436, 69,
+            DisplayPrefix: "River ford wagon (4 frames)");
+        map[0x4E2C] = new RawBitmapDefinition(0x4E2C, wagonCategory, 109, 69,
+            DisplayPrefix: "River ferry wagon");
+        map[0x4E2A] = new RawBitmapDefinition(0x4E2A, wagonCategory, 109, 69,
+            DisplayPrefix: "River float wagon");
+
+        map[0x4E30] = new RawBitmapDefinition(0x4E30, wagonCategory, 327, 69,
+            DisplayPrefix: "River loss ford wagon (3 frames)");
+        map[0x4E2D] = new RawBitmapDefinition(0x4E2D, wagonCategory, 218, 69,
+            DisplayPrefix: "River loss ferry wagon (2 frames)");
+        map[0x4E2B] = new RawBitmapDefinition(0x4E2B, wagonCategory, 109, 69,
+            DisplayPrefix: "River loss float wagon");
+
+        map[0x4E32] = new RawBitmapDefinition(0x4E32, crashCategory, 53, 24,
+            DisplayPrefix: "River crash piece 1");
+        map[0x4E33] = new RawBitmapDefinition(0x4E33, crashCategory, 37, 19,
+            DisplayPrefix: "River crash piece 2");
+        map[0x4E34] = new RawBitmapDefinition(0x4E34, crashCategory, 32, 27,
+            DisplayPrefix: "River crash piece 3");
+        map[0x4E35] = new RawBitmapDefinition(0x4E35, crashCategory, 18, 14,
+            DisplayPrefix: "River crash piece 4");
     }
 
     private static void AddHuntBackgrounds(Dictionary<ushort, RawBitmapDefinition> map)
