@@ -233,6 +233,37 @@ public sealed class NeSampleSmokeTests
         Assert.Equal(504, node.BitmapWidth);
     }
 
+    [Fact]
+    public void Scanner_NeRegistry_SurfacesAllExpectedCategories()
+    {
+        var otwin = FindOtwinFolder();
+        if (otwin is null) return;
+
+        var scan = GameFolderScanner.Scan(otwin);
+        var rawBitmaps = scan.Root.Descendants()
+            .Where(n => n.Kind == NodeKind.RawBitmap)
+            .ToLookup(n => Path.GetFileName(n.FilePath), StringComparer.OrdinalIgnoreCase);
+
+        // OREGONSP.DLL holds the bulk of the paletted asset bitmaps.
+        var dllNodes = rawBitmaps["OREGONSP.DLL"].ToList();
+        Assert.True(dllNodes.Count >= 220,
+            $"Expected OREGONSP.DLL to expose 220+ raw bitmaps, got {dllNodes.Count}.");
+        Assert.Contains(dllNodes, n => n.ResourceNameId == 0x07D4); // hunt target
+        Assert.Contains(dllNodes, n => n.ResourceNameId == 0x4B00); // hunt background
+        Assert.Contains(dllNodes, n => n.ResourceNameId == 0x3CD2); // event image
+        Assert.Contains(dllNodes, n => n.ResourceNameId == 0x3C28); // location background
+        Assert.Contains(dllNodes, n => n.ResourceNameId == 0x4A56); // shop backdrop
+        Assert.Contains(dllNodes, n => n.ResourceNameId == 0x0BB8); // rafting
+
+        // OREGON.EXE owns the trail-map / overland-travel / pointer assets.
+        var exeNodes = rawBitmaps["OREGON.EXE"].ToList();
+        Assert.True(exeNodes.Count >= 25,
+            $"Expected OREGON.EXE to expose 25+ raw bitmaps, got {exeNodes.Count}.");
+        Assert.Contains(exeNodes, n => n.ResourceNameId == 0x3B60); // trail map
+        Assert.Contains(exeNodes, n => n.ResourceNameId == 0x3CF1); // pointer frame 0
+        Assert.Contains(exeNodes, n => n.ResourceNameId == 0x3AFE); // overland travel frame 0
+    }
+
     private static string? FindOtwinFolder()
     {
         var dir = new DirectoryInfo(AppContext.BaseDirectory);
