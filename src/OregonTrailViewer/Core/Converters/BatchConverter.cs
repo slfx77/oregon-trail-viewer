@@ -38,6 +38,7 @@ public sealed class BatchConverter
                     NodeKind.Icon => IconConverter.Convert(node, OutputRoot),
                     NodeKind.EmbeddedWav => EmbeddedWaveConverter.Convert(node, OutputRoot),
                     NodeKind.StringTable => StringTableConverter.Convert(node, OutputRoot),
+                    NodeKind.RcDataText => RcDataTextConverter.Convert(node, OutputRoot),
                     NodeKind.LooseBmp => LooseBmpConverter.Convert(node, OutputRoot),
                     NodeKind.LooseMid => MidiToWavConverter.Convert(node, OutputRoot),
                     NodeKind.LooseWav => WaveAudioConverter.Convert(node, OutputRoot),

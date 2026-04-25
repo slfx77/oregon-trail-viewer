@@ -140,7 +140,8 @@ public static class GameFolderScanner
         (NodeKind.Cursor, "cursors"),
         (NodeKind.Icon, "icons"),
         (NodeKind.EmbeddedWav, "WAVs"),
-        (NodeKind.StringTable, "string blocks")
+        (NodeKind.StringTable, "string blocks"),
+        (NodeKind.RcDataText, "text payloads")
     ];
 
     private static ScanNode? BuildResourceContainerNode(string path, FileInfo info, ContainerFormat format)
@@ -341,12 +342,25 @@ public static class GameFolderScanner
             return BuildEmbeddedWavNode(module, entry, containerPath);
         }
 
-        if (!hasPalette) return null;
         var registry = module.Format == ContainerFormat.Ne
             ? NeRawBitmapRegistry.Instance
             : PeRawBitmapRegistry.Instance;
-        if (!registry.TryGet(entry.Name.Id, out var definition)) return null;
-        return BuildRawBitmapNode(module, entry, definition, containerPath);
+        if (hasPalette && registry.TryGet(entry.Name.Id, out var definition))
+        {
+            return BuildRawBitmapNode(module, entry, definition, containerPath);
+        }
+
+        // Some RT_RCDATA payloads are plain ASCII prose stored alongside
+        // bitmaps (the trail-guidebook entries, developer credits, the
+        // MECC studio address, the game's intro paragraphs). Detect those
+        // structurally: small payload, mostly printable, plus the kind of
+        // word/space/letter diversity that bitmap palette runs lack.
+        if (IsLikelyTextResource(module, entry))
+        {
+            return BuildRcDataTextNode(module, entry, containerPath);
+        }
+
+        return null;
     }
 
     private static string BuildContainerDetail(ScanNode container, ContainerFormat format)
@@ -418,6 +432,100 @@ public static class GameFolderScanner
         if (header.Length < 12) return false;
         return header[0] == (byte)'R' && header[1] == (byte)'I' && header[2] == (byte)'F' && header[3] == (byte)'F'
             && header[8] == (byte)'W' && header[9] == (byte)'A' && header[10] == (byte)'V' && header[11] == (byte)'E';
+    }
+
+    private static bool IsLikelyTextResource(IResourceContainer module, ResourceEntry entry)
+    {
+        // Bitmap-shaped RT_RCDATA can pass a simple "high ASCII ratio" test
+        // because Oregon Trail's palette has many indices in the printable
+        // byte range, producing repetitive runs like "RRRRR" or "44444".
+        // Real prose has spaces and a wide alphabet of distinct lowercase
+        // letters; bitmap palette runs have neither. Cap at 4 KB since
+        // bitmap RCDATA typically far exceeds that and we don't want to
+        // pay the load cost on large bitmaps.
+        var size = module.GetResourceSize(entry.Type.Id, entry.Name.Id);
+        if (size == 0 || size > 4096) return false;
+
+        var preview = module.LoadResourcePreview(entry.Type.Id, entry.Name.Id, 256);
+        if (preview.Length < 16) return false;
+
+        var spaces = 0;
+        var distinctLower = new HashSet<byte>();
+        var nonZero = 0;
+        var textBytes = 0;
+        foreach (var b in preview)
+        {
+            if (b == 0) continue;
+            nonZero++;
+            if (b == 0x20)
+            {
+                spaces++;
+                textBytes++;
+            }
+            else if ((b >= 0x21 && b < 0x7F) || b == 0x09 || b == 0x0A || b == 0x0D)
+            {
+                textBytes++;
+            }
+
+            if (b >= (byte)'a' && b <= (byte)'z')
+            {
+                distinctLower.Add(b);
+            }
+        }
+
+        if (nonZero == 0) return false;
+        if ((double)textBytes / nonZero < 0.90) return false;
+        // Short credit blurbs ("Programmed By:\n\nEthy Cannon\n...") only
+        // contain 3-4 spaces, so the diversity-of-lowercase-letters check
+        // does most of the discrimination — bitmap palette runs almost
+        // never produce 10+ distinct lowercase byte values.
+        return spaces >= 3 && distinctLower.Count >= 10;
+    }
+
+    private static ScanNode BuildRcDataTextNode(
+        IResourceContainer module,
+        ResourceEntry entry,
+        string containerPath)
+    {
+        var size = module.GetResourceSize(entry.Type.Id, entry.Name.Id);
+        var (label, detail) = LabelTextResource(entry.Name.Id, size);
+        return new ScanNode(
+            NodeKind.RcDataText,
+            $"{label} 0x{entry.Name.Id:X4}",
+            containerPath)
+        {
+            ResourceTypeId = entry.Type.Id,
+            ResourceNameId = entry.Name.Id,
+            SizeBytes = size,
+            Detail = detail
+        };
+    }
+
+    private static (string Label, string Detail) LabelTextResource(ushort nameId, uint size)
+    {
+        // Map the documented id ranges to recognizable labels; everything
+        // else falls back to a generic "RCDATA text" label.
+        if (nameId >= 0x5654 && nameId <= 0x569C)
+        {
+            return ("Trail guide entry", $"trail guide #{nameId - 0x5654}");
+        }
+
+        if (nameId >= 0x5DC0 && nameId <= 0x5DCD)
+        {
+            return ("Credits page", $"credits page #{nameId - 0x5DC0}");
+        }
+
+        if (nameId == 0x7533)
+        {
+            return ("MECC studio address", "studio address");
+        }
+
+        if (nameId >= 0x7D01 && nameId <= 0x7D03)
+        {
+            return ("Intro text", $"intro paragraph #{nameId - 0x7D01}");
+        }
+
+        return ("RCDATA text", $"text payload, {size} bytes");
     }
 
     private static ScanNode? BuildEmbeddedWavNode(

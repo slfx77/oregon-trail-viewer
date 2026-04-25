@@ -11,6 +11,7 @@ public enum NodeKind
     Icon,
     EmbeddedWav,
     StringTable,
+    RcDataText,
     LooseBmp,
     LooseMid,
     LooseWav,

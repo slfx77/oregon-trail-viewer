@@ -87,10 +87,10 @@ public static class PeRawBitmapRegistry
     {
         // 4 painted scene illustrations at 300×177, stored at unusually low
         // resource ids (0x0001..0x0004). Discovered by cut-content survey.
-        // Visually: 0x0001/0x0002 are settler-arrival vignettes (covered
-        // wagon + oxen approaching a wooden fort, wheat fields, mountains);
-        // 0x0003 is a snowy pine-forest scene; 0x0004 is a red-rock cliff
-        // coast. Plausibly the title-card series or About-screen rotation.
+        // Visually: 0x0001/0x0002 are settler-arrival vignettes (a covered
+        // wagon with an oxen team approaching a wooden fort, wheat fields,
+        // mountains); 0x0003 is a snowy pine-forest scene; 0x0004 is a
+        // red-rock cliff coast. Plausibly the title-card series.
         var entries = new (ushort Id, string Label)[]
         {
             (0x0001, "Splash settler scene 1"),
