@@ -67,7 +67,10 @@ endif()
 
 add_executable(otresdump
     tools/otresdump/main.cpp
+    tools/otresdump/raw_resource_dump.cpp
 )
+
+target_include_directories(otresdump PRIVATE tools/otresdump)
 
 if(MSVC)
     target_compile_options(otresdump PRIVATE /W4 /permissive- /EHsc)

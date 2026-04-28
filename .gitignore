@@ -26,5 +26,10 @@ CMakeUserPresets.json
 # Local game media and extracted reference material stay outside source control by default.
 Sample/
 
+# Resources extracted from the original PE binaries (run tools/otresdump/dump-otwin32.ps1
+# locally to regenerate). Contents are derived from copyrighted game assets.
+resources/otwin32/oregon32_exe/
+resources/otwin32/oregon32_dll/
+
 # Generated reverse-engineering projects and logs.
 tools/ghidra/**/output/

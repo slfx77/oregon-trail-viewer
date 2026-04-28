@@ -12,6 +12,8 @@
 #include <string_view>
 #include <vector>
 
+#include "raw_resource_dump.h"
+
 namespace {
 
 using DWORD = unsigned long;
@@ -56,10 +58,20 @@ struct PositionedBitmapDescriptor {
     std::int16_t bitmap_resource_id = 0;
 };
 
+enum class Mode {
+    DescriptorRange,
+    DumpAllRaw,
+    EmitRc,
+    EmitRes,
+};
+
 struct Options {
+    Mode mode = Mode::DescriptorRange;
     std::filesystem::path executable_path;
     std::filesystem::path palette_module_path;
     std::filesystem::path output_directory;
+    std::filesystem::path rc_output_path;
+    std::filesystem::path res_output_path;
     std::uint16_t palette_id = kDefaultPaletteId;
     std::uint16_t descriptor_start = 0;
     std::uint16_t descriptor_end = 0;
@@ -84,12 +96,27 @@ std::uint16_t ParseResourceId(std::string_view text) {
 
 void PrintUsage() {
     std::cout
-        << "otresdump - dump Oregon Trail custom bitmap resources\n\n"
+        << "otresdump - dump Oregon Trail PE resources\n\n"
         << "Usage:\n"
-        << "  otresdump <exe> --out-dir <dir> --descriptor-range <start> <end>\n\n"
-        << "Options:\n"
+        << "  otresdump <exe> --out-dir <dir> --descriptor-range <start> <end>\n"
+        << "  otresdump <exe> --dump-all-raw <dir>\n"
+        << "  otresdump <exe> --emit-rc <out.rc>\n"
+        << "  otresdump <exe> --emit-res <out.res>\n\n"
+        << "Modes:\n"
+        << "  --descriptor-range <a> <b>   Decode positioned-bitmap descriptors in [a,b]\n"
+        << "                               and emit a CSV plus one indexed BMP per entry.\n"
+        << "                               Requires --out-dir.\n"
+        << "  --dump-all-raw <dir>         Walk every PE resource and write raw bytes to\n"
+        << "                               <dir>/<rt_kind>/<lang>/<id>.<sniffed-ext>.\n"
+        << "  --emit-rc <out.rc>           Emit an RC script that cross-references the raw\n"
+        << "                               dump (human-readable; partial round-trip via\n"
+        << "                               rc.exe -- standard typed resources don't\n"
+        << "                               raw-passthrough).\n"
+        << "  --emit-res <out.res>         Emit a Microsoft .res file directly with raw\n"
+        << "                               payload bytes for every resource. Feed to\n"
+        << "                               link.exe; canonical byte-identical re-embed.\n\n"
+        << "Options for --descriptor-range:\n"
         << "  --out-dir <dir>              Output directory for CSV and BMP files\n"
-        << "  --descriptor-range <a> <b>   Inclusive descriptor id range to dump\n"
         << "  --palette-module <path>      Module to load the palette resource from\n"
         << "  --palette-id <id>            Custom palette resource id (default: 0x258)\n"
         << "  --help                       Show this help text\n";
@@ -265,6 +292,7 @@ Options ParseOptions(int argc, char** argv) {
     }
 
     Options options;
+    bool mode_set = false;
 
     for (int index = 1; index < argc; ++index) {
         const std::string argument = argv[index];
@@ -301,8 +329,52 @@ Options ParseOptions(int argc, char** argv) {
             if (index + 2 >= argc) {
                 throw std::runtime_error("missing values for --descriptor-range");
             }
+            if (mode_set && options.mode != Mode::DescriptorRange) {
+                throw std::runtime_error("--descriptor-range conflicts with another mode flag");
+            }
+            options.mode = Mode::DescriptorRange;
+            mode_set = true;
             options.descriptor_start = ParseResourceId(argv[++index]);
             options.descriptor_end = ParseResourceId(argv[++index]);
+            continue;
+        }
+
+        if (argument == "--dump-all-raw") {
+            if (index + 1 >= argc) {
+                throw std::runtime_error("missing value for --dump-all-raw");
+            }
+            if (mode_set && options.mode != Mode::DumpAllRaw) {
+                throw std::runtime_error("--dump-all-raw conflicts with another mode flag");
+            }
+            options.mode = Mode::DumpAllRaw;
+            mode_set = true;
+            options.output_directory = argv[++index];
+            continue;
+        }
+
+        if (argument == "--emit-rc") {
+            if (index + 1 >= argc) {
+                throw std::runtime_error("missing value for --emit-rc");
+            }
+            if (mode_set && options.mode != Mode::EmitRc) {
+                throw std::runtime_error("--emit-rc conflicts with another mode flag");
+            }
+            options.mode = Mode::EmitRc;
+            mode_set = true;
+            options.rc_output_path = argv[++index];
+            continue;
+        }
+
+        if (argument == "--emit-res") {
+            if (index + 1 >= argc) {
+                throw std::runtime_error("missing value for --emit-res");
+            }
+            if (mode_set && options.mode != Mode::EmitRes) {
+                throw std::runtime_error("--emit-res conflicts with another mode flag");
+            }
+            options.mode = Mode::EmitRes;
+            mode_set = true;
+            options.res_output_path = argv[++index];
             continue;
         }
 
@@ -316,17 +388,25 @@ Options ParseOptions(int argc, char** argv) {
     if (options.executable_path.empty()) {
         throw std::runtime_error("missing executable path");
     }
-    if (options.output_directory.empty()) {
-        throw std::runtime_error("missing --out-dir");
+
+    if (!mode_set) {
+        throw std::runtime_error(
+            "missing mode flag (--descriptor-range or --dump-all-raw)");
     }
-    if (options.descriptor_start == 0 || options.descriptor_end == 0) {
-        throw std::runtime_error("missing --descriptor-range");
-    }
-    if (options.descriptor_end < options.descriptor_start) {
-        throw std::runtime_error("descriptor range end must be >= start");
-    }
-    if (options.palette_module_path.empty()) {
-        options.palette_module_path = options.executable_path;
+
+    if (options.mode == Mode::DescriptorRange) {
+        if (options.output_directory.empty()) {
+            throw std::runtime_error("missing --out-dir");
+        }
+        if (options.descriptor_start == 0 || options.descriptor_end == 0) {
+            throw std::runtime_error("missing --descriptor-range");
+        }
+        if (options.descriptor_end < options.descriptor_start) {
+            throw std::runtime_error("descriptor range end must be >= start");
+        }
+        if (options.palette_module_path.empty()) {
+            options.palette_module_path = options.executable_path;
+        }
     }
 
     return options;
@@ -341,6 +421,24 @@ int main(int argc, char** argv) {
         std::error_code error;
         if (!std::filesystem::exists(options.executable_path, error) || error) {
             throw std::runtime_error("executable path does not exist");
+        }
+
+        if (options.mode == Mode::DumpAllRaw) {
+            otresdump::RunDumpAllRawMode(options.executable_path,
+                                         options.output_directory);
+            return 0;
+        }
+
+        if (options.mode == Mode::EmitRc) {
+            otresdump::RunEmitRcMode(options.executable_path,
+                                     options.rc_output_path);
+            return 0;
+        }
+
+        if (options.mode == Mode::EmitRes) {
+            otresdump::RunEmitResMode(options.executable_path,
+                                      options.res_output_path);
+            return 0;
         }
 
         std::filesystem::create_directories(options.output_directory);
