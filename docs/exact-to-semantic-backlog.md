@@ -174,3 +174,30 @@ has a comment block documenting the specific VC4 vs original divergence.
   from the original's instruction order. Arithmetic for cx/cy uses different
   intermediate-register choice. Two structural diffs cascade into ~half the
   function's bytes.
+
+### Batch 3 (Audio / MCI) attempt, 2026-04-29
+
+Four of the six audio MCI helpers were re-attempted under the new layout.
+All four hit the same register-allocator wall and the readable forms were
+removed from `_exact/audio/exact_promotions.cpp` (now contains only naked-
+asm scaffolds). High-level intent stays in
+[src/otwin/audio/mci_audio_notes.cpp](../src/otwin/audio/mci_audio_notes.cpp)
+and [src/otwin/river/rafting_audio_notes.cpp](../src/otwin/river/rafting_audio_notes.cpp).
+The two remaining audio MCI helpers (`OtStopMidiAudio`, `OtPlayWaveAudio`)
+were not attempted because the prior probability of the same blocker is
+high.
+
+- `OtCloseMidiAudioDevice` `0x0000ccf0`: **89/99 residual**. Original caches
+  `edi=0` (used as both shared zero-source AND as compare register against
+  `DAT_0043b514`) AND `esi=PTR_mciSendCommandA` (call esi for both calls).
+  Both readable forms tried (`OtCloseMidiAudioDevice_RealCpp` plain and
+  `OtCloseMidiAudioDeviceExact_RealCpp` with `register` hints) emit
+  immediate stores (`c7 05 ... imm32`) and indirect-memory calls (`ff 15`)
+  instead. The `register` hint partially nudges VC4 (it caches the function
+  pointer) but not enough.
+- `OtCloseWaveAudioDevice` `0x0000d0a0`: same pattern as MIDI close.
+- `OtStopWaveAudio` `0x0000d480`: same pattern.
+- `OtPlayEmbeddedRaftCrashSound` `0x00028e10`: **106/109 residual**. C++
+  method form. Original caches `this` in EDI AND `PTR_sndPlaySoundA` in
+  ESI; modern VC4 only caches one (mov esi, ecx for `this`) and emits
+  indirect-memory calls for `sndPlaySoundA`.

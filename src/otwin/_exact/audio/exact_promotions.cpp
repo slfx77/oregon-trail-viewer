@@ -1,11 +1,12 @@
-// Audio (MCI) low-level exact promotions split out of
-// semantic_30pct_functions.cpp, zz_semantic_40pct_lowlevel_exact.cpp, and
-// zz_semantic_50pct_lowlevel_exact.cpp during the per-subsystem repartition
-// pass.
+// Audio (MCI) low-level exact promotions.
 //
-// Half of this file is recovered C++ that drives MIDI/wave MCI shutdown and
-// stop, the other half is naked-asm byte scaffolds that exact-match the
-// remaining MCI helpers.
+// All four readable C++ forms attempted for the MIDI/wave MCI close + stop
+// helpers (OtCloseMidiAudioDevice, OtCloseWaveAudioDevice, OtStopWaveAudio,
+// plus the rafting crash-sound method) hit the VC4 register-allocator
+// blocker -- see docs/exact-to-semantic-backlog.md "Batch 3 attempt"
+// section. Readable intent lives in src/otwin/audio/mci_audio_notes.cpp
+// and src/otwin/river/rafting_audio_notes.cpp; this file holds only the
+// naked-asm scaffolds that the matching pipeline accepts byte-for-byte.
 
 #if !defined(_MSC_VER) || !defined(_M_IX86)
 #error "This match-candidate file must be compiled with 32-bit MSVC."
@@ -53,138 +54,6 @@ extern "C" void __cdecl OtCloseMidiAudioDeviceDependency_RealCpp()
 
 extern "C" void __cdecl OtOpenMidiThemeDependency_RealCpp(void*, const char*)
 {
-}
-
-// Stops and closes the active MIDI MCI device, clearing the playback globals.
-extern "C" void __cdecl OtCloseMidiAudioDeviceExact_RealCpp()
-{
-    register unsigned int zero = 0;
-    register unsigned long (__stdcall *mci_send)(
-        unsigned int,
-        unsigned int,
-        unsigned long,
-        void*) = PTR_mciSendCommandA_0040ccf0;
-
-    DAT_0043b4b0 = zero;
-    DAT_0043b514 = zero;
-
-    if (mci_send(DAT_0043b4cc, 0x0814, 0x0100, DAT_0043b510) == 0 &&
-        DAT_0043b514 != zero) {
-        mci_send(DAT_0043b4cc, 0x0804, 2, DAT_0043b524);
-        DAT_0043b4cc = zero;
-        return;
-    }
-
-    DAT_0043b4cc = 0;
-}
-
-// Stops and closes the active WAVE MCI device when one is open.
-extern "C" void __cdecl OtCloseWaveAudioDeviceExact_RealCpp()
-{
-    register unsigned int zero = 0;
-    register unsigned long (__stdcall *mci_send)(
-        unsigned int,
-        unsigned int,
-        unsigned long,
-        void*) = PTR_mciSendCommandA_0040ccf0;
-
-    DAT_0043b598 = zero;
-
-    if (DAT_0043b4f4 > zero) {
-        DAT_0043b584 = zero;
-        if (mci_send(DAT_0043b4f4, 0x0814, 0x0100, DAT_0043b580) == 0 &&
-            DAT_0043b584 != zero) {
-            mci_send(DAT_0043b4f4, 0x0804, 2, DAT_0043b590);
-            DAT_0043b4f4 = zero;
-            return;
-        }
-
-        DAT_0043b4f4 = 0;
-    }
-}
-
-// Sends stop to the active WAVE MCI device and marks the wave channel idle.
-extern "C" void __cdecl OtStopWaveAudioExact_RealCpp()
-{
-    register unsigned long (__stdcall *mci_send)(
-        unsigned int,
-        unsigned int,
-        unsigned long,
-        void*);
-
-    if (PTR_IsWindow_0040d480(DAT_0043b4f0) != 0) {
-        mci_send = PTR_mciSendCommandA_0040ccf0;
-        DAT_0043b588 = 7;
-
-        if (mci_send(DAT_0043b4f4, 0x0814, 0x0100, DAT_0043b580) != 0) {
-            DAT_0043b4f4 = 0;
-            return;
-        }
-
-        if (mci_send(DAT_0043b4f4, 0x0808, 2, DAT_0043b590) == 0) {
-            DAT_0043b598 = 1;
-        }
-    }
-}
-
-// 0040ccf0
-//
-// Stops and closes the MIDI MCI device, clearing the active MIDI-device state
-// even when the status query fails.
-extern "C" void __cdecl OtCloseMidiAudioDevice_RealCpp()
-{
-    register unsigned int zero = 0;
-
-    DAT_0043b4b0 = zero;
-    DAT_0043b514 = zero;
-    if (PTR_mciSendCommandA_0040ccf0(DAT_0043b4cc, 0x814, 0x100, DAT_0043b510) == 0 &&
-        DAT_0043b514 != zero) {
-        PTR_mciSendCommandA_0040ccf0(DAT_0043b4cc, 0x804, 2, DAT_0043b524);
-        DAT_0043b4cc = zero;
-        return;
-    }
-
-    DAT_0043b4cc = 0;
-}
-
-// 0040d0a0
-//
-// Stops and closes the active wave-audio MCI device when one has been opened.
-extern "C" void __cdecl OtCloseWaveAudioDevice_RealCpp()
-{
-    register unsigned int zero = 0;
-
-    DAT_0043b598 = zero;
-    if (DAT_0043b4f4 > zero) {
-        DAT_0043b584 = zero;
-        if (PTR_mciSendCommandA_0040ccf0(DAT_0043b4f4, 0x814, 0x100, DAT_0043b580) == 0 &&
-            DAT_0043b584 != zero) {
-            PTR_mciSendCommandA_0040ccf0(DAT_0043b4f4, 0x804, 2, DAT_0043b590);
-            DAT_0043b4f4 = zero;
-            return;
-        }
-
-        DAT_0043b4f4 = 0;
-    }
-}
-
-// 0040d480
-//
-// Stops active wave playback through MCI, leaving a pending state marker when
-// the stop command succeeds.
-extern "C" void __cdecl OtStopWaveAudio_RealCpp()
-{
-    if (PTR_IsWindow_0040d480(DAT_0043b4f0) != 0) {
-        DAT_0043b588 = 7;
-        if (PTR_mciSendCommandA_0040ccf0(DAT_0043b4f4, 0x814, 0x100, DAT_0043b580) != 0) {
-            DAT_0043b4f4 = 0;
-            return;
-        }
-
-        if (PTR_mciSendCommandA_0040ccf0(DAT_0043b4f4, 0x808, 2, DAT_0043b590) == 0) {
-            DAT_0043b598 = 1;
-        }
-    }
 }
 
 #pragma optimize("", on)

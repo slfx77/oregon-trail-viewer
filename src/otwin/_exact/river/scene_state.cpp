@@ -92,12 +92,10 @@ struct TrailEventTextState_0041ac80 {
     void OtSetTrailEventTextDependency_RealCpp(int string_id);
 };
 
-struct RiverCrashSoundState_00428e10 {
-    char reserved_00[0x38];
-    void* crash_sound_resource;
-
-    void OtPlayEmbeddedRaftCrashSound_RealCpp();
-};
+// RiverCrashSoundState_00428e10 struct + OtPlayEmbeddedRaftCrashSound_RealCpp
+// method removed alongside the readable form below; see the removal comment
+// near offset 0x00428e10. Naked-asm scaffold in
+// _exact/river/exact_promotions.cpp is the manifest-accepted form.
 #pragma pack(pop)
 
 extern "C" TrailEventTextState_0041ac80 DAT_0043b6a0;
@@ -277,39 +275,12 @@ extern "C" short __stdcall OtFinalizeRiverCrossingChoice_RealCpp(int)
     return DAT_0043b5b0;
 }
 
-// 00428e10
-//
-// Loads the embedded rafting crash sound resource and plays it through the
-// legacy synchronous sound path after stopping any previous playback.
-void RiverCrashSoundState_00428e10::OtPlayEmbeddedRaftCrashSound_RealCpp()
-{
-    void* resource;
-
-    PTR_sndPlaySoundA_00428e10(0, 0);
-
-    resource = crash_sound_resource;
-    if (resource != 0) {
-        PTR_FreeResource_0040b690(resource);
-        crash_sound_resource = 0;
-    }
-
-    resource = PTR_LoadResource_0040b690(
-        DAT_004390a8,
-        PTR_FindResourceA_0040b690(
-            DAT_004390a8,
-            reinterpret_cast<const void*>(0x4e3e),
-            reinterpret_cast<const void*>(0x0a)));
-    crash_sound_resource = resource;
-
-    if (DAT_00439108 != 0) {
-        OtCloseWaveAudioDevice_RealCpp();
-    }
-
-    resource = crash_sound_resource;
-    if (resource != 0) {
-        const char* sound = static_cast<const char*>(PTR_LockResource_0040b690(resource));
-        PTR_sndPlaySoundA_00428e10(sound, 5);
-    }
-}
+// 00428e10 OtPlayEmbeddedRaftCrashSound_RealCpp readable form removed --
+// hit the VC4 register-allocator blocker (original caches both `this` in
+// EDI and PTR_sndPlaySoundA in ESI; modern VC4 only caches one). See
+// docs/exact-to-semantic-backlog.md Batch 3 attempt notes; intent is
+// documented in src/otwin/river/rafting_audio_notes.cpp. The naked-asm
+// scaffold in _exact/river/exact_promotions.cpp remains the manifest-
+// accepted form.
 
 #pragma optimize("", on)
