@@ -24,11 +24,10 @@ public static class RawBitmapConverter
         try
         {
             using var image = RenderImage(node);
-            var container = Path.GetFileNameWithoutExtension(node.FilePath);
+            var container = OutputPathNames.ContainerKey(node.FilePath);
             var outDir = Path.Combine(outputRoot, "images", container);
             Directory.CreateDirectory(outDir);
-            var outPath = Path.Combine(outDir,
-                $"rcdata_{node.ResourceNameId:x4}.png");
+            var outPath = Path.Combine(outDir, BuildFileName(node));
 
             image.Save(outPath);
             return ConversionResult.Ok(node, outPath);
@@ -50,6 +49,17 @@ public static class RawBitmapConverter
 
         using var image = RenderImage(node);
         image.SaveAsPng(destination);
+    }
+
+    // Slug + hex id keeps the filename game-meaningful but still uniquely
+    // tied to the resource — the hex suffix doubles as a search anchor when
+    // grepping the manifest CSV against a filename.
+    private static string BuildFileName(ScanNode node)
+    {
+        var id = node.ResourceNameId ?? 0;
+        return string.IsNullOrEmpty(node.FileNameSlug)
+            ? $"rcdata_{id:x4}.png"
+            : $"{node.FileNameSlug}_{id:x4}.png";
     }
 
     private static Image<Rgba32> RenderImage(ScanNode node)

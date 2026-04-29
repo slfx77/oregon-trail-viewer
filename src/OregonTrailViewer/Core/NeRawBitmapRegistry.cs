@@ -33,24 +33,6 @@ namespace OregonTrailViewer.Core;
 /// </summary>
 public static class NeRawBitmapRegistry
 {
-    private static readonly ushort[] EventImageIds =
-    [
-        0x3CD2, 0x3CD3, 0x3CD4, 0x3CD5,
-
-        // Layout 0x12C0 events; gap ids (0x4EF1, 0x4EFE, 0x4F05..0x4F07,
-        // 0x4F09) were marked unreferenced in the 32-bit event table but
-        // exist in OREGONSP.DLL at the expected 300×228 — surface them.
-        0x4EE8, 0x4EE9, 0x4EEA, 0x4EEB, 0x4EEC, 0x4EED, 0x4EEE, 0x4EEF,
-        0x4EF0, 0x4EF1, 0x4EF2, 0x4EF3, 0x4EF4, 0x4EF5, 0x4EF6, 0x4EF7,
-        0x4EF8, 0x4EF9, 0x4EFA, 0x4EFB, 0x4EFC, 0x4EFD, 0x4EFE, 0x4EFF,
-        0x4F00, 0x4F01, 0x4F02, 0x4F03, 0x4F04, 0x4F05, 0x4F06, 0x4F07,
-        0x4F08, 0x4F09, 0x4F0A, 0x4F0B, 0x4F0C, 0x4F0D, 0x4F0E, 0x4F0F,
-        0x4F10, 0x4F11, 0x4F12, 0x4F13, 0x4F14, 0x4F15, 0x4F16, 0x4F17,
-        0x4F18, 0x4F19, 0x4F1A, 0x4F1B, 0x4F1C, 0x4F1D, 0x4F1E, 0x4F1F,
-        0x4F20, 0x4F21, 0x4F22, 0x4F23, 0x4F24, 0x4F25, 0x4F26, 0x4F27,
-        0x4F28, 0x4F29, 0x4F2A, 0x4F2B,
-    ];
-
     private static readonly ushort[] LocationsAbsentInNe =
     [
         0x3CA3, 0x3CAC, 0x3CAD, 0x3CB7
@@ -89,18 +71,19 @@ public static class NeRawBitmapRegistry
     {
         // 4 painted scene illustrations at 300×177 stashed at unusually low
         // ids (0x0001..0x0004). Likely the title-card / about-screen
-        // rotation. Discovered by cut-content survey.
-        var entries = new (ushort Id, string Label)[]
+        // rotation. Discovered by asset-review survey; keep as review
+        // candidates until a direct/decompiled reference path is found.
+        var entries = new (ushort Id, string Label, string Slug)[]
         {
-            (0x0001, "Splash settler scene 1"),
-            (0x0002, "Splash settler scene 2"),
-            (0x0003, "Splash snowy forest"),
-            (0x0004, "Splash red-rock coast"),
+            (0x0001, "Splash settler scene 1", "splash_settler_scene_1"),
+            (0x0002, "Splash settler scene 2", "splash_settler_scene_2"),
+            (0x0003, "Splash snowy forest", "splash_snowy_forest"),
+            (0x0004, "Splash red-rock coast", "splash_red_rock_coast"),
         };
-        foreach (var (id, label) in entries)
+        foreach (var (id, label, slug) in entries)
         {
             map[id] = new RawBitmapDefinition(id, "Splash illustration", 300, 177,
-                DisplayPrefix: label);
+                DisplayPrefix: label, FileNameSlug: slug, IsUnreferenced: true);
         }
     }
 
@@ -110,7 +93,8 @@ public static class NeRawBitmapRegistry
         // "Burying and Mourning the Dead" event panels (0x3CD2..0x3CD5).
         // Abandoned wagon + scattered bones in tall grass.
         map[0x3CD6] = new RawBitmapDefinition(0x3CD6, "Trail incident illustration", 376, 229,
-            DisplayPrefix: "Trail tragedy scene");
+            DisplayPrefix: "Trail tragedy scene",
+            FileNameSlug: "trail_tragedy_scene", IsUnreferenced: true);
     }
 
     private static void AddOverlandTravelTransition(Dictionary<ushort, RawBitmapDefinition> map)
@@ -119,7 +103,8 @@ public static class NeRawBitmapRegistry
         // the 5 base frames (0x3AFE..0x3B02) and the 6 overlay frames
         // (0x3B12..0x3B17). Same 67×25 sprite layout as the others.
         map[0x3B11] = new RawBitmapDefinition(0x3B11, "Overland travel sprite", 67, 25,
-            DisplayPrefix: "Travel transition frame");
+            DisplayPrefix: "Travel transition frame",
+            FileNameSlug: "travel_transition_frame", IsUnreferenced: true);
     }
 
     private static void AddGuidebookIllustrations(Dictionary<ushort, RawBitmapDefinition> map)
@@ -133,7 +118,9 @@ public static class NeRawBitmapRegistry
         {
             var id = (ushort)(0x3F35 + i);
             map[id] = new RawBitmapDefinition(id, "Guidebook illustration", 196, 250,
-                DisplayPrefix: $"Guidebook illustration {i}");
+                DisplayPrefix: $"Guidebook illustration {i}",
+                FileNameSlug: $"guidebook_illustration_{i:00}",
+                IsUnreferenced: true);
         }
     }
 
@@ -143,41 +130,46 @@ public static class NeRawBitmapRegistry
         // Blue, Snake, etc.) — distinct from the Columbia rafting minigame
         // (0x0BB8..0x0C21). All 13 resources live in OREGON.EXE, not
         // OREGONSP.DLL. Per-frame dimensions from the reconstructed
-        // OtCreateRiverCrossingState (src/otwin/reconstructed/river/
-        // river_crossing_graphics.cpp); stored strip widths verified against
+        // OtCreateRiverCrossingState (src/otwin/river/
+        // river_crossing_graphics_notes.cpp); stored strip widths verified against
         // OREGON.EXE RT_RCDATA payload sizes (all EXACT after trim).
         const string layerCategory = "River crossing layer";
         const string wagonCategory = "River crossing wagon";
         const string crashCategory = "River crossing crash piece";
 
-        map[0x4E36] = new RawBitmapDefinition(0x4E36, "River crossing backdrop", 300, 177);
+        map[0x4E36] = new RawBitmapDefinition(0x4E36, "River crossing backdrop", 300, 177,
+            FileNameSlug: "river_crossing_backdrop");
         map[0x4E37] = new RawBitmapDefinition(0x4E37, layerCategory, 110, 74,
-            DisplayPrefix: "River primary layer");
+            DisplayPrefix: "River primary layer", FileNameSlug: "river_primary_layer");
         map[0x4E38] = new RawBitmapDefinition(0x4E38, layerCategory, 110, 74,
-            DisplayPrefix: "River secondary layer");
+            DisplayPrefix: "River secondary layer", FileNameSlug: "river_secondary_layer");
 
         map[0x4E2F] = new RawBitmapDefinition(0x4E2F, wagonCategory, 436, 69,
-            DisplayPrefix: "River ford wagon (4 frames)");
+            DisplayPrefix: "River ford wagon (4 frames)",
+            FileNameSlug: "river_ford_wagon_4frames");
         map[0x4E2C] = new RawBitmapDefinition(0x4E2C, wagonCategory, 109, 69,
-            DisplayPrefix: "River ferry wagon");
+            DisplayPrefix: "River ferry wagon", FileNameSlug: "river_ferry_wagon");
         map[0x4E2A] = new RawBitmapDefinition(0x4E2A, wagonCategory, 109, 69,
-            DisplayPrefix: "River float wagon");
+            DisplayPrefix: "River float wagon", FileNameSlug: "river_float_wagon");
 
         map[0x4E30] = new RawBitmapDefinition(0x4E30, wagonCategory, 327, 69,
-            DisplayPrefix: "River loss ford wagon (3 frames)");
+            DisplayPrefix: "River loss ford wagon (3 frames)",
+            FileNameSlug: "river_loss_ford_wagon_3frames");
         map[0x4E2D] = new RawBitmapDefinition(0x4E2D, wagonCategory, 218, 69,
-            DisplayPrefix: "River loss ferry wagon (2 frames)");
+            DisplayPrefix: "River loss ferry wagon (2 frames)",
+            FileNameSlug: "river_loss_ferry_wagon_2frames");
         map[0x4E2B] = new RawBitmapDefinition(0x4E2B, wagonCategory, 109, 69,
-            DisplayPrefix: "River loss float wagon");
+            DisplayPrefix: "River loss float wagon",
+            FileNameSlug: "river_loss_float_wagon");
 
         map[0x4E32] = new RawBitmapDefinition(0x4E32, crashCategory, 53, 24,
-            DisplayPrefix: "River crash piece 1");
+            DisplayPrefix: "River crash piece 1", FileNameSlug: "river_crash_piece_1");
         map[0x4E33] = new RawBitmapDefinition(0x4E33, crashCategory, 37, 19,
-            DisplayPrefix: "River crash piece 2");
+            DisplayPrefix: "River crash piece 2", FileNameSlug: "river_crash_piece_2");
         map[0x4E34] = new RawBitmapDefinition(0x4E34, crashCategory, 32, 27,
-            DisplayPrefix: "River crash piece 3");
+            DisplayPrefix: "River crash piece 3", FileNameSlug: "river_crash_piece_3");
         map[0x4E35] = new RawBitmapDefinition(0x4E35, crashCategory, 18, 14,
-            DisplayPrefix: "River crash piece 4");
+            DisplayPrefix: "River crash piece 4", FileNameSlug: "river_crash_piece_4");
     }
 
     private static void AddHuntBackgrounds(Dictionary<ushort, RawBitmapDefinition> map)
@@ -191,56 +183,167 @@ public static class NeRawBitmapRegistry
             for (var v = 0; v < 6; v++)
             {
                 var id = (ushort)(0x4B00 + terrain * 0x0A + v);
-                map[id] = new RawBitmapDefinition(id, "Hunt background", 580, 306);
+                var unreferenced = terrain == 9 && v >= 4;
+                map[id] = new RawBitmapDefinition(id, "Hunt background", 580, 306,
+                    FileNameSlug: $"hunt_bg_terrain{terrain}_v{v}",
+                    IsUnreferenced: unreferenced);
             }
         }
     }
 
     private static void AddLocationBackgrounds(Dictionary<ushort, RawBitmapDefinition> map)
     {
-        // 17 routes × 4 unique slot bitmaps at 300×177 (routes 0, 3, 5, 6
-        // also have slots 4 and 5). Same shape as PE side except: 0x3C28 is
-        // 300×178 in NE, and 4 ids are absent from OREGONSP.DLL.
-        var extraSlotRoutes = new[] { 0x0000, 0x0003, 0x0005, 0x0006 };
-        for (var route = 0; route < 17; route++)
+        // 17 routes × up to 6 slot bitmaps. Same shape as PE side except:
+        // 0x3C28 is 300×178 in NE, 4 ids are absent from OREGONSP.DLL, and
+        // route 6 (Independence Rock) extras 0x3C68/0x3C69 are review
+        // candidates.
+        var routes = new (int Route, string Slug, int SlotCount)[]
+        {
+            (0x00, "independence_missouri", 6),
+            (0x01, "kansas_river_crossing", 4),
+            (0x02, "big_blue_river_crossing", 4),
+            (0x03, "fort_kearney", 6),
+            (0x04, "chimney_rock", 4),
+            (0x05, "fort_laramie", 6),
+            (0x06, "independence_rock", 4),
+            (0x07, "south_pass", 4),
+            (0x08, "fort_bridger", 4),
+            (0x09, "green_river_crossing", 4),
+            (0x0A, "soda_springs", 4),
+            (0x0B, "fort_hall", 4),
+            (0x0C, "snake_river_crossing", 4),
+            (0x0D, "fort_boise", 4),
+            (0x0E, "grande_ronde", 4),
+            (0x0F, "fort_walla_walla", 4),
+            (0x10, "the_dalles", 4),
+        };
+        foreach (var (route, slug, slotCount) in routes)
         {
             var routeBase = 0x3C28 + route * 0x0A;
-            var slotCount = Array.IndexOf(extraSlotRoutes, route) >= 0 ? 6 : 4;
             for (var slot = 0; slot < slotCount; slot++)
             {
                 var id = (ushort)(routeBase + slot);
                 if (Array.IndexOf(LocationsAbsentInNe, id) >= 0) continue;
                 var height = id == 0x3C28 ? 178 : 177;
-                map[id] = new RawBitmapDefinition(id, "Location background", 300, height);
+                map[id] = new RawBitmapDefinition(id, "Location background", 300, height,
+                    FileNameSlug: $"location_{slug}_slot{slot}");
             }
         }
+
+        map[0x3C68] = new RawBitmapDefinition(0x3C68, "Location background", 300, 177,
+            FileNameSlug: "location_independence_rock_extra_v1", IsUnreferenced: true);
+        map[0x3C69] = new RawBitmapDefinition(0x3C69, "Location background", 300, 177,
+            FileNameSlug: "location_independence_rock_extra_v2", IsUnreferenced: true);
     }
 
     private static void AddEventImages(Dictionary<ushort, RawBitmapDefinition> map)
     {
         // 34 events × up to 4 slots at 300×228. Identical to PE; verified by
-        // exact payload-size match for all 66 entries.
-        foreach (var id in EventImageIds)
+        // exact payload-size match for all 66 entries. Slugs match the PE
+        // table (per-id semantic warm/cold suffix where the slot pattern is
+        // interpretable, slot indices otherwise, visual/purpose hypotheses
+        // for review-candidate gap ids). See PeRawBitmapRegistry.AddEventImages
+        // for the rationale.
+        var entries = new (ushort Id, string Slug, bool Cut)[]
         {
-            map[id] = new RawBitmapDefinition(id, "Event image", 300, 228);
+            (0x3CD2, "event_burying_and_mourning_slot0", false),
+            (0x3CD3, "event_burying_and_mourning_slot2", false),
+            (0x3CD4, "event_burying_and_mourning_slot1", false),
+            (0x3CD5, "event_burying_and_mourning_slot3", false),
+            (0x4EE8, "event_fog", false),
+            (0x4EE9, "event_fire_in_wagon_warm", false),
+            (0x4EEA, "event_snakebite", false),
+            (0x4EEB, "event_dust_storm", false),
+            (0x4EEC, "event_bad_water_slot0", false),
+            (0x4EED, "event_thief_warm", false),
+            (0x4EEE, "event_sick_ox_warm", false),
+            (0x4EEF, "event_impassable_trail_warm", false),
+            (0x4EF0, "event_hail_storm", false),
+            (0x4EF1, "cut_winter_hunter_event", true),
+            (0x4EF2, "event_lost_ox_warm", false),
+            (0x4EF3, "event_no_grass_warm", false),
+            (0x4EF4, "event_bad_water_slot2", false),
+            (0x4EF5, "event_no_grass_cold", false),
+            (0x4EF6, "event_blizzard", false),
+            (0x4EF7, "event_bad_water_slot1", false),
+            (0x4EF8, "event_bad_water_slot3", false),
+            (0x4EF9, "event_broken_leg_slot0", false),
+            (0x4EFA, "event_broken_arm", false),
+            (0x4EFB, "event_broken_wagon_axle_warm", false),
+            (0x4EFC, "event_broken_wagon_tongue_warm", false),
+            (0x4EFD, "event_broken_wagon_wheel_warm", false),
+            (0x4EFE, "cut_dead_ox_storm_event", true),
+            (0x4EFF, "event_dead_ox_cold", false),
+            (0x4F00, "event_dead_ox_slot2", false),
+            (0x4F01, "event_dead_ox_slot0", false),
+            (0x4F02, "event_found_fruit", false),
+            (0x4F03, "event_impassable_trail_cold", false),
+            (0x4F04, "event_help_from_indian_slot2", false),
+            (0x4F05, "cut_help_from_indian_alt0", true),
+            (0x4F06, "cut_help_from_indian_alt1", true),
+            (0x4F07, "cut_help_from_indian_alt2", true),
+            (0x4F08, "event_help_from_indian_slot0", false),
+            (0x4F09, "cut_help_from_indian_alt3", true),
+            (0x4F0A, "event_help_from_indian_slot1", false),
+            (0x4F0B, "event_help_from_indian_slot3", false),
+            (0x4F0C, "event_no_water_slot1", false),
+            (0x4F0D, "event_no_water_slot3", false),
+            (0x4F0E, "event_no_water_warm", false),
+            (0x4F0F, "event_lost_ox_cold", false),
+            (0x4F10, "event_lost_slot3", false),
+            (0x4F11, "event_lost_slot0", false),
+            (0x4F12, "event_lost_slot2", false),
+            (0x4F13, "event_thief_cold", false),
+            (0x4F14, "event_snowbound", false),
+            (0x4F15, "event_sick_ox_cold", false),
+            (0x4F16, "event_rough_trail_warm", false),
+            (0x4F17, "event_wrong_trail_warm", false),
+            (0x4F18, "event_fire_in_wagon_cold", false),
+            (0x4F19, "event_abandoned_wagon_warm", false),
+            (0x4F1A, "event_thunderstorm", false),
+            (0x4F1B, "event_abandoned_wagon_cold", false),
+            (0x4F1C, "event_broken_leg_cold", false),
+            (0x4F1D, "event_wrong_trail_cold", false),
+            (0x4F1E, "event_lost_trail_warm", false),
+            (0x4F1F, "event_lost_trail_cold", false),
+            (0x4F20, "event_broken_wagon_wheel_cold", false),
+            (0x4F21, "event_rough_trail_cold", false),
+            (0x4F22, "event_broken_wagon_tongue_cold", false),
+            (0x4F23, "event_broken_wagon_axle_cold", false),
+            (0x4F24, "event_caring_for_sick", false),
+            (0x4F25, "event_broken_leg_slot2", false),
+            (0x4F26, "event_spoiled_food", false),
+            (0x4F27, "event_grave_by_trail_slot0", false),
+            (0x4F28, "event_grave_by_trail_slot2", false),
+            (0x4F29, "event_grave_by_trail_cold", false),
+            (0x4F2A, "event_starving", false),
+            (0x4F2B, "event_feeling_better", false),
+        };
+
+        foreach (var (id, slug, cut) in entries)
+        {
+            map[id] = new RawBitmapDefinition(id, "Event image", 300, 228,
+                FileNameSlug: slug, IsUnreferenced: cut);
         }
     }
 
     private static void AddRaftingAssets(Dictionary<ushort, RawBitmapDefinition> map)
     {
         const string spriteCategory = "Rafting sprite";
-        map[0x0BB8] = new RawBitmapDefinition(0x0BB8, "Rafting background", 541, 384);
+        map[0x0BB8] = new RawBitmapDefinition(0x0BB8, "Rafting background", 541, 384,
+            FileNameSlug: "rafting_background");
         map[0x0C1C] = new RawBitmapDefinition(0x0C1C, spriteCategory, 432, 61,
-            DisplayPrefix: "Rafting sprite sheet 0");
+            DisplayPrefix: "Rafting sprite sheet 0", FileNameSlug: "rafting_sprite_sheet_0");
         map[0x0C1D] = new RawBitmapDefinition(0x0C1D, spriteCategory, 378, 24,
-            DisplayPrefix: "Rafting sprite sheet 1");
+            DisplayPrefix: "Rafting sprite sheet 1", FileNameSlug: "rafting_sprite_sheet_1");
         map[0x0C1E] = new RawBitmapDefinition(0x0C1E, spriteCategory, 315, 23,
-            DisplayPrefix: "Rafting sprite sheet 2");
+            DisplayPrefix: "Rafting sprite sheet 2", FileNameSlug: "rafting_sprite_sheet_2");
         map[0x0C1F] = new RawBitmapDefinition(0x0C1F, spriteCategory, 434, 28,
-            DisplayPrefix: "Rafting sprite sheet 3");
+            DisplayPrefix: "Rafting sprite sheet 3", FileNameSlug: "rafting_sprite_sheet_3");
         map[0x0C20] = new RawBitmapDefinition(0x0C20, spriteCategory, 11, 11,
-            DisplayPrefix: "Rafting sprite sheet 4");
-        map[0x0C21] = new RawBitmapDefinition(0x0C21, "Rafting river strip", 576, 152);
+            DisplayPrefix: "Rafting sprite sheet 4", FileNameSlug: "rafting_sprite_sheet_4");
+        map[0x0C21] = new RawBitmapDefinition(0x0C21, "Rafting river strip", 576, 152,
+            FileNameSlug: "rafting_river_strip");
     }
 
     private static void AddHuntTargetSprites(Dictionary<ushort, RawBitmapDefinition> map)
@@ -250,43 +353,45 @@ public static class NeRawBitmapRegistry
         // from the 32-bit twin and are validated against OREGONSP.DLL
         // payload sizes for all 20 entries.
         // Source: tools/ghidra/otwin/output/hunttarget_asset_dump_dll/hunt_target_sprites.csv
-        var entries = new (ushort Id, int Width, int Height, string Label)[]
+        var entries = new (ushort Id, int Width, int Height, string Label, string Slug)[]
         {
-            (0x07D0, 188, 23, "Hunt target rabbit primary"),
-            (0x07D1, 196, 19, "Hunt target squirrel primary"),
-            (0x07D2, 236, 37, "Hunt target brush_obstacle primary"),
-            (0x07D3, 524, 38, "Hunt target bison primary"),
-            (0x07D4, 504, 47, "Hunt target deer primary"),
-            (0x07D5, 416, 43, "Hunt target antelope primary"),
-            (0x07D6, 524, 50, "Hunt target elk primary"),
-            (0x07D7, 520, 26, "Hunt target bear primary"),
-            (0x07D8, 396, 38, "Hunt target duck primary"),
-            (0x07D9, 300, 30, "Hunt target upland_bird primary"),
-            (0x0834, 160, 20, "Hunt target rabbit mirror"),
-            (0x0835, 180, 18, "Hunt target squirrel mirror"),
-            (0x0836, 236, 37, "Hunt target brush_obstacle mirror"),
-            (0x0837, 468, 34, "Hunt target bison mirror"),
-            (0x0838, 452, 42, "Hunt target deer mirror"),
-            (0x0839, 384, 40, "Hunt target antelope mirror"),
-            (0x083A, 488, 47, "Hunt target elk mirror"),
-            (0x083B, 440, 22, "Hunt target bear mirror"),
-            (0x083C, 336, 32, "Hunt target duck mirror"),
-            (0x083D, 264, 26, "Hunt target upland_bird mirror"),
+            (0x07D0, 188, 23, "Hunt target rabbit primary", "hunt_target_rabbit_primary"),
+            (0x07D1, 196, 19, "Hunt target squirrel primary", "hunt_target_squirrel_primary"),
+            (0x07D2, 236, 37, "Hunt target brush_obstacle primary", "hunt_target_brush_obstacle_primary"),
+            (0x07D3, 524, 38, "Hunt target bison primary", "hunt_target_bison_primary"),
+            (0x07D4, 504, 47, "Hunt target deer primary", "hunt_target_deer_primary"),
+            (0x07D5, 416, 43, "Hunt target antelope primary", "hunt_target_antelope_primary"),
+            (0x07D6, 524, 50, "Hunt target elk primary", "hunt_target_elk_primary"),
+            (0x07D7, 520, 26, "Hunt target bear primary", "hunt_target_bear_primary"),
+            (0x07D8, 396, 38, "Hunt target duck primary", "hunt_target_duck_primary"),
+            (0x07D9, 300, 30, "Hunt target upland_bird primary", "hunt_target_upland_bird_primary"),
+            (0x0834, 160, 20, "Hunt target rabbit mirror", "hunt_target_rabbit_mirror"),
+            (0x0835, 180, 18, "Hunt target squirrel mirror", "hunt_target_squirrel_mirror"),
+            (0x0836, 236, 37, "Hunt target brush_obstacle mirror", "hunt_target_brush_obstacle_mirror"),
+            (0x0837, 468, 34, "Hunt target bison mirror", "hunt_target_bison_mirror"),
+            (0x0838, 452, 42, "Hunt target deer mirror", "hunt_target_deer_mirror"),
+            (0x0839, 384, 40, "Hunt target antelope mirror", "hunt_target_antelope_mirror"),
+            (0x083A, 488, 47, "Hunt target elk mirror", "hunt_target_elk_mirror"),
+            (0x083B, 440, 22, "Hunt target bear mirror", "hunt_target_bear_mirror"),
+            (0x083C, 336, 32, "Hunt target duck mirror", "hunt_target_duck_mirror"),
+            (0x083D, 264, 26, "Hunt target upland_bird mirror", "hunt_target_upland_bird_mirror"),
         };
 
-        foreach (var (id, width, height, label) in entries)
+        foreach (var (id, width, height, label, slug) in entries)
         {
             map[id] = new RawBitmapDefinition(
                 id,
                 "Hunt target sprite",
                 FixedWidth: width,
                 Height: height,
-                DisplayPrefix: label);
+                DisplayPrefix: label,
+                FileNameSlug: slug);
         }
 
         // Hunt projectile (bullet): 5×5 indexed sprite, 8-byte stride × 5
         // rows. Matches PE side exactly.
-        map[0x0898] = new RawBitmapDefinition(0x0898, "Hunt projectile", 5, 5);
+        map[0x0898] = new RawBitmapDefinition(0x0898, "Hunt projectile", 5, 5,
+            FileNameSlug: "hunt_projectile");
     }
 
     private static void AddTrailMapAssets(Dictionary<ushort, RawBitmapDefinition> map)
@@ -294,7 +399,8 @@ public static class NeRawBitmapRegistry
         // Trail map overview (in OREGON.EXE, not OREGONSP.DLL): 60000 bytes
         // of paletted 300×200 data, of which the game blits the top 300×133.
         // Match the visible 32-bit shape.
-        map[0x3B60] = new RawBitmapDefinition(0x3B60, "Trail map", 300, 133);
+        map[0x3B60] = new RawBitmapDefinition(0x3B60, "Trail map", 300, 133,
+            FileNameSlug: "trail_map");
     }
 
     private static void AddOverlandTravelAssets(Dictionary<ushort, RawBitmapDefinition> map)
@@ -305,33 +411,52 @@ public static class NeRawBitmapRegistry
         const string spriteCategory = "Overland travel sprite";
 
         map[0x3B2E] = new RawBitmapDefinition(0x3B2E, backgroundCategory, 637, 14,
-            DisplayPrefix: "Travel base layer 0");
+            DisplayPrefix: "Travel base layer 0", FileNameSlug: "travel_base_layer_0");
         map[0x3B2F] = new RawBitmapDefinition(0x3B2F, backgroundCategory, 787, 6,
-            DisplayPrefix: "Travel base layer 1");
+            DisplayPrefix: "Travel base layer 1", FileNameSlug: "travel_base_layer_1");
 
         for (var frame = 0; frame < 5; frame++)
         {
             var id = (ushort)(0x3AFE + frame);
             map[id] = new RawBitmapDefinition(id, spriteCategory, 67, 25,
-                DisplayPrefix: $"Travel frame {frame}");
+                DisplayPrefix: $"Travel frame {frame}",
+                FileNameSlug: $"travel_frame_{frame}");
         }
 
         for (var frame = 0; frame < 6; frame++)
         {
             var id = (ushort)(0x3B12 + frame);
             map[id] = new RawBitmapDefinition(id, spriteCategory, 67, 25,
-                DisplayPrefix: $"Travel overlay {frame}");
+                DisplayPrefix: $"Travel overlay {frame}",
+                FileNameSlug: $"travel_overlay_{frame}");
         }
     }
 
     private static void AddTrailMapFrameAssets(Dictionary<ushort, RawBitmapDefinition> map)
     {
-        // 12 animated "you-are-here" pointer frames at 32×32 (in OREGON.EXE).
-        for (var frame = 0; frame < 12; frame++)
+        // 12 32×32 weather icons in OREGON.EXE (NE side). Mirrors the PE
+        // table 1:1 — see PeRawBitmapRegistry.AddTrailMapFrameAssets for the
+        // canonical mapping (RT_STRING 0x0070..0x007B in OREGON32.exe gives
+        // the labels; the same string ids exist in OREGON.EXE).
+        var icons = new (ushort Id, string Label, string Slug)[]
         {
-            var id = (ushort)(0x3CF1 + frame);
-            map[id] = new RawBitmapDefinition(id, "Trail map pointer", 32, 32,
-                DisplayPrefix: $"Trail map pointer {frame}");
+            (0x3CF1, "Weather clear", "weather_clear"),
+            (0x3CF2, "Weather partly cloudy", "weather_partly_cloudy"),
+            (0x3CF3, "Weather cloudy", "weather_cloudy"),
+            (0x3CF4, "Weather rainy", "weather_rainy"),
+            (0x3CF5, "Weather very rainy", "weather_very_rainy"),
+            (0x3CF6, "Weather snowy", "weather_snowy"),
+            (0x3CF7, "Weather very snowy", "weather_very_snowy"),
+            (0x3CF8, "Weather thunderstorm", "weather_thunderstorm"),
+            (0x3CF9, "Weather blizzard", "weather_blizzard"),
+            (0x3CFA, "Weather hail", "weather_hail"),
+            (0x3CFB, "Weather dust storm", "weather_dust_storm"),
+            (0x3CFC, "Weather fog", "weather_fog"),
+        };
+        foreach (var (id, label, slug) in icons)
+        {
+            map[id] = new RawBitmapDefinition(id, "Weather icon", 32, 32,
+                DisplayPrefix: label, FileNameSlug: slug);
         }
     }
 
@@ -339,19 +464,20 @@ public static class NeRawBitmapRegistry
     {
         // Fort/trading-post backdrops at 620×382 (one row taller than the
         // 32-bit twin). Six unique forts, identical id range.
-        var forts = new (ushort Id, string Name)[]
+        var forts = new (ushort Id, string Name, string Slug)[]
         {
-            (0x4A56, "Independence, Missouri"),
-            (0x4A57, "Fort Boise"),
-            (0x4A58, "Fort Laramie"),
-            (0x4A59, "Fort Bridger / Fort Hall"),
-            (0x4A5A, "Fort Kearney"),
-            (0x4A5B, "Fort Walla Walla")
+            (0x4A56, "Independence, Missouri", "independence_missouri"),
+            (0x4A57, "Fort Boise", "fort_boise"),
+            (0x4A58, "Fort Laramie", "fort_laramie"),
+            (0x4A59, "Fort Bridger / Fort Hall", "fort_bridger_or_hall"),
+            (0x4A5A, "Fort Kearney", "fort_kearney"),
+            (0x4A5B, "Fort Walla Walla", "fort_walla_walla")
         };
-        foreach (var (id, name) in forts)
+        foreach (var (id, name, slug) in forts)
         {
             map[id] = new RawBitmapDefinition(id, "Shop location backdrop", 620, 382,
-                DisplayPrefix: $"Shop backdrop {name}");
+                DisplayPrefix: $"Shop backdrop {name}",
+                FileNameSlug: $"shop_{slug}");
         }
     }
 

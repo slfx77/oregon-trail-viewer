@@ -26,7 +26,7 @@ public static class StandardBitmapConverter
         try
         {
             using var image = RenderImage(node);
-            var container = Path.GetFileNameWithoutExtension(node.FilePath);
+            var container = OutputPathNames.ContainerKey(node.FilePath);
             var outDir = Path.Combine(outputRoot, "images", container);
             Directory.CreateDirectory(outDir);
             var outPath = Path.Combine(outDir,

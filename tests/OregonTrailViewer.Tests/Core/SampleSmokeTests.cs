@@ -51,7 +51,7 @@ public sealed class SampleSmokeTests
 
         // River crossing minigame (ford/ferry/float at small rivers, separate
         // from the Columbia rafting minigame). Resource ids recovered from
-        // src/otwin/reconstructed/river/river_crossing_graphics.cpp.
+        // src/otwin/river/river_crossing_graphics_notes.cpp.
         var riverBackdrop = descendants.FirstOrDefault(n =>
             n.Kind == NodeKind.RawBitmap && n.ResourceNameId == 0x4E36);
         Assert.NotNull(riverBackdrop);

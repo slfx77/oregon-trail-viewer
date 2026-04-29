@@ -16,43 +16,50 @@ public static class StringTableConverter
     {
         ArgumentNullException.ThrowIfNull(node);
         ArgumentException.ThrowIfNullOrEmpty(outputRoot);
+        var batch = ConvertContainer([node], outputRoot);
+        return batch[0];
+    }
 
-        if (node.Kind != NodeKind.StringTable)
+    public static IReadOnlyList<ConversionResult> ConvertContainer(
+        IReadOnlyList<ScanNode> nodes, string outputRoot)
+    {
+        ArgumentNullException.ThrowIfNull(nodes);
+        ArgumentException.ThrowIfNullOrEmpty(outputRoot);
+        if (nodes.Count == 0) return [];
+
+        if (nodes.Any(n => n.Kind != NodeKind.StringTable))
         {
-            return ConversionResult.Fail(node, "Not a string table");
+            return [.. nodes.Select(n => ConversionResult.Fail(n, "Not a string table"))];
         }
 
-        if (node.ResourceNameId is not int blockId)
+        var first = nodes[0];
+        if (nodes.Any(n => !string.Equals(n.FilePath, first.FilePath, StringComparison.OrdinalIgnoreCase)))
         {
-            return ConversionResult.Fail(node, "Missing block id");
+            return [.. nodes.Select(n => ConversionResult.Fail(n, "Mixed containers in batch"))];
         }
-
-        var layout = node.StringTableLayout ?? StringTableLayout.Utf16Block16;
 
         try
         {
-            using var module = ResourceContainer.Load(node.FilePath);
-            var bytes = module.LoadResource(PeResources.RtString, (ushort)blockId);
-            var strings = ParseStringBlock(bytes, blockId, layout);
-
-            var container = Path.GetFileNameWithoutExtension(node.FilePath);
+            var rows = LoadAllStrings(nodes);
+            var container = OutputPathNames.ContainerKey(first.FilePath);
             var outDir = Path.Combine(outputRoot, "strings");
             Directory.CreateDirectory(outDir);
-            var outPath = Path.Combine(outDir, $"{container}_block_{blockId:0000}.csv");
+            var outPath = Path.Combine(outDir, $"{container}.csv");
 
             using var writer = new StreamWriter(outPath, false, new UTF8Encoding(true));
-            writer.WriteLine("string_id,value");
-            foreach (var (id, value) in strings)
+            writer.WriteLine("block_id,string_id,value");
+            foreach (var (blockId, id, value) in rows)
             {
-                writer.WriteLine(
-                    string.Create(CultureInfo.InvariantCulture, $"{id},{CsvEscape(value)}"));
+                writer.WriteLine(string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"{blockId},{id},{CsvEscape(value)}"));
             }
 
-            return ConversionResult.Ok(node, outPath);
+            return [.. nodes.Select(n => ConversionResult.Ok(n, outPath))];
         }
         catch (Exception ex)
         {
-            return ConversionResult.Fail(node, ex.Message);
+            return [.. nodes.Select(n => ConversionResult.Fail(n, ex.Message))];
         }
     }
 
@@ -65,6 +72,24 @@ public static class StringTableConverter
             StringTableLayout.NePascalAscii => ParseNePascalBlock(bytes, blockId),
             _ => ParseUtf16Block16(bytes, blockId)
         };
+    }
+
+    private static List<(int BlockId, int Id, string Value)> LoadAllStrings(IReadOnlyList<ScanNode> nodes)
+    {
+        using var module = ResourceContainer.Load(nodes[0].FilePath);
+        var rows = new List<(int BlockId, int Id, string Value)>();
+        foreach (var node in nodes.OrderBy(n => n.ResourceNameId ?? 0))
+        {
+            if (node.ResourceNameId is not int blockId) continue;
+            var layout = node.StringTableLayout ?? StringTableLayout.Utf16Block16;
+            var bytes = module.LoadResource(PeResources.RtString, (ushort)blockId);
+            foreach (var (id, value) in ParseStringBlock(bytes, blockId, layout))
+            {
+                rows.Add((blockId, id, value));
+            }
+        }
+
+        return rows;
     }
 
     private static List<(int Id, string Value)> ParseUtf16Block16(byte[] bytes, int blockId)

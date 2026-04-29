@@ -73,12 +73,13 @@
                     Text="Filters:"
                     VerticalAlignment="Center"
                     FontWeight="SemiBold" />
-                <StackPanel
+                <toolkit:WrapPanel
                     Grid.Column="1"
                     Orientation="Horizontal"
-                    Spacing="8"
+                    HorizontalSpacing="8"
+                    VerticalSpacing="8"
                     VerticalAlignment="Center">
-                    <StackPanel.Resources>
+                    <toolkit:WrapPanel.Resources>
                         <SolidColorBrush x:Key="ToggleButtonBackgroundChecked"
                                          Color="{ThemeResource ControlFillColorSecondary}" />
                         <SolidColorBrush x:Key="ToggleButtonBackgroundCheckedPointerOver"
@@ -91,7 +92,7 @@
                                          Color="{ThemeResource TextFillColorPrimary}" />
                         <SolidColorBrush x:Key="ToggleButtonForegroundCheckedPressed"
                                          Color="{ThemeResource TextFillColorPrimary}" />
-                    </StackPanel.Resources>
+                    </toolkit:WrapPanel.Resources>
                     <ToggleButton
                         x:Name="BitmapFilterToggle"
                         Content="Bitmaps"
@@ -158,7 +159,7 @@
                         IsChecked="True"
                         Click="TypeFilter_Click"
                         Tag="LooseWav" />
-                </StackPanel>
+                </toolkit:WrapPanel>
                 <StackPanel
                     Grid.Column="2"
                     Orientation="Horizontal"
