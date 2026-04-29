@@ -28,6 +28,7 @@ The sample disc under `Sample/` is intentionally ignored by git so local referen
 - `src/OregonTrailViewer/`: standalone C# (WinUI 3) asset viewer
 - `tests/OregonTrailViewer.Tests/`: xUnit tests for the viewer's Core parsers
 - `docs/reverse-engineering-plan.md`: phased decompilation plan
+- `docs/decompilation-handoff.md`: workflow guide for continuing the matching effort within the current tree layout
 - `docs/binary-inventory.md`: concrete observations from the local sample disc
 - `docs/standalone-viewer-roadmap.md`: plan for the standalone C# viewer
 - `docs/viewer-handoff-plan.md`: concrete handoff for starting the viewer in a separate parallel session
