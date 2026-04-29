@@ -23,7 +23,12 @@ Set-StrictMode -Version Latest
 
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
 $outputPath = Join-Path $repoRoot $OutputDirectory
-$sourceRoot = Join-Path $repoRoot "src\otwin\reconstructed\matched"
+# Match-candidate sources live in two trees, both reachable from the recursive
+# enumeration of src/otwin/: readable promoted code under src/otwin/<subsystem>/
+# and ugly byte-matched scaffolds under src/otwin/_exact/<subsystem>/. The VC4
+# CRT/import link anchors live next to this script as match_dll_anchors.cpp.
+$sourceRoot = Join-Path $repoRoot "src\otwin"
+$anchorFile = Join-Path $PSScriptRoot "match_dll_anchors.cpp"
 $dllPath = Join-Path $outputPath "otwin-match-candidates.dll"
 $mapPath = Join-Path $outputPath "otwin-match-candidates.map"
 
@@ -70,7 +75,7 @@ function Prepend-EnvironmentList {
     )
 
     $resolved = Get-ExistingDirectories $Paths
-    if ($resolved.Count -eq 0) {
+    if (@($resolved).Count -eq 0) {
         return
     }
 
@@ -199,9 +204,18 @@ function Initialize-LegacyMsvcToolchain {
     }
 }
 
-$sourceFiles = @(Get-ChildItem $sourceRoot -Filter *.cpp -File | Sort-Object Name)
+# Enumerate match-candidate sources: every .cpp under src/otwin/ (recursive)
+# EXCEPT *_notes.cpp documentation files. The recursion picks up both readable
+# promoted code (src/otwin/<sub>/*.cpp) and ugly byte-matched scaffolds
+# (src/otwin/_exact/<sub>/*.cpp) in one pass.
+$sourceFiles = @()
+$sourceFiles += Get-ChildItem -LiteralPath $sourceRoot -Filter *.cpp -File -Recurse |
+    Where-Object { $_.Name -notlike '*_notes.cpp' }
+$sourceFiles += Get-Item -LiteralPath $anchorFile
+$sourceFiles = $sourceFiles | Sort-Object FullName
+
 if ($sourceFiles.Count -eq 0) {
-    throw "No match candidate source files were found at '$sourceRoot'."
+    throw "No match candidate source files were found under src/otwin/."
 }
 
 New-Item -ItemType Directory -Force -Path $outputPath | Out-Null
@@ -219,11 +233,24 @@ Write-Host "  LINK: $($toolchainConfig.Link)"
 
 $objectPaths = @()
 foreach ($sourceFile in $sourceFiles) {
-    $objectPath = Join-Path $outputPath ($sourceFile.BaseName + ".obj")
+    # Multiple files share a BaseName across subsystem folders (e.g.
+    # _exact/app/exact_promotions.cpp and _exact/graphics/exact_promotions.cpp),
+    # so derive the .obj name from the path relative to the repo root with
+    # separators flattened to underscores.
+    $relative = $sourceFile.FullName.Substring($repoRoot.Length).TrimStart('\','/')
+    $objectName = ($relative -replace '[\\/]','_') -replace '\.cpp$','.obj'
+    $objectPath = Join-Path $outputPath $objectName
     $objectPaths += $objectPath
 
-    $optimizationFlag = $toolchainConfig.DefaultOptimization
-    if ($sourceFile.Name -like "semantic_*.cpp") {
+    # Opt selection: scaffolds with __declspec(naked) + _emit byte sequences
+    # (the auto-generated coverage/small-stub files under _exact/generated/)
+    # build at $DefaultOptimization (typically /Od). Everything else --
+    # including readable promoted C++ that lives under _exact/<sub>/ -- compiles
+    # at $SemanticOptimization (typically /O1) so VC4's short-jump peephole
+    # encoding matches the original release codegen.
+    if ($sourceFile.FullName -like "*\src\otwin\_exact\generated\*") {
+        $optimizationFlag = $toolchainConfig.DefaultOptimization
+    } else {
         $optimizationFlag = $toolchainConfig.SemanticOptimization
     }
 

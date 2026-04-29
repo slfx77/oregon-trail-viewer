@@ -20,10 +20,11 @@ The sample disc under `Sample/` is intentionally ignored by git so local referen
 
 ## Layout
 
-- `include/otwin/`, `src/otwin/`: host-side C++ library code
-- `tools/otprobe/`: first inspection CLI
-- `tools/otresdump/`: positioned-bitmap descriptor / BMP extractor used by the viewer
-- `tools/otmatch/`: manifest-driven function byte matcher for original-vs-rebuilt verification
+- `src/otwin/<subsystem>/`: recovered Oregon Trail source by subsystem (app, audio, graphics, hunt, river, trail). Files compile as VC4 32-bit match candidates; companion `*_notes.cpp` files hold readable javadoc-style documentation.
+- `src/otwin/_exact/<subsystem>/`: byte-matched but unreadable VC4 scaffolds that fall back to `__declspec(naked)` `_emit` sequences when the modern toolchain can't reproduce the original codegen. Promote functions out of `_exact/` once a readable rewrite also byte-matches.
+- `tools/otprobe/`: first inspection CLI plus its `probe.cpp` library
+- `tools/otresdump/`: PE resource extractor (descriptor BMPs, raw bytes, .rc/.res emission for the matching pipeline)
+- `tools/otmatch/`: manifest-driven function byte matcher for original-vs-rebuilt verification, including the VC4 link anchors in `match_dll_anchors.cpp`
 - `src/OregonTrailViewer/`: standalone C# (WinUI 3) asset viewer
 - `tests/OregonTrailViewer.Tests/`: xUnit tests for the viewer's Core parsers
 - `docs/reverse-engineering-plan.md`: phased decompilation plan
@@ -81,9 +82,10 @@ build\bin\otprobe.exe "Sample\Oregon Trail CD\OTWIN32" --summary-only
 
 ## Function Matching
 
-Recovered C++ under `src/otwin/reconstructed/` is compiled by CMake as a syntax
-and drift check. Byte matching is tracked separately with explicit function
-manifests:
+Recovered match-candidate C++ under `src/otwin/<subsystem>/` and
+`src/otwin/_exact/<subsystem>/` is compiled by `tools/otmatch/build-match-candidates.ps1`
+into the otmatch DLL (32-bit VC4 toolchain). Byte matching against the original
+binary is tracked with explicit function manifests:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File tools\otmatch\match-functions.ps1 `

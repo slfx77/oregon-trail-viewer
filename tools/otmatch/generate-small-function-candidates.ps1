@@ -1,7 +1,7 @@
 param(
     [string]$InventoryPath = "tools\ghidra\otwin32\output\small_functions_le20_text.csv",
     [string]$OriginalPath = "Sample\Oregon Trail CD\OTWIN32\Oregon32.exe",
-    [string]$OutputSourcePath = "src\otwin\reconstructed\matched\generated_small_functions.cpp",
+    [string]$OutputSourcePath = "src\otwin\_exact\generated\small_stubs.cpp",
     [string]$OutputManifestPath = "tools\otmatch\functions.small-le20.csv"
 )
 

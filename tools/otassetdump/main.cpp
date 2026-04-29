@@ -115,7 +115,7 @@ struct HuntOptions {
     std::filesystem::path output_directory;
     std::uint16_t palette_id = kDefaultPaletteId;
     std::uint16_t start_id = 0x4b00;
-    std::uint16_t end_id = 0x4b5d;
+    std::uint16_t end_id = 0x4b5f;
     std::int16_t width = 0x244;
     std::int16_t height = 0x132;
 };
@@ -1007,7 +1007,7 @@ void PrintUsage() {
         << "  --palette-id <id>            Palette resource id (default: 0x258)\n\n"
         << "Hunt options:\n"
         << "  --start <id>                 First hunt background resource id (default: 0x4b00)\n"
-        << "  --end <id>                   Last hunt background resource id (default: 0x4b5d)\n"
+        << "  --end <id>                   Last hunt background resource id (default: 0x4b5f)\n"
         << "  --width <px>                 Hunt background width (default: 0x244)\n"
         << "  --height <px>                Hunt background height (default: 0x132)\n\n"
         << "Location options:\n"

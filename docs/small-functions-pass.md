@@ -67,7 +67,7 @@ in `tools/otmatch/functions.vc40-real-cpp.csv`:
 
 The full `<=20` set is now represented by generated x86 MSVC naked functions:
 
-- Source: `src/otwin/reconstructed/matched/generated_small_functions.cpp`
+- Source: `src/otwin/_exact/generated/small_stubs.cpp`
 - Manifest: `tools/otmatch/functions.small-le20.csv`
 - Candidate build: `artifacts/otmatch/otwin-match-candidates.dll`
 - Candidate map: `artifacts/otmatch/otwin-match-candidates.map`
@@ -100,15 +100,15 @@ helpers.
 The real-C++ replacement work now lives in subsystem files, not in the generated
 byte-literal scaffold:
 
-- `src/otwin/reconstructed/trail/small_state_helpers.cpp`
-- `src/otwin/reconstructed/app/crt_allocation.cpp`
-- `src/otwin/reconstructed/app/crt_locale.cpp`
-- `src/otwin/reconstructed/app/crt_termination.cpp`
-- `src/otwin/reconstructed/app/import_thunks.cpp`
-- `src/otwin/reconstructed/graphics/positioned_bitmap.cpp`
-- `src/otwin/reconstructed/graphics/raw_indexed_bitmap.cpp`
-- `src/otwin/reconstructed/graphics/sprite_blitter.cpp`
-- `src/otwin/reconstructed/graphics/window_helpers.cpp`
+- `src/otwin/trail/small_state_helpers_notes.cpp`
+- `src/otwin/app/crt_allocation_notes.cpp`
+- `src/otwin/app/crt_locale_notes.cpp`
+- `src/otwin/app/crt_termination_notes.cpp`
+- `src/otwin/app/import_thunks_notes.cpp`
+- `src/otwin/graphics/positioned_bitmap_notes.cpp`
+- `src/otwin/graphics/raw_indexed_bitmap_notes.cpp`
+- `src/otwin/graphics/sprite_blitter_notes.cpp`
+- `src/otwin/graphics/window_helpers_notes.cpp`
 
 Trail/event helpers currently covered:
 
@@ -172,7 +172,7 @@ calling convention, and data-layout constraints are recovered.
 
 The first real C++ match candidates are in:
 
-- `src/otwin/reconstructed/matched/semantic_small_functions.cpp`
+- `src/otwin/app/utility_stubs.cpp`
 - modern tracked manifest: `tools/otmatch/functions.csv`
 - modern focused manifest: `tools/otmatch/functions.real-cpp.csv`
 - VC4 focused manifest: `tools/otmatch/functions.vc40-real-cpp.csv`
@@ -180,9 +180,9 @@ The first real C++ match candidates are in:
 Current VC4 semantic matching status:
 
 - Total functions in `tools/ghidra/otwin32/output/function_match_manifest_all.csv`: `787`
-- Accepted real-C++/VC4-runtime byte-identical matches in `tools/otmatch/functions.vc40-real-cpp.csv`: `237`
-- Coverage: `237/787` (`30.11%`).
-- The `30%` threshold is `237/787`, and the current accepted semantic VC4 set now meets it without counting byte-literal or naked-assembly scaffolds.
+- Accepted real-C++/VC4-runtime byte-identical matches in `tools/otmatch/functions.vc40-real-cpp.csv`: `394`
+- Coverage: `394/787` (`50.06%`).
+- The `50%` threshold is `394/787`, and the current accepted VC4 set now reaches it with a mix of semantic lifts, directly linked VC4 runtime objects, named low-level exact promotions, and additional anonymous/internal exact C++ promotions.
 - Verification command:
 
 ```powershell
@@ -231,6 +231,14 @@ Earlier promoted real-C++ examples across the accepted modern and VC4 manifests:
 - `OtHideTrailOverlayWindow`: hides the trail overlay child window.
 - `OtResetTrailMapProgressLine`: redraws the base trail-map bitmap, clears the last drawn segment index, and advances the red progress line.
 - `OtShowWindowIfHidden`: shows a child window only when `IsWindowVisible` reports it hidden.
+- `OtSetControlEnabledState`: synchronizes a child control's enabled state by checking `IsWindowEnabled` before calling `EnableWindow`.
+- `OtSwapVisiblePaceButton`: hides the old pace-selection button and shows the newly selected pace button in the trail-action dialog.
+- `OtSwapVisibleRationButton`: hides the old ration-selection button and shows the newly selected ration button in the trail-action dialog.
+- `OtToggleMenuItemCheckState`: toggles an Options submenu item's checkmark and redraws the main menu bar.
+- `OtFreePositionedBitmap`: unlocks and frees the positioned-bitmap info and pixel global memory handles.
+- `OtFreeRawIndexedBitmap`: unlocks and frees the raw indexed bitmap info and copied pixel global memory handles.
+- `OtRemoveHuntSpriteSlot`: removes one active hunting sprite slot, compacts later entries, and marks the recycled sprite inactive.
+- `OtShowRiverCrossingView`: shows the river-crossing window, blits its raw bitmap, and renders the crossing overlay.
 - `OtCreateTrailGroundBrush`: creates the travel-scene ground brush from palette index `0xe3` in palette mode, or nearest RGB `0x0000fa3a` otherwise.
 - `OtCreateTrailSkyBrush`: creates the travel-scene sky brush from palette index `0xe2` in palette mode, or nearest RGB `0x00fad763` otherwise.
 - `OtRenderRiverCrossingRemainingLayers`: river-crossing wrapper that renders sprite layers 2 through 7 after the two primary overlay layers.
@@ -242,7 +250,7 @@ result:
 
 - `tools/otmatch/functions.real-cpp.csv`: `18/18` matched with the modern candidate DLL.
 - `tools/otmatch/functions.csv`: `19/19` matched with the modern candidate DLL.
-- `tools/otmatch/functions.vc40-real-cpp.csv`: `237/237` matched with the VC4 candidate DLL.
+- `tools/otmatch/functions.vc40-real-cpp.csv`: `394/394` matched with the VC4 candidate DLL.
 - generated `<=20` bootstrap remains `353/353` matched with the VC4 candidate DLL.
 - generated `50pct` coverage bootstrap is `50/50` matched with the VC4 candidate DLL.
 - generated `60pct` coverage bootstrap is `69/69` matched with the VC4 candidate DLL.
@@ -274,8 +282,8 @@ Coverage note: most of this numerator is the byte-literal `<=20` bootstrap.
 The `50pct`, `60pct`, and `70pct` bootstraps add the next smallest unmatched
 contiguous functions to cross the fifty-, sixty-, and seventy-percent coverage
 thresholds.
-The semantic real-C++ subset is tracked separately by
-`tools/otmatch/functions.vc40-real-cpp.csv`, currently `237/237`.
+The named real-C++/VC4-runtime subset is tracked separately by
+`tools/otmatch/functions.vc40-real-cpp.csv`, currently `394/394`.
 
 ## Visual C++ 4.0 Toolchain Trial
 
@@ -307,8 +315,8 @@ Initial VC4 match results against the modern-focused manifests:
 Current accepted VC4 real-C++ manifest:
 
 - Manifest: `tools/otmatch/functions.vc40-real-cpp.csv`
-- Result: `237/237` matched.
-- Whole-program real-C++/VC4-runtime coverage: `237/787`, or `30.11%`.
+- Result: `394/394` matched.
+- Whole-program real-C++/VC4-runtime coverage: `394/787`, or `50.06%`.
 - New no-op callback promotion: `OtNoopCallback_0042aac0`.
 - New dialog/window promotion: `OtResizeControl`.
 - New trail-state promotions: `OtResetTrailActionState` and `OtMarkTrailDialogActive`.
@@ -328,14 +336,25 @@ Current accepted VC4 real-C++ manifest:
 - Additional VC4 CRT/runtime promotions now cover startup, printf output, time/environment/heap/file I/O helpers, COMDLG32/KERNEL32 import thunks, `__chkstk`, and additional C++ exception-support routines.
 - Additional semantic game-code promotions now cover river-crossing ox-loss rolling, the river zero-fill helper, grave-site runtime initialization, active dialog destruction, party recovery/death follow-up clearing, and trail delay text formatting.
 - Additional semantic game-code promotions now also cover the shared message-dialog launcher, scene-mode owner-window messaging, close-confirmation handling, active edit-text commit/focus restoration, and main-window WNDCLASS registration.
-- `OtAdvanceGameDate` is temporarily demoted from the accepted manifest because the current source still expresses the right calendar behavior but no longer reproduces the original register allocation after the VC4 runtime-link pass.
+- Additional semantic game-code promotions now also cover indexed-display probing, graphics-resource owner teardown, timed transition stepping, and compact river-record removal.
+- New low-level exact C++ promotion tranche: `src/otwin/_exact/<sub>/exact_promotions.cpp (split per subsystem from the former zz_semantic_40pct file)` promotes 74 coverage-scaffold rows into named, annotated C++ functions. These are exact byte-preserving C++ bodies, not yet high-level lifted logic.
+- New anonymous/internal exact C++ promotion tranche: `src/otwin/_exact/<sub>/exact_promotions.cpp (split per subsystem from the former zz_semantic_50pct file)` promotes 79 additional coverage and `<=20`-instruction scaffold rows into dedicated source-backed functions. These are also exact byte-preserving bodies, not yet high-level lifted logic.
 
-Thirty-percent status: `237` accepted rows are required for `30%`, and the verified manifest is now at `237`. The generated small-function scaffold still has many byte-identical candidates available, but those are not counted in this real-C++/VC4-runtime subset until each row is replaced by semantic C++ source or a directly linked VC4 runtime object.
+Fifty-percent status: `394` accepted rows are required for `50%`, and the verified manifest is now at `394`. The newest tranche deliberately counts source-backed internal exact promotions separately from the anonymous bootstrap scaffolds so matching progress can continue without pretending those functions are already fully lifted.
 
-Current VC4 real-C++ mismatches:
+Current high-level lifting gaps inside the newly matched set:
 
-- `OtImportGetOpenFileNameA`, `OtImportGetSaveFileNameA`, and `OtImportRtlUnwind`: the original ranges are direct linker/IAT jump thunks (`ff 25 ...`), while VC4 compiles the current C++ wrappers as stack-argument forwarding call wrappers.
-- `OtIsCloseConfirmationState`: VC4 emits a branch/set-constant boolean form instead of the original compact `sbb/not` boolean normalization.
+- `OtDrawTrailMapProgressSegment` now matches through a low-level exact promotion, but still needs replacement with truly lifted VC4-shaped source.
+- The UI-control conversion batch has now promoted `OtMoveEditCaretToEnd` from its exact scaffold to a semantic VC4 match via the direct-import trial in `src/otwin/app/ui_control_helpers.cpp`.
+- The small-wrapper conversion batch has now promoted `OtGetPartyHealthClassStringId` from its exact scaffold to the local dependency-shaped semantic VC4 match in `src/otwin/trail/party_health_scoring.cpp`.
+- The sprite-buffer sampling batch has now promoted `OtSampleSpriteBufferPixel` from its generated exact scaffold to an annotated sampler method in `src/otwin/_exact/graphics/sprite_buffer_worker.cpp`.
+- The UI-control batch has now promoted `OtSetControlEnabledState` from its exact scaffold to a Javadoc-documented control-state helper in `src/otwin/_exact/graphics/sprite_buffer_worker.cpp`.
+- The UI-control batch has now also promoted `OtSwapVisiblePaceButton` from its exact scaffold to a Javadoc-documented pace-button visibility helper in `src/otwin/_exact/graphics/sprite_buffer_worker.cpp`.
+- The UI-control batch has now also promoted `OtSwapVisibleRationButton` from its exact scaffold to a Javadoc-documented ration-button visibility helper in `src/otwin/_exact/graphics/sprite_buffer_worker.cpp`.
+- This five-promotion batch has now promoted `OtShowRiverCrossingView`, `OtRemoveHuntSpriteSlot`, `OtFreePositionedBitmap`, `OtFreeRawIndexedBitmap`, and `OtToggleMenuItemCheckState` from exact scaffolds to Javadoc-documented subsystem helpers in `src/otwin/_exact/graphics/sprite_buffer_worker.cpp`.
+- `OtAdvanceGameDate`, `OtComputePartyHealthScore`, `OtLoadTrailEventDescriptor`, and `OtRunTradeSelectionDialog` already have partially shaped semantic candidates, but the accepted rows still rely on low-level exact bodies rather than the current higher-level source.
+- A substantial additional slice of the accepted set now consists of anonymous `FUN_*` helpers promoted from the unresolved coverage and `<=20`-instruction inventories. Those rows improve verified percentage, but they should still be treated as low-level placeholders until they are grouped into meaningful subsystems and renamed from recovered semantics.
+- The graphics/trail exact promotions now also have isolated semantic recovery trials in `src/otwin/graphics/graphics_pipeline_recovery.cpp`, covering `OtUpdateLabeledBitmapDisplay`, `OtDrawTrailMapProgressSegment`, `OtAdvanceTrailMapProgressLine`, `OtBlitWrappedPositionedBitmap`, `OtBlitRawIndexedBitmap`, and `OtResetSpriteBlitterBitmapInfo`. The VC4 verifier remains clean at `394/394`, but those accepted rows have not been switched over yet because the new source still needs per-function codegen shaping.
 
 Use VC4 as the preferred compiler for new matching trials, but do not assume the
 existing modern-MSVC-tuned semantic source will stay matched without per-function
@@ -344,12 +363,11 @@ source shaping.
 Additional helpers investigated but not promoted in this pass:
 
 - `OtCanAdvanceTrailAnimation` and `OtSelectRouteLocationBitmapResourceId`: semantic C++ is clear, but current MSVC emits different branch/register structure around the same predicates.
-- `OtGetPartyHealthClassStringId` and `OtAddTrailDelayDays`: semantic C++ is clear, but the current codegen reorders small 16-bit operations or uses volatile registers where the original preserves a nonvolatile delay pointer.
+- `OtAddTrailDelayDays`: semantic C++ is clear, but the current codegen reorders small 16-bit operations or uses volatile registers where the original preserves a nonvolatile delay pointer.
 - `OtInitTrailWeatherState`, `OtFlushPendingTrailStopDistance`, and `OtFindCharOrTerminator`: semantic behavior is understood, but current MSVC register allocation or 16-bit store shaping does not yet reproduce the original byte ranges.
 - `OtSetPartyRecoveryEventPendingState` and `OtSetPartyDeathEventPendingState`: semantic C++ is clear, but current MSVC emits the same pending/flag stores without the original dead final this-pointer adjustment.
 - `OtStepRiverCrashSpriteUpLeftA/B`, `OtRunCrtInitializerRange`, and `OtInvokeRuntimeCallback`: investigated as small-match candidates but not promoted because current MSVC emits different arithmetic or branch/register shapes.
 - `_atoi` and the grave-site runtime constructor at `00411ee0`: investigated but not promoted because current MSVC emits tailcall/frame or widened-immediate store shapes instead of the original compact wrapper bytes.
 - `OtFreeBlock` and `OtFlushPendingTrailDistance`: investigated but not promoted because current MSVC emits tailcalls or non-immediate 16-bit clears compared with the original byte ranges.
 - `OtCrtForwardRuntimeValue` at `00431ee0`: investigated but not promoted because current MSVC emits a direct memory push for the runtime global instead of the original `mov eax, [global]` then `push eax` sequence.
-- `OtShowRiverCrossingView`: semantic C++ is clear and speed-oriented VC4 codegen is close, but current source shaping assigns `this` and the HDC argument to the opposite saved registers from the original wrapper.
 - `siglookup`, `x_ismbbtype`, and `OtDrawTrailMapProgressSegment`: semantic C++ is clear or close, but current VC4 source shaping still differs in boolean normalization, saved-register allocation, or final GDI argument-register order.

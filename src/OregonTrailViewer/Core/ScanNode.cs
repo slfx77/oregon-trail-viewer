@@ -34,6 +34,8 @@ public sealed class ScanNode : INotifyPropertyChanged
 
     public StringTableLayout? StringTableLayout { get; init; }
 
+    public string? FileNameSlug { get; init; }
+
     public string Detail { get; set; } = string.Empty;
 
     public ObservableCollection<ScanNode> Children { get; } = [];

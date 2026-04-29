@@ -26,6 +26,9 @@ References used for the version mapping: Microsoft's [PE format documentation](h
 
 ## Asset Observations
 
+- See `docs/asset-classification-review.md` for the 2026-04-27 pass that
+  classifies all primary-container RT_RCDATA rows, verifies extraction, and
+  lists the unreferenced review PNGs.
 - The `*.M` and `*.S` files in `OTWIN32/` are `RIFF/WAVE` audio, not custom dialogue containers. Current probe results identify all 155 `.M` files and all 24 `.S` files as WAVE.
 - `.M` files are 8-bit PCM mono at 22050 Hz. Matching `.S` files are 8-bit PCM stereo at 22050 Hz.
 - The standalone viewer/converter should read these as header-described WAVE files even though their extensions are not `.wav`; the `fmt ` and `data` chunks provide sample rate, channel count, bit depth, byte rate, and duration.

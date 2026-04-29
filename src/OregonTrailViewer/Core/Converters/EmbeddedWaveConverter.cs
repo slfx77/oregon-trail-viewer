@@ -28,7 +28,7 @@ public static class EmbeddedWaveConverter
         {
             using var module = ResourceContainer.Load(node.FilePath);
             var bytes = module.LoadResource((ushort)typeId, (ushort)nameId);
-            var container = Path.GetFileNameWithoutExtension(node.FilePath);
+            var container = OutputPathNames.ContainerKey(node.FilePath);
             var outDir = Path.Combine(outputRoot, "audio", container);
             Directory.CreateDirectory(outDir);
             var outPath = Path.Combine(outDir, $"wav_{nameId:x4}.wav");

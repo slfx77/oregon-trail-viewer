@@ -76,6 +76,24 @@ That writes `output/small_functions_le20_text.csv`, sorted by instruction count,
 byte size, and address. The tracked pass summary lives in
 `docs/small-functions-pass.md`.
 
+## Resource Reference Audit
+
+To test review-candidate assets against direct Ghidra evidence:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\ghidra\otwin32\run_resource_reference_audit.ps1 `
+  -Target Oregon32.exe -Decompile
+```
+
+By default this reads `artifacts/asset-audit-2026-04-27/full/unreferenced_assets.csv`
+and `named_assets_for_review.csv`, scans instruction scalar operands and named
+resource string references, and writes
+`output/resource_reference_audit_<target>.csv`. Use `-Resources` to pass an
+explicit comma-separated list such as `0x4B5E,BMP_SNAKE_RIVERSNOW`. Exact
+scalar scans skip numeric ids below `0x0100` by default to avoid ordinary
+control-flow constants; pass `-IncludeSmallScalars` only for a targeted
+low-id check.
+
 ## Recommended Interactive Focus
 
 Start with `Oregon32.exe` and work outward from imported Win32 APIs:
@@ -91,3 +109,5 @@ Treat `OREGON32.DLL` as a likely data/resource container first. Its resource tre
 
 - `output/ghidra_project/`: Ghidra project files
 - `output/import_*.log`: import/analysis logs for each binary
+- `output/resource_reference_audit_*.csv`: direct resource-id/name reference
+  scans for review-candidate assets

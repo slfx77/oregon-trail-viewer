@@ -422,11 +422,12 @@ public static class GameFolderScanner
             SizeBytes = size,
             BitmapWidth = width,
             BitmapHeight = height,
+            FileNameSlug = definition.FileNameSlug,
             Detail = $"{width}x{height}, 8bpp"
         };
     }
 
-    private static bool IsRiffWaveResource(IResourceContainer module, ResourceEntry entry)
+    internal static bool IsRiffWaveResource(IResourceContainer module, ResourceEntry entry)
     {
         var header = module.LoadResourcePreview(entry.Type.Id, entry.Name.Id, 12);
         if (header.Length < 12) return false;
@@ -434,7 +435,7 @@ public static class GameFolderScanner
             && header[8] == (byte)'W' && header[9] == (byte)'A' && header[10] == (byte)'V' && header[11] == (byte)'E';
     }
 
-    private static bool IsLikelyTextResource(IResourceContainer module, ResourceEntry entry)
+    internal static bool IsLikelyTextResource(IResourceContainer module, ResourceEntry entry)
     {
         // Bitmap-shaped RT_RCDATA can pass a simple "high ASCII ratio" test
         // because Oregon Trail's palette has many indices in the printable

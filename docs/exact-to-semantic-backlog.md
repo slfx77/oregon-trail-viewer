@@ -1,0 +1,176 @@
+# Exact-To-Semantic Backlog
+
+This backlog tracks the accepted VC4 byte-matched rows that still rely on
+low-level exact C++ promotions instead of readable semantic C++.
+
+Current denominator:
+
+- Total functions: `787`
+- Accepted VC4 matches: `394`
+- Low-level exact accepted rows: `141`
+- Named OT/application exact rows: `55`
+- Anonymous `FUN_*` exact rows: `86`
+
+The named OT rows should be drained first. The anonymous `FUN_*` rows mostly
+need more neighborhood recovery and naming before they can honestly be moved
+into the "meaningfully decompiled" bucket.
+
+## Completed Micro-Batches
+
+- Dialog wrapper: `OtRunModalDialogAndRefreshParent` `0x00001530`
+- Edit caret helper: `OtMoveEditCaretToEnd` `0x0000feb0`
+- Party-health class wrapper: `OtGetPartyHealthClassStringId` `0x000195c0`
+- Sprite sampler: `OtSampleSpriteBufferPixel` `0x00010cf0`
+- Control-state helper: `OtSetControlEnabledState` `0x0002c070`
+- Pace button visibility helper: `OtSwapVisiblePaceButton` `0x0002a510`
+- Ration button visibility helper: `OtSwapVisibleRationButton` `0x0002a550`
+- River crossing view helper: `OtShowRiverCrossingView` `0x00027f00`
+- Hunt sprite slot removal helper: `OtRemoveHuntSpriteSlot` `0x00012ea0`
+- Positioned bitmap cleanup helper: `OtFreePositionedBitmap` `0x0000b760`
+- Raw indexed bitmap cleanup helper: `OtFreeRawIndexedBitmap` `0x00010550`
+- Options menu check toggle helper: `OtToggleMenuItemCheckState` `0x00005720`
+
+## Batch 1: Graphics Primitives (untested)
+
+The five originally-prioritized UI/Dialog/Trail-Graphics rows
+(`OtMoveControlToDialogCoords`, `OtInitPaletteBrushes`,
+`OtUpdateLabeledBitmapDisplay`, `OtDrawTrailMapProgressSegment`,
+`OtAdvanceTrailMapProgressLine`) have all been attempted under VC4 and are
+now tracked in the "Blocked on VC4 Codegen Choices" section below. The
+remaining graphics primitives have not been attempted yet:
+
+- `OtBlitWrappedPositionedBitmap` `0x0000b7b0`
+- `OtBlitRawIndexedBitmap` `0x000105a0`
+- `OtResetSpriteBlitterBitmapInfo` `0x000107b0`
+
+## Batch 2: Trail Travel View
+
+- `OtRenderTrailTravelScene` `0x00006510`
+- `OtRenderTrailTravelOverlay` `0x000066c0`
+- `OtRenderTrailConditionOverlayFrame` `0x000068a0`
+- `OtDestroyTrailTravelViewport` `0x00006e70`
+- `OtUpdateTrailViewportRouteStripState` `0x00006f70`
+- `OtAdvanceTrailViewportStripScroll` `0x00007000`
+- `OtRefreshTrailAnimationFrame` `0x0002a3d0`
+- `OtHandleTrailSceneStop` `0x0002a480`
+- `OtDestroyTrailGameDialogOwnedResources` `0x0002a6f0`
+- `OtResolveActiveTrailOverlay` `0x0002a8a0`
+- `OtRefreshTrailTravelView` `0x0002acc0`
+- `OtAdvanceTrailOverlayStartPhase` `0x0002dc20`
+- `OtAdvanceTrailOverlayCompletionPhase` `0x0002dc80`
+
+## Batch 3: Audio / MCI
+
+- `OtCloseMidiAudioDevice` `0x0000ccf0`
+- `OtStopMidiAudio` `0x0000d010`
+- `OtCloseWaveAudioDevice` `0x0000d0a0`
+- `OtPlayWaveAudio` `0x0000d3e0`
+- `OtStopWaveAudio` `0x0000d480`
+- `OtPlayEmbeddedRaftCrashSound` `0x00028e10`
+
+## Batch 4: Hunt / Sprite Lifecycle
+
+- `OtShouldTriggerGraveSiteEvent` `0x00012220`
+- `OtRedrawHuntSpriteSlot` `0x00014340`
+- `OtRedrawHuntSceneWithoutSpriteSlot` `0x000143c0`
+
+## Batch 5: Trail Events / Journey State
+
+- `OtLoadTrailEventDescriptor` `0x00016320`
+- `OtAddTrailDelayDays` `0x00016380`
+- `OtPrimeActiveTrailEventContext` `0x000163c0`
+- `OtRunPartyRecoveryEvent` `0x000165f0`
+- `OtRunBrokenWagonAxleEvent` `0x000172d0`
+- `OtRunBrokenWagonTongueEvent` `0x00017350`
+- `OtRunBrokenWagonWheelEvent` `0x000173d0`
+- `OtRunNoGrassForOxenEvent` `0x000177e0`
+- `OtDispatchTrailScenePhaseCallbacks` `0x00019200`
+- `OtAdvanceGameDate` `0x00019280`
+- `OtComputePartyHealthScore` `0x00019560`
+- `OtChooseRandomLivingPartyMemberSlot` `0x000195f0`
+- `OtSetOccupationAndStartingCash` `0x00019760`
+- `OtAdvanceToNextRouteSegment` `0x000198e0`
+- `OtApplyTravelProgressEffects` `0x00019f60`
+- `OtFormatLocationArrivalMessage` `0x00024e80`
+
+## Batch 6: River / Rafting / Scene State
+
+- `OtRollRiverCrossingPartyCasualties` `0x0000f1e0`
+- `OtFinalizeRiverCrossingChoice` `0x0000f760`
+- `OtDestroyRaftingDialogState` `0x00026680`
+- `OtUpdateRiverCrossingOverlay` `0x00027e80`
+- `OtRenderRiverCrossingBackdrop` `0x00028480`
+- `OtRenderRiverCrossingSpriteLayer` `0x00028520`
+- `OtInitRiverSpriteLayerFromResource` `0x00028d70`
+- `OtRunTradeSelectionDialog` `0x0002ba70`
+- `OtAdvanceRiverCrossingState` `0x0002dd40`
+
+## Current Trial Files
+
+These files hold ongoing semantic-shaping work for exact rows without changing
+the accepted manifest yet:
+
+- `src/otwin/graphics/graphics_pipeline_recovery.cpp`
+- `src/otwin/_exact/graphics/labeled_bitmap_display.cpp`
+- `src/otwin/trail/party_health_scoring.cpp`
+
+Current near-match observations from this pass:
+
+- `OtFreeRawIndexedBitmap` and the audio/MCI wrappers still need more
+  deliberate source shaping before they can replace their exact accepted rows.
+
+## Blocked on VC4 Codegen Choices
+
+A score-sweep across diverse subsystems established that VC4.0 (CL
+`10.00.5270`) compiled with `/O1`, `/O2`, or `/Ox` produces structurally
+different code from the original Oregon32.exe build, regardless of the
+function's nature. **All function classes attempted hit the blocker:**
+
+| Class | Functions tested | Result |
+|---|---|---|
+| UI / dialog / trail-graphics | 5 (Batch 1+2 originals) | All blocked, 15–105 byte residuals |
+| Audio MCI close | 2 functions × 3 variants each = 6 attempts | Best 48/108, all blocked |
+| Pure-math leaf (no API calls, no globals) | 1 (`OtComputePartyHealthScore`) | 76/93 — VC4 reorders independent subexpressions |
+
+The residual is concentrated in scratch-register choice, instruction
+scheduling, peephole branch shape, or expression-evaluation order — none of
+which are relocations, so they cannot be honestly masked. The blocker is
+**universal across function types**, not specific to any subsystem. Skip
+brute-force per-function source nudging; pursue the toolchain-investigation
+path described in the project notes (VC4 minor-version sweep, original-binary
+compiler fingerprinting via PE rich header). Revisit individual functions
+once that lands or once broader reconstruction shifts the surrounding
+register-pressure context.
+
+All trial skeletons live in
+`src/otwin/graphics/graphics_pipeline_recovery.cpp` and
+`src/otwin/audio/audio_device_management.cpp`. Each
+has a comment block documenting the specific VC4 vs original divergence.
+
+- `OtDrawTrailMapProgressSegment` `0x00005fb0`: **15/86 residual**. Bytes
+  0x00–0x34 match exactly. After the MoveToEx call VC4 reloads
+  `progress_points` into ECX where the original picked EAX, causing 7 ripple
+  bytes around the LineTo argument setup; the remaining 8 are IAT bytes that
+  would be legitimate mask material once the function otherwise matches.
+- `OtUpdateLabeledBitmapDisplay` `0x00005f00`: **28/99 residual**. 24 of 28
+  are pure relocation (12 IAT, 8 data globals, 4 internal-call rel32). The
+  other 4 are register-allocator choice around the SetWindowTextA argument
+  setup (`{eax, ecx}` instead of original's `{ecx, edx}`).
+- `OtAdvanceTrailMapProgressLine` `0x00006370`: **105/133 residual**. Deeply
+  blocked: original loads `PTR_RealizePalette` into EBP and uses `call ebp`
+  while VC4 emits direct `call [imp]`, shifting all subsequent offsets; the
+  loop body uses different conditional-branch encodings. Source-level
+  hoisting of the IAT pointer into a local function pointer did not move
+  VC4's choice.
+- `OtInitPaletteBrushes` `0x00003530`: **99/121 residual**. Branch-shape
+  difference at the if/else: VC4 emits `mov eax, 0x0288F4FC; jne` (preload +
+  conditional skip) where original emits `je; push 0x0288F4FC; jmp`. The DAT
+  load at the start also picks different encoding (`mov eax, [DAT]; push
+  eax` vs original's `mov ecx, [DAT]; push ecx`).
+- `OtMoveControlToDialogCoords` `0x00001480`: **103/170 residual**. Original
+  carefully reuses EBP — first holding `PTR_IsWindow`, then later overwriting
+  with `PTR_ScreenToClient`. VC4 instead reloads EBP before each
+  ScreenToClient call and schedules `mov ebx, [imp_GetDlgItem]` differently
+  from the original's instruction order. Arithmetic for cx/cy uses different
+  intermediate-register choice. Two structural diffs cascade into ~half the
+  function's bytes.

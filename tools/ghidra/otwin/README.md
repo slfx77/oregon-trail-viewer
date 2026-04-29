@@ -55,12 +55,28 @@ powershell -ExecutionPolicy Bypass -File tools\ghidra\otwin\run_function_match_m
 NE addresses are segment:offset pairs, not linear RVAs. Writes
 `output/function_match_manifest_oregonsp.csv`.
 
+## Resource Reference Audit
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\ghidra\otwin\run_resource_reference_audit.ps1 `
+  -Target OREGONSP.DLL -Decompile
+```
+
+By default this reads the current asset-audit review CSVs, scans instruction
+scalar operands and named resource string references, and writes
+`output/resource_reference_audit_<target>.csv`. Treat no-hit rows as review
+evidence only; the NE decompiler is weaker and computed resource ids still
+need targeted follow-up. Exact scalar scans skip numeric ids below `0x0100` by
+default; pass `-IncludeSmallScalars` only for a targeted low-id check.
+
 ## Output Layout
 
 - `output/ghidra_project/`: Ghidra project files
 - `output/import_*.log`: import/analysis logs for each binary
 - `output/small_functions_*.csv`: function-size inventory per binary
 - `output/function_match_manifest_*.csv`: verified function manifests per binary
+- `output/resource_reference_audit_*.csv`: direct resource-id/name reference
+  scans for review-candidate assets
 - `output/<category>_asset_dump/`: asset extraction (filled in by
   `tools/otnedump/` and future Ghidra asset dumps)
 

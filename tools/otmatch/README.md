@@ -93,9 +93,10 @@ powershell -ExecutionPolicy Bypass -File tools\otmatch\generate-small-function-c
 ```
 
 The generated small-function candidates are a mechanical inventory/bootstrap,
-not accepted reconstruction source. Real C++ replacements should live under
-`src/otwin/reconstructed/<subsystem>/` first, then move into a match-candidate
-build once calling convention, compiler, and data-layout constraints are known.
+not accepted reconstruction source. Real C++ replacements live under
+`src/otwin/<subsystem>/` (match-candidate form) and `*_notes.cpp`
+(documentation form), with byte-identical-but-ugly fallbacks promoted into
+`src/otwin/_exact/<subsystem>/`.
 
 Match the full generated `<=20` instruction set:
 
