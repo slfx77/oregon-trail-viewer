@@ -5,10 +5,14 @@ param(
     [Parameter(Mandatory = $true)]
     [string]$OriginalPath,
 
+    [string]$OriginalDllPath,
+
     [Parameter(Mandatory = $true)]
     [string]$CandidatePath,
 
     [string]$CandidateMapPath,
+
+    [string]$DefaultProgram = "Oregon32.exe",
 
     [switch]$SummaryOnly,
 
@@ -333,6 +337,16 @@ $originalImage = Get-PeImage $OriginalPath
 $candidateImage = Get-PeImage $CandidatePath
 $candidateSymbols = Read-MsvcMapSymbols -Path $CandidateMapPath -CandidateImageBase $candidateImage.ImageBase
 
+# Map manifest `program` values to their loaded PE images. The default
+# program is Oregon32.exe; rows attributed to OREGON32.DLL need
+# -OriginalDllPath to be passed.
+$originalImages = @{
+    $DefaultProgram = $originalImage
+}
+if (-not [string]::IsNullOrWhiteSpace($OriginalDllPath)) {
+    $originalImages["OREGON32.DLL"] = Get-PeImage $OriginalDllPath
+}
+
 $results = @()
 foreach ($row in $manifest) {
     $name = Get-CsvField $row "name"
@@ -341,14 +355,23 @@ foreach ($row in $manifest) {
     }
 
     try {
-        $originalRva = Get-OriginalRva $row $originalImage
+        $rowProgram = (Get-CsvField $row "program").Trim()
+        if ([string]::IsNullOrWhiteSpace($rowProgram)) {
+            $rowProgram = $DefaultProgram
+        }
+        if (-not $originalImages.ContainsKey($rowProgram)) {
+            throw "Manifest row references program '$rowProgram' but no matching original PE was provided. Pass -OriginalDllPath to enable OREGON32.DLL rows."
+        }
+        $rowOriginalImage = $originalImages[$rowProgram]
+
+        $originalRva = Get-OriginalRva $row $rowOriginalImage
         $candidateRva = Resolve-CandidateRva $row $originalRva $candidateImage $candidateSymbols
         $size = Parse-Number (Get-CsvField $row "size") "size"
         if ($size -eq 0) {
             throw "Function size cannot be zero."
         }
 
-        $originalBytes = Read-PeRange $originalImage $originalRva $size
+        $originalBytes = Read-PeRange $rowOriginalImage $originalRva $size
         $candidateBytes = Read-PeRange $candidateImage $candidateRva $size
         $mask = Read-Mask (Get-CsvField $row "mask") ([int]$size)
         $originalComparable = Copy-WithMask $originalBytes $mask
