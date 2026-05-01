@@ -303,8 +303,6 @@ void TrailEventContextSource_004163c0::OtPrimeActiveTrailEventContext_004163c0_R
     *reinterpret_cast<unsigned int*>(DAT_0043b650 + 0x12) = message_count + 0x258;
 }
 
-#pragma optimize("", on)
-
 // 00427cf0
 //
 // Picks a random string-id for the offered trade item. The original chooses
@@ -328,3 +326,5 @@ extern "C" int __cdecl OtChooseRandomTradeItemStringId_RealCpp()
 
     return string_ids[OtRandomBelow_RealCpp(9)];
 }
+
+#pragma optimize("", on)

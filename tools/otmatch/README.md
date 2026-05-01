@@ -95,8 +95,8 @@ powershell -ExecutionPolicy Bypass -File tools\otmatch\generate-small-function-c
 The generated small-function candidates are a mechanical inventory/bootstrap,
 not accepted reconstruction source. Real C++ replacements live under
 `src/otwin/<subsystem>/` (match-candidate form) and `*_notes.cpp`
-(documentation form), with byte-identical-but-ugly fallbacks promoted into
-`src/otwin/_exact/<subsystem>/`.
+(documentation form), with byte-identical-but-ugly staging fallbacks kept in
+`src/otwin/_exact/<subsystem>/` until a meaningful rewrite byte-matches.
 
 Match the full generated `<=20` instruction set:
 
@@ -128,6 +128,19 @@ powershell -ExecutionPolicy Bypass -File tools\otmatch\match-functions.ps1 `
   -CandidatePath artifacts\otmatch\otwin-match-candidates.dll `
   -CandidateMapPath artifacts\otmatch\otwin-match-candidates.map
 ```
+
+## Progress Metrics
+
+After exporting function metrics from Ghidra, report current coverage by
+function count and instruction count:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\ghidra\otwin32\run_function_metrics.ps1
+powershell -ExecutionPolicy Bypass -File tools\otmatch\report-progress-metrics.ps1
+```
+
+The reporter uses `functions.vc40-real-cpp.csv` as the accepted match manifest
+and joins it to the per-binary function metrics CSVs.
 
 Self-check the original binary against itself:
 

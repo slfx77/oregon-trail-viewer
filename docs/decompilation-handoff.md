@@ -1,20 +1,18 @@
 # Decompilation + Matching Handoff
 
-State as of commit `9979634` (reorganization landed). This doc explains how to
-keep advancing the byte-matching decompilation of `Oregon32.exe` /
-`OREGON32.DLL` within the new tree structure.
+State after the metrics setup. This doc explains how to keep advancing the
+byte-matching decompilation of `Oregon32.exe` / `OREGON32.DLL` within the
+current tree structure.
 
 ## Where things stand
 
-- Source tree is flat per subsystem under `src/otwin/<sub>/`. Match candidates
-  and `_notes.cpp` documentation files live side by side.
-- Byte-matched-but-ugly scaffolds live under `src/otwin/_exact/<sub>/`.
+- Source tree is flat per subsystem under `src/otwin/<sub>/`. Meaningful match
+  candidates and `_notes.cpp` documentation files live side by side.
+- Byte-matched-but-ugly staging scaffolds live under `src/otwin/_exact/<sub>/`
+  until a human-readable rewrite byte-matches. Do not mechanically move them.
 - The otmatch pipeline (`tools/otmatch/`) is the authoritative compile for
   recovered code. CMake only builds the host-side tools.
-- Latest verified score: **391/394** functions byte-match the original. Three
-  known stragglers (`OtCaptureMatchingWindowOwner`, `write_char`,
-  `OtChooseRandomTradeItemStringId`) need mask updates for relocation shifts;
-  see [Open follow-ups](#open-follow-ups).
+- Latest verified score: **394/394** functions byte-match the original.
 - Resources are extracted via `tools/otresdump/dump-otwin32.ps1` into
   `resources/otwin32/` (gitignored). Round-trip via `--emit-res` + `link.exe`
   is byte-identical for all 421 + 521 PE resource entries.
@@ -65,7 +63,7 @@ and modernization separate. This handoff is about the matching track.
    `tools/ghidra/otwin32/output/` is the dump destination. Cross-reference
    with [docs/binary-inventory.md](binary-inventory.md) for known subsystems.
 
-2. **Pick a destination.** Subsystem first, readable-or-not second:
+2. **Pick a destination.** Subsystem first, readability second:
    - Real C++ that VC4 compiles byte-identical → `src/otwin/<sub>/<name>.cpp`
    - Naked-asm scaffold or VC4-blocked codegen →
      `src/otwin/_exact/<sub>/exact_promotions.cpp` (append) or new file
@@ -96,7 +94,8 @@ and modernization separate. This handoff is about the matching track.
 
 ### Promoting a function out of `_exact/`
 
-The end goal is to drain `_exact/<sub>/` into the readable subsystem dirs.
+The end goal is to drain `_exact/<sub>/` into readable subsystem dirs through
+semantic rewrites, not physical moves.
 
 1. Pick a function from `src/otwin/_exact/<sub>/`. Read its body to identify
    what the original was doing.
@@ -173,15 +172,7 @@ powershell -NoProfile -ExecutionPolicy Bypass `
 
 ## Open follow-ups
 
-Three known mismatches inherited from the reorganization (none structural):
-
-| Function | Likely cause | Fix |
-|---|---|---|
-| `OtChooseRandomTradeItemStringId` | Mask doesn't cover new call rel32 to `OtRandomBelow_RealCpp` | Update mask in `functions.vc40-real-cpp.csv` |
-| `OtCaptureMatchingWindowOwner` | Same family — rel32 displacements shifted post-split | Diff bytes, extend mask |
-| `write_char` | Standard CRT helper; investigate via `diff-symbol-bytes.ps1` | TBD |
-
-Other follow-ups that surfaced during the reorg:
+Follow-ups that surfaced during the reorg:
 
 - **`tools/otresdump/raw_resource_dump.cpp` is 692 lines** (over the soft 500-
   line target). If it grows further with new modes, split into
@@ -212,8 +203,8 @@ Other follow-ups that surfaced during the reorg:
   the script.
 - **`_notes.cpp` files are NOT compiled by the matching pipeline.** They're
   documentation. The build script excludes them via `-notlike '*_notes.cpp'`.
-- **Don't put readable code in `_exact/`.** That's the point of the split.
-  Promote out of `_exact/` once a readable rewrite byte-matches.
+- **Don't mechanically move code out of `_exact/`.** Promotion requires a
+  readable rewrite that byte-matches, not just a file relocation.
 
 ## Where to look
 
@@ -223,6 +214,7 @@ Other follow-ups that surfaced during the reorg:
 - Original phased plan: [reverse-engineering-plan.md](reverse-engineering-plan.md)
 - Inventory of binaries + resources: [binary-inventory.md](binary-inventory.md)
 - Promotion backlog: [exact-to-semantic-backlog.md](exact-to-semantic-backlog.md)
+- Progress metrics: [decompilation-metrics.md](decompilation-metrics.md)
 - Small-functions narrative: [small-functions-pass.md](small-functions-pass.md)
 - Match manifest: [tools/otmatch/functions.vc40-real-cpp.csv](../tools/otmatch/functions.vc40-real-cpp.csv)
 - Build pipeline: [tools/otmatch/build-match-candidates.ps1](../tools/otmatch/build-match-candidates.ps1)

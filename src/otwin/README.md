@@ -13,7 +13,7 @@ src/otwin/
 ├── hunt/       hunt dialog, sprite lifecycle, projectile + hit handling
 ├── river/      rafting and river-crossing audio + animation
 ├── trail/      trail map display, event handlers, journey state, route logic
-└── _exact/     byte-matched-but-unreadable VC4 scaffolds, by subsystem
+└── _exact/     byte-matched staging scaffolds that are not semantic source yet
 ```
 
 ## File kinds
@@ -27,10 +27,15 @@ src/otwin/
   function or subsystem. Modern-portable C++ (no 32-bit guard) used as
   human-facing reference material. Not compiled by the matching pipeline.
 
-- **`_exact/<subsystem>/<name>.cpp`** — match candidates whose readable form
-  doesn't byte-match under VC4 (typically because of register allocator
-  differences). Often `__declspec(naked)` + `_emit` byte sequences. Promote a
-  function out of `_exact/` once a readable rewrite also byte-matches.
+- **`_exact/<subsystem>/<name>.cpp`** — byte-matched staging candidates whose
+  readable form does not yet byte-match under VC4, usually because of register
+  allocator, scheduling, or branch-shape differences. These are not considered
+  meaningful decompilation until a human-readable subsystem rewrite replaces
+  them.
+
+- **`_exact/generated/*.cpp`** — mechanical byte-literal bootstrap scaffolds
+  generated from inventories. These compile with `/Od`; all other
+  match-candidate files compile with `/O1`.
 
 ## Adding a new function
 
@@ -44,8 +49,10 @@ src/otwin/
 5. Run `tools/otmatch/build-match-candidates.ps1` then `match-functions.ps1`
    to verify the bytes align.
 
-If the readable C++ doesn't byte-match, the function lands in `_exact/<sub>/`
-as a low-level scaffold, and the readable companion stays in the subsystem
-dir as a `_notes.cpp`.
+If the readable C++ doesn't byte-match, keep the accepted low-level scaffold in
+`_exact/<subsystem>/` and leave the readable companion in that subsystem as a
+`_notes.cpp` or trial implementation. Do not mechanically move exact scaffolds
+into the subsystem tree; promotion requires a meaningful rewrite that still
+byte-matches.
 
 The host-side `otprobe` tool now lives under [tools/otprobe/](../../tools/otprobe/).

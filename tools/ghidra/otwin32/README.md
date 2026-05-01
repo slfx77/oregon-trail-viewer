@@ -76,6 +76,22 @@ That writes `output/small_functions_le20_text.csv`, sorted by instruction count,
 byte size, and address. The tracked pass summary lives in
 `docs/small-functions-pass.md`.
 
+## Function Metrics
+
+To refresh the instruction-count denominator for both Win32 PE targets:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\ghidra\otwin32\run_function_metrics.ps1
+```
+
+That writes `output/function_metrics_oregon32_exe.csv` and
+`output/function_metrics_oregon32_dll.csv`. The otmatch-side progress reporter
+joins those files against the accepted VC4 manifest:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\otmatch\report-progress-metrics.ps1
+```
+
 ## Resource Reference Audit
 
 To test review-candidate assets against direct Ghidra evidence:
