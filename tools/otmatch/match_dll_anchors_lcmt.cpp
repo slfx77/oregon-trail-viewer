@@ -36,9 +36,21 @@
 // Multi-threaded primitives the DLL also uses.
 #pragma comment(linker, "/include:__mtinit")
 #pragma comment(linker, "/include:__mtterm")
+#pragma comment(linker, "/include:__mtinitlocks")
+#pragma comment(linker, "/include:__mtdeletelocks")
 #pragma comment(linker, "/include:__lock")
 #pragma comment(linker, "/include:__unlock")
+#pragma comment(linker, "/include:__lock_fhandle")
+#pragma comment(linker, "/include:__unlock_fhandle")
 #pragma comment(linker, "/include:__getptd")
+#pragma comment(linker, "/include:__initptd")
+#pragma comment(linker, "/include:__freeptd")
+// Locked _lk variants of stdio CRT helpers.
+#pragma comment(linker, "/include:__close_lk")
+#pragma comment(linker, "/include:__fclose_lk")
+#pragma comment(linker, "/include:__fflush_lk")
+#pragma comment(linker, "/include:__lseek_lk")
+#pragma comment(linker, "/include:__write_lk")
 
 extern "C" int __cdecl main()
 {
