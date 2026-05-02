@@ -51,6 +51,14 @@
 #pragma comment(linker, "/include:__fflush_lk")
 #pragma comment(linker, "/include:__lseek_lk")
 #pragma comment(linker, "/include:__write_lk")
+// _parse_cmdline is pulled transitively by __setargv (same stdargv.obj),
+// so it's already addressable in the candidate map; no explicit /include
+// needed.
+//
+// __DllMainCRTStartup@12 cannot be anchored alongside __amsg_exit: the
+// former pulls dllcrt0.obj which duplicates crt0.obj's __wenvptr/__aenvptr.
+// Probe DllMain support separately by dropping __amsg_exit or splitting
+// into a third candidate DLL.
 
 extern "C" int __cdecl main()
 {
