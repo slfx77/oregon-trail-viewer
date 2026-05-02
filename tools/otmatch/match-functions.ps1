@@ -12,6 +12,10 @@ param(
 
     [string]$CandidateMapPath,
 
+    [string]$CandidateLcmtPath,
+
+    [string]$CandidateLcmtMapPath,
+
     [string]$DefaultProgram = "Oregon32.exe",
 
     [switch]$SummaryOnly,
@@ -347,6 +351,27 @@ if (-not [string]::IsNullOrWhiteSpace($OriginalDllPath)) {
     $originalImages["OREGON32.DLL"] = Get-PeImage $OriginalDllPath
 }
 
+# Map manifest `candidate_dll` values to their loaded candidate PE images
+# and per-DLL symbol tables. Default candidate is the LIBC-anchored DLL;
+# rows targeting LIBCMT-linked OREGON32.DLL helpers set candidate_dll=lcmt
+# and resolve through the companion otwin-match-candidates-lcmt.dll.
+$candidateImages = @{
+    "" = $candidateImage
+    "default" = $candidateImage
+    "libc" = $candidateImage
+}
+$candidateSymbolTables = @{
+    "" = $candidateSymbols
+    "default" = $candidateSymbols
+    "libc" = $candidateSymbols
+}
+if (-not [string]::IsNullOrWhiteSpace($CandidateLcmtPath)) {
+    $lcmtImage = Get-PeImage $CandidateLcmtPath
+    $lcmtSymbols = Read-MsvcMapSymbols -Path $CandidateLcmtMapPath -CandidateImageBase $lcmtImage.ImageBase
+    $candidateImages["lcmt"] = $lcmtImage
+    $candidateSymbolTables["lcmt"] = $lcmtSymbols
+}
+
 $results = @()
 foreach ($row in $manifest) {
     $name = Get-CsvField $row "name"
@@ -364,15 +389,22 @@ foreach ($row in $manifest) {
         }
         $rowOriginalImage = $originalImages[$rowProgram]
 
+        $rowCandidateDll = (Get-CsvField $row "candidate_dll").Trim().ToLowerInvariant()
+        if (-not $candidateImages.ContainsKey($rowCandidateDll)) {
+            throw "Manifest row references candidate_dll '$rowCandidateDll' but no matching candidate PE was provided. Pass -CandidateLcmtPath / -CandidateLcmtMapPath to enable lcmt rows."
+        }
+        $rowCandidateImage = $candidateImages[$rowCandidateDll]
+        $rowCandidateSymbols = $candidateSymbolTables[$rowCandidateDll]
+
         $originalRva = Get-OriginalRva $row $rowOriginalImage
-        $candidateRva = Resolve-CandidateRva $row $originalRva $candidateImage $candidateSymbols
+        $candidateRva = Resolve-CandidateRva $row $originalRva $rowCandidateImage $rowCandidateSymbols
         $size = Parse-Number (Get-CsvField $row "size") "size"
         if ($size -eq 0) {
             throw "Function size cannot be zero."
         }
 
         $originalBytes = Read-PeRange $rowOriginalImage $originalRva $size
-        $candidateBytes = Read-PeRange $candidateImage $candidateRva $size
+        $candidateBytes = Read-PeRange $rowCandidateImage $candidateRva $size
         $mask = Read-Mask (Get-CsvField $row "mask") ([int]$size)
         $originalComparable = Copy-WithMask $originalBytes $mask
         $candidateComparable = Copy-WithMask $candidateBytes $mask

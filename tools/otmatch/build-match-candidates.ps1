@@ -29,8 +29,11 @@ $outputPath = Join-Path $repoRoot $OutputDirectory
 # CRT/import link anchors live next to this script as match_dll_anchors.cpp.
 $sourceRoot = Join-Path $repoRoot "src\otwin"
 $anchorFile = Join-Path $PSScriptRoot "match_dll_anchors.cpp"
+$lcmtAnchorFile = Join-Path $PSScriptRoot "match_dll_anchors_lcmt.cpp"
 $dllPath = Join-Path $outputPath "otwin-match-candidates.dll"
 $mapPath = Join-Path $outputPath "otwin-match-candidates.map"
+$lcmtDllPath = Join-Path $outputPath "otwin-match-candidates-lcmt.dll"
+$lcmtMapPath = Join-Path $outputPath "otwin-match-candidates-lcmt.map"
 
 function Resolve-FirstExistingFile {
     param(
@@ -283,3 +286,37 @@ Write-Host "Match candidate PE:"
 Write-Host "  $dllPath"
 Write-Host "Map file:"
 Write-Host "  $mapPath"
+
+# Companion LCMT match-candidate DLL: just the LIBCMT anchor file. Built
+# separately because LIBC.LIB and LIBCMT.LIB export the same symbols with
+# different bytes, so they cannot coexist in one link image. Manifest rows
+# whose original PE is OREGON32.DLL select this DLL via candidate_dll=lcmt.
+$lcmtObjectPath = Join-Path $outputPath "match_dll_anchors_lcmt.obj"
+$lcmtCompileArgs = @()
+$lcmtCompileArgs += $toolchainConfig.CompileFlags
+$lcmtCompileArgs += $toolchainConfig.SemanticOptimization
+$lcmtCompileArgs += $ExtraCompileFlags
+$lcmtCompileArgs += "/Fo$lcmtObjectPath"
+$lcmtCompileArgs += $lcmtAnchorFile
+
+& $toolchainConfig.Cl @lcmtCompileArgs
+if ($LASTEXITCODE -ne 0) {
+    exit $LASTEXITCODE
+}
+
+$lcmtLinkArgs = @()
+$lcmtLinkArgs += $toolchainConfig.LinkFlags
+$lcmtLinkArgs += $ExtraLinkFlags
+$lcmtLinkArgs += "/MAP:$lcmtMapPath"
+$lcmtLinkArgs += "/OUT:$lcmtDllPath"
+$lcmtLinkArgs += $lcmtObjectPath
+
+& $toolchainConfig.Link @lcmtLinkArgs
+if ($LASTEXITCODE -ne 0) {
+    exit $LASTEXITCODE
+}
+
+Write-Host "LCMT match candidate PE:"
+Write-Host "  $lcmtDllPath"
+Write-Host "Map file:"
+Write-Host "  $lcmtMapPath"
