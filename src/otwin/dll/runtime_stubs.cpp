@@ -94,3 +94,26 @@ extern "C" void __cdecl FUN_10001e40_RealCpp()
 {
     __setmbcp(-3);
 }
+
+// LIBCMT __getptd returns a pointer to the per-thread CRT data block.
+// Local stub (real body lives in LIBCMT:tidtable.obj which we don't pull
+// into the LIBC candidate). The wrapper's call rel32 is mask-covered so
+// the stub body is irrelevant for byte-matching.
+extern "C" void* __cdecl __getptd() { return 0; }
+
+// 0x10002f40  size 9  (call __getptd; add eax, 8; ret)
+//
+// PTD-relative accessor: returns __getptd() + 8. The DLL has several
+// of these short helpers exposing fields at fixed offsets within the
+// per-thread CRT data block; FUN_10002f50 (offset 12) is the
+// LIBCMT-supplied ___doserrno, but the offset-8 slot doesn't match
+// any LIBCMT helper currently anchored in our candidates.
+//
+// Per VC4 LIBCMT layout, offset 8 in the PTD struct is _ptmbstate1 or
+// the wcstombs() conversion state -- but rather than guess at the C
+// runtime accessor's name, leave this as the recovered bytewise
+// helper FUN_10002f40 until caller context disambiguates.
+extern "C" void* __cdecl FUN_10002f40_RealCpp()
+{
+    return reinterpret_cast<char*>(__getptd()) + 8;
+}
