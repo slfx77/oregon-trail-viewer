@@ -30,10 +30,13 @@ $outputPath = Join-Path $repoRoot $OutputDirectory
 $sourceRoot = Join-Path $repoRoot "src\otwin"
 $anchorFile = Join-Path $PSScriptRoot "match_dll_anchors.cpp"
 $lcmtAnchorFile = Join-Path $PSScriptRoot "match_dll_anchors_lcmt.cpp"
+$dllcrtAnchorFile = Join-Path $PSScriptRoot "match_dll_anchors_dllcrt.cpp"
 $dllPath = Join-Path $outputPath "otwin-match-candidates.dll"
 $mapPath = Join-Path $outputPath "otwin-match-candidates.map"
 $lcmtDllPath = Join-Path $outputPath "otwin-match-candidates-lcmt.dll"
 $lcmtMapPath = Join-Path $outputPath "otwin-match-candidates-lcmt.map"
+$dllcrtDllPath = Join-Path $outputPath "otwin-match-candidates-dllcrt.dll"
+$dllcrtMapPath = Join-Path $outputPath "otwin-match-candidates-dllcrt.map"
 
 function Resolve-FirstExistingFile {
     param(
@@ -320,3 +323,38 @@ Write-Host "LCMT match candidate PE:"
 Write-Host "  $lcmtDllPath"
 Write-Host "Map file:"
 Write-Host "  $lcmtMapPath"
+
+# Third companion: dllcrt0-anchored DLL for _DllMainCRTStartup@12 +
+# _CRT_INIT@12 (and any other dllcrt0.obj symbols). Built isolated from
+# the main and LCMT candidates because dllcrt0.obj defines the same
+# globals as crt0.obj, which the LCMT candidate's __amsg_exit anchor
+# pulls in. Manifest rows reach this DLL via candidate_dll=dllcrt.
+$dllcrtObjectPath = Join-Path $outputPath "match_dll_anchors_dllcrt.obj"
+$dllcrtCompileArgs = @()
+$dllcrtCompileArgs += $toolchainConfig.CompileFlags
+$dllcrtCompileArgs += $toolchainConfig.SemanticOptimization
+$dllcrtCompileArgs += $ExtraCompileFlags
+$dllcrtCompileArgs += "/Fo$dllcrtObjectPath"
+$dllcrtCompileArgs += $dllcrtAnchorFile
+
+& $toolchainConfig.Cl @dllcrtCompileArgs
+if ($LASTEXITCODE -ne 0) {
+    exit $LASTEXITCODE
+}
+
+$dllcrtLinkArgs = @()
+$dllcrtLinkArgs += $toolchainConfig.LinkFlags
+$dllcrtLinkArgs += $ExtraLinkFlags
+$dllcrtLinkArgs += "/MAP:$dllcrtMapPath"
+$dllcrtLinkArgs += "/OUT:$dllcrtDllPath"
+$dllcrtLinkArgs += $dllcrtObjectPath
+
+& $toolchainConfig.Link @dllcrtLinkArgs
+if ($LASTEXITCODE -ne 0) {
+    exit $LASTEXITCODE
+}
+
+Write-Host "DLLCRT match candidate PE:"
+Write-Host "  $dllcrtDllPath"
+Write-Host "Map file:"
+Write-Host "  $dllcrtMapPath"

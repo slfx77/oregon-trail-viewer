@@ -16,6 +16,10 @@ param(
 
     [string]$CandidateLcmtMapPath,
 
+    [string]$CandidateDllcrtPath,
+
+    [string]$CandidateDllcrtMapPath,
+
     [string]$DefaultProgram = "Oregon32.exe",
 
     [switch]$SummaryOnly,
@@ -370,6 +374,12 @@ if (-not [string]::IsNullOrWhiteSpace($CandidateLcmtPath)) {
     $lcmtSymbols = Read-MsvcMapSymbols -Path $CandidateLcmtMapPath -CandidateImageBase $lcmtImage.ImageBase
     $candidateImages["lcmt"] = $lcmtImage
     $candidateSymbolTables["lcmt"] = $lcmtSymbols
+}
+if (-not [string]::IsNullOrWhiteSpace($CandidateDllcrtPath)) {
+    $dllcrtImage = Get-PeImage $CandidateDllcrtPath
+    $dllcrtSymbols = Read-MsvcMapSymbols -Path $CandidateDllcrtMapPath -CandidateImageBase $dllcrtImage.ImageBase
+    $candidateImages["dllcrt"] = $dllcrtImage
+    $candidateSymbolTables["dllcrt"] = $dllcrtSymbols
 }
 
 $results = @()
