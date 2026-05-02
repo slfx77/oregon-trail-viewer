@@ -397,3 +397,5 @@
 "__FF_MSGBANNER_dll","OREGON32.DLL","0x10002010","0x00002010","0x0000003d","","","__FF_MSGBANNER","1-4 16-19 37-40","DLL twin: LIBC.LIB CRT runtime-message banner helper. Mask covers three rel32 sites."
 "__flush_dll","OREGON32.DLL","0x10002830","0x00002830","0x00000064","","","__flush","47-50","DLL twin: LIBC.LIB CRT stream flush worker."
 "__freebuf_dll","OREGON32.DLL","0x10002e80","0x00002e80","0x00000039","","","__freebuf","21-24","DLL twin: LIBC.LIB CRT stream buffer releaser."
+"__cinit_dll","OREGON32.DLL","0x10001260","0x00001260","0x00000030","","","__cinit","1-4 12-15 17-20 30-33 36-39","DLL twin: LIBC.LIB CRT C-init driver. Mask covers IAT abs32 + four push-imm32 site addresses that differ between exe and DLL link."
+"__exit_dll","OREGON32.DLL","0x10001290","0x00001290","0x00000012","","","__exit","10-13","DLL twin: LIBC.LIB CRT exit dispatcher. Mask covers single internal-call rel32."
