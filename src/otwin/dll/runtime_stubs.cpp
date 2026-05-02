@@ -33,3 +33,64 @@ extern "C" void __cdecl FUN_10001ff0_RealCpp(int value)
 {
     DAT_10005044 = value;
 }
+
+// FUN_10001350 / FUN_10001360 are direct-call wrappers around __lock /
+// __unlock. The primary (LIBC) candidate DLL doesn't pull __lock / __unlock
+// (those are LIBCMT-specific), so we define empty stubs here purely as
+// link targets. The wrapper's call rel32 is mask-covered in its manifest
+// row -- the actual callee body is irrelevant for byte-matching the
+// wrapper itself.
+extern "C" void __cdecl __lock(int) {}
+extern "C" void __cdecl __unlock(int) {}
+
+// 0x10001350  size 11  (push 0xd; call __lock; add esp, 4; ret)
+//
+// Wrapper that takes lock number 13 (the multi-byte character-set
+// table lock; per LIBCMT mtdll.h, slot 13 == _MB_CP_LOCK).
+extern "C" void __cdecl FUN_10001350_RealCpp()
+{
+    __lock(13);
+}
+
+// 0x10001360  size 11  (push 0xd; call __unlock; add esp, 4; ret)
+//
+// Companion to FUN_10001350: releases lock slot 13.
+extern "C" void __cdecl FUN_10001360_RealCpp()
+{
+    __unlock(13);
+}
+
+// Globals + IAT entries used by FUN_10001580. The mask covers the abs32
+// of DAT_10007120 and the abs32 of the IAT call slot, so the
+// declarations below just need the right shape, not the right address.
+extern "C" int DAT_10007120 = 0;
+extern "C" int (__stdcall *PTR_FUN_10001580_iat)(int) = 0;
+
+// 0x10001580  size 13  (mov eax, [DAT_10007120]; push eax;
+//                       call dword ptr [IAT_100080fc]; ret)
+//
+// Single-arg passthrough: load a global, push it, call an imported
+// function indirectly via the IAT, return whatever the call left in
+// EAX. The imported function is at IAT slot 0x100080fc (one of the
+// stdcall(int) imports; identification deferred until the import
+// directory is mapped).
+extern "C" int __cdecl FUN_10001580_RealCpp()
+{
+    return PTR_FUN_10001580_iat(DAT_10007120);
+}
+
+// __setmbcp consumed by FUN_10001e40. Same stub-body story as
+// __lock/__unlock above: the LIBC candidate doesn't pull __setmbcp
+// (it's pure-LIBCMT for thread safety), and the call rel32 is mask-
+// covered in the wrapper's manifest row.
+extern "C" int __cdecl __setmbcp(int) { return 0; }
+
+// 0x10001e40  size 11  (push 0xfffffffd; call __setmbcp; add esp, 4; ret)
+//
+// Wrapper that calls __setmbcp(-3). Code page -3 is the LIBCMT
+// _MB_CP_OEM sentinel ("use the system OEM code page"). This wrapper
+// is presumably the DLL's "switch to OEM multi-byte mode" helper.
+extern "C" void __cdecl FUN_10001e40_RealCpp()
+{
+    __setmbcp(-3);
+}
