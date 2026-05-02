@@ -123,5 +123,5 @@ if ($DumpHex) {
 
 if ($diffs.Count -gt 0) {
     Write-Host ""
-    Write-Host ("First 32 diff offsets: " + (($diffs | Select-Object -First 32 | ForEach-Object { "0x{0:x}" -f $_ }) -join ", "))
+    Write-Host ("All diff offsets: " + (($diffs | ForEach-Object { "0x{0:x}" -f $_ }) -join ", "))
 }
