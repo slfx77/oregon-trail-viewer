@@ -201,3 +201,56 @@ high.
   method form. Original caches `this` in EDI AND `PTR_sndPlaySoundA` in
   ESI; modern VC4 only caches one (mov esi, ecx for `this`) and emits
   indirect-memory calls for `sndPlaySoundA`.
+
+### Trail event hand-decompilation attempt, 2026-05-02
+
+Confirmed the universal VC4 register-allocator wall extends to game-side
+exe code at the medium-complexity tier. Ghidra-decompiled
+`OtRunWildFruitEvent` (52 instructions, 189 bytes) — a small trail event
+helper that adjusts wagon-supply globals, formats a message, and posts to
+the dialog. Wrote a clean readable C++ port matching Ghidra's
+pseudocode; bytes diverged at 180/189 sites because:
+
+- VC4 picked different registers for the `food_carried` / `food_pending`
+  pointer pair than the original.
+- The `combined + 20 > 2000` clamp branch came out with a different
+  encoding than the original.
+- The `SendMessageA` argument-marshaling sequence used different scratch
+  registers.
+
+Reverted the readable form. The wild-fruit attempt is the canary for the
+remaining 64 named OT functions in the 30-150 instruction range: clean
+hand-decompilation does not byte-match without per-function source nudges
+(register hints, expression reordering, etc.). Realistic exe coverage
+ceiling without toolchain-side investigation: ~50%.
+
+### Outlook
+
+OREGON32.DLL is essentially complete (98.55% function / 99.49%
+instruction coverage). The remaining DLL function (`__amsg_exit` at
+0x10001220) is a LIBCMT variant we cannot anchor without breaking other
+matches. Oregon32.exe is stuck at 50.06% function / 22.72% instruction
+coverage; the remaining 393 unmatched functions break down as:
+
+- ~188 MFC C++ exception catch-block thunks (compiler-generated; cannot
+  be expressed as readable C++)
+- ~64 named OT* game functions in the 30-150 instruction range
+  (universal VC4 register-allocator wall)
+- ~73 large named OT* dialog procs (200+ instructions; same wall, harder)
+- ~243 unidentified `FUN_*` (mix of game-side code, MFC EH runtime
+  helpers, and possibly LIBC twins not yet probed)
+
+Productive next directions:
+1. **Toolchain investigation**: try VC4.1 / VC4.2 minor versions to see
+   if a slightly different release matches the original's allocator
+   choices. Could unlock a large fraction of the 64+73 = 137 OT*
+   functions in one move.
+2. **Naked-asm bulk scaffolding**: the 188 EH catch thunks are
+   identifiable by shape and could be auto-generated as
+   `_exact/generated/` exact rows. Adds +24% function count but
+   doesn't advance "real decompilation."
+3. **Targeted FUN_* probing**: the 243 unidentified non-tiny FUN_* may
+   contain more LIBC twins. Bulk probing in the DLL succeeded
+   spectacularly; same approach in the exe found zero hits in a
+   30-functions x 30-symbols sample, suggesting the exe's FUN_* are
+   mostly genuine game code.
