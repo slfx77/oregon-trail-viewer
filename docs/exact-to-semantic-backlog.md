@@ -3,13 +3,13 @@
 This backlog tracks the accepted VC4 byte-matched rows that still rely on
 low-level exact C++ promotions instead of readable semantic C++.
 
-Current denominator:
+Current denominator (after Track 7 batch 2, 2026-05-04):
 
 - Total functions: `787`
 - Accepted VC4 matches: `394`
 - Low-level exact accepted rows: `141`
-- Named OT/application exact rows: `55`
-- Anonymous `FUN_*` exact rows: `86`
+- Named OT/application exact rows: `138` (was 55 before Track 7 batch 2)
+- Anonymous `FUN_*` exact rows: `3` (was 86 before Track 7 batch 2; see "Track 7 batch 2 unidentified holdouts" below for the residuals)
 
 The named OT rows should be drained first. The anonymous `FUN_*` rows mostly
 need more neighborhood recovery and naming before they can honestly be moved
@@ -223,6 +223,39 @@ remaining 64 named OT functions in the 30-150 instruction range: clean
 hand-decompilation does not byte-match without per-function source nudges
 (register hints, expression reordering, etc.). Realistic exe coverage
 ceiling without toolchain-side investigation: ~50%.
+
+### Track 7 batch 2 unidentified holdouts, 2026-05-04
+
+After Track 7 batch 2, three EXE rows remain on `FUN_*` placeholders with
+the byte shape decoded but the semantic role unconfirmed. Each was
+deliberately not renamed rather than locked into a speculative name:
+
+- `FUN_00405980` `0x00405980` (size 0x74). Decoded as 4-arg stdcall
+  (`ret 0x10`) with 3-way dispatch: calls IAT `[0x43d694]` with
+  `(0, arg4)`; on success vtable-calls the returned object; on failure
+  branches on `arg5 == 1` to either (call IAT `[0x43d5b8]` then vtable
+  on derived object) or (call IAT `[0x43d648]`). Behavior shape reads
+  like MFC `CRuntimeClass::CreateObject` or a doc-template lookup with
+  fallback, but the exact role needs the IAT names resolved at slots
+  `0x43d694 / 0x43d5b8 / 0x43d648`.
+- `FUN_00405bb9` `0x00405bb9` (size 0xb). MFC EH unwind funclet:
+  `lea ecx, [ebp-0xd0]; jmp 0x404730`. Tail-calls into a non-manifested
+  dtor at `0x404730` (a different parent than the 64
+  `OtFreePositionedBitmap` thunks renamed in this batch). Once
+  `0x404730` is itself identified and added to the manifest, this row
+  gets named `<dtor>EhThunk_00405bb9` per the same pattern.
+- `FUN_0042207a` `0x0042207a` (size 0x6). Six-byte fragment with no
+  return / call / jmp: `xor eax,eax; mov ecx,[ebp-0Ch]; pop edi`. Looks
+  like an entrypoint label inside a larger EH frame that Ghidra
+  surfaced as a standalone function. Promoting to a name would encode
+  incorrect semantics; leave for the surrounding-frame reconstruction
+  pass to absorb.
+
+The other 83 EXE rows of the original 86 anonymous `FUN_*` cohort were
+renamed in this batch (64 `OtFreePositionedBitmapEhThunk_<addr>` plus 19
+medium-size functions named per Ghidra-grade decode of byte streams
+plus IAT call-target lookups). FUN_* placeholders in the manifest:
+86 → 3 (EXE) + 0 (DLL) = 3 total.
 
 ### Outlook
 
