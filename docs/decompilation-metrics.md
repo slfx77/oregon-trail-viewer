@@ -48,6 +48,21 @@ manifest rows without symbol-collision conflicts in a single link image:
 Manifest rows select between them via the `candidate_dll` column:
 empty/`libc` (default), `lcmt`, or `dllcrt`.
 
+After closing the last DLL row (`__amsg_exit_dll` via the dllcrt anchor on 2026-05-04):
+
+| Program | Matched functions | Total functions | Function % | Matched instructions | Total instructions | Instruction % |
+|---|---:|---:|---:|---:|---:|---:|
+| `Oregon32.exe` | 394 | 787 | 50.06% | 13,967 | 61,483 | 22.72% |
+| `OREGON32.DLL` | 69 | 69 | **100.00%** | 2,753 | 2,753 | **100.00%** |
+| **Pair total** | **463** | **856** | **54.09%** | **16,720** | **64,236** | **26.03%** |
+
+`OREGON32.DLL` is byte-complete. Prior sessions had documented `__amsg_exit`
+as "structurally blocked" by a LIBCMT vs `crt0.obj` symbol-collision
+constraint, but the function was already reachable through the dllcrt
+candidate DLL — only a manifest row was missing. The closure was a one-row
+addition (plus a brittle re-pegging of `write_char`'s hardcoded
+`candidate_rva` since adding a new row shifted the candidate DLL layout).
+
 The denominator is based on Ghidra function discovery in `.text`. Exact
 staging rows are included in byte-match coverage but remain tracked
 separately in `docs/exact-to-semantic-backlog.md` until they are replaced
