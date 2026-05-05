@@ -128,6 +128,55 @@ None of these are easily recoverable without the original source.
    `~/.claude/plans/i-don-t-think-we-bubbly-crown.md` before the toolchain
    pivot) is a higher-value use of the same hours.
 
+## Hybrid-toolchain experiment, 2026-05-04
+
+The Phase B + Phase A sweeps both fixed each toolchain root as a homogeneous
+tree (`BIN\CL.EXE` + `LIB\*` + `INCLUDE\*` from the same MSDEV*). That left
+one coverage gap: **cross-mixing components across patch levels had not been
+tested.** This was a real gap because VC4.1's `c2.exe` is dated 1996-02-15
+(three weeks before OREGON32.DLL's 1996-03-10 link timestamp), making it
+temporally closer to the original than VC4.0 RTM's `c2.exe` (1995-09-30).
+A plausible MECC build setup might have been "VC4.0 LIBs + a c2 hotfix
+that shipped via a subscription patch", invisible to homogeneous-toolchain
+testing.
+
+**Experiment:** stage three hybrid roots at `c:\tmp\track1_mix\` —
+`MSDEV41c2_VC40lib`, `MSDEV40c2_VC41lib`, `MSDEV42c2_VC40lib` — each
+combining the named c2.exe with the other root's LIBC/LINK/INCLUDE. Re-run
+the canary harness against the three originals plus the three hybrids.
+
+**Result: negative.** Hybrid bytes track the c2.exe alone, not LIB or LINK:
+
+| Canary | Size | VC4.0 (pure) | VC4.1c2+VC4.0lib | VC4.0c2+VC4.1lib | VC4.2c2+VC4.0lib |
+|---|---:|---:|---:|---:|---:|
+| `OtRunWildFruitEvent`           | 189 | 128 | 128 | 128 | 128 |
+| `OtRecomputeTrailTravelMetrics` | 192 | 154 | 155 | 154 | 155 |
+| `OtRollHuntTargetSpawnChance`   | 258 | 183 | 183 | 183 | 183 |
+
+The hybrid `c2 + library` matrices reproduce the homogeneous numbers
+exactly. **The libraries and the linker are not the variable for these
+canaries — only `c2.exe` is.** Combined with the prior 35-configuration
+sweep, this closes the last "did we miss a combination" question with
+on-disk Microsoft 1994–1996 x86 assets.
+
+**Implication for Track 1 framing:** Track 1 is not "blocked because
+something obvious is untried"; it is blocked specifically by a
+register-allocator codegen choice in MECC's `c2.exe` whose patch level
+is not represented in our five publicly-released toolchains. The
+no-permanent-blockers principle is honored by:
+
+1. One specific acquisition target queued: a Q2 1996 MSDN Library disc
+   carrying a VC4.x subscription c2.exe patch with build number between
+   6038 (VC4.1 RTM) and 6164 (VC4.2 LINK).
+2. A 20-minute validation procedure (the harness with a fourth
+   `-ToolchainRoots` entry).
+3. No further configuration sweeps under existing toolchains — the
+   evidence chain is now exhaustive for what we have.
+
+The fallback long-tail option remains custom `c2.exe` register-allocator
+patching, an open-ended 20+ hour RE effort with uncertain payoff. Post-link
+byte patching stays ruled out per user policy.
+
 ## Reproducing this evaluation
 
 ```powershell
