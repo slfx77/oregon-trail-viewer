@@ -165,13 +165,24 @@ register-allocator codegen choice in MECC's `c2.exe` whose patch level
 is not represented in our five publicly-released toolchains. The
 no-permanent-blockers principle is honored by:
 
-1. One specific acquisition target queued: a Q2 1996 MSDN Library disc
-   carrying a VC4.x subscription c2.exe patch with build number between
-   6038 (VC4.1 RTM) and 6164 (VC4.2 LINK).
+1. One specific acquisition target queued: a Q2 1996 **MSDN
+   Professional Subscription** disc set (or any subset containing a
+   VC4.x subscription `c2.exe` with build number between 6038 and 6164).
+   *Not* the MSDN Library — that is a separate documentation-only
+   subscription product. The local `c:\dev\tools\MSDN15_{1,2}.iso`
+   pair (verified 2026-05-04) is exactly the right date (MSDN Library
+   CD 15, April 1996) but the wrong product family — a recursive sweep
+   of both discs found zero `c2.exe` / `cl.exe` / `link.exe` / `ml.exe`
+   files. The MSDN Professional Subscription shipped separate
+   "Development Tools" or "VC++ Update" discs with the actual patches.
 2. A 20-minute validation procedure (the harness with a fourth
    `-ToolchainRoots` entry).
 3. No further configuration sweeps under existing toolchains — the
-   evidence chain is now exhaustive for what we have.
+   evidence chain is now exhaustive for what we have. Borland C++ 5.x
+   is locally available (`bcd50r1.iso`, `BorlandC.ISO`) but already
+   ruled out by string-table forensics (R6002–R6027 range matches
+   Microsoft VC4 CRT, not Borland) and the 68/69 LIBC.LIB byte-match
+   on `OREGON32.DLL`.
 
 The fallback long-tail option remains custom `c2.exe` register-allocator
 patching, an open-ended 20+ hour RE effort with uncertain payoff. Post-link
