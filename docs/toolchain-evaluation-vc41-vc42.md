@@ -287,12 +287,74 @@ at 15/86, `OtUpdateLabeledBitmapDisplay` at 28/99) might flip to a
 byte-identical match.
 
 **What was NOT moved:** `/d2QI0f` and `/d2QIfdiv` (the FDIV-bug
-mitigation flags introduced in VC4.1) are rejected by VC4.0 RTM but
-might still help under VC4.1+ for canaries that involve floating-point
-divides. None of the three sample canaries do, so the FDIV flags weren't
-exercised. Numeric tunables (`/d2cost N`, `/d2sched N`, `/d2isize N`,
-`/d2Gt N`, `/d2Gs N`) were not yet swept; that's a follow-up
-opportunity.
+mitigation flags introduced in VC4.1) are rejected by VC4.0 RTM with
+C1007. They are accepted by VC4.1+ but the canaries don't involve
+floating-point divides, so they had no effect.
+
+### Numeric-tunable sweep, 2026-05-05
+
+Follow-up sweep tested `/d2cost N`, `/d2sched N`, `/d2isize N`,
+`/d2Gt N`, `/d2Gs N` for N in {0, 1, 2, 3, 5, 10, 100, 1000} on top of
+the `/O2 /d2norecy /d2noimmreg` baseline under VC4.1. Joined-form
+syntax (`/d2cost0`, not `/d2cost 0`) is required — the space-separated
+form makes cl treat the numeric as a stray source-filename argument.
+**No numeric tunable improved beyond the 448 baseline.** Most are
+silent no-ops; `/d2sched1+`, `/d2sched3`, `/d2isize5/10/100`,
+`/d2sched10/100` make things worse by 100+ bytes; `/d2isize0` and
+`/d2Gs*` break the link with `__chkstk` unresolved (they affect
+stack-probe insertion). Conclusion: `/d2norecy` and `/d2noimmreg`
+remain the only two `/d2` levers that improve canary residuals.
+
+### Backlog re-test, 2026-05-05
+
+To assess whether the `/d2norecy /d2noimmreg` lever could flip any
+already-"blocked on register allocator" rows from
+`docs/exact-to-semantic-backlog.md` to byte-identical matches, the
+candidate DLL was rebuilt under three configurations and each blocked
+function's `_Semantic` trial was diffed against the original via
+`diff-symbol-bytes.ps1`:
+
+| Config | Total manifest pass count |
+|---|---:|
+| In-tree baseline (VC4.0 + /O1, no /d2) | 640/641 |
+| VC4.0 + /O1 + /d2norecy /d2noimmreg | 599/641 (−41) |
+| VC4.1 + /O1 + /d2norecy /d2noimmreg | 514/641 (−126) |
+| VC4.1 + /O2 + /d2norecy /d2noimmreg | 514/641 (−126) |
+
+The /d2 flags alone (under the existing VC4.0 + /O1 default) cost **41
+row regressions**. Adding the VC4.1 toolchain swap costs another 85.
+The /O2 vs /O1 switch is essentially a no-op once the /d2 flags are
+applied — the toolchain change dominates.
+
+Per-function results on the five "blocked on VC4 register allocator"
+rows (under VC4.1 + /O2 + /d2norecy /d2noimmreg):
+
+| Function | Old residual | New residual | Δ | Flipped? |
+|---|---:|---:|---:|---|
+| `OtDrawTrailMapProgressSegment` | 15/86 | **12/86** | −3 | No |
+| `OtUpdateLabeledBitmapDisplay`  | 28/99 | 85/99 | +57 | No (much worse) |
+| `OtAdvanceTrailMapProgressLine` | 105/133 | 105/133 | 0 | No |
+| `OtInitPaletteBrushes`          | 99/121 | 99/121 | 0 | No |
+| `OtMoveControlToDialogCoords`   | 103/170 | 110/170 | +7 | No (slightly worse) |
+
+**Conclusion: the /d2 lever is real but cannot be adopted as a global
+baseline.** Applying it across the whole manifest costs 41–126 row
+regressions while improving only one of the five tested backlog rows
+(by 3 bytes, still not byte-matched). The existing VC4.0 + /O1 default
+remains correct as the global baseline.
+
+`/d2norecy /d2noimmreg` therefore graduates from "potential global
+upgrade" to "narrow per-function tool, useful only when:
+1. A specific function is already on a non-matching scaffold (so any
+   change is upside).
+2. The function is on its own dedicated source file or in
+   `_exact/generated/` so the /d2 flags can be applied selectively
+   without affecting peers.
+3. A targeted trial actually shows improvement (most don't)."
+
+The harness extension (`-ExtraC2Flags`) and sweep driver
+(`tools/otmatch/sweep-c2-flags.ps1`) remain useful infrastructure for
+any future per-function trial.
 
 ## Reproducing this evaluation
 
