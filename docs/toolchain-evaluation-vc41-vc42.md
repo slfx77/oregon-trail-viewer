@@ -186,6 +186,26 @@ no-permanent-blockers principle is honored by:
      `LINK.EXE` variants from MSVC 2.0. Disc-by-disc summary written
      to the doc archive — TL;DR: SDKs and DDKs are bring-your-own-
      compiler kits, so the compiler patches were not on this tier.
+   - `c:\dev\tools\PN-65863.zip` (verified 2026-05-05): the Internet
+     Archive item for Microsoft Part Number 65863 — the **standalone
+     Visual C++ 4.0 Subscription** disc, distributed as a 633 MB
+     `.mdf` (raw + sub-96 CD dump from BetaArchive via Alcohol 120%
+     in 2021). Converted to ISO in-process (strip 16-byte sync, keep
+     2048-byte user data, drop 288-byte ECC + 96-byte subchannel),
+     mounted, and inspected. Contains the full VC4.0 IDE — `MSDEV/`,
+     `MFCKIT/`, `WIN32S/`, `STL/`, `NUMEGA/` (Bounds Checker demo),
+     `CRYSTAL/` (Crystal Reports), `DAOSDK/`, `ISHIELD/`, `VCMOVIE/`,
+     `WINCIM/` (CompuServe). Exactly one set of compiler binaries,
+     all dated 1995-09-30: `MSDEV/BIN/{c1,c1xx,c2,cl,link}.exe`.
+     **`c2.exe` SHA256 is identical to `C:\MSDEV\BIN\C2.EXE` already
+     on disk** — same 567,296-byte VC4.0 RTM build. The "Subscription"
+     naming refers to this being the *initial* subscription release
+     of VC4.0; the autorun's `SETUP.EXE /UPDATE` flag confirms it is
+     packaged as an updater for an existing install but does not ship
+     a different `c2.exe`. The actual subscription *update* discs
+     (with newer `c2.exe` builds in the 6038–6164 window) would have
+     been delivered as separate products in Q3 1995 / Q1 1996 / Q2
+     1996, none of which are in any of the local archives checked.
 2. A 20-minute validation procedure (the harness with a fourth
    `-ToolchainRoots` entry).
 3. No further configuration sweeps under existing toolchains — the
