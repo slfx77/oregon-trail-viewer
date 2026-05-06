@@ -3,12 +3,12 @@
 This backlog tracks the accepted VC4 byte-matched rows that still rely on
 low-level exact C++ promotions instead of readable semantic C++.
 
-Current denominator (after Track 7 batch 2, 2026-05-04):
+Current denominator (after the sprite blitter BITMAPINFO promotion, 2026-05-06):
 
 - Total functions: `787`
 - Accepted VC4 matches: `394`
-- Low-level exact accepted rows: `141`
-- Named OT/application exact rows: `138` (was 55 before Track 7 batch 2)
+- Low-level exact accepted rows: `140`
+- Named OT/application exact rows: `137` (was 55 before Track 7 batch 2)
 - Anonymous `FUN_*` exact rows: `3` (was 86 before Track 7 batch 2; see "Track 7 batch 2 unidentified holdouts" below for the residuals)
 
 The named OT rows should be drained first. The anonymous `FUN_*` rows mostly
@@ -29,19 +29,20 @@ into the "meaningfully decompiled" bucket.
 - Positioned bitmap cleanup helper: `OtFreePositionedBitmap` `0x0000b760`
 - Raw indexed bitmap cleanup helper: `OtFreeRawIndexedBitmap` `0x00010550`
 - Options menu check toggle helper: `OtToggleMenuItemCheckState` `0x00005720`
+- Sprite blitter BITMAPINFO reset helper: `OtResetSpriteBlitterBitmapInfo` `0x000107b0`
 
-## Batch 1: Graphics Primitives (untested)
+## Batch 1: Graphics Primitives
 
 The five originally-prioritized UI/Dialog/Trail-Graphics rows
 (`OtMoveControlToDialogCoords`, `OtInitPaletteBrushes`,
 `OtUpdateLabeledBitmapDisplay`, `OtDrawTrailMapProgressSegment`,
 `OtAdvanceTrailMapProgressLine`) have all been attempted under VC4 and are
 now tracked in the "Blocked on VC4 Codegen Choices" section below. The
-remaining graphics primitives have not been attempted yet:
+remaining unpromoted graphics primitives have also been attempted in
+`src/otwin/graphics/graphics_pipeline_recovery.cpp`:
 
 - `OtBlitWrappedPositionedBitmap` `0x0000b7b0`
 - `OtBlitRawIndexedBitmap` `0x000105a0`
-- `OtResetSpriteBlitterBitmapInfo` `0x000107b0`
 
 ## Batch 2: Trail Travel View
 
@@ -116,6 +117,26 @@ the accepted manifest yet:
 
 Current near-match observations from this pass:
 
+- `OtResetSpriteBlitterBitmapInfo` `0x000107b0`: promoted on 2026-05-06 as a
+  byte-identical semantic C++ row. The closing source detail was rebuilding the
+  full DIB header, including `compression`, and preserving the observed
+  `colors_important`/`colors_used` store order before repopulating the palette
+  index table.
+- `OtBlitWrappedPositionedBitmap` `0x0000b7b0`: **41/188 residual** after
+  changing positioned bitmap dimensions to signed shorts, splitting the wrapped
+  and non-wrapped `StretchDIBits` calls into branch-local calls, and ordering
+  locals by source lifetime. The remaining bytes are register-choice and two
+  `StretchDIBits` IAT sites, not a promotable reloc-only tail.
+- `OtBlitRawIndexedBitmap` `0x000105a0`: **40/187 residual** after adding the
+  missing `compression` header store and matching the DIB header store order.
+  Bytes 0x00-0x82 now match; remaining drift is the final `StretchDIBits`
+  setup plus one IAT site. Explicit call-argument locals regressed to 43/187
+  and were removed.
+- `OtComputePartyHealthScore` `0x00019560`: **76/93 residual**. Tested
+  scale/term sequencing, a single 16-bit score accumulator, and local
+  optimization-pragmas; none produced a durable final-layout improvement. VC4
+  still reorders independent field reads and saves EDI where the original saves
+  only ESI.
 - `OtFreeRawIndexedBitmap` and the audio/MCI wrappers still need more
   deliberate source shaping before they can replace their exact accepted rows.
 
@@ -173,24 +194,27 @@ has a comment block documenting the specific VC4 vs original divergence.
   are pure relocation (12 IAT, 8 data globals, 4 internal-call rel32). The
   other 4 are register-allocator choice around the SetWindowTextA argument
   setup (`{eax, ecx}` instead of original's `{ecx, edx}`).
-- `OtAdvanceTrailMapProgressLine` `0x00006370`: **105/133 residual**. Deeply
-  blocked: original loads `PTR_RealizePalette` into EBP and uses `call ebp`
-  while VC4 emits direct `call [imp]`, shifting all subsequent offsets; the
-  loop body uses different conditional-branch encodings. Source-level
-  hoisting of the IAT pointer into a local function pointer did not move
-  VC4's choice.
-- `OtInitPaletteBrushes` `0x00003530`: **99/121 residual**. Branch-shape
-  difference at the if/else: VC4 emits `mov eax, 0x0288F4FC; jne` (preload +
-  conditional skip) where original emits `je; push 0x0288F4FC; jmp`. The DAT
-  load at the start also picks different encoding (`mov eax, [DAT]; push
-  eax` vs original's `mov ecx, [DAT]; push ecx`).
-- `OtMoveControlToDialogCoords` `0x00001480`: **103/170 residual**. Original
+- `OtAdvanceTrailMapProgressLine` `0x00006370`: **82/133 residual**. Rewriting
+  the loop induction shape to advance one segment before the inner loop removed
+  23 bytes of drift. The remaining gap is the `RealizePalette` call pointer
+  choice (`call [imp]` vs original's `call ebp`) plus compare/register choices
+  in the loop tail. Source-level hoisting of the IAT pointer into a local
+  function pointer did not move VC4's choice.
+- `OtInitPaletteBrushes` `0x00003530`: **98/121 residual**. Calling
+  `create_brush()` inside both if/else arms restores the original
+  `je; push 0x0288F4FC; jmp` branch-arm shape, but VC4 hoists the
+  `CreateSolidBrush` pointer load before the branch where the original loads
+  it after both arms have pushed the color argument. The DAT load at the start
+  also picks different encoding (`mov eax, [DAT]; push eax` vs original's
+  `mov ecx, [DAT]; push ecx`).
+- `OtMoveControlToDialogCoords` `0x00001480`: **102/170 residual**. Original
   carefully reuses EBP — first holding `PTR_IsWindow`, then later overwriting
   with `PTR_ScreenToClient`. VC4 instead reloads EBP before each
   ScreenToClient call and schedules `mov ebx, [imp_GetDlgItem]` differently
   from the original's instruction order. Arithmetic for cx/cy uses different
-  intermediate-register choice. Two structural diffs cascade into ~half the
-  function's bytes.
+  intermediate-register choice. A `child_id`/direct-rect rewrite regressed to
+  144/170, and a combined `item_id`/screen-pointer/right-bottom-temp rewrite
+  regressed to 138/170, so both were removed.
 
 ### Batch 3 (Audio / MCI) attempt, 2026-04-29
 

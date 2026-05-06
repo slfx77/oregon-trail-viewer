@@ -133,8 +133,8 @@ struct PositionedBitmap_0040b7b0_Semantic {
     unsigned char* indexed_pixels;
     short x;
     short y;
-    unsigned short width;
-    unsigned short height;
+    short width;
+    short height;
 
     int x_mirror;
     int y_mirror;
@@ -281,14 +281,13 @@ void TrailMapDisplay_00405fb0_Semantic::OtDrawTrailMapProgressSegment_00405fb0_S
 // Converts travel progress into a clamped segment index, then draws only the
 // missing segments between the previously drawn endpoint and the new target.
 //
-// Current state under VC4 /O1: 105/133 byte residual. The function is deeply
-// blocked by structural codegen differences: the original loads
-// PTR_RealizePalette into ebp and uses `call ebp` (8 bytes total) where VC4
-// emits a direct `call [imp]` (6 bytes), shifting all subsequent offsets;
-// the loop body uses different conditional branch encodings (jle vs jge with
-// swapped operands) and a different `inc/lea` increment shape. Source-level
-// hoisting of the IAT pointer into a local function pointer did not move
-// VC4's choice. Manifest still points at the _Exact_RealCpp scaffold.
+// Current state under VC4 /O1: 82/133 byte residual. Rewriting the loop to
+// advance one segment before the inner draw loop fixed the target/segment
+// induction shape. The remaining gap is the RealizePalette call pointer choice
+// (`call [imp]` vs original `call ebp`) plus compare/register choices in the
+// loop tail. Source-level hoisting of the IAT pointer into a local function
+// pointer did not move VC4's choice. Manifest still points at the
+// _Exact_RealCpp scaffold.
 void TrailMapProgressLine_00406370_Semantic::OtAdvanceTrailMapProgressLine_00406370_Semantic(
     void* map_window,
     int travel_progress)
@@ -301,19 +300,27 @@ void TrailMapProgressLine_00406370_Semantic::OtAdvanceTrailMapProgressLine_00406
     PTR_RealizePalette_00406370_semantic(dc);
     PTR_SelectObject_00406370_semantic(dc, progress_pen);
 
-    travel_progress = travel_progress / 10;
-    if (travel_progress > 0xcf) {
-        travel_progress = 0xcf;
+    int target_segment = travel_progress / 10;
+    if (target_segment > 0xcf) {
+        target_segment = 0xcf;
     }
 
     last_segment = last_progress_segment;
-    if (last_segment < travel_progress) {
-        while ((next_segment = last_segment + 1) < travel_progress) {
-            OtDrawTrailMapProgressSegmentDependency_00406370_Semantic(dc, last_segment, next_segment);
-            last_segment = next_segment;
+    if (target_segment > last_segment) {
+        ++last_segment;
+        if (target_segment > last_segment) {
+            do {
+                next_segment = last_segment;
+                int previous_segment = last_segment - 1;
+                ++last_segment;
+                OtDrawTrailMapProgressSegmentDependency_00406370_Semantic(
+                    dc,
+                    previous_segment,
+                    next_segment);
+            } while (target_segment > last_segment);
         }
 
-        last_progress_segment = travel_progress - 1;
+        last_progress_segment = target_segment - 1;
     }
 
     PTR_ReleaseDC_00406370_semantic(map_window, dc);
@@ -353,69 +360,77 @@ void PositionedBitmap_0040b760_Semantic::OtFreePositionedBitmap_0040b760_Semanti
 //
 // Blits a positioned indexed bitmap. If the source span crosses the bitmap's
 // right edge, the draw wraps and is emitted as two StretchDIBits calls.
+//
+// Current state under VC4 /O1: 41/188 byte residual after matching signed
+// dimensions, branch-local final calls, and local lifetime/order. Remaining
+// bytes are register-choice drift plus the two StretchDIBits IAT sites.
 int PositionedBitmap_0040b7b0_Semantic::OtBlitWrappedPositionedBitmap_0040b7b0_Semantic(
     void* dc,
     int source_x,
     int source_y)
 {
-    short draw_height;
-    short draw_y;
-    int draw_x;
+    void* indexed_pixels_local;
+    PositionedBitmap_0040b7b0_Semantic* self;
+    IndexedBitmapInfo256_0040b7b0_Semantic* bitmap_info_local;
     int draw_width;
     int source_width_remaining;
-    void* indexed_pixels_local;
-    IndexedBitmapInfo256_0040b7b0_Semantic* bitmap_info_local;
 
     indexed_pixels_local = indexed_pixels;
     if (indexed_pixels_local == 0) {
         return 0;
     }
 
-    bitmap_info_local = bitmap_info;
-    draw_width = width;
+    self = this;
+    bitmap_info_local = self->bitmap_info;
+    draw_width = self->width;
     source_width_remaining = bitmap_info_local->bmiHeader.width - source_x;
     if (source_width_remaining < draw_width) {
         draw_width = draw_width - source_width_remaining;
         PTR_StretchDIBits_0040b7b0_semantic(
             dc,
-            x,
-            y,
+            self->x,
+            self->y,
             source_width_remaining,
-            height,
+            self->height,
             source_x,
             source_y,
             source_width_remaining,
-            height,
+            self->height,
             indexed_pixels_local,
             bitmap_info_local,
             1,
             0x00cc0020ul);
-        draw_height = height;
-        bitmap_info_local = bitmap_info;
-        indexed_pixels_local = indexed_pixels;
-        source_x = 0;
-        draw_x = x + source_width_remaining;
-        draw_y = y;
+        PTR_StretchDIBits_0040b7b0_semantic(
+            dc,
+            self->x + source_width_remaining,
+            self->y,
+            draw_width,
+            self->height,
+            0,
+            source_y,
+            draw_width,
+            self->height,
+            self->indexed_pixels,
+            self->bitmap_info,
+            1,
+            0x00cc0020ul);
     } else {
-        draw_height = height;
-        draw_y = y;
-        draw_x = x;
+        PTR_StretchDIBits_0040b7b0_semantic(
+            dc,
+            self->x,
+            self->y,
+            draw_width,
+            self->height,
+            source_x,
+            source_y,
+            draw_width,
+            self->height,
+            indexed_pixels_local,
+            bitmap_info_local,
+            1,
+            0x00cc0020ul);
     }
 
-    PTR_StretchDIBits_0040b7b0_semantic(
-        dc,
-        draw_x,
-        draw_y,
-        draw_width,
-        draw_height,
-        source_x,
-        source_y,
-        draw_width,
-        draw_height,
-        indexed_pixels_local,
-        bitmap_info_local,
-        1,
-        0x00cc0020ul);
     return 1;
 }
 
@@ -423,6 +438,10 @@ int PositionedBitmap_0040b7b0_Semantic::OtBlitWrappedPositionedBitmap_0040b7b0_S
 //
 // Rebuilds the raw-bitmap 8-bit BITMAPINFO header and palette-index table, then
 // blits the full image and records the last draw coordinates.
+//
+// Current state under VC4 /O1: 40/187 byte residual. Header rebuild and palette
+// loop match through offset 0x82 after adding compression and store-order fixes;
+// remaining drift is final StretchDIBits argument setup plus one IAT site.
 void RawIndexedBitmap_004105a0_Semantic::OtBlitRawIndexedBitmap_004105a0_Semantic(
     void* dc,
     int x,
@@ -438,11 +457,12 @@ void RawIndexedBitmap_004105a0_Semantic::OtBlitRawIndexedBitmap_004105a0_Semanti
         bitmap_info->bmiHeader.bit_count = 8;
         bitmap_info->bmiHeader.width = width;
         bitmap_info->bmiHeader.height = height;
+        bitmap_info->bmiHeader.compression = 0;
         bitmap_info->bmiHeader.size_image = 0;
         bitmap_info->bmiHeader.x_pels_per_meter = 0;
         bitmap_info->bmiHeader.y_pels_per_meter = 0;
-        bitmap_info->bmiHeader.colors_used = 0;
         bitmap_info->bmiHeader.colors_important = 0;
+        bitmap_info->bmiHeader.colors_used = 0;
         palette_index =
             reinterpret_cast<unsigned short*>(
                 reinterpret_cast<char*>(bitmap_info) + bitmap_info->bmiHeader.size);
@@ -476,6 +496,8 @@ void RawIndexedBitmap_004105a0_Semantic::OtBlitRawIndexedBitmap_004105a0_Semanti
 // Copies the sprite's requested position into the previous-position fields,
 // rebuilds the 8-bit BITMAPINFO header from the current sprite dimensions, and
 // repopulates the DIB_PAL_COLORS table with palette indexes 0..255.
+//
+// Byte-identical under VC4 /O1: 0/132 byte residual.
 void SpriteBlitter_004107b0_Semantic::OtResetSpriteBlitterBitmapInfo_004107b0_Semantic()
 {
     unsigned short* palette_index;
@@ -490,11 +512,12 @@ void SpriteBlitter_004107b0_Semantic::OtResetSpriteBlitterBitmapInfo_004107b0_Se
         bitmap_info->bmiHeader.bit_count = 8;
         bitmap_info->bmiHeader.width = source_width;
         bitmap_info->bmiHeader.height = source_height;
+        bitmap_info->bmiHeader.compression = 0;
         bitmap_info->bmiHeader.size_image = 0;
         bitmap_info->bmiHeader.x_pels_per_meter = 0;
         bitmap_info->bmiHeader.y_pels_per_meter = 0;
-        bitmap_info->bmiHeader.colors_used = 0;
         bitmap_info->bmiHeader.colors_important = 0;
+        bitmap_info->bmiHeader.colors_used = 0;
         palette_index =
             reinterpret_cast<unsigned short*>(
                 reinterpret_cast<char*>(bitmap_info) + bitmap_info->bmiHeader.size);
@@ -536,10 +559,11 @@ struct PaletteBrushOwner_00403530_Semantic {
 // register (ebx) so the same call instruction encoding survives across the
 // two CreateSolidBrush invocations.
 //
-// Current state under VC4 /O1: 99/121 byte residual, mostly cascade from a
-// branch-shape difference at the if/else: VC4 emits `mov eax, 0x0288F4FC; jne`
-// (preloading the literal then conditionally skipping GetNearestColor) where
-// the original emits `je; push 0x0288F4FC; jmp`. The DAT load at offset 0x20
+// Current state under VC4 /O1: 98/121 byte residual. Calling create_brush()
+// inside the if/else restores the original `je; push direct-color; jmp;
+// push nearest-color` branch-arm shape, but VC4 still hoists the
+// CreateSolidBrush pointer load before the branch where the original loads it
+// after both arms have pushed the color argument. The DAT load at offset 0x20
 // also differs (original uses `mov ecx, [DAT]; push ecx`; VC4 uses the
 // shorter EAX-special encoding `mov eax, [DAT]; push eax`). /O2 produces the
 // same residual. Manifest still points at the _Exact_RealCpp scaffold.
@@ -550,15 +574,13 @@ void PaletteBrushOwner_00403530_Semantic::OtInitPaletteBrushes_00403530_Semantic
     PTR_UnrealizeObject_00403530_semantic(DAT_004390bc_406370_semantic);
     PTR_RealizePalette_00406370_semantic(hdc);
 
-    unsigned long color;
-    if (DAT_0043b57c_403530_semantic == 0) {
-        color = PTR_GetNearestColor_00403530_semantic(hdc, 0x0088F4FCul);
-    } else {
-        color = 0x0288F4FCul;
-    }
-
     void* (__stdcall *create_brush)(unsigned long) = PTR_CreateSolidBrush_00403530_semantic;
-    DAT_004390c0_403530_semantic = create_brush(color);
+    if (DAT_0043b57c_403530_semantic != 0) {
+        DAT_004390c0_403530_semantic = create_brush(0x0288F4FCul);
+    } else {
+        DAT_004390c0_403530_semantic =
+            create_brush(PTR_GetNearestColor_00403530_semantic(hdc, 0x0088F4FCul));
+    }
     DAT_004390c4_403530_semantic = create_brush(0x00FFFFFFul);
 
     PTR_ReleaseDC_00406370_semantic(owner_window, hdc);
@@ -658,12 +680,10 @@ struct PartyHealthState_00419560_Semantic {
 // match on a leaf math helper.
 //
 // Current state under VC4 /O1: 76/93 byte residual. Even on a pure-math leaf
-// with zero API calls, VC4 reorders the four mutually-independent subexpressions
-// (`field_9c / 20`, `field_9e * 20`, `(field_a2 + 10) * 25`, `field_a0 * 35`)
-// and saves both ESI and EDI where the original saves only ESI. The toolchain
-// divergence is structural and applies even to functions whose source contains
-// no externally-observable side effects. Manifest still points at the
-// _Exact_RealCpp scaffold.
+// with zero API calls, VC4 reorders independent field reads and saves both ESI
+// and EDI where the original saves only ESI. The tested scale/term and
+// one-accumulator source shapes did not produce a durable improvement in the
+// final file layout. Manifest still points at the _Exact_RealCpp scaffold.
 short PartyHealthState_00419560_Semantic::OtComputePartyHealthScore_00419560_Semantic() const
 {
     short subtotal = field_9c / 20;
