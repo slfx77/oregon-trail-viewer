@@ -1,5 +1,30 @@
 # VC4.1 / VC4.2 Toolchain Evaluation — Results
 
+> **2026-05-06 reframe:** This entire document was based on the
+> hypothesis that residuals in canary functions came from
+> compiler-level register-allocator differences across VC4 patch
+> levels. That hypothesis was empirically refuted on 2026-05-06 when
+> `OtRecomputeTrailTravelMetrics` was promoted to a fully matching
+> readable C++ row in the manifest (commit `d35f1a4`) — the residual
+> collapsed from 154/192 to 16/192 (all 16 mask-coverable abs32
+> sites) by changing the **source** structure, not the toolchain.
+> The "wall is structural to VC4 family" framing was wrong; the wall
+> was source-structure divergence between our hand-translations of
+> Ghidra pseudocode and the C++ the original devs actually wrote.
+>
+> The experimental data in the rest of this document is still
+> accurate (toolchain swaps don't help, hybrid configs don't help,
+> `/d2norecy /d2noimmreg` is a real but limited lever). The **conclusions**
+> need re-reading: those experiments showed that *under the
+> hand-translated Ghidra source*, no toolchain configuration helps —
+> not that the original binary requires a special toolchain.
+>
+> Track 1 toolchain hunt is now deprioritized as a phantom. The real
+> bottleneck is per-function source-structure RE; see
+> `docs/exact-to-semantic-backlog.md` for the canonical pattern.
+
+
+
 **Date:** 2026-05-02
 **Question:** Does swapping the legacy MSVC toolchain from VC4.0 to VC4.1 or
 VC4.2 break the register-allocator wall that has plateaued `Oregon32.exe`

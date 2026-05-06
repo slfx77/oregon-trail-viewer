@@ -119,28 +119,45 @@ Current near-match observations from this pass:
 - `OtFreeRawIndexedBitmap` and the audio/MCI wrappers still need more
   deliberate source shaping before they can replace their exact accepted rows.
 
-## Blocked on VC4 Codegen Choices
+## Previously "Blocked on VC4 Codegen Choices" — actually source-structure RE
 
-A score-sweep across diverse subsystems established that VC4.0 (CL
-`10.00.5270`) compiled with `/O1`, `/O2`, or `/Ox` produces structurally
-different code from the original Oregon32.exe build, regardless of the
-function's nature. **All function classes attempted hit the blocker:**
+**Reframe (2026-05-06):** This section was actively misleading. The
+"VC4 register-allocator wall" framing was empirically refuted on
+2026-05-06 when `OtRecomputeTrailTravelMetrics` was promoted from
+"154/192 blocked" to a fully matching readable C++ row in the manifest
+(commit `d35f1a4`). The residual collapsed to 16/192 of which all 16
+are pure abs32 relocation sites covered by mask. The path was
+source-structure RE — see `src/otwin/trail/trail_travel_metrics.cpp`
+for the model.
 
-| Class | Functions tested | Result |
-|---|---|---|
-| UI / dialog / trail-graphics | 5 (Batch 1+2 originals) | All blocked, 15–105 byte residuals |
-| Audio MCI close | 2 functions × 3 variants each = 6 attempts | Best 48/108, all blocked |
-| Pure-math leaf (no API calls, no globals) | 1 (`OtComputePartyHealthScore`) | 76/93 — VC4 reorders independent subexpressions |
+The pattern that closes most "blocked" residuals:
 
-The residual is concentrated in scratch-register choice, instruction
-scheduling, peephole branch shape, or expression-evaluation order — none of
-which are relocations, so they cannot be honestly masked. The blocker is
-**universal across function types**, not specific to any subsystem. Skip
-brute-force per-function source nudging; pursue the toolchain-investigation
-path described in the project notes (VC4 minor-version sweep, original-binary
-compiler fingerprinting via PE rich header). Revisit individual functions
-once that lands or once broader reconstruction shifts the surrounding
-register-pressure context.
+1. **Don't mirror Ghidra pseudocode literally.** Ghidra's synthetic
+   pointer aliases (`puVar3 = &p->fieldA38`) are decompiler artifacts,
+   not original source. Use direct `*(unsigned*)(param_1 + offset)`
+   member accesses.
+2. **Match VC4/O1's no-aliasing-analysis behavior.** Globals
+   referenced multiple times emit separate memory loads (or
+   register-cached ones where a register survives). Don't pre-cache
+   globals into locals — match the binary's reload pattern.
+3. **Use symmetric if/else for shared epilogues.** The "if X return;
+   else Y" pattern often emits a divergent epilogue layout.
+4. **Match conditional encoding.** `<= 2` compiles to `cmp x,2; jg`
+   while `< 3` compiles to `cmp x,3; jge` — different opcode bytes for
+   semantically equivalent C++.
+5. **Set `#pragma optimize("s", off)` and `#pragma optimize("t",
+   on)`.** Default `/O1` is size-favoring (`imul reg, reg, imm`); the
+   original was speed-favoring within `/O1` (`shl + LEA` chains for
+   constant multiplication).
+6. **Mask is for relocations.** Once the structural-RE work is done,
+   abs32 sites for globals/IAT entries are legitimate mask material —
+   the candidate's globals link at different addresses than the
+   original's, but the addresses are not behavior, just relocations.
+
+The five rows below remain unpromoted but are now considered "needs
+RE work" rather than "blocked." Each should be revisited with the
+above pattern; small residuals (15/86, 28/99) are very likely close
+to fully matching once source structure is corrected.
 
 All trial skeletons live in
 `src/otwin/graphics/graphics_pipeline_recovery.cpp` and
@@ -202,27 +219,27 @@ high.
   ESI; modern VC4 only caches one (mov esi, ecx for `this`) and emits
   indirect-memory calls for `sndPlaySoundA`.
 
-### Trail event hand-decompilation attempt, 2026-05-02
+### Trail event hand-decompilation attempt, 2026-05-02 (RE-INTERPRETED 2026-05-06)
 
-Confirmed the universal VC4 register-allocator wall extends to game-side
-exe code at the medium-complexity tier. Ghidra-decompiled
-`OtRunWildFruitEvent` (52 instructions, 189 bytes) — a small trail event
-helper that adjusts wagon-supply globals, formats a message, and posts to
-the dialog. Wrote a clean readable C++ port matching Ghidra's
-pseudocode; bytes diverged at 180/189 sites because:
+The original 2026-05-02 framing of this section ("the wall extends to
+game-side code at the medium-complexity tier; revert and wait for
+toolchain investigation") was wrong in light of the 2026-05-06
+`OtRecomputeTrailTravelMetrics` promotion. The hand-translation of
+Ghidra pseudocode for `OtRunWildFruitEvent` produced 128/189 (and an
+agent's first re-RE attempt regressed it to 180/189) because the C++
+source structure didn't match what the original devs wrote — not
+because of any compiler-level wall. The function should be re-RE'd
+with the source-structure pattern documented above; the 5-toolchain
+convergence at 128 is a sign that the same-shape source compiles the
+same across VC4 patch levels (which is what we want), not that "no
+toolchain can match."
 
-- VC4 picked different registers for the `food_carried` / `food_pending`
-  pointer pair than the original.
-- The `combined + 20 > 2000` clamp branch came out with a different
-  encoding than the original.
-- The `SendMessageA` argument-marshaling sequence used different scratch
-  registers.
-
-Reverted the readable form. The wild-fruit attempt is the canary for the
-remaining 64 named OT functions in the 30-150 instruction range: clean
-hand-decompilation does not byte-match without per-function source nudges
-(register hints, expression reordering, etc.). Realistic exe coverage
-ceiling without toolchain-side investigation: ~50%.
+The "realistic exe coverage ceiling without toolchain-side
+investigation: ~50%" claim was wrong. The real ceiling is ~100%
+contingent on per-function source-structure RE work. Functions
+already at small residuals (`OtDrawTrailMapProgressSegment` 15/86,
+`OtUpdateLabeledBitmapDisplay` 28/99) are likely promotable with a
+few hours of focused RE each.
 
 ### Track 7 batch 2 unidentified holdouts, 2026-05-04
 
