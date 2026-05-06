@@ -165,16 +165,27 @@ register-allocator codegen choice in MECC's `c2.exe` whose patch level
 is not represented in our five publicly-released toolchains. The
 no-permanent-blockers principle is honored by:
 
-1. One specific acquisition target queued: a Q2 1996 **MSDN
-   Professional Subscription** disc set (or any subset containing a
-   VC4.x subscription `c2.exe` with build number between 6038 and 6164).
-   *Not* the MSDN Library — that is a separate documentation-only
-   subscription product. The local `c:\dev\tools\MSDN15_{1,2}.iso`
-   pair (verified 2026-05-04) is exactly the right date (MSDN Library
-   CD 15, April 1996) but the wrong product family — a recursive sweep
-   of both discs found zero `c2.exe` / `cl.exe` / `link.exe` / `ml.exe`
-   files. The MSDN Professional Subscription shipped separate
-   "Development Tools" or "VC++ Update" discs with the actual patches.
+1. One specific acquisition target queued: a Q2 1996 **MSDN Universal
+   Subscription** disc set (or a standalone Visual C++ Subscription
+   disc) containing a VC4.x subscription `c2.exe` with build number
+   between 6038 and 6164. **Not** MSDN Library, **not** MSDN
+   Professional — those are different subscription tiers without the
+   compiler patches. In 1996 Microsoft sold three MSDN tiers:
+   *Library* (docs only), *Professional* (Library + SDKs/DDKs/OS),
+   and *Universal* (Professional + Visual Studio Subscription with
+   VC++ patches). Two local archives have been verified to be the
+   wrong tiers:
+   - `c:\dev\tools\MSDN15_{1,2}.iso` (verified 2026-05-04): MSDN
+     **Library** CD 15 (April 1996) — right date, docs-only product.
+     Recursive sweep found zero `c2.exe`/`cl.exe`/`link.exe`/`ml.exe`.
+   - `c:\dev\tools\msdn-april-96.zip` (verified 2026-05-05): a 4.0 GB
+     archive of the complete 11-disc **Professional** subscription
+     for April 1996 (Library + multiple SDK/DDK/OS discs). All 11
+     ISOs were extracted, mounted, and recursively searched. Zero
+     `c2.exe`/`cl.exe` files; only `ML.EXE` (MASM 6.11C) and older
+     `LINK.EXE` variants from MSVC 2.0. Disc-by-disc summary written
+     to the doc archive — TL;DR: SDKs and DDKs are bring-your-own-
+     compiler kits, so the compiler patches were not on this tier.
 2. A 20-minute validation procedure (the harness with a fourth
    `-ToolchainRoots` entry).
 3. No further configuration sweeps under existing toolchains — the
