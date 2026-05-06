@@ -19,6 +19,12 @@ param(
 
     [string[]]$OptimizationFlags = @("/Od"),
 
+    # Extra flags appended to cl invocation. Useful for /d2*-prefixed
+    # passthroughs that forward switches to c2.exe (the codegen back-end),
+    # e.g. /d2norecy, /d2noimmreg. CL bundles /d2 flags into MSC_CMD_FLAGS
+    # which c2.exe parses internally.
+    [string[]]$ExtraC2Flags = @(),
+
     [Parameter(Mandatory = $true)]
     [object[]]$Canaries
 )
@@ -117,7 +123,7 @@ foreach ($root in $ToolchainRoots) {
     $env:LIB     = (Join-Path $root "LIB")
 
     Write-Host "=== [$tcName] Compile ===" -ForegroundColor Cyan
-    $compileArgs = @("/nologo", "/c", "/Gd", "/Zl") + $OptimizationFlags + @("/Fo$obj", $CanaryCpp)
+    $compileArgs = @("/nologo", "/c", "/Gd", "/Zl") + $OptimizationFlags + $ExtraC2Flags + @("/Fo$obj", $CanaryCpp)
     $compileLog = & $cl @compileArgs 2>&1
     if ($LASTEXITCODE -ne 0) {
         $compileLog | Write-Host

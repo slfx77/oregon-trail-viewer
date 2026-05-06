@@ -219,6 +219,81 @@ The fallback long-tail option remains custom `c2.exe` register-allocator
 patching, an open-ended 20+ hour RE effort with uncertain payoff. Post-link
 byte patching stays ruled out per user policy.
 
+## /d2-passthrough flag sweep, 2026-05-05
+
+The hybrid-toolchain experiment closed the "did we miss a c2.exe build?"
+gap with on-disk VC4.0/4.1/4.2 binaries. A separate investigation closed
+the parallel "did we miss an invocation lever?" gap by reconnaissance of
+c2.exe's internal command-line parser and a systematic sweep of the
+undocumented `/d2*` switches (which `cl.exe` forwards to c2.exe via the
+`MSC_CMD_FLAGS` environment variable).
+
+**Background:** the prior 35-config sweep covered all `cl.exe`-documented
+switches. But strings reconnaissance of `C:\MSDEV\BIN\C2.EXE` (offset
+`0x07c100..0x07c2f8`) revealed ~50 internal `c2.exe`-only switches
+addressable via the `cl /d2<flag>` syntax. The register-allocator-
+relevant subset (~16 candidates) was never tried in any prior
+configuration.
+
+**Tooling added:**
+- [tools/otmatch/canary-toolchain-comparison.ps1](../tools/otmatch/canary-toolchain-comparison.ps1)
+  gained an `-ExtraC2Flags` parameter that appends arbitrary `/d2*` (or
+  other) flags to the cl invocation.
+- [tools/otmatch/sweep-c2-flags.ps1](../tools/otmatch/sweep-c2-flags.ps1)
+  is a new driver that runs the harness across a list of single-flag and
+  combination candidates and prints a leaderboard.
+
+**Sweep results under VC4.0 RTM `/O2`:**
+
+| Configuration | WildFruit | Recomp | Hunt | Total | Δ |
+|---|---:|---:|---:|---:|---:|
+| baseline `/O2` (no /d2*) | 128 | 154 | 183 | **465** | — |
+| `/d2noimmreg` | 128 | 154 | 174 | 456 | -9 |
+| `/d2norecy` | 127 | 155 | 169 | 451 | -14 |
+| **`/d2norecy /d2noimmreg`** | **127** | **155** | **168** | **450** | **-15** |
+| `/d2norecy /d2noimmreg /d2noforder` (and 4 similar combos) | 127 | 155 | 168 | 450 | -15 |
+| `/d2nosched` | 162 | 171 | 236 | 569 | +104 |
+| `/d2noblend` | 162 | 180 | 234 | 576 | +111 |
+| `/d2nofreg`, `/d2noforder`, `/d2nofpeep`, `/d2nojsched`, `/d2nocombine`, `/d2noalign`, `/d2forcerisc`, `/d2unroll`, `/d2p6gj` | 128 | 154 | 183 | 465 | 0 (no-op) |
+| `/d2QI0f`, `/d2QIfdiv` | — | — | — | — | C1007 (VC4.1+ only) |
+
+**Cross-toolchain with `/d2norecy /d2noimmreg /O2`:**
+
+| Canary | VC4.0 | VC4.1 | VC4.2 |
+|---|---:|---:|---:|
+| `OtRunWildFruitEvent` (189 B) | 127 | 127 | 127 |
+| `OtRecomputeTrailTravelMetrics` (192 B) | 155 | **153** | **153** |
+| `OtRollHuntTargetSpawnChance` (258 B) | 168 | 168 | 168 |
+| **Total** | 450 | **448** | **448** |
+
+VC4.1 / VC4.2 + the new flag combo is the new optimum: **448 total
+residual** vs. the prior baseline's 465 — a 17-byte / 3.7% reduction.
+
+**Implication for Track 1 framing:** the prior "wall is structural to
+the VC4 family" framing was overstated. Accurate framing: "wall persists
+under default flags; `/d2norecy` and `/d2noimmreg` move the Hunt canary
+by 15 bytes and the Recomp canary by 1-2 bytes under VC4.1/4.2, but the
+remaining 100+ byte-per-canary residuals are not flipped by any
+single-flag or short-combination /d2 lever." Two `/d2*` flags
+(`/d2nosched`, `/d2noblend`) make things much worse by disabling
+correctness-critical phases, so they are not safe combinators.
+
+**Adopt as new baseline:** any future canary or coaxing experiment
+should use `/O2 /d2norecy /d2noimmreg` (under VC4.1 or VC4.2) as the
+starting point. The previous "blocked on VC4 register allocator"
+conclusions in `docs/exact-to-semantic-backlog.md` should be re-tested
+against this baseline; the closest residuals (`OtDrawTrailMapProgressSegment`
+at 15/86, `OtUpdateLabeledBitmapDisplay` at 28/99) might flip to a
+byte-identical match.
+
+**What was NOT moved:** `/d2QI0f` and `/d2QIfdiv` (the FDIV-bug
+mitigation flags introduced in VC4.1) are rejected by VC4.0 RTM but
+might still help under VC4.1+ for canaries that involve floating-point
+divides. None of the three sample canaries do, so the FDIV flags weren't
+exercised. Numeric tunables (`/d2cost N`, `/d2sched N`, `/d2isize N`,
+`/d2Gt N`, `/d2Gs N`) were not yet swept; that's a follow-up
+opportunity.
+
 ## Reproducing this evaluation
 
 ```powershell
