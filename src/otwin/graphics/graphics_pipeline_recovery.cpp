@@ -32,6 +32,7 @@ extern "C" void* (__stdcall *PTR_SelectPalette_00406370_semantic)(
 extern "C" unsigned int (__stdcall *PTR_RealizePalette_00406370_semantic)(void* dc) = 0;
 extern "C" void* (__stdcall *PTR_SelectObject_00406370_semantic)(void* dc, void* object) = 0;
 extern "C" int (__stdcall *PTR_ReleaseDC_00406370_semantic)(void* window, void* dc) = 0;
+
 extern "C" int (__stdcall *PTR_GlobalUnlock_0040b760_semantic)(unsigned long handle) = 0;
 extern "C" int (__stdcall *PTR_GlobalFree_0040b760_semantic)(unsigned long handle) = 0;
 extern "C" int (__stdcall *PTR_StretchDIBits_0040b7b0_semantic)(
@@ -119,6 +120,11 @@ struct IndexedBitmapInfo256_0040b7b0_Semantic {
     unsigned short palette_indexes[0x100];
 };
 
+struct IndexedBitmapWidth_0040b7b0_Semantic {
+    unsigned long size;
+    int width;
+};
+
 struct PositionedBitmap_0040b760_Semantic {
     unsigned long bitmap_info_handle;
     unsigned long indexed_pixels_handle;
@@ -129,7 +135,7 @@ struct PositionedBitmap_0040b760_Semantic {
 struct PositionedBitmap_0040b7b0_Semantic {
     unsigned long bitmap_info_handle;
     unsigned long indexed_pixels_handle;
-    IndexedBitmapInfo256_0040b7b0_Semantic* bitmap_info;
+    IndexedBitmapWidth_0040b7b0_Semantic* bitmap_info;
     unsigned char* indexed_pixels;
     short x;
     short y;
@@ -276,56 +282,6 @@ void TrailMapDisplay_00405fb0_Semantic::OtDrawTrailMapProgressSegment_00405fb0_S
     }
 }
 
-// 00406370
-//
-// Converts travel progress into a clamped segment index, then draws only the
-// missing segments between the previously drawn endpoint and the new target.
-//
-// Current state under VC4 /O1: 82/133 byte residual. Rewriting the loop to
-// advance one segment before the inner draw loop fixed the target/segment
-// induction shape. The remaining gap is the RealizePalette call pointer choice
-// (`call [imp]` vs original `call ebp`) plus compare/register choices in the
-// loop tail. Source-level hoisting of the IAT pointer into a local function
-// pointer did not move VC4's choice. Manifest still points at the
-// _Exact_RealCpp scaffold.
-void TrailMapProgressLine_00406370_Semantic::OtAdvanceTrailMapProgressLine_00406370_Semantic(
-    void* map_window,
-    int travel_progress)
-{
-    int next_segment;
-    int last_segment;
-    void* dc = PTR_GetDC_00406370_semantic(map_window);
-
-    PTR_SelectPalette_00406370_semantic(dc, DAT_004390bc_406370_semantic, 0);
-    PTR_RealizePalette_00406370_semantic(dc);
-    PTR_SelectObject_00406370_semantic(dc, progress_pen);
-
-    int target_segment = travel_progress / 10;
-    if (target_segment > 0xcf) {
-        target_segment = 0xcf;
-    }
-
-    last_segment = last_progress_segment;
-    if (target_segment > last_segment) {
-        ++last_segment;
-        if (target_segment > last_segment) {
-            do {
-                next_segment = last_segment;
-                int previous_segment = last_segment - 1;
-                ++last_segment;
-                OtDrawTrailMapProgressSegmentDependency_00406370_Semantic(
-                    dc,
-                    previous_segment,
-                    next_segment);
-            } while (target_segment > last_segment);
-        }
-
-        last_progress_segment = target_segment - 1;
-    }
-
-    PTR_ReleaseDC_00406370_semantic(map_window, dc);
-}
-
 // 0040b760
 //
 // Releases the two global-memory allocations owned by a positioned bitmap.
@@ -361,17 +317,16 @@ void PositionedBitmap_0040b760_Semantic::OtFreePositionedBitmap_0040b760_Semanti
 // Blits a positioned indexed bitmap. If the source span crosses the bitmap's
 // right edge, the draw wraps and is emitted as two StretchDIBits calls.
 //
-// Current state under VC4 /O1: 41/188 byte residual after matching signed
-// dimensions, branch-local final calls, and local lifetime/order. Remaining
-// bytes are register-choice drift plus the two StretchDIBits IAT sites.
+// Byte-identical under VC4 /O1 once the two StretchDIBits IAT slots are masked.
+// `bitmap_info_local` is kept only for the source-width calculation; the
+// StretchDIBits call sites intentionally reread `bitmap_info` from the object.
 int PositionedBitmap_0040b7b0_Semantic::OtBlitWrappedPositionedBitmap_0040b7b0_Semantic(
     void* dc,
     int source_x,
     int source_y)
 {
     void* indexed_pixels_local;
-    PositionedBitmap_0040b7b0_Semantic* self;
-    IndexedBitmapInfo256_0040b7b0_Semantic* bitmap_info_local;
+    IndexedBitmapWidth_0040b7b0_Semantic* bitmap_info_local;
     int draw_width;
     int source_width_remaining;
 
@@ -380,53 +335,52 @@ int PositionedBitmap_0040b7b0_Semantic::OtBlitWrappedPositionedBitmap_0040b7b0_S
         return 0;
     }
 
-    self = this;
-    bitmap_info_local = self->bitmap_info;
-    draw_width = self->width;
-    source_width_remaining = bitmap_info_local->bmiHeader.width - source_x;
+    bitmap_info_local = bitmap_info;
+    draw_width = width;
+    source_width_remaining = bitmap_info_local->width - source_x;
     if (source_width_remaining < draw_width) {
         draw_width = draw_width - source_width_remaining;
         PTR_StretchDIBits_0040b7b0_semantic(
             dc,
-            self->x,
-            self->y,
+            x,
+            y,
             source_width_remaining,
-            self->height,
+            height,
             source_x,
             source_y,
             source_width_remaining,
-            self->height,
+            height,
             indexed_pixels_local,
-            bitmap_info_local,
+            bitmap_info,
             1,
             0x00cc0020ul);
         PTR_StretchDIBits_0040b7b0_semantic(
             dc,
-            self->x + source_width_remaining,
-            self->y,
+            x + source_width_remaining,
+            y,
             draw_width,
-            self->height,
+            height,
             0,
             source_y,
             draw_width,
-            self->height,
-            self->indexed_pixels,
-            self->bitmap_info,
+            height,
+            indexed_pixels,
+            bitmap_info,
             1,
             0x00cc0020ul);
     } else {
         PTR_StretchDIBits_0040b7b0_semantic(
             dc,
-            self->x,
-            self->y,
+            x,
+            y,
             draw_width,
-            self->height,
+            height,
             source_x,
             source_y,
             draw_width,
-            self->height,
+            height,
             indexed_pixels_local,
-            bitmap_info_local,
+            bitmap_info,
             1,
             0x00cc0020ul);
     }
@@ -696,4 +650,54 @@ short PartyHealthState_00419560_Semantic::OtComputePartyHealthScore_00419560_Sem
     return result;
 }
 
+static __inline int OtProgressSegmentReached_00406370_Semantic(
+    int target_segment,
+    int current_segment)
+{
+    return target_segment <= current_segment;
+}
+
+// 00406370
+//
+// Converts travel progress into a clamped segment index, then draws only the
+// missing segments between the previously drawn endpoint and the new target.
+//
+// Byte-identical under VC4 /O1 with /Oa scoped to this function. The local
+// predicate keeps VC4's signed compare orientation aligned with the original;
+// the manifest mask covers only import/data addresses and the internal draw-call
+// relocation. Kept at the end of this translation unit so the /Oa pragma cannot
+// perturb the still-unpromoted graphics-recovery candidates above.
+#pragma optimize("a", on)
+void TrailMapProgressLine_00406370_Semantic::OtAdvanceTrailMapProgressLine_00406370_Semantic(
+    void* map_window,
+    int travel_progress)
+{
+    int next_segment;
+    int last_segment;
+    void* dc = PTR_GetDC_00406370_semantic(map_window);
+
+    PTR_SelectPalette_00406370_semantic(dc, DAT_004390bc_406370_semantic, 0);
+    PTR_RealizePalette_00406370_semantic(dc);
+    PTR_SelectObject_00406370_semantic(dc, progress_pen);
+
+    int target_segment = travel_progress / 10;
+    if (target_segment > 0xcf) {
+        target_segment = 0xcf;
+    }
+
+    last_segment = last_progress_segment;
+    if (!OtProgressSegmentReached_00406370_Semantic(target_segment, last_segment)) {
+        while (!OtProgressSegmentReached_00406370_Semantic(target_segment, ++last_segment)) {
+            next_segment = last_segment;
+            OtDrawTrailMapProgressSegmentDependency_00406370_Semantic(
+                dc,
+                next_segment - 1,
+                next_segment);
+        }
+
+        last_progress_segment = target_segment - 1;
+    }
+
+    PTR_ReleaseDC_00406370_semantic(map_window, dc);
+}
 #pragma optimize("", on)

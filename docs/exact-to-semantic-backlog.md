@@ -3,12 +3,12 @@
 This backlog tracks the accepted VC4 byte-matched rows that still rely on
 low-level exact C++ promotions instead of readable semantic C++.
 
-Current denominator (after the sprite blitter BITMAPINFO promotion, 2026-05-06):
+Current denominator (after the trail progress and wrapped-blit promotions, 2026-05-08):
 
 - Total functions: `787`
-- Accepted VC4 matches: `394`
-- Low-level exact accepted rows: `140`
-- Named OT/application exact rows: `137` (was 55 before Track 7 batch 2)
+- Accepted VC4 matches: `642`
+- Low-level exact accepted rows: `316`
+- Named OT/application exact rows: `313` (was 55 before Track 7 batch 2)
 - Anonymous `FUN_*` exact rows: `3` (was 86 before Track 7 batch 2; see "Track 7 batch 2 unidentified holdouts" below for the residuals)
 
 The named OT rows should be drained first. The anonymous `FUN_*` rows mostly
@@ -30,18 +30,21 @@ into the "meaningfully decompiled" bucket.
 - Raw indexed bitmap cleanup helper: `OtFreeRawIndexedBitmap` `0x00010550`
 - Options menu check toggle helper: `OtToggleMenuItemCheckState` `0x00005720`
 - Sprite blitter BITMAPINFO reset helper: `OtResetSpriteBlitterBitmapInfo` `0x000107b0`
+- Wrapped positioned bitmap blitter: `OtBlitWrappedPositionedBitmap` `0x0000b7b0`
+- Trail map progress-line advance helper: `OtAdvanceTrailMapProgressLine` `0x00006370`
 
 ## Batch 1: Graphics Primitives
 
 The five originally-prioritized UI/Dialog/Trail-Graphics rows
 (`OtMoveControlToDialogCoords`, `OtInitPaletteBrushes`,
 `OtUpdateLabeledBitmapDisplay`, `OtDrawTrailMapProgressSegment`,
-`OtAdvanceTrailMapProgressLine`) have all been attempted under VC4 and are
-now tracked in the "Blocked on VC4 Codegen Choices" section below. The
+`OtAdvanceTrailMapProgressLine`) have all been attempted under VC4.
+`OtAdvanceTrailMapProgressLine` was promoted on 2026-05-08; the remaining
+unpromoted rows are tracked in the "Blocked on VC4 Codegen Choices" section
+below. The
 remaining unpromoted graphics primitives have also been attempted in
 `src/otwin/graphics/graphics_pipeline_recovery.cpp`:
 
-- `OtBlitWrappedPositionedBitmap` `0x0000b7b0`
 - `OtBlitRawIndexedBitmap` `0x000105a0`
 
 ## Batch 2: Trail Travel View
@@ -122,11 +125,15 @@ Current near-match observations from this pass:
   full DIB header, including `compression`, and preserving the observed
   `colors_important`/`colors_used` store order before repopulating the palette
   index table.
-- `OtBlitWrappedPositionedBitmap` `0x0000b7b0`: **41/188 residual** after
-  changing positioned bitmap dimensions to signed shorts, splitting the wrapped
-  and non-wrapped `StretchDIBits` calls into branch-local calls, and ordering
-  locals by source lifetime. The remaining bytes are register-choice and two
-  `StretchDIBits` IAT sites, not a promotable reloc-only tail.
+- `OtBlitWrappedPositionedBitmap` `0x0000b7b0`: promoted on 2026-05-08 as a
+  semantic C++ row. The closing source detail was using a lightweight width view
+  for the source-span calculation while rereading `bitmap_info` and
+  `indexed_pixels` from the object at the `StretchDIBits` call sites; the mask
+  covers only the two `StretchDIBits` IAT slots.
+- `OtAdvanceTrailMapProgressLine` `0x00006370`: promoted on 2026-05-08 as a
+  semantic C++ row. The closing source detail was restoring the direct
+  `RealizePalette` call under a scoped `/Oa` pragma and using a local predicate
+  to preserve VC4's signed compare orientation in the progress-segment loop.
 - `OtBlitRawIndexedBitmap` `0x000105a0`: **40/187 residual** after adding the
   missing `compression` header store and matching the DIB header store order.
   Bytes 0x00-0x82 now match; remaining drift is the final `StretchDIBits`
@@ -175,7 +182,7 @@ The pattern that closes most "blocked" residuals:
    the candidate's globals link at different addresses than the
    original's, but the addresses are not behavior, just relocations.
 
-The five rows below remain unpromoted but are now considered "needs
+The four rows below remain unpromoted but are now considered "needs
 RE work" rather than "blocked." Each should be revisited with the
 above pattern; small residuals (15/86, 28/99) are very likely close
 to fully matching once source structure is corrected.
@@ -194,12 +201,6 @@ has a comment block documenting the specific VC4 vs original divergence.
   are pure relocation (12 IAT, 8 data globals, 4 internal-call rel32). The
   other 4 are register-allocator choice around the SetWindowTextA argument
   setup (`{eax, ecx}` instead of original's `{ecx, edx}`).
-- `OtAdvanceTrailMapProgressLine` `0x00006370`: **82/133 residual**. Rewriting
-  the loop induction shape to advance one segment before the inner loop removed
-  23 bytes of drift. The remaining gap is the `RealizePalette` call pointer
-  choice (`call [imp]` vs original's `call ebp`) plus compare/register choices
-  in the loop tail. Source-level hoisting of the IAT pointer into a local
-  function pointer did not move VC4's choice.
 - `OtInitPaletteBrushes` `0x00003530`: **98/121 residual**. Calling
   `create_brush()` inside both if/else arms restores the original
   `je; push 0x0288F4FC; jmp` branch-arm shape, but VC4 hoists the
