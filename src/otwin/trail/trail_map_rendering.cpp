@@ -57,6 +57,26 @@ struct TrailMapDisplay_00405fb0_44pct {
         void* dc,
         int previous_index,
         int current_index);
+    void OtDrawTrailMapProgressSegmentAlt10_00405fb0_44pct(
+        void* dc,
+        int previous_index,
+        int current_index);
+    void OtDrawTrailMapProgressSegmentAlt11_00405fb0_44pct(
+        void* dc,
+        int previous_index,
+        int current_index);
+    void OtDrawTrailMapProgressSegmentAlt12_00405fb0_44pct(
+        void* dc,
+        int previous_index,
+        int current_index);
+    void OtDrawTrailMapProgressSegmentAlt13_00405fb0_44pct(
+        void* dc,
+        int previous_index,
+        int current_index);
+    void OtDrawTrailMapProgressSegmentAlt14_00405fb0_44pct(
+        void* dc,
+        int previous_index,
+        int current_index);
 };
 #pragma pack(pop)
 
@@ -314,5 +334,124 @@ void TrailMapDisplay_00405fb0_44pct::OtDrawTrailMapProgressSegmentAlt9_00405fb0_
         x = point[0];
         y = point[1];
         PTR_LineTo_00405fb0_44pct(draw_dc, x, y);
+    }
+}
+
+// Alt10: reassign points after reading y; should let VC4 reuse the same
+// register (lea reg,[reg+index*4]) instead of allocating a new one.
+void TrailMapDisplay_00405fb0_44pct::OtDrawTrailMapProgressSegmentAlt10_00405fb0_44pct(
+    void* dc,
+    int previous_index,
+    int current_index)
+{
+    register TrailMapDisplay_00405fb0_44pct* view = this;
+    register int index = current_index;
+    TrailMapPoint_00405fb0_44pct* current_point = view->progress_points + index;
+
+    if (current_point->x != 0 && current_point->y != 0) {
+        TrailMapPoint_00405fb0_44pct* previous_point = view->progress_points + previous_index;
+        PTR_MoveToEx_00405fb0_44pct(dc, previous_point->x, previous_point->y, 0);
+
+        TrailMapPoint_00405fb0_44pct* points = view->progress_points;
+        int y = points[index].y;
+        points = points + index;
+        int x = points->x;
+        PTR_LineTo_00405fb0_44pct(dc, x, y);
+    }
+}
+
+// Alt11: inline the second-call args fully without any local pointer,
+// letting VC4's CSE drive both addr loads.
+void TrailMapDisplay_00405fb0_44pct::OtDrawTrailMapProgressSegmentAlt11_00405fb0_44pct(
+    void* dc,
+    int previous_index,
+    int current_index)
+{
+    register TrailMapDisplay_00405fb0_44pct* view = this;
+    register int index = current_index;
+    TrailMapPoint_00405fb0_44pct* current_point = view->progress_points + index;
+
+    if (current_point->x != 0 && current_point->y != 0) {
+        TrailMapPoint_00405fb0_44pct* previous_point = view->progress_points + previous_index;
+        PTR_MoveToEx_00405fb0_44pct(dc, previous_point->x, previous_point->y, 0);
+
+        PTR_LineTo_00405fb0_44pct(
+            dc,
+            view->progress_points[index].x,
+            view->progress_points[index].y);
+    }
+}
+
+// Alt12: read y via indexed addressing, then take &current_point
+// via reassignment of an existing local — the explicit overwrite is
+// what the original ASM does (lea eax, [eax+esi*4]).
+void TrailMapDisplay_00405fb0_44pct::OtDrawTrailMapProgressSegmentAlt12_00405fb0_44pct(
+    void* dc,
+    int previous_index,
+    int current_index)
+{
+    register TrailMapDisplay_00405fb0_44pct* view = this;
+    register int index = current_index;
+    TrailMapPoint_00405fb0_44pct* current_point = view->progress_points + index;
+
+    if (current_point->x != 0 && current_point->y != 0) {
+        TrailMapPoint_00405fb0_44pct* previous_point = view->progress_points + previous_index;
+        PTR_MoveToEx_00405fb0_44pct(dc, previous_point->x, previous_point->y, 0);
+
+        // Re-derive current_point so its lifetime spans the next two reads.
+        TrailMapPoint_00405fb0_44pct* arr = view->progress_points;
+        int y = arr[index].y;
+        TrailMapPoint_00405fb0_44pct* p = &arr[index];
+        int x = p->x;
+        PTR_LineTo_00405fb0_44pct(dc, x, y);
+    }
+}
+
+// Alt13: use raw short-word indexing for the second reload so VC4 can pick
+// the original's `mov eax,[points]; movsx ecx,[eax+esi*4+2]; lea eax,[eax+esi*4]`
+// pattern instead of introducing a second pointer base in ECX.
+void TrailMapDisplay_00405fb0_44pct::OtDrawTrailMapProgressSegmentAlt13_00405fb0_44pct(
+    void* dc,
+    int previous_index,
+    int current_index)
+{
+    register TrailMapDisplay_00405fb0_44pct* view = this;
+    register int index = current_index;
+    TrailMapPoint_00405fb0_44pct* current_point = view->progress_points + index;
+
+    if (current_point->x != 0 && current_point->y != 0) {
+        TrailMapPoint_00405fb0_44pct* previous_point =
+            view->progress_points + previous_index;
+        PTR_MoveToEx_00405fb0_44pct(dc, previous_point->x, previous_point->y, 0);
+
+        short* points = reinterpret_cast<short*>(view->progress_points);
+        PTR_LineTo_00405fb0_44pct(
+            dc,
+            points[index * 2],
+            points[index * 2 + 1]);
+    }
+}
+
+// Alt14: materialize the scaled short-word index explicitly before the call.
+void TrailMapDisplay_00405fb0_44pct::OtDrawTrailMapProgressSegmentAlt14_00405fb0_44pct(
+    void* dc,
+    int previous_index,
+    int current_index)
+{
+    register TrailMapDisplay_00405fb0_44pct* view = this;
+    register int index = current_index;
+    TrailMapPoint_00405fb0_44pct* current_point = view->progress_points + index;
+
+    if (current_point->x != 0 && current_point->y != 0) {
+        TrailMapPoint_00405fb0_44pct* previous_point =
+            view->progress_points + previous_index;
+        PTR_MoveToEx_00405fb0_44pct(dc, previous_point->x, previous_point->y, 0);
+
+        short* points = reinterpret_cast<short*>(view->progress_points);
+        int word_index = index * 2;
+        PTR_LineTo_00405fb0_44pct(
+            dc,
+            points[word_index],
+            points[word_index + 1]);
     }
 }

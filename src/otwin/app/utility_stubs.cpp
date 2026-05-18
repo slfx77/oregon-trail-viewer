@@ -10,17 +10,17 @@
 #error "This match-candidate file must be compiled with 32-bit MSVC."
 #endif
 
-extern "C" int DAT_0043bc04 = 0;
-extern "C" const char* DAT_0043b666 = 0;
-extern "C" const char DAT_00439c4c[] = "";
-extern "C" int DAT_0043a12c = 0;
-extern "C" int DAT_00439108 = 0;
-extern "C" int DAT_004390e8 = 0;
-extern "C" int DAT_0043b57c = 0;
-extern "C" const char DAT_0043b70c[] = "";
-extern "C" const char DAT_0043b89c[] = "";
-extern "C" unsigned int DAT_0043a67c = 0;
-extern "C" int DAT_00439958 = 0;
+extern "C" int g_trailProgressStopPending = 0;
+extern "C" const char* g_trailEventPrimaryText = 0;
+extern "C" const char g_unimplementedEventMessageText[] = "";
+extern "C" int g_tradeOfferAccepted = 0;
+extern "C" int g_waveAudioAvailable = 0;
+extern "C" int g_waveAudioEnabled = 0;
+extern "C" int g_usesIndexedColorDisplay = 0;
+extern "C" const char g_trailEventPromptText[] = "";
+extern "C" const char g_trailEventFollowupText[] = "";
+extern "C" unsigned int g_crtRandState = 0;
+extern "C" int g_randomGeneratorSeeded = 0;
 
 extern "C" void* __cdecl OtAllocateBlockDependency_RealCpp(unsigned int size, int new_mode);
 extern "C" void __cdecl OtCrtDoExitDependency_RealCpp(int exit_code, int quick_exit, int return_to_caller);
@@ -81,9 +81,9 @@ struct PartyFollowupEventObject_004165c0 {
 
 #pragma pack(pop)
 
-extern "C" MatchedTrailEventObject_00418c70* DAT_0043b5c0[1] = { 0 };
-extern "C" PartyFollowupEventObject_004165c0* DAT_0043b5cc = 0;
-extern "C" PartyFollowupEventObject_004165c0* DAT_0043b5c4 = 0;
+extern "C" MatchedTrailEventObject_00418c70* g_trailEventTable[1] = { 0 };
+extern "C" PartyFollowupEventObject_004165c0* g_partyRecoveryFollowupEvent = 0;
+extern "C" PartyFollowupEventObject_004165c0* g_partyDeathFollowupEvent = 0;
 
 struct MainWindowState_00403470 {
     char reserved_00[8];
@@ -188,8 +188,8 @@ struct TrailCalendarState_00416380 {
     void OtAdvanceTrailCalendarDependency_RealCpp(short days);
 };
 
-extern "C" JourneyState_00416380* DAT_00439d58 = 0;
-extern "C" TrailCalendarState_00416380 DAT_0043b6a0 = { 0 };
+extern "C" JourneyState_00416380* g_journeyState = 0;
+extern "C" TrailCalendarState_00416380 g_trailEventRuntimeState = { 0 };
 
 // 0042aac0
 //
@@ -273,7 +273,7 @@ extern "C" PositionedBitmap_0040b720* __fastcall OtInitPositionedBitmap_RealCpp(
 // window immediately.
 int MainWindowState_00403470::OtIsCloseConfirmationState_RealCpp() const
 {
-    return (interaction_state - 0x0b) < 1;
+    return !(interaction_state - 0x0b);
 }
 
 // 0042d460
@@ -288,7 +288,7 @@ void TrailAnimationState_0042d460::OtMarkTrailDialogActive_RealCpp(int)
         travel_submode = 2;
     }
 
-    if (DAT_00439108 != 0) {
+    if (g_waveAudioAvailable != 0) {
         OtMarkTrailDialogActiveSideEffect_RealCpp();
     }
 }
@@ -313,7 +313,7 @@ int TrailAnimationState_0042d460::OtResetTrailActionState_RealCpp(void* owner_wi
 // trail-event message slot.
 extern "C" void __cdecl OtSetUnimplementedEventMessage_RealCpp()
 {
-    DAT_0043b666 = DAT_00439c4c;
+    g_trailEventPrimaryText = g_unimplementedEventMessageText;
 }
 
 // 0041a300
@@ -379,7 +379,7 @@ extern "C" short __fastcall OtCountLivingPartyMembers_RealCpp(const PartyState_0
 // event table.
 extern "C" void __cdecl OtTriggerTrailEventById_RealCpp(short event_id)
 {
-    MatchedTrailEventObject_00418c70* event = DAT_0043b5c0[event_id];
+    MatchedTrailEventObject_00418c70* event = g_trailEventTable[event_id];
     event->OtSetTrailEventPendingState_RealCpp(1);
 }
 
@@ -388,7 +388,7 @@ extern "C" void __cdecl OtTriggerTrailEventById_RealCpp(short event_id)
 // Clears a trail event pending flag through the same event-table dispatch path.
 extern "C" void __cdecl OtClearTrailEventById_RealCpp(short event_id)
 {
-    MatchedTrailEventObject_00418c70* event = DAT_0043b5c0[event_id];
+    MatchedTrailEventObject_00418c70* event = g_trailEventTable[event_id];
     event->OtSetTrailEventPendingState_RealCpp(0);
 }
 
@@ -441,8 +441,8 @@ void PartyFollowupEventObject_004165c0::OtSetPartyDeathEventPendingState_RealCpp
 #pragma optimize("t", on)
 extern "C" void __cdecl OtQueuePartyRecoveryEventForMember_RealCpp(short member_index)
 {
-    DAT_0043b5cc->OtSetTrailEventPendingState_RealCpp(1);
-    DAT_0043b5cc->member_followup_flags[member_index] = 1;
+    g_partyRecoveryFollowupEvent->OtSetTrailEventPendingState_RealCpp(1);
+    g_partyRecoveryFollowupEvent->member_followup_flags[member_index] = 1;
 }
 #pragma optimize("", on)
 
@@ -453,8 +453,8 @@ extern "C" void __cdecl OtQueuePartyRecoveryEventForMember_RealCpp(short member_
 #pragma optimize("t", on)
 extern "C" void __cdecl OtQueuePartyDeathEventForMember_RealCpp(short member_index)
 {
-    DAT_0043b5c4->OtSetTrailEventPendingState_RealCpp(1);
-    DAT_0043b5c4->member_followup_flags[member_index] = 1;
+    g_partyDeathFollowupEvent->OtSetTrailEventPendingState_RealCpp(1);
+    g_partyDeathFollowupEvent->member_followup_flags[member_index] = 1;
 }
 #pragma optimize("", on)
 
@@ -464,11 +464,11 @@ extern "C" void __cdecl OtQueuePartyDeathEventForMember_RealCpp(short member_ind
 // offer text; nonzero switches to the accepted-offer confirmation text.
 extern "C" const char* __cdecl OtGetTradeOfferPromptText_RealCpp()
 {
-    if (DAT_0043a12c != 0) {
-        return DAT_0043b89c;
+    if (g_tradeOfferAccepted != 0) {
+        return g_trailEventFollowupText;
     }
 
-    return DAT_0043b70c;
+    return g_trailEventPromptText;
 }
 
 // 0042a3c0
@@ -476,7 +476,7 @@ extern "C" const char* __cdecl OtGetTradeOfferPromptText_RealCpp()
 // Returns the global trail-overlay-active flag.
 extern "C" int __cdecl OtIsTrailOverlayActive_RealCpp()
 {
-    return DAT_0043bc04;
+    return g_trailProgressStopPending;
 }
 
 // 00430fd0
@@ -484,7 +484,7 @@ extern "C" int __cdecl OtIsTrailOverlayActive_RealCpp()
 // Stores the CRT random-generator seed/state value used by OtRandomBelow.
 extern "C" void __cdecl OtSeedRandomGenerator_RealCpp(unsigned int seed)
 {
-    DAT_0043a67c = seed;
+    g_crtRandState = seed;
 }
 
 // 004106c0
@@ -584,7 +584,7 @@ void WindowVisibilityState_0040fb50::OtShowWindowIfHidden_RealCpp(void*)
 #pragma optimize("t", on)
 extern "C" unsigned long __stdcall OtCreateTrailGroundBrush_RealCpp(void* dc)
 {
-    if (DAT_0043b57c != 0) {
+    if (g_usesIndexedColorDisplay != 0) {
         return PTR_CreateSolidBrush_00406940(0x010000e3);
     }
 
@@ -600,7 +600,7 @@ extern "C" unsigned long __stdcall OtCreateTrailGroundBrush_RealCpp(void* dc)
 #pragma optimize("t", on)
 extern "C" unsigned long __stdcall OtCreateTrailSkyBrush_RealCpp(void* dc)
 {
-    if (DAT_0043b57c != 0) {
+    if (g_usesIndexedColorDisplay != 0) {
         return PTR_CreateSolidBrush_00406940(0x010000e2);
     }
 
@@ -695,10 +695,10 @@ void TrailMapProgressState_00405f70::OtResetTrailMapProgressLine_RealCpp(
 #pragma optimize("t", on)
 extern "C" void __cdecl OtStopSfxAndWaveAudio_RealCpp()
 {
-    if (DAT_004390e8 != 0) {
+    if (g_waveAudioEnabled != 0) {
         PTR_sndPlaySoundA_00428ed0(0, 0);
 
-        if (DAT_00439108 != 0) {
+        if (g_waveAudioAvailable != 0) {
             OtStopWaveAudioDependency_RealCpp();
         }
     }
@@ -812,17 +812,17 @@ void TrailCalendarState_00416380::OtAdvanceTrailCalendarDependency_RealCpp(short
 extern "C" void __stdcall OtAddTrailDelayDays_RealCpp(short days)
 {
     short requested_delay = days;
-    register JourneyState_00416380* journey = DAT_00439d58;
+    register JourneyState_00416380* journey = g_journeyState;
     short current_delay = journey->delay_days;
     short* delay_days = &journey->delay_days;
 
     if (requested_delay > current_delay) {
         *delay_days = static_cast<short>(current_delay + requested_delay);
-        DAT_00439d58->route_stop_flags =
-            static_cast<unsigned char>(DAT_00439d58->route_stop_flags | 0x20);
+        g_journeyState->route_stop_flags =
+            static_cast<unsigned char>(g_journeyState->route_stop_flags | 0x20);
     }
 
-    DAT_0043b6a0.OtAdvanceTrailCalendarDependency_RealCpp(requested_delay);
+    g_trailEventRuntimeState.OtAdvanceTrailCalendarDependency_RealCpp(requested_delay);
 }
 
 // 0040d4f0
@@ -833,10 +833,10 @@ extern "C" void __stdcall OtAddTrailDelayDays_RealCpp(short days)
 #pragma optimize("t", on)
 extern "C" int __cdecl OtRandomBelow_RealCpp(int upper_bound)
 {
-    if (DAT_00439958 == 0) {
+    if (g_randomGeneratorSeeded == 0) {
         int seed = OtTimeDependency_RealCpp(0);
         OtSeedRandomDependency_RealCpp(seed);
-        DAT_00439958 = 1;
+        g_randomGeneratorSeeded = 1;
     }
 
     int scaled_random = OtRandomDependency_RealCpp() * upper_bound;

@@ -9,7 +9,7 @@
 #error "This match-candidate file must be compiled with 32-bit MSVC."
 #endif
 
-extern "C" void* DAT_004399e0 = 0;
+extern "C" void* g_activeTextGlobalHandle = 0;
 extern "C" int (__stdcall *PTR_ReleaseGlobalHandle_0040f840)(void* handle) = 0;
 extern "C" int (__stdcall *PTR_FreeGlobalHandle_0040f840)(void* handle) = 0;
 
@@ -36,15 +36,15 @@ extern "C" short __cdecl OtChooseFordRiverResultDependency_RealCpp();
 extern "C" short __cdecl OtChooseCaulkRiverResultDependency_RealCpp();
 extern "C" short __cdecl OtChooseFerryRiverResultDependency_RealCpp();
 
-extern "C" void* DAT_004390a8;
-extern "C" int DAT_00439108;
-extern "C" short DAT_0043b5ac = 0;
-extern "C" short DAT_0043b5b0 = 0;
-extern "C" int DAT_0043b662 = 0;
-extern "C" const char* DAT_0043b666;
-extern "C" const char* DAT_0043b66a = 0;
-extern "C" const char DAT_0043b89c[];
-extern "C" const char DAT_0043b70c[];
+extern "C" void* g_appInstance;
+extern "C" int g_waveAudioAvailable;
+extern "C" short g_riverCrossingChoice = 0;
+extern "C" short g_riverCrossingDialogResult = 0;
+extern "C" int g_riverResultPromptStringId = 0;
+extern "C" const char* g_trailEventPrimaryText;
+extern "C" const char* g_trailEventSecondaryText = 0;
+extern "C" const char g_trailEventFollowupText[];
+extern "C" const char g_trailEventPromptText[];
 
 extern "C" int (__stdcall *PTR_sndPlaySoundA_00428e10)(
     const char* sound,
@@ -98,9 +98,9 @@ struct TrailEventTextState_0041ac80 {
 // _exact/river/exact_promotions.cpp is the manifest-accepted form.
 #pragma pack(pop)
 
-extern "C" TrailEventTextState_0041ac80 DAT_0043b6a0;
+extern "C" TrailEventTextState_0041ac80 g_trailEventRuntimeState;
 
-extern "C" RiverLossJourneyState_0040f180* DAT_00439d58;
+extern "C" RiverLossJourneyState_0040f180* g_journeyState;
 
 #pragma optimize("s", off)
 #pragma optimize("t", on)
@@ -138,12 +138,12 @@ extern "C" void __cdecl OtBlitSpriteBufferDependency_RealCpp(
 // Releases the currently loaded global resource block used by a river/trail view.
 extern "C" void __cdecl OtReleaseCachedGlobalHandle_RealCpp()
 {
-    void* handle = DAT_004399e0;
+    void* handle = g_activeTextGlobalHandle;
 
     if (handle != 0) {
         PTR_ReleaseGlobalHandle_0040f840(handle);
-        PTR_FreeGlobalHandle_0040f840(DAT_004399e0);
-        DAT_004399e0 = 0;
+        PTR_FreeGlobalHandle_0040f840(g_activeTextGlobalHandle);
+        g_activeTextGlobalHandle = 0;
     }
 }
 
@@ -154,15 +154,15 @@ extern "C" void __cdecl OtRollRiverCrossingOxLosses_RealCpp(
 {
     short roll_index = 0;
 
-    if (DAT_00439d58->oxen_count > 0) {
+    if (g_journeyState->oxen_count > 0) {
         do {
             if (OtRandomBelow_RealCpp(100) < probability) {
                 *loss_adjustment = static_cast<short>(*loss_adjustment + 1);
-                DAT_00439d58->ox_sick = 0;
+                g_journeyState->ox_sick = 0;
             }
 
             ++roll_index;
-        } while (roll_index < DAT_00439d58->oxen_count);
+        } while (roll_index < g_journeyState->oxen_count);
     }
 }
 
@@ -183,7 +183,7 @@ extern "C" void __cdecl OtRollRiverCrossingPartyCasualties_RealCpp(
     } while (adjustment_index < 13);
 
     for (adjustment_index = 9; adjustment_index < 13; ++adjustment_index) {
-        if (DAT_00439d58->member_state[adjustment_index - 8] != 0x0f &&
+        if (g_journeyState->member_state[adjustment_index - 8] != 0x0f &&
             loss_adjustments[adjustment_index] != 1) {
             all_remaining_marked = 0;
         }
@@ -249,10 +249,10 @@ void RiverCrossingView_00427e80::OtRenderRiverCrossingSpriteLayer_RealCpp(
 extern "C" short __stdcall OtFinalizeRiverCrossingChoice_RealCpp(int)
 {
     int result_text_id = 0;
-    int crossing_choice = DAT_0043b5ac;
+    int crossing_choice = g_riverCrossingChoice;
 
-    DAT_0043b5b0 = 0;
-    DAT_0043b662 = crossing_choice + 0x385;
+    g_riverCrossingDialogResult = 0;
+    g_riverResultPromptStringId = crossing_choice + 0x385;
 
     switch (crossing_choice) {
     case 100:
@@ -267,12 +267,12 @@ extern "C" short __stdcall OtFinalizeRiverCrossingChoice_RealCpp(int)
     }
 
     if (result_text_id != 0) {
-        DAT_0043b6a0.OtSetTrailEventTextDependency_RealCpp(result_text_id);
+        g_trailEventRuntimeState.OtSetTrailEventTextDependency_RealCpp(result_text_id);
     }
 
-    DAT_0043b666 = DAT_0043b70c;
-    DAT_0043b66a = DAT_0043b89c;
-    return DAT_0043b5b0;
+    g_trailEventPrimaryText = g_trailEventPromptText;
+    g_trailEventSecondaryText = g_trailEventFollowupText;
+    return g_riverCrossingDialogResult;
 }
 
 // 00428e10 OtPlayEmbeddedRaftCrashSound_RealCpp readable form removed --

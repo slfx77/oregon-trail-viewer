@@ -9,8 +9,8 @@
 #error "This match-candidate file must be compiled with 32-bit MSVC."
 #endif
 
-extern "C" unsigned int DAT_0043a67c;
-extern "C" int DAT_0043a68c = 0;
+extern "C" unsigned int g_crtRandState;
+extern "C" int g_crtFatalBannerEnabled = 0;
 
 extern "C" int __cdecl OtStrToLongDependency_RealCpp(const char* text);
 extern "C" void* __cdecl OtAcquireStreamDependency_RealCpp();
@@ -108,8 +108,8 @@ extern "C" short __cdecl OtChooseFerryRiverResultDependency_RealCpp()
 // VC CRT rand() linear-congruential generator used by the game random helper.
 extern "C" int __cdecl OtCrtRand_RealCpp()
 {
-    DAT_0043a67c = DAT_0043a67c * 214013u + 2531011u;
-    return static_cast<int>((DAT_0043a67c & 0x7fff0000u) >> 16);
+    g_crtRandState = g_crtRandState * 214013u + 2531011u;
+    return static_cast<int>((g_crtRandState & 0x7fff0000u) >> 16);
 }
 
 // 00430610
@@ -224,7 +224,7 @@ extern "C" void* __cdecl OtFsOpen_RealCpp(
 // CRT fatal runtime-message exit helper.
 extern "C" void __cdecl OtCrtRuntimeMessageExit_RealCpp(int message_id)
 {
-    if (DAT_0043a68c == 1) {
+    if (g_crtFatalBannerEnabled == 1) {
         OtCrtFatalMessageBannerDependency_RealCpp();
     }
 

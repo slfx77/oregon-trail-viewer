@@ -6,7 +6,7 @@
 
 struct JourneyState_00424e30;
 
-extern "C" JourneyState_00424e30* DAT_00439d58;
+extern "C" JourneyState_00424e30* g_journeyState;
 extern "C" int __fastcall OtComputePartyHealthScore_RealCpp(JourneyState_00424e30*);
 extern "C" short __cdecl OtComputePartyHealthScoreDependency_004195c0_39pct();
 
@@ -22,7 +22,7 @@ extern "C" short __cdecl OtComputePartyHealthScoreDependency_004195c0_39pct();
  */
 extern "C" short __cdecl OtComputePartyHealthScoreDependency_004195c0_39pct()
 {
-    return static_cast<short>(OtComputePartyHealthScore_RealCpp(DAT_00439d58));
+    return static_cast<short>(OtComputePartyHealthScore_RealCpp(g_journeyState));
 }
 
 /**

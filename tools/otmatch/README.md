@@ -129,6 +129,23 @@ powershell -ExecutionPolicy Bypass -File tools\otmatch\match-functions.ps1 `
   -CandidateMapPath artifacts\otmatch\otwin-match-candidates.map
 ```
 
+Show the byte diff plus `dumpbin` disassembly context for one candidate symbol:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File tools\otmatch\diff-symbol-disasm.ps1 `
+  -OriginalPath "Sample\Oregon Trail CD\OTWIN32\Oregon32.exe" `
+  -OriginalRva 0x<rva> -Size <size> `
+  -CandidatePath artifacts\otmatch\vc40\otwin-match-candidates.dll `
+  -CandidateMapPath artifacts\otmatch\vc40\otwin-match-candidates.map `
+  -CandidateSymbol _SymbolName
+```
+
+This helper keeps `diff-symbol-bytes.ps1` as the authoritative comparison,
+then uses VC4 `dumpbin /DISASM` to print the original PE range and candidate
+object function. It auto-resolves the candidate `.obj` from the MSVC map file
+when possible.
+
 ## Progress Metrics
 
 After exporting function metrics from Ghidra, report current coverage by

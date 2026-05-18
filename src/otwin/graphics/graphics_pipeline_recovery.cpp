@@ -8,8 +8,8 @@
 #error "This match-candidate file must be compiled with 32-bit MSVC."
 #endif
 
-extern "C" void* DAT_004390ac_005f00_semantic = 0;
-extern "C" void* DAT_004390bc_406370_semantic = 0;
+extern "C" void* g_resourceModule_005f00_semantic = 0;
+extern "C" void* g_gamePalette_406370_semantic = 0;
 
 extern "C" int (__stdcall *PTR_LoadStringA_00405f00_semantic)(
     void* instance,
@@ -217,7 +217,7 @@ void TrailMapProgressLine_00406370_Semantic::OtDrawTrailMapProgressSegmentDepend
 // relocations (12 IAT bytes across 3 imports, 8 data-global bytes across two
 // references, 4 internal-call rel32 to OtLoadIndexedBitmapFromResource). The
 // other 4 (offsets 0x33, 0x37, 0x39, 0x3a) are register-allocator choice
-// around the SetWindowTextA argument setup — VC4 picks {eax, ecx} where
+// around the SetWindowTextA argument setup ? VC4 picks {eax, ecx} where
 // original picked {ecx, edx}. /O1, /O2, /Ox produce the same residual.
 // Manifest still points at the _Exact_RealCpp scaffold.
 void LabeledBitmapDisplay_00405f00_Semantic::OtUpdateLabeledBitmapDisplay_00405f00_Semantic(
@@ -227,14 +227,14 @@ void LabeledBitmapDisplay_00405f00_Semantic::OtUpdateLabeledBitmapDisplay_00405f
 {
     char label_text[100];
 
-    PTR_LoadStringA_00405f00_semantic(DAT_004390ac_005f00_semantic, label_string_id, label_text, 99);
+    PTR_LoadStringA_00405f00_semantic(g_resourceModule_005f00_semantic, label_string_id, label_text, 99);
     if (preserve_label_visibility == 0) {
         PTR_ShowWindow_00405f00_semantic(label_window, 0);
         PTR_SetWindowTextA_00405f00_semantic(label_window, label_text);
     }
 
     bitmap->OtLoadIndexedBitmapFromResourceDependency_00405f00_Semantic(
-        DAT_004390ac_005f00_semantic,
+        g_resourceModule_005f00_semantic,
         bitmap_resource_id,
         0,
         0,
@@ -483,9 +483,9 @@ void SpriteBlitter_004107b0_Semantic::OtResetSpriteBlitterBitmapInfo_004107b0_Se
     }
 }
 
-extern "C" void* DAT_004390c0_403530_semantic = 0;
-extern "C" void* DAT_004390c4_403530_semantic = 0;
-extern "C" int   DAT_0043b57c_403530_semantic = 0;
+extern "C" void* g_paletteBackgroundBrush_403530_semantic = 0;
+extern "C" void* g_paletteWhiteBrush_403530_semantic = 0;
+extern "C" int   g_usesIndexedColorDisplay_403530_semantic = 0;
 extern "C" int (__stdcall *PTR_UnrealizeObject_00403530_semantic)(void* object) = 0;
 extern "C" unsigned long (__stdcall *PTR_GetNearestColor_00403530_semantic)(
     void* dc,
@@ -509,7 +509,7 @@ struct PaletteBrushOwner_00403530_Semantic {
 // two solid brushes (background + white) into the global brush slots.
 //
 // Source structure mirrors the original by hoisting CreateSolidBrush into a
-// local function pointer used twice — VC4 lifts that into a callee-saved
+// local function pointer used twice ? VC4 lifts that into a callee-saved
 // register (ebx) so the same call instruction encoding survives across the
 // two CreateSolidBrush invocations.
 //
@@ -524,18 +524,18 @@ struct PaletteBrushOwner_00403530_Semantic {
 void PaletteBrushOwner_00403530_Semantic::OtInitPaletteBrushes_00403530_Semantic()
 {
     void* hdc = PTR_GetDC_00406370_semantic(owner_window);
-    PTR_SelectPalette_00406370_semantic(hdc, DAT_004390bc_406370_semantic, 0);
-    PTR_UnrealizeObject_00403530_semantic(DAT_004390bc_406370_semantic);
+    PTR_SelectPalette_00406370_semantic(hdc, g_gamePalette_406370_semantic, 0);
+    PTR_UnrealizeObject_00403530_semantic(g_gamePalette_406370_semantic);
     PTR_RealizePalette_00406370_semantic(hdc);
 
     void* (__stdcall *create_brush)(unsigned long) = PTR_CreateSolidBrush_00403530_semantic;
-    if (DAT_0043b57c_403530_semantic != 0) {
-        DAT_004390c0_403530_semantic = create_brush(0x0288F4FCul);
+    if (g_usesIndexedColorDisplay_403530_semantic != 0) {
+        g_paletteBackgroundBrush_403530_semantic = create_brush(0x0288F4FCul);
     } else {
-        DAT_004390c0_403530_semantic =
+        g_paletteBackgroundBrush_403530_semantic =
             create_brush(PTR_GetNearestColor_00403530_semantic(hdc, 0x0088F4FCul));
     }
-    DAT_004390c4_403530_semantic = create_brush(0x00FFFFFFul);
+    g_paletteWhiteBrush_403530_semantic = create_brush(0x00FFFFFFul);
 
     PTR_ReleaseDC_00406370_semantic(owner_window, hdc);
 }
@@ -564,7 +564,7 @@ extern "C" int (__stdcall *PTR_SetWindowPos_00401480_semantic)(
 // loads into callee-saved registers (ebp / ebx in the original build).
 //
 // Current state under VC4 /O1: 103/170 byte residual. Original carefully
-// reuses ebp across the function — first holding PTR_IsWindow (used three
+// reuses ebp across the function ? first holding PTR_IsWindow (used three
 // times), then later overwritten with PTR_ScreenToClient (used twice). VC4
 // instead reloads ebp before each ScreenToClient call (5 extra `mov ebp,
 // [imp]` bytes) and schedules `mov ebx, [imp_GetDlgItem]` differently from
@@ -630,7 +630,7 @@ struct PartyHealthState_00419560_Semantic {
 //
 // Computes the party-health score from seven short fields on the global party
 // state. Pure 16-bit struct-field arithmetic with no API calls and no global
-// data — the cleanest test case for whether VC4 can produce a byte-identical
+// data ? the cleanest test case for whether VC4 can produce a byte-identical
 // match on a leaf math helper.
 //
 // Current state under VC4 /O1: 76/93 byte residual. Even on a pure-math leaf
@@ -676,7 +676,7 @@ void TrailMapProgressLine_00406370_Semantic::OtAdvanceTrailMapProgressLine_00406
     int last_segment;
     void* dc = PTR_GetDC_00406370_semantic(map_window);
 
-    PTR_SelectPalette_00406370_semantic(dc, DAT_004390bc_406370_semantic, 0);
+    PTR_SelectPalette_00406370_semantic(dc, g_gamePalette_406370_semantic, 0);
     PTR_RealizePalette_00406370_semantic(dc);
     PTR_SelectObject_00406370_semantic(dc, progress_pen);
 

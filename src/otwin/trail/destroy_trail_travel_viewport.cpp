@@ -1,0 +1,51 @@
+// Semantic recovery candidate for OtDestroyTrailTravelViewport @ 0x00406e70.
+
+#if !defined(_MSC_VER) || !defined(_M_IX86)
+#error "This match-candidate file must be compiled with 32-bit MSVC."
+#endif
+
+extern "C" int (__stdcall *PTR_DeleteObject_00406e70)(void* object) = 0;
+
+#pragma pack(push, 1)
+struct PositionedBitmap_00406e70 {
+    char reserved_00[0x28];
+
+    ~PositionedBitmap_00406e70();
+};
+
+struct TrailTravelViewport_00406e70 {
+    char reserved_000[0x0c];
+    void* sky_region;
+    void* ground_region;
+    char reserved_014[0x14];
+    PositionedBitmap_00406e70 background_strip;
+    char reserved_050[0x1c];
+    PositionedBitmap_00406e70 distant_landscape;
+    char reserved_094[0x18];
+    PositionedBitmap_00406e70 ox_frames[5];
+    PositionedBitmap_00406e70 wagon;
+    PositionedBitmap_00406e70 wagon_frames[5];
+    char reserved_264[0x14];
+    PositionedBitmap_00406e70 route_strip;
+
+    ~TrailTravelViewport_00406e70();
+};
+#pragma pack(pop)
+
+#pragma optimize("s", off)
+#pragma optimize("t", on)
+
+PositionedBitmap_00406e70::~PositionedBitmap_00406e70()
+{
+}
+
+TrailTravelViewport_00406e70::~TrailTravelViewport_00406e70()
+{
+    if (sky_region != 0) {
+        PTR_DeleteObject_00406e70(sky_region);
+    }
+
+    PTR_DeleteObject_00406e70(ground_region);
+}
+
+#pragma optimize("", on)

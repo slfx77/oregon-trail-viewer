@@ -11,10 +11,10 @@
 #error "This match-candidate file must be compiled with 32-bit MSVC."
 #endif
 
-extern "C" int DAT_00439100 = 0;
-extern "C" void* DAT_004390c8 = 0;
-extern "C" void* DAT_004399e0;
-extern "C" void* DAT_0043b4b4 = 0;
+extern "C" int g_appBusyCursorActive = 0;
+extern "C" void* g_activeScreenDialogWindow = 0;
+extern "C" void* g_activeTextGlobalHandle;
+extern "C" void* g_capturedOwnerWindow = 0;
 extern "C" void* OtTrailEventObjectPointers_00418c50[34] = {0};
 
 extern "C" int __cdecl OtRandomBelow_RealCpp(int upper_bound);
@@ -122,7 +122,7 @@ extern "C" int __stdcall OtCaptureMatchingWindowOwner_RealCpp(
 {
     if (PTR_IsWindowIgnored_00405a00(window) == 0 &&
         reinterpret_cast<void*>(PTR_GetWindowOwner_00405a00(window, -6)) == expected_owner) {
-        DAT_0043b4b4 = window;
+        g_capturedOwnerWindow = window;
         return 0;
     }
 
@@ -344,12 +344,12 @@ void ActiveScreenDialogState_004034d0::OtDestroyActiveScreenDialog_RealCpp()
         OtDeathOrSummaryDialogCleanupDependency_RealCpp();
     }
 
-    DAT_00439100 = 1;
+    g_appBusyCursorActive = 1;
     PTR_SetCursor_004034d0(PTR_LoadCursorA_004034d0(0, reinterpret_cast<const void*>(0x7f02)));
 
-    if (PTR_IsWindow_004034d0(DAT_004390c8) != 0) {
-        PTR_DestroyWindow_004034d0(DAT_004390c8);
-        DAT_004390c8 = 0;
+    if (PTR_IsWindow_004034d0(g_activeScreenDialogWindow) != 0) {
+        PTR_DestroyWindow_004034d0(g_activeScreenDialogWindow);
+        g_activeScreenDialogWindow = 0;
     }
 }
 

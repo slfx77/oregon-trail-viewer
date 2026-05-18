@@ -42,7 +42,7 @@ struct HuntSpriteList_00412ea0 {
 };
 #pragma pack(pop)
 
-extern "C" void* DAT_00439d58;
+extern "C" void* g_journeyState;
 
 #pragma optimize("s", off)
 #pragma optimize("t", on)
@@ -61,26 +61,26 @@ extern "C" int __fastcall OtShouldTriggerGraveSiteEvent_RealCpp(
         return 0;
     }
 
-    short route_segment_id = 0;
-    short route_segment_index =
-        reinterpret_cast<JourneyGraveSiteState_00412220*>(
-            DAT_00439d58)->current_route_segment_index;
+    register short route_segment_id = 0;
+    short route_segment_index;
 
-    if (route_segment_index != route_segment_id) {
+    if ((route_segment_index =
+            reinterpret_cast<JourneyGraveSiteState_00412220*>(
+                g_journeyState)->current_route_segment_index) != route_segment_id) {
         route_segment_id =
             reinterpret_cast<JourneyGraveSiteState_00412220*>(
-                DAT_00439d58)->route_segment_ids[route_segment_index - 1];
+                g_journeyState)->route_segment_ids[route_segment_index - 1];
     }
 
     if (marker->route_segment_id == route_segment_id &&
         marker->landmark_id == reinterpret_cast<JourneyGraveSiteState_00412220*>(
-            DAT_00439d58)->landmark_id &&
+            g_journeyState)->landmark_id &&
         marker->mile_marker <= reinterpret_cast<JourneyGraveSiteState_00412220*>(
-            DAT_00439d58)->current_mile_marker &&
+            g_journeyState)->current_mile_marker &&
         reinterpret_cast<JourneyGraveSiteState_00412220*>(
-            DAT_00439d58)->current_mile_marker -
+            g_journeyState)->current_mile_marker -
             reinterpret_cast<JourneyGraveSiteState_00412220*>(
-                DAT_00439d58)->previous_mile_marker <
+                g_journeyState)->previous_mile_marker <
             marker->mile_marker) {
         return 1;
     }

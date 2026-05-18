@@ -8,8 +8,8 @@
 #error "This match-candidate file must be compiled with 32-bit MSVC."
 #endif
 
-extern "C" void* DAT_004390ac;
-extern "C" void* DAT_0043a094;
+extern "C" void* g_resourceModule;
+extern "C" void* g_activeRouteDescriptor;
 
 extern "C" void* (__stdcall *PTR_FindResourceA_00424dd0)(
     void* instance,
@@ -32,17 +32,17 @@ extern "C" int (__stdcall *PTR_LineTo_00405fb0)(void* dc, int x, int y) = 0;
 extern "C" unsigned int (__stdcall *PTR_GetACP_00433f00)() = 0;
 extern "C" unsigned int (__stdcall *PTR_GetOEMCP_00433f00)() = 0;
 
-extern "C" int DAT_0043ad34 = 0;
-extern "C" unsigned int DAT_0043b3f0 = 0;
-extern "C" unsigned char DAT_0043ac18[0x101] = { 0 };
-extern "C" unsigned char DAT_0043ac19[0x100] = { 0 };
-extern "C" unsigned short DAT_0043a6a2[0x100] = { 0 };
-extern "C" int DAT_0043ac00 = 0;
-extern "C" int DAT_0043ad1c = 0;
-extern "C" int DAT_0043ad20 = 0;
-extern "C" int DAT_0043ad28 = 0;
-extern "C" int DAT_0043ad2c = 0;
-extern "C" int DAT_0043ad30 = 0;
+extern "C" int g_crtCodePageUsesSystemDefault = 0;
+extern "C" unsigned int g_crtCurrentMbCodePage = 0;
+extern "C" unsigned char g_crtMbctypeStorage[0x101] = { 0 };
+extern "C" unsigned char g_crtMbctype[0x100] = { 0 };
+extern "C" unsigned short g_crtCtypeTable[0x100] = { 0 };
+extern "C" int g_crtSignalEntryCount = 0;
+extern "C" int g_crtMbcpCodePage = 0;
+extern "C" int g_crtMbcpLocaleId = 0;
+extern "C" int g_crtMbcpMode = 0;
+extern "C" int g_crtMbcpCharSize = 0;
+extern "C" int g_crtMbcpFlags = 0;
 extern "C" void __cdecl OtFreeDependency_00432030(void* block);
 extern "C" unsigned int __cdecl OtStringLengthDependency2_RealCpp(const char* text);
 extern "C" void* __cdecl OtMallocDependency2_RealCpp(unsigned int size);
@@ -161,9 +161,9 @@ struct GraveSiteRuntime_00411ee0 {
 };
 #pragma pack(pop)
 
-extern "C" SignalLookupEntry_00435cb0 DAT_0043ab80[0x10] = { 0 };
+extern "C" SignalLookupEntry_00435cb0 g_crtSignalLookupTable[0x10] = { 0 };
 
-extern "C" JourneyState_0042c0b0* DAT_00439d58;
+extern "C" JourneyState_0042c0b0* g_journeyState;
 
 #pragma optimize("s", off)
 #pragma optimize("t", on)
@@ -226,15 +226,15 @@ extern "C" void __stdcall OtLoadRouteDescriptor_RealCpp(short route_id)
     resource_name = static_cast<unsigned short>(resource_name + 0x4b0);
 
     void* resource_info = PTR_FindResourceA_00424dd0(
-        DAT_004390ac,
+        g_resourceModule,
         reinterpret_cast<const void*>(static_cast<unsigned int>(resource_name)),
         reinterpret_cast<const void*>(0x1f4));
-    void* resource_handle = PTR_LoadResource_00424dd0(DAT_004390ac, resource_info);
+    void* resource_handle = PTR_LoadResource_00424dd0(g_resourceModule, resource_info);
     RouteDescriptorBlock_00424dd0* source =
         static_cast<RouteDescriptorBlock_00424dd0*>(
             PTR_LockResource_00424dd0(resource_handle));
 
-    *static_cast<RouteDescriptorBlock_00424dd0*>(DAT_0043a094) = *source;
+    *static_cast<RouteDescriptorBlock_00424dd0*>(g_activeRouteDescriptor) = *source;
 
     PTR_FreeResource_00424dd0(resource_handle);
 }
@@ -242,12 +242,12 @@ extern "C" void __stdcall OtLoadRouteDescriptor_RealCpp(short route_id)
 // Resets the VC runtime multibyte-character tables to single-byte mode.
 extern "C" void __cdecl setSBCS_RealCpp()
 {
-    memset(DAT_0043ac18, 0, sizeof(SbcsTable_00433fb0));
-    DAT_0043ad28 = 0;
-    DAT_0043ad1c = 0;
-    DAT_0043ad20 = 0;
-    DAT_0043ad2c = 0;
-    DAT_0043ad30 = 0;
+    memset(g_crtMbctypeStorage, 0, sizeof(SbcsTable_00433fb0));
+    g_crtMbcpMode = 0;
+    g_crtMbcpCodePage = 0;
+    g_crtMbcpLocaleId = 0;
+    g_crtMbcpCharSize = 0;
+    g_crtMbcpFlags = 0;
 }
 
 // Moves a pending route-mile adjustment into the applied-mile accumulator.
@@ -313,21 +313,21 @@ extern "C" char* __cdecl __strdup_RealCpp(const char* text)
 // Resolves CRT code-page sentinels to the current Windows ANSI/OEM code page.
 extern "C" unsigned int __cdecl getSystemCP_RealCpp(int code_page)
 {
-    DAT_0043ad34 = 0;
+    g_crtCodePageUsesSystemDefault = 0;
 
     if (code_page == -2) {
-        DAT_0043ad34 = 1;
+        g_crtCodePageUsesSystemDefault = 1;
         return PTR_GetACP_00433f00();
     }
 
     if (code_page == -3) {
-        DAT_0043ad34 = 1;
+        g_crtCodePageUsesSystemDefault = 1;
         return PTR_GetOEMCP_00433f00();
     }
 
     if (code_page == -4) {
-        DAT_0043ad34 = 1;
-        return DAT_0043b3f0;
+        g_crtCodePageUsesSystemDefault = 1;
+        return g_crtCurrentMbCodePage;
     }
 
     return static_cast<unsigned int>(code_page);
@@ -353,11 +353,11 @@ extern "C" unsigned int __cdecl _CPtoLCID_RealCpp(unsigned int code_page)
 // Finds the CRT signal table entry for a signal number.
 extern "C" SignalLookupEntry_00435cb0* __cdecl siglookup_RealCpp(int signal)
 {
-    SignalLookupEntry_00435cb0* entry = DAT_0043ab80;
+    SignalLookupEntry_00435cb0* entry = g_crtSignalLookupTable;
 
     while (entry->signal != signal) {
         ++entry;
-        if (&DAT_0043ab80[DAT_0043ac00] <= entry) {
+        if (&g_crtSignalLookupTable[g_crtSignalEntryCount] <= entry) {
             break;
         }
     }
@@ -376,7 +376,7 @@ extern "C" int __cdecl x_ismbbtype_RealCpp(
     unsigned int mbctype_mask)
 {
     unsigned int byte_value = static_cast<unsigned char>(value);
-    unsigned int mbctype = DAT_0043ac19[byte_value];
+    unsigned int mbctype = g_crtMbctype[byte_value];
 
     if ((mbctype_mask & mbctype) == 0) {
         unsigned int chartype_mask_value = chartype_mask;
@@ -384,7 +384,7 @@ extern "C" int __cdecl x_ismbbtype_RealCpp(
 
         if (chartype_mask_value != 0) {
             chartype = 0;
-            chartype = DAT_0043a6a2[byte_value] & chartype_mask_value;
+            chartype = g_crtCtypeTable[byte_value] & chartype_mask_value;
         }
 
         if (chartype == 0) {
@@ -450,7 +450,7 @@ void TrailProgressView_0042c0b0::OtComputeTrailProgressRange_RealCpp(
     int* first_mile,
     int* last_mile)
 {
-    int marker = DAT_00439d58->route_progress_marker;
+    int marker = g_journeyState->route_progress_marker;
 
     if (marker < 0) {
         marker = 0;
@@ -460,7 +460,7 @@ void TrailProgressView_0042c0b0::OtComputeTrailProgressRange_RealCpp(
         marker -
         static_cast<int>(
             static_cast<unsigned long>(
-                DAT_00439d58->route_progress_total * elapsed_progress_units) /
+                g_journeyState->route_progress_total * elapsed_progress_units) /
             total_progress_units);
     *first_mile = first;
 
@@ -468,7 +468,7 @@ void TrailProgressView_0042c0b0::OtComputeTrailProgressRange_RealCpp(
         *first_mile = 0;
     }
 
-    *last_mile = DAT_00439d58->current_route_mile - *first_mile + marker;
+    *last_mile = g_journeyState->current_route_mile - *first_mile + marker;
 }
 
 // Clears the river/travel scratch block after the leading vtable/state word.

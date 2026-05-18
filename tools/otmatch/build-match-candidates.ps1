@@ -122,7 +122,7 @@ function Initialize-ModernVsToolchain {
         Cl = "cl.exe"
         Link = "link.exe"
         CompileFlags = @("/nologo", "/c", "/TP", "/Gd", "/GR-", "/GS-", "/arch:IA32", "/Ob0", "/Zl")
-        LinkFlags = @("/nologo", "/DLL", "/NOENTRY", "/INCREMENTAL:NO", "/OPT:NOREF", "/OPT:NOICF")
+        LinkFlags = @("/nologo", "/DLL", "/NOENTRY", "/INCREMENTAL:NO", "/OPT:NOREF", "/OPT:NOICF", "/DEBUG")
         DefaultOptimization = $defaultOpt
         SemanticOptimization = $semanticOpt
     }
@@ -204,7 +204,7 @@ function Initialize-LegacyMsvcToolchain {
         Cl = $cl
         Link = $link
         CompileFlags = @("/nologo", "/c", "/Gd", "/Zl")
-        LinkFlags = @("/nologo", "/DLL", "/NOENTRY", "/INCREMENTAL:NO", "/OPT:NOREF")
+        LinkFlags = @("/nologo", "/DLL", "/NOENTRY", "/INCREMENTAL:NO", "/OPT:NOREF", "/DEBUG")
         DefaultOptimization = $defaultOpt
         SemanticOptimization = $semanticOpt
     }
@@ -263,6 +263,28 @@ foreach ($sourceFile in $sourceFiles) {
     $compileArgs = @()
     $compileArgs += $toolchainConfig.CompileFlags
     $compileArgs += $optimizationFlag
+    # /FI entropy_otwin.h — TU-level perturbation header (LEGO Island
+    # "compiler entropy" technique). See src/otwin/entropy_otwin.h.
+    # Skip for files under src/otwin/_exact/generated/ which are naked-asm
+    # scaffolds whose bytes must not shift.
+    if (-not ($sourceFile.FullName -like "*\src\otwin\_exact\generated\*")) {
+        $entropyPath = Join-Path $repoRoot "src\otwin\entropy_otwin.h"
+        if (Test-Path $entropyPath) {
+            $compileArgs += "/FI"
+            $compileArgs += $entropyPath
+        }
+    }
+    # Per-file C2 backend flags (cl.exe /d2...). Found via strings on c2.exe.
+    # Apply only when a specific TU benefits — global flag application breaks
+    # too many already-matching siblings. None active currently; see
+    # docs/research/c2-flag-surface.md for the full sweep findings. The
+    # block below is the template for re-enabling a per-file flag.
+    # if ($sourceFile.FullName -like "*\src\otwin\<subdir>\<file>.cpp") {
+    #     $compileArgs += "/d2norecy"
+    # }
+    if ($sourceFile.FullName -like "*\src\otwin\graphics\positioned_bitmap_eh_recovery.cpp") {
+        $compileArgs += "/GX"
+    }
     $compileArgs += $ExtraCompileFlags
     $compileArgs += "/Fo$objectPath"
     $compileArgs += $sourceFile.FullName
@@ -277,6 +299,7 @@ $linkArgs = @()
 $linkArgs += $toolchainConfig.LinkFlags
 $linkArgs += $ExtraLinkFlags
 $linkArgs += "/MAP:$mapPath"
+$linkArgs += "/PDB:$($dllPath -replace '\.dll$', '.pdb')"
 $linkArgs += "/OUT:$dllPath"
 $linkArgs += $objectPaths
 
@@ -311,6 +334,7 @@ $lcmtLinkArgs = @()
 $lcmtLinkArgs += $toolchainConfig.LinkFlags
 $lcmtLinkArgs += $ExtraLinkFlags
 $lcmtLinkArgs += "/MAP:$lcmtMapPath"
+$lcmtLinkArgs += "/PDB:$($lcmtDllPath -replace '\.dll$', '.pdb')"
 $lcmtLinkArgs += "/OUT:$lcmtDllPath"
 $lcmtLinkArgs += $lcmtObjectPath
 
@@ -346,6 +370,7 @@ $dllcrtLinkArgs = @()
 $dllcrtLinkArgs += $toolchainConfig.LinkFlags
 $dllcrtLinkArgs += $ExtraLinkFlags
 $dllcrtLinkArgs += "/MAP:$dllcrtMapPath"
+$dllcrtLinkArgs += "/PDB:$($dllcrtDllPath -replace '\.dll$', '.pdb')"
 $dllcrtLinkArgs += "/OUT:$dllcrtDllPath"
 $dllcrtLinkArgs += $dllcrtObjectPath
 

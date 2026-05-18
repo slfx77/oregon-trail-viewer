@@ -12,18 +12,18 @@
 #error "This match-candidate file must be compiled with 32-bit MSVC."
 #endif
 
-extern "C" int DAT_0043b4b0;
-extern "C" unsigned int DAT_0043b4cc = 0;
-extern "C" char DAT_0043b510[1] = {0};
-extern "C" unsigned int DAT_0043b514 = 0;
-extern "C" char DAT_0043b524[1] = {0};
-extern "C" void* DAT_0043b4f0 = 0;
-extern "C" unsigned int DAT_0043b4f4 = 0;
-extern "C" char DAT_0043b580[1] = {0};
-extern "C" unsigned int DAT_0043b584 = 0;
-extern "C" unsigned int DAT_0043b588 = 0;
-extern "C" char DAT_0043b590[1] = {0};
-extern "C" unsigned int DAT_0043b598 = 0;
+extern "C" int g_midiPlaybackActive;
+extern "C" unsigned int g_midiDeviceId = 0;
+extern "C" char g_midiStatusParams[1] = {0};
+extern "C" unsigned int g_midiStatusResult = 0;
+extern "C" char g_midiCloseParams[1] = {0};
+extern "C" void* g_waveAudioOwnerWindow = 0;
+extern "C" unsigned int g_waveDeviceId = 0;
+extern "C" char g_waveStatusParams[1] = {0};
+extern "C" unsigned int g_waveStatusResult = 0;
+extern "C" unsigned int g_waveStatusItem = 0;
+extern "C" char g_waveCommandParams[1] = {0};
+extern "C" unsigned int g_wavePlaybackActive = 0;
 
 extern "C" unsigned long (__stdcall *PTR_mciSendCommandA_0040ccf0)(
     unsigned int device_id,

@@ -1,0 +1,137 @@
+// Semantic recovery candidate for OtRunIndianFoodGiftEvent @ 0x00417520.
+
+#if !defined(_MSC_VER) || !defined(_M_IX86)
+#error "This match-candidate file must be compiled with 32-bit MSVC."
+#endif
+
+#pragma pack(push, 1)
+struct JourneyState_00417520 {
+    char reserved_000[0x56];
+    short route_progress_marker;
+    char reserved_058[0x36];
+    short current_route;
+    char reserved_090[0x14];
+    short food_from_plants;
+    short food_from_hunting;
+};
+
+struct TrailEventTextState_00417520 {
+    void* first_argument;
+
+    void OtSetTrailEventTextDependency_00417520(int string_id);
+};
+
+struct TrailEventRunner_00417520 {
+    char reserved_00[6];
+    short message_count;
+    char reserved_08[8];
+    unsigned short food_gift_message_ids[8];
+
+    void OtPrimeActiveTrailEventContextDependency_00417520();
+    void OtRunIndianFoodGiftEvent_00017520_RealCpp();
+};
+#pragma pack(pop)
+
+extern "C" JourneyState_00417520* g_journeyState;
+extern "C" unsigned int g_trailEventTextArgument;
+extern "C" TrailEventTextState_00417520 g_trailEventRuntimeState;
+extern "C" void* g_trailEventDialogWindow;
+extern "C" char g_trailEventMessageBuffer[];
+extern "C" short __fastcall OtCountLivingPartyMembers_RealCpp(const void* party);
+extern "C" unsigned long (__stdcall *PTR_SendMessageA_0040feb0)(
+    void* window,
+    unsigned int message,
+    unsigned int wparam,
+    long lparam);
+
+void TrailEventRunner_00417520::OtPrimeActiveTrailEventContextDependency_00417520()
+{
+}
+
+void TrailEventTextState_00417520::OtSetTrailEventTextDependency_00417520(int)
+{
+}
+
+#pragma optimize("s", off)
+#pragma optimize("t", on)
+
+// Runs the helpful-Indian food gift event: selects the text variant for the
+// current trail segment, adds 30 pounds of food up to the 2000 pound cap, and
+// posts the formatted event message.
+void TrailEventRunner_00417520::OtRunIndianFoodGiftEvent_00017520_RealCpp()
+{
+    int current_route = g_journeyState->current_route;
+    TrailEventRunner_00417520* event = this;
+    short* food_from_hunting;
+    short plant_food;
+    short new_hunting_food;
+    int message_index;
+
+    event->OtPrimeActiveTrailEventContextDependency_00417520();
+
+    if (g_journeyState->route_progress_marker <= 10) {
+        switch (current_route) {
+        case 0:
+        case 1:
+        case 2:
+        case 3:
+            message_index = 2;
+            break;
+
+        case 4:
+        case 5:
+            message_index = 3;
+            break;
+
+        case 6:
+        case 7:
+            message_index = 4;
+            break;
+
+        case 8:
+        case 9:
+        case 10:
+            message_index = 5;
+            break;
+
+        case 11:
+        case 12:
+        case 13:
+            message_index = 6;
+            break;
+
+        default:
+            message_index = 7;
+            break;
+        }
+    } else {
+        message_index = 0;
+        if (g_journeyState->current_route > 10) {
+            message_index = 1;
+        }
+    }
+
+    food_from_hunting = &g_journeyState->food_from_hunting;
+    g_trailEventTextArgument = event->food_gift_message_ids[message_index];
+
+    new_hunting_food = static_cast<short>(*food_from_hunting + 30);
+    plant_food = g_journeyState->food_from_plants;
+    if (new_hunting_food + plant_food > 2000) {
+        *food_from_hunting = static_cast<short>(2000 - plant_food);
+    } else {
+        *food_from_hunting = new_hunting_food;
+    }
+
+    g_trailEventRuntimeState.OtSetTrailEventTextDependency_00417520(0x310);
+
+    if (OtCountLivingPartyMembers_RealCpp(g_journeyState) > 0 ||
+        event->message_count == 1) {
+        PTR_SendMessageA_0040feb0(
+            g_trailEventDialogWindow,
+            0x477,
+            static_cast<unsigned short>(event->message_count),
+            reinterpret_cast<long>(g_trailEventMessageBuffer));
+    }
+}
+
+#pragma optimize("", on)

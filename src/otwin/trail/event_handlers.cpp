@@ -11,30 +11,30 @@
 #error "This match-candidate file must be compiled with 32-bit MSVC."
 #endif
 
-extern "C" int DAT_0043bc04;
-extern "C" int DAT_00439108;
-extern "C" int DAT_004390ec = 0;
-extern "C" int DAT_0043b4b0 = 0;
-extern "C" int DAT_004390f0 = 0;
-extern "C" int DAT_00439e00 = 0;
-extern "C" void* DAT_004390a8 = 0;
-extern "C" void* DAT_004390ac = 0;
-extern "C" void* DAT_004390bc = 0;
-extern "C" void* DAT_0043b6a8 = 0;
-extern "C" char DAT_0043b650[1] = {0};
-extern "C" void* DAT_0043b64c = 0;
-extern "C" char DAT_0043b678[0x1d] = {0};
-extern "C" void* DAT_00439bd4 = 0;
-extern "C" const char DAT_0043a4f0[] = "";
-extern "C" const char DAT_0043a4e4[] = "";
-extern "C" const char DAT_0043a4d4[] = "";
-extern "C" const char DAT_00409e50[] = "";
-extern "C" const char DAT_00421020[] = "";
-extern "C" const char DAT_0040ded0[] = "";
-extern "C" const char DAT_0043b89c[];
-extern "C" void* DAT_0043a094 = 0;
-extern "C" void* DAT_0043b698 = 0;
-extern "C" short DAT_00439cf0[12] = {0};
+extern "C" int g_trailProgressStopPending;
+extern "C" int g_waveAudioAvailable;
+extern "C" int g_midiAudioEnabled = 0;
+extern "C" int g_midiPlaybackActive = 0;
+extern "C" int g_titleAttractAnimationEnabled = 0;
+extern "C" int g_titleAttractAlternateFrame = 0;
+extern "C" void* g_appInstance = 0;
+extern "C" void* g_resourceModule = 0;
+extern "C" void* g_gamePalette = 0;
+extern "C" void* g_trailEventTextArgument = 0;
+extern "C" char g_trailEventMessageBuffer[1] = {0};
+extern "C" void* g_trailEventDialogWindow = 0;
+extern "C" char g_trailEventTempText[0x1d] = {0};
+extern "C" void* g_graveSiteRuntime = 0;
+extern "C" const char g_steadyPaceMidiTheme[] = "";
+extern "C" const char g_strenuousPaceMidiTheme[] = "";
+extern "C" const char g_gruelingPaceMidiTheme[] = "";
+extern "C" const char OtGuideBookDialogProcDependency[] = "";
+extern "C" const char OtStatusDialogProcDependency[] = "";
+extern "C" const char OtTradeDialogProcDependency[] = "";
+extern "C" const char g_trailEventFollowupText[];
+extern "C" void* g_activeRouteDescriptor = 0;
+extern "C" void* g_cachedTrailResourceHandle = 0;
+extern "C" short g_calendarMonthLengths[12] = {0};
 
 extern "C" int __cdecl OtRandomBelow_RealCpp(int upper_bound);
 extern "C" void __cdecl OtTriggerTrailEventById_RealCpp(short event_id);
@@ -204,6 +204,7 @@ struct TrailEventRunner_00416c50 {
     void OtRunBrokenWagonWheelEvent_RealCpp();
     void OtRunBrokenWagonAxleEvent_RealCpp();
     void OtRunBrokenWagonTongueEvent_RealCpp();
+    void OtRunWildFruitEvent_RealCpp();
 };
 
 struct TrailEventTextState_0041ac80 {
@@ -303,10 +304,10 @@ struct MainWindowCloseState_00403470 {
 };
 #pragma pack(pop)
 
-extern "C" JourneyState_00424e30* DAT_00439d58;
-extern "C" TrailEventTextState_0041ac80 DAT_0043b6a0;
-extern "C" TrailEventVirtual_00416cb0* DAT_0043b5c8 = 0;
-extern "C" TrailGamePainter_0042f5c0* DAT_0043bc00 = 0;
+extern "C" JourneyState_00424e30* g_journeyState;
+extern "C" TrailEventTextState_0041ac80 g_trailEventRuntimeState;
+extern "C" TrailEventVirtual_00416cb0* g_pendingTrailEventDispatcher = 0;
+extern "C" TrailGamePainter_0042f5c0* g_trailGamePainter = 0;
 
 void TrailEventRunner_00416c50::OtPrimeActiveTrailEventContextDependency_RealCpp()
 {
@@ -396,8 +397,8 @@ extern "C" void __cdecl OtTriggerRandomBrokenWagonPartEvent_RealCpp()
 extern "C" int __fastcall OtCanAdvanceTrailAnimation_RealCpp(
     TrailAnimationState_0042cfc0* animation)
 {
-    if (DAT_0043bc04 == 0 &&
-        DAT_00439d58->route_stop_flags == 0 &&
+    if (g_trailProgressStopPending == 0 &&
+        g_journeyState->route_stop_flags == 0 &&
         animation->river_crossing_mode != 2 &&
         animation->travel_submode != 1) {
         unsigned int progress_end = animation->progress_end;
@@ -418,14 +419,14 @@ extern "C" unsigned int __fastcall OtSelectRouteLocationBitmapResourceId_RealCpp
 {
     int variant_index = 0;
 
-    if (DAT_00439d58->river_route_state != 0) {
+    if (g_journeyState->river_route_state != 0) {
         variant_index = 2;
-    } else if (DAT_00439d58->late_season_marker >= 8 &&
-               DAT_00439d58->late_season_marker <= 10) {
+    } else if (g_journeyState->late_season_marker >= 8 &&
+               g_journeyState->late_season_marker <= 10) {
         variant_index = 4;
     }
 
-    if (DAT_00439d58->weather_variant > 0) {
+    if (g_journeyState->weather_variant > 0) {
         ++variant_index;
     }
 
@@ -460,19 +461,19 @@ void RuntimeWindowState_00405720::OtToggleMenuItemCheckState_RealCpp(
 // enabled.
 extern "C" void __stdcall OtPlayTrailPaceTheme_RealCpp(void* owner_window)
 {
-    if (DAT_00439108 != 0) {
-        short pace = DAT_00439d58->trail_pace;
+    if (g_waveAudioAvailable != 0) {
+        short pace = g_journeyState->trail_pace;
         if (pace == 0) {
-            OtOpenMidiThemeDependency_RealCpp(owner_window, DAT_0043a4f0);
+            OtOpenMidiThemeDependency_RealCpp(owner_window, g_steadyPaceMidiTheme);
             return;
         }
 
         if (pace == 1) {
-            OtOpenMidiThemeDependency_RealCpp(owner_window, DAT_0043a4e4);
+            OtOpenMidiThemeDependency_RealCpp(owner_window, g_strenuousPaceMidiTheme);
             return;
         }
 
-        OtOpenMidiThemeDependency_RealCpp(owner_window, DAT_0043a4d4);
+        OtOpenMidiThemeDependency_RealCpp(owner_window, g_gruelingPaceMidiTheme);
     }
 }
 
@@ -489,13 +490,13 @@ void TrailUiState_0042b370::OtPauseTrailTravel_RealCpp(void* owner_window)
         state->travel_submode = 1;
         OtSetTrailTravelPausedControlsDependency_RealCpp(owner, 1);
 
-        if (DAT_0043b4b0 != 0) {
+        if (g_midiPlaybackActive != 0) {
             OtStopMidiAudioDependency2_RealCpp();
         }
 
-        if (DAT_00439108 != 0) {
+        if (g_waveAudioAvailable != 0) {
             OtCloseWaveAudioDeviceDependency_RealCpp();
-        } else if (DAT_0043b4b0 != 0) {
+        } else if (g_midiPlaybackActive != 0) {
             OtCloseMidiAudioDeviceDependency_RealCpp();
         }
 
@@ -515,16 +516,16 @@ void TrailUiState_0042b370::OtOpenGuideBookDialog_RealCpp(
     TrailUiState_0042b370* state = this;
 
     OtRunModalDialogAndRefreshParent_RealCpp(
-        DAT_004390ac,
+        g_resourceModule,
         owner,
-        const_cast<char*>(DAT_00409e50),
+        const_cast<char*>(OtGuideBookDialogProcDependency),
         reinterpret_cast<const char*>(0xfa),
         guide_page);
 
-    if (DAT_004390ec != 0 &&
+    if (g_midiAudioEnabled != 0 &&
         state->travel_submode != 0 &&
-        DAT_0043bc04 != 0 &&
-        DAT_00439d58->route_stop_flags == 0) {
+        g_trailProgressStopPending != 0 &&
+        g_journeyState->route_stop_flags == 0) {
         static_cast<TrailUiState_0042b370*>(state->route_audio_context)
             ->OtPlayCurrentRouteAudioCueDependency_RealCpp(owner);
     }
@@ -544,16 +545,16 @@ void TrailUiState_0042b370::OtOpenStatusDialog_RealCpp(void* owner_window)
     }
 
     PTR_CreateDialogParamA_0042b980(
-        DAT_004390a8,
+        g_appInstance,
         reinterpret_cast<const char*>(0xf1),
         owner,
         state->active_dialog,
         0);
 
-    if (DAT_004390ec != 0 &&
+    if (g_midiAudioEnabled != 0 &&
         state->travel_submode != 0 &&
-        DAT_0043bc04 != 0 &&
-        DAT_00439d58->route_stop_flags == 0) {
+        g_trailProgressStopPending != 0 &&
+        g_journeyState->route_stop_flags == 0) {
         static_cast<TrailUiState_0042b370*>(state->route_audio_context)
             ->OtPlayCurrentRouteAudioCueDependency_RealCpp(owner);
     }
@@ -568,18 +569,18 @@ void TrailUiState_0042b370::OtOpenCyclingTalkDialog_RealCpp(void* owner_window)
     void* owner = owner_window;
 
     OtRunModalDialogAndRefreshParent_RealCpp(
-        DAT_004390ac,
+        g_resourceModule,
         owner,
-        const_cast<char*>(DAT_00421020),
+        const_cast<char*>(OtStatusDialogProcDependency),
         reinterpret_cast<const char*>(0xf5),
         state->cycling_dialog_index);
 
     state->cycling_dialog_index = (state->cycling_dialog_index + 1) % 3;
 
-    if (DAT_004390ec != 0 &&
+    if (g_midiAudioEnabled != 0 &&
         state->travel_submode != 0 &&
-        DAT_0043bc04 != 0 &&
-        DAT_00439d58->route_stop_flags == 0) {
+        g_trailProgressStopPending != 0 &&
+        g_journeyState->route_stop_flags == 0) {
         static_cast<TrailUiState_0042b370*>(state->route_audio_context)
             ->OtPlayCurrentRouteAudioCueDependency_RealCpp(owner);
     }
@@ -592,27 +593,27 @@ void TrailUiState_0042b370::OtOpenCyclingTalkDialog_RealCpp(void* owner_window)
 // accepted.
 void TrailUiState_0042b370::OtRunTradeSelectionDialog_RealCpp(void* owner_window)
 {
-    int accepted = 0;
+    int accepted;
     TrailUiState_0042b370* state = this;
     void* owner = owner_window;
 
     OtRunModalDialogAndRefreshParent_RealCpp(
-        DAT_004390a8,
+        g_appInstance,
         owner,
-        const_cast<char*>(DAT_0040ded0),
+        const_cast<char*>(OtTradeDialogProcDependency),
         reinterpret_cast<const char*>(0xfc),
         reinterpret_cast<long>(&accepted));
 
     if (accepted != 0) {
         static_cast<TradeState_0042ba70*>(state->trade_state)
-            ->OtSetTradeDialogPromptDependency_RealCpp(DAT_0043b89c);
+            ->OtSetTradeDialogPromptDependency_RealCpp(g_trailEventFollowupText);
         state->OtRefreshTrailTravelAfterDialogDependency_RealCpp(owner);
     }
 
-    if (DAT_004390ec != 0 &&
+    if (g_midiAudioEnabled != 0 &&
         state->travel_submode != 0 &&
-        DAT_0043bc04 != 0 &&
-        DAT_00439d58->route_stop_flags == 0) {
+        g_trailProgressStopPending != 0 &&
+        g_journeyState->route_stop_flags == 0) {
         static_cast<TrailUiState_0042b370*>(state->route_audio_context)
             ->OtPlayCurrentRouteAudioCueDependency_RealCpp(owner);
     }
@@ -627,16 +628,16 @@ void TrailEventRunner_00416c50::OtRunNoWaterEvent_RealCpp()
     TrailEventRunner_00416c50* event = this;
 
     event->OtPrimeActiveTrailEventContextDependency_RealCpp();
-    DAT_00439d58->delay_days = 10;
-    DAT_0043b6a0.OtSetTrailEventTextDependency_RealCpp(0x2e0);
+    g_journeyState->delay_days = 10;
+    g_trailEventRuntimeState.OtSetTrailEventTextDependency_RealCpp(0x2e0);
 
-    if (OtCountLivingPartyMembers_RealCpp(DAT_00439d58) > 0 ||
+    if (OtCountLivingPartyMembers_RealCpp(g_journeyState) > 0 ||
         event->message_count == 1) {
         PTR_SendMessageA_0040feb0(
-            DAT_0043b64c,
+            g_trailEventDialogWindow,
             0x477,
             static_cast<unsigned short>(event->message_count),
-            reinterpret_cast<long>(DAT_0043b650));
+            reinterpret_cast<long>(g_trailEventMessageBuffer));
     }
 }
 
@@ -648,16 +649,16 @@ void TrailEventRunner_00416c50::OtRunBadWaterEvent_RealCpp()
     TrailEventRunner_00416c50* event = this;
 
     event->OtPrimeActiveTrailEventContextDependency_RealCpp();
-    DAT_00439d58->delay_days = 20;
-    DAT_0043b6a0.OtSetTrailEventTextDependency_RealCpp(0x2f6);
+    g_journeyState->delay_days = 20;
+    g_trailEventRuntimeState.OtSetTrailEventTextDependency_RealCpp(0x2f6);
 
-    if (OtCountLivingPartyMembers_RealCpp(DAT_00439d58) > 0 ||
+    if (OtCountLivingPartyMembers_RealCpp(g_journeyState) > 0 ||
         event->message_count == 1) {
         PTR_SendMessageA_0040feb0(
-            DAT_0043b64c,
+            g_trailEventDialogWindow,
             0x477,
             static_cast<unsigned short>(event->message_count),
-            reinterpret_cast<long>(DAT_0043b650));
+            reinterpret_cast<long>(g_trailEventMessageBuffer));
     }
 }
 
@@ -669,16 +670,16 @@ void TrailEventRunner_00416c50::OtRunRoughTrailEvent_RealCpp()
     TrailEventRunner_00416c50* event = this;
 
     event->OtPrimeActiveTrailEventContextDependency_RealCpp();
-    DAT_00439d58->delay_days = 10;
-    DAT_0043b6a0.OtSetTrailEventTextDependency_RealCpp(0x324);
+    g_journeyState->delay_days = 10;
+    g_trailEventRuntimeState.OtSetTrailEventTextDependency_RealCpp(0x324);
 
-    if (OtCountLivingPartyMembers_RealCpp(DAT_00439d58) > 0 ||
+    if (OtCountLivingPartyMembers_RealCpp(g_journeyState) > 0 ||
         event->message_count == 1) {
         PTR_SendMessageA_0040feb0(
-            DAT_0043b64c,
+            g_trailEventDialogWindow,
             0x477,
             static_cast<unsigned short>(event->message_count),
-            reinterpret_cast<long>(DAT_0043b650));
+            reinterpret_cast<long>(g_trailEventMessageBuffer));
     }
 }
 
@@ -691,16 +692,16 @@ void TrailEventRunner_00416c50::OtRunDustStormEvent_RealCpp()
 
     event->OtPrimeActiveTrailEventContextDependency_RealCpp();
     event->OtSetTrailDelayDaysDependency_RealCpp(1);
-    DAT_00439d58->weather_variant = 10;
-    DAT_0043b6a0.OtSetTrailEventTextDependency_RealCpp(0x2d4);
+    g_journeyState->weather_variant = 10;
+    g_trailEventRuntimeState.OtSetTrailEventTextDependency_RealCpp(0x2d4);
 
-    if (OtCountLivingPartyMembers_RealCpp(DAT_00439d58) > 0 ||
+    if (OtCountLivingPartyMembers_RealCpp(g_journeyState) > 0 ||
         event->message_count == 1) {
         PTR_SendMessageA_0040feb0(
-            DAT_0043b64c,
+            g_trailEventDialogWindow,
             0x477,
             static_cast<unsigned short>(event->message_count),
-            reinterpret_cast<long>(DAT_0043b650));
+            reinterpret_cast<long>(g_trailEventMessageBuffer));
     }
 }
 
@@ -713,16 +714,16 @@ void TrailEventRunner_00416c50::OtRunHeavyFogEvent_RealCpp()
 
     event->OtPrimeActiveTrailEventContextDependency_RealCpp();
     event->OtSetTrailDelayDaysDependency_RealCpp(1);
-    DAT_00439d58->weather_variant = 11;
-    DAT_0043b6a0.OtSetTrailEventTextDependency_RealCpp(0x2d8);
+    g_journeyState->weather_variant = 11;
+    g_trailEventRuntimeState.OtSetTrailEventTextDependency_RealCpp(0x2d8);
 
-    if (OtCountLivingPartyMembers_RealCpp(DAT_00439d58) > 0 ||
+    if (OtCountLivingPartyMembers_RealCpp(g_journeyState) > 0 ||
         event->message_count == 1) {
         PTR_SendMessageA_0040feb0(
-            DAT_0043b64c,
+            g_trailEventDialogWindow,
             0x477,
             static_cast<unsigned short>(event->message_count),
-            reinterpret_cast<long>(DAT_0043b650));
+            reinterpret_cast<long>(g_trailEventMessageBuffer));
     }
 }
 
@@ -737,15 +738,15 @@ void TrailEventRunner_00416c50::OtRunTrailImpassableEvent_RealCpp()
     event->OtPrimeActiveTrailEventContextDependency_RealCpp();
     delay_days = static_cast<short>(OtRandomBelow_RealCpp(10) + 1);
     event->OtSetTrailDelayDaysDependency_RealCpp(delay_days);
-    DAT_0043b6a0.OtSetTrailEventTextDependency_RealCpp(0x30c);
+    g_trailEventRuntimeState.OtSetTrailEventTextDependency_RealCpp(0x30c);
 
-    if (OtCountLivingPartyMembers_RealCpp(DAT_00439d58) > 0 ||
+    if (OtCountLivingPartyMembers_RealCpp(g_journeyState) > 0 ||
         event->message_count == 1) {
         PTR_SendMessageA_0040feb0(
-            DAT_0043b64c,
+            g_trailEventDialogWindow,
             0x477,
             static_cast<unsigned short>(event->message_count),
-            reinterpret_cast<long>(DAT_0043b650));
+            reinterpret_cast<long>(g_trailEventMessageBuffer));
     }
 }
 
@@ -760,15 +761,15 @@ void TrailEventRunner_00416c50::OtRunWanderingOxEvent_RealCpp()
     event->OtPrimeActiveTrailEventContextDependency_RealCpp();
     delay_days = static_cast<short>(OtRandomBelow_RealCpp(3) + 1);
     event->OtSetTrailDelayDaysDependency_RealCpp(delay_days);
-    DAT_0043b6a0.OtSetTrailEventTextDependency_RealCpp(0x314);
+    g_trailEventRuntimeState.OtSetTrailEventTextDependency_RealCpp(0x314);
 
-    if (OtCountLivingPartyMembers_RealCpp(DAT_00439d58) > 0 ||
+    if (OtCountLivingPartyMembers_RealCpp(g_journeyState) > 0 ||
         event->message_count == 1) {
         PTR_SendMessageA_0040feb0(
-            DAT_0043b64c,
+            g_trailEventDialogWindow,
             0x477,
             static_cast<unsigned short>(event->message_count),
-            reinterpret_cast<long>(DAT_0043b650));
+            reinterpret_cast<long>(g_trailEventMessageBuffer));
     }
 }
 
@@ -783,15 +784,15 @@ void TrailEventRunner_00416c50::OtRunLostTrailEvent_RealCpp()
     event->OtPrimeActiveTrailEventContextDependency_RealCpp();
     delay_days = static_cast<short>(OtRandomBelow_RealCpp(5) + 1);
     event->OtSetTrailDelayDaysDependency_RealCpp(delay_days);
-    DAT_0043b6a0.OtSetTrailEventTextDependency_RealCpp(0x31c);
+    g_trailEventRuntimeState.OtSetTrailEventTextDependency_RealCpp(0x31c);
 
-    if (OtCountLivingPartyMembers_RealCpp(DAT_00439d58) > 0 ||
+    if (OtCountLivingPartyMembers_RealCpp(g_journeyState) > 0 ||
         event->message_count == 1) {
         PTR_SendMessageA_0040feb0(
-            DAT_0043b64c,
+            g_trailEventDialogWindow,
             0x477,
             static_cast<unsigned short>(event->message_count),
-            reinterpret_cast<long>(DAT_0043b650));
+            reinterpret_cast<long>(g_trailEventMessageBuffer));
     }
 }
 
@@ -806,15 +807,15 @@ void TrailEventRunner_00416c50::OtRunSnowboundWagonEvent_RealCpp()
     event->OtPrimeActiveTrailEventContextDependency_RealCpp();
     delay_days = static_cast<short>(OtRandomBelow_RealCpp(10) + 1);
     event->OtSetTrailDelayDaysDependency_RealCpp(delay_days);
-    DAT_0043b6a0.OtSetTrailEventTextDependency_RealCpp(0x32c);
+    g_trailEventRuntimeState.OtSetTrailEventTextDependency_RealCpp(0x32c);
 
-    if (OtCountLivingPartyMembers_RealCpp(DAT_00439d58) > 0 ||
+    if (OtCountLivingPartyMembers_RealCpp(g_journeyState) > 0 ||
         event->message_count == 1) {
         PTR_SendMessageA_0040feb0(
-            DAT_0043b64c,
+            g_trailEventDialogWindow,
             0x477,
             static_cast<unsigned short>(event->message_count),
-            reinterpret_cast<long>(DAT_0043b650));
+            reinterpret_cast<long>(g_trailEventMessageBuffer));
     }
 }
 
@@ -829,15 +830,15 @@ void TrailEventRunner_00416c50::OtRunWrongTrailEvent_RealCpp()
     event->OtPrimeActiveTrailEventContextDependency_RealCpp();
     delay_days = static_cast<short>(OtRandomBelow_RealCpp(5) + 1);
     event->OtSetTrailDelayDaysDependency_RealCpp(delay_days);
-    DAT_0043b6a0.OtSetTrailEventTextDependency_RealCpp(0x334);
+    g_trailEventRuntimeState.OtSetTrailEventTextDependency_RealCpp(0x334);
 
-    if (OtCountLivingPartyMembers_RealCpp(DAT_00439d58) > 0 ||
+    if (OtCountLivingPartyMembers_RealCpp(g_journeyState) > 0 ||
         event->message_count == 1) {
         PTR_SendMessageA_0040feb0(
-            DAT_0043b64c,
+            g_trailEventDialogWindow,
             0x477,
             static_cast<unsigned short>(event->message_count),
-            reinterpret_cast<long>(DAT_0043b650));
+            reinterpret_cast<long>(g_trailEventMessageBuffer));
     }
 }
 
@@ -849,14 +850,14 @@ void TrailEventRunner_00416c50::OtRunBrokenWagonWheelEvent_RealCpp()
 {
     TrailEventRunner_00416c50* event = this;
 
-    PTR_LoadStringA_004177e0(DAT_004390a8, 0x38a, DAT_0043b678, 0x1d);
-    JourneyState_00424e30* source = DAT_00439d58;
-    DAT_0043b6a8 = DAT_0043b678;
+    PTR_LoadStringA_004177e0(g_appInstance, 0x38a, g_trailEventTempText, 0x1d);
+    JourneyState_00424e30* source = g_journeyState;
+    g_trailEventTextArgument = g_trailEventTempText;
     short wheels = OtResolveBrokenSupplyEventDependency_RealCpp(
         event,
         source->wagon_wheels,
         2);
-    JourneyState_00424e30* journey = DAT_00439d58;
+    JourneyState_00424e30* journey = g_journeyState;
     short* flags = &journey->route_stop_flags;
     short route_stop_flags = *flags;
     short spare_flag = static_cast<short>(route_stop_flags & 2);
@@ -879,14 +880,14 @@ void TrailEventRunner_00416c50::OtRunBrokenWagonAxleEvent_RealCpp()
 {
     TrailEventRunner_00416c50* event = this;
 
-    PTR_LoadStringA_004177e0(DAT_004390a8, 0x38c, DAT_0043b678, 0x1d);
-    JourneyState_00424e30* source = DAT_00439d58;
-    DAT_0043b6a8 = DAT_0043b678;
+    PTR_LoadStringA_004177e0(g_appInstance, 0x38c, g_trailEventTempText, 0x1d);
+    JourneyState_00424e30* source = g_journeyState;
+    g_trailEventTextArgument = g_trailEventTempText;
     short axles = OtResolveBrokenSupplyEventDependency_RealCpp(
         event,
         source->wagon_axles,
         4);
-    JourneyState_00424e30* journey = DAT_00439d58;
+    JourneyState_00424e30* journey = g_journeyState;
     short* flags = &journey->route_stop_flags;
     short route_stop_flags = *flags;
     short spare_flag = static_cast<short>(route_stop_flags & 4);
@@ -909,14 +910,14 @@ void TrailEventRunner_00416c50::OtRunBrokenWagonTongueEvent_RealCpp()
 {
     TrailEventRunner_00416c50* event = this;
 
-    PTR_LoadStringA_004177e0(DAT_004390a8, 0x38e, DAT_0043b678, 0x1d);
-    JourneyState_00424e30* source = DAT_00439d58;
-    DAT_0043b6a8 = DAT_0043b678;
+    PTR_LoadStringA_004177e0(g_appInstance, 0x38e, g_trailEventTempText, 0x1d);
+    JourneyState_00424e30* source = g_journeyState;
+    g_trailEventTextArgument = g_trailEventTempText;
     short tongues = OtResolveBrokenSupplyEventDependency_RealCpp(
         event,
         source->wagon_tongues,
         8);
-    JourneyState_00424e30* journey = DAT_00439d58;
+    JourneyState_00424e30* journey = g_journeyState;
     short* flags = &journey->route_stop_flags;
     short route_stop_flags = *flags;
     short spare_flag = static_cast<short>(route_stop_flags & 8);
@@ -939,18 +940,18 @@ void TrailEventRunner_00416c50::OtRunGraveSiteEvent_RealCpp()
     TrailEventRunner_00416c50* event = this;
 
     event->OtPrimeActiveTrailEventContextDependency_RealCpp();
-    DAT_0043b6a0.OtSetTrailEventTextDependency_RealCpp(0x2ee);
+    g_trailEventRuntimeState.OtSetTrailEventTextDependency_RealCpp(0x2ee);
 
-    if (OtCountLivingPartyMembers_RealCpp(DAT_00439d58) > 0 ||
+    if (OtCountLivingPartyMembers_RealCpp(g_journeyState) > 0 ||
         event->message_count == 1) {
         PTR_SendMessageA_0040feb0(
-            DAT_0043b64c,
+            g_trailEventDialogWindow,
             0x477,
             static_cast<unsigned short>(event->message_count),
-            reinterpret_cast<long>(DAT_0043b650));
+            reinterpret_cast<long>(g_trailEventMessageBuffer));
     }
 
-    *reinterpret_cast<int*>(static_cast<char*>(DAT_00439bd4) + 0x44) = 1;
+    *reinterpret_cast<int*>(static_cast<char*>(g_graveSiteRuntime) + 0x44) = 1;
 }
 
 // 004165f0
@@ -966,18 +967,18 @@ void TrailEventRunner_00416c50::OtRunPartyRecoveryEvent_RealCpp()
     do {
         int member_index = index;
         if (event->party_member_event_pending[member_index] == 1) {
-            DAT_0043b6a0.first_argument =
-                &DAT_00439d58->party_member_names[member_index][0];
-            DAT_0043b6a0.OtSetTrailEventTextDependency_RealCpp(0x2c8);
+            g_trailEventRuntimeState.first_argument =
+                &g_journeyState->party_member_names[member_index][0];
+            g_trailEventRuntimeState.OtSetTrailEventTextDependency_RealCpp(0x2c8);
             event->party_member_event_pending[member_index] = 0;
 
-            if (OtCountLivingPartyMembers_RealCpp(DAT_00439d58) > 0 ||
+            if (OtCountLivingPartyMembers_RealCpp(g_journeyState) > 0 ||
                 event->message_count == 1) {
                 PTR_SendMessageA_0040feb0(
-                    DAT_0043b64c,
+                    g_trailEventDialogWindow,
                     0x477,
                     static_cast<unsigned short>(event->message_count),
-                    reinterpret_cast<long>(DAT_0043b650));
+                    reinterpret_cast<long>(g_trailEventMessageBuffer));
             }
         }
         ++index;
@@ -994,24 +995,24 @@ void TrailEventRunner_00416c50::OtRunLostPartyMemberEvent_RealCpp()
     short member_index;
 
     event->OtPrimeActiveTrailEventContextDependency_RealCpp();
-    member_index = OtChooseRandomLivingPartyMemberSlotDependency_RealCpp(DAT_00439d58);
+    member_index = OtChooseRandomLivingPartyMemberSlotDependency_RealCpp(g_journeyState);
     if (member_index != 0) {
-        DAT_0043b6a0.first_argument =
-            &DAT_00439d58->party_member_names[member_index][0];
+        g_trailEventRuntimeState.first_argument =
+            &g_journeyState->party_member_names[member_index][0];
 
         event->OtSetTrailDelayDaysDependency_RealCpp(
             static_cast<short>(OtRandomBelow_RealCpp(5) + 1));
 
-        DAT_0043b6a0.OtSetTrailEventTextDependency_RealCpp(
+        g_trailEventRuntimeState.OtSetTrailEventTextDependency_RealCpp(
             OtRandomBelow_RealCpp(3) + 0x318);
 
-        if (OtCountLivingPartyMembers_RealCpp(DAT_00439d58) > 0 ||
+        if (OtCountLivingPartyMembers_RealCpp(g_journeyState) > 0 ||
             event->message_count == 1) {
             PTR_SendMessageA_0040feb0(
-                DAT_0043b64c,
+                g_trailEventDialogWindow,
                 0x477,
                 static_cast<unsigned short>(event->message_count),
-                reinterpret_cast<long>(DAT_0043b650));
+                reinterpret_cast<long>(g_trailEventMessageBuffer));
         }
     }
 }
@@ -1031,25 +1032,25 @@ void TrailEventRunner_00416c50::OtRunNoGrassForOxenEvent_RealCpp()
         int);
     void* instance;
 
-    if (DAT_00439d58->oxen_count != 0) {
+    if (g_journeyState->oxen_count != 0) {
         event->OtPrimeActiveTrailEventContextDependency_RealCpp();
         load_string = PTR_LoadStringA_004177e0;
-        instance = DAT_004390a8;
+        instance = g_appInstance;
         load_string(
             instance,
-            (DAT_00439d58->oxen_count > 1) + 0x384,
+            (g_journeyState->oxen_count > 1) + 0x384,
             ox_text,
             9);
-        DAT_0043b6a8 = ox_text;
-        DAT_0043b6a0.OtSetTrailEventTextDependency_RealCpp(0x320);
+        g_trailEventTextArgument = ox_text;
+        g_trailEventRuntimeState.OtSetTrailEventTextDependency_RealCpp(0x320);
 
-        if (OtCountLivingPartyMembers_RealCpp(DAT_00439d58) > 0 ||
+        if (OtCountLivingPartyMembers_RealCpp(g_journeyState) > 0 ||
             event->message_count == 1) {
             PTR_SendMessageA_0040feb0(
-                DAT_0043b64c,
+                g_trailEventDialogWindow,
                 0x477,
                 static_cast<unsigned short>(event->message_count),
-                reinterpret_cast<long>(DAT_0043b650));
+                reinterpret_cast<long>(g_trailEventMessageBuffer));
         }
     }
 }
@@ -1061,29 +1062,29 @@ void TrailEventRunner_00416c50::OtRunNoGrassForOxenEvent_RealCpp()
 void TrailEventRunner_00416c50::OtRunBrokenArmEvent_RealCpp()
 {
     TrailEventRunner_00416c50* event = this;
-    int member_index = OtChooseRandomLivingPartyMemberSlotDependency_RealCpp(DAT_00439d58);
+    int member_index = OtChooseRandomLivingPartyMemberSlotDependency_RealCpp(g_journeyState);
     short recovery_days;
     short* recovery_slot;
 
-    DAT_00439d58->member_state[member_index] = 8;
+    g_journeyState->member_state[member_index] = 8;
     recovery_days = static_cast<short>(OtRandomBelow_RealCpp(6) + 0x1c);
-    recovery_slot = &DAT_00439d58->recovery_days[member_index];
+    recovery_slot = &g_journeyState->recovery_days[member_index];
     if (*recovery_slot < recovery_days) {
         *recovery_slot = recovery_days;
     }
 
     event->OtPrimeActiveTrailEventContextDependency_RealCpp();
-    DAT_0043b6a0.first_argument =
-        &DAT_00439d58->party_member_names[member_index][0];
-    DAT_0043b6a0.OtSetTrailEventTextDependency_RealCpp(0x2fa);
+    g_trailEventRuntimeState.first_argument =
+        &g_journeyState->party_member_names[member_index][0];
+    g_trailEventRuntimeState.OtSetTrailEventTextDependency_RealCpp(0x2fa);
 
-    if (OtCountLivingPartyMembers_RealCpp(DAT_00439d58) > 0 ||
+    if (OtCountLivingPartyMembers_RealCpp(g_journeyState) > 0 ||
         event->message_count == 1) {
         PTR_SendMessageA_0040feb0(
-            DAT_0043b64c,
+            g_trailEventDialogWindow,
             0x477,
             static_cast<unsigned short>(event->message_count),
-            reinterpret_cast<long>(DAT_0043b650));
+            reinterpret_cast<long>(g_trailEventMessageBuffer));
     }
 }
 
@@ -1094,29 +1095,29 @@ void TrailEventRunner_00416c50::OtRunBrokenArmEvent_RealCpp()
 void TrailEventRunner_00416c50::OtRunBrokenLegEvent_RealCpp()
 {
     TrailEventRunner_00416c50* event = this;
-    int member_index = OtChooseRandomLivingPartyMemberSlotDependency_RealCpp(DAT_00439d58);
+    int member_index = OtChooseRandomLivingPartyMemberSlotDependency_RealCpp(g_journeyState);
     short recovery_days;
     short* recovery_slot;
 
-    DAT_00439d58->member_state[member_index] = 7;
+    g_journeyState->member_state[member_index] = 7;
     recovery_days = static_cast<short>(OtRandomBelow_RealCpp(6) + 0x1c);
-    recovery_slot = &DAT_00439d58->recovery_days[member_index];
+    recovery_slot = &g_journeyState->recovery_days[member_index];
     if (*recovery_slot < recovery_days) {
         *recovery_slot = recovery_days;
     }
 
     event->OtPrimeActiveTrailEventContextDependency_RealCpp();
-    DAT_0043b6a0.first_argument =
-        &DAT_00439d58->party_member_names[member_index][0];
-    DAT_0043b6a0.OtSetTrailEventTextDependency_RealCpp(0x2fe);
+    g_trailEventRuntimeState.first_argument =
+        &g_journeyState->party_member_names[member_index][0];
+    g_trailEventRuntimeState.OtSetTrailEventTextDependency_RealCpp(0x2fe);
 
-    if (OtCountLivingPartyMembers_RealCpp(DAT_00439d58) > 0 ||
+    if (OtCountLivingPartyMembers_RealCpp(g_journeyState) > 0 ||
         event->message_count == 1) {
         PTR_SendMessageA_0040feb0(
-            DAT_0043b64c,
+            g_trailEventDialogWindow,
             0x477,
             static_cast<unsigned short>(event->message_count),
-            reinterpret_cast<long>(DAT_0043b650));
+            reinterpret_cast<long>(g_trailEventMessageBuffer));
     }
 }
 
@@ -1132,26 +1133,26 @@ void TrailEventRunner_00416c50::OtRunSnakeBiteEvent_RealCpp()
     short* recovery_slot;
 
     event->OtPrimeActiveTrailEventContextDependency_RealCpp();
-    member_index = OtChooseRandomLivingPartyMemberSlotDependency_RealCpp(DAT_00439d58);
+    member_index = OtChooseRandomLivingPartyMemberSlotDependency_RealCpp(g_journeyState);
     recovery_days = static_cast<short>(OtRandomBelow_RealCpp(4) + 9);
     member_index32 = member_index;
-    DAT_00439d58->member_state[member_index32] = 9;
-    recovery_slot = &DAT_00439d58->recovery_days[member_index32];
+    g_journeyState->member_state[member_index32] = 9;
+    recovery_slot = &g_journeyState->recovery_days[member_index32];
     if (*recovery_slot < recovery_days) {
         *recovery_slot = recovery_days;
     }
 
-    DAT_0043b6a0.first_argument =
-        &DAT_00439d58->party_member_names[member_index32][0];
-    DAT_0043b6a0.OtSetTrailEventTextDependency_RealCpp(0x328);
+    g_trailEventRuntimeState.first_argument =
+        &g_journeyState->party_member_names[member_index32][0];
+    g_trailEventRuntimeState.OtSetTrailEventTextDependency_RealCpp(0x328);
 
-    if (OtCountLivingPartyMembers_RealCpp(DAT_00439d58) > 0 ||
+    if (OtCountLivingPartyMembers_RealCpp(g_journeyState) > 0 ||
         event->message_count == 1) {
         PTR_SendMessageA_0040feb0(
-            DAT_0043b64c,
+            g_trailEventDialogWindow,
             0x477,
             static_cast<unsigned short>(event->message_count),
-            reinterpret_cast<long>(DAT_0043b650));
+            reinterpret_cast<long>(g_trailEventMessageBuffer));
     }
 }
 
@@ -1164,35 +1165,35 @@ void TrailEventRunner_00416c50::OtRunOxSickEvent_RealCpp()
     TrailEventRunner_00416c50* event = this;
     short* sick_flag;
 
-    if (DAT_00439d58->oxen_count != 0) {
-        if (DAT_00439d58->trail_condition == 4 &&
+    if (g_journeyState->oxen_count != 0) {
+        if (g_journeyState->trail_condition == 4 &&
             static_cast<short>(OtRandomBelow_RealCpp(2)) != 0) {
             return;
         }
 
-        sick_flag = &DAT_00439d58->ox_sick;
+        sick_flag = &g_journeyState->ox_sick;
         if (*sick_flag != 0) {
-            DAT_0043b5c8->OtDispatchPendingEventDependency_RealCpp();
+            g_pendingTrailEventDispatcher->OtDispatchPendingEventDependency_RealCpp();
             return;
         }
 
         *sick_flag = 1;
         event->OtPrimeActiveTrailEventContextDependency_RealCpp();
-        DAT_0043b6a0.OtSetTrailEventTextDependency_RealCpp(0x2e4);
+        g_trailEventRuntimeState.OtSetTrailEventTextDependency_RealCpp(0x2e4);
 
-        if (OtCountLivingPartyMembers_RealCpp(DAT_00439d58) > 0 ||
+        if (OtCountLivingPartyMembers_RealCpp(g_journeyState) > 0 ||
             event->message_count == 1) {
             PTR_SendMessageA_0040feb0(
-                DAT_0043b64c,
+                g_trailEventDialogWindow,
                 0x477,
                 static_cast<unsigned short>(event->message_count),
-                reinterpret_cast<long>(DAT_0043b650));
+                reinterpret_cast<long>(g_trailEventMessageBuffer));
         }
 
-        if (DAT_00439d58->oxen_count == 1) {
-            *reinterpret_cast<unsigned char*>(&DAT_00439d58->route_stop_flags) =
+        if (g_journeyState->oxen_count == 1) {
+            *reinterpret_cast<unsigned char*>(&g_journeyState->route_stop_flags) =
                 static_cast<unsigned char>(
-                    *reinterpret_cast<unsigned char*>(&DAT_00439d58->route_stop_flags) | 1);
+                    *reinterpret_cast<unsigned char*>(&g_journeyState->route_stop_flags) | 1);
         }
     }
 }
@@ -1206,18 +1207,18 @@ void TrailEventRunner_00416c50::OtRunSevereStormEvent_RealCpp()
 
     event->OtPrimeActiveTrailEventContextDependency_RealCpp();
     event->OtSetTrailDelayDaysDependency_RealCpp(1);
-    DAT_00439d58->weather_variant = 7;
-    DAT_00439d58->storm_distance_penalty =
-        static_cast<short>(DAT_00439d58->storm_distance_penalty + 100);
-    DAT_0043b6a0.OtSetTrailEventTextDependency_RealCpp(0x2ea);
+    g_journeyState->weather_variant = 7;
+    g_journeyState->storm_distance_penalty =
+        static_cast<short>(g_journeyState->storm_distance_penalty + 100);
+    g_trailEventRuntimeState.OtSetTrailEventTextDependency_RealCpp(0x2ea);
 
-    if (OtCountLivingPartyMembers_RealCpp(DAT_00439d58) > 0 ||
+    if (OtCountLivingPartyMembers_RealCpp(g_journeyState) > 0 ||
         event->message_count == 1) {
         PTR_SendMessageA_0040feb0(
-            DAT_0043b64c,
+            g_trailEventDialogWindow,
             0x477,
             static_cast<unsigned short>(event->message_count),
-            reinterpret_cast<long>(DAT_0043b650));
+            reinterpret_cast<long>(g_trailEventMessageBuffer));
     }
 }
 
@@ -1230,18 +1231,65 @@ void TrailEventRunner_00416c50::OtRunHailStormEvent_RealCpp()
 
     event->OtPrimeActiveTrailEventContextDependency_RealCpp();
     event->OtSetTrailDelayDaysDependency_RealCpp(1);
-    DAT_00439d58->weather_variant = 9;
-    DAT_00439d58->storm_distance_penalty =
-        static_cast<short>(DAT_00439d58->storm_distance_penalty + 50);
-    DAT_0043b6a0.OtSetTrailEventTextDependency_RealCpp(0x30a);
+    g_journeyState->weather_variant = 9;
+    g_journeyState->storm_distance_penalty =
+        static_cast<short>(g_journeyState->storm_distance_penalty + 50);
+    g_trailEventRuntimeState.OtSetTrailEventTextDependency_RealCpp(0x30a);
 
-    if (OtCountLivingPartyMembers_RealCpp(DAT_00439d58) > 0 ||
+    if (OtCountLivingPartyMembers_RealCpp(g_journeyState) > 0 ||
         event->message_count == 1) {
         PTR_SendMessageA_0040feb0(
-            DAT_0043b64c,
+            g_trailEventDialogWindow,
             0x477,
             static_cast<unsigned short>(event->message_count),
-            reinterpret_cast<long>(DAT_0043b650));
+            reinterpret_cast<long>(g_trailEventMessageBuffer));
+    }
+}
+
+// 00416b90 ? WIP, NOT promoted to manifest.
+//
+// Source-structure RE pass landed at 68/189 residual on 2026-05-08 (down from
+// 129/189 first attempt). Structural shape now matches: `if (sum > 2000) snap
+// else keep` inverted-encoding, `short* dst = &food_from_hunting` pointer
+// pattern, and 16-bit truncation chain. Remaining residual is the BX/DI
+// register-allocator choice ? VC4/O1 picks BX=bonus DI=total_food where the
+// original picked the inverse. Tried: register hints, declaration reorder,
+// split-init, moving event=this between locals, moving bonus init after the
+// call (regressed to 176/189). None unlocked the swap. Leaving WIP source
+// in place for a future attempt; manifest row removed so SummaryOnly stays
+// passing.
+//
+// Runs the wild-fruit trail event: primes the event context, awards up to
+// 14 lbs of plant food (snapped to the 2000 lb supply cap), and posts the
+// formatted event-message text.
+void TrailEventRunner_00416c50::OtRunWildFruitEvent_RealCpp()
+{
+    short total_food = static_cast<short>(
+        g_journeyState->food_from_plants + g_journeyState->food_from_hunting);
+    TrailEventRunner_00416c50* event = this;
+    short bonus = 0x14;
+    event->OtPrimeActiveTrailEventContextDependency_RealCpp();
+    if (2000 < total_food + 0x14) {
+        bonus = static_cast<short>(2000 - total_food);
+    }
+
+    short* dst = &g_journeyState->food_from_hunting;
+    short new_food_hunting = static_cast<short>(*dst + bonus);
+    short food_plants = g_journeyState->food_from_plants;
+    if (new_food_hunting + food_plants > 2000) {
+        *dst = static_cast<short>(2000 - food_plants);
+    } else {
+        *dst = new_food_hunting;
+    }
+    g_trailEventRuntimeState.OtSetTrailEventTextDependency_RealCpp(0x2dc);
+
+    if (OtCountLivingPartyMembers_RealCpp(g_journeyState) > 0 ||
+        event->message_count == 1) {
+        PTR_SendMessageA_0040feb0(
+            g_trailEventDialogWindow,
+            0x477,
+            static_cast<unsigned short>(event->message_count),
+            reinterpret_cast<long>(g_trailEventMessageBuffer));
     }
 }
 
@@ -1254,18 +1302,18 @@ void TrailEventRunner_00416c50::OtRunBlizzardEvent_RealCpp()
 
     event->OtPrimeActiveTrailEventContextDependency_RealCpp();
     event->OtSetTrailDelayDaysDependency_RealCpp(1);
-    DAT_0043b6a0.OtSetTrailEventTextDependency_RealCpp(0x2d0);
-    DAT_00439d58->weather_variant = 8;
-    DAT_00439d58->river_route_state =
-        static_cast<short>(DAT_00439d58->river_route_state + 0x320);
+    g_trailEventRuntimeState.OtSetTrailEventTextDependency_RealCpp(0x2d0);
+    g_journeyState->weather_variant = 8;
+    g_journeyState->river_route_state =
+        static_cast<short>(g_journeyState->river_route_state + 0x320);
 
-    if (OtCountLivingPartyMembers_RealCpp(DAT_00439d58) > 0 ||
+    if (OtCountLivingPartyMembers_RealCpp(g_journeyState) > 0 ||
         event->message_count == 1) {
         PTR_SendMessageA_0040feb0(
-            DAT_0043b64c,
+            g_trailEventDialogWindow,
             0x477,
             static_cast<unsigned short>(event->message_count),
-            reinterpret_cast<long>(DAT_0043b650));
+            reinterpret_cast<long>(g_trailEventMessageBuffer));
     }
 }
 
@@ -1277,26 +1325,26 @@ extern "C" void __cdecl OtShutdownJourneyRuntime_RealCpp()
 {
     void* block;
 
-    block = DAT_00439d58;
+    block = g_journeyState;
     if (block != 0) {
         OtFreeHeapBlockDependency_RealCpp(block);
-        DAT_00439d58 = 0;
+        g_journeyState = 0;
     }
 
-    block = DAT_0043a094;
+    block = g_activeRouteDescriptor;
     if (block != 0) {
         OtFreeHeapBlockDependency_RealCpp(block);
-        DAT_0043a094 = 0;
+        g_activeRouteDescriptor = 0;
     }
 
-    block = DAT_00439bd4;
+    block = g_graveSiteRuntime;
     if (block != 0) {
         OtFreeHeapBlockDependency_RealCpp(block);
-        DAT_00439bd4 = 0;
+        g_graveSiteRuntime = 0;
     }
 
     OtResetTrailEventRuntimeDependency_RealCpp();
-    PTR_FreeResource_0040b690(DAT_0043b698);
+    PTR_FreeResource_0040b690(g_cachedTrailResourceHandle);
 }
 
 // 0042c110
@@ -1308,7 +1356,7 @@ extern "C" int __stdcall OtRunTrailDivideChoiceDialog_RealCpp(void* owner_window
     int route_choice;
     int template_id;
     short route_id = *reinterpret_cast<short*>(
-        static_cast<char*>(DAT_0043a094) + 0x16);
+        static_cast<char*>(g_activeRouteDescriptor) + 0x16);
 
     if (route_id == 9) {
         route_choice = 1;
@@ -1322,7 +1370,7 @@ extern "C" int __stdcall OtRunTrailDivideChoiceDialog_RealCpp(void* owner_window
     }
 
     OtRunModalDialogAndRefreshParent_RealCpp(
-        DAT_004390a8,
+        g_appInstance,
         owner_window,
         reinterpret_cast<void*>(0x41c980),
         reinterpret_cast<const char*>(template_id),
@@ -1341,12 +1389,12 @@ extern "C" void __cdecl OtToggleTitleAttractFrame_RealCpp(
 {
     void* owner_window;
 
-    if (DAT_004390f0 != 0) {
-        if (DAT_00439e00 != 0) {
-            DAT_00439e00 = 0;
+    if (g_titleAttractAnimationEnabled != 0) {
+        if (g_titleAttractAlternateFrame != 0) {
+            g_titleAttractAlternateFrame = 0;
             title->frame_index = 1;
         } else {
-            DAT_00439e00 = 1;
+            g_titleAttractAlternateFrame = 1;
             title->frame_index = 2;
         }
 
@@ -1368,14 +1416,14 @@ void LabeledBitmapDisplay_00405f00::OtUpdateLabeledBitmapDisplay_RealCpp(
     char text[100];
     LabeledBitmapDisplay_00405f00* display = this;
 
-    PTR_LoadStringA_00405f00(DAT_004390ac, string_id, text, 0x63);
+    PTR_LoadStringA_00405f00(g_resourceModule, string_id, text, 0x63);
     if (visibility_marker == 0) {
         PTR_ShowWindow_00405f00(display->label_window, 0);
         PTR_GetWindowRect_00405f00(display->label_window, text);
     }
 
     display->bitmap->OtDrawLabeledBitmapDependency_RealCpp(
-        DAT_004390ac,
+        g_resourceModule,
         dc,
         0,
         0,
@@ -1393,16 +1441,16 @@ int TrailStopTransitionState_0042a680::OtCheckForTrailStopTransition_RealCpp(
     int* stop_state)
 {
     if (*stop_state <= 0) {
-        if (DAT_00439d58->route_stop_flags == 0 &&
+        if (g_journeyState->route_stop_flags == 0 &&
             progress < progress_end) {
             *stop_state = 0;
-            DAT_0043bc04 = 1;
+            g_trailProgressStopPending = 1;
         } else {
             *stop_state = 1;
         }
 
         {
-            short route_node = *static_cast<short*>(DAT_0043a094);
+            short route_node = *static_cast<short*>(g_activeRouteDescriptor);
             if (route_node == 0x12 || route_node == 0x11) {
                 PTR_SetFocus_0042a680(
                     PTR_SendMessageA_0042a680(owner_window, 0x47b, 0, 0));
@@ -1424,10 +1472,10 @@ extern "C" void __cdecl OtPaintTrailGameDialog_RealCpp(void* window)
 
     if (PTR_GetUpdateRect_0042f5c0(window, update_rect, 0) != 0) {
         void* dc = PTR_BeginPaint_0042f5c0(window, paint);
-        PTR_SelectPalette_0042f5c0(dc, DAT_004390bc, 0);
-        PTR_RealizePalette_0042f5c0(DAT_004390bc);
+        PTR_SelectPalette_0042f5c0(dc, g_gamePalette, 0);
+        PTR_RealizePalette_0042f5c0(g_gamePalette);
         PTR_DeleteObject_0042f5c0(dc);
-        DAT_0043bc00->OtPaintTrailGameDialogContentDependency_RealCpp(window, dc);
+        g_trailGamePainter->OtPaintTrailGameDialogContentDependency_RealCpp(window, dc);
         PTR_EndPaint_0042f5c0(window, paint);
     }
 }
@@ -1438,11 +1486,15 @@ extern "C" void __cdecl OtPaintTrailGameDialog_RealCpp(void* window)
 // updating February for the original leap-year rule before refreshing UI text.
 void TrailDateState_00419280::OtAdvanceGameDate_RealCpp()
 {
-    short next_day = static_cast<short>(day + 1);
-    short current_month = month;
+    // Declaration/assignment order keeps month in AX and incremented day in DX under VC4.
+    register short current_month;
+    register short next_day = day;
+
+    ++next_day;
+    current_month = month;
     day = next_day;
 
-    if (DAT_00439cf0[current_month] < next_day) {
+    if (g_calendarMonthLengths[current_month] < next_day) {
         day = 1;
         current_month = static_cast<short>(current_month + 1);
         month = current_month;
@@ -1452,12 +1504,12 @@ void TrailDateState_00419280::OtAdvanceGameDate_RealCpp()
             year = static_cast<short>(year + 1);
 
             if (year % 4 != 0) {
-                DAT_00439cf0[1] = 0x1c;
+                g_calendarMonthLengths[1] = 0x1c;
                 OtRefreshDateDisplayDependency_RealCpp();
                 return;
             }
 
-            DAT_00439cf0[1] = 0x1d;
+            g_calendarMonthLengths[1] = 0x1d;
         }
     }
 

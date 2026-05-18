@@ -17,8 +17,8 @@ struct TrailCalendarState_00416380 {
     void OtAdvanceTrailCalendarDependency_RealCpp(short days);
 };
 
-extern "C" JourneyState_00416380_40pct* DAT_00439d58;
-extern "C" TrailCalendarState_00416380 DAT_0043b6a0;
+extern "C" JourneyState_00416380_40pct* g_journeyState;
+extern "C" TrailCalendarState_00416380 g_trailEventRuntimeState;
 
 #pragma optimize("s", off)
 #pragma optimize("t", on)
@@ -33,17 +33,17 @@ extern "C" TrailCalendarState_00416380 DAT_0043b6a0;
 extern "C" void __stdcall OtAddTrailDelayDaysAlt1_00416380_40pct(short days)
 {
     register short requested_delay = days;
-    register JourneyState_00416380_40pct* journey = DAT_00439d58;
+    register JourneyState_00416380_40pct* journey = g_journeyState;
     short current_delay = journey->delay_days;
     short* delay_days = &journey->delay_days;
 
     if (requested_delay > current_delay) {
         *delay_days = static_cast<short>(current_delay + requested_delay);
-        DAT_00439d58->route_stop_flags =
-            static_cast<unsigned char>(DAT_00439d58->route_stop_flags | 0x20);
+        g_journeyState->route_stop_flags =
+            static_cast<unsigned char>(g_journeyState->route_stop_flags | 0x20);
     }
 
-    DAT_0043b6a0.OtAdvanceTrailCalendarDependency_RealCpp(requested_delay);
+    g_trailEventRuntimeState.OtAdvanceTrailCalendarDependency_RealCpp(requested_delay);
 }
 
 /**
@@ -56,18 +56,18 @@ extern "C" void __stdcall OtAddTrailDelayDaysAlt1_00416380_40pct(short days)
 extern "C" void __stdcall OtAddTrailDelayDaysAlt2_00416380_40pct(short days)
 {
     register short requested_delay = days;
-    register JourneyState_00416380_40pct* journey = DAT_00439d58;
+    register JourneyState_00416380_40pct* journey = g_journeyState;
     short current_delay = journey->delay_days;
     register short* delay_days = &journey->delay_days;
 
     if (requested_delay > current_delay) {
         current_delay = static_cast<short>(current_delay + requested_delay);
         *delay_days = current_delay;
-        DAT_00439d58->route_stop_flags =
-            static_cast<unsigned char>(DAT_00439d58->route_stop_flags | 0x20);
+        g_journeyState->route_stop_flags =
+            static_cast<unsigned char>(g_journeyState->route_stop_flags | 0x20);
     }
 
-    DAT_0043b6a0.OtAdvanceTrailCalendarDependency_RealCpp(requested_delay);
+    g_trailEventRuntimeState.OtAdvanceTrailCalendarDependency_RealCpp(requested_delay);
 }
 
 /**
@@ -80,17 +80,140 @@ extern "C" void __stdcall OtAddTrailDelayDaysAlt2_00416380_40pct(short days)
 extern "C" void __stdcall OtAddTrailDelayDaysAlt3_00416380_40pct(short days)
 {
     register short requested_delay = days;
-    register JourneyState_00416380_40pct* journey = DAT_00439d58;
+    register JourneyState_00416380_40pct* journey = g_journeyState;
     register short* delay_days = &journey->delay_days;
     short current_delay = *delay_days;
 
     if (requested_delay > current_delay) {
         *delay_days = static_cast<short>(current_delay + requested_delay);
-        DAT_00439d58->route_stop_flags =
-            static_cast<unsigned char>(DAT_00439d58->route_stop_flags | 0x20);
+        g_journeyState->route_stop_flags =
+            static_cast<unsigned char>(g_journeyState->route_stop_flags | 0x20);
     }
 
-    DAT_0043b6a0.OtAdvanceTrailCalendarDependency_RealCpp(requested_delay);
+    g_trailEventRuntimeState.OtAdvanceTrailCalendarDependency_RealCpp(requested_delay);
 }
+
+#pragma optimize("a", on)
+extern "C" void __stdcall OtAddTrailDelayDaysAlt4_00416380_40pct(short days)
+{
+    short requested_delay = days;
+    register JourneyState_00416380_40pct* journey = g_journeyState;
+    short current_delay = journey->delay_days;
+    register short* delay_days = &journey->delay_days;
+
+    if (requested_delay <= current_delay) {
+    } else {
+        *delay_days = static_cast<short>(current_delay + requested_delay);
+        g_journeyState->route_stop_flags =
+            static_cast<unsigned char>(g_journeyState->route_stop_flags | 0x20);
+    }
+
+    g_trailEventRuntimeState.OtAdvanceTrailCalendarDependency_RealCpp(requested_delay);
+}
+#pragma optimize("a", off)
+
+#pragma optimize("a", on)
+extern "C" void __stdcall OtAddTrailDelayDaysAlt5_00416380_40pct(short days)
+{
+    register short requested_delay = days;
+    JourneyState_00416380_40pct* journey = g_journeyState;
+    short* delay_days = &journey->delay_days;
+    short current_delay = *delay_days;
+
+    if (requested_delay <= current_delay) {
+    } else {
+        *delay_days = static_cast<short>(current_delay + requested_delay);
+        g_journeyState->route_stop_flags =
+            static_cast<unsigned char>(g_journeyState->route_stop_flags | 0x20);
+    }
+
+    g_trailEventRuntimeState.OtAdvanceTrailCalendarDependency_RealCpp(requested_delay);
+}
+#pragma optimize("a", off)
+
+extern "C" void __stdcall OtAddTrailDelayDaysAlt6_00416380_40pct(short days)
+{
+    register short requested_delay = days;
+    register char* delay_field = (char*)g_journeyState;
+    short current_delay = *(short*)(delay_field + 0x94);
+    delay_field += 0x94;
+
+    if (requested_delay <= current_delay) {
+    } else {
+        current_delay = (short)(current_delay + requested_delay);
+        *(short*)delay_field = current_delay;
+        g_journeyState->route_stop_flags =
+            (unsigned char)(g_journeyState->route_stop_flags | 0x20);
+    }
+
+    g_trailEventRuntimeState.OtAdvanceTrailCalendarDependency_RealCpp(requested_delay);
+}
+
+#pragma optimize("a", on)
+extern "C" void __stdcall OtAddTrailDelayDaysAlt7_00416380_40pct(short days)
+{
+    register short requested_delay = days;
+    register char* delay_field = (char*)g_journeyState;
+    short current_delay = *(short*)(delay_field + 0x94);
+    delay_field += 0x94;
+
+    if (requested_delay <= current_delay) {
+    } else {
+        current_delay = (short)(current_delay + requested_delay);
+        *(short*)delay_field = current_delay;
+        g_journeyState->route_stop_flags =
+            (unsigned char)(g_journeyState->route_stop_flags | 0x20);
+    }
+
+    g_trailEventRuntimeState.OtAdvanceTrailCalendarDependency_RealCpp(requested_delay);
+}
+#pragma optimize("a", off)
+
+extern "C" void __stdcall OtAddTrailDelayDaysAlt8_00416380_40pct(short days)
+{
+    register char* delay_field = (char*)g_journeyState;
+    short current_delay = *(short*)(delay_field + 0x94);
+    delay_field += 0x94;
+
+    if (days > current_delay) {
+        *(short*)delay_field = (short)(current_delay + days);
+        g_journeyState->route_stop_flags =
+            (unsigned char)(g_journeyState->route_stop_flags | 0x20);
+    }
+
+    g_trailEventRuntimeState.OtAdvanceTrailCalendarDependency_RealCpp(days);
+}
+
+extern "C" void __stdcall OtAddTrailDelayDaysAlt9_00416380_40pct(short days)
+{
+    register JourneyState_00416380_40pct* journey = g_journeyState;
+    short current_delay = journey->delay_days;
+    short* delay_days = &journey->delay_days;
+
+    if (days > current_delay) {
+        *delay_days = (short)(current_delay + days);
+        g_journeyState->route_stop_flags =
+            (unsigned char)(g_journeyState->route_stop_flags | 0x20);
+    }
+
+    g_trailEventRuntimeState.OtAdvanceTrailCalendarDependency_RealCpp(days);
+}
+
+#pragma optimize("a", on)
+extern "C" void __stdcall OtAddTrailDelayDaysAlt10_00416380_40pct(short days)
+{
+    register char* delay_field = (char*)g_journeyState;
+    short current_delay = *(short*)(delay_field + 0x94);
+    delay_field += 0x94;
+
+    if (days > current_delay) {
+        *(short*)delay_field = (short)(current_delay + days);
+        g_journeyState->route_stop_flags =
+            (unsigned char)(g_journeyState->route_stop_flags | 0x20);
+    }
+
+    g_trailEventRuntimeState.OtAdvanceTrailCalendarDependency_RealCpp(days);
+}
+#pragma optimize("a", off)
 
 #pragma optimize("", on)

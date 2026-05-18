@@ -1,0 +1,130 @@
+// Semantic recovery candidate for OtSetOccupationAndStartingCash @ 0x00419760.
+
+#if !defined(_MSC_VER) || !defined(_M_IX86)
+#error "This match-candidate file must be compiled with 32-bit MSVC."
+#endif
+
+extern "C" void* g_resourceModule_00419760 = 0;
+extern "C" const char g_undefinedOccupationError_00419760[] =
+    "Error - undefined occupation!";
+
+extern "C" int (__stdcall *PTR_LoadStringA_00419760)(
+    void* instance,
+    unsigned int string_id,
+    char* buffer,
+    int buffer_max) = 0;
+
+extern "C" int __cdecl OtPrintUndefinedOccupationError_00419760(const char*)
+{
+    return 0;
+}
+
+#pragma pack(push, 1)
+struct JourneyOccupationState_00419760 {
+    char reserved_000[0xa8];
+    int cash_cents;
+    short occupation;
+    char occupation_name[15];
+
+    void OtSetOccupationAndStartingCash_00419760_RealCpp(short occupation_id);
+    void OtSetOccupationAndStartingCash_00419760_Wip1(short occupation_id);
+};
+#pragma pack(pop)
+
+#pragma optimize("s", off)
+#pragma optimize("t", on)
+
+void JourneyOccupationState_00419760::
+    OtSetOccupationAndStartingCash_00419760_RealCpp(short occupation_id)
+{
+    register int occupation_index = occupation_id;
+    register JourneyOccupationState_00419760* journey = this;
+
+    journey->occupation = occupation_id;
+
+    switch (occupation_index) {
+    case 0:
+        journey->cash_cents = 160000;
+        break;
+    case 1:
+        journey->cash_cents = 80000;
+        break;
+    case 2:
+        journey->cash_cents = 80000;
+        break;
+    case 3:
+        journey->cash_cents = 120000;
+        break;
+    case 5:
+        journey->cash_cents = 120000;
+        break;
+    case 6:
+        journey->cash_cents = 80000;
+        break;
+    case 4:
+    case 7:
+        journey->cash_cents = 40000;
+        break;
+    default:
+        OtPrintUndefinedOccupationError_00419760(
+            g_undefinedOccupationError_00419760);
+        break;
+    }
+
+    PTR_LoadStringA_00419760(
+        g_resourceModule_00419760,
+        occupation_index + 0xa0,
+        journey->occupation_name,
+        0x0f);
+}
+
+void JourneyOccupationState_00419760::
+    OtSetOccupationAndStartingCash_00419760_Wip1(short occupation_id)
+{
+    register JourneyOccupationState_00419760* journey = this;
+    register int occupation_index = occupation_id;
+
+    journey->occupation = occupation_id;
+
+    switch (occupation_index) {
+    case 0:
+        journey->cash_cents = 160000;
+        break;
+    case 1:
+        journey->cash_cents = 80000;
+        __asm {}
+        break;
+    case 2:
+        journey->cash_cents = 80000;
+        __asm {}
+        break;
+    case 3:
+        journey->cash_cents = 120000;
+        __asm {}
+        break;
+    case 5:
+        journey->cash_cents = 120000;
+        __asm {}
+        break;
+    case 6:
+        journey->cash_cents = 80000;
+        __asm {}
+        break;
+    case 4:
+    case 7:
+        journey->cash_cents = 40000;
+        break;
+    default:
+        OtPrintUndefinedOccupationError_00419760(
+            g_undefinedOccupationError_00419760);
+        break;
+    }
+
+    PTR_LoadStringA_00419760(
+        g_resourceModule_00419760,
+        occupation_index + 0xa0,
+        journey->occupation_name,
+        0x0f);
+}
+
+#pragma optimize("", on)

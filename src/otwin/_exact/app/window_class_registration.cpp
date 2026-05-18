@@ -7,15 +7,15 @@
 #error "This match-candidate file must be compiled with 32-bit MSVC."
 #endif
 
-extern "C" void* DAT_004390a8;
-extern "C" int DAT_00439108;
-extern "C" int DAT_00439048 = 0;
-extern "C" void* DAT_0043b4a0 = 0;
-extern "C" void* DAT_0043b4a4 = 0;
-extern "C" int DAT_0043b4ac = 0;
-extern "C" char DAT_00439110[];
-extern "C" char DAT_00439348[];
-extern "C" char DAT_0043936c[];
+extern "C" void* g_appInstance;
+extern "C" int g_waveAudioAvailable;
+extern "C" int g_sharedMessageDialogResult = 0;
+extern "C" void* g_sharedMessageDialogCaption = 0;
+extern "C" void* g_sharedMessageDialogText = 0;
+extern "C" int g_sharedMessageDialogUseAlternateTemplate = 0;
+extern "C" char g_mainWindowClassName[];
+extern "C" char g_registerClassFatalMessage[];
+extern "C" char g_mainWindowMenuName[];
 
 extern "C" int (__stdcall *PTR_DialogBoxParamA_00401530)(
     void* instance,
@@ -92,27 +92,27 @@ extern "C" int __cdecl OtRunSharedMessageDialog_00401e70_RealCpp(
     void* caption_text,
     int use_alternate_template)
 {
-    DAT_0043b4a4 = message_text;
-    DAT_0043b4a0 = caption_text;
-    DAT_0043b4ac = use_alternate_template;
+    g_sharedMessageDialogText = message_text;
+    g_sharedMessageDialogCaption = caption_text;
+    g_sharedMessageDialogUseAlternateTemplate = use_alternate_template;
 
     if (use_alternate_template == 0) {
         PTR_DialogBoxParamA_00401530(
-            DAT_004390a8,
+            g_appInstance,
             reinterpret_cast<const char*>(0x0104),
             parent_window,
             reinterpret_cast<void*>(OtSharedMessageDialogProcDependency_00401570),
             0);
-        return DAT_00439048;
+        return g_sharedMessageDialogResult;
     }
 
     PTR_DialogBoxParamA_00401530(
-        DAT_004390a8,
+        g_appInstance,
         reinterpret_cast<const char*>(0x0105),
         parent_window,
         reinterpret_cast<void*>(OtSharedMessageDialogProcDependency_00401570),
         0);
-    return DAT_00439048;
+    return g_sharedMessageDialogResult;
 }
 
 // 00404f60
@@ -122,7 +122,7 @@ extern "C" int __cdecl OtRunSharedMessageDialog_00401e70_RealCpp(
 extern "C" void __cdecl OtRegisterMainWindowClass_00404f60_Isolated_RealCpp()
 {
     WindowClassA_00404f60_Isolated window_class;
-    void* instance = DAT_004390a8;
+    void* instance = g_appInstance;
 
     window_class.style = 0x2000;
     window_class.window_proc = OtMainWindowProcDependency_00404f60_Isolated;
@@ -130,7 +130,7 @@ extern "C" void __cdecl OtRegisterMainWindowClass_00404f60_Isolated_RealCpp()
     window_class.window_extra = 4;
     window_class.instance = instance;
 
-    if (DAT_00439108 != 0) {
+    if (g_waveAudioAvailable != 0) {
         window_class.icon =
             PTR_LoadIconA_00404f60(instance, reinterpret_cast<const void*>(0x03e8));
     } else {
@@ -141,11 +141,11 @@ extern "C" void __cdecl OtRegisterMainWindowClass_00404f60_Isolated_RealCpp()
     window_class.cursor =
         PTR_LoadCursorA_00404f60(0, reinterpret_cast<const void*>(0x7f00));
     window_class.background_brush = 0;
-    window_class.menu_name = DAT_0043936c;
-    window_class.class_name = DAT_00439110;
+    window_class.menu_name = g_mainWindowMenuName;
+    window_class.class_name = g_mainWindowClassName;
 
     if (PTR_RegisterClassA_00404f60(&window_class) == 0) {
-        PTR_FatalAppExitA_00404f60(0, DAT_00439348);
+        PTR_FatalAppExitA_00404f60(0, g_registerClassFatalMessage);
     }
 }
 

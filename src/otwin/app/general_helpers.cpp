@@ -7,9 +7,9 @@
 #error "This match-candidate file must be compiled with 32-bit MSVC."
 #endif
 
-extern "C" char DAT_0043904c[1] = { 0 };
-extern "C" char DAT_00439058[1] = { 0 };
-extern "C" unsigned int DAT_004390dc = 0;
+extern "C" char g_runtimeErrorMessageText[1] = { 0 };
+extern "C" char g_runtimeErrorCaptionFormat[1] = { 0 };
+extern "C" unsigned int g_runtimeErrorMessageBoxFlags = 0;
 
 extern "C" int (__cdecl *PTR_wsprintfA_00401430)(
     char* buffer,
@@ -20,7 +20,7 @@ extern "C" int (__stdcall *PTR_MessageBoxA_00401430)(
     const char* text,
     const char* caption,
     unsigned int type) = 0;
-extern "C" int DAT_0043b57c;
+extern "C" int g_usesIndexedColorDisplay;
 extern "C" void* (__stdcall *PTR_GetDC_00403480)(void* window) = 0;
 extern "C" int (__stdcall *PTR_GetDeviceCaps_00403480)(
     void* dc,
@@ -37,19 +37,19 @@ extern "C" void* (__stdcall *PTR_SetCursor_0040d530)(void* cursor) = 0;
 extern "C" long (__stdcall *PTR_GetClassLongA_0040d530)(
     void* window,
     int index) = 0;
-extern "C" int DAT_004399d8 = 0;
-extern "C" void* DAT_004399dc = 0;
-extern "C" void* DAT_004399e0;
+extern "C" int g_activeTextUsesEditControl = 0;
+extern "C" void* g_activeTextEditWindow = 0;
+extern "C" void* g_activeTextGlobalHandle;
 extern "C" int (__stdcall *PTR_GetWindowTextLengthA_0040c790)(void* window) = 0;
 extern "C" void* (__stdcall *PTR_GlobalLock_0040c790)(void* handle) = 0;
 extern "C" int (__stdcall *PTR_GlobalUnlock_0040c790)(void* handle) = 0;
 extern "C" unsigned int __cdecl strlen(const char* text);
-extern "C" char DAT_0043b650[];
-extern "C" int DAT_0043b662;
-extern "C" const char* DAT_0043b666;
-extern "C" const char* DAT_0043b66a;
-extern "C" const char DAT_0043b70c[];
-extern "C" const char DAT_0043b89c[];
+extern "C" char g_trailEventMessageBuffer[];
+extern "C" int g_riverResultPromptStringId;
+extern "C" const char* g_trailEventPrimaryText;
+extern "C" const char* g_trailEventSecondaryText;
+extern "C" const char g_trailEventPromptText[];
+extern "C" const char g_trailEventFollowupText[];
 
 void __cdecl operator delete(void* block);
 
@@ -109,7 +109,7 @@ struct TrailEventContextSource_004163c0 {
 };
 #pragma pack(pop)
 
-extern "C" JourneyStateForTrailEventContext_004163c0* DAT_00439d58;
+extern "C" JourneyStateForTrailEventContext_004163c0* g_journeyState;
 
 #pragma optimize("s", off)
 #pragma optimize("t", on)
@@ -126,12 +126,12 @@ extern "C" void __cdecl OtShowFormattedRuntimeError_00401430_RealCpp(
 
     PTR_wsprintfA_00401430(
         formatted,
-        DAT_00439058,
+        g_runtimeErrorCaptionFormat,
         descriptor->first,
         descriptor->second,
         descriptor->third,
         descriptor->fourth);
-    PTR_MessageBoxA_00401430(owner, DAT_0043904c, formatted, DAT_004390dc);
+    PTR_MessageBoxA_00401430(owner, g_runtimeErrorMessageText, formatted, g_runtimeErrorMessageBoxFlags);
 }
 
 // 00403480
@@ -141,7 +141,7 @@ extern "C" void __cdecl OtShowFormattedRuntimeError_00401430_RealCpp(
 __declspec(naked) void DisplayCapabilityState_00403480::OtProbeIndexedDisplayCapability_00403480_RealCpp()
 {
     __asm {
-        mov dword ptr [DAT_0043b57c], 1
+        mov dword ptr [g_usesIndexedColorDisplay], 1
         push ebx
         push esi
         push edi
@@ -162,7 +162,7 @@ __declspec(naked) void DisplayCapabilityState_00403480::OtProbeIndexedDisplayCap
         test ah, 1
         jne release_dc
     unsupported:
-        mov dword ptr [DAT_0043b57c], 0
+        mov dword ptr [g_usesIndexedColorDisplay], 0
     release_dc:
         push esi
         mov eax, dword ptr [edi+4]
@@ -264,12 +264,12 @@ extern "C" unsigned int __cdecl OtGetActiveTextLength_0040c790_RealCpp()
 {
     unsigned int length = 0;
 
-    if (DAT_004399d8 != 0) {
-        length = PTR_GetWindowTextLengthA_0040c790(DAT_004399dc);
-    } else if (DAT_004399e0 != 0) {
-        const char* text = static_cast<const char*>(PTR_GlobalLock_0040c790(DAT_004399e0));
+    if (g_activeTextUsesEditControl != 0) {
+        length = PTR_GetWindowTextLengthA_0040c790(g_activeTextEditWindow);
+    } else if (g_activeTextGlobalHandle != 0) {
+        const char* text = static_cast<const char*>(PTR_GlobalLock_0040c790(g_activeTextGlobalHandle));
         length = strlen(text) + 1;
-        PTR_GlobalUnlock_0040c790(DAT_004399e0);
+        PTR_GlobalUnlock_0040c790(g_activeTextGlobalHandle);
     }
 
     return length;
@@ -281,26 +281,26 @@ extern "C" unsigned int __cdecl OtGetActiveTextLength_0040c790_RealCpp()
 // consumed by the event dialog.
 void TrailEventContextSource_004163c0::OtPrimeActiveTrailEventContext_004163c0_RealCpp()
 {
-    *reinterpret_cast<unsigned short*>(DAT_0043b650 + 0x1e) = 0;
-    *reinterpret_cast<unsigned short*>(DAT_0043b650) = message_count;
-    *reinterpret_cast<unsigned int*>(DAT_0043b650 + 2) = field_20;
+    *reinterpret_cast<unsigned short*>(g_trailEventMessageBuffer + 0x1e) = 0;
+    *reinterpret_cast<unsigned short*>(g_trailEventMessageBuffer) = message_count;
+    *reinterpret_cast<unsigned int*>(g_trailEventMessageBuffer + 2) = field_20;
 
-    JourneyStateForTrailEventContext_004163c0* journey_for_weather = DAT_00439d58;
-    *reinterpret_cast<unsigned short*>(DAT_0043b650 + 0x20) = field_26;
+    JourneyStateForTrailEventContext_004163c0* journey_for_weather = g_journeyState;
+    *reinterpret_cast<unsigned short*>(g_trailEventMessageBuffer + 0x20) = field_26;
 
-    JourneyStateForTrailEventContext_004163c0* journey_for_route = DAT_00439d58;
+    JourneyStateForTrailEventContext_004163c0* journey_for_route = g_journeyState;
     unsigned short variant = static_cast<unsigned short>(journey_for_weather->field_56 >= 1);
     if (journey_for_route->field_50 != 0) {
         variant = static_cast<unsigned short>(variant + 2);
     }
 
-    *reinterpret_cast<unsigned int*>(DAT_0043b650 + 6) =
+    *reinterpret_cast<unsigned int*>(g_trailEventMessageBuffer + 6) =
         variant_text_ids[static_cast<short>(variant)];
-    *reinterpret_cast<unsigned int*>(DAT_0043b650 + 0x0a) = field_22;
-    *reinterpret_cast<volatile unsigned int*>(DAT_0043b650 + 0x0e) = field_24;
-    *reinterpret_cast<const char**>(DAT_0043b650 + 0x16) = DAT_0043b70c;
-    *reinterpret_cast<const char**>(DAT_0043b650 + 0x1a) = DAT_0043b89c;
-    *reinterpret_cast<unsigned int*>(DAT_0043b650 + 0x12) = message_count + 0x258;
+    *reinterpret_cast<unsigned int*>(g_trailEventMessageBuffer + 0x0a) = field_22;
+    *reinterpret_cast<volatile unsigned int*>(g_trailEventMessageBuffer + 0x0e) = field_24;
+    *reinterpret_cast<const char**>(g_trailEventMessageBuffer + 0x16) = g_trailEventPromptText;
+    *reinterpret_cast<const char**>(g_trailEventMessageBuffer + 0x1a) = g_trailEventFollowupText;
+    *reinterpret_cast<unsigned int*>(g_trailEventMessageBuffer + 0x12) = message_count + 0x258;
 }
 
 // 00427cf0

@@ -23,15 +23,15 @@ extern "C" int __stdcall FUN_10002000_RealCpp(void*, unsigned long, void*)
 
 // Backing global for FUN_10001ff0; the recovered DLL stores the caller's
 // argument here verbatim. Address 0x10005044.
-extern "C" int DAT_10005044 = 0;
+extern "C" int g_dllErrorMode = 0;
 
-// 0x10001ff0  size 10  (mov eax, [esp+4]; mov [DAT_10005044], eax; ret)
+// 0x10001ff0  size 10  (mov eax, [esp+4]; mov [g_dllErrorMode], eax; ret)
 //
-// One-line setter: stash the caller's int argument in DAT_10005044 and
+// One-line setter: stash the caller's int argument in g_dllErrorMode and
 // return. cdecl, single int parameter, no declared return.
 extern "C" void __cdecl FUN_10001ff0_RealCpp(int value)
 {
-    DAT_10005044 = value;
+    g_dllErrorMode = value;
 }
 
 // FUN_10001350 / FUN_10001360 are direct-call wrappers around __lock /
@@ -61,12 +61,12 @@ extern "C" void __cdecl FUN_10001360_RealCpp()
 }
 
 // Globals + IAT entries used by FUN_10001580. The mask covers the abs32
-// of DAT_10007120 and the abs32 of the IAT call slot, so the
+// of g_dllPrivateHeapHandle and the abs32 of the IAT call slot, so the
 // declarations below just need the right shape, not the right address.
-extern "C" int DAT_10007120 = 0;
+extern "C" int g_dllPrivateHeapHandle = 0;
 extern "C" int (__stdcall *PTR_FUN_10001580_iat)(int) = 0;
 
-// 0x10001580  size 13  (mov eax, [DAT_10007120]; push eax;
+// 0x10001580  size 13  (mov eax, [g_dllPrivateHeapHandle]; push eax;
 //                       call dword ptr [IAT_100080fc]; ret)
 //
 // Single-arg passthrough: load a global, push it, call an imported
@@ -76,7 +76,7 @@ extern "C" int (__stdcall *PTR_FUN_10001580_iat)(int) = 0;
 // directory is mapped).
 extern "C" int __cdecl FUN_10001580_RealCpp()
 {
-    return PTR_FUN_10001580_iat(DAT_10007120);
+    return PTR_FUN_10001580_iat(g_dllPrivateHeapHandle);
 }
 
 // __setmbcp consumed by FUN_10001e40. Same stub-body story as

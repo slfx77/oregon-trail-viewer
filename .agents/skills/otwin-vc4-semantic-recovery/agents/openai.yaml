@@ -1,0 +1,4 @@
+interface:
+  display_name: "OTWIN VC4 Semantic Recovery"
+  short_description: "Recover readable VC4-matching OTWIN functions"
+  default_prompt: "Use this skill when promoting OTWIN exact/scaffolded functions into readable semantic C++ while preserving VC4 byte matches."
