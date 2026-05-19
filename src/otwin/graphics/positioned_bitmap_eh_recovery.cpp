@@ -116,6 +116,65 @@ struct LargePositionedBitmapVector12EhRecovery {
     LargePositionedBitmapVector12EhRecovery();
     ~LargePositionedBitmapVector12EhRecovery();
 };
+
+struct LargePositionedBitmapOwner50EhRecovery {
+    char reserved_000[0x08];
+    PositionedBitmapEhRecovery bitmap00;
+    PositionedBitmapEhRecovery bitmap01;
+    PositionedBitmapEhRecovery bitmap02;
+    PositionedBitmapEhRecovery bitmap03;
+    PositionedBitmapEhRecovery bitmap04;
+    PositionedBitmapEhRecovery bitmap05;
+    PositionedBitmapEhRecovery bitmap06;
+    PositionedBitmapEhRecovery bitmap07;
+    PositionedBitmapEhRecovery bitmap08;
+    PositionedBitmapEhRecovery bitmap09;
+    PositionedBitmapEhRecovery bitmap10;
+    PositionedBitmapEhRecovery bitmap11;
+    PositionedBitmapEhRecovery bitmap12;
+    PositionedBitmapEhRecovery bitmap13;
+    PositionedBitmapEhRecovery bitmap14;
+    PositionedBitmapEhRecovery bitmap15;
+    PositionedBitmapEhRecovery bitmap16;
+    PositionedBitmapEhRecovery bitmap17;
+    PositionedBitmapEhRecovery bitmap18;
+    PositionedBitmapEhRecovery bitmap19;
+    PositionedBitmapEhRecovery bitmap20;
+    PositionedBitmapEhRecovery bitmap21;
+    PositionedBitmapEhRecovery bitmap22;
+    PositionedBitmapEhRecovery bitmap23;
+    PositionedBitmapEhRecovery bitmap24;
+    PositionedBitmapEhRecovery bitmap25;
+    PositionedBitmapEhRecovery bitmap26;
+    PositionedBitmapEhRecovery bitmap27;
+    PositionedBitmapEhRecovery bitmap28;
+    PositionedBitmapEhRecovery bitmap29;
+    PositionedBitmapEhRecovery bitmap30;
+    PositionedBitmapEhRecovery bitmap31;
+    PositionedBitmapEhRecovery bitmap32;
+    PositionedBitmapEhRecovery bitmap33;
+    PositionedBitmapEhRecovery bitmap34;
+    PositionedBitmapEhRecovery bitmap35;
+    PositionedBitmapEhRecovery bitmap36;
+    PositionedBitmapEhRecovery bitmap37;
+    PositionedBitmapEhRecovery bitmap38;
+    PositionedBitmapEhRecovery bitmap39;
+    PositionedBitmapEhRecovery bitmap40;
+    PositionedBitmapEhRecovery bitmap41;
+    PositionedBitmapEhRecovery bitmap42;
+    PositionedBitmapEhRecovery bitmap43;
+    PositionedBitmapEhRecovery bitmap44;
+    PositionedBitmapEhRecovery bitmap45;
+    PositionedBitmapEhRecovery bitmap46;
+    PositionedBitmapEhRecovery bitmap47;
+    char reserved_788[0x1f8];
+    PositionedBitmapEhRecovery bitmap48;
+    char reserved_9a8[0x38];
+    PositionedBitmapEhRecovery bitmap49;
+
+    LargePositionedBitmapOwner50EhRecovery();
+    ~LargePositionedBitmapOwner50EhRecovery();
+};
 #pragma pack(pop)
 
 TrailTravelViewportEhVectorRecovery::TrailTravelViewportEhVectorRecovery()
@@ -131,5 +190,13 @@ LargePositionedBitmapVector12EhRecovery::LargePositionedBitmapVector12EhRecovery
 }
 
 LargePositionedBitmapVector12EhRecovery::~LargePositionedBitmapVector12EhRecovery()
+{
+}
+
+LargePositionedBitmapOwner50EhRecovery::LargePositionedBitmapOwner50EhRecovery()
+{
+}
+
+LargePositionedBitmapOwner50EhRecovery::~LargePositionedBitmapOwner50EhRecovery()
 {
 }

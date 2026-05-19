@@ -3,16 +3,16 @@
 This backlog tracks the accepted VC4 byte-matched rows that still rely on
 low-level exact C++ promotions instead of readable semantic C++.
 
-Current denominator (after the 60pct positioned-bitmap/vector EH recovery batch, 2026-05-19):
+Current denominator (after the 65pct sparse positioned-bitmap EH recovery batch, 2026-05-19):
 
 - Total functions: `787` (EXE) + `69` (DLL) = `856`
 - Accepted VC4 matches: **`856` (100.00%)** — full byte-match achieved via path B
 - EXE function coverage: `787/787` (100.00%); instruction coverage: `61483/61483` (100.00%)
 - DLL function coverage: `69/69` (100.00%); instruction coverage: `2753/2753` (100.00%)
-- Low-level exact accepted rows: `342`
-- Semantic accepted rows: **`514` (60.05%)**. The 60% target (`514`) is cleared.
+- Low-level exact accepted rows: `292`
+- Semantic accepted rows: **`564` (65.89%)**. The 65% target (`557`) is cleared.
 - Latest full manifest verification: `856/856` on 2026-05-19 after re-anchoring
-  `write_char` to candidate RVA `0x0004b060`.
+  `write_char` to candidate RVA `0x0004bad0`.
 
 The cleanup phase replaces these scaffolds one-by-one with semantic C++ that
 compiles byte-identical. The known-good byte target is the scaffold itself.
@@ -23,6 +23,17 @@ into the "meaningfully decompiled" bucket.
 
 ## Completed Micro-Batches
 
+- **65pct sparse positioned-bitmap EH recovery batch (2026-05-19):**
+  promoted 50 more `OtFreePositionedBitmapEhThunk_*` rows from exact
+  scaffolds to compiler-generated VC4 `/GX` cleanup labels emitted by
+  `LargePositionedBitmapOwner50EhRecovery` in
+  `src/otwin/graphics/positioned_bitmap_eh_recovery.cpp`. The synthetic owner
+  models sparse `PositionedBitmap` subobjects from offset `0x8` through
+  `0x9e0`, including the large original cleanup cluster at `0x42e325` through
+  `0x42e5ef`. Masks cover only the generated direct `jmp` rel32 displacement
+  to the candidate destructor (`10-13` for imm32-add tails and `7-10` for
+  imm8-add tails). Full verification remains `856/856` after re-anchoring the
+  shifted CRT `write_char` row to `0x0004bad0`.
 - **60pct positioned-bitmap/vector EH recovery batch (2026-05-19):**
   promoted 40 more exact-backed EH rows. Thirty-six
   `OtFreePositionedBitmapEhThunk_*` rows now point at existing
