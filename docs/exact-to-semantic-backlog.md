@@ -3,16 +3,16 @@
 This backlog tracks the accepted VC4 byte-matched rows that still rely on
 low-level exact C++ promotions instead of readable semantic C++.
 
-Current denominator (after the 55pct positioned-bitmap EH extension batch, 2026-05-18):
+Current denominator (after the 60pct positioned-bitmap/vector EH recovery batch, 2026-05-19):
 
 - Total functions: `787` (EXE) + `69` (DLL) = `856`
 - Accepted VC4 matches: **`856` (100.00%)** — full byte-match achieved via path B
 - EXE function coverage: `787/787` (100.00%); instruction coverage: `61483/61483` (100.00%)
 - DLL function coverage: `69/69` (100.00%); instruction coverage: `2753/2753` (100.00%)
-- Low-level exact accepted rows: `382`
-- Semantic accepted rows: **`474` (55.37%)**. The 55% target (`471`) is cleared.
-- Latest full manifest verification: `856/856` on 2026-05-18 after re-anchoring
-  `write_char` to candidate RVA `0x0004a9d0`.
+- Low-level exact accepted rows: `342`
+- Semantic accepted rows: **`514` (60.05%)**. The 60% target (`514`) is cleared.
+- Latest full manifest verification: `856/856` on 2026-05-19 after re-anchoring
+  `write_char` to candidate RVA `0x0004b060`.
 
 The cleanup phase replaces these scaffolds one-by-one with semantic C++ that
 compiles byte-identical. The known-good byte target is the scaffold itself.
@@ -23,6 +23,18 @@ into the "meaningfully decompiled" bucket.
 
 ## Completed Micro-Batches
 
+- **60pct positioned-bitmap/vector EH recovery batch (2026-05-19):**
+  promoted 40 more exact-backed EH rows. Thirty-six
+  `OtFreePositionedBitmapEhThunk_*` rows now point at existing
+  `PositionedBitmapEhOwner18` VC4 `/GX` cleanup labels, one additional
+  offset-`0x2d0` cleanup tail is emitted by the new
+  `PositionedBitmapEhOwner19`, and three `OtMfcCxxFrameRegister_*` rows now
+  point at compiler-generated vector-destructor cleanup helpers emitted by
+  packed synthetic owners for `PositionedBitmap` arrays at offsets `0xac`,
+  `0x19c`, and `0x7a0`. Masks cover only generated direct `jmp` rel32
+  displacements or the pushed destructor pointer plus vector-iterator call
+  displacement. Full verification remains `856/856` after re-anchoring the
+  shifted CRT `write_char` row to `0x0004b060`.
 - **55pct positioned-bitmap EH extension batch (2026-05-18):** promoted 45
   additional `OtFreePositionedBitmapEhThunk_*` rows from exact scaffolds to
   existing compiler-generated VC4 `/GX` cleanup labels emitted by
