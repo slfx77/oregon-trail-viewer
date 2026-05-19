@@ -3,16 +3,16 @@
 This backlog tracks the accepted VC4 byte-matched rows that still rely on
 low-level exact C++ promotions instead of readable semantic C++.
 
-Current denominator (after the remaining positioned-bitmap EH drain batch, 2026-05-19):
+Current denominator (after the odd-slot positioned-bitmap EH cleanup batch, 2026-05-19):
 
 - Total functions: `787` (EXE) + `69` (DLL) = `856`
 - Accepted VC4 matches: **`856` (100.00%)** — full byte-match achieved via path B
 - EXE function coverage: `787/787` (100.00%); instruction coverage: `61483/61483` (100.00%)
 - DLL function coverage: `69/69` (100.00%); instruction coverage: `2753/2753` (100.00%)
-- Low-level exact accepted rows: `241`
-- Semantic accepted rows: **`615` (71.85%)**. The 70% target (`600`) is cleared.
+- Low-level exact accepted rows: `237`
+- Semantic accepted rows: **`619` (72.31%)**. The 70% target (`600`) is cleared.
 - Latest full manifest verification: `856/856` on 2026-05-19 after re-anchoring
-  `write_char` to candidate RVA `0x0004c120`.
+  `write_char` to candidate RVA `0x0004c230`.
 
 The cleanup phase replaces these scaffolds one-by-one with semantic C++ that
 compiles byte-identical. The known-good byte target is the scaffold itself.
@@ -23,6 +23,20 @@ into the "meaningfully decompiled" bucket.
 
 ## Completed Micro-Batches
 
+- **Odd-slot positioned-bitmap EH cleanup follow-up (2026-05-19):** promoted
+  the four `OtFreePositionedBitmapEhThunk_0040df*` rows whose original
+  cleanup tails load the dialog owner from `[ebp-14h]`. The source uses a
+  readable `TradeDialogBitmapOwnerSlotEhRecovery` owner in
+  `src/otwin/graphics/positioned_bitmap_eh_recovery.cpp`, plus an external
+  bitmap-member destructor/helper TU in
+  `src/otwin/graphics/positioned_bitmap_odd_slot_helpers.cpp`, so VC4 `/O1`
+  emits the natural `/GX` tail-jump cleanup funclets without masking the stack
+  slot byte. Masks cover only the generated `jmp` rel32 displacement. The two
+  `[ebp-4ch]` positioned-bitmap rows remain exact-backed; frame-struct and
+  many-pointer probes still produce either `[ebp-10h]`/`[ebp-14h]` labels or a
+  direct destructor call at `[ebp-4ch]`, not the target tail-jump labels. Full
+  verification remains `856/856` after re-anchoring the shifted CRT
+  `write_char` row to `0x0004c230`.
 - **Remaining positioned-bitmap EH drain batch (2026-05-19):** promoted 51
   more `OtFreePositionedBitmapEhThunk_*` rows from exact scaffolds to
   compiler-generated VC4 `/GX` cleanup labels emitted by four small synthetic
@@ -30,12 +44,12 @@ into the "meaningfully decompiled" bucket.
   The batch covers the remaining `[ebp-10h]` positioned-bitmap cleanup offset
   classes (`0x04`-base, `0x14`-base, sparse `0x1c`, and sparse
   `0x174`/`0x278`). Masks cover only the generated direct `jmp` rel32
-  displacement to the candidate destructor. Six positioned-bitmap EH rows
-  remain exact-backed because their original cleanup tails load from
-  `[ebp-14h]` or `[ebp-4ch]`; source-shaping probes and generated-label scans
-  did not produce those stack-slot bytes without masking real code. Full
-  verification remains `856/856` after re-anchoring the shifted CRT
-  `write_char` row to `0x0004c120`.
+  displacement to the candidate destructor. At the end of this batch, six
+  positioned-bitmap EH rows remained exact-backed because their original
+  cleanup tails load from `[ebp-14h]` or `[ebp-4ch]`; the later odd-slot
+  follow-up above drains the four `[ebp-14h]` rows. Full verification remained
+  `856/856` after re-anchoring the shifted CRT `write_char` row to
+  `0x0004c120`.
 - **65pct sparse positioned-bitmap EH recovery batch (2026-05-19):**
   promoted 50 more `OtFreePositionedBitmapEhThunk_*` rows from exact
   scaffolds to compiler-generated VC4 `/GX` cleanup labels emitted by

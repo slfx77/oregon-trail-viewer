@@ -230,6 +230,19 @@ struct SparsePositionedBitmapEhOwner174 {
     SparsePositionedBitmapEhOwner174();
     ~SparsePositionedBitmapEhOwner174();
 };
+
+struct TradeDialogPositionedBitmapSlotMemberEhRecovery {
+    char bytes[0x28];
+
+    ~TradeDialogPositionedBitmapSlotMemberEhRecovery();
+};
+
+struct TradeDialogBitmapOwnerSlotEhRecovery {
+    TradeDialogPositionedBitmapSlotMemberEhRecovery bitmap00;
+    TradeDialogPositionedBitmapSlotMemberEhRecovery bitmap01;
+    TradeDialogPositionedBitmapSlotMemberEhRecovery bitmap02;
+    TradeDialogPositionedBitmapSlotMemberEhRecovery bitmap03;
+};
 #pragma pack(pop)
 
 TrailTravelViewportEhVectorRecovery::TrailTravelViewportEhVectorRecovery()
@@ -286,4 +299,31 @@ SparsePositionedBitmapEhOwner174::SparsePositionedBitmapEhOwner174()
 
 SparsePositionedBitmapEhOwner174::~SparsePositionedBitmapEhOwner174()
 {
+}
+
+extern "C" long __stdcall OtGetTradeDialogBitmapOwnerForEhRecovery(
+    void* window,
+    int index);
+extern "C" void __cdecl OtReleaseTradeDialogBitmapOwnerForEhRecovery(void* owner);
+
+extern "C" void OtTradeDialogOddSlotBitmapCleanupEhRecovery(void* window)
+{
+    TradeDialogBitmapOwnerSlotEhRecovery* firstOwner =
+        (TradeDialogBitmapOwnerSlotEhRecovery*)OtGetTradeDialogBitmapOwnerForEhRecovery(
+            window,
+            8);
+    TradeDialogBitmapOwnerSlotEhRecovery* secondOwner =
+        (TradeDialogBitmapOwnerSlotEhRecovery*)OtGetTradeDialogBitmapOwnerForEhRecovery(
+            window,
+            8);
+
+    if (firstOwner != 0) {
+        firstOwner->~TradeDialogBitmapOwnerSlotEhRecovery();
+        OtReleaseTradeDialogBitmapOwnerForEhRecovery(firstOwner);
+    }
+
+    if (secondOwner != 0) {
+        secondOwner->~TradeDialogBitmapOwnerSlotEhRecovery();
+        OtReleaseTradeDialogBitmapOwnerForEhRecovery(secondOwner);
+    }
 }
