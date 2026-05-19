@@ -3,16 +3,16 @@
 This backlog tracks the accepted VC4 byte-matched rows that still rely on
 low-level exact C++ promotions instead of readable semantic C++.
 
-Current denominator (after the 65pct sparse positioned-bitmap EH recovery batch, 2026-05-19):
+Current denominator (after the remaining positioned-bitmap EH drain batch, 2026-05-19):
 
 - Total functions: `787` (EXE) + `69` (DLL) = `856`
 - Accepted VC4 matches: **`856` (100.00%)** — full byte-match achieved via path B
 - EXE function coverage: `787/787` (100.00%); instruction coverage: `61483/61483` (100.00%)
 - DLL function coverage: `69/69` (100.00%); instruction coverage: `2753/2753` (100.00%)
-- Low-level exact accepted rows: `292`
-- Semantic accepted rows: **`564` (65.89%)**. The 65% target (`557`) is cleared.
+- Low-level exact accepted rows: `241`
+- Semantic accepted rows: **`615` (71.85%)**. The 70% target (`600`) is cleared.
 - Latest full manifest verification: `856/856` on 2026-05-19 after re-anchoring
-  `write_char` to candidate RVA `0x0004bad0`.
+  `write_char` to candidate RVA `0x0004c120`.
 
 The cleanup phase replaces these scaffolds one-by-one with semantic C++ that
 compiles byte-identical. The known-good byte target is the scaffold itself.
@@ -23,6 +23,19 @@ into the "meaningfully decompiled" bucket.
 
 ## Completed Micro-Batches
 
+- **Remaining positioned-bitmap EH drain batch (2026-05-19):** promoted 51
+  more `OtFreePositionedBitmapEhThunk_*` rows from exact scaffolds to
+  compiler-generated VC4 `/GX` cleanup labels emitted by four small synthetic
+  owner layouts in `src/otwin/graphics/positioned_bitmap_eh_recovery.cpp`.
+  The batch covers the remaining `[ebp-10h]` positioned-bitmap cleanup offset
+  classes (`0x04`-base, `0x14`-base, sparse `0x1c`, and sparse
+  `0x174`/`0x278`). Masks cover only the generated direct `jmp` rel32
+  displacement to the candidate destructor. Six positioned-bitmap EH rows
+  remain exact-backed because their original cleanup tails load from
+  `[ebp-14h]` or `[ebp-4ch]`; source-shaping probes and generated-label scans
+  did not produce those stack-slot bytes without masking real code. Full
+  verification remains `856/856` after re-anchoring the shifted CRT
+  `write_char` row to `0x0004c120`.
 - **65pct sparse positioned-bitmap EH recovery batch (2026-05-19):**
   promoted 50 more `OtFreePositionedBitmapEhThunk_*` rows from exact
   scaffolds to compiler-generated VC4 `/GX` cleanup labels emitted by
