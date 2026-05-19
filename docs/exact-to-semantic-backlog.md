@@ -3,14 +3,14 @@
 This backlog tracks the accepted VC4 byte-matched rows that still rely on
 low-level exact C++ promotions instead of readable semantic C++.
 
-Current denominator (after the positioned-bitmap EH recovery batch, 2026-05-18):
+Current denominator (after the 55pct positioned-bitmap EH extension batch, 2026-05-18):
 
 - Total functions: `787` (EXE) + `69` (DLL) = `856`
 - Accepted VC4 matches: **`856` (100.00%)** — full byte-match achieved via path B
 - EXE function coverage: `787/787` (100.00%); instruction coverage: `61483/61483` (100.00%)
 - DLL function coverage: `69/69` (100.00%); instruction coverage: `2753/2753` (100.00%)
-- Low-level exact accepted rows: `427`
-- Semantic accepted rows: **`429` (50.12%)**. The 50% target (`428`) is cleared.
+- Low-level exact accepted rows: `382`
+- Semantic accepted rows: **`474` (55.37%)**. The 55% target (`471`) is cleared.
 - Latest full manifest verification: `856/856` on 2026-05-18 after re-anchoring
   `write_char` to candidate RVA `0x0004a9d0`.
 
@@ -23,6 +23,15 @@ into the "meaningfully decompiled" bucket.
 
 ## Completed Micro-Batches
 
+- **55pct positioned-bitmap EH extension batch (2026-05-18):** promoted 45
+  additional `OtFreePositionedBitmapEhThunk_*` rows from exact scaffolds to
+  existing compiler-generated VC4 `/GX` cleanup labels emitted by
+  `src/otwin/graphics/positioned_bitmap_eh_recovery.cpp`. The batch covers
+  owner-frame `[ebp-10h]` cleanup tails for `PositionedBitmap` subobject
+  offsets `0x28`, `0x50`, `0xa0`, and `0xc8`; masks cover only the direct
+  `jmp` rel32 displacement to the candidate destructor (`7-10` for imm8-add
+  tails, `10-13` for imm32-add tails). Full verification remains `856/856`
+  after restoring the clean-build CRT `write_char` anchor to `0x0004a9d0`.
 - **50pct positioned-bitmap EH recovery batch (2026-05-18):** promoted 53
   `OtFreePositionedBitmapEhThunk_*` rows from naked exact byte scaffolds to
   compiler-generated VC4 `/GX` cleanup funclets emitted by
