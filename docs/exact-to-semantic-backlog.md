@@ -3,17 +3,17 @@
 This backlog tracks the accepted VC4 byte-matched rows that still rely on
 low-level exact C++ promotions instead of readable semantic C++.
 
-Current denominator (after the stored window-object dispatch promotion, 2026-05-20):
+Current denominator (after the secondary application option promotion, 2026-05-20):
 
 - Total functions: `787` (EXE) + `69` (DLL) = `856`
 - Accepted VC4 matches: **`856` (100.00%)** — full byte-match achieved via path B
 - EXE function coverage: `787/787` (100.00%); instruction coverage: `61483/61483` (100.00%)
 - DLL function coverage: `69/69` (100.00%); instruction coverage: `2753/2753` (100.00%)
-- Low-level exact accepted rows: `220`
-- Semantic accepted rows: **`636` (74.30%)**. The 70% target (`600`) is cleared;
-  49 more promotions are needed for 80%.
+- Low-level exact accepted rows: `219`
+- Semantic accepted rows: **`637` (74.42%)**. The 70% target (`600`) is cleared;
+  48 more promotions are needed for 80%.
 - Latest full manifest verification: `856/856` on 2026-05-20 after re-anchoring
-  `write_char` to candidate RVA `0x0004eca0`.
+  `write_char` to candidate RVA `0x0004edb0`.
 
 The cleanup phase replaces these scaffolds one-by-one with semantic C++ that
 compiles byte-identical. The known-good byte target is the scaffold itself.
@@ -24,6 +24,19 @@ into the "meaningfully decompiled" bucket.
 
 ## Completed Micro-Batches
 
+- **80pct secondary application option continuation (2026-05-20):** promoted
+  `OtToggleOtherApplicationOption` `0x00005770` from the exact scaffold to
+  readable VC4 C++ in `src/otwin/app/toggle_other_application_option.cpp`. The
+  helper copies the secondary option's on/off INI value, updates the option
+  flag, posts the matching enable/disable notification when the active screen
+  is visible, persists the setting, and refreshes menu item `0x79`. Mask
+  `5-8 18-21 57-60 67-70 74-77 88-91 108-111 147-150 157-160 164-167
+  178-181 196-199 203-206 208-211 219-222 224-227 230-233 241-244` covers
+  only globals, imported USER32/KERNEL32 operands, and the direct menu-check
+  helper call displacement. Full verification remains `856/856` after
+  re-anchoring shifted EH helper candidate RVAs and `write_char` to
+  `0x0004edb0`. Current semantic count is `637/856 = 74.42%`; 48 more
+  promotions are needed for 80%.
 - **80pct app window-object dispatch continuation (2026-05-20):** promoted
   `OtDispatchStoredWindowObject` `0x00005980` from the anonymous exact scaffold
   to readable VC4 C++ in `src/otwin/app/window_object_dispatch.cpp`. The helper
