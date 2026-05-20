@@ -3,16 +3,17 @@
 This backlog tracks the accepted VC4 byte-matched rows that still rely on
 low-level exact C++ promotions instead of readable semantic C++.
 
-Current denominator (after the odd-slot positioned-bitmap EH cleanup batch, 2026-05-19):
+Current denominator (after the trail scene/polyline promotions, 2026-05-20):
 
 - Total functions: `787` (EXE) + `69` (DLL) = `856`
 - Accepted VC4 matches: **`856` (100.00%)** — full byte-match achieved via path B
 - EXE function coverage: `787/787` (100.00%); instruction coverage: `61483/61483` (100.00%)
 - DLL function coverage: `69/69` (100.00%); instruction coverage: `2753/2753` (100.00%)
-- Low-level exact accepted rows: `237`
-- Semantic accepted rows: **`619` (72.31%)**. The 70% target (`600`) is cleared.
-- Latest full manifest verification: `856/856` on 2026-05-19 after re-anchoring
-  `write_char` to candidate RVA `0x0004c230`.
+- Low-level exact accepted rows: `225`
+- Semantic accepted rows: **`631` (73.71%)**. The 70% target (`600`) is cleared;
+  54 more promotions are needed for 80%.
+- Latest full manifest verification: `856/856` on 2026-05-20 after re-anchoring
+  `write_char` to candidate RVA `0x0004e680`.
 
 The cleanup phase replaces these scaffolds one-by-one with semantic C++ that
 compiles byte-identical. The known-good byte target is the scaffold itself.
@@ -23,6 +24,70 @@ into the "meaningfully decompiled" bucket.
 
 ## Completed Micro-Batches
 
+- **80pct trail rendering/map continuation (2026-05-20):** promoted
+  `OtRenderTrailTravelScene` `0x00006510` and
+  `OtSelectTrailMapPolylineVariant_00006290` from exact scaffolds to readable
+  VC4 C++ in `src/otwin/trail/render_trail_travel_scene.cpp` and
+  `src/otwin/trail/trail_map_polyline_variant.cpp`. The travel scene body
+  selects/realizes the palette, refreshes animated sky/ground brushes, blits
+  the scrolling strips, and delegates overlay rendering; mask
+  `2-5 21-24 28-31 40-43 48-51 62-65 69-72 77-80 91-94 98-101 113-116
+  142-145 171-174` covers globals, imports, and helper-call displacements.
+  The polyline selector scans the copied route-history window for Fort
+  Bridger/Walla Walla and chooses the active point list; mask
+  `16-19 37-40 94-97` covers only the journey-state global operands. Full
+  verification remains `856/856` after re-anchoring `write_char` to
+  `0x0004e680`. The current semantic count is `631/856 = 73.71%`; 54 more
+  promotions are needed for 80%.
+- **80pct river/trade continuation (2026-05-19):** promoted
+  `OtCommitAcceptedTradeOffer_00027d70` from the exact scaffold to readable
+  VC4 `/GX` C++ in `src/otwin/river/commit_accepted_trade_offer.cpp`. The
+  recovered source allocates and clears the offered/received adjustment lists,
+  writes the traded item deltas, applies both sides of the trade, formats
+  message `0x450`, deletes both lists, and marks the trade offer accepted.
+  Mask `12-15 38-41 64-65 80-83 111-112 126-129 133-136 144-145 151-154
+  158-161 169-170 179-182 184-185 190-191 199-200 222-225` covers only VC4
+  EH state operands plus relocation/direct-call operands. Full verification
+  remains `856/856` after re-anchoring the shifted CRT `write_char` row to
+  `0x0004d8f0`. The current semantic count is `629/856 = 73.48%`; 56 more
+  promotions are needed for 80%.
+- **80pct audio continuation (2026-05-19):** promoted
+  `OtCloseMidiAudioDevice` `0x0000ccf0` from the exact scaffold to the
+  readable VC4 C++ MIDI close helper in
+  `src/otwin/audio/audio_device_management.cpp`. A narrow empty asm
+  scheduling barrier preserves the original `edi=0` and `esi=mciSendCommandA`
+  register schedule across the MCI status/close calls and the zero stores.
+  Mask `5-8 15-18 26-29 33-36 39-42 51-54 58-61 63-66 79-82 88-91`
+  covers only MIDI globals and the WINMM `mciSendCommandA` import operand.
+  Full verification remains `856/856` after re-anchoring shifted helper rows
+  and CRT `write_char` to `0x0004d020`. The current semantic count is
+  `628/856 = 73.36%`; 57 more promotions are needed for 80%.
+- **80pct continuation checkpoint (2026-05-19):** promoted
+  `OtDestroyTrailTravelViewport` `0x00006e70` from the exact scaffold to the
+  readable VC4 `/GX` destructor in
+  `src/otwin/trail/destroy_trail_travel_viewport.cpp`. Switching the two
+  resource releases to direct `GDI32` `DeleteObject` imports restored the
+  original `push sky_region` then `mov esi,[DeleteObject]` schedule; the
+  compiler-generated positioned-bitmap cleanup labels already matched the
+  original destructor tail. Mask `12-15 48-51 58-61` covers only the generated
+  EH handler address and `DeleteObject` import relocation operands. Full
+  verification remains `856/856` after re-anchoring shifted blank-RVA helper
+  rows and CRT `write_char` to `0x0004ca30`. At that checkpoint the semantic
+  count was `627/856 = 73.25%`; 58 more promotions were needed for 80%.
+- **MFC C++ EH unwind epilogue probe (2026-05-19):** promoted six named
+  `OtMfcSehUnwindFunclet_*` rows from exact scaffolds to compiler-generated
+  VC4 `/GX` C++ EH epilogue slices emitted by
+  `src/otwin/app/mfc_seh_unwind_recovery.cpp`. The source is ordinary
+  `try`/`catch (...)` C++ around stdcall callback probes; no raw byte emit,
+  naked-asm oracle, or stack-slot masking is used. The remaining
+  `OtMfcSehUnwindFunclet_00422080` row stays exact-backed because current
+  C++ EH source shapes still emit an extra saved-register pop rather than the
+  original `fs:[0]` restore/`pop esi`/`leave` tail. Full verification remains
+  `856/856` after re-anchoring shifted positioned-bitmap EH helper slices and
+  CRT `write_char` to `0x0004ca30`. Follow-up promoted
+  `FUN_0042207a` as `OtMfcCxxCatchReturnZeroFragment_0042207a`, using the
+  generated `catch (...) { return 0; }` prefix immediately before the shared
+  EH unwind tail.
 - **Odd-slot positioned-bitmap EH cleanup follow-up (2026-05-19):** promoted
   the four `OtFreePositionedBitmapEhThunk_0040df*` rows whose original
   cleanup tails load the dialog owner from `[ebp-14h]`. The source uses a
@@ -306,7 +371,7 @@ remaining unpromoted graphics primitives have also been attempted in
 
 ## Batch 3: Audio / MCI
 
-- `OtCloseMidiAudioDevice` `0x0000ccf0`
+All rows in this batch are now promoted.
 
 ## Batch 4: Hunt / Sprite Lifecycle
 
@@ -421,6 +486,18 @@ Current near-match observations from this pass:
   have readable isolated WIP files, but each still has hard register/scheduling
   drift before the relocation-only ranges. These are not promotion candidates
   yet.
+- 80pct subagent/main-thread scout rows (2026-05-19): `OtDestroyRaftingDialogState`
+  is down to **48/179**, with all bytes maskable except the initial
+  `push 0` / `lea edi,[esi+7c]` scheduling swap. `OtRiver_BlitDialogClientArea`
+  is **58/168**, blocked by the tail choosing cached `SendMessageA` and direct
+  `SetWindowTextA` where the original does the reverse. `OtRunBrokenWagonWheelEvent`
+  remains **41/112**, blocked by the broken-supply source-register and
+  route-flag pointer roles. `OtRiver_BeginRaftSession` remains **25/161**;
+  the residual after call operands is the inactive-slot scan using `edx/eax`
+  instead of original `eax/ecx`. `OtRunFoodSpoilageEvent` improved to
+  **65/263** after subtotal sequencing; the remaining hard drift is the
+  `LoadStringA` setup schedule. `OtRiver_TickRaftAnimation` remains **48/149**,
+  blocked by `StretchDIBits` argument/function-pointer scheduling.
 - `OtUpdateLabeledBitmapDisplay` `0x00005f00`: still **28/99 residual** after
   additional pure C++ WIP variants in
   `src/otwin/graphics/update_labeled_bitmap_display_wip.cpp`. The remaining
@@ -433,6 +510,20 @@ Current near-match observations from this pass:
   optimization-pragmas; none produced a durable final-layout improvement. VC4
   still reorders independent field reads and saves EDI where the original saves
   only ESI.
+- 80pct subagent/main-thread scout rows (2026-05-20): `OtRenderTrailTravelScene`
+  and `OtSelectTrailMapPolylineVariant` were promoted as noted above. The same
+  pass left these non-promotable residuals documented in isolated WIP files:
+  `OtResolveRiverCrossingLossAdjustmentList` best **107/369**, blocked by the
+  first probability load moving after `OtRandomBelow(100)` and a
+  `mov edi,8`/`mov ecx,esi` apply-list schedule swap; `OtRunOxDeathEvent` best
+  **164/202** with 149 hard bytes from journey reload/register-role drift;
+  `OtClipTrailForegroundSpan` best **107/236**, blocked by fill-rect local
+  scheduling and the second clipping branch; `OtPaintInitHuntDialog` best
+  **220/241**, still structurally different in the FS/EH-style prologue and
+  stack layout; `OtConfirmStateTransitionMsgBox` pure C++ best **102/116**,
+  while the full-naked hybrid remains operand-only but not semantic; and
+  `OtUpdateLabeledBitmapDisplay` improved only to **27/99**, still blocked by
+  the four real `SetWindowTextA` register bytes.
 - `OtFreeRawIndexedBitmap` and the audio/MCI wrappers still need more
   deliberate source shaping before they can replace their exact accepted rows.
 
@@ -512,17 +603,10 @@ naked-asm scaffolds). High-level intent stays in
 [src/otwin/audio/mci_audio_notes.cpp](../src/otwin/audio/mci_audio_notes.cpp)
 and [src/otwin/river/rafting_audio_notes.cpp](../src/otwin/river/rafting_audio_notes.cpp).
 The 2026-05-18 direct-import retry closed `OtStopMidiAudio`,
-`OtCloseWaveAudioDevice`, `OtPlayWaveAudio`, and `OtStopWaveAudio`; only
-`OtCloseMidiAudioDevice` remains blocked in this batch.
-
-- `OtCloseMidiAudioDevice` `0x0000ccf0`: **89/99 residual**. Original caches
-  `edi=0` (used as both shared zero-source AND as compare register against
-  `DAT_0043b514`) AND `esi=PTR_mciSendCommandA` (call esi for both calls).
-  Both readable forms tried (`OtCloseMidiAudioDevice_RealCpp` plain and
-  `OtCloseMidiAudioDeviceExact_RealCpp` with `register` hints) emit
-  immediate stores (`c7 05 ... imm32`) and indirect-memory calls (`ff 15`)
-  instead. The `register` hint partially nudges VC4 (it caches the function
-  pointer) but not enough.
+`OtCloseWaveAudioDevice`, `OtPlayWaveAudio`, and `OtStopWaveAudio`. The
+2026-05-19 follow-up closed `OtCloseMidiAudioDevice` with the narrow scheduling
+barrier documented in the completed micro-batches above, so this batch is now
+fully drained.
 - `OtCloseWaveAudioDevice` `0x0000d0a0`: originally looked like the same
   pattern as MIDI close, but the 2026-05-18 direct WINMM import retry closed
   it as noted above.

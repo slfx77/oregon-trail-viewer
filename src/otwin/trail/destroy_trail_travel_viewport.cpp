@@ -4,7 +4,9 @@
 #error "This match-candidate file must be compiled with 32-bit MSVC."
 #endif
 
-extern "C" int (__stdcall *PTR_DeleteObject_00406e70)(void* object) = 0;
+extern "C" __declspec(dllimport) int __stdcall DeleteObject(void* object);
+
+#pragma comment(lib, "gdi32.lib")
 
 #pragma pack(push, 1)
 struct PositionedBitmap_00406e70 {
@@ -42,10 +44,10 @@ PositionedBitmap_00406e70::~PositionedBitmap_00406e70()
 TrailTravelViewport_00406e70::~TrailTravelViewport_00406e70()
 {
     if (sky_region != 0) {
-        PTR_DeleteObject_00406e70(sky_region);
+        DeleteObject(sky_region);
     }
 
-    PTR_DeleteObject_00406e70(ground_region);
+    DeleteObject(ground_region);
 }
 
 #pragma optimize("", on)

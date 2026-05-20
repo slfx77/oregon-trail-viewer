@@ -32,6 +32,18 @@ struct TrailTravelViewport_00407000 {
     void OtAdvanceTrailViewportStripScroll_00407000_RealCpp(
         int progress,
         unsigned int progress_limit);
+    void OtAdvanceTrailViewportStripScrollAlt1_00407000_RealCpp(
+        int progress,
+        unsigned int progress_limit);
+    void OtAdvanceTrailViewportStripScrollAlt2_00407000_RealCpp(
+        int progress,
+        unsigned int progress_limit);
+    void OtAdvanceTrailViewportStripScrollAlt3_00407000_RealCpp(
+        int progress,
+        unsigned int progress_limit);
+    void OtAdvanceTrailViewportStripScrollAlt4_00407000_RealCpp(
+        int progress,
+        unsigned int progress_limit);
 };
 #pragma pack(pop)
 
@@ -65,6 +77,195 @@ void TrailTravelViewport_00407000::
     viewport->route_strip_span_units = span_units;
     progress_span = progress_span * span_units;
     int origin = viewport->route_strip_x;
+
+    clip -= 2;
+    if (progress_span > 0) {
+        clip -= origin;
+        clip -= progress_span;
+    } else {
+        clip -= origin;
+    }
+
+    viewport->route_strip_clip_x = clip;
+    if (viewport->route_strip_clip_x < previous_clip) {
+        viewport->route_strip_clip_x = previous_clip;
+    }
+
+    previous_clip += 4;
+    if (viewport->route_strip_clip_x > previous_clip) {
+        viewport->route_strip_clip_x = previous_clip;
+    }
+}
+
+void TrailTravelViewport_00407000::
+    OtAdvanceTrailViewportStripScrollAlt1_00407000_RealCpp(
+        int progress,
+        unsigned int progress_limit)
+{
+    register TrailTravelViewport_00407000* viewport = this;
+    register int previous_clip = viewport->route_strip_clip_x;
+
+    register int progress_span = g_journeyState_00407000->segment_distance_target;
+
+    progress_span -=
+        (unsigned int)(g_journeyState_00407000->segment_distance_base *
+                       progress) /
+        progress_limit;
+
+    int span_units =
+        (((viewport->foreground_right - viewport->foreground_clip_left) -
+          viewport->foreground_left) -
+         2 +
+         viewport->foreground_clip_right) /
+        0x41;
+
+    viewport->route_strip_span_units = span_units;
+    progress_span *= span_units;
+
+    register int clip = viewport->viewport_width;
+    register int origin = viewport->route_strip_x;
+
+    clip -= 2;
+    clip -= origin;
+    if (progress_span > 0) {
+        clip -= progress_span;
+    }
+
+    viewport->route_strip_clip_x = clip;
+    if (viewport->route_strip_clip_x < previous_clip) {
+        viewport->route_strip_clip_x = previous_clip;
+    }
+
+    previous_clip += 4;
+    if (viewport->route_strip_clip_x > previous_clip) {
+        viewport->route_strip_clip_x = previous_clip;
+    }
+}
+
+void TrailTravelViewport_00407000::
+    OtAdvanceTrailViewportStripScrollAlt2_00407000_RealCpp(
+        int progress,
+        unsigned int progress_limit)
+{
+    register TrailTravelViewport_00407000* viewport = this;
+    register int previous_clip = viewport->route_strip_clip_x;
+
+    register int progress_span = g_journeyState_00407000->segment_distance_target;
+
+    progress_span -=
+        (unsigned int)(g_journeyState_00407000->segment_distance_base *
+                       progress) /
+        progress_limit;
+
+    int span_units =
+        (((viewport->foreground_right - viewport->foreground_clip_left) -
+          viewport->foreground_left) -
+         2 +
+         viewport->foreground_clip_right) /
+        0x41;
+    register int clip = viewport->viewport_width;
+    int* clip_field = &viewport->route_strip_clip_x;
+
+    viewport->route_strip_span_units = span_units;
+    progress_span *= span_units;
+
+    register int origin = viewport->route_strip_x;
+
+    clip -= 2;
+    if (progress_span > 0) {
+        clip -= origin;
+        clip -= progress_span;
+    } else {
+        clip -= origin;
+    }
+
+    *clip_field = clip;
+    if (*clip_field < previous_clip) {
+        *clip_field = previous_clip;
+    }
+
+    previous_clip += 4;
+    if (*clip_field > previous_clip) {
+        *clip_field = previous_clip;
+    }
+}
+
+void TrailTravelViewport_00407000::
+    OtAdvanceTrailViewportStripScrollAlt3_00407000_RealCpp(
+        int progress,
+        unsigned int progress_limit)
+{
+    register TrailTravelViewport_00407000* viewport = this;
+    register int previous_clip = viewport->route_strip_clip_x;
+
+    register int progress_span = g_journeyState_00407000->segment_distance_target;
+
+    progress_span -=
+        (unsigned int)(g_journeyState_00407000->segment_distance_base *
+                       progress) /
+        progress_limit;
+
+    int span_units =
+        (((viewport->foreground_right - viewport->foreground_clip_left) -
+          viewport->foreground_left) -
+         2 +
+         viewport->foreground_clip_right) /
+        0x41;
+    volatile int* clip_field = &viewport->route_strip_clip_x;
+
+    viewport->route_strip_span_units = span_units;
+    progress_span *= span_units;
+
+    register int clip = viewport->viewport_width;
+    register int origin = viewport->route_strip_x;
+
+    clip -= 2;
+    if (progress_span > 0) {
+        clip -= origin;
+        clip -= progress_span;
+    } else {
+        clip -= origin;
+    }
+
+    *clip_field = clip;
+    if (*clip_field < previous_clip) {
+        *clip_field = previous_clip;
+    }
+
+    previous_clip += 4;
+    if (*clip_field > previous_clip) {
+        *clip_field = previous_clip;
+    }
+}
+
+void TrailTravelViewport_00407000::
+    OtAdvanceTrailViewportStripScrollAlt4_00407000_RealCpp(
+        int progress,
+        unsigned int progress_limit)
+{
+    register TrailTravelViewport_00407000* viewport = this;
+    register int previous_clip = viewport->route_strip_clip_x;
+    register int progress_span;
+
+    progress_span = g_journeyState_00407000->segment_distance_target;
+    progress_span -=
+        (unsigned int)(g_journeyState_00407000->segment_distance_base *
+                       progress) /
+        progress_limit;
+
+    int span_units =
+        (((viewport->foreground_right - viewport->foreground_clip_left) -
+          viewport->foreground_left) -
+         2 +
+         viewport->foreground_clip_right) /
+        0x41;
+
+    viewport->route_strip_span_units = span_units;
+
+    progress_span *= viewport->route_strip_span_units;
+
+    register int clip = viewport->viewport_width;
+    register int origin = viewport->route_strip_x;
 
     clip -= 2;
     if (progress_span > 0) {

@@ -285,6 +285,15 @@ foreach ($sourceFile in $sourceFiles) {
     if ($sourceFile.FullName -like "*\src\otwin\graphics\positioned_bitmap_eh_recovery.cpp") {
         $compileArgs += "/GX"
     }
+    if ($sourceFile.FullName -like "*\src\otwin\app\mfc_seh_unwind_recovery.cpp") {
+        $compileArgs += "/GX"
+    }
+    if ($sourceFile.FullName -like "*\src\otwin\trail\destroy_trail_travel_viewport.cpp") {
+        $compileArgs += "/GX"
+    }
+    if ($sourceFile.FullName -like "*\src\otwin\river\commit_accepted_trade_offer.cpp") {
+        $compileArgs += "/GX"
+    }
     $compileArgs += $ExtraCompileFlags
     $compileArgs += "/Fo$objectPath"
     $compileArgs += $sourceFile.FullName
