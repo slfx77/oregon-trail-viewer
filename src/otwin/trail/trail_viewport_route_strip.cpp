@@ -102,6 +102,9 @@ struct TrailTravelViewport_00406f70 {
     void OtUpdateTrailViewportRouteStripStateAlt21_00406f70_80pct(
         void* module,
         int descriptor_id);
+    void OtUpdateTrailViewportRouteStripStateAlt22_00406f70_80pct(
+        void* module,
+        int descriptor_id);
 };
 #pragma pack(pop)
 
@@ -545,6 +548,45 @@ void TrailTravelViewport_00406f70::
 
     register int clip_right = viewport->foreground_clip_right;
     register int span_units = viewport->foreground_right;
+    span_units -= viewport->foreground_clip_left;
+    span_units -= viewport->foreground_left;
+    span_units = (span_units + clip_right - 2) / 0x41;
+
+    int clip_base = viewport->viewport_width;
+    viewport->route_strip_span_units = span_units;
+
+    JourneyState_00406f70* journey =
+        *((JourneyState_00406f70* volatile*)&g_journeyState_00406f70);
+    __asm {}
+    clip_base -= 2;
+    __asm {}
+    int progress_offset = journey->current_segment_distance * span_units;
+    int strip_origin = viewport->route_strip.x;
+
+    if (progress_offset > 0) {
+        viewport->route_strip_clip_x =
+            (clip_base - strip_origin) - progress_offset;
+        return;
+    }
+
+    viewport->route_strip_clip_x = clip_base - strip_origin;
+}
+
+void TrailTravelViewport_00406f70::
+    OtUpdateTrailViewportRouteStripStateAlt22_00406f70_80pct(
+        void* module,
+        int descriptor_id)
+{
+    register TrailTravelViewport_00406f70* viewport = this;
+
+    if (descriptor_id != 0) {
+        viewport->route_strip.OtLoadPositionedBitmapDescriptorDependency_00406f70(
+            module,
+            descriptor_id);
+    }
+
+    register int span_units = viewport->foreground_right;
+    register int clip_right = viewport->foreground_clip_right;
     span_units -= viewport->foreground_clip_left;
     span_units -= viewport->foreground_left;
     span_units = (span_units + clip_right - 2) / 0x41;

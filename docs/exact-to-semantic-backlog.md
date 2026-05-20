@@ -3,17 +3,17 @@
 This backlog tracks the accepted VC4 byte-matched rows that still rely on
 low-level exact C++ promotions instead of readable semantic C++.
 
-Current denominator (after the trail scene/polyline promotions, 2026-05-20):
+Current denominator (after the trail event-overlay/app confirmation/beveled-rect promotions, 2026-05-20):
 
 - Total functions: `787` (EXE) + `69` (DLL) = `856`
 - Accepted VC4 matches: **`856` (100.00%)** — full byte-match achieved via path B
 - EXE function coverage: `787/787` (100.00%); instruction coverage: `61483/61483` (100.00%)
 - DLL function coverage: `69/69` (100.00%); instruction coverage: `2753/2753` (100.00%)
-- Low-level exact accepted rows: `225`
-- Semantic accepted rows: **`631` (73.71%)**. The 70% target (`600`) is cleared;
-  54 more promotions are needed for 80%.
+- Low-level exact accepted rows: `222`
+- Semantic accepted rows: **`634` (74.07%)**. The 70% target (`600`) is cleared;
+  51 more promotions are needed for 80%.
 - Latest full manifest verification: `856/856` on 2026-05-20 after re-anchoring
-  `write_char` to candidate RVA `0x0004e680`.
+  `write_char` to candidate RVA `0x0004eae0`.
 
 The cleanup phase replaces these scaffolds one-by-one with semantic C++ that
 compiles byte-identical. The known-good byte target is the scaffold itself.
@@ -24,6 +24,37 @@ into the "meaningfully decompiled" bucket.
 
 ## Completed Micro-Batches
 
+- **80pct graphics beveled-rect continuation (2026-05-20):** promoted
+  `OtDrawBeveledRect_0000b4c0` from the exact scaffold to readable VC4 C++
+  in `src/otwin/graphics/draw_beveled_rect.cpp`. The recovered helper draws
+  the three-pen beveled frame around the rectangle coordinates with direct
+  GDI imports. Mask `32-35 44-47 59-62 77-80 139-142 151-154 269-272
+  281-284 409-412 419-422` covers only imported GDI operand slots. Full
+  verification remains `856/856` after re-anchoring shifted EH helper
+  candidate RVAs and `write_char` to `0x0004eae0`. Current semantic count is
+  `634/856 = 74.07%`; 51 more promotions are needed for 80%.
+- **80pct app confirmation continuation (2026-05-20):** promoted
+  `OtConfirmStateTransitionMsgBox` `0x00003390` from the exact scaffold to
+  readable VC4 C++ in `src/otwin/app/confirm_state_transition_msgbox.cpp`.
+  The helper shows the pending state-transition confirmation dialog, accepts
+  on confirm, clears the pending flag on confirm/cancel, and rejects closed
+  dialogs. Mask `17-20 30-33 36-39 49-52 65-68 76-79 99-102` covers only
+  pending-state/app globals, dialog proc/import operands, and the accepted
+  helper call displacement. Full verification remains `856/856` after
+  re-anchoring shifted EH helper candidate RVAs and `write_char` to
+  `0x0004e8f0`. Current semantic count is `633/856 = 73.95%`; 52 more
+  promotions are needed for 80%.
+- **80pct trail event-overlay continuation (2026-05-20):** promoted
+  `OtRenderTrailEventOverlayFrame_00006760` from the exact scaffold to
+  readable VC4 C++ in `src/otwin/trail/render_trail_event_overlay_frame.cpp`.
+  The recovered source switches on the active scripted trail scene, draws the
+  matching scene overlay, fills the event ground region for the event-fill
+  scenes, and falls back to the stopped or animated travel frame. Mask
+  `3-6 24-27 31-34 37-39 66-67 93-94 119-120 145-146 171-172 197-198
+  215-216 229-232 236-239 262-263` covers only active-scene/journey globals,
+  switch-table operands, imports, and direct helper-call displacements. Full
+  verification remained `856/856` after re-anchoring `write_char` to
+  `0x0004e870`.
 - **80pct trail rendering/map continuation (2026-05-20):** promoted
   `OtRenderTrailTravelScene` `0x00006510` and
   `OtSelectTrailMapPolylineVariant_00006290` from exact scaffolds to readable

@@ -23,6 +23,27 @@ static int (__stdcall *PTR_SetWindowPos_00401480_semantic)(
     int cy,
     unsigned int flags) = 0;
 
+// External probe pointers intentionally perturb this isolated TU toward the
+// older graphics-TU schedule without adding another .text candidate.
+extern "C" int (__stdcall *PTR_IsWindow_00401480_app_probe)(void* window) = 0;
+extern "C" void* (__stdcall *PTR_GetDlgItem_00401480_app_probe)(
+    void* dialog,
+    int item_id) = 0;
+extern "C" int (__stdcall *PTR_GetWindowRect_00401480_app_probe)(
+    void* window,
+    void* rect) = 0;
+extern "C" int (__stdcall *PTR_ScreenToClient_00401480_app_probe)(
+    void* window,
+    void* point) = 0;
+extern "C" int (__stdcall *PTR_SetWindowPos_00401480_app_probe)(
+    void* window,
+    void* insert_after,
+    int x,
+    int y,
+    int cx,
+    int cy,
+    unsigned int flags) = 0;
+
 #pragma optimize("s", off)
 #pragma optimize("t", on)
 

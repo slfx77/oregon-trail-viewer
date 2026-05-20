@@ -43,6 +43,9 @@ struct ConfirmStateTransitionMsgBoxProbe_00403390 {
     int OtConfirmStateTransitionMsgBoxProbeB_00403390();
     int OtConfirmStateTransitionMsgBoxProbeC_00403390();
     int OtConfirmStateTransitionMsgBoxProbeD_00403390();
+    int OtConfirmStateTransitionMsgBoxProbeE_00403390();
+    int OtConfirmStateTransitionMsgBoxProbeF_00403390();
+    int OtConfirmStateTransitionMsgBoxProbeG_00403390();
 };
 #pragma pack(pop)
 
@@ -182,6 +185,106 @@ ConfirmStateTransitionMsgBoxProbe_00403390::
     __asm {
     }
 
+    return accepted;
+}
+
+int
+ConfirmStateTransitionMsgBoxProbe_00403390::
+    OtConfirmStateTransitionMsgBoxProbeE_00403390()
+{
+    register ConfirmStateTransitionMsgBoxProbe_00403390* state = this;
+    int accepted = 1;
+
+    if (state->mode == 7 && g_stateTransitionConfirmationPending_00403390 != 0) {
+        int response = PTR_DialogBoxParamA_00403390(
+            g_appInstance,
+            (const void*)0x00cc,
+            state->parent_window,
+            OtStateTransitionConfirmDialogProcDependency_00403390,
+            0);
+
+        if (response == 0x0134) {
+            OtStateTransitionAcceptedDependency_00403390(state->parent_window);
+            g_stateTransitionConfirmationPending_00403390 = 0;
+        } else if (response == 0x0135) {
+            g_stateTransitionConfirmationPending_00403390 = 0;
+        } else {
+            accepted = 0;
+        }
+    }
+
+    return accepted;
+}
+
+int
+ConfirmStateTransitionMsgBoxProbe_00403390::
+    OtConfirmStateTransitionMsgBoxProbeF_00403390()
+{
+    register int accepted = 1;
+    register ConfirmStateTransitionMsgBoxProbe_00403390* state;
+
+    if (mode == 7) {
+        state = this;
+        if (g_stateTransitionConfirmationPending_00403390 != 0) {
+            int response = PTR_DialogBoxParamA_00403390(
+                g_appInstance,
+                (const void*)0x00cc,
+                state->parent_window,
+                OtStateTransitionConfirmDialogProcDependency_00403390,
+                0);
+
+            if (response == 0x0134) {
+                OtStateTransitionAcceptedDependency_00403390(state->parent_window);
+                g_stateTransitionConfirmationPending_00403390 = 0;
+            } else if (response == 0x0135) {
+                g_stateTransitionConfirmationPending_00403390 = 0;
+            } else {
+                accepted = 0;
+            }
+        }
+    }
+
+    return accepted;
+}
+
+int
+ConfirmStateTransitionMsgBoxProbe_00403390::
+    OtConfirmStateTransitionMsgBoxProbeG_00403390()
+{
+    register ConfirmStateTransitionMsgBoxProbe_00403390* state = this;
+    register int accepted = 1;
+
+    if (mode != 7) {
+        goto Done;
+    }
+
+    if (g_stateTransitionConfirmationPending_00403390 == 0) {
+        goto Done;
+    }
+
+    {
+        int response = PTR_DialogBoxParamA_00403390(
+            g_appInstance,
+            (const void*)0x00cc,
+            state->parent_window,
+            OtStateTransitionConfirmDialogProcDependency_00403390,
+            0);
+
+        if (response == 0x0134) {
+            OtStateTransitionAcceptedDependency_00403390(state->parent_window);
+            g_stateTransitionConfirmationPending_00403390 = 0;
+            goto Done;
+        }
+
+        if (response == 0x0135) {
+            g_stateTransitionConfirmationPending_00403390 = 0;
+            goto Done;
+        }
+    }
+
+    accepted = 0;
+
+Done:
     return accepted;
 }
 

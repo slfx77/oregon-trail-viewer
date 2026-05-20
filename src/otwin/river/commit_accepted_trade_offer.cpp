@@ -29,7 +29,9 @@ struct TradeMessageFormatter_00427d70 {
 };
 #pragma pack(pop)
 
-extern "C" TradeMessageFormatter_00427d70 g_tradeMessageFormatter_00427d70 = {0};
+extern "C" {
+TradeMessageFormatter_00427d70 g_tradeMessageFormatter_00427d70;
+}
 
 #pragma optimize("s", off)
 #pragma optimize("t", on)
