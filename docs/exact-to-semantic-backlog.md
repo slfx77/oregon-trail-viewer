@@ -3,17 +3,17 @@
 This backlog tracks the accepted VC4 byte-matched rows that still rely on
 low-level exact C++ promotions instead of readable semantic C++.
 
-Current denominator (after the sound-toggle promotion, 2026-05-20):
+Current denominator (after the stored window-object dispatch promotion, 2026-05-20):
 
 - Total functions: `787` (EXE) + `69` (DLL) = `856`
 - Accepted VC4 matches: **`856` (100.00%)** — full byte-match achieved via path B
 - EXE function coverage: `787/787` (100.00%); instruction coverage: `61483/61483` (100.00%)
 - DLL function coverage: `69/69` (100.00%); instruction coverage: `2753/2753` (100.00%)
-- Low-level exact accepted rows: `221`
-- Semantic accepted rows: **`635` (74.18%)**. The 70% target (`600`) is cleared;
-  50 more promotions are needed for 80%.
+- Low-level exact accepted rows: `220`
+- Semantic accepted rows: **`636` (74.30%)**. The 70% target (`600`) is cleared;
+  49 more promotions are needed for 80%.
 - Latest full manifest verification: `856/856` on 2026-05-20 after re-anchoring
-  `write_char` to candidate RVA `0x0004ec10`.
+  `write_char` to candidate RVA `0x0004eca0`.
 
 The cleanup phase replaces these scaffolds one-by-one with semantic C++ that
 compiles byte-identical. The known-good byte target is the scaffold itself.
@@ -24,6 +24,17 @@ into the "meaningfully decompiled" bucket.
 
 ## Completed Micro-Batches
 
+- **80pct app window-object dispatch continuation (2026-05-20):** promoted
+  `OtDispatchStoredWindowObject` `0x00005980` from the anonymous exact scaffold
+  to readable VC4 C++ in `src/otwin/app/window_object_dispatch.cpp`. The helper
+  fetches the stored object pointer with `GetWindowLongA(window, 0)`, installs
+  `CREATESTRUCT.lpCreateParams` on `WM_CREATE` through `SetWindowLongA`,
+  virtual-dispatches message triples to the stored object, and falls back to
+  `DefWindowProcA` when no object has been attached. Mask `13-16 43-46 77-80`
+  covers only USER32 import-address operands. Full verification remains
+  `856/856` after re-anchoring shifted EH helper candidate RVAs and `write_char`
+  to `0x0004eca0`. Current semantic count is `636/856 = 74.30%`; 49 more
+  promotions are needed for 80%.
 - **80pct app/audio sound-toggle continuation (2026-05-20):** promoted
   `OtToggleSoundEnabled_00005870` from the bulk exact scaffold to readable
   VC4 C++ in `src/otwin/app/toggle_sound_enabled.cpp`. The helper copies the
@@ -32,7 +43,7 @@ into the "meaningfully decompiled" bucket.
   sound on disable, persists the setting, and refreshes the menu check state.
   Mask `5-8 18-21 57-60 67-70 80-83 91-94 105-108 115-118 122-125
   161-164 171-174 184-187 195-198 209-212 214-217 225-228 230-233
-  237-240 247-250` covers only globals, imported USER32/WINMM/KERNEL32
+  236-239 247-250` covers only globals, imported USER32/WINMM/KERNEL32
   operands, and the direct menu-check helper call displacement. Full
   verification remains `856/856` after re-anchoring shifted EH helper
   candidate RVAs and `write_char` to `0x0004ec10`. Current semantic count is
@@ -694,18 +705,14 @@ few hours of focused RE each.
 
 ### Track 7 batch 2 unidentified holdouts, 2026-05-04
 
-After Track 7 batch 2, three EXE rows remain on `FUN_*` placeholders with
-the byte shape decoded but the semantic role unconfirmed. Each was
+After Track 7 batch 2, two EXE rows remain on `FUN_*` placeholders with
+the byte shape decoded but the semantic role unconfirmed. Each is
 deliberately not renamed rather than locked into a speculative name:
 
-- `FUN_00405980` `0x00405980` (size 0x74). Decoded as 4-arg stdcall
-  (`ret 0x10`) with 3-way dispatch: calls IAT `[0x43d694]` with
-  `(0, arg4)`; on success vtable-calls the returned object; on failure
-  branches on `arg5 == 1` to either (call IAT `[0x43d5b8]` then vtable
-  on derived object) or (call IAT `[0x43d648]`). Behavior shape reads
-  like MFC `CRuntimeClass::CreateObject` or a doc-template lookup with
-  fallback, but the exact role needs the IAT names resolved at slots
-  `0x43d694 / 0x43d5b8 / 0x43d648`.
+- `FUN_00405980` `0x00405980` (size 0x74) was resolved on 2026-05-20 as
+  `OtDispatchStoredWindowObject`; the IAT slots are USER32
+  `GetWindowLongA`, `SetWindowLongA`, and `DefWindowProcA`, not an MFC
+  runtime-class lookup.
 - `FUN_00405bb9` `0x00405bb9` (size 0xb). MFC EH unwind funclet:
   `lea ecx, [ebp-0xd0]; jmp 0x404730`. Tail-calls into a non-manifested
   dtor at `0x404730` (a different parent than the 64
@@ -723,7 +730,7 @@ The other 83 EXE rows of the original 86 anonymous `FUN_*` cohort were
 renamed in this batch (64 `OtFreePositionedBitmapEhThunk_<addr>` plus 19
 medium-size functions named per Ghidra-grade decode of byte streams
 plus IAT call-target lookups). FUN_* placeholders in the manifest:
-86 → 3 (EXE) + 0 (DLL) = 3 total.
+86 → 2 (EXE) + 0 (DLL) = 2 total.
 
 ### Outlook
 
