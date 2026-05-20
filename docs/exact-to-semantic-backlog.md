@@ -3,17 +3,17 @@
 This backlog tracks the accepted VC4 byte-matched rows that still rely on
 low-level exact C++ promotions instead of readable semantic C++.
 
-Current denominator (after the secondary application option promotion, 2026-05-20):
+Current denominator (after the main window paint promotion, 2026-05-20):
 
 - Total functions: `787` (EXE) + `69` (DLL) = `856`
 - Accepted VC4 matches: **`856` (100.00%)** — full byte-match achieved via path B
 - EXE function coverage: `787/787` (100.00%); instruction coverage: `61483/61483` (100.00%)
 - DLL function coverage: `69/69` (100.00%); instruction coverage: `2753/2753` (100.00%)
-- Low-level exact accepted rows: `219`
-- Semantic accepted rows: **`637` (74.42%)**. The 70% target (`600`) is cleared;
-  48 more promotions are needed for 80%.
+- Low-level exact accepted rows: `218`
+- Semantic accepted rows: **`638` (74.53%)**. The 70% target (`600`) is cleared;
+  47 more promotions are needed for 80%.
 - Latest full manifest verification: `856/856` on 2026-05-20 after re-anchoring
-  `write_char` to candidate RVA `0x0004edb0`.
+  `write_char` to candidate RVA `0x0004ee80`.
 
 The cleanup phase replaces these scaffolds one-by-one with semantic C++ that
 compiles byte-identical. The known-good byte target is the scaffold itself.
@@ -24,6 +24,18 @@ into the "meaningfully decompiled" bucket.
 
 ## Completed Micro-Batches
 
+- **80pct main window paint continuation (2026-05-20):** promoted
+  `OtPaintMainWindow` `0x00004880` from the anonymous exact scaffold to
+  readable VC4 C++ in `src/otwin/app/main_window_paint.cpp`. The helper begins
+  the main-window paint, selects and realizes the game palette, blits the title
+  and backdrop positioned bitmaps, optionally draws the active overlay and
+  product-license text, starts timer `0x2bc`, and ends painting. Mask
+  `18-21 27-30 35-38 42-45 55-56 68-69 81-82 97-98 122-123 128-131
+  137-140 162-165 183-186` covers only USER32/GDI import operands, globals,
+  and direct helper-call displacements. Full verification remains `856/856`
+  after re-anchoring shifted EH helper candidate RVAs and `write_char` to
+  `0x0004ee80`. Current semantic count is `638/856 = 74.53%`; 47 more
+  promotions are needed for 80%.
 - **80pct secondary application option continuation (2026-05-20):** promoted
   `OtToggleOtherApplicationOption` `0x00005770` from the exact scaffold to
   readable VC4 C++ in `src/otwin/app/toggle_other_application_option.cpp`. The

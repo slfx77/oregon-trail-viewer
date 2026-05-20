@@ -4,6 +4,39 @@
 // candidates. Add OTWIN_ENABLE_BEVELED_RECT_80PCT_WIP with it for the beveled
 // fallback candidate. Kept disabled by default so this TU does not perturb the
 // accepted match build.
+//
+// Subagent dossier, 2026-05-20:
+// - Baseline before edits: manifest SummaryOnly matched 856/856. Pre-existing
+//   dirty files were .claude/settings.json and resolve_active_trail_overlay.asm.
+// - Adding a new comment-only graphics TU shifted the layout-sensitive
+//   write_char row, so these notes stay in this existing disabled WIP TU.
+// - OtDrawBeveledRect_0000b4c0 (0x0000b4c0, size 0x1c2) already has accepted
+//   semantic source in draw_beveled_rect.cpp. Raw diff is 40/450, all GDI
+//   import operands: 0x20-0x23 0x2c-0x2f 0x3b-0x3e 0x4d-0x50 0x8b-0x8e
+//   0x97-0x9a 0x10d-0x110 0x119-0x11c 0x199-0x19c 0x1a3-0x1a6. The current
+//   manifest mask covers these relocation sites.
+// - OtLoadIndexedBitmapFromResource_0000b870 (0x0000b870, size 0x1c7) remains
+//   exact-backed. Semantics are documented in positioned_bitmap_notes.cpp:
+//   optional geometry refresh, old buffer release, 0x228-byte DIB_PAL_COLORS
+//   BITMAPINFO allocation, 0..255 WORD palette indexes, then RT_RCDATA copy.
+//   No emitted isolated byte-close candidate was found for this row.
+// - OtLoadRawIndexedBitmap_00010490 (0x00010490, size 0xbf) remains exact-
+//   backed. Existing semantic candidate
+//   ?OtLoadRawIndexedBitmap_00410490_Semantic@RawIndexedBitmapLoad_00410490@@QAEPAU1@PAXHHPBX@Z
+//   diffs 113/191; drift starts after the initial field stores and is not a
+//   mask-only candidate.
+// - OtBlitRawIndexedBitmap (0x000105a0, size 0xbb) remains exact-backed.
+//   Existing semantic/direct-import variants A/B/C and graphics_pipeline all
+//   diff 40/187 at identical offsets: 0x83-0x9a 0x9c-0xa6 0xa8 0xab-0xae.
+//   Header rebuild and palette loop match; final StretchDIBits setup drifts.
+// - OtMoveControlToDialogCoords (0x00001480, size 0xaa) remains exact-backed.
+//   _OtMoveControlToDialogCoords_00401480_Semantic diffs 103/170 because VC4
+//   schedules import loads, ScreenToClient reuse, and cx/cy arithmetic
+//   differently from the original.
+// - Byte-closed candidate for main-agent review:
+//   OtResetSpriteBlitterBitmapInfo, 0x000107b0, size 0x84, source symbol
+//   ?OtResetSpriteBlitterBitmapInfo_004107b0_Semantic@SpriteBlitter_004107b0_Semantic@@QAEXXZ
+//   in graphics_pipeline_recovery.cpp. Raw diff is 0/132; suggested mask empty.
 
 #if defined(OTWIN_ENABLE_RAW_BITMAP_BLIT_80PCT_WIP)
 
