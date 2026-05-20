@@ -3,17 +3,17 @@
 This backlog tracks the accepted VC4 byte-matched rows that still rely on
 low-level exact C++ promotions instead of readable semantic C++.
 
-Current denominator (after the trail event-overlay/app confirmation/beveled-rect promotions, 2026-05-20):
+Current denominator (after the sound-toggle promotion, 2026-05-20):
 
 - Total functions: `787` (EXE) + `69` (DLL) = `856`
 - Accepted VC4 matches: **`856` (100.00%)** — full byte-match achieved via path B
 - EXE function coverage: `787/787` (100.00%); instruction coverage: `61483/61483` (100.00%)
 - DLL function coverage: `69/69` (100.00%); instruction coverage: `2753/2753` (100.00%)
-- Low-level exact accepted rows: `222`
-- Semantic accepted rows: **`634` (74.07%)**. The 70% target (`600`) is cleared;
-  51 more promotions are needed for 80%.
+- Low-level exact accepted rows: `221`
+- Semantic accepted rows: **`635` (74.18%)**. The 70% target (`600`) is cleared;
+  50 more promotions are needed for 80%.
 - Latest full manifest verification: `856/856` on 2026-05-20 after re-anchoring
-  `write_char` to candidate RVA `0x0004eae0`.
+  `write_char` to candidate RVA `0x0004ec10`.
 
 The cleanup phase replaces these scaffolds one-by-one with semantic C++ that
 compiles byte-identical. The known-good byte target is the scaffold itself.
@@ -24,6 +24,19 @@ into the "meaningfully decompiled" bucket.
 
 ## Completed Micro-Batches
 
+- **80pct app/audio sound-toggle continuation (2026-05-20):** promoted
+  `OtToggleSoundEnabled_00005870` from the bulk exact scaffold to readable
+  VC4 C++ in `src/otwin/app/toggle_sound_enabled.cpp`. The helper copies the
+  on/off INI value, updates the sound-enabled flag, posts the matching
+  enable/disable notification when the active screen is visible, stops async
+  sound on disable, persists the setting, and refreshes the menu check state.
+  Mask `5-8 18-21 57-60 67-70 80-83 91-94 105-108 115-118 122-125
+  161-164 171-174 184-187 195-198 209-212 214-217 225-228 230-233
+  237-240 247-250` covers only globals, imported USER32/WINMM/KERNEL32
+  operands, and the direct menu-check helper call displacement. Full
+  verification remains `856/856` after re-anchoring shifted EH helper
+  candidate RVAs and `write_char` to `0x0004ec10`. Current semantic count is
+  `635/856 = 74.18%`; 50 more promotions are needed for 80%.
 - **80pct graphics beveled-rect continuation (2026-05-20):** promoted
   `OtDrawBeveledRect_0000b4c0` from the exact scaffold to readable VC4 C++
   in `src/otwin/graphics/draw_beveled_rect.cpp`. The recovered helper draws
@@ -447,6 +460,7 @@ the accepted manifest yet:
 - `src/otwin/_exact/graphics/labeled_bitmap_display.cpp`
 - `src/otwin/graphics/update_labeled_bitmap_display_wip.cpp`
 - `src/otwin/app/confirm_state_transition_msgbox_wip.cpp`
+- `src/otwin/audio/play_current_route_audio_cue.cpp`
 - `src/otwin/trail/format_trail_overlay_caption_wip.cpp`
 - `src/otwin/trail/party_health_scoring.cpp`
 - `src/otwin/trail/trail_viewport_route_strip.cpp`
@@ -482,6 +496,13 @@ Current near-match observations from this pass:
   Bytes 0x00-0x82 now match; remaining drift is the final `StretchDIBits`
   setup plus one IAT site. Explicit call-argument locals regressed to 43/187
   and were removed.
+- `OtPlayCurrentRouteAudioCue` `0x00005e00`: readable WIP in
+  `src/otwin/audio/play_current_route_audio_cue.cpp` is gated out of the
+  default match build. The first direct semantic shape still had **224/254**
+  residual bytes because VC4 chose a different resource-id setup and helper-call
+  schedule in both wave and MIDI branches. Keep the gated source as a behavior
+  reference, but do not promote it until the route-descriptor load and call
+  schedule are byte-shaped.
 - `OtUpdateTrailViewportRouteStripState` `0x00006f70`: **12/135 residual** in
   `src/otwin/trail/trail_viewport_route_strip.cpp`. Best current source shape
   is `OtUpdateTrailViewportRouteStripStateAlt16_00406f70_RealCpp`: it closes
