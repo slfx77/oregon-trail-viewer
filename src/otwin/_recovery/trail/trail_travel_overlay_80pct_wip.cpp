@@ -1,10 +1,9 @@
 // WIP semantic recovery for trail travel overlay/render rows toward 80%.
 //
-// Define OTWIN_ENABLE_TRAIL_TRAVEL_OVERLAY_80PCT_WIP for local candidate
-// measurements. Kept disabled by default so unfinished probe symbols do not
-// perturb the accepted match build.
+// Enabled in the scaffold-drain WIP baseline so unfinished probe symbols can
+// replace exact scaffolds while their byte shape is refined.
 
-#if defined(OTWIN_ENABLE_TRAIL_TRAVEL_OVERLAY_80PCT_WIP)
+#if 1
 
 #if !defined(_MSC_VER) || !defined(_M_IX86)
 #error "This match-candidate file must be compiled with 32-bit MSVC."
@@ -13,11 +12,11 @@
 extern "C" unsigned int __cdecl strlen(const char* text);
 #pragma intrinsic(strlen)
 
-extern "C" int (__stdcall *PTR_FillRgn_00406760)(
+extern "C" int (__stdcall *PTR_FillRgn_00406760_wip)(
     void* dc,
     void* region,
     void* brush) = 0;
-extern "C" int (__stdcall *PTR_DeleteObject_00406760)(void* object) = 0;
+extern "C" int (__stdcall *PTR_DeleteObject_00406760_wip)(void* object) = 0;
 
 extern "C" int (__stdcall *PTR_FillRect_0042af80_wip)(
     void* dc,
@@ -394,8 +393,8 @@ void TrailEventOverlay_00406760_wip::
     case 0x1f:
     {
         void* brush = overlay->OtCreateTrailGroundBrushDependency_00406760_wip(dc);
-        PTR_FillRgn_00406760(dc, overlay->event_fill_region, brush);
-        PTR_DeleteObject_00406760(brush);
+        PTR_FillRgn_00406760_wip(dc, overlay->event_fill_region, brush);
+        PTR_DeleteObject_00406760_wip(brush);
         return;
     }
     case 0x20:
@@ -443,8 +442,8 @@ void TrailEventOverlay_00406760_wip::
     {
         register void* brush =
             overlay->OtCreateTrailGroundBrushDependency_00406760_wip(dc);
-        PTR_FillRgn_00406760(dc, overlay->event_fill_region, brush);
-        PTR_DeleteObject_00406760(brush);
+        PTR_FillRgn_00406760_wip(dc, overlay->event_fill_region, brush);
+        PTR_DeleteObject_00406760_wip(brush);
         return;
     }
     case 0x20:
@@ -674,8 +673,8 @@ void TrailEventOverlay_00406760_wip::
     {
         register void* brush =
             overlay->OtCreateTrailGroundBrushDependency_00406760_wip(dc);
-        PTR_FillRgn_00406760(dc, overlay->event_fill_region, brush);
-        PTR_DeleteObject_00406760(brush);
+        PTR_FillRgn_00406760_wip(dc, overlay->event_fill_region, brush);
+        PTR_DeleteObject_00406760_wip(brush);
         return;
     }
     case 0x20:

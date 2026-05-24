@@ -52,14 +52,6 @@ static __inline void OtFinalizeRiverCrossingChoice_SetPromptPointers_D()
         &g_trailEventFollowupText[0];
 }
 
-static __inline void OtFinalizeRiverCrossingChoice_SetPromptPointers_Hybrid()
-{
-    __asm {
-        mov dword ptr [g_trailEventPrimaryText], offset g_trailEventPromptText
-        mov dword ptr [g_trailEventSecondaryText], offset g_trailEventFollowupText
-    }
-}
-
 static __inline short OtFinalizeRiverCrossingChoice_Dispatch(int crossing_choice)
 {
     switch (crossing_choice) {
@@ -330,35 +322,6 @@ extern "C" short __stdcall OtFinalizeRiverCrossingChoice_WipI(int)
 
     g_trailEventSecondaryText = &g_trailEventFollowupText[0];
     g_trailEventPrimaryText = &g_trailEventPromptText[0];
-    return g_riverCrossingDialogResult;
-}
-
-extern "C" short __stdcall OtFinalizeRiverCrossingChoice_WipHybrid(int)
-{
-    int crossing_choice = g_riverCrossingChoice;
-    int result_text_id = 0;
-
-    g_riverCrossingDialogResult = 0;
-    g_riverResultPromptStringId = crossing_choice + 0x385;
-
-    switch (crossing_choice) {
-    case 100:
-        result_text_id = OtChooseFordRiverResultDependency_RealCpp();
-        break;
-    case 101:
-        result_text_id = OtChooseCaulkRiverResultDependency_RealCpp();
-        break;
-    case 102:
-        result_text_id = OtChooseFerryRiverResultDependency_RealCpp();
-        break;
-    }
-
-    if (result_text_id != 0) {
-        g_trailEventRuntimeState.OtSetTrailEventTextDependency_RealCpp(
-            result_text_id);
-    }
-
-    OtFinalizeRiverCrossingChoice_SetPromptPointers_Hybrid();
     return g_riverCrossingDialogResult;
 }
 

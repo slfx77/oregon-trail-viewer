@@ -4,6 +4,8 @@
 #error "This match-candidate file must be compiled with 32-bit MSVC."
 #endif
 
+#include "river_runtime.h"
+
 extern "C" int (__stdcall *PTR_sndPlaySoundA_00428e10)(
     const char* sound,
     unsigned int flags);
@@ -19,21 +21,6 @@ extern "C" int (__stdcall *PTR_FreeResource_0040b690)(void* resource_data);
 
 extern "C" void* g_appInstance;
 extern "C" int g_waveAudioAvailable;
-
-extern "C" __declspec(dllimport) int __stdcall sndPlaySoundA(
-    const char* sound,
-    unsigned int flags);
-extern "C" __declspec(dllimport) void* __stdcall FindResourceA(
-    void* module,
-    const void* resource_name,
-    const void* resource_type);
-extern "C" __declspec(dllimport) void* __stdcall LoadResource(
-    void* module,
-    void* resource_info);
-extern "C" __declspec(dllimport) void* __stdcall LockResource(
-    void* resource_data);
-extern "C" __declspec(dllimport) int __stdcall FreeResource(
-    void* resource_data);
 
 #pragma comment(lib, "winmm.lib")
 #pragma comment(lib, "kernel32.lib")

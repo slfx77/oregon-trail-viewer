@@ -4,7 +4,7 @@
 #error "This match-candidate file must be compiled with 32-bit MSVC."
 #endif
 
-extern "C" __declspec(dllimport) int __stdcall DeleteObject(void* object);
+#include "trail_runtime.h"
 
 #pragma comment(lib, "gdi32.lib")
 

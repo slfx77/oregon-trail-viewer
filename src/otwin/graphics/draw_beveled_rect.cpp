@@ -4,23 +4,7 @@
 #error "This match-candidate file must be compiled with 32-bit MSVC."
 #endif
 
-extern "C" __declspec(dllimport) void* __stdcall CreatePen(
-    int style,
-    int width,
-    unsigned long color);
-extern "C" __declspec(dllimport) void* __stdcall SelectObject(
-    void* dc,
-    void* object);
-extern "C" __declspec(dllimport) int __stdcall MoveToEx(
-    void* dc,
-    int x,
-    int y,
-    void* point);
-extern "C" __declspec(dllimport) int __stdcall LineTo(
-    void* dc,
-    int x,
-    int y);
-extern "C" __declspec(dllimport) int __stdcall DeleteObject(void* object);
+#include "graphics_runtime.h"
 
 #pragma comment(lib, "gdi32.lib")
 

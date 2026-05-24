@@ -222,3 +222,133 @@ extern "C" int __stdcall OtMfcCxxUnwindProbeAlwaysZeroNoObject(
 
     return 0;
 }
+
+extern "C" void __stdcall OtMfcCxxUnwindProbeVoidCallOnly(
+    int (__cdecl* callback)(void),
+    int unused1,
+    int unused2,
+    int unused3)
+{
+    (void)unused1;
+    (void)unused2;
+    (void)unused3;
+
+    try {
+        callback();
+    } catch (...) {
+    }
+}
+
+extern "C" int __stdcall OtMfcCxxUnwindProbeReturnCallbackOrZero(
+    int (__cdecl* callback)(void),
+    int unused1,
+    int unused2,
+    int unused3)
+{
+    (void)unused1;
+    (void)unused2;
+    (void)unused3;
+
+    try {
+        return callback();
+    } catch (...) {
+        return 0;
+    }
+}
+
+extern "C" int __stdcall OtMfcCxxUnwindProbeReturnCallbackOrOne(
+    int (__cdecl* callback)(void),
+    int unused1,
+    int unused2,
+    int unused3)
+{
+    (void)unused1;
+    (void)unused2;
+    (void)unused3;
+
+    try {
+        return callback();
+    } catch (...) {
+        return 1;
+    }
+}
+
+extern "C" void __stdcall OtMfcSehUnwindProbeFinallyCallOnly(
+    int (__cdecl* callback)(void),
+    int unused1,
+    int unused2,
+    int unused3)
+{
+    (void)unused1;
+    (void)unused2;
+    (void)unused3;
+
+    __try {
+        callback();
+    } __finally {
+    }
+}
+
+extern "C" void __stdcall OtMfcSehUnwindProbeExceptCallOnly(
+    int (__cdecl* callback)(void),
+    int unused1,
+    int unused2,
+    int unused3)
+{
+    (void)unused1;
+    (void)unused2;
+    (void)unused3;
+
+    __try {
+        callback();
+    } __except (1) {
+    }
+}
+
+extern "C" void __stdcall OtMfcSehUnwindProbeExceptFalseCallOnly(
+    int (__cdecl* callback)(void),
+    int unused1,
+    int unused2,
+    int unused3)
+{
+    (void)unused1;
+    (void)unused2;
+    (void)unused3;
+
+    __try {
+        callback();
+    } __except (0) {
+    }
+}
+
+extern "C" void __stdcall OtMfcSehUnwindProbeFinallyEmpty(
+    int unused0,
+    int unused1,
+    int unused2,
+    int unused3)
+{
+    (void)unused0;
+    (void)unused1;
+    (void)unused2;
+    (void)unused3;
+
+    __try {
+    } __finally {
+    }
+}
+
+extern "C" void __stdcall OtMfcCxxUnwindProbeVoidEmptyCatch(
+    int unused0,
+    int unused1,
+    int unused2,
+    int unused3)
+{
+    (void)unused0;
+    (void)unused1;
+    (void)unused2;
+    (void)unused3;
+
+    try {
+    } catch (...) {
+    }
+}

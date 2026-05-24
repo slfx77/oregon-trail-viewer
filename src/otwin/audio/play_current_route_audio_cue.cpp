@@ -1,24 +1,19 @@
 // WIP semantic candidate for OtPlayCurrentRouteAudioCue @ 0x00405e00.
 //
-// Disabled by default because the readable source does not yet reproduce the
-// original VC4 resource-id setup and call scheduling.
+// Enabled in the scaffold-drain WIP baseline even though the readable source
+// does not yet reproduce the original VC4 resource-id setup and scheduling.
 
-#if defined(OTWIN_ENABLE_PLAY_CURRENT_ROUTE_AUDIO_CUE_WIP)
+#if 1
 
 #if !defined(_MSC_VER) || !defined(_M_IX86)
 #error "This match-candidate file must be compiled with 32-bit MSVC."
 #endif
 
+#include "audio_runtime.h"
 #include <string.h>
 
 #pragma intrinsic(strlen)
 #pragma intrinsic(strcat)
-
-extern "C" __declspec(dllimport) int __stdcall LoadStringA(
-    void* instance,
-    unsigned int id,
-    char* buffer,
-    int buffer_max);
 
 #pragma comment(lib, "user32.lib")
 

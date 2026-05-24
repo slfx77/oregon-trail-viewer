@@ -4,12 +4,16 @@
 #error "This match-candidate file must be compiled with 32-bit MSVC."
 #endif
 
+#include "trail_runtime.h"
+
 extern "C" int (__stdcall *PTR_MoveToEx_00405fb0_44pct)(
     void* dc,
     int x,
     int y,
     void* previous_point) = 0;
 extern "C" int (__stdcall *PTR_LineTo_00405fb0_44pct)(void* dc, int x, int y) = 0;
+
+#pragma comment(lib, "gdi32.lib")
 
 #pragma pack(push, 1)
 struct TrailMapPoint_00405fb0_44pct {
@@ -74,6 +78,22 @@ struct TrailMapDisplay_00405fb0_44pct {
         int previous_index,
         int current_index);
     void OtDrawTrailMapProgressSegmentAlt14_00405fb0_44pct(
+        void* dc,
+        int previous_index,
+        int current_index);
+    void OtDrawTrailMapProgressSegmentAlt15_00405fb0_44pct(
+        void* dc,
+        int previous_index,
+        int current_index);
+    void OtDrawTrailMapProgressSegmentAlt16_00405fb0_44pct(
+        void* dc,
+        int previous_index,
+        int current_index);
+    void OtDrawTrailMapProgressSegmentAlt17_00405fb0_44pct(
+        void* dc,
+        int previous_index,
+        int current_index);
+    void OtDrawTrailMapProgressSegmentAlt18_00405fb0_44pct(
         void* dc,
         int previous_index,
         int current_index);
@@ -453,5 +473,89 @@ void TrailMapDisplay_00405fb0_44pct::OtDrawTrailMapProgressSegmentAlt14_00405fb0
             dc,
             points[word_index],
             points[word_index + 1]);
+    }
+}
+
+void TrailMapDisplay_00405fb0_44pct::OtDrawTrailMapProgressSegmentAlt15_00405fb0_44pct(
+    void* dc,
+    int previous_index,
+    int current_index)
+{
+    register TrailMapDisplay_00405fb0_44pct* view = this;
+    register int index = current_index;
+    TrailMapPoint_00405fb0_44pct* current_point = view->progress_points + index;
+
+    if (current_point->x != 0 && current_point->y != 0) {
+        TrailMapPoint_00405fb0_44pct* previous_point =
+            view->progress_points + previous_index;
+        MoveToEx(dc, previous_point->x, previous_point->y, 0);
+
+        TrailMapPoint_00405fb0_44pct* points = view->progress_points;
+        int y = points[index].y;
+        int x = points[index].x;
+        LineTo(dc, x, y);
+    }
+}
+
+void TrailMapDisplay_00405fb0_44pct::OtDrawTrailMapProgressSegmentAlt16_00405fb0_44pct(
+    void* dc,
+    int previous_index,
+    int current_index)
+{
+    register int index = current_index;
+    register TrailMapDisplay_00405fb0_44pct* view = this;
+    TrailMapPoint_00405fb0_44pct* current_point = view->progress_points + index;
+
+    if (current_point->x != 0 && current_point->y != 0) {
+        TrailMapPoint_00405fb0_44pct* previous_point =
+            view->progress_points + previous_index;
+        MoveToEx(dc, previous_point->x, previous_point->y, 0);
+
+        TrailMapPoint_00405fb0_44pct* points = view->progress_points;
+        int y = points[index].y;
+        int x = points[index].x;
+        LineTo(dc, x, y);
+    }
+}
+
+void TrailMapDisplay_00405fb0_44pct::OtDrawTrailMapProgressSegmentAlt17_00405fb0_44pct(
+    void* dc,
+    int previous_index,
+    int current_index)
+{
+    TrailMapDisplay_00405fb0_44pct* view = this;
+    register int index = current_index;
+    TrailMapPoint_00405fb0_44pct* current_point = view->progress_points + index;
+
+    if (current_point->x != 0 && current_point->y != 0) {
+        TrailMapPoint_00405fb0_44pct* previous_point =
+            view->progress_points + previous_index;
+        MoveToEx(dc, previous_point->x, previous_point->y, 0);
+
+        TrailMapPoint_00405fb0_44pct* points = view->progress_points;
+        int y = points[index].y;
+        int x = points[index].x;
+        LineTo(dc, x, y);
+    }
+}
+
+void TrailMapDisplay_00405fb0_44pct::OtDrawTrailMapProgressSegmentAlt18_00405fb0_44pct(
+    void* dc,
+    int previous_index,
+    int current_index)
+{
+    register TrailMapDisplay_00405fb0_44pct* view = this;
+    int index = current_index;
+    TrailMapPoint_00405fb0_44pct* current_point = view->progress_points + index;
+
+    if (current_point->x != 0 && current_point->y != 0) {
+        TrailMapPoint_00405fb0_44pct* previous_point =
+            view->progress_points + previous_index;
+        MoveToEx(dc, previous_point->x, previous_point->y, 0);
+
+        TrailMapPoint_00405fb0_44pct* points = view->progress_points;
+        int y = points[index].y;
+        int x = points[index].x;
+        LineTo(dc, x, y);
     }
 }

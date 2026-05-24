@@ -10,6 +10,12 @@ typedef int (__stdcall *LoadStringAFn_004172d0)(
     char* buffer,
     int buffer_max);
 
+extern "C" __declspec(dllimport) int __stdcall LoadStringA(
+    void* instance,
+    unsigned int string_id,
+    char* buffer,
+    int buffer_max);
+
 extern "C" void* g_appInstance;
 extern "C" char g_trailEventTempText[0x1d];
 extern "C" void* g_trailEventTextArgument;
@@ -30,6 +36,7 @@ struct JourneyState_004172d0 {
 
 struct TrailEventRunner_004172d0 {
     void OtRunBrokenWagonAxleEvent_004172d0_RealCpp();
+    void OtRunBrokenWagonAxleEventAlt1_004172d0_RealCpp();
 };
 #pragma pack(pop)
 
@@ -65,5 +72,35 @@ void TrailEventRunner_004172d0::OtRunBrokenWagonAxleEvent_004172d0_RealCpp()
 
     journey->wagon_axles = axles;
 }
+
+#pragma optimize("a", on)
+void TrailEventRunner_004172d0::OtRunBrokenWagonAxleEventAlt1_004172d0_RealCpp()
+{
+    register TrailEventRunner_004172d0* event = this;
+
+    LoadStringA(g_appInstance, 0x38c, g_trailEventTempText, 0x1d);
+    register JourneyState_004172d0* source = g_journeyState;
+    g_trailEventTextArgument = g_trailEventTempText;
+
+    short axles = OtResolveBrokenSupplyEventDependency_RealCpp(
+        event,
+        source->wagon_axles,
+        4);
+
+    register JourneyState_004172d0* journey = g_journeyState;
+    register short* flags = &journey->route_stop_flags;
+    short route_stop_flags = *flags;
+    short spare_flag = static_cast<short>(route_stop_flags & 4);
+
+    if (spare_flag != 0 && axles > 0) {
+        if (spare_flag != 0) {
+            *flags = static_cast<short>(route_stop_flags ^ 4);
+        }
+        --axles;
+    }
+
+    journey->wagon_axles = axles;
+}
+#pragma optimize("a", off)
 
 #pragma optimize("", on)

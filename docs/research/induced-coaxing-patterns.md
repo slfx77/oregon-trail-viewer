@@ -39,7 +39,7 @@ divisions emit IDIV instead of `imul`-by-reciprocal.
 
 **Examples.**
 - `OtRecomputeTrailTravelMetrics` at `src/otwin/trail/trail_travel_metrics.cpp:21-22` — closing detail per `trail_travel_metrics.cpp:32-42` is that this single pragma converts `eax*125` into the `shl + LEA` chain the original emits.
-- `OtAdvanceTrailMapProgressLine` at `src/otwin/graphics/graphics_pipeline_recovery.cpp:670-703` — uses a per-function `#pragma optimize("a", on)` (no-alias) *on top of* the file-level `/Ot` wrapper to anchor the signed-compare orientation.
+- `OtAdvanceTrailMapProgressLine` at `src/otwin/_recovery/graphics/graphics_pipeline_recovery.cpp:670-703` — uses a per-function `#pragma optimize("a", on)` (no-alias) *on top of* the file-level `/Ot` wrapper to anchor the signed-compare orientation.
 - `OtFreeSpriteBlitter`, `OtBlitWrappedPositionedBitmap`, `OtResetSpriteBlitterBitmapInfo`, `OtBlitRawIndexedBitmap`, and 20+ small wrappers in `src/otwin/app/utility_stubs.cpp` (lines 230-845) all wrap individually.
 
 **When to reach for it.** First. Always. Treat any candidate compiled without

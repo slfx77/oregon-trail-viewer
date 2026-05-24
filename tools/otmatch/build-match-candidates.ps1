@@ -23,10 +23,14 @@ Set-StrictMode -Version Latest
 
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
 $outputPath = Join-Path $repoRoot $OutputDirectory
-# Match-candidate sources live in two trees, both reachable from the recursive
-# enumeration of src/otwin/: readable promoted code under src/otwin/<subsystem>/
-# and ugly byte-matched scaffolds under src/otwin/_exact/<subsystem>/. The VC4
-# CRT/import link anchors live next to this script as match_dll_anchors.cpp.
+# Match-candidate sources live in three trees:
+#   src/otwin/<subsystem>/          readable product-shaped recovered code
+#   src/otwin/_recovery/<subsystem>/ recovery-only WIP/probe/hybrid candidates
+#   src/otwin/_exact/<subsystem>/    byte-matched exact scaffolds/promotions
+#
+# The recovery tree remains buildable for byte comparison, but its rows are not
+# product-semantic until they are promoted back into a subsystem folder. The
+# VC4 CRT/import link anchors live next to this script as match_dll_anchors.cpp.
 $sourceRoot = Join-Path $repoRoot "src\otwin"
 $anchorFile = Join-Path $PSScriptRoot "match_dll_anchors.cpp"
 $lcmtAnchorFile = Join-Path $PSScriptRoot "match_dll_anchors_lcmt.cpp"
@@ -210,17 +214,82 @@ function Initialize-LegacyMsvcToolchain {
     }
 }
 
-# Enumerate match-candidate sources: every .cpp under src/otwin/ (recursive)
-# EXCEPT *_notes.cpp documentation files. The recursion picks up both readable
-# promoted code (src/otwin/<sub>/*.cpp) and ugly byte-matched scaffolds
-# (src/otwin/_exact/<sub>/*.cpp) in one pass.
-$sourceFiles = @()
-$sourceFiles += Get-ChildItem -LiteralPath $sourceRoot -Filter *.cpp -File -Recurse |
-    Where-Object { $_.Name -notlike '*_notes.cpp' }
-$sourceFiles += Get-Item -LiteralPath $anchorFile
-$sourceFiles = $sourceFiles | Sort-Object FullName
+function Get-RepoRelativePath {
+    param([System.IO.FileInfo]$SourceFile)
 
-if ($sourceFiles.Count -eq 0) {
+    return $SourceFile.FullName.Substring($repoRoot.Length).TrimStart('\','/') -replace '/', '\'
+}
+
+function Get-MatchCandidateSortKey {
+    param([System.IO.FileInfo]$SourceFile)
+
+    $relative = Get-RepoRelativePath $SourceFile
+
+    # Preserve the previous logical link order after moving WIP/probe files
+    # into src/otwin/_recovery/. That keeps rel32 call distances stable unless a
+    # row is intentionally reshaped.
+    if ($relative -match '^src\\otwin\\_recovery\\root\\(.+)$') {
+        return "src\otwin\$($Matches[1])"
+    }
+    if ($relative -match '^src\\otwin\\_recovery\\([^\\]+)\\(.+)$') {
+        return "src\otwin\$($Matches[1])\$($Matches[2])"
+    }
+
+    return $relative
+}
+
+function New-SourceRecord {
+    param(
+        [System.IO.FileInfo]$SourceFile,
+        [string]$Kind
+    )
+
+    return [pscustomobject]@{
+        File = $SourceFile
+        Kind = $Kind
+        SortKey = Get-MatchCandidateSortKey $SourceFile
+    }
+}
+
+$sourceRecords = @()
+
+$productFiles = Get-ChildItem -LiteralPath $sourceRoot -Filter *.cpp -File -Recurse |
+    Where-Object {
+        $_.Name -notlike '*_notes.cpp' -and
+        $_.FullName -notlike "*\src\otwin\_exact\*" -and
+        $_.FullName -notlike "*\src\otwin\_recovery\*"
+    }
+foreach ($sourceFile in $productFiles) {
+    $sourceRecords += New-SourceRecord $sourceFile "product"
+}
+
+$recoveryRoot = Join-Path $sourceRoot "_recovery"
+if (Test-Path -LiteralPath $recoveryRoot -PathType Container) {
+    $recoveryFiles = Get-ChildItem -LiteralPath $recoveryRoot -Filter *.cpp -File -Recurse |
+        Where-Object { $_.Name -notlike '*_notes.cpp' }
+    foreach ($sourceFile in $recoveryFiles) {
+        $sourceRecords += New-SourceRecord $sourceFile "recovery"
+    }
+}
+
+$exactRoot = Join-Path $sourceRoot "_exact"
+if (Test-Path -LiteralPath $exactRoot -PathType Container) {
+    $exactFiles = Get-ChildItem -LiteralPath $exactRoot -Filter *.cpp -File -Recurse |
+        Where-Object { $_.Name -notlike '*_notes.cpp' }
+    foreach ($sourceFile in $exactFiles) {
+        $sourceRecords += New-SourceRecord $sourceFile "exact"
+    }
+}
+
+$sourceRecords += [pscustomobject]@{
+    File = Get-Item -LiteralPath $anchorFile
+    Kind = "anchor"
+    SortKey = Get-RepoRelativePath (Get-Item -LiteralPath $anchorFile)
+}
+
+$sourceRecords = $sourceRecords | Sort-Object SortKey, { $_.File.FullName }
+
+if ($sourceRecords.Count -eq 0) {
     throw "No match candidate source files were found under src/otwin/."
 }
 
@@ -238,7 +307,8 @@ Write-Host "  CL:   $($toolchainConfig.Cl)"
 Write-Host "  LINK: $($toolchainConfig.Link)"
 
 $objectPaths = @()
-foreach ($sourceFile in $sourceFiles) {
+foreach ($sourceRecord in $sourceRecords) {
+    $sourceFile = $sourceRecord.File
     # Multiple files share a BaseName across subsystem folders (e.g.
     # _exact/app/exact_promotions.cpp and _exact/graphics/exact_promotions.cpp),
     # so derive the .obj name from the path relative to the repo root with
@@ -282,10 +352,10 @@ foreach ($sourceFile in $sourceFiles) {
     # if ($sourceFile.FullName -like "*\src\otwin\<subdir>\<file>.cpp") {
     #     $compileArgs += "/d2norecy"
     # }
-    if ($sourceFile.FullName -like "*\src\otwin\graphics\positioned_bitmap_eh_recovery.cpp") {
+    if ($sourceFile.Name -eq "positioned_bitmap_eh_recovery.cpp") {
         $compileArgs += "/GX"
     }
-    if ($sourceFile.FullName -like "*\src\otwin\app\mfc_seh_unwind_recovery.cpp") {
+    if ($sourceFile.Name -eq "mfc_seh_unwind_recovery.cpp") {
         $compileArgs += "/GX"
     }
     if ($sourceFile.FullName -like "*\src\otwin\trail\destroy_trail_travel_viewport.cpp") {
@@ -293,6 +363,12 @@ foreach ($sourceFile in $sourceFiles) {
     }
     if ($sourceFile.FullName -like "*\src\otwin\river\commit_accepted_trade_offer.cpp") {
         $compileArgs += "/GX"
+    }
+    if ($sourceFile.Name -eq "main_window_owned_resource_eh_probe.cpp") {
+        $compileArgs += "/GX"
+    }
+    if ($sourceFile.Name -eq "scaffold_drain_to_50_wip.cpp") {
+        $compileArgs += "/Oy-"
     }
     $compileArgs += $ExtraCompileFlags
     $compileArgs += "/Fo$objectPath"

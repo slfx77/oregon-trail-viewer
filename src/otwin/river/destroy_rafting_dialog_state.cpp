@@ -4,18 +4,11 @@
 #error "This match-candidate file must be compiled with 32-bit MSVC."
 #endif
 
-extern "C" __declspec(dllimport) int __stdcall sndPlaySoundA(
-    const char* sound_name,
-    unsigned int flags);
-extern "C" __declspec(dllimport) int __stdcall FreeResource(void* resource);
-extern "C" __declspec(dllimport) int __stdcall GlobalUnlock(void* handle);
-extern "C" __declspec(dllimport) void* __stdcall GlobalFree(void* handle);
+#include "river_runtime.h"
 
 #pragma comment(lib, "kernel32.lib")
 #pragma comment(lib, "winmm.lib")
 
-extern "C" void __fastcall OtFreeSpriteBlitter_RealCpp(void* sprite);
-extern "C" void __fastcall OtFreeRawIndexedBitmap_RealCpp(void* bitmap);
 void __cdecl operator delete(void* block);
 
 #pragma pack(push, 1)
@@ -48,9 +41,9 @@ void RaftingDialogState_00426680::OtDestroyRaftingDialogState_00426680_RealCpp()
     register void** sprite;
     register int remaining;
 
-    remaining = 4;
+    sndPlaySoundA(0, 0);
     sprite = state->obstacle_sprites;
-    sndPlaySoundA(0, remaining - 4);
+    remaining = 4;
 
     do {
         void* current_sprite = *sprite;

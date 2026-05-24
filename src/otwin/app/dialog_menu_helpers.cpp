@@ -4,6 +4,8 @@
 #error "This match-candidate file must be compiled with 32-bit MSVC."
 #endif
 
+#include "app_runtime.h"
+
 extern "C" int (__stdcall *PTR_DialogBoxParamA_00401530_38pct)(
     void*,
     const char*,
@@ -22,17 +24,6 @@ extern "C" unsigned int (__stdcall *PTR_CheckMenuItem_00405720_38pct)(
     unsigned int,
     unsigned int) = 0;
 extern "C" int (__stdcall *PTR_DrawMenuBar_00405720_38pct)(void*) = 0;
-extern "C" __declspec(dllimport) void* __stdcall GetMenu(void*);
-extern "C" __declspec(dllimport) void* __stdcall GetSubMenu(void*, int);
-extern "C" __declspec(dllimport) unsigned int __stdcall GetMenuState(
-    void*,
-    unsigned int,
-    unsigned int);
-extern "C" __declspec(dllimport) unsigned int __stdcall CheckMenuItem(
-    void*,
-    unsigned int,
-    unsigned int);
-extern "C" __declspec(dllimport) int __stdcall DrawMenuBar(void*);
 
 #pragma comment(lib, "user32.lib")
 

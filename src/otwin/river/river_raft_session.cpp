@@ -52,10 +52,12 @@ void RaftingState_00426b70::OtRiver_BeginRaftSession_00426b70_RealCpp()
     if (state->raft_descent_frame <= 0x32) {
         if ((unsigned int)(OtRandomBelow_RealCpp(1000) + 2000) <=
             tick - state->last_obstacle_spawn_tick) {
-            register int slot = 1;
-            register int inactive = 0;
+            register unsigned int slot;
+            register unsigned short inactive;
 
             state->last_obstacle_spawn_tick = tick;
+            slot = 1;
+            inactive = 0;
             while (1) {
                 if (slot >= 4) {
                     break;

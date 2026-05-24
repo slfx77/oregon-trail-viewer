@@ -12,6 +12,16 @@ extern "C" int (__stdcall *PTR_LoadStringA_00405f00_wip)(
 extern "C" int (__stdcall *PTR_ShowWindow_00405f00_wip)(void* window, int command_show) = 0;
 extern "C" int (__stdcall *PTR_SetWindowTextA_00405f00_wip)(void* window, const char* text) = 0;
 
+extern "C" __declspec(dllimport) int __stdcall LoadStringA(
+    void* instance,
+    unsigned int string_id,
+    char* buffer,
+    int buffer_max);
+extern "C" __declspec(dllimport) int __stdcall ShowWindow(void* window, int command_show);
+extern "C" __declspec(dllimport) int __stdcall SetWindowTextA(void* window, const char* text);
+
+#pragma comment(lib, "user32.lib")
+
 #pragma pack(push, 1)
 struct PositionedBitmapLoader_00405f00_Wip {
     void OtLoadIndexedBitmapFromResourceDependency_00405f00_Wip(
@@ -63,6 +73,10 @@ struct LabeledBitmapDisplay_00405f00_Wip {
         unsigned int bitmap_resource_id,
         unsigned int label_string_id,
         int preserve_label_visibility);
+    void OtUpdateLabeledBitmapDisplayAlt15_00405f00_Wip(
+        unsigned int bitmap_resource_id,
+        unsigned int label_string_id,
+        int preserve_label_visibility);
 };
 #pragma pack(pop)
 
@@ -89,13 +103,7 @@ void LabeledBitmapDisplay_00405f00_Wip::OtUpdateLabeledBitmapDisplayAlt1_00405f0
     PTR_LoadStringA_00405f00_wip(g_resourceModule_005f00_wip, label_string_id, label_text, 99);
     if (preserve_label_visibility == 0) {
         PTR_ShowWindow_00405f00_wip(label_window, 0);
-        __asm {
-            lea ecx, [esp+4]
-            mov edx, [esi+4]
-            push ecx
-            push edx
-            call dword ptr [PTR_SetWindowTextA_00405f00_wip]
-        }
+        PTR_SetWindowTextA_00405f00_wip(label_window, label_text);
     }
 
     bitmap->OtLoadIndexedBitmapFromResourceDependency_00405f00_Wip(
@@ -303,6 +311,28 @@ void LabeledBitmapDisplay_00405f00_Wip::OtUpdateLabeledBitmapDisplayAlt9_00405f0
         const char* text = label_text + 0;
         void* label = this->label_window;
         PTR_SetWindowTextA_00405f00_wip(label, text);
+    }
+
+    bitmap->OtLoadIndexedBitmapFromResourceDependency_00405f00_Wip(
+        g_resourceModule_005f00_wip,
+        bitmap_resource_id,
+        0,
+        0,
+        0,
+        0);
+}
+
+void LabeledBitmapDisplay_00405f00_Wip::OtUpdateLabeledBitmapDisplayAlt15_00405f00_Wip(
+    unsigned int bitmap_resource_id,
+    unsigned int label_string_id,
+    int preserve_label_visibility)
+{
+    char label_text[100];
+
+    LoadStringA(g_resourceModule_005f00_wip, label_string_id, label_text, 99);
+    if (preserve_label_visibility == 0) {
+        ShowWindow(label_window, 0);
+        SetWindowTextA(label_window, label_text);
     }
 
     bitmap->OtLoadIndexedBitmapFromResourceDependency_00405f00_Wip(

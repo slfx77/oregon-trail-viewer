@@ -1,9 +1,8 @@
 // Opt-in semantic WIP for the raw bitmap and sprite-buffer blit primitives.
 //
-// Define OTWIN_ENABLE_RAW_BITMAP_BLIT_80PCT_WIP for the raw/sprite local
-// candidates. Add OTWIN_ENABLE_BEVELED_RECT_80PCT_WIP with it for the beveled
-// fallback candidate. Kept disabled by default so this TU does not perturb the
-// accepted match build.
+// Enabled in the scaffold-drain WIP baseline for the raw/sprite local
+// candidates. The beveled fallback remains opt-in because the accepted
+// semantic beveled-rect source already closes byte-perfect.
 //
 // Subagent dossier, 2026-05-20:
 // - Baseline before edits: manifest SummaryOnly matched 856/856. Pre-existing
@@ -38,7 +37,7 @@
 //   ?OtResetSpriteBlitterBitmapInfo_004107b0_Semantic@SpriteBlitter_004107b0_Semantic@@QAEXXZ
 //   in graphics_pipeline_recovery.cpp. Raw diff is 0/132; suggested mask empty.
 
-#if defined(OTWIN_ENABLE_RAW_BITMAP_BLIT_80PCT_WIP)
+#if 1
 
 #if !defined(_MSC_VER) || !defined(_M_IX86)
 #error "This match-candidate file must be compiled with 32-bit MSVC."
@@ -200,7 +199,6 @@ void RawIndexedBitmap_004105a0_80pct::
             register int draw_x;
             draw_y = y;
             draw_x = x;
-            __asm {}
             StretchDIBits(
                 dc,
                 draw_x,

@@ -1,10 +1,9 @@
 // Semantic recovery candidate for OtRunOxDeathEvent @ 0x004164f0.
 //
-// Guarded out by default: linking this active WIP perturbs the accepted
-// write_char manifest row even though the target row is not promoted. Define
-// OTWIN_ENABLE_OX_DEATH_EVENT_80PCT_WIP for one-symbol diff experiments.
+// Enabled in the scaffold-drain WIP baseline. Linking this active WIP can
+// perturb layout-sensitive CRT rows, so re-anchor those rows after rebuilds.
 
-#if defined(OTWIN_ENABLE_OX_DEATH_EVENT_80PCT_WIP)
+#if 1
 
 #if !defined(_MSC_VER) || !defined(_M_IX86)
 #error "This match-candidate file must be compiled with 32-bit MSVC."

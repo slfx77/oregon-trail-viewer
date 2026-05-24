@@ -100,15 +100,15 @@ helpers.
 The real-C++ replacement work now lives in subsystem files, not in the generated
 byte-literal scaffold:
 
-- `src/otwin/trail/small_state_helpers_notes.cpp`
-- `src/otwin/app/crt_allocation_notes.cpp`
-- `src/otwin/app/crt_locale_notes.cpp`
-- `src/otwin/app/crt_termination_notes.cpp`
-- `src/otwin/app/import_thunks_notes.cpp`
-- `src/otwin/graphics/positioned_bitmap_notes.cpp`
-- `src/otwin/graphics/raw_indexed_bitmap_notes.cpp`
-- `src/otwin/graphics/sprite_blitter_notes.cpp`
-- `src/otwin/graphics/window_helpers_notes.cpp`
+- `docs/recovery/trail/small_state_helpers_notes.md`
+- `docs/recovery/app/crt_allocation_notes.md`
+- `docs/recovery/app/crt_locale_notes.md`
+- `docs/recovery/app/crt_termination_notes.md`
+- `docs/recovery/app/import_thunks_notes.md`
+- `docs/recovery/graphics/positioned_bitmap_notes.md`
+- `docs/recovery/graphics/raw_indexed_bitmap_notes.md`
+- `docs/recovery/graphics/sprite_blitter_notes.md`
+- `docs/recovery/graphics/window_helpers_notes.md`
 
 Trail/event helpers currently covered:
 
@@ -354,7 +354,7 @@ Current high-level lifting gaps inside the newly matched set:
 - This five-promotion batch has now promoted `OtShowRiverCrossingView`, `OtRemoveHuntSpriteSlot`, `OtFreePositionedBitmap`, `OtFreeRawIndexedBitmap`, and `OtToggleMenuItemCheckState` from exact scaffolds to Javadoc-documented subsystem helpers in `src/otwin/_exact/graphics/sprite_buffer_worker.cpp`.
 - `OtAdvanceGameDate`, `OtComputePartyHealthScore`, `OtLoadTrailEventDescriptor`, and `OtRunTradeSelectionDialog` already have partially shaped semantic candidates, but the accepted rows still rely on low-level exact bodies rather than the current higher-level source.
 - A substantial additional slice of the accepted set now consists of anonymous `FUN_*` helpers promoted from the unresolved coverage and `<=20`-instruction inventories. Those rows improve verified percentage, but they should still be treated as low-level placeholders until they are grouped into meaningful subsystems and renamed from recovered semantics.
-- The graphics/trail exact promotions now also have isolated semantic recovery trials in `src/otwin/graphics/graphics_pipeline_recovery.cpp`, covering `OtUpdateLabeledBitmapDisplay`, `OtDrawTrailMapProgressSegment`, `OtAdvanceTrailMapProgressLine`, `OtBlitWrappedPositionedBitmap`, `OtBlitRawIndexedBitmap`, and `OtResetSpriteBlitterBitmapInfo`. The VC4 verifier remains clean at `394/394`, but those accepted rows have not been switched over yet because the new source still needs per-function codegen shaping.
+- The graphics/trail exact promotions now also have isolated semantic recovery trials in `src/otwin/_recovery/graphics/graphics_pipeline_recovery.cpp`, covering `OtUpdateLabeledBitmapDisplay`, `OtDrawTrailMapProgressSegment`, `OtAdvanceTrailMapProgressLine`, `OtBlitWrappedPositionedBitmap`, `OtBlitRawIndexedBitmap`, and `OtResetSpriteBlitterBitmapInfo`. The VC4 verifier remains clean at `394/394`, but those accepted rows have not been switched over yet because the new source still needs per-function codegen shaping.
 
 Use VC4 as the preferred compiler for new matching trials, but do not assume the
 existing modern-MSVC-tuned semantic source will stay matched without per-function

@@ -157,9 +157,6 @@ ConfirmStateTransitionMsgBoxProbe_00403390::
     register int accepted = 1;
     register ConfirmStateTransitionMsgBoxProbe_00403390* state = this;
 
-    __asm {
-    }
-
     if (state->mode == 7 && g_stateTransitionConfirmationPending_00403390 != 0) {
         int response = PTR_DialogBoxParamA_00403390(
             g_appInstance,
@@ -180,9 +177,6 @@ ConfirmStateTransitionMsgBoxProbe_00403390::
         }
 
         accepted = 0;
-    }
-
-    __asm {
     }
 
     return accepted;

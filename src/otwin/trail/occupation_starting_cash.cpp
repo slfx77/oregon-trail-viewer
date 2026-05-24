@@ -92,23 +92,18 @@ void JourneyOccupationState_00419760::
         break;
     case 1:
         journey->cash_cents = 80000;
-        __asm {}
         break;
     case 2:
         journey->cash_cents = 80000;
-        __asm {}
         break;
     case 3:
         journey->cash_cents = 120000;
-        __asm {}
         break;
     case 5:
         journey->cash_cents = 120000;
-        __asm {}
         break;
     case 6:
         journey->cash_cents = 80000;
-        __asm {}
         break;
     case 4:
     case 7:

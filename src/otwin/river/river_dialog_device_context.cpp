@@ -5,6 +5,8 @@
 #error "This match-candidate file must be compiled with 32-bit MSVC."
 #endif
 
+#include "river_runtime.h"
+
 extern "C" char g_riverDialogDeviceContextConfirmText_0040fb70[1] = {0};
 extern "C" char g_riverDialogDeviceContextRetryText_0040fb70[1] = {0};
 extern "C" char g_riverDialogDeviceContextCaption_0040fb70[1] = {0};
@@ -22,20 +24,6 @@ extern "C" int (__stdcall *PTR_MessageBoxA_0040fb70)(
     const char* caption,
     unsigned int type) = 0;
 extern "C" int (__stdcall *PTR_DestroyWindowLike_0040fb70)(void* window) = 0;
-
-extern "C" __declspec(dllimport) void* __stdcall GetParent(void* window);
-extern "C" __declspec(dllimport) int __stdcall IsWindowVisible(void* window);
-extern "C" __declspec(dllimport) long __stdcall SendMessageA(
-    void* window,
-    unsigned int message,
-    unsigned int wparam,
-    long lparam);
-extern "C" __declspec(dllimport) int __stdcall MessageBoxA(
-    void* owner,
-    const char* text,
-    const char* caption,
-    unsigned int type);
-extern "C" __declspec(dllimport) void* __stdcall SetFocus(void* window);
 
 #pragma comment(lib, "user32.lib")
 

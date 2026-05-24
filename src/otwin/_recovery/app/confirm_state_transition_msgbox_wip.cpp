@@ -39,58 +39,32 @@ struct ConfirmStateTransitionMsgBoxHybrid_00403390 {
 // Shows the state-transition confirmation dialog when mode 7 is pending.
 // Response 0x134 accepts and runs the transition helper, response 0x135 only
 // clears the pending flag, and any other dialog result rejects the transition.
-__declspec(naked) int
+int
 ConfirmStateTransitionMsgBoxHybrid_00403390::OtConfirmStateTransitionMsgBoxHybrid_00403390()
 {
-    __asm {
-        push esi
-        push edi
-        cmp dword ptr [ecx+8], 7
-        mov edi, ecx
-        mov esi, 1
-        jne done
-        cmp dword ptr [g_stateTransitionConfirmationPending_00403390], 0
-        je done
+    register ConfirmStateTransitionMsgBoxHybrid_00403390* state = this;
+    int accepted = 1;
 
-        push 0
-        mov eax, dword ptr [edi+4]
-        push offset OtStateTransitionConfirmDialogProcDependency_00403390
-        mov ecx, dword ptr [g_appInstance]
-        push eax
-        push 0CCh
-        push ecx
-        call dword ptr [PTR_DialogBoxParamA_00403390]
+    if (state->mode == 7 &&
+        g_stateTransitionConfirmationPending_00403390 != 0) {
+        int response = PTR_DialogBoxParamA_00403390(
+            g_appInstance,
+            (const void*)0x00cc,
+            state->parent_window,
+            OtStateTransitionConfirmDialogProcDependency_00403390,
+            0);
 
-        cmp eax, 134h
-        jne check_cancel
-        mov eax, dword ptr [edi+4]
-        push eax
-        call OtStateTransitionAcceptedDependency_00403390
-        add esp, 4
-        mov eax, esi
-        mov dword ptr [g_stateTransitionConfirmationPending_00403390], 0
-        pop edi
-        pop esi
-        ret
-
-    check_cancel:
-        cmp eax, 135h
-        jne reject
-        mov eax, esi
-        pop edi
-        mov dword ptr [g_stateTransitionConfirmationPending_00403390], 0
-        pop esi
-        ret
-
-    reject:
-        xor esi, esi
-
-    done:
-        mov eax, esi
-        pop edi
-        pop esi
-        ret
+        if (response == 0x0134) {
+            OtStateTransitionAcceptedDependency_00403390(state->parent_window);
+            g_stateTransitionConfirmationPending_00403390 = 0;
+        } else if (response == 0x0135) {
+            g_stateTransitionConfirmationPending_00403390 = 0;
+        } else {
+            accepted = 0;
+        }
     }
+
+    return accepted;
 }
 
 #pragma code_seg()

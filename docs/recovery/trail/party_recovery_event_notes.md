@@ -12,7 +12,7 @@ Target:
 - Current manifest row: _OtRunPartyRecoveryEvent_000165f0_Exact_RealCpp
 - Exact scaffold: src/otwin/_exact/trail/exact_promotions.cpp
 - Readable subsystem source: src/otwin/trail/event_handlers.cpp
-- Isolated WIP: src/otwin/trail/party_recovery_event_wip.cpp
+- Isolated WIP: src/otwin/_recovery/trail/party_recovery_event_wip.cpp
 - Current WIP candidate symbol:
   @OtRunPartyRecoveryEvent_000165f0_SemanticCandidate@4
 

@@ -4,13 +4,7 @@
 #error "This match-candidate file must be compiled with 32-bit MSVC."
 #endif
 
-extern "C" __declspec(dllimport) long __stdcall GetWindowLongA(void* window, int index);
-extern "C" __declspec(dllimport) long __stdcall SetWindowLongA(void* window, int index, long value);
-extern "C" __declspec(dllimport) long __stdcall DefWindowProcA(
-    void* window,
-    unsigned int message,
-    unsigned int wparam,
-    long lparam);
+#include "app_runtime.h"
 
 #pragma comment(lib, "user32.lib")
 

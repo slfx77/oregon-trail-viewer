@@ -23,6 +23,27 @@ static int (__stdcall *PTR_SetWindowPos_00401480_semantic)(
     int cy,
     unsigned int flags) = 0;
 
+extern "C" __declspec(dllimport) int __stdcall IsWindow(void* window);
+extern "C" __declspec(dllimport) void* __stdcall GetDlgItem(
+    void* dialog,
+    int item_id);
+extern "C" __declspec(dllimport) int __stdcall GetWindowRect(
+    void* window,
+    void* rect);
+extern "C" __declspec(dllimport) int __stdcall ScreenToClient(
+    void* window,
+    void* point);
+extern "C" __declspec(dllimport) int __stdcall SetWindowPos(
+    void* window,
+    void* insert_after,
+    int x,
+    int y,
+    int cx,
+    int cy,
+    unsigned int flags);
+
+#pragma comment(lib, "user32.lib")
+
 // External probe pointers intentionally perturb this isolated TU toward the
 // older graphics-TU schedule without adding another .text candidate.
 extern "C" int (__stdcall *PTR_IsWindow_00401480_app_probe)(void* window) = 0;
@@ -77,6 +98,43 @@ extern "C" void __cdecl OtMoveControlToDialogCoords_00001480_Wip(
 
     PTR_SetWindowPos_00401480_semantic(
         get_dlg_item(dialog, control_id),
+        0,
+        new_x,
+        new_y,
+        cx,
+        cy,
+        4);
+}
+
+extern "C" void __cdecl OtMoveControlToDialogCoordsDirectImport_00001480_Wip(
+    void* dialog,
+    int control_id,
+    int new_x,
+    int new_y)
+{
+    if (IsWindow(dialog) == 0) {
+        return;
+    }
+
+    void* control = GetDlgItem(dialog, control_id);
+    if (IsWindow(control) == 0) {
+        return;
+    }
+
+    long rect[4];
+    GetWindowRect(control, rect);
+    ScreenToClient(dialog, rect);
+    ScreenToClient(dialog, rect + 2);
+
+    rect[2] = (rect[2] - rect[0]) + new_x;
+    rect[3] = (rect[3] - rect[1]) + new_y;
+    rect[0] = new_x;
+    rect[1] = new_y;
+    int cy = rect[3] - new_y;
+    int cx = rect[2] - new_x;
+
+    SetWindowPos(
+        control,
         0,
         new_x,
         new_y,

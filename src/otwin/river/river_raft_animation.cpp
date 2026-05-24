@@ -32,6 +32,9 @@ struct RaftAnimationState_00426ad0 {
     int frame_index;
 
     void OtRiver_TickRaftAnimation_00426ad0_RealCpp(void* dc);
+    void OtRiver_TickRaftAnimationAlt1_00426ad0_RealCpp(void* dc);
+    void OtRiver_TickRaftAnimationAlt2_00426ad0_RealCpp(void* dc);
+    void OtRiver_TickRaftAnimationAlt3_00426ad0_RealCpp(void* dc);
 };
 #pragma pack(pop)
 
@@ -83,6 +86,165 @@ void RaftAnimationState_00426ad0::OtRiver_TickRaftAnimation_00426ad0_RealCpp(
             state->bitmap_info,
             1,
             0x00cc0000ul + 0x20ul);
+
+        ++state->frame_index;
+        if (state->frame_index > 7) {
+            state->frame_index = 0;
+        }
+    }
+}
+
+void RaftAnimationState_00426ad0::OtRiver_TickRaftAnimationAlt1_00426ad0_RealCpp(
+    void* dc)
+{
+    register RaftAnimationState_00426ad0* state = this;
+    register unsigned int tick = PTR_GetTickCount_00426ad0();
+    register unsigned int elapsed = tick - state->last_tick;
+
+    if (elapsed > 0x12c) {
+        state->last_tick = tick;
+
+        PTR_StretchDIBits_00426ad0(
+            dc,
+            0x34,
+            0x13,
+            0x48,
+            0x4c,
+            (state->frame_index << 3) +
+                ((state->frame_index << 3) << 3),
+            0x4c,
+            0x48,
+            0x4c,
+            state->bitmap_bits,
+            state->bitmap_info,
+            1,
+            0x00cc0020ul);
+
+        PTR_StretchDIBits_00426ad0(
+            dc,
+            0x19c,
+            0x13,
+            0x48,
+            0x4c,
+            (state->frame_index << 3) +
+                ((state->frame_index << 3) << 3),
+            0,
+            0x48,
+            0x4c,
+            state->bitmap_bits,
+            state->bitmap_info,
+            1,
+            0x00cc0020ul);
+
+        ++state->frame_index;
+        if (state->frame_index > 7) {
+            state->frame_index = 0;
+        }
+    }
+}
+
+void RaftAnimationState_00426ad0::OtRiver_TickRaftAnimationAlt2_00426ad0_RealCpp(
+    void* dc)
+{
+    register RaftAnimationState_00426ad0* state = this;
+    register unsigned int tick = PTR_GetTickCount_00426ad0();
+    register unsigned int elapsed = tick - state->last_tick;
+
+    if (elapsed > 0x12c) {
+        state->last_tick = tick;
+
+        register StretchDIBitsFn_00426ad0 stretch =
+            PTR_StretchDIBits_00426ad0;
+
+        stretch(
+            dc,
+            0x34,
+            0x13,
+            0x48,
+            0x4c,
+            (state->frame_index << 3) +
+                ((state->frame_index << 3) << 3),
+            0x4c,
+            0x48,
+            0x4c,
+            state->bitmap_bits,
+            state->bitmap_info,
+            1,
+            0x00cc0020ul);
+
+        stretch(
+            dc,
+            0x19c,
+            0x13,
+            0x48,
+            0x4c,
+            (state->frame_index << 3) +
+                ((state->frame_index << 3) << 3),
+            0,
+            0x48,
+            0x4c,
+            state->bitmap_bits,
+            state->bitmap_info,
+            1,
+            0x00cc0020ul);
+
+        ++state->frame_index;
+        if (state->frame_index > 7) {
+            state->frame_index = 0;
+        }
+    }
+}
+
+void RaftAnimationState_00426ad0::OtRiver_TickRaftAnimationAlt3_00426ad0_RealCpp(
+    void* dc)
+{
+    register RaftAnimationState_00426ad0* state = this;
+    register unsigned int tick = PTR_GetTickCount_00426ad0();
+    register unsigned int elapsed = tick - state->last_tick;
+
+    if (elapsed > 0x12c) {
+        register StretchDIBitsFn_00426ad0 stretch;
+        register void* bits;
+        register void* bitmap_info;
+
+        bits = state->bitmap_bits;
+        bitmap_info = state->bitmap_info;
+        state->last_tick = tick;
+        stretch = PTR_StretchDIBits_00426ad0;
+
+        stretch(
+            dc,
+            0x34,
+            0x13,
+            0x48,
+            0x4c,
+            (state->frame_index << 3) +
+                ((state->frame_index << 3) << 3),
+            0x4c,
+            0x48,
+            0x4c,
+            bits,
+            bitmap_info,
+            1,
+            0x00cc0020ul);
+
+        bitmap_info = state->bitmap_info;
+        bits = state->bitmap_bits;
+        stretch(
+            dc,
+            0x19c,
+            0x13,
+            0x48,
+            0x4c,
+            (state->frame_index << 3) +
+                ((state->frame_index << 3) << 3),
+            0,
+            0x48,
+            0x4c,
+            bits,
+            bitmap_info,
+            1,
+            0x00cc0020ul);
 
         ++state->frame_index;
         if (state->frame_index > 7) {

@@ -280,7 +280,7 @@ without any IAT noise.
 
 **Existing trial files:**
 - Item 1: [src/otwin/_exact/graphics/labeled_bitmap_display.cpp](../src/otwin/_exact/graphics/labeled_bitmap_display.cpp)
-- Item 2: [src/otwin/graphics/graphics_pipeline_recovery.cpp](../src/otwin/graphics/graphics_pipeline_recovery.cpp)
+- Item 2: [src/otwin/_recovery/graphics/graphics_pipeline_recovery.cpp](../src/otwin/_recovery/graphics/graphics_pipeline_recovery.cpp)
 - Item 3: [src/otwin/trail/party_health_scoring.cpp](../src/otwin/trail/party_health_scoring.cpp)
 
 ## Decision gate after Tier A

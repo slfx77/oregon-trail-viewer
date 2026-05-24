@@ -147,7 +147,7 @@ the surrounding instruction stream — they show as raw `[esp+N]` bytes.
 
 ### Residual 3 — `OtDestroyTrailGameDialogOwnedResources` (RVA 0x0002a6f0, 154 B, 43/154)
 
-Current real-C++ source: `src/otwin/semantic_40pct_promotions.cpp:492-533`.
+Current real-C++ source: `src/otwin/_recovery/root/semantic_40pct_promotions.cpp:492-533`.
 
 Characterization (`induced-coaxing-patterns.md` §2 row 3): "Function
 pointer is already cached (P3 applied at line 496). The schedule diff is

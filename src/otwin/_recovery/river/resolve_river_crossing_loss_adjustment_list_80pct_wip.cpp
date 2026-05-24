@@ -42,12 +42,10 @@ extern "C" int (__stdcall *PTR_LoadStringA_0040f000)(
     int buffer_max) = 0;
 
 #pragma code_seg(".wip")
-__declspec(naked) void EventAdjustmentListFormatter_0041a320::
+void EventAdjustmentListFormatter_0041a320::
     OtApplyLossEventAdjustmentListDependency_0040f000()
 {
-    __asm {
-        jmp OtApplyLossEventAdjustmentList_0001a660_Exact_RealCpp
-    }
+    OtApplyLossEventAdjustmentList_0001a660_Exact_RealCpp();
 }
 
 #pragma optimize("s", off)

@@ -4,22 +4,10 @@
 #error "This match-candidate file must be compiled with 32-bit MSVC."
 #endif
 
+#include "app_runtime.h"
 #include <string.h>
 
 #pragma intrinsic(strcpy)
-
-extern "C" __declspec(dllimport) int __stdcall IsWindow(void* window);
-extern "C" __declspec(dllimport) int __stdcall IsIconic(void* window);
-extern "C" __declspec(dllimport) int __stdcall PostMessageA(
-    void* window,
-    unsigned int message,
-    unsigned int wparam,
-    long lparam);
-extern "C" __declspec(dllimport) int __stdcall WritePrivateProfileStringA(
-    const char* section,
-    const char* key,
-    const char* value,
-    const char* file);
 
 #pragma comment(lib, "user32.lib")
 #pragma comment(lib, "kernel32.lib")

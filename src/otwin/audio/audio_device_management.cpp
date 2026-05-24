@@ -4,17 +4,9 @@
 #error "This match-candidate file must be compiled with 32-bit MSVC."
 #endif
 
-extern "C" unsigned long (__stdcall *PTR_mciSendCommandA_0040ccf0_45pct)(
-    unsigned int device_id,
-    unsigned int message,
-    unsigned long flags,
-    void* parameters) = 0;
-extern "C" __declspec(dllimport) unsigned long __stdcall mciSendCommandA(
-    unsigned int device_id,
-    unsigned int message,
-    unsigned long flags,
-    void* parameters);
-extern "C" __declspec(dllimport) int __stdcall IsWindow(void* window);
+#include "audio_runtime.h"
+
+extern "C" OtMciSendCommandProc PTR_mciSendCommandA_0040ccf0_45pct = 0;
 
 extern "C" unsigned int g_midiPlaybackActive_45pct = 0;
 extern "C" unsigned int g_midiPlaybackAvailable_45pct = 0;
@@ -177,11 +169,9 @@ extern "C" void __cdecl OtCloseMidiAudioDeviceAlt4_0040ccf0_45pct()
     g_midiDeviceId_45pct = 0;
 }
 
-extern "C" void __cdecl OtCloseMidiAudioDeviceAlt5_0040ccf0_45pct()
+extern "C" void __cdecl OtCloseMidiAudioDeviceAlt5NoAsm_0040ccf0_RealCpp()
 {
     register unsigned int zero = 0;
-
-    __asm {}
 
     g_midiPlaybackActive_45pct = zero;
     g_midiStatusResult_45pct = zero;
@@ -200,12 +190,10 @@ extern "C" void __cdecl OtCloseMidiAudioDeviceAlt5_0040ccf0_45pct()
     g_midiDeviceId_45pct = 0;
 }
 
-extern "C" void __cdecl OtCloseMidiAudioDeviceAlt7_0040ccf0_45pct()
+extern "C" void __cdecl OtCloseMidiAudioDeviceAlt7NoAsm_0040ccf0_RealCpp()
 {
     register unsigned int zero = 0;
     volatile unsigned int* status_result = &g_midiStatusResult_45pct;
-
-    __asm {}
 
     g_midiPlaybackActive_45pct = zero;
     *status_result = zero;
@@ -216,6 +204,27 @@ extern "C" void __cdecl OtCloseMidiAudioDeviceAlt7_0040ccf0_45pct()
             0x0100,
             g_midiStatusParams_45pct) == 0 &&
         *status_result != zero) {
+        mciSendCommandA(g_midiDeviceId_45pct, 0x0804, 2, g_midiCloseParams_45pct);
+        g_midiDeviceId_45pct = zero;
+        return;
+    }
+
+    g_midiDeviceId_45pct = 0;
+}
+
+extern "C" void __cdecl OtCloseMidiAudioDeviceNoAsm_0040ccf0_RealCpp()
+{
+    register unsigned int zero = 0;
+
+    g_midiPlaybackActive_45pct = zero;
+    g_midiStatusResult_45pct = zero;
+
+    if (mciSendCommandA(
+            g_midiDeviceId_45pct,
+            0x0814,
+            0x0100,
+            g_midiStatusParams_45pct) == 0 &&
+        g_midiStatusResult_45pct != zero) {
         mciSendCommandA(g_midiDeviceId_45pct, 0x0804, 2, g_midiCloseParams_45pct);
         g_midiDeviceId_45pct = zero;
         return;

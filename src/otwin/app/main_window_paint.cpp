@@ -4,18 +4,7 @@
 #error "This match-candidate file must be compiled with 32-bit MSVC."
 #endif
 
-extern "C" __declspec(dllimport) void* __stdcall BeginPaint(void* window, void* paint);
-extern "C" __declspec(dllimport) void* __stdcall SelectPalette(
-    void* dc,
-    void* palette,
-    int force_background);
-extern "C" __declspec(dllimport) unsigned int __stdcall RealizePalette(void* dc);
-extern "C" __declspec(dllimport) unsigned int __stdcall SetTimer(
-    void* window,
-    unsigned int timer_id,
-    unsigned int interval_ms,
-    void* timer_proc);
-extern "C" __declspec(dllimport) int __stdcall EndPaint(void* window, void* paint);
+#include "app_runtime.h"
 
 #pragma comment(lib, "user32.lib")
 #pragma comment(lib, "gdi32.lib")

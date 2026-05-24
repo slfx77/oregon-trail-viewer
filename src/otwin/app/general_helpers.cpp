@@ -7,6 +7,8 @@
 #error "This match-candidate file must be compiled with 32-bit MSVC."
 #endif
 
+#include "app_runtime.h"
+
 extern "C" char g_runtimeErrorMessageText[1] = { 0 };
 extern "C" char g_runtimeErrorCaptionFormat[1] = { 0 };
 extern "C" unsigned int g_runtimeErrorMessageBoxFlags = 0;
@@ -43,7 +45,6 @@ extern "C" void* g_activeTextGlobalHandle;
 extern "C" int (__stdcall *PTR_GetWindowTextLengthA_0040c790)(void* window) = 0;
 extern "C" void* (__stdcall *PTR_GlobalLock_0040c790)(void* handle) = 0;
 extern "C" int (__stdcall *PTR_GlobalUnlock_0040c790)(void* handle) = 0;
-extern "C" unsigned int __cdecl strlen(const char* text);
 extern "C" char g_trailEventMessageBuffer[];
 extern "C" int g_riverResultPromptStringId;
 extern "C" const char* g_trailEventPrimaryText;
@@ -53,6 +54,8 @@ extern "C" const char g_trailEventFollowupText[];
 
 void __cdecl operator delete(void* block);
 
+#pragma comment(lib, "user32.lib")
+#pragma comment(lib, "gdi32.lib")
 #pragma intrinsic(strlen)
 
 #pragma pack(push, 1)
@@ -68,6 +71,9 @@ struct DisplayCapabilityState_00403480 {
     void* window;
 
     void OtProbeIndexedDisplayCapability_00403480_RealCpp();
+    void OtProbeIndexedDisplayCapabilityNoAsm_00403480_RealCpp();
+    void OtProbeIndexedDisplayCapabilityDirect_00403480_RealCpp();
+    void OtProbeIndexedDisplayCapabilityDirectRegisterDc_00403480_RealCpp();
 };
 
 struct PositionedBitmapForOwner_00406240 {
@@ -85,6 +91,9 @@ struct GraphicsResourceOwner_00406240 {
     void* memory_dc;
 
     void OtDestroyGraphicsResourceOwner_00406240_RealCpp();
+    void OtDestroyGraphicsResourceOwnerNoAsm_00406240_RealCpp();
+    void OtDestroyGraphicsResourceOwnerDirect_00406240_RealCpp();
+    void OtDestroyGraphicsResourceOwnerDirectCalls_00406240_RealCpp();
 };
 
 struct JourneyStateForTrailEventContext_004163c0 {
@@ -134,45 +143,58 @@ extern "C" void __cdecl OtShowFormattedRuntimeError_00401430_RealCpp(
     PTR_MessageBoxA_00401430(owner, g_runtimeErrorMessageText, formatted, g_runtimeErrorMessageBoxFlags);
 }
 
-// 00403480
-//
-// Checks whether the current dialog DC supports the indexed-color capability
-// expected by the game's palette rendering paths.
-__declspec(naked) void DisplayCapabilityState_00403480::OtProbeIndexedDisplayCapability_00403480_RealCpp()
+void DisplayCapabilityState_00403480::
+    OtProbeIndexedDisplayCapabilityNoAsm_00403480_RealCpp()
 {
-    __asm {
-        mov dword ptr [g_usesIndexedColorDisplay], 1
-        push ebx
-        push esi
-        push edi
-        mov eax, dword ptr [ecx+4]
-        mov edi, ecx
-        push eax
-        call dword ptr [PTR_GetDC_00403480]
-        mov esi, eax
-        push 0Ch
-        push esi
-        mov ebx, dword ptr [PTR_GetDeviceCaps_00403480]
-        call ebx
-        cmp eax, 8
-        jne unsupported
-        push 26h
-        push esi
-        call ebx
-        test ah, 1
-        jne release_dc
-    unsupported:
-        mov dword ptr [g_usesIndexedColorDisplay], 0
-    release_dc:
-        push esi
-        mov eax, dword ptr [edi+4]
-        push eax
-        call dword ptr [PTR_ReleaseDC_00403480]
-        pop edi
-        pop esi
-        pop ebx
-        ret
+    register DisplayCapabilityState_00403480* state = this;
+    register int (__stdcall *get_device_caps)(void*, int);
+
+    g_usesIndexedColorDisplay = 1;
+
+    void* dc = PTR_GetDC_00403480(state->window);
+    int bits_per_pixel = (get_device_caps = PTR_GetDeviceCaps_00403480)(dc, 0x0c);
+    if (bits_per_pixel != 8 ||
+        (get_device_caps(dc, 0x26) & 0x100) == 0) {
+        g_usesIndexedColorDisplay = 0;
     }
+
+    PTR_ReleaseDC_00403480(state->window, dc);
+}
+
+void DisplayCapabilityState_00403480::
+    OtProbeIndexedDisplayCapabilityDirect_00403480_RealCpp()
+{
+    register DisplayCapabilityState_00403480* state = this;
+    register int (__stdcall *get_device_caps)(void*, int);
+
+    g_usesIndexedColorDisplay = 1;
+
+    void* dc = GetDC(state->window);
+    int bits_per_pixel = (get_device_caps = GetDeviceCaps)(dc, 0x0c);
+    if (bits_per_pixel != 8 ||
+        (get_device_caps(dc, 0x26) & 0x100) == 0) {
+        g_usesIndexedColorDisplay = 0;
+    }
+
+    ReleaseDC(state->window, dc);
+}
+
+void DisplayCapabilityState_00403480::
+    OtProbeIndexedDisplayCapabilityDirectRegisterDc_00403480_RealCpp()
+{
+    register DisplayCapabilityState_00403480* state = this;
+    register void* dc;
+    int (__stdcall *get_device_caps)(void*, int);
+
+    g_usesIndexedColorDisplay = 1;
+
+    dc = GetDC(state->window);
+    if ((get_device_caps = GetDeviceCaps)(dc, 0x0c) != 8 ||
+        (get_device_caps(dc, 0x26) & 0x100) == 0) {
+        g_usesIndexedColorDisplay = 0;
+    }
+
+    ReleaseDC(state->window, dc);
 }
 
 void PositionedBitmapForOwner_00406240::OtFreePositionedBitmapDependency_RealCpp()
@@ -194,44 +216,80 @@ extern "C" void __stdcall OtDeleteOwnedBitmapBlock_00406240(void* block)
 //
 // Deletes the GDI handles and optional positioned bitmap owned by a graphics
 // resource aggregate.
-__declspec(naked) void GraphicsResourceOwner_00406240::OtDestroyGraphicsResourceOwner_00406240_RealCpp()
+void GraphicsResourceOwner_00406240::
+    OtDestroyGraphicsResourceOwnerNoAsm_00406240_RealCpp()
 {
-    __asm {
-        push esi
-        push edi
-        mov eax, dword ptr [ecx+18h]
-        mov esi, ecx
-        push eax
-        mov edi, dword ptr [PTR_DeleteObject_00406240]
-        call edi
-        mov ecx, dword ptr [esi+1Ch]
-        push ecx
-        call edi
-        mov eax, dword ptr [esi+20h]
-        push eax
-        call edi
-        mov eax, dword ptr [esi+24h]
-        push eax
-        call edi
-        mov eax, dword ptr [esi+3Ch]
-        test eax, eax
-        je skip_delete_dc
-        push eax
-        call dword ptr [PTR_DeleteDC_00406240]
-    skip_delete_dc:
-        mov esi, dword ptr [esi]
-        test esi, esi
-        je done
-        mov ecx, esi
-        call OtFreePositionedBitmapDependencyCall_00406240
-        push esi
-        call OtDeleteOwnedBitmapBlock_00406240
-        add esp, 4
-    done:
-        pop edi
-        pop esi
-        ret
+    register GraphicsResourceOwner_00406240* owner = this;
+    register int (__stdcall *delete_object)(void*);
+
+    (delete_object = PTR_DeleteObject_00406240)(owner->gdi_object_18);
+    {
+        register void* object_1c = owner->gdi_object_1c;
+        delete_object(object_1c);
     }
+    delete_object(owner->gdi_object_20);
+    delete_object(owner->gdi_object_24);
+
+    if (owner->memory_dc != 0) {
+        PTR_DeleteDC_00406240(owner->memory_dc);
+    }
+
+    PositionedBitmapForOwner_00406240* bitmap = owner->owned_bitmap;
+    if (bitmap != 0) {
+        bitmap->OtFreePositionedBitmapDependency_RealCpp();
+        operator delete(bitmap);
+    }
+}
+
+void GraphicsResourceOwner_00406240::
+    OtDestroyGraphicsResourceOwnerDirect_00406240_RealCpp()
+{
+    register GraphicsResourceOwner_00406240* owner = this;
+    register int (__stdcall *delete_object)(void*);
+
+    (delete_object = DeleteObject)(owner->gdi_object_18);
+    {
+        register void* object_1c = owner->gdi_object_1c;
+        delete_object(object_1c);
+    }
+    delete_object(owner->gdi_object_20);
+    delete_object(owner->gdi_object_24);
+
+    if (owner->memory_dc != 0) {
+        DeleteDC(owner->memory_dc);
+    }
+
+    PositionedBitmapForOwner_00406240* bitmap = owner->owned_bitmap;
+    if (bitmap != 0) {
+        bitmap->OtFreePositionedBitmapDependency_RealCpp();
+        operator delete(bitmap);
+    }
+}
+
+void GraphicsResourceOwner_00406240::
+    OtDestroyGraphicsResourceOwnerDirectCalls_00406240_RealCpp()
+{
+    register GraphicsResourceOwner_00406240* owner = this;
+
+    DeleteObject(owner->gdi_object_18);
+    DeleteObject(owner->gdi_object_1c);
+    DeleteObject(owner->gdi_object_20);
+    DeleteObject(owner->gdi_object_24);
+
+    if (owner->memory_dc != 0) {
+        DeleteDC(owner->memory_dc);
+    }
+
+    PositionedBitmapForOwner_00406240* bitmap = owner->owned_bitmap;
+    if (bitmap != 0) {
+        bitmap->OtFreePositionedBitmapDependency_RealCpp();
+        operator delete(bitmap);
+    }
+}
+
+void GraphicsResourceOwner_00406240::OtDestroyGraphicsResourceOwner_00406240_RealCpp()
+{
+    OtDestroyGraphicsResourceOwnerDirectCalls_00406240_RealCpp();
 }
 
 // 0040d530

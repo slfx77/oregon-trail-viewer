@@ -7,6 +7,8 @@
 #error "This match-candidate file must be compiled with 32-bit MSVC."
 #endif
 
+#include "app_runtime.h"
+
 extern "C" int (__stdcall *PTR_IsWindowEnabled_0042c070_37pct)(void*) = 0;
 extern "C" int (__stdcall *PTR_EnableWindow_0042c070_37pct)(void*, int) = 0;
 extern "C" void* (__stdcall *PTR_GetDlgItem_0042a510_37pct)(void*, int) = 0;
@@ -17,12 +19,6 @@ extern "C" long (__stdcall *PTR_SendMessageA_0040feb0_37pct)(
     unsigned int,
     unsigned int,
     long) = 0;
-extern "C" __declspec(dllimport) int __stdcall GetWindowTextLengthA(void*);
-extern "C" __declspec(dllimport) long __stdcall SendMessageA(
-    void*,
-    unsigned int,
-    unsigned int,
-    long);
 
 #pragma comment(lib, "user32.lib")
 

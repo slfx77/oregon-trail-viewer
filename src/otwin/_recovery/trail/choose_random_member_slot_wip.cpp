@@ -633,8 +633,43 @@ OtChooseRandomLivingPartyMemberSlotAlt25_004195f0_40pct(
     register short count;
     register int death_state;
 
-    __asm {
+    slot = 1;
+    count = 0;
+    living_slots[0] = count;
+    death_state = 0x0f;
+    living_slots[1] = count;
+    living_slots[2] = count;
+    living_slots[3] = count;
+    living_slots[4] = count;
+
+    while (1) {
+        if (slot >= 5) {
+            break;
+        }
+
+        if (journey->member_state[slot] != death_state) {
+            living_slots[count] = slot;
+            ++count;
+        }
+
+        ++slot;
     }
+
+    if (count == 0) {
+        return 0;
+    }
+
+    return living_slots[OtRandomBelow_RealCpp(count)];
+}
+
+extern "C" short __fastcall
+OtChooseRandomLivingPartyMemberSlotAlt26NoAsm_004195f0_40pct(
+    JourneyState_004195f0_40pct* journey)
+{
+    short living_slots[5];
+    short slot;
+    register short count;
+    register int death_state;
 
     slot = 1;
     count = 0;
@@ -644,6 +679,72 @@ OtChooseRandomLivingPartyMemberSlotAlt25_004195f0_40pct(
     living_slots[2] = count;
     living_slots[3] = count;
     living_slots[4] = count;
+
+    while (1) {
+        if (slot >= 5) {
+            break;
+        }
+
+        if (journey->member_state[slot] != death_state) {
+            living_slots[count] = slot;
+            ++count;
+        }
+
+        ++slot;
+    }
+
+    if (count == 0) {
+        return 0;
+    }
+
+    return living_slots[OtRandomBelow_RealCpp(count)];
+}
+
+extern "C" short __fastcall
+OtChooseRandomLivingPartyMemberSlotAlt27NoAsm_004195f0_40pct(
+    JourneyState_004195f0_40pct* journey)
+{
+    short living_slots[5] = {0, 0, 0, 0, 0};
+    short slot;
+    register short count;
+    register int death_state;
+
+    slot = 1;
+    count = living_slots[0];
+    death_state = 0x0f;
+
+    while (1) {
+        if (slot >= 5) {
+            break;
+        }
+
+        if (journey->member_state[slot] != death_state) {
+            living_slots[count] = slot;
+            ++count;
+        }
+
+        ++slot;
+    }
+
+    if (count == 0) {
+        return 0;
+    }
+
+    return living_slots[OtRandomBelow_RealCpp(count)];
+}
+
+extern "C" short __fastcall
+OtChooseRandomLivingPartyMemberSlotAlt28NoAsm_004195f0_40pct(
+    JourneyState_004195f0_40pct* journey)
+{
+    short living_slots[5] = {0, 0, 0, 0, 0};
+    short slot;
+    register short count;
+    register int death_state;
+
+    count = living_slots[0];
+    slot = 1;
+    death_state = 0x0f;
 
     while (1) {
         if (slot >= 5) {

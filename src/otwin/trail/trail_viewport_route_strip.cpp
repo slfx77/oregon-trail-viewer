@@ -105,6 +105,57 @@ struct TrailTravelViewport_00406f70 {
     void OtUpdateTrailViewportRouteStripStateAlt22_00406f70_80pct(
         void* module,
         int descriptor_id);
+    void OtUpdateTrailViewportRouteStripStateAlt23_00406f70_RealCpp(
+        void* module,
+        int descriptor_id);
+    void OtUpdateTrailViewportRouteStripStateAlt24_00406f70_RealCpp(
+        void* module,
+        int descriptor_id);
+    void OtUpdateTrailViewportRouteStripStateAlt25_00406f70_RealCpp(
+        void* module,
+        int descriptor_id);
+    void OtUpdateTrailViewportRouteStripStateAlt26_00406f70_RealCpp(
+        void* module,
+        int descriptor_id);
+    void OtUpdateTrailViewportRouteStripStateAlt27_00406f70_RealCpp(
+        void* module,
+        int descriptor_id);
+    void OtUpdateTrailViewportRouteStripStateAlt28_00406f70_RealCpp(
+        void* module,
+        int descriptor_id);
+    void OtUpdateTrailViewportRouteStripStateAlt29_00406f70_RealCpp(
+        void* module,
+        int descriptor_id);
+    void OtUpdateTrailViewportRouteStripStateAlt30_00406f70_RealCpp(
+        void* module,
+        int descriptor_id);
+    void OtUpdateTrailViewportRouteStripStateAlt31_00406f70_RealCpp(
+        void* module,
+        int descriptor_id);
+    void OtUpdateTrailViewportRouteStripStateAlt32_00406f70_RealCpp(
+        void* module,
+        int descriptor_id);
+    void OtUpdateTrailViewportRouteStripStateAlt33_00406f70_RealCpp(
+        void* module,
+        int descriptor_id);
+    void OtUpdateTrailViewportRouteStripStateAlt34_00406f70_RealCpp(
+        void* module,
+        int descriptor_id);
+    void OtUpdateTrailViewportRouteStripStateAlt35_00406f70_RealCpp(
+        void* module,
+        int descriptor_id);
+    void OtUpdateTrailViewportRouteStripStateAlt36_00406f70_RealCpp(
+        void* module,
+        int descriptor_id);
+    void OtUpdateTrailViewportRouteStripStateAlt37_00406f70_RealCpp(
+        void* module,
+        int descriptor_id);
+    void OtUpdateTrailViewportRouteStripStateAlt49_00406f70_RealCpp(
+        void* module,
+        int descriptor_id);
+    void OtUpdateTrailViewportRouteStripStateAlt54_00406f70_RealCpp(
+        void* module,
+        int descriptor_id);
 };
 #pragma pack(pop)
 
@@ -143,9 +194,7 @@ void TrailTravelViewport_00406f70::
 
     JourneyState_00406f70* journey =
         *((JourneyState_00406f70* volatile*)&g_journeyState_00406f70);
-    __asm {}
     clip_base -= 2;
-    __asm {}
     int progress_offset = journey->current_segment_distance * span_units;
     int strip_origin = viewport->route_strip.x;
 
@@ -365,9 +414,7 @@ void TrailTravelViewport_00406f70::
 
     JourneyState_00406f70* journey =
         *((JourneyState_00406f70* volatile*)&g_journeyState_00406f70);
-    __asm {}
     clip_base -= 2;
-    __asm {}
     int progress_offset = journey->current_segment_distance * span_units;
     int strip_origin = viewport->route_strip.x;
 
@@ -478,9 +525,7 @@ void TrailTravelViewport_00406f70::
 
     JourneyState_00406f70* journey =
         *((JourneyState_00406f70* volatile*)&g_journeyState_00406f70);
-    __asm {}
     clip_base -= 2;
-    __asm {}
     int progress_offset = journey->current_segment_distance * span_units;
     int strip_origin = viewport->route_strip.x;
 
@@ -518,9 +563,7 @@ void TrailTravelViewport_00406f70::
 
     JourneyState_00406f70* journey =
         *((JourneyState_00406f70* volatile*)&g_journeyState_00406f70);
-    __asm {}
     clip_base -= 2;
-    __asm {}
     int progress_offset = journey->current_segment_distance * span_units;
     int strip_origin = viewport->route_strip.x;
 
@@ -557,9 +600,7 @@ void TrailTravelViewport_00406f70::
 
     JourneyState_00406f70* journey =
         *((JourneyState_00406f70* volatile*)&g_journeyState_00406f70);
-    __asm {}
     clip_base -= 2;
-    __asm {}
     int progress_offset = journey->current_segment_distance * span_units;
     int strip_origin = viewport->route_strip.x;
 
@@ -596,9 +637,7 @@ void TrailTravelViewport_00406f70::
 
     JourneyState_00406f70* journey =
         *((JourneyState_00406f70* volatile*)&g_journeyState_00406f70);
-    __asm {}
     clip_base -= 2;
-    __asm {}
     int progress_offset = journey->current_segment_distance * span_units;
     int strip_origin = viewport->route_strip.x;
 
@@ -634,9 +673,7 @@ void TrailTravelViewport_00406f70::
 
     JourneyState_00406f70* journey =
         *((JourneyState_00406f70* volatile*)&g_journeyState_00406f70);
-    __asm {}
     clip_base -= 2;
-    __asm {}
     int progress_offset = journey->current_segment_distance * span_units;
     int strip_origin = viewport->route_strip.x;
 
@@ -662,27 +699,17 @@ void TrailTravelViewport_00406f70::
             descriptor_id);
     }
 
-    int span_units;
-    __asm {
-        mov ecx, [esi+0C4h]
-        mov eax, [esi+2A8h]
-        sub ecx, [esi+2A0h]
-        mov edi, 41h
-        sub ecx, [esi+0CCh]
-        lea eax, [ecx+eax-2]
-        cwd
-        idiv edi
-        mov span_units, eax
-    }
+    int span_units = viewport->foreground_right;
+    span_units -= viewport->foreground_clip_left;
+    span_units -= viewport->foreground_left;
+    span_units = (span_units + viewport->foreground_clip_right - 2) / 0x41;
 
     int clip_base = viewport->viewport_width;
     viewport->route_strip_span_units = span_units;
 
     JourneyState_00406f70* journey =
         *((JourneyState_00406f70* volatile*)&g_journeyState_00406f70);
-    __asm {}
     clip_base -= 2;
-    __asm {}
     int progress_offset = journey->current_segment_distance * span_units;
     int strip_origin = viewport->route_strip.x;
 
@@ -719,9 +746,7 @@ void TrailTravelViewport_00406f70::
 
     JourneyState_00406f70* journey =
         *((JourneyState_00406f70* volatile*)&g_journeyState_00406f70);
-    __asm {}
     clip_base -= 2;
-    __asm {}
     int progress_offset = journey->current_segment_distance * span_units;
     int strip_origin = viewport->route_strip.x;
 
@@ -760,9 +785,7 @@ void TrailTravelViewport_00406f70::
 
     JourneyState_00406f70* journey =
         *((JourneyState_00406f70* volatile*)&g_journeyState_00406f70);
-    __asm {}
     clip_base -= 2;
-    __asm {}
     int progress_offset = journey->current_segment_distance * span_units;
     int strip_origin = viewport->route_strip.x;
 
@@ -788,33 +811,26 @@ void TrailTravelViewport_00406f70::
             descriptor_id);
     }
 
-    __asm {
-        mov ecx, [esi+0C4h]
-        mov eax, [esi+2A8h]
-        sub ecx, [esi+2A0h]
-        mov edi, 41h
-        sub ecx, [esi+0CCh]
-        lea eax, [ecx+eax-2]
-        cwd
-        idiv edi
-        mov edx, [esi+09Ch]
-        mov [esi+268h], eax
-        mov ecx, dword ptr [g_journeyState_00406f70]
-        sub edx, 2
-        movsx ecx, word ptr [ecx+8Ah]
-        imul ecx, eax
-        movsx eax, word ptr [esi+28Ch]
-        test ecx, ecx
-        jle route_strip_done
-        sub edx, eax
-        sub edx, ecx
-        mov [esi+274h], edx
-        jmp route_strip_store_done
-route_strip_done:
-        sub edx, eax
-        mov [esi+274h], edx
-route_strip_store_done:
+    int span_units = viewport->foreground_right;
+    span_units -= viewport->foreground_clip_left;
+    span_units -= viewport->foreground_left;
+    span_units = (span_units + viewport->foreground_clip_right - 2) / 0x41;
+
+    int clip_base = viewport->viewport_width - 2;
+    viewport->route_strip_span_units = span_units;
+
+    JourneyState_00406f70* journey =
+        *((JourneyState_00406f70* volatile*)&g_journeyState_00406f70);
+    int progress_offset = journey->current_segment_distance * span_units;
+    int strip_origin = viewport->route_strip.x;
+
+    if (progress_offset > 0) {
+        viewport->route_strip_clip_x =
+            (clip_base - strip_origin) - progress_offset;
+        return;
     }
+
+    viewport->route_strip_clip_x = clip_base - strip_origin;
 }
 
 void TrailTravelViewport_00406f70::
@@ -842,9 +858,7 @@ void TrailTravelViewport_00406f70::
 
     JourneyState_00406f70* journey =
         *((JourneyState_00406f70* volatile*)&g_journeyState_00406f70);
-    __asm {}
     clip_base -= 2;
-    __asm {}
     int progress_offset = journey->current_segment_distance * span_units;
     int strip_origin = viewport->route_strip.x;
 
@@ -882,9 +896,7 @@ void TrailTravelViewport_00406f70::
 
     JourneyState_00406f70* journey =
         *((JourneyState_00406f70* volatile*)&g_journeyState_00406f70);
-    __asm {}
     clip_base -= 2;
-    __asm {}
     int progress_offset = journey->current_segment_distance * span_units;
     int strip_origin = viewport->route_strip.x;
 
@@ -924,9 +936,7 @@ void TrailTravelViewport_00406f70::
 
     JourneyState_00406f70* journey =
         *((JourneyState_00406f70* volatile*)&g_journeyState_00406f70);
-    __asm {}
     clip_base -= 2;
-    __asm {}
     int progress_offset = journey->current_segment_distance * span_units;
     int strip_origin = viewport->route_strip.x;
 
@@ -966,9 +976,7 @@ void TrailTravelViewport_00406f70::
 
     JourneyState_00406f70* journey =
         *((JourneyState_00406f70* volatile*)&g_journeyState_00406f70);
-    __asm {}
     clip_base -= 2;
-    __asm {}
     int progress_offset = journey->current_segment_distance * span_units;
     int strip_origin = viewport->route_strip.x;
 
@@ -1006,9 +1014,7 @@ void TrailTravelViewport_00406f70::
 
     JourneyState_00406f70* journey =
         *((JourneyState_00406f70* volatile*)&g_journeyState_00406f70);
-    __asm {}
     clip_base -= 2;
-    __asm {}
     int progress_offset = journey->current_segment_distance * span_units;
     int strip_origin = viewport->route_strip.x;
 
@@ -1019,6 +1025,605 @@ void TrailTravelViewport_00406f70::
     }
 
     viewport->route_strip_clip_x = clip_base - strip_origin;
+}
+
+void TrailTravelViewport_00406f70::
+    OtUpdateTrailViewportRouteStripStateAlt23_00406f70_RealCpp(
+        void* module,
+        int descriptor_id)
+{
+    register TrailTravelViewport_00406f70* viewport = this;
+
+    if (descriptor_id != 0) {
+        viewport->route_strip.OtLoadPositionedBitmapDescriptorDependency_00406f70(
+            module,
+            descriptor_id);
+    }
+
+    int clip_right = viewport->foreground_clip_right;
+    int span_units = viewport->foreground_right;
+    span_units -= viewport->foreground_clip_left;
+    span_units -= viewport->foreground_left;
+    span_units = (clip_right + span_units - 2) / 0x41;
+
+    int clip_base = viewport->viewport_width;
+    viewport->route_strip_span_units = span_units;
+
+    JourneyState_00406f70* journey =
+        *((JourneyState_00406f70* volatile*)&g_journeyState_00406f70);
+    clip_base -= 2;
+    int progress_offset = journey->current_segment_distance * span_units;
+    int strip_origin = viewport->route_strip.x;
+
+    if (progress_offset > 0) {
+        viewport->route_strip_clip_x =
+            (clip_base - strip_origin) - progress_offset;
+        return;
+    }
+
+    viewport->route_strip_clip_x = clip_base - strip_origin;
+}
+
+void TrailTravelViewport_00406f70::
+    OtUpdateTrailViewportRouteStripStateAlt24_00406f70_RealCpp(
+        void* module,
+        int descriptor_id)
+{
+    register TrailTravelViewport_00406f70* viewport = this;
+
+    if (descriptor_id != 0) {
+        viewport->route_strip.OtLoadPositionedBitmapDescriptorDependency_00406f70(
+            module,
+            descriptor_id);
+    }
+
+    int span_units;
+    int clip_right;
+    span_units = viewport->foreground_right;
+    clip_right = viewport->foreground_clip_right;
+    span_units -= viewport->foreground_clip_left;
+    span_units -= viewport->foreground_left;
+    span_units = (span_units + clip_right - 2) / 0x41;
+
+    int clip_base = viewport->viewport_width;
+    viewport->route_strip_span_units = span_units;
+
+    JourneyState_00406f70* journey =
+        *((JourneyState_00406f70* volatile*)&g_journeyState_00406f70);
+    clip_base -= 2;
+    int progress_offset = journey->current_segment_distance * span_units;
+    int strip_origin = viewport->route_strip.x;
+
+    if (progress_offset > 0) {
+        viewport->route_strip_clip_x =
+            (clip_base - strip_origin) - progress_offset;
+        return;
+    }
+
+    viewport->route_strip_clip_x = clip_base - strip_origin;
+}
+
+void TrailTravelViewport_00406f70::
+    OtUpdateTrailViewportRouteStripStateAlt25_00406f70_RealCpp(
+        void* module,
+        int descriptor_id)
+{
+    register TrailTravelViewport_00406f70* viewport = this;
+
+    if (descriptor_id != 0) {
+        viewport->route_strip.OtLoadPositionedBitmapDescriptorDependency_00406f70(
+            module,
+            descriptor_id);
+    }
+
+    register int span_units;
+    int clip_right;
+    span_units = viewport->foreground_right;
+    clip_right = viewport->foreground_clip_right;
+    span_units -= viewport->foreground_clip_left;
+    span_units -= viewport->foreground_left;
+    span_units = (span_units + clip_right - 2) / 0x41;
+
+    int clip_base = viewport->viewport_width;
+    viewport->route_strip_span_units = span_units;
+
+    JourneyState_00406f70* journey =
+        *((JourneyState_00406f70* volatile*)&g_journeyState_00406f70);
+    clip_base -= 2;
+    int progress_offset = journey->current_segment_distance * span_units;
+    int strip_origin = viewport->route_strip.x;
+
+    if (progress_offset > 0) {
+        viewport->route_strip_clip_x =
+            (clip_base - strip_origin) - progress_offset;
+        return;
+    }
+
+    viewport->route_strip_clip_x = clip_base - strip_origin;
+}
+
+void TrailTravelViewport_00406f70::
+    OtUpdateTrailViewportRouteStripStateAlt26_00406f70_RealCpp(
+        void* module,
+        int descriptor_id)
+{
+    register TrailTravelViewport_00406f70* viewport = this;
+
+    if (descriptor_id != 0) {
+        viewport->route_strip.OtLoadPositionedBitmapDescriptorDependency_00406f70(
+            module,
+            descriptor_id);
+    }
+
+    int span_units;
+    register int clip_right;
+    span_units = viewport->foreground_right;
+    clip_right = viewport->foreground_clip_right;
+    span_units -= viewport->foreground_clip_left;
+    span_units -= viewport->foreground_left;
+    span_units = (span_units + clip_right - 2) / 0x41;
+
+    int clip_base = viewport->viewport_width;
+    viewport->route_strip_span_units = span_units;
+
+    JourneyState_00406f70* journey =
+        *((JourneyState_00406f70* volatile*)&g_journeyState_00406f70);
+    clip_base -= 2;
+    int progress_offset = journey->current_segment_distance * span_units;
+    int strip_origin = viewport->route_strip.x;
+
+    if (progress_offset > 0) {
+        viewport->route_strip_clip_x =
+            (clip_base - strip_origin) - progress_offset;
+        return;
+    }
+
+    viewport->route_strip_clip_x = clip_base - strip_origin;
+}
+
+void TrailTravelViewport_00406f70::
+    OtUpdateTrailViewportRouteStripStateAlt27_00406f70_RealCpp(
+        void* module,
+        int descriptor_id)
+{
+    register TrailTravelViewport_00406f70* viewport = this;
+
+    if (descriptor_id != 0) {
+        viewport->route_strip.OtLoadPositionedBitmapDescriptorDependency_00406f70(
+            module,
+            descriptor_id);
+    }
+
+    int span_base = viewport->foreground_right - viewport->foreground_clip_left;
+    int clip_right = viewport->foreground_clip_right;
+    int span_units = span_base - viewport->foreground_left;
+    span_units = (span_units + clip_right - 2) / 0x41;
+
+    int clip_base = viewport->viewport_width;
+    viewport->route_strip_span_units = span_units;
+
+    JourneyState_00406f70* journey =
+        *((JourneyState_00406f70* volatile*)&g_journeyState_00406f70);
+    clip_base -= 2;
+    int progress_offset = journey->current_segment_distance * span_units;
+    int strip_origin = viewport->route_strip.x;
+
+    if (progress_offset > 0) {
+        viewport->route_strip_clip_x =
+            (clip_base - strip_origin) - progress_offset;
+        return;
+    }
+
+    viewport->route_strip_clip_x = clip_base - strip_origin;
+}
+
+void TrailTravelViewport_00406f70::
+    OtUpdateTrailViewportRouteStripStateAlt28_00406f70_RealCpp(
+        void* module,
+        int descriptor_id)
+{
+    register TrailTravelViewport_00406f70* viewport = this;
+
+    if (descriptor_id != 0) {
+        viewport->route_strip.OtLoadPositionedBitmapDescriptorDependency_00406f70(
+            module,
+            descriptor_id);
+    }
+
+    int clip_right;
+    int span_units;
+    span_units = viewport->foreground_right;
+    span_units -= viewport->foreground_clip_left;
+    clip_right = viewport->foreground_clip_right;
+    span_units -= viewport->foreground_left;
+    span_units = (span_units + clip_right - 2) / 0x41;
+
+    int clip_base = viewport->viewport_width;
+    viewport->route_strip_span_units = span_units;
+
+    JourneyState_00406f70* journey =
+        *((JourneyState_00406f70* volatile*)&g_journeyState_00406f70);
+    clip_base -= 2;
+    int progress_offset = journey->current_segment_distance * span_units;
+    int strip_origin = viewport->route_strip.x;
+
+    if (progress_offset > 0) {
+        viewport->route_strip_clip_x =
+            (clip_base - strip_origin) - progress_offset;
+        return;
+    }
+
+    viewport->route_strip_clip_x = clip_base - strip_origin;
+}
+
+void TrailTravelViewport_00406f70::
+    OtUpdateTrailViewportRouteStripStateAlt29_00406f70_RealCpp(
+        void* module,
+        int descriptor_id)
+{
+    if (descriptor_id != 0) {
+        route_strip.OtLoadPositionedBitmapDescriptorDependency_00406f70(
+            module,
+            descriptor_id);
+    }
+
+    int span_units = foreground_right;
+    int clip_right = foreground_clip_right;
+    span_units -= foreground_clip_left;
+    span_units -= foreground_left;
+    span_units = (span_units + clip_right - 2) / 0x41;
+
+    int clip_base = viewport_width;
+    route_strip_span_units = span_units;
+
+    JourneyState_00406f70* journey =
+        *((JourneyState_00406f70* volatile*)&g_journeyState_00406f70);
+    clip_base -= 2;
+    int progress_offset = journey->current_segment_distance * span_units;
+    int strip_origin = route_strip.x;
+
+    if (progress_offset > 0) {
+        route_strip_clip_x = (clip_base - strip_origin) - progress_offset;
+        return;
+    }
+
+    route_strip_clip_x = clip_base - strip_origin;
+}
+
+void TrailTravelViewport_00406f70::
+    OtUpdateTrailViewportRouteStripStateAlt30_00406f70_RealCpp(
+        void* module,
+        int descriptor_id)
+{
+    if (descriptor_id != 0) {
+        route_strip.OtLoadPositionedBitmapDescriptorDependency_00406f70(
+            module,
+            descriptor_id);
+    }
+
+    int span_units = foreground_right;
+    int clip_right = foreground_clip_right;
+    clip_right += span_units;
+    clip_right -= foreground_clip_left;
+    clip_right -= foreground_left;
+    clip_right -= 2;
+    span_units = clip_right / 0x41;
+
+    int clip_base = viewport_width;
+    route_strip_span_units = span_units;
+
+    JourneyState_00406f70* journey =
+        *((JourneyState_00406f70* volatile*)&g_journeyState_00406f70);
+    clip_base -= 2;
+    int progress_offset = journey->current_segment_distance * span_units;
+    int strip_origin = route_strip.x;
+
+    if (progress_offset > 0) {
+        route_strip_clip_x = (clip_base - strip_origin) - progress_offset;
+        return;
+    }
+
+    route_strip_clip_x = clip_base - strip_origin;
+}
+
+void TrailTravelViewport_00406f70::
+    OtUpdateTrailViewportRouteStripStateAlt31_00406f70_RealCpp(
+        void* module,
+        int descriptor_id)
+{
+    if (descriptor_id != 0) {
+        route_strip.OtLoadPositionedBitmapDescriptorDependency_00406f70(
+            module,
+            descriptor_id);
+    }
+
+    int span_units = foreground_right;
+    int clip_right = foreground_clip_right;
+    clip_right = (span_units - foreground_clip_left - foreground_left) +
+        clip_right;
+    span_units = (clip_right - 2) / 0x41;
+
+    int clip_base = viewport_width;
+    route_strip_span_units = span_units;
+
+    JourneyState_00406f70* journey =
+        *((JourneyState_00406f70* volatile*)&g_journeyState_00406f70);
+    clip_base -= 2;
+    int progress_offset = journey->current_segment_distance * span_units;
+    int strip_origin = route_strip.x;
+
+    if (progress_offset > 0) {
+        route_strip_clip_x = (clip_base - strip_origin) - progress_offset;
+        return;
+    }
+
+    route_strip_clip_x = clip_base - strip_origin;
+}
+
+void TrailTravelViewport_00406f70::
+    OtUpdateTrailViewportRouteStripStateAlt32_00406f70_RealCpp(
+        void* module,
+        int descriptor_id)
+{
+    if (descriptor_id != 0) {
+        route_strip.OtLoadPositionedBitmapDescriptorDependency_00406f70(
+            module,
+            descriptor_id);
+    }
+
+    int span_units = foreground_right - foreground_clip_left - foreground_left;
+    int clip_right = foreground_clip_right;
+    span_units = (span_units + clip_right - 2) / 0x41;
+
+    int clip_base = viewport_width;
+    route_strip_span_units = span_units;
+
+    JourneyState_00406f70* journey =
+        *((JourneyState_00406f70* volatile*)&g_journeyState_00406f70);
+    clip_base -= 2;
+    int progress_offset = journey->current_segment_distance * span_units;
+    int strip_origin = route_strip.x;
+
+    if (progress_offset > 0) {
+        route_strip_clip_x = (clip_base - strip_origin) - progress_offset;
+        return;
+    }
+
+    route_strip_clip_x = clip_base - strip_origin;
+}
+
+void TrailTravelViewport_00406f70::
+    OtUpdateTrailViewportRouteStripStateAlt33_00406f70_RealCpp(
+        void* module,
+        int descriptor_id)
+{
+    if (descriptor_id != 0) {
+        route_strip.OtLoadPositionedBitmapDescriptorDependency_00406f70(
+            module,
+            descriptor_id);
+    }
+
+    int span_units = foreground_right;
+    int clip_right = foreground_clip_right;
+    clip_right += span_units;
+    clip_right -= foreground_clip_left;
+    clip_right -= foreground_left;
+    clip_right -= 2;
+    span_units = clip_right / 0x41;
+
+    int clip_base = viewport_width;
+    route_strip_span_units = span_units;
+
+    JourneyState_00406f70* volatile journey = g_journeyState_00406f70;
+    clip_base -= 2;
+    int progress_offset = journey->current_segment_distance * span_units;
+    int strip_origin = route_strip.x;
+
+    if (progress_offset > 0) {
+        route_strip_clip_x = (clip_base - strip_origin) - progress_offset;
+        return;
+    }
+
+    route_strip_clip_x = clip_base - strip_origin;
+}
+
+void TrailTravelViewport_00406f70::
+    OtUpdateTrailViewportRouteStripStateAlt34_00406f70_RealCpp(
+        void* module,
+        int descriptor_id)
+{
+    if (descriptor_id != 0) {
+        route_strip.OtLoadPositionedBitmapDescriptorDependency_00406f70(
+            module,
+            descriptor_id);
+    }
+
+    int span_units = foreground_right;
+    int clip_right = foreground_clip_right;
+    clip_right += span_units;
+    clip_right -= foreground_clip_left;
+    clip_right -= foreground_left;
+    clip_right -= 2;
+    span_units = clip_right / 0x41;
+
+    int clip_base = viewport_width;
+    route_strip_span_units = span_units;
+
+    JourneyState_00406f70* journey = g_journeyState_00406f70;
+    int progress_offset = span_units;
+    clip_base -= 2;
+    progress_offset *= journey->current_segment_distance;
+    int strip_origin = route_strip.x;
+
+    if (progress_offset > 0) {
+        route_strip_clip_x = (clip_base - strip_origin) - progress_offset;
+        return;
+    }
+
+    route_strip_clip_x = clip_base - strip_origin;
+}
+
+void TrailTravelViewport_00406f70::
+    OtUpdateTrailViewportRouteStripStateAlt35_00406f70_RealCpp(
+        void* module,
+        int descriptor_id)
+{
+    if (descriptor_id != 0) {
+        route_strip.OtLoadPositionedBitmapDescriptorDependency_00406f70(
+            module,
+            descriptor_id);
+    }
+
+    int span_units = foreground_right - foreground_clip_left - foreground_left;
+    int clip_right = foreground_clip_right;
+    span_units = (span_units + clip_right - 2) / 0x41;
+
+    int clip_base = viewport_width;
+    route_strip_span_units = span_units;
+
+    JourneyState_00406f70* journey =
+        *((JourneyState_00406f70* volatile*)&g_journeyState_00406f70);
+    short* distance = &journey->current_segment_distance;
+    clip_base -= 2;
+    int progress_offset = *distance * span_units;
+    int strip_origin = route_strip.x;
+
+    if (progress_offset > 0) {
+        route_strip_clip_x = (clip_base - strip_origin) - progress_offset;
+        return;
+    }
+
+    route_strip_clip_x = clip_base - strip_origin;
+}
+
+void TrailTravelViewport_00406f70::
+    OtUpdateTrailViewportRouteStripStateAlt36_00406f70_RealCpp(
+        void* module,
+        int descriptor_id)
+{
+    if (descriptor_id != 0) {
+        route_strip.OtLoadPositionedBitmapDescriptorDependency_00406f70(
+            module,
+            descriptor_id);
+    }
+
+    int span_units = foreground_right - foreground_clip_left - foreground_left;
+    int clip_right = foreground_clip_right;
+    span_units = (span_units + clip_right - 2) / 0x41;
+
+    int clip_base = viewport_width;
+    route_strip_span_units = span_units;
+
+    register JourneyState_00406f70* journey = g_journeyState_00406f70;
+    clip_base -= 2;
+    int progress_offset = journey->current_segment_distance * span_units;
+    int strip_origin = route_strip.x;
+
+    if (progress_offset > 0) {
+        route_strip_clip_x = (clip_base - strip_origin) - progress_offset;
+        return;
+    }
+
+    route_strip_clip_x = clip_base - strip_origin;
+}
+
+void TrailTravelViewport_00406f70::
+    OtUpdateTrailViewportRouteStripStateAlt37_00406f70_RealCpp(
+        void* module,
+        int descriptor_id)
+{
+    if (descriptor_id != 0) {
+        route_strip.OtLoadPositionedBitmapDescriptorDependency_00406f70(
+            module,
+            descriptor_id);
+    }
+
+    int span_units = foreground_right - foreground_clip_left - foreground_left;
+    int clip_right = foreground_clip_right;
+    span_units = (span_units + clip_right - 2) / 0x41;
+
+    int clip_base = viewport_width;
+    route_strip_span_units = span_units;
+
+    JourneyState_00406f70* journey = g_journeyState_00406f70;
+    short progress_distance = journey->current_segment_distance;
+    clip_base -= 2;
+    int progress_offset = progress_distance * span_units;
+    int strip_origin = route_strip.x;
+
+    if (progress_offset > 0) {
+        route_strip_clip_x = (clip_base - strip_origin) - progress_offset;
+        return;
+    }
+
+    route_strip_clip_x = clip_base - strip_origin;
+}
+
+void TrailTravelViewport_00406f70::
+    OtUpdateTrailViewportRouteStripStateAlt49_00406f70_RealCpp(
+        void* module,
+        int descriptor_id)
+{
+    if (descriptor_id != 0) {
+        route_strip.OtLoadPositionedBitmapDescriptorDependency_00406f70(
+            module,
+            descriptor_id);
+    }
+
+    int span_units = foreground_right;
+    int clip_right = foreground_clip_right;
+    span_units -= foreground_clip_left;
+    span_units -= foreground_left;
+    span_units = (span_units + clip_right - 2) / 0x41;
+
+    route_strip_span_units = span_units;
+    JourneyState_00406f70* journey =
+        *((JourneyState_00406f70* volatile*)&g_journeyState_00406f70);
+    int clip_base = viewport_width;
+    clip_base -= 2;
+    int progress_offset = journey->current_segment_distance * span_units;
+    int strip_origin = route_strip.x;
+
+    if (progress_offset > 0) {
+        route_strip_clip_x = (clip_base - strip_origin) - progress_offset;
+        return;
+    }
+
+    route_strip_clip_x = clip_base - strip_origin;
+}
+
+void TrailTravelViewport_00406f70::
+    OtUpdateTrailViewportRouteStripStateAlt54_00406f70_RealCpp(
+        void* module,
+        int descriptor_id)
+{
+    if (descriptor_id != 0) {
+        route_strip.OtLoadPositionedBitmapDescriptorDependency_00406f70(
+            module,
+            descriptor_id);
+    }
+
+    int span_units = foreground_right;
+    int clip_right = foreground_clip_right;
+    span_units -= foreground_clip_left;
+    span_units -= foreground_left;
+    span_units = (span_units + clip_right - 2) / 0x41;
+
+    int clip_base = viewport_width;
+    route_strip_span_units = span_units;
+
+    short progress_distance =
+        g_journeyState_00406f70->current_segment_distance;
+    clip_base -= 2;
+    int progress_offset = progress_distance * span_units;
+    int strip_origin = route_strip.x;
+
+    if (progress_offset > 0) {
+        route_strip_clip_x = (clip_base - strip_origin) - progress_offset;
+        return;
+    }
+
+    route_strip_clip_x = clip_base - strip_origin;
 }
 
 #pragma optimize("", on)
