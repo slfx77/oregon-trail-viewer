@@ -53,9 +53,17 @@ public static class RawBitmapConverter
 
     // Slug + hex id keeps the filename game-meaningful but still uniquely
     // tied to the resource — the hex suffix doubles as a search anchor when
-    // grepping the manifest CSV against a filename.
+    // grepping the manifest CSV against a filename. For named entries the
+    // resource name itself is the unique suffix.
     private static string BuildFileName(ScanNode node)
     {
+        if (node.ResourceNameString is string resourceName)
+        {
+            return string.IsNullOrEmpty(node.FileNameSlug)
+                ? $"rcdata_{resourceName}.png"
+                : $"{node.FileNameSlug}_{resourceName}.png";
+        }
+
         var id = node.ResourceNameId ?? 0;
         return string.IsNullOrEmpty(node.FileNameSlug)
             ? $"rcdata_{id:x4}.png"
@@ -64,20 +72,34 @@ public static class RawBitmapConverter
 
     private static Image<Rgba32> RenderImage(ScanNode node)
     {
+        if (node.BitmapWidth is not int width || node.BitmapHeight is not int height)
+        {
+            var key = node.ResourceNameString ?? $"0x{node.ResourceNameId ?? 0:X4}";
+            throw new InvalidDataException(
+                $"Resource {key} has no dimensions recorded on the scan node");
+        }
+
+        using var module = ResourceContainer.Load(node.FilePath);
+        var palette = PalettedImageRenderer.GetPalette(module, node.FilePath);
+        var pixels = LoadPixels(module, node);
+        return PalettedImageRenderer.Render(pixels, width, height, palette);
+    }
+
+    private static byte[] LoadPixels(IResourceContainer module, ScanNode node)
+    {
+        if (node.ResourceNameString is string resourceName)
+        {
+            var entry = new ResourceEntry(
+                ResourceId.FromId(PeResources.RtRcData),
+                ResourceId.FromName(resourceName));
+            return module.LoadResourceBytesById(entry);
+        }
+
         if (node.ResourceNameId is not int resourceId)
         {
             throw new InvalidOperationException("Missing resource name id");
         }
 
-        if (node.BitmapWidth is not int width || node.BitmapHeight is not int height)
-        {
-            throw new InvalidDataException(
-                $"Resource 0x{resourceId:X4} has no dimensions recorded on the scan node");
-        }
-
-        using var module = ResourceContainer.Load(node.FilePath);
-        var palette = PalettedImageRenderer.GetPalette(module, node.FilePath);
-        var pixels = module.LoadResource(PeResources.RtRcData, (ushort)resourceId);
-        return PalettedImageRenderer.Render(pixels, width, height, palette);
+        return module.LoadResource(PeResources.RtRcData, (ushort)resourceId);
     }
 }

@@ -26,6 +26,8 @@ public sealed class ScanNode : INotifyPropertyChanged
 
     public int? ResourceNameId { get; init; }
 
+    public string? ResourceNameString { get; init; }
+
     public long SizeBytes { get; init; }
 
     public int? BitmapWidth { get; init; }

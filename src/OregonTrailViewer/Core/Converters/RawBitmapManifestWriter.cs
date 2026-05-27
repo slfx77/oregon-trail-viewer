@@ -47,6 +47,10 @@ public static class RawBitmapManifestWriter
             .Where(e => !e.Type.IsName && !e.Name.IsName && e.Type.Id == PeResources.RtRcData)
             .OrderBy(e => e.Name.Id)
             .ToList();
+        var namedRcdataEntries = entries
+            .Where(e => !e.Type.IsName && e.Name.IsName && e.Type.Id == PeResources.RtRcData)
+            .OrderBy(e => e.Name.Name, StringComparer.OrdinalIgnoreCase)
+            .ToList();
 
         var container = OutputPathNames.ContainerKey(containerPath);
         Directory.CreateDirectory(outputRoot);
@@ -62,7 +66,32 @@ public static class RawBitmapManifestWriter
                 $"0x{entry.Name.Id:X4},{CsvEscape(row.Slug)},{CsvEscape(row.Category)},{row.Status},{row.Dimensions},{row.SizeBytes}"));
         }
 
+        foreach (var entry in namedRcdataEntries)
+        {
+            var row = ClassifyNamedEntry(module, entry, registry);
+            writer.WriteLine(string.Create(CultureInfo.InvariantCulture,
+                $"{CsvEscape(entry.Name.Name ?? string.Empty)},{CsvEscape(row.Slug)},{CsvEscape(row.Category)},{row.Status},{row.Dimensions},{row.SizeBytes}"));
+        }
+
         return outPath;
+    }
+
+    private static ManifestRow ClassifyNamedEntry(
+        IResourceContainer module,
+        ResourceEntry entry,
+        IRawBitmapRegistry registry)
+    {
+        var size = (uint)module.LoadResourceBytesById(entry).Length;
+        if (registry.TryGet(entry.Name.Name ?? string.Empty, out var def))
+        {
+            var status = def.IsUnreferenced ? "cut_content" : "registered";
+            var dims = def.FixedWidth is int w
+                ? $"{w}x{def.Height}"
+                : $"strip x{def.Height}";
+            return new ManifestRow(def.FileNameSlug ?? "", def.Category, status, dims, size);
+        }
+
+        return new ManifestRow("", "", "unknown", "", size);
     }
 
     private static HashSet<ushort> CollectDescriptorReferencedIds(
