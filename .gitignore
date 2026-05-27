@@ -33,3 +33,10 @@ resources/otwin32/oregon32_dll/
 
 # Generated reverse-engineering projects and logs.
 tools/ghidra/**/output/
+
+# Transient triage scan outputs from tools/otmatch (regenerable, machine-specific paths).
+docs/recovery/wip-alt-candidates-*.csv
+docs/recovery/wip5*.csv
+
+# MSVC /FA compiler listings (transient match-attempt artifacts).
+*.asm
