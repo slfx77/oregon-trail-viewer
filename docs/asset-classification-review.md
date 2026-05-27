@@ -132,3 +132,32 @@ The review PNGs are under
 Before any of these are promoted from "review candidate" to "unused," run the
 resource-reference Ghidra script against the imported Win32 and Win16 targets
 and inspect any decompiled matched functions.
+
+## 2026-05-27 Audit Refresh
+
+Re-ran `otassetaudit` against the same four primary containers. Output is at
+`artifacts/asset-audit-2026-05-27/full/`. Findings are structurally identical
+to the April baseline: 64 numeric review-candidate rows across 39 unique IDs,
+and the same two named `RT_RCDATA` rows in `OREGON32.DLL`
+(`BMP_SNAKE_RIVERSNOW`, `BMP_SNAKE_RIVERCLDYSNOW`). No new extractable assets
+have emerged.
+
+Recovery work since the April pass has documented load paths for several
+resource IDs that were already in the registered-asset bucket, so they do not
+shift the review-candidate counts but tighten the classification confidence:
+
+- Audio control `0xc8`: confirmed as the mandatory wave-audio support flag
+  loaded by the runtime startup path (`docs/recovery/app/runtime_audio_notes.md`).
+- Hunt projectile sprite `0x898` and hunt sound RCDATA `0x9c4..0x9c8`:
+  documented in the hunt sprite lifecycle reconstruction
+  (`docs/recovery/hunt/hunt_sprites_notes.md`).
+- Rafting crash audio `0x4e3e`: documented in the rafting audio
+  reconstruction (`docs/recovery/river/rafting_audio_notes.md`).
+- Hunt target sprite-sheet pairs at `2000+type` and `0x834+type` (dynamic IDs):
+  documented in the same hunt sprite lifecycle notes.
+
+The remaining coverage gap is unchanged from the original audit: the
+`OregonTrailViewer` scanner only walks numeric resource names, so the two
+named `BMP_SNAKE_*` rows still extract only via `otassetaudit`. Promoting
+named-resource enumeration into the general viewer scanner closes the last
+known asset gap.
