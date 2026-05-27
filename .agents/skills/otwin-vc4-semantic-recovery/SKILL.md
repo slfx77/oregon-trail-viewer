@@ -43,7 +43,7 @@ Core sources of truth:
 
 5. Promote only after closure.
    - Main agent owns promotion edits: manifest row, scaffold removal or dereference, backlog update, and full verification.
-   - A promoted row must still pass the full manifest match, expected `856/856`.
+   - A promoted row must still pass the full manifest match. In the active WIP-drain phase, the expected full result is not necessarily `856/856`; verify that the only failures are deliberate `WIP semantic conversion*` rows and that the WIP count decreases by exactly the number of promoted rows.
    - If it cannot close, preserve the readable understanding in a `_notes.cpp` file or backlog note and keep the exact scaffold as the accepted target.
 
 ## Subagents

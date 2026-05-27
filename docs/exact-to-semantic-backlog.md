@@ -3,11 +3,11 @@
 This backlog tracks the accepted VC4 byte-matched rows that still rely on
 low-level exact C++ promotions instead of readable semantic C++.
 
-Current denominator (after the ninth WIP semantic scaffold-drain redirect
-and the 2026-05-22 no-ASM WIP closes):
+Current denominator (after the tenth WIP semantic scaffold-drain redirect
+and the 2026-05-26 no-ASM WIP closes):
 
 - Total functions: `787` (EXE) + `69` (DLL) = `856`
-- Active manifest byte-match baseline: **`646/856`**. The 210 failures are
+- Active manifest byte-match baseline: **`669/856`**. The 187 failures are
   deliberate recovery-source replacements for `_emit` scaffolds and are the
   current reshape queue, not accidental regressions.
 - Last full byte-perfect manifest verification before the WIP redirect:
@@ -19,7 +19,41 @@ and the 2026-05-22 no-ASM WIP closes):
   domain names, subsystem headers, and byte closure. Buildable recovery WIP
   candidates do not count as product semantic until they move out of
   `src/otwin/_recovery/`.
-- Latest WIP manifest verification: `646/856` on 2026-05-22 after
+- Latest WIP manifest verification: `669/856` on 2026-05-26 after
+  promoting `OtRefreshTrailWindowAndDispatchState`,
+  `FUN_00401290_00001290`, `FUN_00401370_00001370`,
+  `OtChooseHuntSceneResourceId_00012ee0`, and
+  `FUN_0042fda0_0002fda0` from readable no-ASM WIP source shapes; full
+  `match-functions.ps1 -SummaryOnly -AllowMismatches` reports the remaining
+  `187` failures as WIP semantic conversions. Previous WIP verification:
+  `664/856` on 2026-05-25 after
+  promoting `OtResolveFerryCrossingOutcome_0000f650`,
+  `OtAdvanceRiverCrashVariantA_00028020`,
+  `OtAdvanceRiverCrashVariantB_000281c0`,
+  `OtAdvanceRiverCrashVariantC_00028370`, and
+  `OtResolveFloatCrossingOutcome_0000f4b0` from readable WIP source shapes;
+  full `match-functions.ps1 -SummaryOnly -AllowMismatches` reports the
+  remaining `192` failures as WIP semantic conversions. Previous WIP
+  verification: `659/856` on 2026-05-25 after
+  promoting `OtAnimateTrailTravelFrames_00006400`,
+  `OtOpenMidiAudioFile_0000cd60`,
+  `OtRunIndianFoodGiftEvent_00017520`,
+  `FUN_00419660_00019660`, and `FUN_00427f40_00027f40` from
+  readable WIP source shapes; full `match-functions.ps1 -SummaryOnly`
+  reports the remaining `197` failures as WIP semantic conversions.
+  Previous WIP verification: `654/856` on 2026-05-25 after
+  promoting `OtSetOccupationAndStartingCash`,
+  `OtPlayCurrentRouteAudioCue_00005e00`, `OtPlayMidiAudio_0000ced0`,
+  `OtResolveRiverCrossingLossAdjustmentList_0000f000`, and
+  `OtRunFoodSpoilageEvent_00017a10` from readable WIP source shapes; full
+  `match-functions.ps1 -SummaryOnly` reports the remaining `202` failures as
+  WIP semantic conversions. Previous WIP verification: `649/856` after
+  promoting `OtRunNoGrassForOxenEvent`,
+  `OtUpdateTrailViewportRouteStripState`, and
+  `OtRunWildFruitEvent_00016b90` from readable WIP source shapes; full
+  `match-functions.ps1 -SummaryOnly` reports the remaining `207` failures as
+  WIP semantic conversions. Earlier WIP verification: `646/856` on
+  2026-05-22 after
   redirecting `OtChooseRandomLivingPartyMemberSlot` to a readable no-ASM
   source shape, removing five unused empty-ASM occupation-cash barriers, and
   removing two inactive route-strip probe barriers. The first byte-closed
@@ -64,7 +98,7 @@ manifest scaffolds; it is now about source-shaping the remaining WIP semantic ro
 back to byte-perfect VC4 output.
 
 For remaining-queue tracking, the 2026-05-22 continuation baseline is
-`215` WIP/ASM-drain rows. Five successful byte closures leave `210` rows open.
+`215` WIP/ASM-drain rows. Twenty-eight successful byte closures leave `187` rows open.
 The first source-level ASM interval tracks non-comment ASM occurrences outside
 `src/otwin/_exact`: `57` down to `48` after the no-ASM living-party picker
 redirect, the occupation-cash empty-barrier cleanup, and the inactive
@@ -124,6 +158,53 @@ keeps those byte targets buildable.
 
 ## WIP Semantic Scaffold Drain
 
+- **Current WIP prioritization (2026-05-24):** the active reshape queue is now
+  ranked by `tools/otmatch/scan-wip-residuals.ps1`, which emits
+  `artifacts/otmatch/vc40/wip-residual-dashboard.csv` and `.md` from the
+  `WIP semantic conversion*` manifest rows. The latest 50-row split scanned
+  `210` open WIP rows and integrated the safe prebuilt/source-shape
+  improvements from the local lane plus four subagent lanes. A 2026-05-25
+  follow-up closed `OtRunNoGrassForOxenEvent` by declaring the `LoadStringA`
+  import slot as a `const` function pointer and calling it directly, preserving
+  VC4's delayed `ecx` load/call shape; the remaining raw bytes are only
+  DAT/IAT operands and direct helper-call displacements. The current queue has
+  `209` open WIP rows. A second 2026-05-25 follow-up closed
+  `OtUpdateTrailViewportRouteStripState`; the final `Alt32` shape keeps the
+  original route-span arithmetic and journey-progress load schedule, leaving
+  only the descriptor-loader call displacement and relocated `g_journeyState`
+  operand masked. A third follow-up closed `OtRunWildFruitEvent_00016b90`;
+  the final `Alt1` shape keeps the original BX/DI 16-bit food accumulator
+  roles by spelling the post-award cap test as an explicit signed accumulator.
+  The current queue has `207` open WIP rows. The smallest
+  local/subagent follow-up promoted five more WIP rows: route audio cue,
+  MIDI playback, river crossing loss adjustment, food spoilage, and
+  occupation starting cash. `OtSetOccupationAndStartingCash` closed after
+  correcting the occupation 4/5/6 starting-cash mapping to the original switch
+  table; the other four rows were already instruction-shape matches with only
+  resource/IAT/direct-call operands left. A 2026-05-25 subagent-backed
+  follow-up promoted five more WIP rows: trail travel animation, MIDI file
+  open, Indian food gift, trail daily status message, and the river crash
+  prelude. The river crash prelude is byte-identical without masks; the other
+  four rows mask only relocation/IAT/direct-call/data operands. The next
+  subagent-backed follow-up promoted five more river WIP rows: ferry crossing
+  outcome, river crash variants A/B/C, and floating crossing outcome. The
+  floating crossing outcome keeps the original loss-roll control flow, while
+  the crash variants keep the readable raw-thiscall owner shape; masks cover
+  only EH, relocation, global, and direct-call operands. The current queue has
+  `192` open WIP rows. The smallest
+  named targets are now
+  `OtMfcSehUnwindFunclet_00422080` (`11/14`, still not reproducible from the
+  readable SEH probes without falling back to exact/small stubs),
+  `OtDispatchTrailScenePhaseCallbacks` (`28/119`),
+  `OtRunBrokenWagonWheelEvent` (`36/112`),
+  `OtBlitSpriteBuffer_000106e0` (`39/199`),
+  `OtBlitRawIndexedBitmap` (`40/187`),
+  `OtDestroyTrailGameDialogOwnedResources` (`43/154`), and
+  `OtRiver_TickRaftAnimation` (`16/149` after direct-import source shaping,
+  still blocked by the first-call raster-op push / bitmap-bits load schedule).
+  Source-shaping probes should use
+  `tools/otmatch/invoke-source-shape-variants.ps1` so each trial build records
+  residual bytes and restores the source snapshot before promotion decisions.
 - **Initial WIP redirect (2026-05-21):** intentionally redirected 11 named
   rows from `_emit` exact scaffolds to readable subsystem candidates even
   though they do not yet byte-match. Current active manifest check is
@@ -132,7 +213,7 @@ keeps those byte targets buildable.
   source shaping),
   `OtDrawTrailMapProgressSegment` `15/86` (closed later by direct GDI import
   source shaping),
-  `OtUpdateTrailViewportRouteStripState` `12/135`,
+  `OtUpdateTrailViewportRouteStripState` `12/135` (promoted 2026-05-25),
   `OtAdvanceTrailViewportStripScroll` `69/157`,
   `OtRiver_BlitDialogClientArea` `58/168`,
   `OtBlitRawIndexedBitmap` `40/187`,
@@ -147,7 +228,7 @@ keeps those byte targets buildable.
   `OtRunPartyRecoveryEvent` `112/139`,
   `OtRunBrokenWagonAxleEvent` `90/113`,
   `OtRunBrokenWagonTongueEvent` `90/113`,
-  `OtRunNoGrassForOxenEvent` `68/164`,
+  `OtRunNoGrassForOxenEvent` `68/164` (promoted 2026-05-25),
   `OtComputePartyHealthScore` `72/93`,
   `OtSetOccupationAndStartingCash` `78/161`,
   `OtRiver_TickRaftAnimation` `48/149`,
@@ -167,8 +248,8 @@ keeps those byte targets buildable.
   `OtClipTrailForegroundSpan_000065d0` `107/236`,
   `OtResolveRiverCrossingLossAdjustmentList_0000f000` `114/369`,
   `OtChooseHuntSceneResourceId_00012ee0` `228/310`,
-  `OtRunWildFruitEvent_00016b90` `64/189`,
-  `OtRunIndianFoodGiftEvent_00017520` `196/268`,
+  `OtRunWildFruitEvent_00016b90` `64/189` (promoted 2026-05-25),
+  `OtRunIndianFoodGiftEvent_00017520` `196/268` (promoted 2026-05-25),
   `OtRunFoodSpoilageEvent_00017a10` `65/263`, and
   `OtDrawTrailSceneCaption_0002af80` `222/298`.
 - **Fourth WIP redirect (2026-05-21):** enabled previously guarded readable WIP
@@ -176,7 +257,7 @@ keeps those byte targets buildable.
   and redirected four more exact scaffolds. Current active manifest check is
   expected at `818/856`; the added reshape targets are:
   `OtPlayCurrentRouteAudioCue_00005e00` `224/254`,
-  `OtAnimateTrailTravelFrames_00006400` `93/267`,
+  `OtAnimateTrailTravelFrames_00006400` `93/267` (promoted 2026-05-25),
   `OtBlitSpriteBuffer_000106e0` `39/199`, and
   `OtRunOxDeathEvent_000164f0` `165/202`. The existing
   `OtDrawTrailSceneCaption_0002af80` WIP row also moved to a better
@@ -582,7 +663,11 @@ residuals that could not be bridged by source rework alone:
   Tried: `register` hints, declaration reorder, split-init, inserting
   `event = this` between locals, moving bonus init after the call (regressed
   to 176/189). None unlocked the swap. WIP source kept in
-  `src/otwin/trail/event_handlers.cpp`; manifest row not added.
+  `src/otwin/trail/event_handlers.cpp`; manifest row not added in this early
+  pass. A 2026-05-25 follow-up promoted the isolated WIP by preserving the
+  original BX/DI post-award food accumulator roles with an explicit signed
+  accumulator expression; the remaining bytes are DAT/IAT operands and direct
+  helper-call displacements only.
 - `OtRunOxDeathEvent` `0x004164f0` (202 B, 56 instr): best attempt landed at
   168/202 (journey1/journey2 dual-pointer locals) and regressed to 177/202
   with single direct-DAT accesses. Original uses 3 separate `[DAT_00439d58]`
@@ -692,7 +777,7 @@ remaining unpromoted graphics primitives have also been attempted in
 - `OtRenderTrailTravelOverlay` `0x000066c0`
 - `OtRenderTrailConditionOverlayFrame` `0x000068a0`
 - `OtDestroyTrailTravelViewport` `0x00006e70`
-- `OtUpdateTrailViewportRouteStripState` `0x00006f70`
+- `OtUpdateTrailViewportRouteStripState` `0x00006f70` (promoted 2026-05-25)
 - `OtAdvanceTrailViewportStripScroll` `0x00007000`
 - `OtRefreshTrailAnimationFrame` `0x0002a3d0`
 - `OtHandleTrailSceneStop` `0x0002a480`
@@ -719,7 +804,7 @@ All rows in this batch are now promoted.
 - `OtRunBrokenWagonAxleEvent` `0x000172d0`
 - `OtRunBrokenWagonTongueEvent` `0x00017350`
 - `OtRunBrokenWagonWheelEvent` `0x000173d0`
-- `OtRunNoGrassForOxenEvent` `0x000177e0`
+- `OtRunNoGrassForOxenEvent` `0x000177e0` (promoted 2026-05-25)
 - `OtDispatchTrailScenePhaseCallbacks` `0x00019200`
 - `OtComputePartyHealthScore` `0x00019560`
 - `OtChooseRandomLivingPartyMemberSlot` `0x000195f0`
@@ -792,7 +877,8 @@ Current near-match observations from this pass:
   schedule in both wave and MIDI branches. Keep the gated source as a behavior
   reference, but do not promote it until the route-descriptor load and call
   schedule are byte-shaped.
-- `OtUpdateTrailViewportRouteStripState` `0x00006f70`: **12/135 residual** in
+- `OtUpdateTrailViewportRouteStripState` `0x00006f70`: started at a
+  **12/135 residual** in
   `src/otwin/trail/trail_viewport_route_strip.cpp`. Best current source shape
   is `OtUpdateTrailViewportRouteStripStateAlt16_00406f70_RealCpp`: it closes
   the descriptor reload, branch tail, signed route-strip origin load, journey
@@ -803,7 +889,10 @@ Current near-match observations from this pass:
   the clip-right addend in `ecx`, while the original used `ecx` for the running
   span and `eax` for the clip-right term before `lea eax,[ecx+eax-2]`. Pure
   source variants through Alt20 did not unlock that register-role swap; the
-  first targeted hybrid attempt regressed badly.
+  first targeted hybrid attempt regressed badly. A 2026-05-25 continuation
+  promoted the later no-ASM `Alt32` body after a direct progress-distance load
+  plus volatile journey-state pointer preserved the original instruction
+  schedule; the remaining **8/135** bytes are relocation/call operands only.
 - `OtChooseRandomLivingPartyMemberSlot` `0x000195f0`: promoted on 2026-05-18.
   The final `Alt25` body is regular C++ with a single empty asm scheduling
   barrier; raw diff is **2/111**, both bytes in the final `OtRandomBelow_RealCpp`
@@ -821,10 +910,11 @@ Current near-match observations from this pass:
   project explicitly accepts full naked-asm semantic rows.
 - Trail-event scout rows (2026-05-18): `OtRunPartyRecoveryEvent` WIP landed at
   **113/139**, `OtRunBrokenWagonAxleEvent` and `OtRunBrokenWagonTongueEvent`
-  at **90/113** each, and `OtRunNoGrassForOxenEvent` at **71/164**. All four
-  have readable isolated WIP files, but each still has hard register/scheduling
-  drift before the relocation-only ranges. These are not promotion candidates
-  yet.
+  at **90/113** each, and `OtRunNoGrassForOxenEvent` at **71/164**. The
+  no-grass row was promoted on 2026-05-25 after preserving the original
+  delayed `LoadStringA` function-pointer call. The remaining three still have
+  hard register/scheduling drift before the relocation-only ranges and are not
+  promotion candidates yet.
 - 80pct subagent/main-thread scout rows (2026-05-19): `OtDestroyRaftingDialogState`
   is down to **48/179**, with all bytes maskable except the initial
   `push 0` / `lea edi,[esi+7c]` scheduling swap. A 2026-05-21 follow-up
@@ -844,8 +934,11 @@ Current near-match observations from this pass:
   the `timeGetTime` import pointer and direct `OtRandomBelow`/sprite-reset call
   displacements. `OtRunFoodSpoilageEvent` improved to
   **65/263** after subtotal sequencing; the remaining hard drift is the
-  `LoadStringA` setup schedule. `OtRiver_TickRaftAnimation` remains **48/149**,
-  blocked by `StretchDIBits` argument/function-pointer scheduling.
+  `LoadStringA` setup schedule. `OtRiver_TickRaftAnimation` is down to
+  **16/149** after direct `timeGetTime`/`StretchDIBits` source shaping; the
+  residual is maskable import operands plus a hard first-call schedule
+  inversion where VC4 loads `bitmap_bits` before `push 0CC0020h` and the
+  original pushes the raster op first.
 - `OtUpdateLabeledBitmapDisplay` `0x00005f00`: this 28/99 residual was later
   closed on 2026-05-21 by compiling against ordinary USER32 imports instead of
   synthetic function-pointer globals; no inline ASM was needed.
