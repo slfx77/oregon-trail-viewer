@@ -364,6 +364,12 @@ foreach ($sourceRecord in $sourceRecords) {
     if ($sourceFile.FullName -like "*\src\otwin\river\commit_accepted_trade_offer.cpp") {
         $compileArgs += "/GX"
     }
+    if ($sourceFile.Name -eq "resolve_ferry_crossing_outcome_wip.cpp") {
+        $compileArgs += "/GX"
+    }
+    if ($sourceFile.Name -eq "resolve_ford_float_crossing_outcome_wip.cpp") {
+        $compileArgs += "/GX"
+    }
     if ($sourceFile.Name -eq "main_window_owned_resource_eh_probe.cpp") {
         $compileArgs += "/GX"
     }

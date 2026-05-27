@@ -146,6 +146,55 @@ then uses VC4 `dumpbin /DISASM` to print the original PE range and candidate
 object function. It auto-resolves the candidate `.obj` from the MSVC map file
 when possible.
 
+## WIP Residual Prioritization
+
+After building the VC4 candidates, rank the active WIP semantic rows by byte
+residual size and subsystem lane:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File tools\otmatch\scan-wip-residuals.ps1 `
+  -Top 40
+```
+
+This writes `artifacts\otmatch\vc40\wip-residual-dashboard.csv` and `.md`.
+Use this dashboard to choose the next source-shaping targets; it only scans
+manifest rows whose notes match `WIP semantic conversion*` by default.
+
+For repeatable source-shaping trials, write a JSON plan that points at one WIP
+source file, the original RVA/size, the candidate symbol, and a set of textual
+variants:
+
+```json
+{
+  "sourcePath": "src/otwin/trail/trail_viewport_route_strip.cpp",
+  "originalRva": "0x00006f70",
+  "size": "0x00000087",
+  "candidateSymbol": "?OtUpdateTrailViewportRouteStripStateAlt14_00406f70_RealCpp@TrailTravelViewport_00406f70@@QAEXPAXH@Z",
+  "variants": [
+    {
+      "name": "Example",
+      "replacements": [
+        { "old": "existing source text", "new": "trial source text" }
+      ]
+    }
+  ]
+}
+```
+
+Run the plan with:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File tools\otmatch\invoke-source-shape-variants.ps1 `
+  -PlanPath artifacts\otmatch\vc40\route-strip-variants.json
+```
+
+The runner snapshots the source file, applies one variant at a time, rebuilds
+the VC4 candidate DLL, diffs the selected symbol, writes a result CSV, and
+restores the source snapshot in a `finally` block. Use `-NoRestoreBuild` only
+for smoke tests or when the final variant build is intentionally disposable.
+
 ## Progress Metrics
 
 After exporting function metrics from Ghidra, report current coverage by
