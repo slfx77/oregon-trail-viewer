@@ -47,6 +47,17 @@ public static class NeRawBitmapRegistry
         return Definitions.TryGetValue(resourceId, out definition!);
     }
 
+    // NE binaries do not currently expose any named raw-bitmap RT_RCDATA
+    // entries (the asset audit only found two such entries, both in the PE
+    // OREGON32.DLL). Satisfies the interface so the scanner can call the
+    // string overload uniformly.
+    public static bool TryGet(string resourceName, out RawBitmapDefinition definition)
+    {
+        _ = resourceName;
+        definition = null!;
+        return false;
+    }
+
     private static Dictionary<ushort, RawBitmapDefinition> Build()
     {
         var map = new Dictionary<ushort, RawBitmapDefinition>();
@@ -483,9 +494,12 @@ public static class NeRawBitmapRegistry
 
     private sealed class Adapter : IRawBitmapRegistry
     {
-#pragma warning disable S2325, S3218 // Interface method, intentionally named to match the public static TryGet.
+#pragma warning disable S2325, S3218 // Interface methods, intentionally named to match the public static TryGet overloads.
         public bool TryGet(ushort resourceId, out RawBitmapDefinition definition)
             => NeRawBitmapRegistry.TryGet(resourceId, out definition);
+
+        public bool TryGet(string resourceName, out RawBitmapDefinition definition)
+            => NeRawBitmapRegistry.TryGet(resourceName, out definition);
 #pragma warning restore S2325, S3218
     }
 }

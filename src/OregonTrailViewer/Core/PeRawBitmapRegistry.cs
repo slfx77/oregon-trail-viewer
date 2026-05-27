@@ -24,8 +24,11 @@ namespace OregonTrailViewer.Core;
 public static class PeRawBitmapRegistry
 {
     private static readonly Dictionary<ushort, RawBitmapDefinition> Definitions = Build();
+    private static readonly Dictionary<string, RawBitmapDefinition> NamedDefinitions = BuildNamed();
 
     public static IReadOnlyDictionary<ushort, RawBitmapDefinition> ById => Definitions;
+
+    public static IReadOnlyDictionary<string, RawBitmapDefinition> ByName => NamedDefinitions;
 
     public static IRawBitmapRegistry Instance { get; } = new Adapter();
 
@@ -34,11 +37,19 @@ public static class PeRawBitmapRegistry
         return Definitions.TryGetValue(resourceId, out definition!);
     }
 
+    public static bool TryGet(string resourceName, out RawBitmapDefinition definition)
+    {
+        return NamedDefinitions.TryGetValue(resourceName, out definition!);
+    }
+
     private sealed class Adapter : IRawBitmapRegistry
     {
-#pragma warning disable S2325, S3218 // Interface method, intentionally named to match the public static TryGet.
+#pragma warning disable S2325, S3218 // Interface methods, intentionally named to match the public static TryGet overloads.
         public bool TryGet(ushort resourceId, out RawBitmapDefinition definition)
             => PeRawBitmapRegistry.TryGet(resourceId, out definition);
+
+        public bool TryGet(string resourceName, out RawBitmapDefinition definition)
+            => PeRawBitmapRegistry.TryGet(resourceName, out definition);
 #pragma warning restore S2325, S3218
     }
 
@@ -59,6 +70,32 @@ public static class PeRawBitmapRegistry
         AddSplashIllustrations(map);
         AddTrailIncidentIllustration(map);
         AddOverlandTravelTransition(map);
+        return map;
+    }
+
+    // Named RT_RCDATA raw-bitmap entries. Most game assets are keyed by numeric
+    // resource id, but a handful of payloads in OREGON32.DLL live under string
+    // names. The BMP_SNAKE_RIVER* entries were surfaced by the 2026-04-27 asset
+    // audit (see docs/asset-classification-review.md). They are raw 8-bit
+    // indexed pixels despite the BMP_ prefix; the names are not BMP files.
+    // Marked unreferenced because no recovered source/decompile path currently
+    // loads them by name.
+    private static Dictionary<string, RawBitmapDefinition> BuildNamed()
+    {
+        var map = new Dictionary<string, RawBitmapDefinition>(StringComparer.OrdinalIgnoreCase);
+        var snakeEntries = new (string Name, string Label, string Slug)[]
+        {
+            ("BMP_SNAKE_RIVERSNOW", "Snake River snowy variant",
+                "location_snake_river_snowy"),
+            ("BMP_SNAKE_RIVERCLDYSNOW", "Snake River cloudy-snow variant",
+                "location_snake_river_cloudy_snowy"),
+        };
+        foreach (var (name, label, slug) in snakeEntries)
+        {
+            map[name] = new RawBitmapDefinition(0, "Location background", 300, 177,
+                DisplayPrefix: label, FileNameSlug: slug, IsUnreferenced: true,
+                ResourceName: name);
+        }
         return map;
     }
 

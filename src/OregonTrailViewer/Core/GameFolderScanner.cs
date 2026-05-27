@@ -345,9 +345,19 @@ public static class GameFolderScanner
         var registry = module.Format == ContainerFormat.Ne
             ? NeRawBitmapRegistry.Instance
             : PeRawBitmapRegistry.Instance;
-        if (hasPalette && registry.TryGet(entry.Name.Id, out var definition))
+        if (hasPalette)
         {
-            return BuildRawBitmapNode(module, entry, definition, containerPath);
+            if (entry.Name.IsName)
+            {
+                if (registry.TryGet(entry.Name.Name ?? string.Empty, out var namedDefinition))
+                {
+                    return BuildRawBitmapNode(module, entry, namedDefinition, containerPath);
+                }
+            }
+            else if (registry.TryGet(entry.Name.Id, out var definition))
+            {
+                return BuildRawBitmapNode(module, entry, definition, containerPath);
+            }
         }
 
         // Some RT_RCDATA payloads are plain ASCII prose stored alongside
@@ -391,7 +401,12 @@ public static class GameFolderScanner
         RawBitmapDefinition definition,
         string containerPath)
     {
-        var size = module.GetResourceSize(entry.Type.Id, entry.Name.Id);
+        // Named-entry size needs a full load because GetResourceSize only
+        // takes a numeric id. There are very few named entries so the extra
+        // copy is fine.
+        uint size = entry.Name.IsName
+            ? (uint)module.LoadResourceBytesById(entry).Length
+            : module.GetResourceSize(entry.Type.Id, entry.Name.Id);
         if (size == 0) return null;
 
         int width;
@@ -412,13 +427,14 @@ public static class GameFolderScanner
         }
 
         var prefix = definition.DisplayPrefix ?? definition.Category;
-        return new ScanNode(
-            NodeKind.RawBitmap,
-            $"{prefix} 0x{entry.Name.Id:X4}",
-            containerPath)
+        var label = entry.Name.IsName
+            ? $"{prefix} '{entry.Name.Name}'"
+            : $"{prefix} 0x{entry.Name.Id:X4}";
+        return new ScanNode(NodeKind.RawBitmap, label, containerPath)
         {
             ResourceTypeId = entry.Type.Id,
             ResourceNameId = entry.Name.Id,
+            ResourceNameString = entry.Name.IsName ? entry.Name.Name : null,
             SizeBytes = size,
             BitmapWidth = width,
             BitmapHeight = height,

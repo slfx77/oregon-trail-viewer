@@ -124,19 +124,43 @@ public static class PeResources
 
         public byte[] LoadResourceBytesById(ResourceEntry entry)
         {
-            if (entry.Type.IsName || entry.Name.IsName)
+            if (entry.Type.IsName)
             {
-                throw new NotSupportedException("Named resource types/names are not supported here");
+                throw new NotSupportedException("Named resource types are not supported here");
             }
 
-            var hResInfo = FindResourceW(Handle, entry.Name.Id, entry.Type.Id);
-            if (hResInfo == IntPtr.Zero)
+            if (entry.Name.IsName)
+            {
+                // Named RT_RCDATA payloads (e.g. BMP_SNAKE_RIVERSNOW in
+                // OREGON32.DLL) are looked up by passing a wide-string pointer
+                // to FindResourceW. Free the marshaled buffer in finally so a
+                // throw from FindResourceW/ReadResourceBytes does not leak it.
+                var namePtr = Marshal.StringToHGlobalUni(entry.Name.Name ?? string.Empty);
+                try
+                {
+                    var hResInfo = FindResourceW(Handle, namePtr, entry.Type.Id);
+                    if (hResInfo == IntPtr.Zero)
+                    {
+                        throw new InvalidOperationException(
+                            $"FindResourceW failed for type=0x{entry.Type.Id:X4} name='{entry.Name.Name}'");
+                    }
+
+                    return ReadResourceBytes(hResInfo);
+                }
+                finally
+                {
+                    Marshal.FreeHGlobal(namePtr);
+                }
+            }
+
+            var numericHResInfo = FindResourceW(Handle, entry.Name.Id, entry.Type.Id);
+            if (numericHResInfo == IntPtr.Zero)
             {
                 throw new InvalidOperationException(
                     $"FindResourceW failed for type=0x{entry.Type.Id:X4} name=0x{entry.Name.Id:X4}");
             }
 
-            return ReadResourceBytes(hResInfo);
+            return ReadResourceBytes(numericHResInfo);
         }
 
         private byte[] ReadResourceBytes(IntPtr hResInfo)
