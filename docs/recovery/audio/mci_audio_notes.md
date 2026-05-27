@@ -41,6 +41,16 @@ void OtCloseMidiAudioDevice()
 // filename relative to DAT_0043b528, the recovered game audio directory.
 // This path is used as the fallback when wave-audio support is unavailable.
 //
+// 2026-05-25 WIP note: `OtOpenMidiAudioFile_0000cd60_RealCpp` built with
+// legacy MSVC is within two non-relocation bytes of mask-only closure. The
+// residual bytes are the first root-path copy count register:
+//   - offset 0x6a: candidate `8B D1` vs original `8B C1`
+//   - offset 0x77: candidate `8B CA` vs original `8B C8`
+// All remaining 107 diffs in that build are absolute data/IAT operands.
+// Chaining `strcpy`/`strcat` and assigning the `strcpy` return did not change
+// this register choice; spelling the first copy with `strlen`/`memcpy`
+// regressed the surrounding string-copy schedule.
+//
 // Important constants observed in the decompile:
 // - MCI_OPEN = 0x0803
 // - MCI_OPEN_TYPE | MCI_OPEN_ELEMENT | MCI_WAIT = 0x3202
@@ -175,6 +185,16 @@ void OtCloseWaveAudioDevice()
 //     DAT_0043b528 + logical_basename + ".M"
 //
 // Both `.S` and `.M` files are ordinary RIFF/WAVE files despite the extension.
+//
+// 2026-05-25 WIP note: `OtOpenWaveAudioFile_0000d110_RealCpp` now exists as a
+// readable no-ASM candidate in `src/otwin/audio/audio_device_management.cpp`.
+// It compiles under legacy MSVC but is not a close source-shape match yet:
+// measured `669/712` residual. The hard blocker is broader than relocations;
+// the original interleaves extension stripping, stale-device close, repeated
+// root/name/suffix string-copy intrinsics, stereo probe playback, and mono
+// fallback in one VC4 schedule. The current readable spelling preserves that
+// behavior but needs stack/register scheduling work before mask analysis is
+// useful.
 void OtOpenWaveAudioFile(/* HWND owner_window, const char* logical_wav_name */)
 {
     // if (DAT_00439898 == 1) return;     // wave disabled after previous hard failure
@@ -285,4 +305,3 @@ void OtPlayCurrentRouteAudioCue(/* HWND owner_window */)
 }
 
 }  // namespace otwin::reconstructed::audio
-
