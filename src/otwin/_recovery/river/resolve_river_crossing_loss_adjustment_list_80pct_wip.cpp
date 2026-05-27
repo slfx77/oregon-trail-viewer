@@ -280,5 +280,179 @@ OtResolveRiverCrossingLossAdjustmentList_0000f000_WipD(
     return OtHasEventAdjustmentEntries_RealCpp(adjustments);
 }
 
+extern "C" int __cdecl
+OtResolveRiverCrossingLossAdjustmentList_0000f000_WipE(
+    short probability,
+    short* loss_adjustments)
+{
+    register int roll_probability;
+    int member_index;
+    char drowned_text[12];
+
+    PTR_LoadStringA_0040f000(g_appInstance, 0x3af, drowned_text, 10);
+    roll_probability = probability;
+
+    if (OtRandomBelow_RealCpp(100) < roll_probability) {
+        loss_adjustments[1] =
+            static_cast<short>(OtRandomBelow_RealCpp(g_journeyState->clothing + 1));
+    }
+    if (OtRandomBelow_RealCpp(100) < roll_probability) {
+        loss_adjustments[2] = static_cast<short>(
+            OtRandomBelow_RealCpp(g_journeyState->ammunition + 1));
+    }
+    if (OtRandomBelow_RealCpp(100) < roll_probability) {
+        loss_adjustments[3] =
+            static_cast<short>(OtRandomBelow_RealCpp(g_journeyState->wheel + 1));
+    }
+    if (OtRandomBelow_RealCpp(100) < roll_probability) {
+        loss_adjustments[4] =
+            static_cast<short>(OtRandomBelow_RealCpp(g_journeyState->axle + 1));
+    }
+    if (OtRandomBelow_RealCpp(100) < roll_probability) {
+        loss_adjustments[5] =
+            static_cast<short>(OtRandomBelow_RealCpp(g_journeyState->tongue + 1));
+    }
+    if (OtRandomBelow_RealCpp(100) < roll_probability) {
+        loss_adjustments[6] = static_cast<short>(OtRandomBelow_RealCpp(
+            static_cast<short>(
+                g_journeyState->food_from_plants +
+                g_journeyState->food_from_hunting) +
+            1));
+    }
+
+    member_index = 8;
+    ((EventAdjustmentListFormatter_0041a320*)loss_adjustments)->
+        OtApplyLossEventAdjustmentListDependency_0040f000();
+    g_eventAdjustmentFormattedCount_0040f000 =
+        ((EventAdjustmentListFormatter_0041a320*)loss_adjustments)->
+            OtFormatEventAdjustmentList_0041a320_RealCpp(drowned_text);
+
+    do {
+        if (loss_adjustments[member_index] != 0) {
+            OtQueuePartyDeathEventForMember_RealCpp(
+                static_cast<short>(member_index - 8));
+        }
+        ++member_index;
+    } while (member_index < 13);
+
+    return OtHasEventAdjustmentEntries_RealCpp(loss_adjustments);
+}
+
+extern "C" int __cdecl
+OtResolveRiverCrossingLossAdjustmentList_0000f000_WipF(
+    short probability,
+    short* loss_adjustments)
+{
+    register int roll_probability;
+    register EventAdjustmentListFormatter_0041a320* formatter;
+    int member_index;
+    char drowned_text[12];
+
+    PTR_LoadStringA_0040f000(g_appInstance, 0x3af, drowned_text, 10);
+    roll_probability = probability;
+
+    if (OtRandomBelow_RealCpp(100) < roll_probability) {
+        loss_adjustments[1] =
+            static_cast<short>(OtRandomBelow_RealCpp(g_journeyState->clothing + 1));
+    }
+    if (OtRandomBelow_RealCpp(100) < roll_probability) {
+        loss_adjustments[2] = static_cast<short>(
+            OtRandomBelow_RealCpp(g_journeyState->ammunition + 1));
+    }
+    if (OtRandomBelow_RealCpp(100) < roll_probability) {
+        loss_adjustments[3] =
+            static_cast<short>(OtRandomBelow_RealCpp(g_journeyState->wheel + 1));
+    }
+    if (OtRandomBelow_RealCpp(100) < roll_probability) {
+        loss_adjustments[4] =
+            static_cast<short>(OtRandomBelow_RealCpp(g_journeyState->axle + 1));
+    }
+    if (OtRandomBelow_RealCpp(100) < roll_probability) {
+        loss_adjustments[5] =
+            static_cast<short>(OtRandomBelow_RealCpp(g_journeyState->tongue + 1));
+    }
+    if (OtRandomBelow_RealCpp(100) < roll_probability) {
+        loss_adjustments[6] = static_cast<short>(OtRandomBelow_RealCpp(
+            static_cast<short>(
+                g_journeyState->food_from_plants +
+                g_journeyState->food_from_hunting) +
+            1));
+    }
+
+    formatter = (EventAdjustmentListFormatter_0041a320*)loss_adjustments;
+    member_index = 8;
+    formatter->OtApplyLossEventAdjustmentListDependency_0040f000();
+    g_eventAdjustmentFormattedCount_0040f000 =
+        formatter->OtFormatEventAdjustmentList_0041a320_RealCpp(drowned_text);
+
+    do {
+        if (loss_adjustments[member_index] != 0) {
+            OtQueuePartyDeathEventForMember_RealCpp(
+                static_cast<short>(member_index - 8));
+        }
+        ++member_index;
+    } while (member_index < 13);
+
+    return OtHasEventAdjustmentEntries_RealCpp(loss_adjustments);
+}
+
+extern "C" int __cdecl
+OtResolveRiverCrossingLossAdjustmentList_0000f000_WipG(
+    short probability,
+    short* loss_adjustments)
+{
+    register int roll_probability;
+    int member_index;
+    char drowned_text[12];
+
+    PTR_LoadStringA_0040f000(g_appInstance, 0x3af, drowned_text, 10);
+    roll_probability = probability;
+
+    if (OtRandomBelow_RealCpp(100) < roll_probability) {
+        loss_adjustments[1] =
+            static_cast<short>(OtRandomBelow_RealCpp(g_journeyState->clothing + 1));
+    }
+    if (OtRandomBelow_RealCpp(100) < roll_probability) {
+        loss_adjustments[2] = static_cast<short>(
+            OtRandomBelow_RealCpp(g_journeyState->ammunition + 1));
+    }
+    if (OtRandomBelow_RealCpp(100) < roll_probability) {
+        loss_adjustments[3] =
+            static_cast<short>(OtRandomBelow_RealCpp(g_journeyState->wheel + 1));
+    }
+    if (OtRandomBelow_RealCpp(100) < roll_probability) {
+        loss_adjustments[4] =
+            static_cast<short>(OtRandomBelow_RealCpp(g_journeyState->axle + 1));
+    }
+    if (OtRandomBelow_RealCpp(100) < roll_probability) {
+        loss_adjustments[5] =
+            static_cast<short>(OtRandomBelow_RealCpp(g_journeyState->tongue + 1));
+    }
+    if (OtRandomBelow_RealCpp(100) < roll_probability) {
+        loss_adjustments[6] = static_cast<short>(OtRandomBelow_RealCpp(
+            static_cast<short>(
+                g_journeyState->food_from_plants +
+                g_journeyState->food_from_hunting) +
+            1));
+    }
+
+    ((EventAdjustmentListFormatter_0041a320*)loss_adjustments)->
+        OtApplyLossEventAdjustmentListDependency_0040f000();
+    member_index = 8;
+    g_eventAdjustmentFormattedCount_0040f000 =
+        ((EventAdjustmentListFormatter_0041a320*)loss_adjustments)->
+            OtFormatEventAdjustmentList_0041a320_RealCpp(drowned_text);
+
+    do {
+        if (loss_adjustments[member_index] != 0) {
+            OtQueuePartyDeathEventForMember_RealCpp(
+                static_cast<short>(member_index - 8));
+        }
+        ++member_index;
+    } while (member_index < 13);
+
+    return OtHasEventAdjustmentEntries_RealCpp(loss_adjustments);
+}
+
 #pragma optimize("", on)
 #pragma code_seg()

@@ -426,10 +426,12 @@ void RawIndexedBitmap_004105a0_Semantic::OtBlitRawIndexedBitmap_004105a0_Semanti
             ++palette_slot;
         } while (palette_slot < 0x100);
 
+        register int draw_y = y;
+        register int draw_x = x;
         PTR_StretchDIBits_0040b7b0_semantic(
             dc,
-            x,
-            y,
+            draw_x,
+            draw_y,
             width,
             height,
             0,

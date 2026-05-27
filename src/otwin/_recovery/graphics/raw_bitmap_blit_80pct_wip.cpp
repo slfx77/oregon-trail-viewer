@@ -147,6 +147,10 @@ struct SpriteBlitter_004106e0_80pct {
         void* dc,
         RawIndexedBitmap_004106e0_80pct* base_bitmap,
         const void* sprite_buffer);
+    void OtBlitSpriteBufferDirectImportB_004106e0_80pct(
+        void* dc,
+        RawIndexedBitmap_004106e0_80pct* base_bitmap,
+        const void* sprite_buffer);
 };
 
 #if defined(OTWIN_ENABLE_BEVELED_RECT_80PCT_WIP)
@@ -246,6 +250,46 @@ void SpriteBlitter_004106e0_80pct::
                 0,
                 clip_width,
                 clip_height,
+                sprite_buffer,
+                bitmap_info,
+                1,
+                0x00cc0020ul);
+        }
+    }
+}
+
+void SpriteBlitter_004106e0_80pct::
+    OtBlitSpriteBufferDirectImportB_004106e0_80pct(
+        void* dc,
+        RawIndexedBitmap_004106e0_80pct* base_bitmap,
+        const void* sprite_buffer)
+{
+    if (sprite_buffer != 0 && bitmap_info != 0) {
+        if (clip_x < base_bitmap->width &&
+            clip_y < base_bitmap->height &&
+            (clip_x + clip_width - 1) >= 0 &&
+            (clip_y + clip_height - 1) >= 0) {
+            int draw_width;
+            int draw_height;
+
+            previous_x = requested_x;
+            previous_y = requested_y;
+            draw_width = clip_width;
+            draw_height = clip_height;
+            bitmap_info->bmiHeader.width = draw_width;
+            bitmap_info->bmiHeader.height = draw_height;
+            bitmap_info->bmiHeader.size_image = draw_width * draw_height;
+
+            StretchDIBits(
+                dc,
+                base_bitmap->last_x + clip_x,
+                base_bitmap->last_y + clip_y,
+                draw_width,
+                draw_height,
+                0,
+                0,
+                draw_width,
+                draw_height,
                 sprite_buffer,
                 bitmap_info,
                 1,

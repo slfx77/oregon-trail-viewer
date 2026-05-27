@@ -91,6 +91,27 @@ struct TrailTravelAnimation_00406400_wip {
     unsigned int OtAnimateTrailTravelFramesAlt3_00406400_RealCpp(
         void* dc,
         unsigned int tick);
+    void OtAnimateTrailTravelFramesAlt4_00406400_RealCpp(
+        void* dc,
+        unsigned int tick);
+    void OtAnimateTrailTravelFramesAlt5_00406400_RealCpp(
+        void* dc,
+        unsigned int tick);
+    void OtAnimateTrailTravelFramesAlt6_00406400_RealCpp(
+        void* dc,
+        unsigned int tick);
+    void OtAnimateTrailTravelFramesAlt7_00406400_RealCpp(
+        void* dc,
+        unsigned int tick);
+    void OtAnimateTrailTravelFramesAlt8_00406400_RealCpp(
+        void* dc,
+        unsigned int tick);
+    void OtAnimateTrailTravelFramesAlt9_00406400_RealCpp(
+        void* dc,
+        unsigned int tick);
+    void OtAnimateTrailTravelFramesAlt10_00406400_RealCpp(
+        void* dc,
+        unsigned int tick);
 };
 
 struct TrailEventOverlay_00406760_wip {
@@ -363,6 +384,492 @@ unsigned int TrailTravelAnimation_00406400_wip::
     }
 
     return quotient;
+}
+
+void TrailTravelAnimation_00406400_wip::
+    OtAnimateTrailTravelFramesAlt4_00406400_RealCpp(
+        void* dc,
+        unsigned int tick)
+{
+    TrailTravelAnimation_00406400_wip* overlay = this;
+    int pace = g_journeyState_00406400_wip->travel_pace_units / 5;
+
+    if ((tick & 3) == 0) {
+        int frame_index = overlay->active_frame_index + 1;
+        overlay->active_frame_index = frame_index;
+        overlay->active_frame_index = frame_index % 5;
+    }
+
+    overlay->travel_frames[overlay->active_frame_index]
+        .OtBlitWrappedPositionedBitmapDependency_00406400_wip(dc, 0, 0);
+
+    unsigned int* foreground_interval = &overlay->foreground_interval;
+    if (pace > 0) {
+        *foreground_interval = 4 / pace + 1;
+    } else {
+        *foreground_interval = 4;
+    }
+
+    if ((tick % *foreground_interval) == 0) {
+        int current_source_x = overlay->foreground_source_x;
+        int source_x = 1;
+        if (current_source_x != 0) {
+            source_x = current_source_x;
+        }
+
+        reinterpret_cast<PositionedBitmap_00406400_wip*>(
+            reinterpret_cast<char*>(overlay) + 0x6c)
+            ->OtBlitWrappedPositionedBitmapDependency_00406400_wip(
+                dc,
+                source_x,
+                0);
+
+        source_x = overlay->foreground_source_x - 2;
+        overlay->foreground_source_x = source_x;
+        if (source_x < 0) {
+            overlay->foreground_source_x = overlay->foreground_frame_count - 2;
+        }
+    }
+
+    unsigned int* background_interval = &overlay->background_interval;
+    if (pace > 0) {
+        *background_interval = 10 / pace + 1;
+    } else {
+        *background_interval = 10;
+    }
+
+    if ((tick % *background_interval) == 0) {
+        reinterpret_cast<PositionedBitmap_00406400_wip*>(
+            reinterpret_cast<char*>(overlay) + 0x28)
+            ->OtBlitWrappedPositionedBitmapDependency_00406400_wip(
+                dc,
+                overlay->background_source_x,
+                0);
+
+        int source_x = overlay->background_source_x - 1;
+        overlay->background_source_x = source_x;
+        if (source_x < 0) {
+            overlay->background_source_x = overlay->background_frame_count - 1;
+        }
+    }
+}
+
+void TrailTravelAnimation_00406400_wip::
+    OtAnimateTrailTravelFramesAlt5_00406400_RealCpp(
+        void* dc,
+        unsigned int tick)
+{
+    TrailTravelAnimation_00406400_wip* overlay = this;
+    int pace = g_journeyState_00406400_wip->travel_pace_units / 5;
+
+    if ((tick & 3) == 0) {
+        int frame_index = overlay->active_frame_index + 1;
+        overlay->active_frame_index = frame_index;
+        overlay->active_frame_index = frame_index % 5;
+    }
+
+    overlay->travel_frames[overlay->active_frame_index]
+        .OtBlitWrappedPositionedBitmapDependency_00406400_wip(dc, 0, 0);
+
+    unsigned int* foreground_interval = &overlay->foreground_interval;
+    if (pace > 0) {
+        *foreground_interval = 4 / pace + 1;
+    } else {
+        *foreground_interval = 4;
+    }
+
+    if ((tick % *foreground_interval) == 0) {
+        register int current_source_x = overlay->foreground_source_x;
+        int source_x = 1;
+        PositionedBitmap_00406400_wip* foreground_frame =
+            reinterpret_cast<PositionedBitmap_00406400_wip*>(
+                reinterpret_cast<char*>(overlay) + 0x6c);
+
+        if (current_source_x != 0) {
+            source_x = current_source_x;
+        }
+
+        foreground_frame->OtBlitWrappedPositionedBitmapDependency_00406400_wip(
+            dc,
+            source_x,
+            0);
+
+        source_x = overlay->foreground_source_x - 2;
+        overlay->foreground_source_x = source_x;
+        if (source_x < 0) {
+            overlay->foreground_source_x = overlay->foreground_frame_count - 2;
+        }
+    }
+
+    unsigned int* background_interval = &overlay->background_interval;
+    if (pace > 0) {
+        *background_interval = 10 / pace + 1;
+    } else {
+        *background_interval = 10;
+    }
+
+    if ((tick % *background_interval) == 0) {
+        reinterpret_cast<PositionedBitmap_00406400_wip*>(
+            reinterpret_cast<char*>(overlay) + 0x28)
+            ->OtBlitWrappedPositionedBitmapDependency_00406400_wip(
+                dc,
+                overlay->background_source_x,
+                0);
+
+        int source_x = overlay->background_source_x - 1;
+        overlay->background_source_x = source_x;
+        if (source_x < 0) {
+            overlay->background_source_x = overlay->background_frame_count - 1;
+        }
+    }
+}
+
+void TrailTravelAnimation_00406400_wip::
+    OtAnimateTrailTravelFramesAlt6_00406400_RealCpp(
+        void* dc,
+        unsigned int tick)
+{
+    register TrailTravelAnimation_00406400_wip* overlay = this;
+    int pace = g_journeyState_00406400_wip->travel_pace_units / 5;
+
+    if ((tick & 3) == 0) {
+        int frame_index = overlay->active_frame_index + 1;
+        overlay->active_frame_index = frame_index;
+        overlay->active_frame_index = frame_index % 5;
+    }
+
+    overlay->travel_frames[overlay->active_frame_index]
+        .OtBlitWrappedPositionedBitmapDependency_00406400_wip(dc, 0, 0);
+
+    unsigned int* foreground_interval = &overlay->foreground_interval;
+    if (pace > 0) {
+        *foreground_interval = 4 / pace + 1;
+    } else {
+        *foreground_interval = 4;
+    }
+
+    if ((tick % *foreground_interval) == 0) {
+        register int source_x = 1;
+        int current_source_x = overlay->foreground_source_x;
+        PositionedBitmap_00406400_wip* foreground_frame =
+            reinterpret_cast<PositionedBitmap_00406400_wip*>(
+                reinterpret_cast<char*>(overlay) + 0x6c);
+
+        if (current_source_x != 0) {
+            source_x = current_source_x;
+        }
+
+        foreground_frame->OtBlitWrappedPositionedBitmapDependency_00406400_wip(
+            dc,
+            source_x,
+            0);
+
+        source_x = overlay->foreground_source_x - 2;
+        overlay->foreground_source_x = source_x;
+        if (source_x < 0) {
+            overlay->foreground_source_x = overlay->foreground_frame_count - 2;
+        }
+    }
+
+    unsigned int* background_interval = &overlay->background_interval;
+    if (pace > 0) {
+        *background_interval = 10 / pace + 1;
+    } else {
+        *background_interval = 10;
+    }
+
+    if ((tick % *background_interval) == 0) {
+        PositionedBitmap_00406400_wip* background_frame =
+            reinterpret_cast<PositionedBitmap_00406400_wip*>(
+                reinterpret_cast<char*>(overlay) + 0x28);
+        background_frame->OtBlitWrappedPositionedBitmapDependency_00406400_wip(
+            dc,
+            overlay->background_source_x,
+            0);
+
+        int source_x = overlay->background_source_x - 1;
+        overlay->background_source_x = source_x;
+        if (source_x < 0) {
+            overlay->background_source_x = overlay->background_frame_count - 1;
+        }
+    }
+}
+
+void TrailTravelAnimation_00406400_wip::
+    OtAnimateTrailTravelFramesAlt7_00406400_RealCpp(
+        void* dc,
+        unsigned int tick)
+{
+    TrailTravelAnimation_00406400_wip* overlay = this;
+    int pace = g_journeyState_00406400_wip->travel_pace_units / 5;
+
+    if ((tick & 3) == 0) {
+        int frame_index = overlay->active_frame_index + 1;
+        overlay->active_frame_index = frame_index;
+        overlay->active_frame_index = frame_index % 5;
+    }
+
+    overlay->travel_frames[overlay->active_frame_index]
+        .OtBlitWrappedPositionedBitmapDependency_00406400_wip(dc, 0, 0);
+
+    unsigned int* foreground_interval = &overlay->foreground_interval;
+    if (pace > 0) {
+        *foreground_interval = 4 / pace + 1;
+    } else {
+        *foreground_interval = 4;
+    }
+
+    if ((tick % *foreground_interval) == 0) {
+        register int current_source_x = overlay->foreground_source_x;
+        register int source_x = 1;
+
+        if (current_source_x != 0) {
+            source_x = current_source_x;
+        }
+
+        PositionedBitmap_00406400_wip* foreground_frame =
+            reinterpret_cast<PositionedBitmap_00406400_wip*>(
+                reinterpret_cast<char*>(overlay) + 0x6c);
+        foreground_frame->OtBlitWrappedPositionedBitmapDependency_00406400_wip(
+            dc,
+            source_x,
+            0);
+
+        source_x = overlay->foreground_source_x - 2;
+        overlay->foreground_source_x = source_x;
+        if (source_x < 0) {
+            overlay->foreground_source_x = overlay->foreground_frame_count - 2;
+        }
+    }
+
+    unsigned int* background_interval = &overlay->background_interval;
+    if (pace > 0) {
+        *background_interval = 10 / pace + 1;
+    } else {
+        *background_interval = 10;
+    }
+
+    if ((tick % *background_interval) == 0) {
+        reinterpret_cast<PositionedBitmap_00406400_wip*>(
+            reinterpret_cast<char*>(overlay) + 0x28)
+            ->OtBlitWrappedPositionedBitmapDependency_00406400_wip(
+                dc,
+                overlay->background_source_x,
+                0);
+
+        int source_x = overlay->background_source_x - 1;
+        overlay->background_source_x = source_x;
+        if (source_x < 0) {
+            overlay->background_source_x = overlay->background_frame_count - 1;
+        }
+    }
+}
+
+void TrailTravelAnimation_00406400_wip::
+    OtAnimateTrailTravelFramesAlt8_00406400_RealCpp(
+        void* dc,
+        unsigned int tick)
+{
+    register TrailTravelAnimation_00406400_wip* overlay = this;
+    int pace = g_journeyState_00406400_wip->travel_pace_units / 5;
+
+    if ((tick & 3) == 0) {
+        int frame_index = overlay->active_frame_index + 1;
+        overlay->active_frame_index = frame_index;
+        overlay->active_frame_index = frame_index % 5;
+    }
+
+    overlay->travel_frames[overlay->active_frame_index]
+        .OtBlitWrappedPositionedBitmapDependency_00406400_wip(dc, 0, 0);
+
+    unsigned int* foreground_interval = &overlay->foreground_interval;
+    if (pace > 0) {
+        *foreground_interval = 4 / pace + 1;
+    } else {
+        *foreground_interval = 4;
+    }
+
+    if ((tick % *foreground_interval) == 0) {
+        int current_source_x = overlay->foreground_source_x;
+        register int source_x = 1;
+
+        if (current_source_x != 0) {
+            source_x = current_source_x;
+        }
+
+        PositionedBitmap_00406400_wip* foreground_frame =
+            reinterpret_cast<PositionedBitmap_00406400_wip*>(
+                reinterpret_cast<char*>(overlay) + 0x6c);
+        foreground_frame->OtBlitWrappedPositionedBitmapDependency_00406400_wip(
+            dc,
+            source_x,
+            0);
+
+        source_x = overlay->foreground_source_x - 2;
+        overlay->foreground_source_x = source_x;
+        if (source_x < 0) {
+            overlay->foreground_source_x = overlay->foreground_frame_count - 2;
+        }
+    }
+
+    unsigned int* background_interval = &overlay->background_interval;
+    if (pace > 0) {
+        *background_interval = 10 / pace + 1;
+    } else {
+        *background_interval = 10;
+    }
+
+    if ((tick % *background_interval) == 0) {
+        reinterpret_cast<PositionedBitmap_00406400_wip*>(
+            reinterpret_cast<char*>(overlay) + 0x28)
+            ->OtBlitWrappedPositionedBitmapDependency_00406400_wip(
+                dc,
+                overlay->background_source_x,
+                0);
+
+        int source_x = overlay->background_source_x - 1;
+        overlay->background_source_x = source_x;
+        if (source_x < 0) {
+            overlay->background_source_x = overlay->background_frame_count - 1;
+        }
+    }
+}
+
+void TrailTravelAnimation_00406400_wip::
+    OtAnimateTrailTravelFramesAlt9_00406400_RealCpp(
+        void* dc,
+        unsigned int tick)
+{
+    TrailTravelAnimation_00406400_wip* overlay = this;
+    int pace = g_journeyState_00406400_wip->travel_pace_units / 5;
+
+    if ((tick & 3) == 0) {
+        int frame_index = overlay->active_frame_index + 1;
+        overlay->active_frame_index = frame_index;
+        overlay->active_frame_index = frame_index % 5;
+    }
+
+    overlay->travel_frames[overlay->active_frame_index]
+        .OtBlitWrappedPositionedBitmapDependency_00406400_wip(dc, 0, 0);
+
+    unsigned int* foreground_interval = &overlay->foreground_interval;
+    if (pace > 0) {
+        *foreground_interval = 4 / pace + 1;
+    } else {
+        *foreground_interval = 4;
+    }
+
+    if ((tick % *foreground_interval) == 0) {
+        int source_x = 1;
+        int current_source_x = overlay->foreground_source_x;
+        if (current_source_x != 0) {
+            source_x = current_source_x;
+        }
+
+        reinterpret_cast<PositionedBitmap_00406400_wip*>(
+            reinterpret_cast<char*>(overlay) + 0x6c)
+            ->OtBlitWrappedPositionedBitmapDependency_00406400_wip(
+                dc,
+                source_x,
+                0);
+
+        source_x = overlay->foreground_source_x - 2;
+        overlay->foreground_source_x = source_x;
+        if (source_x < 0) {
+            overlay->foreground_source_x = overlay->foreground_frame_count - 2;
+        }
+    }
+
+    unsigned int* background_interval = &overlay->background_interval;
+    if (pace > 0) {
+        *background_interval = 10 / pace + 1;
+    } else {
+        *background_interval = 10;
+    }
+
+    if ((tick % *background_interval) == 0) {
+        reinterpret_cast<PositionedBitmap_00406400_wip*>(
+            reinterpret_cast<char*>(overlay) + 0x28)
+            ->OtBlitWrappedPositionedBitmapDependency_00406400_wip(
+                dc,
+                overlay->background_source_x,
+                0);
+
+        int source_x = overlay->background_source_x - 1;
+        overlay->background_source_x = source_x;
+        if (source_x < 0) {
+            overlay->background_source_x = overlay->background_frame_count - 1;
+        }
+    }
+}
+
+void TrailTravelAnimation_00406400_wip::
+    OtAnimateTrailTravelFramesAlt10_00406400_RealCpp(
+        void* dc,
+        unsigned int tick)
+{
+    TrailTravelAnimation_00406400_wip* overlay = this;
+    int pace = g_journeyState_00406400_wip->travel_pace_units / 5;
+
+    if ((tick & 3) == 0) {
+        int frame_index = overlay->active_frame_index + 1;
+        overlay->active_frame_index = frame_index;
+        overlay->active_frame_index = frame_index % 5;
+    }
+
+    overlay->travel_frames[overlay->active_frame_index]
+        .OtBlitWrappedPositionedBitmapDependency_00406400_wip(dc, 0, 0);
+
+    unsigned int* foreground_interval = &overlay->foreground_interval;
+    if (pace > 0) {
+        *foreground_interval = 4 / pace + 1;
+    } else {
+        *foreground_interval = 4;
+    }
+
+    if ((tick % *foreground_interval) == 0) {
+        int source_x;
+        int current_source_x = overlay->foreground_source_x;
+        source_x = 1;
+        if (current_source_x != 0) {
+            source_x = current_source_x;
+        }
+
+        reinterpret_cast<PositionedBitmap_00406400_wip*>(
+            reinterpret_cast<char*>(overlay) + 0x6c)
+            ->OtBlitWrappedPositionedBitmapDependency_00406400_wip(
+                dc,
+                source_x,
+                0);
+
+        source_x = overlay->foreground_source_x - 2;
+        overlay->foreground_source_x = source_x;
+        if (source_x < 0) {
+            overlay->foreground_source_x = overlay->foreground_frame_count - 2;
+        }
+    }
+
+    unsigned int* background_interval = &overlay->background_interval;
+    if (pace > 0) {
+        *background_interval = 10 / pace + 1;
+    } else {
+        *background_interval = 10;
+    }
+
+    if ((tick % *background_interval) == 0) {
+        reinterpret_cast<PositionedBitmap_00406400_wip*>(
+            reinterpret_cast<char*>(overlay) + 0x28)
+            ->OtBlitWrappedPositionedBitmapDependency_00406400_wip(
+                dc,
+                overlay->background_source_x,
+                0);
+
+        int source_x = overlay->background_source_x - 1;
+        overlay->background_source_x = source_x;
+        if (source_x < 0) {
+            overlay->background_source_x = overlay->background_frame_count - 1;
+        }
+    }
 }
 
 void TrailEventOverlay_00406760_wip::

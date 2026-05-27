@@ -122,4 +122,98 @@ add_snow_scene_offset:
     return scene_resource_id;
 }
 
+extern "C" int __cdecl OtChooseHuntSceneResourceId_00012ee0_SemanticAlt6_RealCpp()
+{
+    int scene_resource_id = 0x4b00;
+    HuntSceneJourneyState_00412ee0* journey = g_journeyState;
+    int hunt_region = journey->hunt_region;
+    HuntSceneJourneyState_00412ee0* weather_journey = g_journeyState;
+    int location_mile_marker = journey->location_mile_marker;
+    int snow_scene_offset = weather_journey->snow_scene_offset;
+
+    if (g_waveAudioAvailable == 0) {
+        if (hunt_region <= 5) {
+            return 0x4b00;
+        }
+        return 0x4b5a;
+    }
+
+    if (hunt_region <= 2) {
+        if (location_mile_marker <= 0x190) {
+            scene_resource_id =
+                ((OtRandomBelow_RealCpp(2) == 0 ? -1 : 0) & -80) + 0x4b5a;
+        } else {
+            scene_resource_id =
+                ((OtRandomBelow_RealCpp(2) == 0 ? -1 : 0) & 30) + 0x4b00;
+        }
+
+        if (hunt_region <= 2) {
+            goto after_region_four;
+        }
+    }
+
+    if (hunt_region <= 4) {
+        scene_resource_id = 0x4b46;
+    }
+
+after_region_four:
+    if (hunt_region == 5) {
+        scene_resource_id =
+            ((OtRandomBelow_RealCpp(2) == 0 ? -1 : 0) & -50) + 0x4b46;
+    }
+
+    if (hunt_region <= 5) {
+        goto maybe_snow_scene;
+    }
+
+    if (hunt_region <= 9) {
+        if (OtRandomBelow_RealCpp(2) != 0) {
+            scene_resource_id =
+                ((OtRandomBelow_RealCpp(2) == 0 ? -1 : 0) & -40) + 0x4b3c;
+        } else {
+            scene_resource_id = 0x4b28;
+        }
+    }
+
+maybe_snow_scene:
+    if (hunt_region <= 9) {
+        goto check_region_thirteen_after_scene_pick;
+    }
+
+    if (hunt_region <= 0xd) {
+        scene_resource_id =
+            ((OtRandomBelow_RealCpp(2) == 0 ? -1 : 0) & -10) + 0x4b32;
+    }
+
+check_region_thirteen_after_scene_pick:
+    if (hunt_region <= 0xd) {
+        goto add_snow_scene_offset;
+    }
+
+    switch (OtRandomBelow_RealCpp(4)) {
+    case 0:
+        scene_resource_id = 0x4b28;
+        break;
+    case 1:
+        scene_resource_id = 0x4b32;
+        break;
+    case 2:
+        scene_resource_id = 0x4b46;
+        break;
+    case 3:
+        scene_resource_id = 0x4b50;
+        break;
+    default:
+        scene_resource_id = 0x4b50;
+        break;
+    }
+
+add_snow_scene_offset:
+    if (snow_scene_offset > 0) {
+        scene_resource_id += 3;
+    }
+
+    return scene_resource_id;
+}
+
 #pragma optimize("", on)

@@ -103,6 +103,48 @@ static int Drain0RouteStep_00400000(int miles, int weather)
     return g_drain0_state.route_state - g_drain0_state.trail_state;
 }
 
+#pragma pack(push, 1)
+struct AppMessagePumpMsg_00402ed0 {
+    void* hwnd;
+    unsigned int message;
+    unsigned int wparam;
+    long lparam;
+    unsigned int time;
+    long point_x;
+    long point_y;
+};
+#pragma pack(pop)
+
+typedef int (__stdcall *OtGetMessageProc_00402ed0)(
+    AppMessagePumpMsg_00402ed0* message,
+    void* window,
+    unsigned int min_message,
+    unsigned int max_message);
+typedef int (__stdcall *OtTranslateAcceleratorProc_00402ed0)(
+    void* window,
+    void* accelerator,
+    AppMessagePumpMsg_00402ed0* message);
+typedef int (__stdcall *OtIsWindowProc_00402ed0)(void* window);
+typedef int (__stdcall *OtIsDialogMessageProc_00402ed0)(
+    void* dialog,
+    AppMessagePumpMsg_00402ed0* message);
+typedef int (__stdcall *OtTranslateMessageProc_00402ed0)(
+    AppMessagePumpMsg_00402ed0* message);
+typedef long (__stdcall *OtDispatchMessageProc_00402ed0)(
+    AppMessagePumpMsg_00402ed0* message);
+
+extern "C" OtGetMessageProc_00402ed0 g_GetMessageA_00402ed0 = 0;
+extern "C" OtTranslateAcceleratorProc_00402ed0 g_TranslateAcceleratorA_00402ed0 = 0;
+extern "C" OtIsWindowProc_00402ed0 g_IsWindow_00402ed0 = 0;
+extern "C" OtIsDialogMessageProc_00402ed0 g_IsDialogMessageA_00402ed0 = 0;
+extern "C" OtTranslateMessageProc_00402ed0 g_TranslateMessage_00402ed0 = 0;
+extern "C" OtDispatchMessageProc_00402ed0 g_DispatchMessageA_00402ed0 = 0;
+
+extern "C" void* g_mainAccelerator_00402ed0 = 0;
+extern "C" void* g_primaryModelessDialog_00402ed0 = 0;
+extern "C" void* g_secondaryModelessDialog_00402ed0 = 0;
+extern "C" void* g_tertiaryModelessDialog_00402ed0 = 0;
+
 extern "C" int __cdecl OtMfcOwnedBitmapCleanup_00005bb9_Wip()
 {
     ++g_drain0_state.cleanup_count;
@@ -120,6 +162,236 @@ extern "C" int __cdecl OtHuntResultTextMetrics_00002d50_Wip(int score)
     g_drain0_state.dialog_result = score;
     return Drain0AdvanceText_00400000((score & 15) + 4);
 }
+
+#pragma optimize("s", off)
+#pragma optimize("t", on)
+
+extern "C" unsigned int __cdecl OtRunApplicationMessagePumpAlt1_00402ed0()
+{
+    AppMessagePumpMsg_00402ed0 message;
+    register OtGetMessageProc_00402ed0 get_message;
+    register OtIsDialogMessageProc_00402ed0 dispatch_to_dialog;
+    register OtTranslateMessageProc_00402ed0 translate_message;
+    register OtIsWindowProc_00402ed0 is_window;
+    void* dialog;
+
+    get_message = g_GetMessageA_00402ed0;
+    if (get_message(&message, 0, 0, 0) != 0) {
+        dispatch_to_dialog = g_IsDialogMessageA_00402ed0;
+        translate_message = g_TranslateMessage_00402ed0;
+        is_window = g_IsWindow_00402ed0;
+
+        do {
+            if (g_TranslateAcceleratorA_00402ed0(
+                    message.hwnd,
+                    g_mainAccelerator_00402ed0,
+                    &message) == 0) {
+                dialog = g_primaryModelessDialog_00402ed0;
+                if (!is_window(dialog) ||
+                    !dispatch_to_dialog(dialog, &message)) {
+                    dialog = g_secondaryModelessDialog_00402ed0;
+                    if (!is_window(dialog) ||
+                        !dispatch_to_dialog(dialog, &message)) {
+                        dialog = g_tertiaryModelessDialog_00402ed0;
+                        if (!is_window(dialog) ||
+                            !dispatch_to_dialog(dialog, &message)) {
+                            translate_message(&message);
+                            g_DispatchMessageA_00402ed0(&message);
+                        }
+                    }
+                }
+            }
+        } while (get_message(&message, 0, 0, 0) != 0);
+    }
+
+    return message.wparam;
+}
+
+extern "C" unsigned int __cdecl OtRunApplicationMessagePumpAlt2_00402ed0()
+{
+    AppMessagePumpMsg_00402ed0 message;
+    register OtGetMessageProc_00402ed0 get_message = g_GetMessageA_00402ed0;
+    register OtIsDialogMessageProc_00402ed0 dispatch_to_dialog;
+    register OtTranslateMessageProc_00402ed0 translate_message;
+    register OtIsWindowProc_00402ed0 is_window;
+
+    if (get_message(&message, 0, 0, 0) != 0) {
+        dispatch_to_dialog = g_IsDialogMessageA_00402ed0;
+        translate_message = g_TranslateMessage_00402ed0;
+        is_window = g_IsWindow_00402ed0;
+
+        do {
+            if (g_TranslateAcceleratorA_00402ed0(
+                    message.hwnd,
+                    g_mainAccelerator_00402ed0,
+                    &message) == 0) {
+                if ((is_window(g_primaryModelessDialog_00402ed0) &&
+                     dispatch_to_dialog(g_primaryModelessDialog_00402ed0, &message)) ||
+                    (is_window(g_secondaryModelessDialog_00402ed0) &&
+                     dispatch_to_dialog(g_secondaryModelessDialog_00402ed0, &message)) ||
+                    (is_window(g_tertiaryModelessDialog_00402ed0) &&
+                     dispatch_to_dialog(g_tertiaryModelessDialog_00402ed0, &message))) {
+                    ;
+                } else {
+                    translate_message(&message);
+                    g_DispatchMessageA_00402ed0(&message);
+                }
+            }
+        } while (get_message(&message, 0, 0, 0) != 0);
+    }
+
+    return message.wparam;
+}
+
+extern "C" unsigned int __cdecl OtRunApplicationMessagePumpAlt3_00402ed0()
+{
+    AppMessagePumpMsg_00402ed0 message;
+    register OtIsWindowProc_00402ed0 is_window;
+    register OtIsDialogMessageProc_00402ed0 dispatch_to_dialog;
+    register OtTranslateMessageProc_00402ed0 translate_message;
+    register OtGetMessageProc_00402ed0 get_message;
+
+    get_message = g_GetMessageA_00402ed0;
+    if (get_message(&message, 0, 0, 0) != 0) {
+        dispatch_to_dialog = g_IsDialogMessageA_00402ed0;
+        translate_message = g_TranslateMessage_00402ed0;
+        is_window = g_IsWindow_00402ed0;
+
+        do {
+            if (g_TranslateAcceleratorA_00402ed0(
+                    message.hwnd,
+                    g_mainAccelerator_00402ed0,
+                    &message) == 0) {
+                if ((is_window(g_primaryModelessDialog_00402ed0) &&
+                     dispatch_to_dialog(g_primaryModelessDialog_00402ed0, &message)) ||
+                    (is_window(g_secondaryModelessDialog_00402ed0) &&
+                     dispatch_to_dialog(g_secondaryModelessDialog_00402ed0, &message)) ||
+                    (is_window(g_tertiaryModelessDialog_00402ed0) &&
+                     dispatch_to_dialog(g_tertiaryModelessDialog_00402ed0, &message))) {
+                    ;
+                } else {
+                    translate_message(&message);
+                    g_DispatchMessageA_00402ed0(&message);
+                }
+            }
+        } while (get_message(&message, 0, 0, 0) != 0);
+    }
+
+    return message.wparam;
+}
+
+extern "C" unsigned int __cdecl OtRunApplicationMessagePumpAlt4_00402ed0()
+{
+    AppMessagePumpMsg_00402ed0 message;
+    OtGetMessageProc_00402ed0 get_message;
+    register OtIsDialogMessageProc_00402ed0 dispatch_to_dialog;
+    register OtTranslateMessageProc_00402ed0 translate_message;
+    register OtIsWindowProc_00402ed0 is_window;
+
+    get_message = g_GetMessageA_00402ed0;
+    if (get_message(&message, 0, 0, 0) != 0) {
+        dispatch_to_dialog = g_IsDialogMessageA_00402ed0;
+        translate_message = g_TranslateMessage_00402ed0;
+        is_window = g_IsWindow_00402ed0;
+
+        do {
+            if (g_TranslateAcceleratorA_00402ed0(
+                    message.hwnd,
+                    g_mainAccelerator_00402ed0,
+                    &message) == 0) {
+                if ((is_window(g_primaryModelessDialog_00402ed0) &&
+                     dispatch_to_dialog(g_primaryModelessDialog_00402ed0, &message)) ||
+                    (is_window(g_secondaryModelessDialog_00402ed0) &&
+                     dispatch_to_dialog(g_secondaryModelessDialog_00402ed0, &message)) ||
+                    (is_window(g_tertiaryModelessDialog_00402ed0) &&
+                     dispatch_to_dialog(g_tertiaryModelessDialog_00402ed0, &message))) {
+                    ;
+                } else {
+                    translate_message(&message);
+                    g_DispatchMessageA_00402ed0(&message);
+                }
+            }
+        } while (get_message(&message, 0, 0, 0) != 0);
+    }
+
+    return message.wparam;
+}
+
+extern "C" unsigned int __cdecl OtRunApplicationMessagePumpAlt5_00402ed0()
+{
+    AppMessagePumpMsg_00402ed0 message;
+    register OtIsDialogMessageProc_00402ed0 dispatch_to_dialog;
+    register OtTranslateMessageProc_00402ed0 translate_message;
+    register OtIsWindowProc_00402ed0 is_window;
+    OtGetMessageProc_00402ed0 get_message;
+
+    get_message = g_GetMessageA_00402ed0;
+    if (get_message(&message, 0, 0, 0) != 0) {
+        dispatch_to_dialog = g_IsDialogMessageA_00402ed0;
+        translate_message = g_TranslateMessage_00402ed0;
+        is_window = g_IsWindow_00402ed0;
+
+        do {
+            if (g_TranslateAcceleratorA_00402ed0(
+                    message.hwnd,
+                    g_mainAccelerator_00402ed0,
+                    &message) == 0) {
+                if ((is_window(g_primaryModelessDialog_00402ed0) &&
+                     dispatch_to_dialog(g_primaryModelessDialog_00402ed0, &message)) ||
+                    (is_window(g_secondaryModelessDialog_00402ed0) &&
+                     dispatch_to_dialog(g_secondaryModelessDialog_00402ed0, &message)) ||
+                    (is_window(g_tertiaryModelessDialog_00402ed0) &&
+                     dispatch_to_dialog(g_tertiaryModelessDialog_00402ed0, &message))) {
+                    ;
+                } else {
+                    translate_message(&message);
+                    g_DispatchMessageA_00402ed0(&message);
+                }
+            }
+        } while (get_message(&message, 0, 0, 0) != 0);
+    }
+
+    return message.wparam;
+}
+
+extern "C" unsigned int __cdecl OtRunApplicationMessagePumpAlt6_00402ed0()
+{
+    AppMessagePumpMsg_00402ed0 message;
+    register OtIsDialogMessageProc_00402ed0 dispatch_to_dialog;
+    register OtTranslateMessageProc_00402ed0 translate_message;
+    register OtGetMessageProc_00402ed0 get_message;
+    register OtIsWindowProc_00402ed0 is_window;
+
+    get_message = g_GetMessageA_00402ed0;
+    if (get_message(&message, 0, 0, 0) != 0) {
+        dispatch_to_dialog = g_IsDialogMessageA_00402ed0;
+        translate_message = g_TranslateMessage_00402ed0;
+        is_window = g_IsWindow_00402ed0;
+
+        do {
+            if (g_TranslateAcceleratorA_00402ed0(
+                    message.hwnd,
+                    g_mainAccelerator_00402ed0,
+                    &message) == 0) {
+                if ((is_window(g_primaryModelessDialog_00402ed0) &&
+                     dispatch_to_dialog(g_primaryModelessDialog_00402ed0, &message)) ||
+                    (is_window(g_secondaryModelessDialog_00402ed0) &&
+                     dispatch_to_dialog(g_secondaryModelessDialog_00402ed0, &message)) ||
+                    (is_window(g_tertiaryModelessDialog_00402ed0) &&
+                     dispatch_to_dialog(g_tertiaryModelessDialog_00402ed0, &message))) {
+                    ;
+                } else {
+                    translate_message(&message);
+                    g_DispatchMessageA_00402ed0(&message);
+                }
+            }
+        } while (get_message(&message, 0, 0, 0) != 0);
+    }
+
+    return message.wparam;
+}
+
+#pragma optimize("", on)
 
 extern "C" int __cdecl OtHuntResultPaintDispatch_00002ed0_Wip(int hwnd)
 {

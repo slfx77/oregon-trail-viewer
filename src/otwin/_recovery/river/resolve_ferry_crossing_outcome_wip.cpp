@@ -52,7 +52,7 @@ FerryEventAdjustmentList_0040f650::FerryEventAdjustmentList_0040f650()
 // ferry trouble roll succeeds.
 extern "C" short __cdecl OtResolveFerryCrossingOutcome_0000f650_Wip()
 {
-    short result_text_id = 0x41b;
+    int result_text_id = 0x41b;
     short danger_score;
     FerryEventAdjustmentList_0040f650* adjustment_list;
 
@@ -89,7 +89,7 @@ extern "C" short __cdecl OtResolveFerryCrossingOutcome_0000f650_Wip()
     }
 
     delete adjustment_list;
-    return result_text_id;
+    return static_cast<short>(result_text_id);
 }
 
 #pragma optimize("", on)

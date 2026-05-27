@@ -20,7 +20,7 @@
 extern "C" int g_soundEnabled_00405e00 = 0;
 extern "C" int g_waveAudioSupported_00405e00 = 0;
 extern "C" void* g_resourceModule_00405e00 = 0;
-extern "C" short* g_currentRouteDescriptor_00405e00 = 0;
+extern "C" unsigned short* g_currentRouteDescriptor_00405e00 = 0;
 extern "C" char g_midiAudioSuffix_00405e00[] = ".mid";
 
 extern "C" void __cdecl OtStopMidiAudio_00405e00();

@@ -14,7 +14,7 @@ extern "C" void* g_appInstance;
 extern "C" void* g_trailEventTextArgument;
 extern "C" void* g_trailEventDialogWindow;
 extern "C" char g_trailEventMessageBuffer[];
-extern "C" LoadStringAFn_004177e0 PTR_LoadStringA_004177e0;
+extern "C" const LoadStringAFn_004177e0 PTR_LoadStringA_004177e0;
 extern "C" short __fastcall OtCountLivingPartyMembers_RealCpp(const void* party);
 extern "C" unsigned long (__stdcall *PTR_SendMessageA_0040feb0)(
     void* window,
@@ -62,13 +62,11 @@ void TrailEventRunner_004177e0::OtRunNoGrassForOxenEvent_000177e0_SemanticCandid
 {
     char ox_text[12];
     TrailEventRunner_004177e0* event = this;
-    register LoadStringAFn_004177e0 load_string;
 
     if (g_journeyState->oxen_count != 0) {
         event->OtPrimeActiveTrailEventContextDependency_004177e0();
 
-        load_string = PTR_LoadStringA_004177e0;
-        load_string(
+        PTR_LoadStringA_004177e0(
             g_appInstance,
             (g_journeyState->oxen_count > 1) + 0x384,
             ox_text,

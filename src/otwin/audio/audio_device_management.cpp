@@ -5,6 +5,10 @@
 #endif
 
 #include "audio_runtime.h"
+#include <string.h>
+
+#pragma intrinsic(strcpy)
+#pragma intrinsic(strcat)
 
 extern "C" OtMciSendCommandProc PTR_mciSendCommandA_0040ccf0_45pct = 0;
 
@@ -27,6 +31,93 @@ extern "C" unsigned int g_waveStatusResult_45pct = 0;
 extern "C" unsigned int g_waveStatusItem_45pct = 0;
 extern "C" char g_waveCommandParams_45pct[1] = { 0 };
 extern "C" unsigned int g_wavePlaybackActive_45pct = 0;
+
+#pragma pack(push, 4)
+struct OtMidiOpenParams_0040cd60 {
+    void* callback;
+    unsigned int device_id;
+    unsigned int device_type;
+    const char* element_name;
+};
+
+struct OtMidiPlayParams_0040cd60 {
+    void* callback;
+    unsigned int from;
+    unsigned int to;
+};
+
+struct OtMidiStatusParams_0040cd60 {
+    void* callback;
+    unsigned int result;
+    unsigned int item;
+};
+
+struct OtMidiGenericParams_0040cd60 {
+    void* callback;
+};
+
+struct OtWaveOpenParams_0040d110 {
+    void* callback;
+    unsigned int device_id;
+    unsigned int device_type;
+    const char* element_name;
+};
+
+struct OtWavePlayParams_0040d110 {
+    void* callback;
+    unsigned int from;
+    unsigned int to;
+};
+
+struct OtWaveStatusParams_0040d110 {
+    void* callback;
+    unsigned int result;
+    unsigned int item;
+};
+
+struct OtWaveGenericParams_0040d110 {
+    void* callback;
+};
+#pragma pack(pop)
+
+typedef void* (__stdcall *OtSetCursorProc_0040cd60)(void* cursor);
+
+extern "C" unsigned int g_audioBusy_0040cd60 = 0;
+extern "C" unsigned int g_midiPlaybackActive_0040cd60 = 0;
+extern "C" unsigned int g_midiPlaybackAvailable_0040cd60 = 0;
+extern "C" OtMidiPlayParams_0040cd60 g_midiPlayParams_0040cd60 = { 0 };
+extern "C" OtMidiOpenParams_0040cd60 g_midiOpenParams_0040cd60 = { 0 };
+extern "C" OtMidiStatusParams_0040cd60 g_midiStatusParams_0040cd60 = { 0 };
+extern "C" OtMidiGenericParams_0040cd60 g_midiCloseParams_0040cd60 = { 0 };
+extern "C" char g_midiAudioRoot_0040cd60[] = "";
+extern "C" char g_outOfMemoryMessage_0040cd60[] =
+    "You don't have enough memory to play this sound.";
+extern "C" char g_outOfMemoryTitle_0040cd60[] = "Out of Memory";
+extern "C" char g_unknownMidiError_0040cd60[] = "Unknown error.";
+extern "C" char g_midiErrorTitle_0040cd60[] = "Midi Error";
+extern "C" unsigned int g_waveAudioDisabled_0040d110 = 0;
+extern "C" OtWavePlayParams_0040d110 g_wavePlayParams_0040d110 = { 0 };
+extern "C" OtWaveOpenParams_0040d110 g_waveOpenParams_0040d110 = { 0 };
+extern "C" void* g_waveAudioOwnerWindow_0040d110 = 0;
+extern "C" OtWaveStatusParams_0040d110 g_waveStatusParams_0040d110 = { 0 };
+extern "C" OtWaveGenericParams_0040d110 g_waveCloseParams_0040d110 = { 0 };
+extern "C" unsigned int g_wavePlaybackActive_0040d110 = 0;
+extern "C" char g_waveStereoSuffix_0040d110[] = ".S";
+extern "C" char g_waveMonoSuffix_0040d110[] = ".M";
+
+extern "C" __declspec(dllimport) void* __stdcall LoadCursorA(
+    void* instance,
+    const char* cursor_name);
+extern "C" __declspec(dllimport) void* __stdcall SetCursor(void* cursor);
+extern "C" __declspec(dllimport) int __stdcall MessageBoxA(
+    void* window,
+    const char* text,
+    const char* caption,
+    unsigned int type);
+extern "C" __declspec(dllimport) int __stdcall mciGetErrorStringA(
+    unsigned int error,
+    char* text,
+    unsigned int length);
 
 #pragma comment(lib, "winmm.lib")
 #pragma comment(lib, "user32.lib")
@@ -231,6 +322,369 @@ extern "C" void __cdecl OtCloseMidiAudioDeviceNoAsm_0040ccf0_RealCpp()
     }
 
     g_midiDeviceId_45pct = 0;
+}
+
+extern "C" void __cdecl OtOpenMidiAudioFile_0000cd60_RealCpp(void* owner, char* filename)
+{
+    register void* owner_window = owner;
+    register OtSetCursorProc_0040cd60 set_cursor;
+    void* cursor;
+    unsigned int open_error;
+    char path[100];
+
+    g_audioBusy_0040cd60 = 1;
+    cursor = LoadCursorA(0, (const char*)0x7f02);
+    set_cursor = SetCursor;
+    set_cursor(cursor);
+    g_midiPlaybackActive_0040cd60 = 0;
+    g_midiStatusParams_0040cd60.callback = owner_window;
+    g_midiCloseParams_0040cd60.callback = owner_window;
+    g_midiPlayParams_0040cd60.callback = owner_window;
+    g_midiOpenParams_0040cd60.callback = owner_window;
+    g_midiOpenParams_0040cd60.device_type = 0x20b;
+
+    strcpy(path, g_midiAudioRoot_0040cd60);
+    strcat(path, filename);
+
+    g_midiOpenParams_0040cd60.element_name = path;
+    open_error = mciSendCommandA(0, 0x0803, 0x3202, &g_midiOpenParams_0040cd60);
+    if (open_error == 0) {
+        g_midiPlaybackAvailable_0040cd60 = 1;
+    } else {
+        g_midiPlaybackAvailable_0040cd60 = 0;
+        if (open_error == 0x0108) {
+            MessageBoxA(
+                owner_window,
+                g_outOfMemoryMessage_0040cd60,
+                g_outOfMemoryTitle_0040cd60,
+                0x30);
+        }
+    }
+
+    g_midiStatusParams_0040cd60.item = 0x4003;
+    if (mciSendCommandA(
+            g_midiOpenParams_0040cd60.device_id,
+            0x0814,
+            0x0100,
+            &g_midiStatusParams_0040cd60) != 0) {
+        g_midiPlaybackAvailable_0040cd60 = 0;
+    }
+    if ((short)g_midiStatusParams_0040cd60.result != -1) {
+        g_midiPlaybackAvailable_0040cd60 = 0;
+    }
+
+    g_audioBusy_0040cd60 = 0;
+    set_cursor(LoadCursorA(0, (const char*)0x7f00));
+}
+
+extern "C" void __cdecl OtOpenMidiAudioFileAlt1_0000cd60_RealCpp(
+    void* owner,
+    char* filename)
+{
+    register void* owner_window = owner;
+    register OtSetCursorProc_0040cd60 set_cursor;
+    void* cursor;
+    unsigned int open_error;
+    char path[100];
+
+    g_audioBusy_0040cd60 = 1;
+    cursor = LoadCursorA(0, (const char*)0x7f02);
+    (set_cursor = SetCursor, set_cursor)(cursor);
+    g_midiPlaybackActive_0040cd60 = 0;
+    g_midiStatusParams_0040cd60.callback = owner_window;
+    g_midiCloseParams_0040cd60.callback = owner_window;
+    g_midiPlayParams_0040cd60.callback = owner_window;
+    g_midiOpenParams_0040cd60.callback = owner_window;
+    g_midiOpenParams_0040cd60.device_type = 0x20b;
+
+    strcpy(path, g_midiAudioRoot_0040cd60);
+    strcat(path, filename);
+
+    g_midiOpenParams_0040cd60.element_name = path;
+    open_error = mciSendCommandA(0, 0x0803, 0x3202, &g_midiOpenParams_0040cd60);
+    if (open_error == 0) {
+        g_midiPlaybackAvailable_0040cd60 = 1;
+    } else {
+        g_midiPlaybackAvailable_0040cd60 = 0;
+        if (open_error == 0x0108) {
+            MessageBoxA(
+                owner_window,
+                g_outOfMemoryMessage_0040cd60,
+                g_outOfMemoryTitle_0040cd60,
+                0x30);
+        }
+    }
+
+    g_midiStatusParams_0040cd60.item = 0x4003;
+    if (mciSendCommandA(
+            g_midiOpenParams_0040cd60.device_id,
+            0x0814,
+            0x0100,
+            &g_midiStatusParams_0040cd60) != 0) {
+        g_midiPlaybackAvailable_0040cd60 = 0;
+    }
+    if ((short)g_midiStatusParams_0040cd60.result != -1) {
+        g_midiPlaybackAvailable_0040cd60 = 0;
+    }
+
+    g_audioBusy_0040cd60 = 0;
+    set_cursor(LoadCursorA(0, (const char*)0x7f00));
+}
+
+extern "C" void __cdecl OtOpenMidiAudioFileAlt2_0000cd60_RealCpp(
+    void* owner,
+    char* filename)
+{
+    register void* owner_window = owner;
+    register OtSetCursorProc_0040cd60 set_cursor = SetCursor;
+    unsigned int open_error;
+    char path[100];
+
+    g_audioBusy_0040cd60 = 1;
+    set_cursor(LoadCursorA(0, (const char*)0x7f02));
+    g_midiPlaybackActive_0040cd60 = 0;
+    g_midiStatusParams_0040cd60.callback = owner_window;
+    g_midiCloseParams_0040cd60.callback = owner_window;
+    g_midiPlayParams_0040cd60.callback = owner_window;
+    g_midiOpenParams_0040cd60.callback = owner_window;
+    g_midiOpenParams_0040cd60.device_type = 0x20b;
+
+    strcpy(path, g_midiAudioRoot_0040cd60);
+    strcat(path, filename);
+
+    g_midiOpenParams_0040cd60.element_name = path;
+    open_error = mciSendCommandA(0, 0x0803, 0x3202, &g_midiOpenParams_0040cd60);
+    if (open_error == 0) {
+        g_midiPlaybackAvailable_0040cd60 = 1;
+    } else {
+        g_midiPlaybackAvailable_0040cd60 = 0;
+        if (open_error == 0x0108) {
+            MessageBoxA(
+                owner_window,
+                g_outOfMemoryMessage_0040cd60,
+                g_outOfMemoryTitle_0040cd60,
+                0x30);
+        }
+    }
+
+    g_midiStatusParams_0040cd60.item = 0x4003;
+    if (mciSendCommandA(
+            g_midiOpenParams_0040cd60.device_id,
+            0x0814,
+            0x0100,
+            &g_midiStatusParams_0040cd60) != 0) {
+        g_midiPlaybackAvailable_0040cd60 = 0;
+    }
+    if ((short)g_midiStatusParams_0040cd60.result != -1) {
+        g_midiPlaybackAvailable_0040cd60 = 0;
+    }
+
+    g_audioBusy_0040cd60 = 0;
+    set_cursor(LoadCursorA(0, (const char*)0x7f00));
+}
+
+extern "C" void __cdecl OtOpenMidiAudioFileAlt3_0000cd60_RealCpp(
+    void* owner,
+    char* filename)
+{
+    register void* owner_window = owner;
+    unsigned int open_error;
+    char path[100];
+
+    g_audioBusy_0040cd60 = 1;
+    SetCursor(LoadCursorA(0, (const char*)0x7f02));
+    g_midiPlaybackActive_0040cd60 = 0;
+    g_midiStatusParams_0040cd60.callback = owner_window;
+    g_midiCloseParams_0040cd60.callback = owner_window;
+    g_midiPlayParams_0040cd60.callback = owner_window;
+    g_midiOpenParams_0040cd60.callback = owner_window;
+    g_midiOpenParams_0040cd60.device_type = 0x20b;
+
+    strcpy(path, g_midiAudioRoot_0040cd60);
+    strcat(path, filename);
+
+    g_midiOpenParams_0040cd60.element_name = path;
+    open_error = mciSendCommandA(0, 0x0803, 0x3202, &g_midiOpenParams_0040cd60);
+    if (open_error == 0) {
+        g_midiPlaybackAvailable_0040cd60 = 1;
+    } else {
+        g_midiPlaybackAvailable_0040cd60 = 0;
+        if (open_error == 0x0108) {
+            MessageBoxA(
+                owner_window,
+                g_outOfMemoryMessage_0040cd60,
+                g_outOfMemoryTitle_0040cd60,
+                0x30);
+        }
+    }
+
+    g_midiStatusParams_0040cd60.item = 0x4003;
+    if (mciSendCommandA(
+            g_midiOpenParams_0040cd60.device_id,
+            0x0814,
+            0x0100,
+            &g_midiStatusParams_0040cd60) != 0) {
+        g_midiPlaybackAvailable_0040cd60 = 0;
+    }
+    if ((short)g_midiStatusParams_0040cd60.result != -1) {
+        g_midiPlaybackAvailable_0040cd60 = 0;
+    }
+
+    g_audioBusy_0040cd60 = 0;
+    SetCursor(LoadCursorA(0, (const char*)0x7f00));
+}
+
+extern "C" void __cdecl OtPlayMidiAudio_0000ced0_RealCpp(int play_mode)
+{
+    register unsigned int zero = 0;
+    unsigned int play_error;
+    char error_text[256];
+
+    g_midiPlaybackActive_0040cd60 = zero;
+    if (g_midiPlaybackAvailable_0040cd60 == zero) {
+        return;
+    }
+
+    if (IsWindow(g_midiOpenParams_0040cd60.callback) == zero) {
+        g_midiOpenParams_0040cd60.device_id = zero;
+        return;
+    }
+
+    g_midiStatusParams_0040cd60.item = 7;
+    if (mciSendCommandA(
+            g_midiOpenParams_0040cd60.device_id,
+            0x0814,
+            0x0100,
+            &g_midiStatusParams_0040cd60) != zero) {
+        g_midiOpenParams_0040cd60.device_id = zero;
+        return;
+    }
+
+    if (play_mode != -1) {
+        g_midiPlayParams_0040cd60.from = zero;
+        play_error = mciSendCommandA(
+            g_midiOpenParams_0040cd60.device_id,
+            0x0806,
+            5,
+            &g_midiPlayParams_0040cd60);
+    } else {
+        play_error = mciSendCommandA(
+            g_midiOpenParams_0040cd60.device_id,
+            0x0806,
+            1,
+            &g_midiPlayParams_0040cd60);
+    }
+
+    if (play_error == zero) {
+        g_midiStatusParams_0040cd60.item = 4;
+        do {
+            mciSendCommandA(
+                g_midiOpenParams_0040cd60.device_id,
+                0x0814,
+                0x0100,
+                &g_midiStatusParams_0040cd60);
+        } while (g_midiStatusParams_0040cd60.result == 0x020c);
+        g_midiPlaybackActive_0040cd60 = 1;
+        return;
+    }
+
+    if (mciGetErrorStringA(play_error, error_text, 0x100) != zero) {
+        MessageBoxA(0, error_text, g_midiErrorTitle_0040cd60, 0);
+        return;
+    }
+    MessageBoxA(0, g_unknownMidiError_0040cd60, g_midiErrorTitle_0040cd60, 0);
+}
+
+extern "C" void __cdecl OtOpenWaveAudioFile_0000d110_RealCpp(void* owner, char* logical_name)
+{
+    register void* owner_window = owner;
+    register OtSetCursorProc_0040cd60 set_cursor;
+    unsigned int open_error;
+    unsigned int play_error;
+    char clip_name[20];
+    char path[100];
+
+    if (g_waveAudioDisabled_0040d110 == 1) {
+        return;
+    }
+
+    g_audioBusy_0040cd60 = 1;
+    set_cursor = SetCursor;
+    set_cursor(LoadCursorA(0, (const char*)0x7f02));
+
+    strcpy(clip_name, logical_name);
+    clip_name[strlen(logical_name) - 4] = '\0';
+
+    g_wavePlaybackActive_0040d110 = 0;
+    g_waveStatusParams_0040d110.callback = owner_window;
+    g_waveStatusParams_0040d110.result = 0;
+    g_waveStatusParams_0040d110.item = 7;
+    if (mciSendCommandA(
+            g_waveOpenParams_0040d110.device_id,
+            0x0814,
+            0x0100,
+            &g_waveStatusParams_0040d110) == 0 ||
+        g_waveStatusParams_0040d110.result == 1) {
+        OtCloseWaveAudioDevice_0040d0a0_RealCpp();
+    }
+
+    g_waveCloseParams_0040d110.callback = owner_window;
+    g_wavePlayParams_0040d110.callback = owner_window;
+    g_waveAudioOwnerWindow_0040d110 = owner_window;
+    g_waveOpenParams_0040d110.callback = owner_window;
+    g_waveOpenParams_0040d110.device_type = 0x20a;
+
+    strcpy(path, g_midiAudioRoot_0040cd60);
+    strcat(path, clip_name);
+    strcat(path, g_waveStereoSuffix_0040d110);
+
+    g_waveOpenParams_0040d110.element_name = path;
+    open_error = mciSendCommandA(0, 0x0803, 0x3202, &g_waveOpenParams_0040d110);
+    if (open_error == 0) {
+        g_wavePlayParams_0040d110.from = 0;
+        g_wavePlayParams_0040d110.to = 0;
+        play_error = mciSendCommandA(
+            g_waveOpenParams_0040d110.device_id,
+            0x0806,
+            0x0e,
+            &g_wavePlayParams_0040d110);
+        g_wavePlayParams_0040d110.to = 0xffffffff;
+        if (play_error == 0) {
+            open_error = 0;
+            g_waveAudioDisabled_0040d110 = 0;
+        } else {
+            open_error = play_error;
+        }
+    }
+
+    if (open_error != 0) {
+        OtCloseWaveAudioDevice_0040d0a0_RealCpp();
+        strcpy(path, g_midiAudioRoot_0040cd60);
+        strcat(path, clip_name);
+        strcat(path, g_waveMonoSuffix_0040d110);
+        g_waveOpenParams_0040d110.element_name = path;
+        open_error = mciSendCommandA(
+            g_waveOpenParams_0040d110.device_id,
+            0x0803,
+            0x3202,
+            &g_waveOpenParams_0040d110);
+        if (open_error != 0) {
+            g_waveAudioDisabled_0040d110 = 1;
+        } else {
+            g_waveAudioDisabled_0040d110 = 0;
+        }
+    }
+
+    if (open_error == 0x0108) {
+        MessageBoxA(
+            owner_window,
+            g_outOfMemoryMessage_0040cd60,
+            g_outOfMemoryTitle_0040cd60,
+            0x30);
+    }
+
+    g_audioBusy_0040cd60 = 0;
+    set_cursor(LoadCursorA(0, (const char*)0x7f00));
 }
 
 extern "C" void __cdecl OtStopMidiAudioDirectImport_0040d010_RealCpp()

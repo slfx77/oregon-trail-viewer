@@ -31,6 +31,22 @@ struct RiverCrashState_00428020_Wip {
     RiverCrashSprite_00428020_Wip* primary;
     RiverCrashSprite_00428020_Wip* aftermath;
     RiverCrashSprite_00428020_Wip* debris;
+
+    void OtPlayEmbeddedRaftCrashSoundDependency_00428020();
+    void OtAdvanceRiverCrashVariantA_00028020_RawThiscallWip(unsigned int tick);
+    void OtAdvanceRiverCrashVariantB_000281c0_RawThiscallWip(unsigned int tick);
+    void OtAdvanceRiverCrashVariantC_00028370_RawThiscallWip(unsigned int tick);
+};
+
+struct RiverCrashPreludeState_00427f40_Wip {
+    char reserved_00[0x9c];
+    RiverCrashSprite_00428020_Wip* source;
+    RiverCrashSprite_00428020_Wip* lead;
+    RiverCrashSprite_00428020_Wip* wake;
+    RiverCrashSprite_00428020_Wip* foam;
+    RiverCrashSprite_00428020_Wip* splash;
+
+    void OtRiverCrashDialogPrelude_00427f40_RealCpp(int tick);
 };
 #pragma pack(pop)
 
@@ -44,6 +60,221 @@ extern "C" void __cdecl OtPlayEmbeddedRaftCrashSoundDependency_00428020(
 extern "C" void __cdecl OtPlayEmbeddedRaftCrashSoundDependency_00428020(
     RiverCrashState_00428020_Wip*)
 {
+}
+
+void RiverCrashState_00428020_Wip::OtPlayEmbeddedRaftCrashSoundDependency_00428020()
+{
+}
+
+void RiverCrashState_00428020_Wip::
+    OtAdvanceRiverCrashVariantA_00028020_RawThiscallWip(unsigned int tick)
+{
+    short sprite_x_value;
+    short* sprite_x;
+    unsigned short sprite_width;
+    register unsigned int frame_limit;
+    register short frame_value;
+    register short* frame;
+    register short* debris_active;
+    int primary_sprite;
+    int aftermath_sprite;
+
+    if ((tick & 1) == 0) {
+        primary_sprite = *(int*)((char*)this + 0x98);
+        if (*(short*)(primary_sprite + 0x1e) == 1) {
+            sprite_width = *(unsigned short*)(primary_sprite + 0x2c);
+            sprite_x = (short*)(primary_sprite + 0x28);
+            sprite_x_value = *sprite_x;
+            if ((*(unsigned int*)(*(int*)((char*)this + 0x8c) + 0x14) >> 1 <
+                    (unsigned int)(sprite_width >> 1) + (int)sprite_x_value) ||
+                (*(unsigned int*)(*(int*)((char*)this + 0x8c) + 0x10) >> 1 <
+                    (unsigned int)(*(unsigned short*)(primary_sprite + 0x2e) >> 1) +
+                        (int)*(short*)(primary_sprite + 0x2a))) {
+                *sprite_x = (short)(sprite_x_value - 2);
+                --*(short*)(*(int*)((char*)this + 0x98) + 0x2a);
+                return;
+            }
+            *(short*)(primary_sprite + 0x1e) = 0;
+            *(short*)(*(int*)((char*)this + 0x9c) + 0x1e) = 1;
+            *(short*)(*(int*)((char*)this + 0x9c) + 0x28) =
+                *(short*)(*(int*)((char*)this + 0x98) + 0x28);
+            if (g_waveAudioAvailable != 0) {
+                OtPlayEmbeddedRaftCrashSoundDependency_00428020();
+                return;
+            }
+        } else {
+            aftermath_sprite = *(int*)((char*)this + 0x9c);
+            if (*(short*)(aftermath_sprite + 0x1e) == 1) {
+                *(short*)(aftermath_sprite + 0x28) =
+                    (short)(*(short*)(aftermath_sprite + 0x28) - 2);
+                --*(short*)(*(int*)((char*)this + 0x9c) + 0x2a);
+                aftermath_sprite = *(int*)((char*)this + 0x9c);
+                frame_limit = *(unsigned short*)(aftermath_sprite + 0x0e);
+                frame = (short*)(aftermath_sprite + 0x0c);
+                frame_value = *frame;
+                --frame_limit;
+                if ((int)frame_limit <= (int)(unsigned short)frame_value) {
+                    *(short*)(aftermath_sprite + 0x1e) = 0;
+                    return;
+                }
+                ++frame_value;
+                *frame = frame_value;
+                return;
+            }
+            debris_active = (short*)(*(int*)((char*)this + 0xa0) + 0x1e);
+            if (*debris_active == 0 && (tick & 3) == 0) {
+                *debris_active = 1;
+                *(short*)(*(int*)((char*)this + 0xa0) + 0x28) =
+                    *(short*)(*(int*)((char*)this + 0x9c) + 0x28);
+                *(short*)(*(int*)((char*)this + 0xa0) + 0x2a) =
+                    *(short*)(*(int*)((char*)this + 0x9c) + 0x2a);
+            }
+        }
+    }
+}
+
+void RiverCrashPreludeState_00427f40_Wip::
+    OtRiverCrashDialogPrelude_00427f40_RealCpp(int tick)
+{
+    if ((tick & 1) != 0) {
+        return;
+    }
+
+    lead->x = (short)(lead->x - 2);
+    if (wake->active == 0) {
+        wake->active = 1;
+        wake->x = source->x;
+        wake->y = source->y;
+        foam->active = 1;
+        foam->x = source->x;
+        foam->y = source->y;
+        return;
+    }
+
+    --wake->y;
+    ++foam->y;
+    if (splash->active == 0) {
+        splash->active = 1;
+        splash->x = source->x;
+        splash->y = source->y;
+        return;
+    }
+
+    ++splash->x;
+}
+
+void RiverCrashState_00428020_Wip::
+    OtAdvanceRiverCrashVariantB_000281c0_RawThiscallWip(unsigned int tick)
+{
+    short* psVar3;
+    short sVar1;
+    unsigned short uVar2;
+    int iVar2;
+
+    if ((tick & 1) == 0) {
+        iVar2 = *(int*)((char*)this + 0x98);
+        if (*(short*)(iVar2 + 0x1e) == 1) {
+            uVar2 = *(unsigned short*)(iVar2 + 0x2c);
+            psVar3 = (short*)(iVar2 + 0x28);
+            sVar1 = *psVar3;
+            if ((*(unsigned int*)(*(int*)((char*)this + 0x8c) + 0x14) >> 1 <
+                    (unsigned int)(uVar2 >> 1) + (int)sVar1) ||
+                (*(unsigned int*)(*(int*)((char*)this + 0x8c) + 0x10) >> 1 <
+                    (unsigned int)(*(unsigned short*)(iVar2 + 0x2e) >> 1) +
+                        (int)*(short*)(iVar2 + 0x2a))) {
+                *psVar3 = (short)(sVar1 - 2);
+                psVar3 = (short*)(*(int*)((char*)this + 0x98) + 0x2a);
+                --*psVar3;
+                return;
+            }
+            *(short*)(iVar2 + 0x1e) = 0;
+            *(short*)(*(int*)((char*)this + 0x9c) + 0x1e) = 1;
+            *(short*)(*(int*)((char*)this + 0x9c) + 0x28) =
+                *(short*)(*(int*)((char*)this + 0x98) + 0x28);
+            if (g_waveAudioAvailable != 0) {
+                OtPlayEmbeddedRaftCrashSoundDependency_00428020();
+                return;
+            }
+        } else {
+            psVar3 = (short*)(*(int*)((char*)this + 0x9c) + 0x1e);
+            if (*psVar3 == 1) {
+                *psVar3 = 0;
+                return;
+            }
+            psVar3 = (short*)(*(int*)((char*)this + 0xa0) + 0x1e);
+            if ((*psVar3 == 0) && ((tick & 3) == 0)) {
+                *psVar3 = 1;
+                *(short*)(*(int*)((char*)this + 0xa0) + 0x28) =
+                    *(short*)(*(int*)((char*)this + 0x9c) + 0x28);
+                *(short*)(*(int*)((char*)this + 0xa0) + 0x2a) =
+                    *(short*)(*(int*)((char*)this + 0x9c) + 0x2a);
+            }
+        }
+    }
+}
+
+void RiverCrashState_00428020_Wip::
+    OtAdvanceRiverCrashVariantC_00028370_RawThiscallWip(unsigned int tick)
+{
+    register short frame_value;
+    short* frame;
+    int primary_sprite;
+    register short debris_active;
+    register short* debris_active_flag;
+
+    if ((tick % 6) != 0) {
+        return;
+    }
+
+    primary_sprite = *(int*)((char*)this + 0x98);
+    if (*(short*)(primary_sprite + 0x1e) == 1) {
+        *(short*)(primary_sprite + 0x28) =
+            (short)(*(short*)(primary_sprite + 0x28) - 2);
+        --*(short*)(*(int*)((char*)this + 0x98) + 0x2a);
+        primary_sprite = *(int*)((char*)this + 0x98);
+        frame = (short*)(primary_sprite + 0x0c);
+        frame_value = *frame;
+        if ((unsigned short)frame_value >= 3) {
+            *(short*)(primary_sprite + 0x1e) = 0;
+            *(short*)(*(int*)((char*)this + 0x9c) + 0x1e) = 1;
+            *(short*)(*(int*)((char*)this + 0x9c) + 0x28) =
+                *(short*)(*(int*)((char*)this + 0x98) + 0x28);
+            return;
+        }
+        ++frame_value;
+        *frame = frame_value;
+        return;
+    }
+
+    debris_active_flag = (short*)(*(int*)((char*)this + 0xa0) + 0x1e);
+    debris_active = *debris_active_flag;
+    if (debris_active == 1) {
+        return;
+    }
+
+    primary_sprite = *(int*)((char*)this + 0x9c);
+    frame = (short*)(primary_sprite + 0x0c);
+    frame_value = *frame;
+    if ((unsigned short)frame_value >= 2) {
+        if (*(short*)(primary_sprite + 0x1e) == 1) {
+            *(short*)(primary_sprite + 0x1e) = 0;
+            if (g_waveAudioAvailable != 0) {
+                OtPlayEmbeddedRaftCrashSoundDependency_00428020();
+                return;
+            }
+        } else if (debris_active == 0) {
+            *debris_active_flag = 1;
+            *(short*)(*(int*)((char*)this + 0xa0) + 0x28) =
+                *(short*)(*(int*)((char*)this + 0x9c) + 0x28);
+            *(short*)(*(int*)((char*)this + 0xa0) + 0x2a) =
+                *(short*)(*(int*)((char*)this + 0x9c) + 0x2a);
+            return;
+        }
+        return;
+    }
+
+    ++frame_value;
+    *frame = frame_value;
 }
 
 static int OtRiverCrashPrimaryHasReachedCenter_00428020(

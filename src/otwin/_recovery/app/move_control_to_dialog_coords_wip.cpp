@@ -143,4 +143,155 @@ extern "C" void __cdecl OtMoveControlToDialogCoordsDirectImport_00001480_Wip(
         4);
 }
 
+extern "C" void __cdecl OtMoveControlToDialogCoordsRegisterOrder_00001480_Wip(
+    void* dialog,
+    int control_id,
+    int new_x,
+    int new_y)
+{
+    register void* (__stdcall *get_dlg_item)(void*, int);
+    register void* parent_dialog = dialog;
+    register int child_id = control_id;
+    register int (__stdcall *is_window)(void*);
+    long rect[4];
+    void* control;
+    int width;
+    int height;
+
+    is_window = PTR_IsWindow_00401480_app_probe;
+    if (is_window(parent_dialog) == 0) {
+        return;
+    }
+
+    get_dlg_item = PTR_GetDlgItem_00401480_app_probe;
+    control = get_dlg_item(parent_dialog, child_id);
+    if (is_window(control) == 0) {
+        return;
+    }
+
+    PTR_GetWindowRect_00401480_app_probe(
+        get_dlg_item(parent_dialog, child_id),
+        rect);
+
+    PTR_ScreenToClient_00401480_app_probe(parent_dialog, rect);
+    PTR_ScreenToClient_00401480_app_probe(parent_dialog, rect + 2);
+
+    rect[2] = (rect[2] - rect[0]) + new_x;
+    rect[3] = (rect[3] - rect[1]) + new_y;
+    rect[0] = new_x;
+    rect[1] = new_y;
+
+    height = rect[3] - new_y;
+    width = rect[2] - new_x;
+
+    PTR_SetWindowPos_00401480_app_probe(
+        get_dlg_item(parent_dialog, child_id),
+        0,
+        new_x,
+        new_y,
+        width,
+        height,
+        4);
+}
+
+extern "C" void __cdecl OtMoveControlToDialogCoordsOriginalRegisterStory_00001480_Wip(
+    void* dialog,
+    int control_id,
+    int new_x,
+    int new_y)
+{
+    register void* parent_dialog = dialog;
+    register int child_id = control_id;
+    register int (__stdcall *is_window)(void*) =
+        PTR_IsWindow_00401480_semantic;
+    register void* (__stdcall *get_dlg_item)(void*, int) =
+        PTR_GetDlgItem_00401480_semantic;
+    long rect[4];
+    long width;
+    long height;
+
+    if (is_window(parent_dialog) == 0) {
+        return;
+    }
+
+    if (is_window(get_dlg_item(parent_dialog, child_id)) == 0) {
+        return;
+    }
+
+    PTR_GetWindowRect_00401480_semantic(
+        get_dlg_item(parent_dialog, child_id),
+        rect);
+
+    PTR_ScreenToClient_00401480_semantic(parent_dialog, rect);
+    PTR_ScreenToClient_00401480_semantic(parent_dialog, rect + 2);
+
+    width = rect[2] - rect[0];
+    height = rect[3] - rect[1];
+    rect[2] = width + new_x;
+    rect[3] = height + new_y;
+    rect[0] = new_x;
+    rect[1] = new_y;
+
+    PTR_SetWindowPos_00401480_semantic(
+        get_dlg_item(parent_dialog, child_id),
+        0,
+        new_x,
+        new_y,
+        rect[2] - new_x,
+        rect[3] - new_y,
+        4);
+}
+
+extern "C" void __cdecl OtMoveControlToDialogCoordsOriginalRegisterStoryB_00001480_Wip(
+    void* dialog,
+    int control_id,
+    int new_x,
+    int new_y)
+{
+    register void* parent_dialog = dialog;
+    register int child_id = control_id;
+    register int (__stdcall *is_window)(void*);
+    register void* (__stdcall *get_dlg_item)(void*, int);
+    register int (__stdcall *screen_to_client)(void*, void*);
+    long rect[4];
+    long right;
+    long bottom;
+
+    is_window = PTR_IsWindow_00401480_semantic;
+    if (is_window(parent_dialog) == 0) {
+        return;
+    }
+
+    get_dlg_item = PTR_GetDlgItem_00401480_semantic;
+    if (is_window(get_dlg_item(parent_dialog, child_id)) == 0) {
+        return;
+    }
+
+    PTR_GetWindowRect_00401480_semantic(
+        get_dlg_item(parent_dialog, child_id),
+        rect);
+
+    screen_to_client = PTR_ScreenToClient_00401480_semantic;
+    screen_to_client(parent_dialog, rect);
+    screen_to_client(parent_dialog, rect + 2);
+
+    right = rect[2] - rect[0];
+    bottom = rect[3] - rect[1];
+    right += new_x;
+    bottom += new_y;
+    rect[0] = new_x;
+    rect[1] = new_y;
+    rect[2] = right;
+    rect[3] = bottom;
+
+    PTR_SetWindowPos_00401480_semantic(
+        get_dlg_item(parent_dialog, child_id),
+        0,
+        new_x,
+        new_y,
+        rect[2] - rect[0],
+        rect[3] - rect[1],
+        4);
+}
+
 #pragma optimize("", on)
