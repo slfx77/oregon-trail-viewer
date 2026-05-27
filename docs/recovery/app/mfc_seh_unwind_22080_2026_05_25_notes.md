@@ -79,3 +79,16 @@ Hard mismatch: VC4 emits an extra `pop ebx` at tail offset `0x8`. That shifts
 `mov esp, ebp; pop ebp; ret 10h` one byte later, so this is not maskable as a
 legal relocation-byte difference.
 
+## 2026-05-27 — re-confirmed structural blocker
+
+Verified the parent-function context at 0x42207F: `pop edi; mov fs:[0], ecx;
+pop esi`. The original saves only ESI and EDI, **not EBX**. VC4's SEH machinery
+unconditionally saves all three callee-saved registers in any function with a
+`__try`/`try` block, so no plain-C++ source shape can produce the EBX-skip
+epilogue. The naked-asm path is blocked by project policy.
+
+The most likely path forward is a linker-input change: this 14-byte sequence
+probably comes from a prebuilt MFC 4.x runtime object whose author hand-tuned
+the prologue. Tracking as a structural blocker rather than a continued
+source-shape target.
+

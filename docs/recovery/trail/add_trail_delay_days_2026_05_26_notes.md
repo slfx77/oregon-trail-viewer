@@ -52,3 +52,42 @@ candidate: push eax
 Legal masks still cover only relocation/call operands at
 `0x08-0x0b`, `0x23-0x26`, and `0x30-0x38`. The hard residual bytes for
 `Extra75` are `0x02`, `0x0e`, `0x1b`, `0x20`, `0x29`, and `0x2e`.
+
+## 2026-05-27 — declaration-order tactics fail to flip AX/CX
+
+Manifest advanced to point at `Extra75` with the documented masks (was
+pointed at the older `Alt5` with no masks; reduces post-mask residual from
+~20 bytes to 6 bytes for tracking purposes).
+
+Tried four additional shapes targeting the AX/CX register-allocation drift:
+
+- `Extra85`: removed `requested_delay` local entirely, used `days` directly.
+  Result: 39/61. VC4 set up an EBP frame because the arg wasn't accessed
+  early enough; the function got a `push ebp; mov ebp, esp` prologue.
+- `Extra86`: declared `current_delay` before `requested_delay` while keeping
+  `requested_delay` register-hinted. Result: 58/61. Same EBP-frame regression.
+- `Extra87`: register-hinted both shorts with `current_delay` declared first.
+  Result: 58/61. Same EBP-frame regression.
+- `Extra88`: split declaration/assignment of `requested_delay` so the arg
+  is accessed after the field load but still in the function prologue.
+  Result: 40/61. Still EBP-framed.
+- `Extra89`: cached `&g_journeyState->delay_days` as a register pointer to
+  share the slot address across read and write. Result: 58/61. EBP-framed.
+
+Spike on Lever 13 (`/d2norecy` per-file): regressed Extra75 from 22/61 to
+60/61. The flag substantially changes VC4's allocation in this function and
+makes the residual much worse. Not a winner here.
+
+Conclusion: VC4's "use EBP-relative for the argument" decision is triggered
+whenever the function prologue accesses the global pointer before the
+stdcall argument. Without naked asm to force the argument load first, the
+declaration-order tactics that should swap AX/CX cannot run without
+forcing the EBP-frame regression. The Extra75 shape (`requested_delay`
+declared first with `register` hint, `journey` second, `current_delay`
+last) keeps the function frameless but at the cost of the AX/CX register
+choice. Treating the 6 hard bytes as a genuine register-allocation
+blocker; preserving Extra75 as the best-known shape.
+
+Removed Extra85-89 from `add_trail_delay_days_extra_wip.cpp` after testing
+because they caused unnecessary candidate-DLL layout shift without
+improving the residual.

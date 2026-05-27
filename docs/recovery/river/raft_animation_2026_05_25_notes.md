@@ -106,3 +106,13 @@ No exact-closing no-ASM source shape was found in this follow-up. The best
 residual is still `Alt11` with only the two IAT operands maskable and the
 first-call `push SRCCOPY` / `mov ecx,[esi+38h]` ordering as the non-maskable
 blocker.
+
+## 2026-05-27 — re-confirmed scheduler blocker
+
+The 8 bytes at `0x18-0x1f` are identical instructions in reversed order: VC4
+schedules the memory load before the constant push to overlap with the next
+i486 pipeline stage. No source shape that ChatGPT tried (volatile bits slot,
+const-qualified pointer, comma-expression raster op, register/stack raster
+op locals, scoped pragmas) defeats the scheduler. Accepting `Alt11 16/149`
+as the best-known shape; tracking the residual as scheduler-drift rather
+than continuing source-shape probes.
