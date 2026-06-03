@@ -11,6 +11,9 @@ extern "C" volatile int g_trailGameAudioEnabled_0042e9a8;
 
 extern "C" void __cdecl OtCloseWaveAudioDeviceDependency_0042e9a8();
 extern "C" void __cdecl OtPlayMidiAudioDependency_0042e9a8(int);
+#if defined(OTWIN_ENABLE_SWITCH_E9A8_NAKED_PROBE)
+extern "C" void __cdecl OtSwitchCaseFragment_0042e9a8_ParentEpilogueDependency();
+#endif
 
 #pragma optimize("s", off)
 #pragma optimize("t", on)
@@ -96,5 +99,38 @@ extern "C" int __cdecl OtSwitchCaseFragment_0042e9a8_RegisterWip(
 
     return 1 + ((unused_a + unused_b + device) & 0);
 }
+
+#if defined(OTWIN_ENABLE_SWITCH_E9A8_NAKED_PROBE)
+extern "C" __declspec(naked) void __cdecl OtSwitchCaseFragment_0042e9a8_NakedMnemonicWip()
+{
+    __asm {
+        cmp dword ptr [ebp+10h], 1
+        jne return_one
+        mov ecx, dword ptr [ebp+14h]
+        cmp dword ptr [g_trailGameMidiDevice_0042e9a8], ecx
+        jne return_one
+        cmp dword ptr [g_trailGameWaveAudioEnabled_0042e9a8], 0
+        je return_one
+        cmp dword ptr [g_trailGameMidiPlaying_0042e9a8], 0
+        je return_one
+        cmp dword ptr [g_trailGameAudioEnabled_0042e9a8], 0
+        je return_one
+        call OtCloseWaveAudioDeviceDependency_0042e9a8
+        push 0
+        call OtPlayMidiAudioDependency_0042e9a8
+        add esp, 4
+    return_one:
+        mov eax, 1
+        jmp OtSwitchCaseFragment_0042e9a8_ParentEpilogueDependency
+    }
+}
+
+extern "C" __declspec(naked) void __cdecl OtSwitchCaseFragment_0042e9a8_ParentEpilogueDependency()
+{
+    __asm {
+        ret
+    }
+}
+#endif
 
 #pragma optimize("", on)

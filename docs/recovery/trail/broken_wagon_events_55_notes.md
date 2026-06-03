@@ -160,3 +160,29 @@ void TrailEventRunner_BrokenWagon55::OtRunBrokenWagonWheelEventAlt55b_004173d0()
 #pragma optimize("a", off)
 
 #pragma optimize("", on)
+
+// 2026-06-02 agent-broken-wheel residual:
+// - Built with:
+//   tools/otmatch/build-match-candidates.ps1 -Toolchain LegacyMsvc
+//   -VcToolsRoot C:\msdev -OutputDirectory artifacts\otmatch\agent-broken-wheel
+//   -DefaultOptimization /Od -SemanticOptimization /O1
+// - Current manifest WIP symbol Alt12 remains far from the target:
+//   ?OtRunBrokenWagonWheelEventAlt12_004173d0_RealCpp@
+//   TrailEventRunner_004173d0@@QAEXXZ was 103/112 raw bytes in this pass.
+// - Best existing semantic candidate stayed Alt23:
+//   ?OtRunBrokenWagonWheelEventAlt23_004173d0_RealCpp@
+//   TrailEventRunner_004173d0@@QAEXXZ, at 39/112 raw bytes after final
+//   rebuild/layout.
+// - Maskable bytes are only the expected data/IAT/call relocation fields:
+//   0x02-0x05, 0x0c-0x0f, 0x18-0x1b, 0x20-0x23,
+//   0x26-0x2d, 0x38-0x3a, 0x41-0x44.
+// - Non-maskable residual is register allocation, not semantics:
+//   target loads/pushes wheel count with AX/EAX
+//     66 8b 81 ... ; 50
+//   while Alt23 uses DX/EDX
+//     66 8b 91 ... ; 52
+//   and target tail uses EDI=journey, ESI=&route_stop_flags, CX=spare mask,
+//   while Alt23 uses EDI=journey, ECX=&route_stop_flags, SI=spare mask.
+// - Spare-register TU probes could tie but not beat Alt23. The closest probe
+//   swapped the tail allocation differently (ESI/EDI journey/flag pointer)
+//   and still kept the supply argument in DX/EDX, so no mask-only candidate.

@@ -91,3 +91,42 @@ blocker; preserving Extra75 as the best-known shape.
 Removed Extra85-89 from `add_trail_delay_days_extra_wip.cpp` after testing
 because they caused unnecessary candidate-DLL layout shift without
 improving the residual.
+
+## 2026-06-02 — CX-preserving probes still fail to combine register roles
+
+Build/diff directory:
+
+```text
+artifacts/otmatch/agent-add-delay
+```
+
+No byte closure found. The retained best remains
+`_OtAddTrailDelayDaysExtra75_00416380_Probe@4`, raw `22/61`.
+
+Raw diff offsets:
+
+```text
+0x02, 0x08, 0x09, 0x0a, 0x0b, 0x0e, 0x1b, 0x20,
+0x23, 0x24, 0x25, 0x26, 0x29, 0x2e, 0x30, 0x31,
+0x32, 0x33, 0x35, 0x36, 0x37, 0x38
+```
+
+Legal masks remain `0x08-0x0b`, `0x23-0x26`, and `0x30-0x38`, leaving
+hard bytes `0x02`, `0x0e`, `0x1b`, `0x20`, `0x29`, and `0x2e`.
+
+Temporary `Close12`-`Close28` source shapes targeted the missing
+`requested_delay`-in-`CX` role while preserving the current masks; they were
+not retained. The useful failure mode is consistent:
+
+- Shapes that preserve the compact `ESI` delay pointer and `EDX` flag reload
+  collapse back to the `Extra75` allocator choice: request in `AX`, current
+  delay in `CX`.
+- Shapes that keep request in `CX` lose the original pointer/current-delay
+  roles, typically using `EAX`/`DX` for the delay slot and current delay or
+  introducing stack/length drift.
+
+Blocker: with source-only VC4 shapes tried so far, the allocator will not
+combine frameless `mov cx,[esp+4]`, `mov esi,[g_journeyState]`,
+`mov ax,[esi+94h]`, and the later `mov edx,[g_journeyState]` flag reload in
+one 61-byte body. Treat the six unmasked AX/CX bytes as the current blocker
+and keep `Extra75` as the best-known candidate.

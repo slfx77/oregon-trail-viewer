@@ -59,6 +59,10 @@ struct TrailForegroundSpan_000065d0 {
         void* dc,
         unsigned int clip_start,
         unsigned int clip_end);
+    void OtClipTrailForegroundSpanAlt7_004065d0_RealCpp(
+        void* dc,
+        unsigned int clip_start,
+        unsigned int clip_end);
 };
 #pragma pack(pop)
 
@@ -250,6 +254,63 @@ void TrailForegroundSpan_000065d0::
             overlay->foreground_strip.OtBlitWrappedPositionedBitmapDependency_000065d0(
                 dc,
                 static_cast<int>(span_width) - static_cast<int>(clipped_width),
+                0);
+            overlay->clipped_span_width = span_width;
+        }
+    }
+}
+
+void TrailForegroundSpan_000065d0::
+    OtClipTrailForegroundSpanAlt7_004065d0_RealCpp(
+        void* dc,
+        unsigned int clip_start,
+        unsigned int clip_end)
+{
+    register TrailForegroundSpan_000065d0* overlay = this;
+
+    overlay->OtAdvanceTrailViewportStripScrollDependency_000065d0(
+        clip_start,
+        clip_end);
+
+    if (overlay->route_strip_clip_x < overlay->foreground_clip_x) {
+        void* brush;
+        Rect_000065d0 fill_rect;
+        int fill_right;
+
+        overlay->clipped_span_start =
+            static_cast<short>(overlay->foreground_clip_x);
+        overlay->foreground_strip.OtBlitWrappedPositionedBitmapDependency_000065d0(
+            dc,
+            0,
+            0);
+        brush = overlay->OtCreateTrailGroundBrushDependency_000065d0(dc);
+        fill_rect = overlay->foreground_fill_rect;
+        fill_right = overlay->foreground_clip_x;
+        fill_rect.left = overlay->route_strip_clip_x;
+        fill_rect.right = fill_right;
+        PTR_FillRect_000065d0(dc, &fill_rect, brush);
+        PTR_DeleteObject_000065d0(brush);
+    } else {
+        short span_width = overlay->clipped_span_width;
+        if (overlay->route_strip_clip_x <
+            overlay->foreground_clip_x + span_width) {
+            short clipped_width = span_width;
+            clipped_width =
+                static_cast<short>(
+                    clipped_width -
+                    static_cast<short>(overlay->route_strip_clip_x));
+            clipped_width =
+                static_cast<short>(
+                    clipped_width +
+                    static_cast<short>(overlay->foreground_clip_x));
+            overlay->clipped_span_start =
+                static_cast<short>(overlay->route_strip_clip_x);
+            overlay->clipped_span_width = clipped_width;
+            int source_x =
+                static_cast<int>(span_width) - static_cast<int>(clipped_width);
+            overlay->foreground_strip.OtBlitWrappedPositionedBitmapDependency_000065d0(
+                dc,
+                source_x,
                 0);
             overlay->clipped_span_width = span_width;
         }

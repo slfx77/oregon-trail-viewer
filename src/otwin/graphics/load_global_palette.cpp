@@ -48,11 +48,12 @@ int PaletteOwner_004036b0::OtLoadGlobalPalette_004036b0_Semantic()
     void* palette_handle;
     LogPalette_004036b0* palette;
     unsigned char* palette_entry;
-    register unsigned char* source;
     void* dc;
     int index;
+    register unsigned char* source;
     int count;
     unsigned char* flag;
+    unsigned char red;
 
     resource_info = FindResourceA(
         g_resourceModule_004036b0,
@@ -76,20 +77,21 @@ int PaletteOwner_004036b0::OtLoadGlobalPalette_004036b0_Semantic()
 
     palette = (LogPalette_004036b0*)GlobalLock(palette_handle);
     palette->version = 0x300;
+    index = 0;
     palette->entry_count = *(unsigned short*)(resource_bytes + 0x16);
 
-    index = 0;
-    if (*(short*)(resource_bytes + 0x16) != 0) {
+    if (*(unsigned short*)(resource_bytes + 0x16) > 0) {
         palette_entry = (unsigned char*)palette->entries;
         source = resource_bytes + 0x18;
         do {
-            ++index;
-            palette_entry[0] = source[0];
-            palette_entry[1] = source[1];
-            palette_entry[2] = source[2];
-            palette_entry[3] = 0;
-            source += 4;
+            red = source[0];
             palette_entry += 4;
+            source += 4;
+            ++index;
+            palette_entry[-4] = red;
+            palette_entry[-3] = source[-3];
+            palette_entry[-2] = source[-2];
+            palette_entry[-1] = 0;
         } while (index < (int)*(unsigned short*)(resource_bytes + 0x16));
     }
 

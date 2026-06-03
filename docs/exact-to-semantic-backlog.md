@@ -7,7 +7,7 @@ Current denominator (after the tenth WIP semantic scaffold-drain redirect
 and the 2026-05-26 no-ASM WIP closes):
 
 - Total functions: `787` (EXE) + `69` (DLL) = `856`
-- Active manifest byte-match baseline: **`669/856`**. The 187 failures are
+- Active manifest byte-match baseline: **`681/856`**. The 175 failures are
   deliberate recovery-source replacements for `_emit` scaffolds and are the
   current reshape queue, not accidental regressions.
 - Last full byte-perfect manifest verification before the WIP redirect:
@@ -19,7 +19,63 @@ and the 2026-05-26 no-ASM WIP closes):
   domain names, subsystem headers, and byte closure. Buildable recovery WIP
   candidates do not count as product semantic until they move out of
   `src/otwin/_recovery/`.
-- Latest WIP manifest verification: `669/856` on 2026-05-26 after
+- Latest WIP manifest verification: `681/856` on 2026-06-02 after
+  promoting `OtRunHuntRoundLoop_00014ba0` and
+  `OtDestroyRiverCrossingState_00028bf0` from readable recovery WIP source
+  shapes; masks cover only USER32/KERNEL/WINMM import function-pointer
+  operands, globals, and direct-call displacements. The hunt-round loop
+  preserves the original dialog message pump and target/projectile update
+  schedule, and the river-crossing teardown preserves the owned resource,
+  bitmap/sprite cleanup, wave-device, and caption-window destruction order.
+  The layout-sensitive `write_char` and
+  `OtMfcSehUnwindFunclet_00422080` hardcoded candidate RVAs were re-anchored
+  to the current VC4 link at `0x00071da0` and `0x00069520`. Full
+  `match-functions.ps1 -SummaryOnly -AllowMismatches` reports the remaining
+  `175` failures as WIP semantic conversions. Previous WIP verification:
+  `679/856` on 2026-06-02 after promoting
+  `OtValidateTradeSelectionAndOpenOfferDialog_0000eb20`,
+  `OtRiver_TickRaftAnimation`, and
+  `OtDestroyTrailGameDialogOwnedResources` from readable recovery/product
+  source shapes; masks cover only USER32/GDI/WINMM IAT operands, globals, and
+  direct-call/member-call address operands. The scoped `/Ow` raft tick shape
+  preserves the original first-call raster-op push schedule, and the trail
+  owned-resource teardown `Wip53` shape preserves the original `IsBadCodePtr`
+  callback prologue. The layout-sensitive `write_char` and
+  `OtMfcSehUnwindFunclet_00422080` hardcoded candidate RVAs were re-anchored
+  to the current VC4 link. Full `match-functions.ps1 -SummaryOnly
+  -AllowMismatches` reports the remaining `177` failures as WIP semantic
+  conversions. Previous WIP verification: `676/856` on 2026-06-02 after
+  promoting `OtDestroyHuntDialogState_00012730`,
+  `OtRollHuntTargetSpawnChance_000128c0`, and
+  `OtAdvanceTrailFlaggedTransitionPhase_0002de80` from readable recovery WIP
+  shapes; masks cover only EH handler, IAT, global, and direct/member-call
+  address operands, and the layout-sensitive `FUN_00405bb9`, `write_char`,
+  and `OtMfcSehUnwindFunclet_00422080` hardcoded candidate RVAs were
+  re-anchored to the current VC4 link. Full `match-functions.ps1
+  -SummaryOnly -AllowMismatches` reports the remaining `180` failures as WIP
+  semantic conversions. Previous WIP verification: `673/856` on 2026-06-02 after
+  promoting `OtLoadGlobalPalette_000036b0` to the product graphics source
+  shape whose palette-copy loop preserves the original `ecx` index and `edi`
+  source schedule; masks cover only resource/global/import address operands,
+  and full `match-functions.ps1 -SummaryOnly -AllowMismatches` reports the
+  remaining `183` failures as WIP semantic conversions. Previous WIP
+  verification: `672/856` on 2026-06-02 after
+  promoting `OtMfcSehUnwindFunclet_00422080` to the byte-identical
+  compiler-generated constructor unwind tail in
+  `src/otwin/_recovery/zzzz/mfc_seh_unwind_recovery.cpp`; full
+  `match-functions.ps1 -SummaryOnly -AllowMismatches` reports the remaining
+  `184` failures as WIP semantic conversions. Previous WIP verification:
+  `671/856` on 2026-06-02 after
+  promoting `OtBlitSpriteBuffer_000106e0` to the readable `TailG`
+  sprite-buffer blit shape, masking only the final `StretchDIBits` IAT
+  operand; full `match-functions.ps1 -SummaryOnly -AllowMismatches` reports
+  the remaining `185` failures as WIP semantic conversions. Previous WIP
+  verification: `670/856` on 2026-06-02 after
+  promoting `OtComputePartyHealthScore` to the byte-identical readable
+  `Alt1` party-health source shape; full
+  `match-functions.ps1 -SummaryOnly -AllowMismatches` reports the remaining
+  `186` failures as WIP semantic conversions. Previous WIP verification:
+  `669/856` on 2026-05-26 after
   promoting `OtRefreshTrailWindowAndDispatchState`,
   `FUN_00401290_00001290`, `FUN_00401370_00001370`,
   `OtChooseHuntSceneResourceId_00012ee0`, and
@@ -78,7 +134,7 @@ semantic quality:
 - **Recovery WIP:** `src/otwin/_recovery/<subsystem>/`. These files remain in
   the VC4 candidate build for byte matching, but they are WIP/probe/hybrid or
   compiler-shaping source and are not counted as product semantic. Current scan:
-  `42` recovery files, `4` ASM-marker files, `41` recovery-marker filenames.
+  `86` recovery files, `8` ASM-marker files, `84` recovery-marker filenames.
   The active ASM-backed anchors are quarantined here until no-ASM source shapes
   byte-close.
 - **Exact/generated scaffold:** `src/otwin/_exact/<subsystem>/`. This tier keeps
@@ -98,7 +154,7 @@ manifest scaffolds; it is now about source-shaping the remaining WIP semantic ro
 back to byte-perfect VC4 output.
 
 For remaining-queue tracking, the 2026-05-22 continuation baseline is
-`215` WIP/ASM-drain rows. Twenty-eight successful byte closures leave `187` rows open.
+`215` WIP/ASM-drain rows. Thirty-eight successful byte closures leave `177` rows open.
 The first source-level ASM interval tracks non-comment ASM occurrences outside
 `src/otwin/_exact`: `57` down to `48` after the no-ASM living-party picker
 redirect, the occupation-cash empty-barrier cleanup, and the inactive
@@ -190,18 +246,43 @@ keeps those byte targets buildable.
   outcome, river crash variants A/B/C, and floating crossing outcome. The
   floating crossing outcome keeps the original loss-roll control flow, while
   the crash variants keep the readable raw-thiscall owner shape; masks cover
-  only EH, relocation, global, and direct-call operands. The current queue has
-  `192` open WIP rows. The smallest
-  named targets are now
-  `OtMfcSehUnwindFunclet_00422080` (`11/14`, still not reproducible from the
-  readable SEH probes without falling back to exact/small stubs),
-  `OtDispatchTrailScenePhaseCallbacks` (`28/119`),
-  `OtRunBrokenWagonWheelEvent` (`36/112`),
-  `OtBlitSpriteBuffer_000106e0` (`39/199`),
+  only EH, relocation, global, and direct-call operands. A 2026-06-02 local
+  alt-symbol scan found that `OtComputePartyHealthScore`'s readable `Alt1`
+  probe in `party_health_score_80pct_probe.cpp` is byte-identical with no
+  masks. A parallel 2026-06-02 sprite-buffer lane then found
+  `OtBlitSpriteBuffer_000106e0`'s readable `TailG` shape is mask-only closed
+  with only the final `StretchDIBits` IAT operand at `0xbc-0xbf` differing.
+  Redirecting both manifest rows brings the queue to `185` open WIP rows. The
+  same worker wave found that `OtMfcSehUnwindFunclet_00422080` byte-closes
+  against a compiler-generated constructor unwind tail at symbol offset
+  `+0x33`; the probe was moved to a late-link recovery TU before promotion so
+  existing hardcoded EH/CRT candidate RVAs stayed stable. Redirecting that row
+  brings the queue to `184` open WIP rows. A final graphics lane then closed
+  `OtLoadGlobalPalette_000036b0` by shaping the product source palette-copy
+  loop; that brought the queue to `183` open WIP rows. A six-worker
+  2026-06-02 continuation then closed `OtRollHuntTargetSpawnChance_000128c0`
+  with the volatile journey-state `Alt7` probability-table shape,
+  `OtAdvanceTrailFlaggedTransitionPhase_0002de80` with an isolated thiscall
+  transition-phase candidate, and `OtDestroyHuntDialogState_00012730` with a
+  `/GX` hunt-state destructor candidate. All three remaining residuals are
+  address operands, so redirecting the manifest rows brings the queue to
+  `180` open WIP rows. A five-worker 2026-06-02 follow-up then promoted
+  `OtValidateTradeSelectionAndOpenOfferDialog_0000eb20`,
+  `OtRiver_TickRaftAnimation`, and
+  `OtDestroyTrailGameDialogOwnedResources`, bringing the current queue to
+  `177` open WIP rows. The same wave documented non-closing plateaus for
+  `OtDispatchTrailScenePhaseCallbacks` (`26/119`, blocked by the
+  flag-store/`edi` scheduling order), `OtBlitRawIndexedBitmap` (`40/187`,
+  blocked by pre-call load scheduling), and `OtRiver_BlitDialogClientArea`
+  (`58/168`, blocked by the final `GlobalUnlock` load/push opcode shape). The
+  smallest named targets are now `OtAddTrailDelayDays` (`22/61`),
+  `OtDispatchTrailScenePhaseCallbacks` (`26/119`),
   `OtBlitRawIndexedBitmap` (`40/187`),
-  `OtDestroyTrailGameDialogOwnedResources` (`43/154`), and
-  `OtRiver_TickRaftAnimation` (`16/149` after direct-import source shaping,
-  still blocked by the first-call raster-op push / bitmap-bits load schedule).
+  `OtRiver_BlitDialogClientArea` (`58/168`),
+  `OtAdvanceTrailViewportStripScroll` (`62/157`), and
+  `OtRunOxDeathEvent_000164f0` (`79/202`). A non-promoted ox-death WIP
+  source-shape improvement reduced that row to `79/202`, but remaining
+  register/schedule drift is still non-maskable.
   Source-shaping probes should use
   `tools/otmatch/invoke-source-shape-variants.ps1` so each trial build records
   residual bytes and restores the source snapshot before promotion decisions.
@@ -244,7 +325,7 @@ keeps those byte targets buildable.
   `OtMoveControlToDialogCoords` `102/170`,
   `OtUpdateRiverCrossingOverlay` `113/114`,
   `OtDestroyTrailGameDialogOwnedResources` `42/154`,
-  `OtLoadGlobalPalette_000036b0` `255/383`,
+  `OtLoadGlobalPalette_000036b0` `255/383` (promoted 2026-06-02),
   `OtClipTrailForegroundSpan_000065d0` `107/236`,
   `OtResolveRiverCrossingLossAdjustmentList_0000f000` `114/369`,
   `OtChooseHuntSceneResourceId_00012ee0` `228/310`,
@@ -489,10 +570,12 @@ keeps those byte targets buildable.
   VC4 `/GX` C++ EH epilogue slices emitted by
   `src/otwin/_recovery/app/mfc_seh_unwind_recovery.cpp`. The source is ordinary
   `try`/`catch (...)` C++ around stdcall callback probes; no raw byte emit,
-  naked-asm oracle, or stack-slot masking is used. The remaining
-  `OtMfcSehUnwindFunclet_00422080` row stays exact-backed because current
-  C++ EH source shapes still emit an extra saved-register pop rather than the
-  original `fs:[0]` restore/`pop esi`/`leave` tail. Full verification remains
+  naked-asm oracle, or stack-slot masking is used. The
+  `OtMfcSehUnwindFunclet_00422080` row initially stayed exact-backed because
+  those C++ EH source shapes still emitted an extra saved-register pop rather
+  than the original `fs:[0]` restore/`pop esi`/`leave` tail; the 2026-06-02
+  constructor-tail probe in `src/otwin/_recovery/zzzz/mfc_seh_unwind_recovery.cpp`
+  later closed that row without masks. Full verification remains
   `856/856` after re-anchoring shifted positioned-bitmap EH helper slices and
   CRT `write_char` to `0x0004ca30`. Follow-up promoted
   `FUN_0042207a` as `OtMfcCxxCatchReturnZeroFragment_0042207a`, using the

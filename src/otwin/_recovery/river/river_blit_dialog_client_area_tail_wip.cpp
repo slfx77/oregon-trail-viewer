@@ -68,6 +68,9 @@ struct RiverDialogClientAreaBlitter_0040fe00_TailWip {
     void OtRiver_BlitDialogClientAreaTailWip14(unsigned int deleted_count);
     void OtRiver_BlitDialogClientAreaTailWip15(unsigned int deleted_count);
     void OtRiver_BlitDialogClientAreaTailWip16(unsigned int deleted_count);
+    void OtRiver_BlitDialogClientAreaTailWip17(unsigned int deleted_count);
+    void OtRiver_BlitDialogClientAreaTailWip18(unsigned int deleted_count);
+    void OtRiver_BlitDialogClientAreaTailWip19(unsigned int deleted_count);
 };
 
 #pragma optimize("s", off)
@@ -257,6 +260,36 @@ void RiverDialogClientAreaBlitter_0040fe00_TailWip::
         unlock_global(unlock_handle);
     OT_RIVER_BLIT_TAIL_WIP_SUFFIX()
 }
+
+void RiverDialogClientAreaBlitter_0040fe00_TailWip::
+    OtRiver_BlitDialogClientAreaTailWip17(unsigned int deleted_count)
+{
+    OT_RIVER_BLIT_TAIL_WIP_PREFIX()
+        void* unlock_handle =
+            *(void* volatile *)&g_trailJournalTextBufferHandle_0040fe00_wip;
+        GlobalUnlock(unlock_handle);
+    OT_RIVER_BLIT_TAIL_WIP_SUFFIX()
+}
+
+void RiverDialogClientAreaBlitter_0040fe00_TailWip::
+    OtRiver_BlitDialogClientAreaTailWip18(unsigned int deleted_count)
+{
+    OT_RIVER_BLIT_TAIL_WIP_PREFIX()
+        const void* unlock_handle =
+            (const void*)g_trailJournalTextBufferHandle_0040fe00_wip;
+        GlobalUnlock((void*)unlock_handle);
+    OT_RIVER_BLIT_TAIL_WIP_SUFFIX()
+}
+
+#pragma optimize("a", on)
+void RiverDialogClientAreaBlitter_0040fe00_TailWip::
+    OtRiver_BlitDialogClientAreaTailWip19(unsigned int deleted_count)
+{
+    OT_RIVER_BLIT_TAIL_WIP_PREFIX()
+        GlobalUnlock((void*)g_trailJournalTextBufferHandle_0040fe00_wip);
+    OT_RIVER_BLIT_TAIL_WIP_SUFFIX()
+}
+#pragma optimize("a", off)
 
 #undef OT_RIVER_BLIT_TAIL_WIP_SUFFIX
 #undef OT_RIVER_BLIT_TAIL_WIP_PREFIX

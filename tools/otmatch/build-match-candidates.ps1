@@ -373,6 +373,9 @@ foreach ($sourceRecord in $sourceRecords) {
     if ($sourceFile.Name -eq "main_window_owned_resource_eh_probe.cpp") {
         $compileArgs += "/GX"
     }
+    if ($sourceFile.Name -eq "destroy_hunt_dialog_state_20260602_wip.cpp") {
+        $compileArgs += "/GX"
+    }
     if ($sourceFile.Name -eq "scaffold_drain_to_50_wip.cpp") {
         $compileArgs += "/Oy-"
     }

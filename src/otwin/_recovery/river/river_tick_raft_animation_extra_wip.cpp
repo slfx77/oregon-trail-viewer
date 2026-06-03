@@ -78,6 +78,10 @@ struct RaftAnimationStateExtra_00426ad0 {
     void OtRiver_TickRaftAnimationExtra29_00426ad0_RealCpp(void* dc);
     void OtRiver_TickRaftAnimationExtra30_00426ad0_RealCpp(void* dc);
     void OtRiver_TickRaftAnimationExtra31_00426ad0_RealCpp(void* dc);
+#if 0
+    // Scoped /Ow fixes the push/load schedule here but swaps EBX/EDI roles.
+    void OtRiver_TickRaftAnimationExtra32_00426ad0_RealCpp(void* dc);
+#endif
 };
 #pragma pack(pop)
 
@@ -1580,5 +1584,61 @@ void RaftAnimationStateExtra_00426ad0::
         }
     }
 }
+
+#if 0
+// Non-closing isolated probe: 14/149 because target_dc and StretchDIBits
+// occupy EDI/EBX instead of the original EBX/EDI.
+#pragma optimize("w", on)
+void RaftAnimationStateExtra_00426ad0::
+    OtRiver_TickRaftAnimationExtra32_00426ad0_RealCpp(void* dc)
+{
+    register void* target_dc = dc;
+    register RaftAnimationStateExtra_00426ad0* state = this;
+    register unsigned int tick = timeGetTime();
+    register unsigned int elapsed = tick - state->last_tick;
+
+    if (elapsed > 0x12c) {
+        register void* bits = state->bitmap_bits;
+
+        state->last_tick = tick;
+
+        StretchDIBits(
+            target_dc,
+            0x34,
+            0x13,
+            0x48,
+            0x4c,
+            state->frame_index * 0x48,
+            0x4c,
+            0x48,
+            0x4c,
+            bits,
+            state->bitmap_info,
+            1,
+            0x00cc0020ul);
+
+        StretchDIBits(
+            target_dc,
+            0x19c,
+            0x13,
+            0x48,
+            0x4c,
+            state->frame_index * 0x48,
+            0,
+            0x48,
+            0x4c,
+            state->bitmap_bits,
+            state->bitmap_info,
+            1,
+            0x00cc0020ul);
+
+        ++state->frame_index;
+        if (state->frame_index > 7) {
+            state->frame_index = 0;
+        }
+    }
+}
+#pragma optimize("w", off)
+#endif
 
 #pragma optimize("", on)

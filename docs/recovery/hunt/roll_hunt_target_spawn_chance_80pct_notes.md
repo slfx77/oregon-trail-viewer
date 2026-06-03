@@ -1,15 +1,41 @@
 // Notes-only semantic recovery pass for OtRollHuntTargetSpawnChance @ 0x004128c0.
 // This file is intentionally excluded from match builds by the *_notes.cpp rule.
 //
-// Best current candidate from the 80pct hunt lane:
-// - _OtRollHuntTargetSpawnChanceAlt16_004128c0_80pct@4
-// - Raw residual: 60/258 bytes.
-// - Maskable-looking bytes are only globals and OtRandomBelow call operands:
-//   0x43-0x46, 0x6d-0x70, 0x7b-0x7e, 0xab-0xae, 0xcc-0xcf, 0xde-0xe1.
-// - Hard residuals remain at 0x48, 0x51, 0x60, 0x6a-0x6b, 0x72-0x73,
-//   0x78, 0x81, 0x85, 0x8b, 0x8d, 0x99, 0xc0, 0xd7, and 0xe7-0x101.
+// Closed candidate from the 2026-06-02 hunt lane:
+// - _OtRollHuntTargetSpawnChanceAlt7_004128c0_RealCpp@4
+// - Built with LegacyMsvc via tools\otmatch\build-match-candidates.ps1.
+// - Raw residual: 20/258 bytes.
+// - Raw diff offsets:
+//   0x43, 0x44, 0x45, 0x46, 0x6d, 0x6e, 0x6f, 0x70,
+//   0x7b, 0x7c, 0x7d, 0x7e, 0xab, 0xac, 0xcc, 0xcd,
+//   0xce, 0xcf, 0xde, 0xdf.
+// - Proposed manifest mask string:
+//   67-70 109-112 123-126 171-174 204-207 222-225
+//
+// Mask legality:
+// - 0x43-0x46: abs32 operand of `mov eax,[g_journeyState]`.
+// - 0x6d-0x70: abs32 operand of `mov eax,[DAT_0043a094]`.
+// - 0x7b-0x7e: abs32 operand of the second `mov eax,[g_journeyState]`.
+// - 0xab-0xae: rel32 operand of the first direct OtRandomBelow call.
+// - 0xcc-0xcf: abs32 operand of the money-check `mov eax,[g_journeyState]`.
+// - 0xde-0xe1: rel32 operand of the second direct OtRandomBelow call.
+// All opcodes, register selections, stack offsets, branch displacements,
+// epilogues, and non-relocated immediates match the original disassembly.
 //
 // Source-shaping notes:
+// - Alt7 replaces the prior Alt16 60/258 best. It uses a volatile read of
+//   g_journeyState only after the probability table fetch, which prevents VC4
+//   from hoisting the next journey-state load ahead of the table-value load.
+// - Writing table_index_by_target[8] before [9] in source makes VC4 schedule
+//   the original stack-store order: [esp+0x2c] = 9, then [esp+0x28] = 7.
+// - Return-expression comparisons (`return OtRandomBelow(...) < limit`) are
+//   needed for the original `cmp eax,reg; mov eax,1; jl ...` shape. Equivalent
+//   explicit `if (roll < limit) return 1;` forms compile to `cmp reg,eax; jg`.
+// - The special money path must be written as `if (money >= 400) { ... }`
+//   followed by `return 0` so VC4 emits the original `jl` to the shared zero
+//   epilogue before the scaled random roll.
+//
+// Historical non-closing characterization:
 // - The no-barrier control candidate preserved the original target-index /
 //   route-segment register roles in the remap arithmetic, but VC4 hoisted the
 //   next g_journeyState load before the table-value load.

@@ -7,7 +7,24 @@ Target:
 - WIP file: `src/otwin/_recovery/river/river_blit_dialog_client_area_wip.cpp`
 - Manifest was not edited.
 
-Best structural candidate remains:
+2026-06-02 continuation:
+
+- Build output: `artifacts/otmatch/agent-river-blit`
+- No byte-identical or mask-only-valid candidate found.
+- Best current raw residual: `48/168`
+- Best current symbols:
+  - `?OtRiver_BlitDialogClientAreaTailWip15@RiverDialogClientAreaBlitter_0040fe00_TailWip@@QAEXI@Z`
+  - Tied with `?OtRiver_BlitDialogClientAreaWip15@RiverDialogClientAreaBlitter_0040fe00_Wip@@QAEXI@Z`
+  - Tied with `?OtRiver_BlitDialogClientAreaWip31@RiverDialogClientAreaBlitter_0040fe00_Wip@@QAEXI@Z`
+- Raw diff offsets:
+  `0x2, 0x3, 0x4, 0x5, 0xe, 0xf, 0x10, 0x11, 0x1a, 0x23, 0x24, 0x25, 0x26, 0x30, 0x31, 0x32, 0x33, 0x71, 0x72, 0x73, 0x74, 0x89, 0x8a, 0x8b, 0x8c, 0x91, 0x92, 0x93, 0x94, 0x95, 0x96, 0x97, 0x98, 0x99, 0x9a, 0x9b, 0x9c, 0x9d, 0x9e, 0x9f, 0xa0, 0xa1, 0xa2, 0xa3, 0xa4, 0xa5, 0xa6, 0xa7`
+- Blocker: the candidate still emits `A1 ...; push eax` for the final
+  `GlobalUnlock` handle reload, while the original emits
+  `8B 0D ...; push ecx`. That one-byte shorter candidate tail also keeps the
+  `je` target at `0xA0` instead of the original `0xA1`, so offsets `0x1a` and
+  `0x94-0xa7` are real instruction-shape drift and cannot be masked.
+
+2026-05-25 best structural candidate:
 
 - Symbol: `?OtRiver_BlitDialogClientAreaWip6@RiverDialogClientAreaBlitter_0040fe00_Wip@@QAEXI@Z`
 - Raw residual: `49/168`

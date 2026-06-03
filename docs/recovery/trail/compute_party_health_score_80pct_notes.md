@@ -1,12 +1,15 @@
 // Notes-only dossier for OtComputePartyHealthScore @ original RVA 0x00419560.
 //
-// Manifest row, as of this pass:
+// Manifest row, as of the 2026-06-02 closure:
 // - Symbol: OtComputePartyHealthScore
 // - Original RVA: 0x00019560
 // - Size: 0x5d
 // - Accepted candidate:
-//   _OtComputePartyHealthScore_00019560_Exact_RealCpp in
-//   src/otwin/_exact/trail/exact_promotions.cpp
+//   ?OtComputePartyHealthScoreAlt1_00419560_80pct@
+//   PartyHealthScoreState_00419560_80pct@@QBEFXZ in
+//   src/otwin/_recovery/trail/party_health_score_80pct_probe.cpp
+// - Mask: none. The selected candidate is byte-identical for the full
+//   0x5d-byte original range.
 //
 // Semantic behavior:
 //   score = health_penalty_b / 20;
@@ -38,7 +41,14 @@
 // - Alt7: register term scratch. Same bad VC4 shape as Alt5. Diff: 76 / 93
 //   bytes.
 //
-// Best candidate symbol:
+// 2026-06-02 closure:
+// - Current full-build alt scan found Alt1 at candidate RVA 0x00059150 with
+//   DiffCount 0 against the 0x5d-byte original body.
+// - Manifest now points directly at Alt1. The old @OtComputePartyHealthScore_RealCpp@4
+//   row remains a useful shared scorer, but it is not the byte-match body for
+//   this original function.
+//
+// Earlier best candidate symbol:
 //   ?OtComputePartyHealthScoreAlt6_00419560_80pct@
 //   PartyHealthScoreState_00419560_80pct@@QBEFXZ
 //

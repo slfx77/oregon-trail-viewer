@@ -43,6 +43,35 @@
 // - No mask proposal: residual bytes include opcode/prologue/register schedule
 //   differences, not only relocation/import/call operands.
 //
+// 2026-06-02 agent-river-overlay pass:
+// - Built with tools/otmatch/build-match-candidates.ps1 into
+//   artifacts/otmatch/agent-river-overlay using LegacyMsvc C:\msdev,
+//   /Od default optimization, and /O1 semantic optimization.
+// - Re-measured the manifest WIP symbol
+//   ?OtUpdateRiverCrossingOverlayAlt3_00427e80_RealCpp@RiverCrossingOverlayState_00427e80@@QAEXPAX0@Z
+//   with diff-symbol-bytes.ps1 at OriginalRva 0x00027e80, Size 0x72:
+//   93/114 raw byte differences. The first three bytes (sub esp,4) and
+//   final argument offsets match, but the gate read is
+//   mov ax,[eax+0x56] / stack spill / test byte ptr [esp+0x0e],0 instead
+//   of the original cmp word ptr [eax+0x56],0. Layer-0 update code also
+//   uses eax with an early mov ecx,esi rather than the original ecx-held
+//   layer pointer followed by mov ecx,esi immediately before the backdrop
+//   call.
+// - Temporary source probes were built and then removed because none improved
+//   the retained WIP candidate:
+//   Alt6 if(empty gate compare) 113/114; Alt7 inline word compare 113/114
+//   (right compare/body shape, but no stack slot so argument offsets and
+//   epilogue drift); Alt8 inline word compare plus volatile local read 105/114
+//   (stack slot exists, but compare is scheduled after saved-register pushes
+//   and an extra dead stack test remains); Alt9 pointer-local reload 113/114;
+//   Alt10/Alt11 inline-first stack-slot probes 113/114; Alt12 volatile gate
+//   read without initial compare 94/114; Alt13 volatile init without later
+//   read 107/114 and owner/dc register assignment drift.
+// - No byte-identical or mask-only-valid candidate found. Legitimate masks
+//   would cover only the global load and direct call operands after instruction
+//   structure matches; the current residual still includes opcode, stack
+//   layout, instruction order, and register-allocation differences.
+//
 // Fallback checked:
 // - OtRiver_TickRaftAnimation @ 0x00426ad0, size 0x95 already has a close
 //   semantic candidate in river_raft_animation.cpp. Raw diff was 48/149 for

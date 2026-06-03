@@ -1,0 +1,135 @@
+# OtRunHuntRoundLoop 0x00414ba0 WIP Notes
+
+Target:
+
+- Original: `Oregon32.exe` VA `0x00414ba0`, RVA `0x00014ba0`, size
+  `0x15b` / 347 bytes.
+- Manifest row: `OtRunHuntRoundLoop_00014ba0`
+- Current manifest symbol:
+  `?OtRunHuntRoundLoopAlt6_20260602_RealCpp@HuntRuntimeState_00414ba0_20260602@@QAEHPAX@Z`
+- Current manifest notes: semantic recovery close on 2026-06-02; masks cover
+  only USER32/WINMM import function-pointer operands, globals, and direct-call
+  displacements.
+- Exact scaffold: `src/otwin/_exact/generated/coverage_bulk_scaffold.cpp`,
+  `OtRunHuntRoundLoop_00014ba0_Exact_RealCpp`.
+- Existing semantic probe:
+  `src/otwin/_recovery/hunt/hunt_loop_projectile_shape_wip.cpp`,
+  `?OtRunHuntRoundLoopAlt1_00414ba0_RealCpp@HuntRuntimeState_00414ba0_Shape@@QAEHPAX@Z`.
+- Ghidra source:
+  `tools/ghidra/otwin32/output/onehundredfiftyfirst_hunt_sprite_lifecycle_decompile.c`.
+
+Behavior:
+
+- `this` is the hunt runtime state.
+- Clears `state->redraw_pending` at `+0x000`.
+- Starts a round timer from `timeGetTime`.
+- Pumps the dialog message queue with `PeekMessageA`; `WM_QUIT` sets the
+  return value to `0` and marks `state->round_done` at `+0xb4`.
+- Non-dialog messages pass through `TranslateAcceleratorA`,
+  `IsDialogMessageA`, `TranslateMessage`, and `DispatchMessageA`.
+- While `state->round_running` at `+0xac` is set, elapsed time is compared to
+  `DAT_004390e4 * 1000`; timeout marks `round_done`.
+- If `state->active_round` at `+0xa8` is set, it spawns targets and advances
+  projectile/targets/projectile using `state->render_context` at `+0xb8`.
+
+## Isolated WIP
+
+Added a target-only TU:
+
+```text
+src/otwin/_recovery/hunt/run_hunt_round_loop_20260602_wip.cpp
+```
+
+Enable only for local measurements:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\otmatch\build-match-candidates.ps1 `
+  -Toolchain LegacyMsvc -VcToolsRoot C:\msdev `
+  -OutputDirectory artifacts\otmatch\run-hunt-round-loop-20260602-wip3 `
+  -DefaultOptimization /Od -SemanticOptimization /O1 `
+  -ExtraCompileFlags /DOTWIN_ENABLE_RUN_HUNT_ROUND_LOOP_20260602_WIP=1
+```
+
+Best symbol:
+
+```text
+?OtRunHuntRoundLoopAlt6_20260602_RealCpp@HuntRuntimeState_00414ba0_20260602@@QAEHPAX@Z
+```
+
+Focused diff:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\otmatch\diff-symbol-disasm.ps1 `
+  -OriginalPath "Sample\Oregon Trail CD\OTWIN32\Oregon32.exe" `
+  -OriginalRva 0x00014ba0 -Size 0x15b `
+  -CandidatePath artifacts\otmatch\run-hunt-round-loop-20260602-wip3\otwin-match-candidates.dll `
+  -CandidateMapPath artifacts\otmatch\run-hunt-round-loop-20260602-wip3\otwin-match-candidates.map `
+  -CandidateSymbol "?OtRunHuntRoundLoopAlt6_20260602_RealCpp@HuntRuntimeState_00414ba0_20260602@@QAEHPAX@Z" `
+  -ContextBytes 0x0
+```
+
+Result:
+
+```text
+Candidate RVA: 0x00044d90
+Differences: 44 / 347
+Artifact: artifacts/otmatch/run-hunt-round-loop-20260602-wip3/run-hunt-round-loop-alt6-disasm.txt
+```
+
+The instruction stream, register assignment, stack layout, branch shape, and
+call schedule match the original. The remaining raw differences are address
+operands only.
+
+Legal mask ranges if this is promoted later:
+
+```text
+0x16-0x19   PTR_timeGetTime_00414ba0_20260602 operand
+0x44-0x47   PTR_PeekMessageA_00414ba0_20260602 operand
+0x74-0x77   PTR_PeekMessageA_00414ba0_20260602 operand
+0x7e-0x81   DAT_004390b4 operand
+0x8b-0x8e   PTR_TranslateAcceleratorA_00414ba0_20260602 operand
+0x9f-0xa2   PTR_IsDialogMessageA_00414ba0_20260602 operand
+0xb2-0xb5   PTR_TranslateMessage_00414ba0_20260602 operand
+0xbd-0xc0   PTR_DispatchMessageA_00414ba0_20260602 operand
+0xd3-0xd6   DAT_004390e4 operand
+0x100-0x103 direct call displacement to OtSpawnRandomHuntTarget dependency
+0x120-0x123 direct call displacement to first OtAdvanceHuntProjectile dependency
+0x12e-0x131 direct call displacement to OtAdvanceHuntTargets dependency
+0x13c-0x13f direct call displacement to second OtAdvanceHuntProjectile dependency
+```
+
+Hard blocker bytes:
+
+```text
+None found in Alt6. All observed raw differences are legal relocation/global or
+direct-call operand bytes after instruction-shape closure.
+```
+
+## Promotion
+
+Alt6 was promoted in `tools/otmatch/functions.vc40-real-cpp.csv` on
+2026-06-02. The WIP TU now defaults enabled so the manifest-selected symbol is
+present in normal VC4 candidate builds. Focused and full-manifest verification
+confirmed the remaining raw differences are limited to the legal address
+operands listed above.
+
+## Guardrail
+
+Pre-promotion default-disabled build:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\otmatch\build-match-candidates.ps1 `
+  -Toolchain LegacyMsvc -VcToolsRoot C:\msdev `
+  -OutputDirectory artifacts\otmatch\run-hunt-round-loop-20260602-default `
+  -DefaultOptimization /Od -SemanticOptimization /O1
+```
+
+Default build result:
+
+```text
+Build passed.
+_OtRunHuntRoundLoop_00014ba0_Wip remains 334 / 347.
+Alt6 is absent from the default map.
+```
+
+The generated exact scaffold and unrelated WIPs were not edited.

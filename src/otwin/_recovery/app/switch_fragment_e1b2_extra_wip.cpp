@@ -103,6 +103,52 @@ extern "C" int __stdcall OtSwitchCaseFragment_0040e1b2_ExtraCandidate5(
     return 0;
 }
 
+#if defined(OTWIN_ENABLE_SWITCH_E1B2_PARENT_FRAME_PROBE)
+extern "C" int __stdcall OtSwitchCaseFragment_0040e1b2_ParentFrameCandidate6(
+    int window,
+    unsigned int message,
+    unsigned int command,
+    long dialog_state)
+{
+    register int dialog_window;
+    register long stored_state;
+
+    switch (message) {
+    case 0x110:
+        g_tradeSelectionDialogInitialized_0040e1b2 = 1;
+        g_SetCursor_0040e1b2(g_LoadCursorA_0040e1b2(0, 0x7f02));
+
+        stored_state = dialog_state;
+        dialog_window = window;
+        g_SetWindowLongA_0040e1b2(dialog_window, 8, stored_state);
+        OtInitTradeSelectionDialogDependency_0040e1b2(
+            dialog_window,
+            stored_state);
+        return 0;
+
+    case 0x111:
+        if (dialog_state != 0) {
+            return window != 0 ? 1 : 0;
+        }
+        return command != 0 ? 1 : 0;
+
+    case 0x112:
+        return window != 0 ? 1 : 0;
+
+    case 0x113:
+        return command == 0 ? 1 : 0;
+
+    case 0x114:
+        return dialog_state == 0 ? 1 : 0;
+
+    case 0x115:
+        return window + command + dialog_state != 0 ? 1 : 0;
+    }
+
+    return 1;
+}
+#endif
+
 #pragma optimize("y", on)
 
 #pragma optimize("", on)

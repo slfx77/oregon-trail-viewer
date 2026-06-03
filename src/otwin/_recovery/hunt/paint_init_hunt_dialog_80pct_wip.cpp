@@ -63,6 +63,17 @@ struct PaintStruct_004155b0 {
 struct RawIndexedBitmap_004155b0 {
     char bytes[0x20];
 
+#if defined(OTWIN_ENABLE_HUNT_PAINT_CXX_NEW_PROBE)
+    static void* __cdecl operator new(unsigned int bytes);
+    static void __cdecl operator delete(void* object);
+
+    RawIndexedBitmap_004155b0(
+        void* module,
+        int width,
+        int height,
+        const void* resource_id);
+#endif
+
     void OtFreeRawIndexedBitmapDependency_004155b0();
     RawIndexedBitmap_004155b0* OtLoadRawIndexedBitmapDependency_004155b0(
         void* module,
@@ -85,6 +96,31 @@ struct HuntDialogState_004155b0 {
 
 #pragma optimize("s", off)
 #pragma optimize("t", on)
+
+#if defined(OTWIN_ENABLE_HUNT_PAINT_CXX_NEW_PROBE)
+void* __cdecl RawIndexedBitmap_004155b0::operator new(unsigned int bytes)
+{
+    return OtAllocateObjectDependency_004155b0(bytes);
+}
+
+void __cdecl RawIndexedBitmap_004155b0::operator delete(void* object)
+{
+    OtFreeObjectDependency_004155b0(object);
+}
+
+RawIndexedBitmap_004155b0::RawIndexedBitmap_004155b0(
+    void* module,
+    int width,
+    int height,
+    const void* resource_id)
+{
+    OtLoadRawIndexedBitmapDependency_004155b0(
+        module,
+        width,
+        height,
+        resource_id);
+}
+#endif
 
 void RawIndexedBitmap_004155b0::OtFreeRawIndexedBitmapDependency_004155b0()
 {
@@ -256,5 +292,107 @@ extern "C" void __stdcall OtPaintInitHuntDialogAlt4_004155b0_80pct(void* dialog)
     state->paint_ready = 1;
     EndPaint(dialog, &paint);
 }
+
+#if defined(OTWIN_ENABLE_HUNT_PAINT_CXX_NEW_PROBE)
+extern "C" void __cdecl OtPaintInitHuntDialogAlt5_004155b0_CxxNewDirectCdeclProbe(
+    void* dialog)
+{
+    PaintStruct_004155b0 paint;
+    register HuntDialogState_004155b0* state;
+    register void* dc;
+    register RawIndexedBitmap_004155b0* old_background;
+
+    state = (HuntDialogState_004155b0*)GetWindowLongA(dialog, 8);
+    dc = BeginPaint(dialog, &paint);
+    SelectPalette(dc, DAT_004390bc, 0);
+    RealizePalette(dc);
+
+    old_background = state->background_bitmap;
+    if (old_background != 0) {
+        old_background->OtFreeRawIndexedBitmapDependency_004155b0();
+        delete old_background;
+    }
+
+    state->background_bitmap = new RawIndexedBitmap_004155b0(
+        DAT_004390ac,
+        0x244,
+        0x132,
+        (const void*)(state->scene_variant_offset + state->scene_base_resource));
+
+    state->background_bitmap->OtBlitRawIndexedBitmapDependency_004155b0(
+        dc,
+        0x14,
+        0x1e);
+    state->paint_ready = 1;
+    EndPaint(dialog, &paint);
+}
+
+extern "C" void __cdecl OtPaintInitHuntDialogAlt6_004155b0_CxxNewLocalCdeclProbe(
+    void* dialog)
+{
+    PaintStruct_004155b0 paint;
+    register HuntDialogState_004155b0* state;
+    register void* dc;
+    register RawIndexedBitmap_004155b0* old_background;
+    RawIndexedBitmap_004155b0* new_background;
+
+    state = (HuntDialogState_004155b0*)GetWindowLongA(dialog, 8);
+    dc = BeginPaint(dialog, &paint);
+    SelectPalette(dc, DAT_004390bc, 0);
+    RealizePalette(dc);
+
+    old_background = state->background_bitmap;
+    if (old_background != 0) {
+        old_background->OtFreeRawIndexedBitmapDependency_004155b0();
+        delete old_background;
+    }
+
+    new_background = new RawIndexedBitmap_004155b0(
+        DAT_004390ac,
+        0x244,
+        0x132,
+        (const void*)(state->scene_variant_offset + state->scene_base_resource));
+
+    state->background_bitmap = new_background;
+    new_background->OtBlitRawIndexedBitmapDependency_004155b0(
+        dc,
+        0x14,
+        0x1e);
+    state->paint_ready = 1;
+    EndPaint(dialog, &paint);
+}
+
+extern "C" void __cdecl OtPaintInitHuntDialogAlt7_004155b0_CxxNewRegisterLocalProbe(
+    void* dialog)
+{
+    PaintStruct_004155b0 paint;
+    register HuntDialogState_004155b0* state;
+    register void* dc;
+    register RawIndexedBitmap_004155b0* old_background;
+    register RawIndexedBitmap_004155b0* new_background;
+
+    state = (HuntDialogState_004155b0*)GetWindowLongA(dialog, 8);
+    dc = BeginPaint(dialog, &paint);
+    SelectPalette(dc, DAT_004390bc, 0);
+    RealizePalette(dc);
+
+    old_background = state->background_bitmap;
+    if (old_background != 0) {
+        old_background->OtFreeRawIndexedBitmapDependency_004155b0();
+        delete old_background;
+    }
+
+    new_background = new RawIndexedBitmap_004155b0(
+        DAT_004390ac,
+        0x244,
+        0x132,
+        (const void*)(state->scene_variant_offset + state->scene_base_resource));
+
+    state->background_bitmap = new_background;
+    new_background->OtBlitRawIndexedBitmapDependency_004155b0(dc, 0x14, 0x1e);
+    state->paint_ready = 1;
+    EndPaint(dialog, &paint);
+}
+#endif
 
 #pragma optimize("", on)

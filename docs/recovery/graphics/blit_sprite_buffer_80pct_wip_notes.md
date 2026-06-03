@@ -11,7 +11,17 @@
 // Target row:
 // - OtBlitSpriteBuffer_000106e0
 // - Oregon32.exe RVA 0x000106e0, size 0xc7
-// - accepted manifest symbol remains _OtBlitSpriteBuffer_000106e0_Exact_RealCpp
+// - accepted manifest symbol as of the 2026-06-02 closure:
+//   ?OtBlitSpriteBufferTailG_004106e0_Wip@
+//   SpriteBlitter_004106e0_TailWip@@QAEXPAXPAURawIndexedBitmap_004106e0_TailWip@@PBX@Z
+// - mask: 188-191, covering only the final StretchDIBits IAT operand.
+//
+// 2026-06-02 closure:
+// - Current full-build TailG and TailQ shapes both measured raw 4/199.
+// - Raw diff offsets were 0xbc-0xbf only.
+// - The differing bytes are the operand of the final `FF 15 <iat-ptr>`
+//   StretchDIBits call; opcode, instruction position, surrounding code, and
+//   epilogue match.
 //
 // Best readable candidate measured in an opt-in compiled WIP TU:
 // ?OtBlitSpriteBufferDirectImportA_004106e0_80pct@SpriteBlitter_004106e0_80pct@@QAEXPAXPAURawIndexedBitmap_004106e0_80pct@@PBX@Z

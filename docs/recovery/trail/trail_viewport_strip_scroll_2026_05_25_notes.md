@@ -88,3 +88,15 @@ field compares with volatile/pointer aliasing, but the latter introduces stack
 locals and changes the whole function. The remaining desirable shape is
 specifically `mov edx,width; store span_units; imul edi,eax; movsx origin; sub
 edx,2`, followed by the memory compare/original branch orientation.
+
+2026-06-02 retry with `artifacts/otmatch/agent-strip-scroll`: rebuilt with
+`build-match-candidates.ps1` and rechecked the stable WIP source. The current
+manifest symbol
+`?OtAdvanceTrailViewportStripScrollAlt4_00407000_RealCpp@TrailTravelViewport_00407000@@QAEXHI@Z`
+still measures `62/157`; the best residual remains
+`?OtAdvanceTrailViewportStripScrollAlt9_00407000_RealCpp@TrailTravelViewport_00407000@@QAEXHI@Z`
+at `59/157`. Temporary aliasing/pragma probes for hiding the clip-field store
+all regressed and were reverted from the source. Blocker unchanged: VC4 either
+moves `sub edx,2` before the span store/multiply/origin load, or preserves that
+allocator while folding the first clamp into a register compare instead of the
+original `cmp [ecx+274h],esi`.

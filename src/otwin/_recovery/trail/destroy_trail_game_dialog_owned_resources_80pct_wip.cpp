@@ -101,6 +101,7 @@ struct TrailGameDialogOwnedResources_0042a6f0 {
     void OtDestroyTrailGameDialogOwnedResources_Wip50();
     void OtDestroyTrailGameDialogOwnedResources_Wip51();
     void OtDestroyTrailGameDialogOwnedResources_Wip52();
+    void OtDestroyTrailGameDialogOwnedResources_Wip53();
 };
 #pragma pack(pop)
 
@@ -2108,6 +2109,17 @@ void TrailGameDialogOwnedResources_0042a6f0::
         callbacks[0],
         (is_bad_code = PTR_IsBadCodePtrVolatile_0042a6f0));
     OtProbeBadCodePointer_0042a6f0(callbacks[1], is_bad_code);
+
+    OT_DESTROY_TRAIL_GAME_DIALOG_OWNED_RESOURCES_CLEANUP(state)
+}
+
+void TrailGameDialogOwnedResources_0042a6f0::
+    OtDestroyTrailGameDialogOwnedResources_Wip53()
+{
+    register TrailGameDialogOwnedResources_0042a6f0* state = this;
+
+    IsBadCodePtr(state->callback_a);
+    IsBadCodePtr(state->callback_b);
 
     OT_DESTROY_TRAIL_GAME_DIALOG_OWNED_RESOURCES_CLEANUP(state)
 }

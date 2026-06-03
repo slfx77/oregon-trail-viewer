@@ -70,15 +70,15 @@ void TrailEventRunner_004164f0::OtRunOxDeathEvent_000164f0_SemanticCandidate()
     g_trailEventRuntimeState.OtSetTrailEventTextDependency_004164f0(0x2e5);
     g_journeyState->ox_sick = 0;
 
+    register short* oxen_count =
+        reinterpret_cast<short*>(
+            reinterpret_cast<char*>(OT_READ_JOURNEY_STATE_004164F0) + 0x96);
     register JourneyState_004164f0* state_journey = OT_READ_JOURNEY_STATE_004164F0;
-    JourneyState_004164f0* ox_journey = OT_READ_JOURNEY_STATE_004164F0;
-    register short* oxen_count = &ox_journey->oxen_count;
-    short oxen_remaining = *oxen_count;
-    --oxen_remaining;
-
     register short* stop_flags = &state_journey->route_stop_flags;
     short route_stop_flags = *stop_flags;
     short no_oxen_flag = static_cast<short>(route_stop_flags & 1);
+    short oxen_remaining = *oxen_count;
+    --oxen_remaining;
 
     if (no_oxen_flag != 0 && oxen_remaining > 0) {
         if (no_oxen_flag != 0) {

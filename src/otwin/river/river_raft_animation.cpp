@@ -78,6 +78,7 @@ struct RaftAnimationStateVolatile_00426ad0 {
 #pragma optimize("s", off)
 #pragma optimize("t", on)
 
+#pragma optimize("w", on)
 void RaftAnimationState_00426ad0::OtRiver_TickRaftAnimation_00426ad0_RealCpp(
     void* dc)
 {
@@ -127,6 +128,7 @@ void RaftAnimationState_00426ad0::OtRiver_TickRaftAnimation_00426ad0_RealCpp(
         }
     }
 }
+#pragma optimize("w", off)
 
 void RaftAnimationState_00426ad0::OtRiver_TickRaftAnimationAlt4_00426ad0_RealCpp(
     void* dc)

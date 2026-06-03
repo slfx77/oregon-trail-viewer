@@ -9,7 +9,7 @@ Target:
 - Symbol: OtRunPartyRecoveryEvent
 - Original RVA: 0x000165f0
 - Size: 0x8b / 139 bytes
-- Current manifest row: _OtRunPartyRecoveryEvent_000165f0_Exact_RealCpp
+- Current manifest row: @OtRunPartyRecoveryEvent_000165f0_SemanticCandidate@4
 - Exact scaffold: src/otwin/_exact/trail/exact_promotions.cpp
 - Readable subsystem source: src/otwin/trail/event_handlers.cpp
 - Isolated WIP: src/otwin/_recovery/trail/party_recovery_event_wip.cpp
@@ -35,9 +35,12 @@ Known dependencies:
   g_trailEventMessageBuffer).
 
 Current best residual:
-- Baseline full manifest remains clean at 856/856 through the exact row.
-- WIP semantic candidate currently reports 112/139 differing bytes raw, mostly
-  because the diff tool counts relocation and direct-call operands.
+- Historical exact-scaffold baseline matched before this row was redirected to
+  the WIP semantic symbol. This lane did not edit the shared manifest/backlog.
+- 2026-06-02 retained-source build in artifacts/otmatch/agent-party-recovery:
+  active WIP semantic candidate is candidate RVA 0x0005c7c0 and reports
+  113/139 differing bytes raw, mostly because the diff tool counts relocation
+  and direct-call operands.
 - The hard, non-maskable class starts at the loop body:
   original:
     0f bf ef             movsx ebp,di
@@ -66,6 +69,14 @@ Focused shaping attempts tried in party_recovery_event_wip.cpp:
    the cached-address lvalue.
 3. Made member_index a register int and restored readable array access.
    Result: no object-code change; EBP still holds the flag address, not index.
+4. 2026-06-02 transient probes separated the pending load from the clear,
+   varied typed/byte-offset access, toggled optimize("a") and optimize("p"),
+   and tried volatile field/direct volatile byte-offset forms.
+   Result: no retained source form beat the 113/139 tie.
+5. The pre-existing volatile-pointer probe remains diagnostically useful:
+   VC4 emits `movsx ebp,di` and scaled accesses, but caches `event + 0x2a`
+   in EBX and changes the comparisons to immediates. That trades away the
+   original's `ebx = 1` role and regresses to 134/139.
 
 Sibling check:
 - OtRunBrokenWagonAxleEvent WIP @ 0x000172d0 remains 90/113 raw residual.

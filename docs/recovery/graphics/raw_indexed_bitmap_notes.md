@@ -35,6 +35,10 @@ RawIndexedBitmap* OtInitRawIndexedBitmap(RawIndexedBitmap* bitmap)
 // Initializes a raw indexed bitmap object and optionally copies an RT_RCDATA
 // pixel payload into owned memory. Width and height are caller-supplied; the
 // payload itself is raw indexed pixels with no embedded header.
+//
+// Byte-recovery status: see
+// docs/recovery/graphics/load_raw_indexed_bitmap_00410490_2026_06_02_notes.md
+// for the 2026-06-02 VC4 scheduling probe and mask-only asm reference.
 RawIndexedBitmap* OtLoadRawIndexedBitmap(RawIndexedBitmap* bitmap,
                                          HMODULE module,
                                          int width,

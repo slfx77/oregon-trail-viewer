@@ -51,3 +51,37 @@ folds the algebra into different registers.
 
 No source variant from this pass was byte-closed, and no manifest/backlog/build
 files were edited.
+
+## 2026-06-02 agent-move-control pass
+
+Build/output directory:
+
+- `artifacts/otmatch/agent-move-control`
+
+Baseline/current manifest WIP symbol:
+
+- `_OtMoveControlToDialogCoords_00401480_Semantic`: `103/170`.
+
+Temporary app-WIP source trials were added, built, measured, then removed
+because none improved the retained WIP source:
+
+- `_OtMoveControlToDialogCoordsExternStory_00001480_Wip`: `119/170`.
+- `_OtMoveControlToDialogCoordsChildFirst_00001480_Wip`: `105/170`.
+- `_OtMoveControlToDialogCoordsScreenLocal_00001480_Wip`: `146/170`.
+- `_OtMoveControlToDialogCoordsVolatileRect_00001480_Wip`: `131/170`.
+- `_OtMoveControlToDialogCoordsVolatileDirect_00001480_Wip`: `122/170`.
+- `_OtMoveControlToDialogCoordsVolatileDirectCached_00001480_Wip`: `160/170`.
+
+Best residual from this pass remains the manifest WIP symbol at `103/170`.
+Only these byte groups are address-like on that symbol: `0x0e-0x11`
+(`IsWindow` pointer), `0x3d-0x40` (`GetWindowRect` pointer),
+`0x47-0x4a` (`ScreenToClient` pointer), and `0x9c-0x9f`
+(`SetWindowPos` pointer). The candidate is not mask-only-valid because the
+remaining mismatches are real instruction-shape drift: VC4 still emits
+`mov ebx, [GetDlgItem]` before loading `control_id` into `edi`, reloads
+`ScreenToClient` before the second call instead of reusing the first `ebp`
+load, and chooses a different rect width/height store and final argument-push
+schedule.
+
+No byte-identical or mask-only-valid semantic candidate was found in this
+pass.

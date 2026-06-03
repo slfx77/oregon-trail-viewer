@@ -116,3 +116,34 @@ const-qualified pointer, comma-expression raster op, register/stack raster
 op locals, scoped pragmas) defeats the scheduler. Accepting `Alt11 16/149`
 as the best-known shape; tracking the residual as scheduler-drift rather
 than continuing source-shape probes.
+
+## 2026-06-02 — agent-raft-tick-2 full-candidate sweep
+
+Fresh candidate build: `artifacts/otmatch/agent-raft-tick-2`.
+
+The current manifest symbol still measures `16/149`:
+
+- Symbol:
+  `?OtRiver_TickRaftAnimation_00426ad0_RealCpp@RaftAnimationState_00426ad0@@QAEXPAX@Z`
+- Candidate RVA: `0x00048ec0`
+- Diff offsets:
+  `0x7 0x8 0x9 0xa 0x18 0x19 0x1a 0x1b 0x1c 0x1d 0x1e 0x1f 0x42 0x43 0x44 0x45`
+- Legal decimal mask ranges remain only `7-10` for the `timeGetTime` IAT
+  operand and `66-69` for the `StretchDIBits` IAT operand.
+- Hard decimal bytes remain `24-31`: original
+  `push 0CC0020h; mov ecx,dword ptr [esi+38h]`, candidate
+  `mov ecx,dword ptr [esi+38h]; push 0CC0020h`.
+
+Full linked variant sweep found no byte-identical or mask-only-valid source
+candidate. The best linked shapes were all the same `16/149` residual:
+base `0x00048ec0`, `Alt6` `0x000490a0`, `Alt11` `0x00049140`,
+`Alt8` `0x00049280`, `Extra6` `0x0004a2d0`, `Extra9` `0x0004a4b0`,
+`Extra12` `0x0004a690`, `Extra15` `0x0004a870`, `Extra18`
+`0x0004aa50`, `Extra21` `0x0004ac30`, and `Extra30` `0x0004b1d0`.
+
+`Alt5` proves VC4 can put `push 0CC0020h` first when the first call passes
+`state->bitmap_bits` directly, but that form moves the timestamp store and
+bitmap-info load earlier and swaps the saved DC/IAT registers, regressing the
+full function to `34/149`. In the fresh full-candidate build, older isolated
+extra probes `Extra4`, `Extra7`, and `Extra13` are `22/149` because they use
+the same swapped EBX/EDI call-register shape.

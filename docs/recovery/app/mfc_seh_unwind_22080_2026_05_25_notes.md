@@ -92,3 +92,68 @@ probably comes from a prebuilt MFC 4.x runtime object whose author hand-tuned
 the prologue. Tracking as a structural blocker rather than a continued
 source-shape target.
 
+## 2026-06-02 — byte-identical constructor-argument probe
+
+Added a narrow C++ constructor probe. The initial worker build used
+`src/otwin/_recovery/app/mfc_seh_unwind_recovery.cpp`, then the promoted probe
+was moved to `src/otwin/_recovery/zzzz/mfc_seh_unwind_recovery.cpp` so the new
+code links after the existing WIP sources and does not shift the hardcoded
+candidate RVAs for earlier compiler-generated EH rows:
+
+```text
+??0OtMfcCxxCtorArgUnwindProbe@@QAE@HHHH@Z
+```
+
+The probe borrows the positioned-bitmap owner constructor shape that saves only
+ESI, but gives the constructor four stack arguments so the generated epilogue
+uses `ret 10h`. Normal candidate build, with the TU's existing `/GX` handling:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File tools\otmatch\build-match-candidates.ps1 `
+  -Toolchain LegacyMsvc -VcToolsRoot C:\msdev `
+  -OutputDirectory artifacts\otmatch\agent-mfc-22080 `
+  -DefaultOptimization /Od -SemanticOptimization /O1
+```
+
+`diff-symbol-bytes.ps1` against the public constructor symbol start confirms the
+row is not anchored at function entry:
+
+```text
+Candidate RVA: 0x00039445
+Differences:   14 / 14
+```
+
+The byte-closed row window is the compiler-generated epilogue at symbol offset
+`+0x33`. In the initial worker build this was:
+
+```text
+candidate RVA: 0x00039478
+candidate raw: 0x00038878
+symbol offset: +0x33
+original:      64 89 0d 00 00 00 00 5e 8b e5 5d c2 10 00
+candidate:     64 89 0d 00 00 00 00 5e 8b e5 5d c2 10 00
+diffs:         0 / 14
+```
+
+No masks are needed. The manifest must point at the raw candidate RVA for the
+tail window rather than the constructor entry symbol; the initial worker RVA was
+only valid for that scratch build.
+
+Final promotion build after moving the probe to the late-link recovery TU:
+
+```text
+constructor RVA: 0x00067ecd
+symbol offset:   +0x33
+manifest RVA:    0x00067f00
+full verify:     672/856, with 184 deliberate WIP semantic failures
+```
+
+The manifest row uses `candidate_rva=0x00067f00` and no masks. The row was
+verified by the full `match-functions.ps1 -SummaryOnly -AllowMismatches` run on
+2026-06-02.
+
+Later 2026-06-02 WIP additions shifted the late-link recovery TU. The
+hardcoded tail row was re-anchored by masked byte-pattern search to
+`candidate_rva=0x00069520` in the final `681/856` verification build; no masks
+are required.

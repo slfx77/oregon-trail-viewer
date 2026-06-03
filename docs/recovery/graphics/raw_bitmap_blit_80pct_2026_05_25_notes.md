@@ -41,3 +41,27 @@ Source-shape probes:
 - Rebuilding the existing best source with `-SemanticOptimization /O2` did not
   change the best raw or sprite residuals.
 
+Current pass addendum, 2026-06-02:
+
+- Build artifact root:
+  `artifacts/otmatch/agent-raw-blit`.
+- Current manifest WIP symbol
+  `?OtBlitRawIndexedBitmap_004105a0_Semantic@RawIndexedBitmap_004105a0_Semantic@@QAEXPAXHH@Z`
+  still measures `40/187`.
+- Re-measured the alternate tail candidates in
+  `src_otwin__recovery_graphics_raw_indexed_bitmap_stretch_tail_wip.obj`.
+  Best remains
+  `?OtBlitRawIndexedBitmapTailI_004105a0_Wip@RawIndexedBitmap_004105a0_TailWip@@QAEXPAXHH@Z`
+  at `16/187`.
+- Raw diff offsets for TailI:
+  `0x7e 0x7f 0x80 0x81 0x82 0x83 0x84 0x85 0x86 0x87 0x88 0x89 0xab 0xac 0xad 0xae`.
+- Legal mask candidate is only `0xab-0xae`, the `StretchDIBits` IAT operand
+  (`0c d4 43 00` original, candidate link-time import address in the current
+  build). The earlier `0x7e-0x89` bytes are real instruction scheduling.
+- Blocker: original preloads `height,width,y,x` as
+  `edx,ecx,ebx,edi` before pushing `0x00cc0020`. TailI keeps the same
+  registers but schedules `y,height,x,width`. Additional local-order and
+  mixed direct/local dimension probes could either fix the dimension ordering
+  while delaying `x` until after the raster-op push, or preserve TailI's
+  `x` load while keeping the wrong dimension order. No byte-identical or
+  mask-only-valid source candidate was found.
