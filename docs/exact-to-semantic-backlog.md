@@ -7,7 +7,7 @@ Current denominator (after the tenth WIP semantic scaffold-drain redirect
 and the 2026-05-26 no-ASM WIP closes):
 
 - Total functions: `787` (EXE) + `69` (DLL) = `856`
-- Active manifest byte-match baseline: **`681/856`**. The 175 failures are
+- Active manifest byte-match baseline: **`683/856`**. The 173 failures are
   deliberate recovery-source replacements for `_emit` scaffolds and are the
   current reshape queue, not accidental regressions.
 - Last full byte-perfect manifest verification before the WIP redirect:
@@ -19,7 +19,23 @@ and the 2026-05-26 no-ASM WIP closes):
   domain names, subsystem headers, and byte closure. Buildable recovery WIP
   candidates do not count as product semantic until they move out of
   `src/otwin/_recovery/`.
-- Latest WIP manifest verification: `681/856` on 2026-06-02 after
+- Latest WIP manifest verification: `683/856` on 2026-06-03 after
+  promoting `OtAdvanceHuntProjectile_00014450` and
+  `OtHandleChangeRationsAction_0002b610` from readable recovery WIP source
+  shapes; masks cover only WINMM import function-pointer operands,
+  globals/string addresses, IAT slots, VC4 switch jump-table addresses, and
+  direct-call/member-call displacements. The hunt projectile shape preserves
+  the active projectile update, hit/remove handling, and sprite redraw
+  schedule, and the rations action preserves dialog result handling, journey
+  ration mutation, diary message formatting, and the post-action gate. The
+  layout-sensitive `FUN_00405bb9`, `write_char`, and
+  `OtMfcSehUnwindFunclet_00422080` hardcoded candidate RVAs were re-anchored
+  to the current VC4 link at `0x0004531b`, `0x000721d0`, and
+  `0x00069950`; the `__strlwr` row mask was expanded to cover the full
+  direct-call rel32 helper operand exposed by this link shift. Full
+  `match-functions.ps1 -SummaryOnly -AllowMismatches` reports the remaining
+  `173` failures as WIP semantic conversions. Previous WIP verification:
+  `681/856` on 2026-06-02 after
   promoting `OtRunHuntRoundLoop_00014ba0` and
   `OtDestroyRiverCrossingState_00028bf0` from readable recovery WIP source
   shapes; masks cover only USER32/KERNEL/WINMM import function-pointer
