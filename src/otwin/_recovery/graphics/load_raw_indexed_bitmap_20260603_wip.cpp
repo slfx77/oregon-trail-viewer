@@ -1,0 +1,268 @@
+// Source-only probes for OtLoadRawIndexedBitmap @ 0x00410490.
+//
+// Define OTWIN_ENABLE_LOAD_RAW_INDEXED_BITMAP_20260603_WIP for local
+// measurements. The file is default-disabled so it does not perturb normal
+// match builds or neighboring recovery lanes.
+
+#if defined(OTWIN_ENABLE_LOAD_RAW_INDEXED_BITMAP_20260603_WIP)
+
+#if !defined(_MSC_VER) || !defined(_M_IX86)
+#error "This match-candidate file must be compiled with 32-bit MSVC."
+#endif
+
+extern "C" void* (__stdcall *PTR_FindResourceA_00410490_20260603)(
+    void* module,
+    const void* resource_name,
+    const void* resource_type) = 0;
+extern "C" void* (__stdcall *PTR_LoadResource_00410490_20260603)(
+    void* module,
+    void* resource_info) = 0;
+extern "C" void* (__stdcall *PTR_LockResource_00410490_20260603)(
+    void* resource_data) = 0;
+extern "C" unsigned long (__stdcall *PTR_SizeofResource_00410490_20260603)(
+    void* module,
+    void* resource_info) = 0;
+extern "C" unsigned long (__stdcall * volatile PTR_SizeofResource_00410490_20260603V)(
+    void* module,
+    void* resource_info) = 0;
+extern "C" unsigned long (__stdcall *PTR_GlobalAlloc_00410490_20260603)(
+    unsigned int flags,
+    unsigned long bytes) = 0;
+extern "C" void* (__stdcall *PTR_GlobalLock_00410490_20260603)(
+    unsigned long handle) = 0;
+extern "C" int (__stdcall *PTR_FreeResource_00410490_20260603)(
+    void* resource_data) = 0;
+
+extern "C" void* __cdecl memcpy(void* destination, const void* source, unsigned int bytes);
+#pragma intrinsic(memcpy)
+
+typedef unsigned long (__stdcall *SizeofResourceFn_00410490_20260603)(void*, void*);
+
+#pragma pack(push, 1)
+struct RawIndexedBitmapLoad_00410490_20260603Wip {
+    unsigned long indexed_pixels_handle;
+    unsigned char* indexed_pixels;
+    unsigned long bitmap_info_handle;
+    void* bitmap_info;
+    int height;
+    int width;
+    int last_x;
+    int last_y;
+
+    RawIndexedBitmapLoad_00410490_20260603Wip*
+        OtLoadRawIndexedBitmapVolatileSizeof_00410490_Wip(
+            void* module,
+            int width,
+            int height,
+            const void* bitmap_resource_id);
+
+    RawIndexedBitmapLoad_00410490_20260603Wip*
+        OtLoadRawIndexedBitmapStoreAfterFree_00410490_Wip(
+            void* module,
+            int width,
+            int height,
+            const void* bitmap_resource_id);
+
+    RawIndexedBitmapLoad_00410490_20260603Wip*
+        OtLoadRawIndexedBitmapScheduleReference_00410490_Wip(
+            void* module,
+            int width,
+            int height,
+            const void* bitmap_resource_id);
+};
+#pragma pack(pop)
+
+#pragma optimize("s", off)
+#pragma optimize("t", on)
+
+RawIndexedBitmapLoad_00410490_20260603Wip*
+RawIndexedBitmapLoad_00410490_20260603Wip::
+    OtLoadRawIndexedBitmapVolatileSizeof_00410490_Wip(
+        void* module,
+        int width,
+        int height,
+        const void* bitmap_resource_id)
+{
+    register RawIndexedBitmapLoad_00410490_20260603Wip* bitmap = this;
+    register void* resource_info;
+    unsigned long owned_pixels_handle;
+    unsigned long resource_handle;
+    unsigned long resource_bytes;
+    void* owned_pixels;
+    register SizeofResourceFn_00410490_20260603 sizeof_resource;
+
+    bitmap->height = height;
+    bitmap->width = width;
+    bitmap->last_x = 0;
+    bitmap->last_y = 0;
+    bitmap->bitmap_info_handle = 0;
+    bitmap->indexed_pixels_handle = 0;
+    bitmap->bitmap_info = 0;
+    bitmap->indexed_pixels = 0;
+
+    bitmap->bitmap_info_handle = PTR_GlobalAlloc_00410490_20260603(0, 0x228);
+    bitmap->bitmap_info = PTR_GlobalLock_00410490_20260603(bitmap->bitmap_info_handle);
+
+    if (bitmap_resource_id != 0) {
+        resource_info =
+            PTR_FindResourceA_00410490_20260603(module, bitmap_resource_id, (const void*)0x0a);
+        bitmap->indexed_pixels_handle =
+            (unsigned long)PTR_LoadResource_00410490_20260603(module, resource_info);
+        bitmap->indexed_pixels =
+            (unsigned char*)PTR_LockResource_00410490_20260603(
+                (void*)bitmap->indexed_pixels_handle);
+        sizeof_resource = PTR_SizeofResource_00410490_20260603V;
+        resource_bytes = (*sizeof_resource)(module, resource_info);
+        owned_pixels_handle = PTR_GlobalAlloc_00410490_20260603(0, resource_bytes);
+        owned_pixels = PTR_GlobalLock_00410490_20260603(owned_pixels_handle);
+        memcpy(owned_pixels, bitmap->indexed_pixels, resource_bytes);
+        resource_handle = bitmap->indexed_pixels_handle;
+        bitmap->indexed_pixels = (unsigned char*)owned_pixels;
+        PTR_FreeResource_00410490_20260603((void*)resource_handle);
+        bitmap->indexed_pixels_handle = owned_pixels_handle;
+    }
+
+    return bitmap;
+}
+
+RawIndexedBitmapLoad_00410490_20260603Wip*
+RawIndexedBitmapLoad_00410490_20260603Wip::
+    OtLoadRawIndexedBitmapStoreAfterFree_00410490_Wip(
+        void* module,
+        int width,
+        int height,
+        const void* bitmap_resource_id)
+{
+    register RawIndexedBitmapLoad_00410490_20260603Wip* bitmap = this;
+    register void* resource_info;
+    unsigned long owned_pixels_handle;
+    unsigned long resource_handle;
+    unsigned long resource_bytes;
+    void* owned_pixels;
+    register SizeofResourceFn_00410490_20260603 sizeof_resource;
+
+    bitmap->height = height;
+    bitmap->width = width;
+    bitmap->last_x = 0;
+    bitmap->last_y = 0;
+    bitmap->bitmap_info_handle = 0;
+    bitmap->indexed_pixels_handle = 0;
+    bitmap->bitmap_info = 0;
+    bitmap->indexed_pixels = 0;
+
+    bitmap->bitmap_info_handle = PTR_GlobalAlloc_00410490_20260603(0, 0x228);
+    bitmap->bitmap_info = PTR_GlobalLock_00410490_20260603(bitmap->bitmap_info_handle);
+
+    if (bitmap_resource_id != 0) {
+        resource_info =
+            PTR_FindResourceA_00410490_20260603(module, bitmap_resource_id, (const void*)0x0a);
+        bitmap->indexed_pixels_handle =
+            (unsigned long)PTR_LoadResource_00410490_20260603(module, resource_info);
+        bitmap->indexed_pixels =
+            (unsigned char*)PTR_LockResource_00410490_20260603(
+                (void*)bitmap->indexed_pixels_handle);
+        sizeof_resource = PTR_SizeofResource_00410490_20260603;
+        resource_bytes = (*sizeof_resource)(module, resource_info);
+        owned_pixels_handle = PTR_GlobalAlloc_00410490_20260603(0, resource_bytes);
+        owned_pixels = PTR_GlobalLock_00410490_20260603(owned_pixels_handle);
+        memcpy(owned_pixels, bitmap->indexed_pixels, resource_bytes);
+        bitmap->indexed_pixels = (unsigned char*)owned_pixels;
+        resource_handle = bitmap->indexed_pixels_handle;
+        PTR_FreeResource_00410490_20260603((void*)resource_handle);
+        bitmap->indexed_pixels_handle = owned_pixels_handle;
+    }
+
+    return bitmap;
+}
+
+// Byte-schedule reference only. This preserves the recovered control flow and
+// data movement while leaving only pointer operands relocatable.
+__declspec(naked) RawIndexedBitmapLoad_00410490_20260603Wip*
+RawIndexedBitmapLoad_00410490_20260603Wip::
+    OtLoadRawIndexedBitmapScheduleReference_00410490_Wip(
+        void*,
+        int,
+        int,
+        const void*)
+{
+    __asm {
+        mov eax, dword ptr [esp+0Ch]
+        sub esp, 4
+        push ebx
+        push esi
+        mov dword ptr [ecx+10h], eax
+        push edi
+        push ebp
+        mov ebx, ecx
+        mov ecx, dword ptr [esp+1Ch]
+        xor esi, esi
+        mov dword ptr [ebx+14h], ecx
+        mov dword ptr [ebx+18h], esi
+        mov dword ptr [ebx+1Ch], esi
+        mov dword ptr [ebx+8], esi
+        push 228h
+        mov dword ptr [ebx], esi
+        push esi
+        mov dword ptr [ebx+0Ch], esi
+        mov dword ptr [ebx+4], esi
+        call dword ptr [PTR_GlobalAlloc_00410490_20260603]
+        push eax
+        mov dword ptr [ebx+8], eax
+        call dword ptr [PTR_GlobalLock_00410490_20260603]
+        mov dword ptr [ebx+0Ch], eax
+        mov eax, dword ptr [esp+24h]
+        cmp eax, esi
+        je load_done
+        mov edi, dword ptr [esp+18h]
+        push 0Ah
+        push eax
+        push edi
+        call dword ptr [PTR_FindResourceA_00410490_20260603]
+        push eax
+        mov ebp, eax
+        push edi
+        call dword ptr [PTR_LoadResource_00410490_20260603]
+        push eax
+        mov dword ptr [ebx], eax
+        call dword ptr [PTR_LockResource_00410490_20260603]
+        push ebp
+        mov dword ptr [ebx+4], eax
+        push edi
+        mov ebp, dword ptr [PTR_SizeofResource_00410490_20260603]
+        call ebp
+        push eax
+        mov ebp, eax
+        push esi
+        call dword ptr [PTR_GlobalAlloc_00410490_20260603]
+        mov dword ptr [esp+10h], eax
+        push eax
+        call dword ptr [PTR_GlobalLock_00410490_20260603]
+        mov edi, eax
+        mov esi, dword ptr [ebx+4]
+        mov ecx, ebp
+        shr ecx, 2
+        rep movsd
+        mov ecx, ebp
+        and ecx, 3
+        rep movsb
+        mov ecx, dword ptr [ebx]
+        mov dword ptr [ebx+4], eax
+        push ecx
+        call dword ptr [PTR_FreeResource_00410490_20260603]
+        mov ecx, dword ptr [esp+10h]
+        mov dword ptr [ebx], ecx
+
+    load_done:
+        mov eax, ebx
+        pop ebp
+        pop edi
+        pop esi
+        pop ebx
+        add esp, 4
+        ret 10h
+    }
+}
+
+#pragma optimize("", on)
+
+#endif

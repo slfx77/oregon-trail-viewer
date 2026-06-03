@@ -1,0 +1,127 @@
+# OtRunTheftEvent WIP - 2026-06-03
+
+Target: `OtRunTheftEvent_00017de0`, `Oregon32.exe` RVA `0x00017de0`,
+VA `0x00417de0`, size `0x235` / 565 bytes.
+
+Owned WIP TU: `src/otwin/_recovery/trail/run_theft_event_20260603_wip.cpp`.
+
+## Manifest And Baseline
+
+- Manifest row currently targets `_OtRunTheftEvent_00017de0_Wip`.
+- Row note records the prior broad drain attempt as `558/565` residual on
+  2026-05-21.
+- Exact scaffold: `src/otwin/_exact/generated/coverage_bulk_scaffold.cpp`,
+  `OtRunTheftEvent_00017de0_Exact_RealCpp`.
+- Ghidra source used: `tools/ghidra/otwin32/output/ninetythird_graphics_decompile.c`,
+  `OtRunTheftEvent @ 00417de0`.
+- Baseline VC4 build was attempted before and after this WIP. In both cases it
+  compiled this TU when default-disabled, then failed at the existing final
+  link step with `LINK : fatal error LNK1141: failure during build of exports
+  file`. No full-manifest validation was possible in this workspace state.
+
+## Recovered Behavior
+
+The event allocates a 26-byte, 13-entry signed-short adjustment list with C++
+`new`, then clears it through the adjustment-list constructor. The allocation
+requires `/GX` to get the same VC4 EH/new cleanup family as the original.
+
+The random theft category is `OtRandomBelow(4)`:
+
+- `0`: steal `1..oxen_count` oxen. A separate `OtRandomBelow(4) == 0` clears
+  the ox-sick flag. If all oxen are stolen, clear the ox-sick flag and set the
+  low route-stop/shortage flag byte bit `1`.
+- `1`: steal `1..clothing` clothing.
+- `2`: steal `1..100` bullets.
+- `3`: steal `1..100` food, stored in adjustment slot `6`.
+
+After the chosen item loss, it calls the loss adjustment helper and checks
+whether any entries survived clamping. If none did, it falls back to cash:
+slot `7 = OtRandomBelow(100) + 1`, apply loss again, then if cash is below
+`100` cents it backs out one dollar by decrementing slot `7` and adding `100`
+cents. If that leaves slot `7 < 1`, the event suppresses the message.
+
+When a loss remains, the event primes the active trail-event context, loads the
+singular/plural unit string at `900 + item_slot * 2 + (amount > 1)`, formats
+`"%d %s"`, assigns the formatted quantity text to the event-text argument,
+formats message `0x338`, and sends `0x477` to the trail event dialog if any
+party member is alive or the runner's message count is `1`. It then deletes the
+adjustment list.
+
+## Nearby Patterns
+
+- `OtRunFoodSpoilageEvent_00017a10` is the closest byte-closed message-tail
+  pattern: two stack text buffers, `LoadStringA`, `wsprintfA`, event-text
+  argument assignment, `OtFormatGameMessageText`, living-member gate, and
+  `SendMessageA`.
+- `run_wagon_fire_event_20260603*_wip.cpp` and
+  `abandoned_wagon_event_20260602_wip.cpp` show the same adjustment-list object
+  pattern. The useful shape here is a class-local `operator new` wrapper plus
+  `/GX`; the helper-factored version moved the switch out of the target body.
+- `OtApplyLossEventAdjustmentList_0001a660` remains a broad WIP, but the caller
+  shape is clearly `mov ecx, adjustments; call helper`.
+
+## Attempts
+
+WIP candidates are default-disabled behind
+`OTWIN_ENABLE_RUN_THEFT_EVENT_20260603_WIP`.
+
+Commands run:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\otmatch\build-match-candidates.ps1 -Toolchain LegacyMsvc -VcToolsRoot C:\msdev -OutputDirectory artifacts\otmatch\vc40 -DefaultOptimization /Od -SemanticOptimization /O1
+
+C:\msdev\bin\cl.exe /nologo /c /Gd /Zl /O1 /GX /DOTWIN_ENABLE_RUN_THEFT_EVENT_20260603_WIP=1 /Foartifacts\otmatch\run-theft-event-20260603\run_theft_event_20260603_wip.obj src\otwin\_recovery\trail\run_theft_event_20260603_wip.cpp
+
+C:\msdev\bin\link.exe /nologo /DLL /NOENTRY /INCREMENTAL:NO /OPT:NOREF /DEBUG /FORCE:UNRESOLVED /MAP:artifacts\otmatch\run-theft-event-20260603\run_theft_event_20260603_wip.map /PDB:artifacts\otmatch\run-theft-event-20260603\run_theft_event_20260603_wip.pdb /OUT:artifacts\otmatch\run-theft-event-20260603\run_theft_event_20260603_wip.dll artifacts\otmatch\run-theft-event-20260603\run_theft_event_20260603_wip.obj
+
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\otmatch\diff-symbol-bytes.ps1 -OriginalPath "Sample\Oregon Trail CD\OTWIN32\Oregon32.exe" -OriginalRva 0x00017de0 -Size 0x235 -CandidatePath artifacts\otmatch\run-theft-event-20260603\run_theft_event_20260603_wip.dll -CandidateMapPath artifacts\otmatch\run-theft-event-20260603\run_theft_event_20260603_wip.map -CandidateSymbol "?OtRunTheftEventLocalNew_20260603_Wip@TrailEventRunner_00417de0_20260603@@QAEXXZ" -DumpHex
+```
+
+Forced-link artifacts live under:
+`artifacts/otmatch/run-theft-event-20260603`.
+
+Measured symbols:
+
+- `?OtRunTheftEvent_20260603_Wip@TrailEventRunner_00417de0_20260603@@QAEXXZ`:
+  helper-factored readable candidate, `518/565` raw residual. Poor shape
+  because the switch is emitted in a separate helper.
+- `?OtRunTheftEventLocalNew_20260603_Wip@TrailEventRunner_00417de0_20260603@@QAEXXZ`:
+  first inline attempt, `480/565`.
+- `?OtRunTheftEventLocalNew_20260603_Wip@TrailEventRunner_00417de0_20260603@@QAEXXZ`:
+  after forcing the switch selector through 16-bit promotion and reworking the
+  clothing amount temporary, `375/565`.
+
+The `375/565` figure is from a forced single-object DLL with unresolved
+externals. Treat absolute address, IAT, call-target, jump-table-address, and EH
+handler bytes in that artifact as artificial. The residual is still useful for
+instruction schedule and register-shape inspection, not as an acceptance diff.
+
+## Residual And Blockers
+
+Not byte-closed. No manifest, backlog, product source, or exact scaffold edits
+were made.
+
+The best `LocalNew` variant now matches the original EH prologue, stack
+allocation, saved `this`, constructor cleanup state, 16-bit switch selector,
+and broad switch/control-flow family. Remaining mismatches are not legally
+maskable yet:
+
+- Clothing arm still emits `add ax, di` where the original uses `inc ax`.
+- Several case-arm branch spans differ by one byte because of that schedule.
+- Message-tail setup is close but not exact: the candidate loads
+  `PTR_LoadStringA_004177e0` before the early pushes, while the original pushes
+  length and buffer first, then loads the function pointer.
+- The `SendMessageA` tail uses a different event/message-count register
+  schedule than the original.
+- Full candidate DLL relink is blocked by the existing workspace-wide
+  `LNK1141`, so no authoritative full-manifest result or accepted mask audit
+  can be produced from this state.
+
+Potential next levers:
+
+- Try a direct imported `LoadStringA` call versus the explicit function-pointer
+  local, as in the food-spoilage closed variants.
+- Find a source expression that keeps `di == item_slot` live in case `1` but
+  forces `inc ax` after the random call.
+- If this promotes later, add per-file `/GX` for the enabled TU; without `/GX`
+  the new/EH frame will not match the original family.

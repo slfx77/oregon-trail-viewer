@@ -376,6 +376,18 @@ foreach ($sourceRecord in $sourceRecords) {
     if ($sourceFile.Name -eq "destroy_hunt_dialog_state_20260602_wip.cpp") {
         $compileArgs += "/GX"
     }
+    if ($sourceFile.Name -eq "init_landmark_display_20260603b_wip.cpp") {
+        $compileArgs += "/GX"
+    }
+    if ($sourceFile.Name -eq "init_landmark_display_20260603.cpp") {
+        $compileArgs += "/GX"
+    }
+    if ($sourceFile.Name -eq "string_resource_group_load_20260603.cpp") {
+        $compileArgs += "/GX"
+    }
+    if ($sourceFile.Name -eq "window_object_attach_dispatch_20260603.cpp") {
+        $compileArgs += "/GX"
+    }
     if ($sourceFile.Name -eq "scaffold_drain_to_50_wip.cpp") {
         $compileArgs += "/Oy-"
     }

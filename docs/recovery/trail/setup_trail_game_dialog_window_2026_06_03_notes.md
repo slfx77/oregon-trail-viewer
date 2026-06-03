@@ -1,0 +1,124 @@
+# OtSetupTrailGameDialogWindow WIP - 2026-06-03
+
+Target: `OtSetupTrailGameDialogWindow_0002ee60`, `Oregon32.exe` RVA
+`0x0002ee60`, VA `0x0042ee60`, size `0x128`.
+
+Manifest row remains unchanged and still points at
+`_OtSetupTrailGameDialogWindow_0002ee60_Wip`. No manifest, backlog, generated
+exact source, or product TU edits were made.
+
+## Source
+
+New guarded TU:
+`src/otwin/_recovery/trail/setup_trail_game_dialog_window_20260603_wip.cpp`.
+
+The TU defaults off:
+`OTWIN_ENABLE_SETUP_TRAIL_GAME_DIALOG_WINDOW_20260603_WIP` defaults to `0`.
+
+## Build Notes
+
+The normal long output path hit the Windows command-line limit after the dirty
+tree accumulated many WIP files:
+
+`Program 'link.exe' failed to run: The filename or extension is too long`
+
+Using short output directories allowed the required repo build script to
+complete.
+
+Default-disabled verification:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\otmatch\build-match-candidates.ps1 `
+  -Toolchain LegacyMsvc -VcToolsRoot C:\msdev `
+  -OutputDirectory c `
+  -DefaultOptimization /Od -SemanticOptimization /O1
+```
+
+Focused enabled `/GX` verification:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -Command `
+  "& tools\otmatch\build-match-candidates.ps1 -Toolchain LegacyMsvc -VcToolsRoot C:\msdev -OutputDirectory b -DefaultOptimization /Od -SemanticOptimization /O1 -ExtraCompileFlags @('/DOTWIN_ENABLE_SETUP_TRAIL_GAME_DIALOG_WINDOW_20260603_WIP=1','/GX')"
+```
+
+The retained `b` output was moved under ignored
+`artifacts/otmatch/setup-ee60-20260603-gx` after diffing.
+
+The default-disabled scratch build (`c`, removed after verification) leaves the
+manifest-owned root WIP residual at `289/296`:
+
+- Symbol: `_OtSetupTrailGameDialogWindow_0002ee60_Wip`
+- Candidate RVA: `0x0004e500`
+
+## Candidates
+
+Focused artifact dir: `artifacts/otmatch/setup-ee60-20260603-gx`.
+
+| Symbol | Candidate RVA | Raw residual |
+| --- | ---: | ---: |
+| `_OtSetupTrailGameDialogWindowTempsNewExpr_20260603_Wip` | `0x0005f150` | `247/296` |
+| `_OtSetupTrailGameDialogWindowBaseUnitsLocalWidth_20260603_Wip` | `0x0005eed0` | `249/296` |
+| `_OtSetupTrailGameDialogWindowExplicitInitResult_20260603_Wip` | `0x0005f010` | `250/296` |
+| `_OtSetupTrailGameDialogWindowManualConstruct_20260603_Wip` | `0x0005f290` | `290/296` |
+
+Best preserved WIP:
+`_OtSetupTrailGameDialogWindowTempsNewExpr_20260603_Wip`.
+
+Raw diff command:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\otmatch\diff-symbol-bytes.ps1 `
+  -OriginalPath "Sample\Oregon Trail CD\OTWIN32\Oregon32.exe" `
+  -OriginalRva 0x0002ee60 -Size 0x128 `
+  -CandidatePath artifacts\otmatch\setup-ee60-20260603-gx\otwin-match-candidates.dll `
+  -CandidateMapPath artifacts\otmatch\setup-ee60-20260603-gx\otwin-match-candidates.map `
+  -CandidateSymbol _OtSetupTrailGameDialogWindowTempsNewExpr_20260603_Wip `
+  -DumpHex
+```
+
+Raw diff result:
+
+- Original RVA: `0x0002ee60`
+- Candidate RVA: `0x0005f150`
+- Size: `296` bytes
+- Differences: `247 / 296`
+- First drift after legal EH handler operand is at the
+  `GetDialogBaseUnits` load/call sequence:
+  original `8B 3D <iat>; FF D7`, candidate `8B 1D <iat>; FF D3`.
+
+## Mask Review
+
+Not promotable. Some individual address operands are legal mask candidates in
+isolation, but the surrounding instruction bytes do not match.
+
+Legal address/import/direct-call operands present in the best WIP include:
+
+- `0x0c-0x0f`: EH handler address operand.
+- `0x28-0x2b`: `GetParent` IAT operand.
+- `0x2f-0x32`: first `GetClientRect` IAT operand.
+- `0x35-0x38`: `GetDialogBaseUnits` IAT operand, but offset `0x34` is a
+  non-maskable ModRM/register drift (`edi` vs `ebx` load).
+- Later `E8` direct-call operands for `OtScaleDialogChildFromDialogUnits`,
+  allocation, constructor, and init are address operands, but they are not
+  closure-ready because nearby stack/register scheduling is still different.
+
+## Non-Maskable Blockers
+
+- Base-unit function pointer register differs: original caches
+  `GetDialogBaseUnits` in `edi` and calls `edi`; best WIP uses `ebx`.
+- Width/height local/register roles are swapped before the child-control loops:
+  original stores the low word in `[ebp-10]` and keeps the high word in `edi`;
+  best WIP keeps the low word in `edi` and stores the high word in `[ebp-10]`.
+- `SetWindowPos` argument scheduling differs. The original computes
+  `x` in `ecx`, `y` in `edx`, then pushes height/width/y/x; best WIP computes
+  temp width/height in `edx`/`ebx` and stores the base-unit high word during the
+  push run.
+- Both child-control loops have the same high/low base-unit argument inversion,
+  so the loop bodies are instruction-shape mismatches, not address-only drift.
+- The `new` path keeps the broad `/GX` EH surface, but result storage/test uses
+  `eax` in the best WIP while the original stores through `ecx` after
+  constructor return.
+- Successful init tail still emits an explicit `add esp,8` before the epilogue;
+  original jumps to the shared epilogue and relies on `mov esp, ebp`.
+
+No promotion or mask was attempted.

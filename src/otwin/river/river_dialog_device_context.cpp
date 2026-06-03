@@ -7,6 +7,17 @@
 
 #include "river_runtime.h"
 
+extern "C" __declspec(dllimport) void* __stdcall GlobalLock(void* handle);
+extern "C" __declspec(dllimport) int __stdcall GetWindowTextLengthA(
+    void* window);
+extern "C" __declspec(dllimport) int __stdcall GetWindowTextA(
+    void* window,
+    char* text,
+    int max_count);
+extern "C" __declspec(dllimport) int __stdcall SetWindowTextA(
+    void* window,
+    const char* text);
+
 extern "C" char g_riverDialogDeviceContextConfirmText_0040fb70[1] = {0};
 extern "C" char g_riverDialogDeviceContextRetryText_0040fb70[1] = {0};
 extern "C" char g_riverDialogDeviceContextCaption_0040fb70[1] = {0};
@@ -25,6 +36,7 @@ extern "C" int (__stdcall *PTR_MessageBoxA_0040fb70)(
     unsigned int type) = 0;
 extern "C" int (__stdcall *PTR_DestroyWindowLike_0040fb70)(void* window) = 0;
 
+#pragma comment(lib, "kernel32.lib")
 #pragma comment(lib, "user32.lib")
 
 extern "C" void* __cdecl memcpy(void* destination, const void* source, unsigned int size);
@@ -296,25 +308,29 @@ void RiverDialogDeviceContext_0040fb70::OtRiver_BlitDialogClientAreaDependency_R
 {
 }
 
+#pragma optimize("s", off)
+#pragma optimize("t", on)
+
 void RiverDialogDeviceContext_0040fb70::
     OtRiver_BlitDialogClientArea_0040fe00_RealCpp(unsigned int deleted_count)
 {
     char* journal_text = static_cast<char*>(
-        PTR_GlobalLock_0040fe00(g_trailJournalTextBufferHandle_0040fe00));
-    if (journal_text == 0) {
-        return;
+        GlobalLock(g_trailJournalTextBufferHandle_0040fe00));
+    if (journal_text != 0) {
+        int text_length = GetWindowTextLengthA(window);
+        GetWindowTextA(window, journal_text, text_length);
+
+        char* shifted_text = journal_text + deleted_count;
+        unsigned int retained_count = 0x7d00 - deleted_count;
+        memcpy(journal_text, shifted_text, retained_count);
+        memset(journal_text + 0x7d00 - deleted_count, 0, deleted_count);
+
+        SetWindowTextA(window, journal_text);
+        SendMessageA(window, 0x00c5, 0x7cff, 0);
+        reinterpret_cast<EditCaretState_0040feb0_37pct*>(this)->
+            OtMoveEditCaretToEndAlt19_0040feb0_37pct();
+        GlobalUnlock(g_trailJournalTextBufferHandle_0040fe00);
     }
-
-    int text_length = PTR_GetWindowTextLengthA_0040fe00(window);
-    PTR_GetWindowTextA_0040fe00(window, journal_text, text_length);
-
-    unsigned int retained_count = 0x7d00 - deleted_count;
-    memcpy(journal_text, journal_text + deleted_count, retained_count);
-    memset(journal_text + retained_count, 0, deleted_count);
-
-    PTR_SetWindowTextA_0040fe00(window, journal_text);
-    PTR_SendMessageA_0040fe00(window, 0x00c5, 0x7cff, 0);
-    reinterpret_cast<EditCaretState_0040feb0_37pct*>(this)->
-        OtMoveEditCaretToEndAlt19_0040feb0_37pct();
-    PTR_GlobalUnlock_0040fe00(g_trailJournalTextBufferHandle_0040fe00);
 }
+
+#pragma optimize("", on)

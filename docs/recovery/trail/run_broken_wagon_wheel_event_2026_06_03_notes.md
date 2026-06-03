@@ -1,0 +1,189 @@
+# OtRunBrokenWagonWheelEvent recovery notes - 2026-06-03
+
+Scope: `OtRunBrokenWagonWheelEvent` at `0x004173d0`, size `0x70`.
+
+Workspace baseline:
+
+- `git status --short --branch` already showed unrelated dirty recovery and
+  manifest work. This pass did not edit the manifest, backlog, exact scaffold,
+  or promotion sources.
+- Full manifest summary from `artifacts/otmatch/vc40` was already failing
+  `171/856`; `OtRunBrokenWagonWheelEvent` was one of the existing WIP
+  mismatches. Treat that as active workspace state, not a clean regression from
+  this probe.
+- Existing retained best before this pass:
+  `?OtRunBrokenWagonWheelEventAlt23_004173d0_RealCpp@TrailEventRunner_004173d0@@QAEXXZ`,
+  candidate RVA `0x00054f90`, raw residual `39/112`.
+
+Source probe:
+
+- Added default-disabled WIP TU:
+  `src/otwin/_recovery/trail/run_broken_wagon_wheel_event_20260603_wip.cpp`.
+- Enable with:
+  `/DOTWIN_ENABLE_RUN_BROKEN_WAGON_WHEEL_EVENT_20260603_WIP=1`.
+- The first default-disabled build used a long output directory and reached
+  the new TU but failed at link with `The filename or extension is too long`.
+  Short output paths were used for the real measurements.
+
+Commands used:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\otmatch\build-match-candidates.ps1 -Toolchain LegacyMsvc -VcToolsRoot C:\msdev -OutputDirectory artifacts\otmatch\bw03d -DefaultOptimization /Od -SemanticOptimization /O1
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\otmatch\build-match-candidates.ps1 -Toolchain LegacyMsvc -VcToolsRoot C:\msdev -OutputDirectory artifacts\otmatch\bw03e3 -DefaultOptimization /Od -SemanticOptimization /O1 -ExtraCompileFlags /DOTWIN_ENABLE_RUN_BROKEN_WAGON_WHEEL_EVENT_20260603_WIP=1
+```
+
+Final enabled probe scan:
+
+| Probe | Candidate RVA | Raw residual |
+| --- | ---: | ---: |
+| `ProbeA` | `0x0005ed60` | `42/112` |
+| `ProbeB` | `0x0005edd0` | `39/112` |
+| `ProbeC` | `0x0005ee40` | `39/112` |
+| `ProbeD` | `0x0005eeb0` | `55/112` |
+| `ProbeE` | `0x0005ef30` | `39/112` |
+| `ProbeF` | `0x0005efa0` | `63/112` |
+| `ProbeG` | `0x0005f010` | `38/112` |
+| `ProbeH` | `0x0005f080` | `63/112` |
+| `ProbeI` | `0x0005f0f0` | `42/112` |
+| `ProbeJ` | `0x0005f160` | `78/112` |
+| `ProbeK` | `0x0005f1d0` | `76/112` |
+| `ProbeL` | `0x0005f240` | `78/112` |
+
+Best measured probe:
+
+- Symbol:
+  `?OtRunBrokenWagonWheelEventProbeG_20260603@TrailEventRunner_BrokenWagonWheel_20260603@@QAEXXZ`
+- Artifact:
+  `artifacts/otmatch/bw03e3/otwin-match-candidates.dll`
+- Candidate RVA: `0x0005f010`
+- Raw diff offsets:
+  `0x02, 0x03, 0x04, 0x05, 0x0c, 0x0d, 0x0e, 0x0f, 0x18, 0x19, 0x1a, 0x1b, 0x20, 0x21, 0x22, 0x23, 0x26, 0x27, 0x28, 0x29, 0x2a, 0x2b, 0x2c, 0x2d, 0x30, 0x35, 0x39, 0x3a, 0x41, 0x42, 0x43, 0x44, 0x46, 0x4a, 0x4d, 0x50, 0x5b, 0x63`.
+
+Legal mask ranges if the hard bytes ever close:
+
+- `0x02-0x05`: `g_appInstance` absolute address operand.
+- `0x0c-0x0f`: `g_trailEventTempText` immediate address pushed for
+  `LoadStringA`.
+- `0x18-0x1b`: `LoadStringA` IAT operand.
+- `0x20-0x23`: `g_journeyState` absolute address operand.
+- `0x26-0x2d`: `g_trailEventTextArgument` store address plus
+  `g_trailEventTempText` immediate value.
+- `0x38-0x3b`: direct call displacement to
+  `OtResolveBrokenSupplyEventDependency_RealCpp`; the raw diff only reports
+  `0x39-0x3a` here because two displacement bytes happen to match in this
+  layout.
+- `0x41-0x44`: tail reload of `g_journeyState`.
+
+Remaining non-maskable bytes after those legal masks:
+
+- `0x30`: original `mov ax,[ecx+9eh]`; Probe G emits
+  `mov dx,[ecx+9eh]`.
+- `0x35`: original `push eax`; Probe G emits `push edx`.
+- `0x46`: original computes the route-stop flag pointer in `esi`; Probe G
+  uses `ecx`.
+- `0x4a`: original reads flags from `[esi]`; Probe G reads from `[ecx]`.
+- `0x4d`: original copies `dx` into `cx`; Probe G copies `dx` into `si`.
+- `0x50`: original masks `cx`; Probe G masks `si`.
+- `0x5b`: original tests `cx`; Probe G tests `si`.
+- `0x63`: original stores flags through `[esi]`; Probe G stores through
+  `[ecx]`.
+
+Conclusion:
+
+No promotable closure was found. Probe G ties the same source shape as the
+older best except for a coincidental direct-call displacement byte, so the real
+blocker remains the same allocator split: the resolver argument wants
+`AX/EAX`, and the tail wants `EDI=journey`, `ESI=&route_stop_flags`,
+`DX=route_stop_flags`, `CX=spare_mask`. Probe D can move the spare mask into
+`CX`, but only by moving the flag pointer and route flags to the wrong
+registers, so it is not useful for promotion.
+
+Final guardrail:
+
+- Default-disabled rebuild after all edits:
+  `artifacts/otmatch/bw03df/otwin-match-candidates.dll`.
+- Full manifest summary remained at the pre-existing workspace state:
+  `171/856` failures, including the existing `OtRunBrokenWagonWheelEvent`
+  WIP row.
+- One-symbol diff for the manifest-adjacent retained best
+  `?OtRunBrokenWagonWheelEventAlt23_004173d0_RealCpp@TrailEventRunner_004173d0@@QAEXXZ`
+  stayed at `39/112` raw residual, confirming the new TU is inert without the
+  enable macro.
+
+## Follow-up pass - 2026-06-03
+
+Scope:
+
+- Stayed on `OtRunBrokenWagonWheelEvent` only.
+- Did not edit `tools/otmatch/functions.vc40-real-cpp.csv`,
+  `docs/exact-to-semantic-backlog.md`, exact scaffolds, or promotion sources.
+- Current manifest row in this dirty tree:
+  `"OtRunBrokenWagonWheelEvent","Oregon32.exe","0x004173d0","0x000173d0","0x00000070","","","?OtRunBrokenWagonWheelEventAlt12_004173d0_RealCpp@TrailEventRunner_004173d0@@QAEXXZ","","","WIP semantic conversion replacing the _emit scaffold; measured 36/112 residual on 2026-05-24 and needs broken-supply source-shape follow-up."`
+
+Baseline/current verification:
+
+- The normal long output path still fails in this dirty tree at link with
+  `The filename or extension is too long`; short `a\...` output paths are
+  required while many WIP TUs are present.
+- Default-disabled build before this pass:
+  `a\wgw0\otwin-match-candidates.dll`; full manifest summary was
+  `408/856` failures and included `OtRunBrokenWagonWheelEvent`.
+- Default-disabled build after this pass:
+  `a\wgw5\otwin-match-candidates.dll`; full manifest summary was
+  `407/856` failures and still included `OtRunBrokenWagonWheelEvent`.
+  Treat both counts as dirty-workspace state, not a clean signal from this
+  guarded WIP TU.
+- Current manifest-adjacent candidate
+  `?OtRunBrokenWagonWheelEventAlt12_004173d0_RealCpp@TrailEventRunner_004173d0@@QAEXXZ`
+  at `a\wgw5` is `103/112` raw residual, candidate RVA `0x00055250`.
+
+Commands used:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\otmatch\build-match-candidates.ps1 -Toolchain LegacyMsvc -VcToolsRoot C:\msdev -OutputDirectory a\wgw0 -DefaultOptimization /Od -SemanticOptimization /O1
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\otmatch\match-functions.ps1 -ManifestPath tools\otmatch\functions.vc40-real-cpp.csv -OriginalPath "Sample\Oregon Trail CD\OTWIN32\Oregon32.exe" -OriginalDllPath "Sample\Oregon Trail CD\OTWIN32\OREGON32.DLL" -CandidatePath a\wgw0\otwin-match-candidates.dll -CandidateMapPath a\wgw0\otwin-match-candidates.map -CandidateLcmtPath a\wgw0\otwin-match-candidates-lcmt.dll -CandidateLcmtMapPath a\wgw0\otwin-match-candidates-lcmt.map -CandidateDllcrtPath a\wgw0\otwin-match-candidates-dllcrt.dll -CandidateDllcrtMapPath a\wgw0\otwin-match-candidates-dllcrt.map -SummaryOnly
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\otmatch\build-match-candidates.ps1 -Toolchain LegacyMsvc -VcToolsRoot C:\msdev -OutputDirectory a\wgw1 -DefaultOptimization /Od -SemanticOptimization /O1 -ExtraCompileFlags /DOTWIN_ENABLE_RUN_BROKEN_WAGON_WHEEL_EVENT_20260603_WIP=1
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\otmatch\build-match-candidates.ps1 -Toolchain LegacyMsvc -VcToolsRoot C:\msdev -OutputDirectory a\wgw4 -DefaultOptimization /Od -SemanticOptimization /O1 -ExtraCompileFlags /DOTWIN_ENABLE_RUN_BROKEN_WAGON_WHEEL_EVENT_20260603_WIP=1
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\otmatch\build-match-candidates.ps1 -Toolchain LegacyMsvc -VcToolsRoot C:\msdev -OutputDirectory a\wgw5 -DefaultOptimization /Od -SemanticOptimization /O1
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\otmatch\diff-symbol-bytes.ps1 -OriginalPath "Sample\Oregon Trail CD\OTWIN32\Oregon32.exe" -OriginalRva 0x000173d0 -Size 0x70 -CandidatePath a\wgw5\otwin-match-candidates.dll -CandidateMapPath a\wgw5\otwin-match-candidates.map -CandidateSymbol "?OtRunBrokenWagonWheelEventAlt12_004173d0_RealCpp@TrailEventRunner_004173d0@@QAEXXZ" -DumpHex
+```
+
+Focused measurements:
+
+| Probe | Candidate RVA | Raw residual | Notes |
+| --- | ---: | ---: | --- |
+| `ProbeB` | `0x0005fb40` in `a\wgw1` | `39/112` | Current best existing WIP shape before edits; correct control flow but uses `DX/EDX` for the resolver argument and `ECX/SI` for the tail flag pointer/mask. |
+| `ProbeD` | `0x0005fc20` in `a\wgw1` | `55/112` | Moves the spare mask into `CX`, but shifts the flag pointer and route flags to the wrong registers and grows the tail. |
+| `ProbeP` | `0x000601f0` in `a\wgw4` | `43/112` | New isolated tail-probe class; keeps the same tail register split as `ProbeB` and worsens pre-call scheduling. |
+
+New source-shape probes retained:
+
+- `ProbeM` through `ProbeP` live in
+  `src/otwin/_recovery/trail/run_broken_wagon_wheel_event_20260603_wip.cpp`
+  under the existing default-disabled macro.
+- `ProbeM`, `ProbeN`, and `ProbeO` regressed to `102/112` or `103/112`
+  because VC4 cached the `LoadStringA` function pointer and changed the
+  prologue/call shape.
+- A local volatile function-pointer experiment was measured at `a\wgw3` and
+  discarded from source; it restored neither the old `39/112` shape nor the
+  desired tail allocation.
+
+Legal mask ranges if the hard bytes ever close:
+
+- Decimal `2-5`: `g_appInstance` absolute address operand.
+- Decimal `12-15`: `g_trailEventTempText` immediate address.
+- Decimal `24-27`: `LoadStringA` IAT/function-pointer operand.
+- Decimal `32-35`: `g_journeyState` absolute address operand.
+- Decimal `38-45`: `g_trailEventTextArgument` store address plus
+  `g_trailEventTempText` immediate value.
+- Decimal `56-59`: direct call displacement to
+  `OtResolveBrokenSupplyEventDependency_RealCpp`.
+- Decimal `65-68`: tail reload of `g_journeyState`.
+
+Conclusion:
+
+Not promotable. The best semantic source shape in this pass remains
+`39/112` raw residual before masks, with non-maskable register allocation
+still at the resolver argument (`AX/EAX` wanted, `DX/EDX` emitted) and the
+spare-flag tail (`ESI` pointer and `CX` mask wanted, `ECX` pointer and `SI`
+mask emitted).

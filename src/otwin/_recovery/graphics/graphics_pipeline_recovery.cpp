@@ -393,9 +393,9 @@ int PositionedBitmap_0040b7b0_Semantic::OtBlitWrappedPositionedBitmap_0040b7b0_S
 // Rebuilds the raw-bitmap 8-bit BITMAPINFO header and palette-index table, then
 // blits the full image and records the last draw coordinates.
 //
-// Current state under VC4 /O1: 40/187 byte residual. Header rebuild and palette
-// loop match through offset 0x82 after adding compression and store-order fixes;
-// remaining drift is final StretchDIBits argument setup plus one IAT site.
+// Byte-identical under VC4 /O1 except for the final StretchDIBits IAT operand.
+// The local pointer reloads below preserve the original height/width/y/x preload
+// order before the raster-op push.
 void RawIndexedBitmap_004105a0_Semantic::OtBlitRawIndexedBitmap_004105a0_Semantic(
     void* dc,
     int x,
@@ -426,24 +426,37 @@ void RawIndexedBitmap_004105a0_Semantic::OtBlitRawIndexedBitmap_004105a0_Semanti
             ++palette_slot;
         } while (palette_slot < 0x100);
 
-        register int draw_y = y;
-        register int draw_x = x;
-        PTR_StretchDIBits_0040b7b0_semantic(
-            dc,
-            draw_x,
-            draw_y,
-            width,
-            height,
-            0,
-            0,
-            width,
-            height,
-            indexed_pixels,
-            bitmap_info,
-            1,
-            0x00cc0020ul);
-        last_x = x;
-        last_y = y;
+        {
+            int draw_width;
+            int draw_height;
+            int* y_pointer;
+            int* x_pointer;
+            register int draw_x;
+            register int draw_y;
+
+            draw_height = height;
+            draw_width = width;
+            y_pointer = &y;
+            x_pointer = &x;
+            draw_y = *y_pointer;
+            draw_x = *x_pointer;
+            PTR_StretchDIBits_0040b7b0_semantic(
+                dc,
+                draw_x,
+                draw_y,
+                draw_width,
+                draw_height,
+                0,
+                0,
+                draw_width,
+                draw_height,
+                indexed_pixels,
+                bitmap_info,
+                1,
+                0x00cc0020ul);
+            last_x = draw_x;
+            last_y = draw_y;
+        }
     }
 }
 

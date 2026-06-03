@@ -1,0 +1,260 @@
+# OtRunPartyRecoveryEvent WIP - 2026-06-03
+
+Target: `OtRunPartyRecoveryEvent`, `Oregon32.exe` RVA `0x000165f0`,
+VA `0x004165f0`, size `0x8b` / 139 bytes.
+
+Active manifest symbol at start/end of this pass:
+`@OtRunPartyRecoveryEvent_000165f0_SemanticCandidate@4`.
+
+No manifest, backlog, exact scaffold, or product-source files were edited.
+
+## Dossier
+
+Tracked context:
+
+- Current manifest row:
+  `tools/otmatch/functions.vc40-real-cpp.csv`, WIP semantic conversion.
+- Current active WIP source:
+  `src/otwin/_recovery/trail/party_recovery_event_wip.cpp`.
+- Prior extra probes:
+  `src/otwin/_recovery/trail/party_recovery_event_extra_wip.cpp`.
+- Existing notes:
+  `docs/recovery/trail/party_recovery_event_notes.md` and
+  `docs/recovery/trail/party_recovery_event_extra_2026_05_25_notes.md`.
+- Ghidra decompile:
+  `tools/ghidra/otwin32/output/ninetysixth_graphics_decompile.c`.
+- Readable product-shaped body:
+  `src/otwin/trail/event_handlers.cpp`.
+
+Behavior:
+
+- Prime the active trail-event context.
+- Iterate party member slots `0..4`.
+- For each recovery-pending flag at `event + 0x2a + index * 4` equal to `1`:
+  set the text argument to `g_journeyState->party_member_names[index]`,
+  format string `0x2c8`, clear the pending flag, and post the trail-event
+  dialog message if the party has living members or `message_count == 1`.
+
+## New WIP Artifact
+
+Added default-disabled probe TU:
+
+`src/otwin/_recovery/trail/run_party_recovery_event_20260603_wip.cpp`.
+
+Default build compiles an empty object unless one of these macros is supplied:
+
+- `OTWIN_ENABLE_RUN_PARTY_RECOVERY_20260603_GHIDRA`
+- `OTWIN_ENABLE_RUN_PARTY_RECOVERY_20260603_INDEX_AFTER_CALL`
+- `OTWIN_ENABLE_RUN_PARTY_RECOVERY_20260603_OFFSET_MACRO`
+- `OTWIN_ENABLE_RUN_PARTY_RECOVERY_20260603_VOLATILE_SLOT`
+- `OTWIN_ENABLE_RUN_PARTY_RECOVERY_20260603_OPAQUE_RUNNER`
+- `OTWIN_ENABLE_RUN_PARTY_RECOVERY_20260603_VOLATILE_THIS`
+- `OTWIN_ENABLE_RUN_PARTY_RECOVERY_20260603_REGISTER_INDEX`
+- `OTWIN_ENABLE_RUN_PARTY_RECOVERY_20260603_RECOMPUTE_CLEAR`
+- `OTWIN_ENABLE_RUN_PARTY_RECOVERY_20260603_DIRECT_VOLATILE`
+- `OTWIN_ENABLE_RUN_PARTY_RECOVERY_20260603_DIRECT_VOLATILE_ONE`
+
+## Validation
+
+Initial long-path baseline build succeeded before this TU existed, but after
+adding one more recovery source file the normal long repo path hit the VC4 link
+command-length limit. Focused builds were run through a temporary `R:` subst
+drive pointing at the same workspace.
+
+Default-disabled build:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\otmatch\build-match-candidates.ps1 -Toolchain LegacyMsvc -VcToolsRoot C:\msdev -OutputDirectory artifacts\prdef -DefaultOptimization /Od -SemanticOptimization /O1
+```
+
+Result: build succeeded.
+
+Default-disabled manifest check:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\otmatch\match-functions.ps1 -ManifestPath tools\otmatch\functions.vc40-real-cpp.csv -OriginalPath "Sample\Oregon Trail CD\OTWIN32\Oregon32.exe" -OriginalDllPath "Sample\Oregon Trail CD\OTWIN32\OREGON32.DLL" -CandidatePath artifacts\prdef\otwin-match-candidates.dll -CandidateMapPath artifacts\prdef\otwin-match-candidates.map -CandidateLcmtPath artifacts\prdef\otwin-match-candidates-lcmt.dll -CandidateLcmtMapPath artifacts\prdef\otwin-match-candidates-lcmt.map -CandidateDllcrtPath artifacts\prdef\otwin-match-candidates-dllcrt.dll -CandidateDllcrtMapPath artifacts\prdef\otwin-match-candidates-dllcrt.map -SummaryOnly
+```
+
+Result: current shared worktree baseline remains `171/856` manifest failures,
+including `OtRunPartyRecoveryEvent`.
+
+Active WIP diff in the default-disabled build:
+
+- Symbol: `@OtRunPartyRecoveryEvent_000165f0_SemanticCandidate@4`
+- Candidate RVA: `0x0005e160`
+- Raw diff: `113/139`
+
+## Probe Results
+
+Focused build `artifacts\prall2` enabled the first eight macros together.
+
+| Symbol | Candidate RVA | Raw diff |
+| --- | ---: | ---: |
+| `?OtRunPartyRecoveryEventGhidra_20260603_Wip@TrailEventRunner_004165f0_20260603@@QAEXXZ` | `0x0005ed70` | `113/139` |
+| `?OtRunPartyRecoveryEventIndexAfterCall_20260603_Wip@TrailEventRunner_004165f0_20260603@@QAEXXZ` | `0x0005ee00` | `113/139` |
+| `?OtRunPartyRecoveryEventOffsetMacro_20260603_Wip@TrailEventRunner_004165f0_20260603@@QAEXXZ` | `0x0005ee90` | `120/139` |
+| `?OtRunPartyRecoveryEventVolatileSlot_20260603_Wip@TrailEventRunner_004165f0_20260603@@QAEXXZ` | `0x0005ef20` | `113/139` |
+| `?OtRunPartyRecoveryEventOpaqueRunner_20260603_Wip@TrailEventRunnerOpaque_004165f0_20260603@@QAEXXZ` | `0x0005efb0` | `112/139` |
+| `?OtRunPartyRecoveryEventVolatileThis_20260603_Wip@TrailEventRunner_004165f0_20260603@@QAEXXZ` | `0x0005f040` | `136/139` |
+| `?OtRunPartyRecoveryEventRegisterIndex_20260603_Wip@TrailEventRunner_004165f0_20260603@@QAEXXZ` | `0x0005f0f0` | `113/139` |
+| `?OtRunPartyRecoveryEventRecomputeClear_20260603_Wip@TrailEventRunner_004165f0_20260603@@QAEXXZ` | `0x0005f180` | `113/139` |
+
+Focused build `artifacts\prvol` enabled the final two direct-volatile macros.
+
+| Symbol | Candidate RVA | Raw diff |
+| --- | ---: | ---: |
+| `?OtRunPartyRecoveryEventDirectVolatile_20260603_Wip@TrailEventRunner_004165f0_20260603@@QAEXXZ` | `0x0005ed70` | `113/139` |
+| `?OtRunPartyRecoveryEventDirectVolatileOne_20260603_Wip@TrailEventRunner_004165f0_20260603@@QAEXXZ` | `0x0005ee00` | `113/139` |
+
+The `OpaqueRunner` 112/139 result is the best raw count, but it is not a real
+closure movement. Its one-byte improvement is a coincidental call-displacement
+match at offset `0x10`; the non-maskable loop body remains unchanged.
+
+Best raw diff offsets for `OpaqueRunner`:
+
+```text
+0xf, 0x15, 0x16, 0x17, 0x18, 0x1a, 0x1b, 0x1c,
+0x1d, 0x1e, 0x1f, 0x20, 0x21, 0x22, 0x23, 0x24,
+0x25, 0x26, 0x27, 0x28, 0x29, 0x2a, 0x2b, 0x2c,
+0x2d, 0x2e, 0x2f, 0x30, 0x31, 0x32, 0x33, 0x34,
+0x35, 0x36, 0x38, 0x39, 0x3a, 0x3b, 0x3c, 0x3d,
+0x3e, 0x3f, 0x40, 0x41, 0x42, 0x43, 0x44, 0x45,
+0x4a, 0x4b, 0x4c, 0x4d, 0x4e, 0x4f, 0x50, 0x51,
+0x52, 0x53, 0x54, 0x55, 0x56, 0x57, 0x58, 0x59,
+0x5a, 0x5b, 0x5c, 0x5d, 0x5e, 0x5f, 0x60, 0x61,
+0x62, 0x63, 0x64, 0x65, 0x66, 0x67, 0x68, 0x69,
+0x6a, 0x6b, 0x6c, 0x6d, 0x6e, 0x6f, 0x70, 0x71,
+0x72, 0x73, 0x74, 0x75, 0x77, 0x78, 0x79, 0x7a,
+0x7b, 0x7c, 0x7d, 0x7e, 0x7f, 0x80, 0x81, 0x82,
+0x83, 0x84, 0x85, 0x86, 0x87, 0x88, 0x89, 0x8a
+```
+
+## Blocker
+
+The original loop starts:
+
+```asm
+0f bf ef          movsx ebp,di
+39 5c ae 2a       cmp   [esi+ebp*4+2a],ebx
+75 62             jne   skip
+8d 44 6d 00       lea   eax,[ebp+ebp*2]
+```
+
+The best new probe still emits:
+
+```asm
+0f bf c7          movsx eax,di
+8d 6c 86 2a       lea   ebp,[esi+eax*4+2a]
+39 5d 00          cmp   [ebp],ebx
+75 60             jne   skip
+8d 04 40          lea   eax,[eax+eax*2]
+```
+
+The same register-role drift appears after the format call:
+
+```asm
+; original
+c7 44 ae 2a 00 00 00 00    mov [esi+ebp*4+2a],0
+
+; best probe
+c7 45 00 00 00 00 00       mov [ebp],0
+```
+
+This is opcode/register/instruction-length drift, not relocation, IAT,
+direct-call, global, or member-call drift. It also leaves the candidate one
+byte longer than the original (`ret` lands at candidate offset `0x8b` instead
+of original offset `0x8a`). Because the hard drift occurs before the later
+global/call operands, mask ranges would be premature and cannot close the row.
+
+No promotable semantic closure found in this pass. The readable body that
+should be promoted if this allocator issue is solved remains the existing
+product-shaped implementation in `src/otwin/trail/event_handlers.cpp`.
+
+## 2026-06-03 Fresh Extern/Allocator Probe Pass
+
+Scope constraints:
+
+- Owned only `OtRunPartyRecoveryEvent`, `Oregon32.exe` RVA `0x000165f0`.
+- Did not edit the manifest, backlog, exact scaffold, or product source.
+- Added one default-disabled isolated probe TU:
+  `src/otwin/_recovery/trail/run_party_recovery_event_fresh_20260603_wip.cpp`.
+
+Build setup:
+
+- Normal long-path build still hits the VC4 linker command-length limit.
+- Short-path `R:\` build progressed past path length but the current shared
+  dirty WIP set now fails full candidate link with `LINK : fatal error LNK1141`.
+- For this function pass, individual probe objects were compiled with VC4 `/O1`
+  and linked into focused comparison DLLs with `/FORCE:UNRESOLVED`; this is
+  object/symbol shape validation only, not a full manifest acceptance build.
+- The new TU was also compiled with no macros defined and produced the expected
+  default-disabled empty object.
+
+Fresh probes:
+
+| Symbol | Focused raw diff | Result |
+| --- | ---: | --- |
+| `?OtRunPartyRecoveryEventExternTyped_20260603_Wip@TrailEventRunner_004165f0_fresh@@QAEXXZ` | `106/139` | Tie; same cached pending-slot pointer shape. |
+| `?OtRunPartyRecoveryEventExternRaw_20260603_Wip@TrailEventRunner_004165f0_fresh@@QAEXXZ` | `106/139` | Tie; raw-offset expression normalized to same shape. |
+| `?OtRunPartyRecoveryEventRegisterOne_20260603_Wip@TrailEventRunner_004165f0_fresh@@QAEXXZ` | `106/139` | Tie; `register one` did not move index into `EBP`. |
+| `?OtRunPartyRecoveryEventVolatileField_20260603_Wip@TrailEventRunnerVolatile_004165f0_fresh@@QAEXXZ` | `106/139` | Tie; volatile field did not prevent slot-address caching. |
+| `?OtRunPartyRecoveryEventVolatileBaseOne_20260603_Wip@TrailEventRunner_004165f0_fresh@@QAEXXZ` | `131/139` | Regressed to base-in-`EBX` plus immediate-one compares. |
+| `?OtRunPartyRecoveryEventPendingOffset_20260603_Wip@TrailEventRunner_004165f0_fresh@@QAEXXZ` | `106/139` | Tie; offset local still becomes cached slot address. |
+| `?OtRunPartyRecoveryEventReloadIndexClear_20260603_Wip@TrailEventRunner_004165f0_fresh@@QAEXXZ` | `106/139` | Tie; explicit reload does not survive optimization as original. |
+| `?OtRunPartyRecoveryEventIndexAlias_20260603_Wip@TrailEventRunner_004165f0_fresh@@QAEXXZ` | `106/139` | Tie; split name/clear indexes collapse to same code. |
+| `?OtRunPartyRecoveryEventBaseOffsetAlias_20260603_Wip@TrailEventRunner_004165f0_fresh@@QAEXXZ` | `106/139` | Tie; event-base alias still caches selected slot. |
+| `?OtRunPartyRecoveryEventSizeTyped_20260603_Wip@TrailEventRunner_004165f0_fresh@@QAEXXZ` | `121/139` | Regressed under `optimize("s", on)`. |
+| `?OtRunPartyRecoveryEventSizeRaw_20260603_Wip@TrailEventRunner_004165f0_fresh@@QAEXXZ` | `121/139` | Regressed under `optimize("s", on)`. |
+
+Focused active WIP comparison in the same forced-link setup:
+
+- Symbol: `@OtRunPartyRecoveryEvent_000165f0_SemanticCandidate@4`
+- Candidate RVA: `0x00001010`
+- Raw diff: `106/139`
+
+The lower focused raw count versus earlier full-candidate `113/139` reports is
+an artifact of the forced comparison link's local layout and unresolved
+relocation operands. The hard instruction-shape class is unchanged.
+
+Best tied fresh disassembly still starts the loop as:
+
+```asm
+0f bf c7          movsx eax,di
+8d 6c 86 2a       lea   ebp,[esi+eax*4+2a]
+39 5d 00          cmp   [ebp],ebx
+75 60             jne   skip
+8d 04 40          lea   eax,[eax+eax*2]
+```
+
+Original remains:
+
+```asm
+0f bf ef          movsx ebp,di
+39 5c ae 2a       cmp   [esi+ebp*4+2a],ebx
+75 62             jne   skip
+8d 44 6d 00       lea   eax,[ebp+ebp*2]
+```
+
+After formatting text, tied fresh probes still clear through the cached slot:
+
+```asm
+c7 45 00 00 00 00 00    mov [ebp],0
+```
+
+Original clears with the scaled indexed operand:
+
+```asm
+c7 44 ae 2a 00 00 00 00 mov [esi+ebp*4+2a],0
+```
+
+Mask status:
+
+- No mask is proposed.
+- The remaining differences are not limited to relocation, IAT, direct-call,
+  or global-address operands.
+- The blocker is opcode/register/instruction-length drift in the loop body:
+  VC4 keeps choosing `EBP` for `&party_member_event_pending[index]` while the
+  original keeps `EBP` as the sign-extended member index and uses scaled memory
+  operands for both compare and clear.
+
+Result: not byte-closed.

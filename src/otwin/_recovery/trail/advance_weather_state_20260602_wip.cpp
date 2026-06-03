@@ -31,6 +31,12 @@ struct JourneyWeatherState_000199a0 {
     void OtAdvanceWeatherState_000199a0_20260602_Candidate();
     void OtAdvanceWeatherState_000199a0_20260602_NoRegister();
     void OtAdvanceWeatherState_000199a0_20260602_Direct();
+    void OtAdvanceWeatherState_000199a0_20260603_Stack4();
+    void OtAdvanceWeatherState_000199a0_20260603_BoolTemp();
+    void OtAdvanceWeatherState_000199a0_20260603_DivShort();
+    void OtAdvanceWeatherState_000199a0_20260603_SourceOrder();
+    void OtAdvanceWeatherState_000199a0_20260603_RegOffset();
+    void OtAdvanceWeatherState_000199a0_20260603_AddressedRiver();
 };
 #pragma pack(pop)
 
@@ -259,6 +265,514 @@ void JourneyWeatherState_000199a0::
 
     river_penalty =
         (short)(river_penalty + (journey->river_route_state * 97) / 100);
+    journey->river_route_state = river_penalty;
+
+    if (journey->weather_severity > 2 || journey->weather_code == 4) {
+        short transfer = 500;
+        if (river_penalty < 500) {
+            transfer = river_penalty;
+        }
+        journey->river_route_state = (short)(river_penalty - transfer);
+        journey->storm_distance_penalty =
+            (short)(storm_distance + transfer / 10);
+    }
+}
+
+void JourneyWeatherState_000199a0::
+    OtAdvanceWeatherState_000199a0_20260603_Stack4()
+{
+    register JourneyWeatherState_000199a0* journey = this;
+    register short storm_distance = 0;
+    short river_penalty = 0;
+    short season = g_currentTrailStop_004199a0[3];
+    short reroll_weather = (short)OtRandomBelow_RealCpp(2);
+    int weather = journey->weather_code;
+    int season_offset;
+    register short base_severity;
+    int storm_region;
+    int storm_chance;
+    int storm_roll;
+    int storm_today;
+
+    if (weather >= 7 && (weather <= 9 || weather == 11)) {
+        reroll_weather = 1;
+    }
+    if (reroll_weather != 0) {
+        journey->weather_code = (short)OtRandomBelow_RealCpp(3);
+    }
+
+    season_offset = (int)season * 12;
+    base_severity =
+        g_weatherTable_004199a0[journey->hunt_region + season_offset];
+    base_severity = (short)(base_severity + OtRandomBelow_RealCpp(40));
+
+    storm_region = journey->hunt_region;
+    journey->weather_severity = (short)(base_severity / 20);
+    storm_chance =
+        g_weatherTable_004199a0[0x48 + storm_region + season_offset];
+    storm_roll = OtRandomBelow_RealCpp(1000);
+    storm_today = (storm_chance > storm_roll);
+    if (storm_today != 0) {
+        if (base_severity <= 1) {
+            journey->weather_code = 5;
+            if (OtRandomBelow_RealCpp(100) < 30) {
+                journey->weather_code = 6;
+            }
+        } else {
+            journey->weather_code = 3;
+            if (OtRandomBelow_RealCpp(100) < 30) {
+                journey->weather_code = 4;
+            }
+        }
+
+        switch (journey->weather_code) {
+        case 3:
+            storm_distance = 20;
+            break;
+        case 4:
+            storm_distance = 80;
+            break;
+        case 5:
+            river_penalty = 160;
+            break;
+        case 6:
+            river_penalty = 640;
+            break;
+        }
+    }
+
+    storm_distance =
+        (short)(storm_distance + ((int)journey->storm_distance_penalty * 9) / 10);
+    journey->storm_distance_penalty = storm_distance;
+
+    river_penalty =
+        (short)(river_penalty + ((int)journey->river_route_state * 97) / 100);
+    journey->river_route_state = river_penalty;
+
+    if (journey->weather_severity > 2 || journey->weather_code == 4) {
+        short transfer = 500;
+        if (river_penalty < 500) {
+            transfer = river_penalty;
+        }
+        journey->river_route_state = (short)(river_penalty - transfer);
+        journey->storm_distance_penalty =
+            (short)(storm_distance + transfer / 10);
+    }
+}
+
+void JourneyWeatherState_000199a0::
+    OtAdvanceWeatherState_000199a0_20260603_BoolTemp()
+{
+    register JourneyWeatherState_000199a0* journey = this;
+    register short storm_distance = 0;
+    volatile short river_penalty = 0;
+    short season = g_currentTrailStop_004199a0[3];
+    short reroll_weather = (short)OtRandomBelow_RealCpp(2);
+    int weather = journey->weather_code;
+    int season_offset;
+    register short base_severity;
+    int storm_region;
+    int storm_chance;
+    int storm_roll;
+    int storm_today;
+
+    if (weather >= 7 && (weather <= 9 || weather == 11)) {
+        reroll_weather = 1;
+    }
+    if (reroll_weather != 0) {
+        journey->weather_code = (short)OtRandomBelow_RealCpp(3);
+    }
+
+    season_offset = (int)season * 12;
+    base_severity =
+        g_weatherTable_004199a0[journey->hunt_region + season_offset];
+    base_severity = (short)(base_severity + OtRandomBelow_RealCpp(40));
+
+    storm_region = journey->hunt_region;
+    journey->weather_severity = (short)(base_severity / 20);
+    storm_chance =
+        g_weatherTable_004199a0[0x48 + storm_region + season_offset];
+    storm_roll = OtRandomBelow_RealCpp(1000);
+    storm_today = storm_chance > storm_roll ? 1 : 0;
+    if (storm_today != 0) {
+        if (base_severity <= 1) {
+            journey->weather_code = 5;
+            if (OtRandomBelow_RealCpp(100) < 30) {
+                journey->weather_code = 6;
+            }
+        } else {
+            journey->weather_code = 3;
+            if (OtRandomBelow_RealCpp(100) < 30) {
+                journey->weather_code = 4;
+            }
+        }
+
+        switch (journey->weather_code) {
+        case 3:
+            storm_distance = 20;
+            break;
+        case 4:
+            storm_distance = 80;
+            break;
+        case 5:
+            river_penalty = 160;
+            break;
+        case 6:
+            river_penalty = 640;
+            break;
+        }
+    }
+
+    storm_distance =
+        (short)(storm_distance + ((int)journey->storm_distance_penalty * 9) / 10);
+    journey->storm_distance_penalty = storm_distance;
+
+    river_penalty =
+        (short)(river_penalty + ((int)journey->river_route_state * 97) / 100);
+    journey->river_route_state = river_penalty;
+
+    if (journey->weather_severity > 2 || journey->weather_code == 4) {
+        short transfer = 500;
+        if (river_penalty < 500) {
+            transfer = river_penalty;
+        }
+        journey->river_route_state = (short)(river_penalty - transfer);
+        journey->storm_distance_penalty =
+            (short)(storm_distance + transfer / 10);
+    }
+}
+
+void JourneyWeatherState_000199a0::
+    OtAdvanceWeatherState_000199a0_20260603_DivShort()
+{
+    register JourneyWeatherState_000199a0* journey = this;
+    register short storm_distance = 0;
+    volatile short river_penalty = 0;
+    short season = g_currentTrailStop_004199a0[3];
+    short reroll_weather = (short)OtRandomBelow_RealCpp(2);
+    int weather = journey->weather_code;
+    int season_offset;
+    register short base_severity;
+    int storm_region;
+    int storm_chance;
+    int storm_roll;
+    int storm_today;
+
+    if (weather >= 7 && (weather <= 9 || weather == 11)) {
+        reroll_weather = 1;
+    }
+    if (reroll_weather != 0) {
+        journey->weather_code = (short)OtRandomBelow_RealCpp(3);
+    }
+
+    season_offset = (int)season * 12;
+    base_severity =
+        g_weatherTable_004199a0[journey->hunt_region + season_offset];
+    base_severity = (short)(base_severity + OtRandomBelow_RealCpp(40));
+
+    storm_region = journey->hunt_region;
+    journey->weather_severity = (short)(base_severity / (short)20);
+    storm_chance =
+        g_weatherTable_004199a0[0x48 + storm_region + season_offset];
+    storm_roll = OtRandomBelow_RealCpp(1000);
+    storm_today = (storm_chance > storm_roll);
+    if (storm_today != 0) {
+        if (base_severity <= 1) {
+            journey->weather_code = 5;
+            if (OtRandomBelow_RealCpp(100) < 30) {
+                journey->weather_code = 6;
+            }
+        } else {
+            journey->weather_code = 3;
+            if (OtRandomBelow_RealCpp(100) < 30) {
+                journey->weather_code = 4;
+            }
+        }
+
+        switch (journey->weather_code) {
+        case 3:
+            storm_distance = 20;
+            break;
+        case 4:
+            storm_distance = 80;
+            break;
+        case 5:
+            river_penalty = 160;
+            break;
+        case 6:
+            river_penalty = 640;
+            break;
+        }
+    }
+
+    storm_distance =
+        (short)(storm_distance + ((int)journey->storm_distance_penalty * 9) / 10);
+    journey->storm_distance_penalty = storm_distance;
+
+    river_penalty =
+        (short)(river_penalty + ((int)journey->river_route_state * 97) / 100);
+    journey->river_route_state = river_penalty;
+
+    if (journey->weather_severity > 2 || journey->weather_code == 4) {
+        short transfer = 500;
+        if (river_penalty < 500) {
+            transfer = river_penalty;
+        }
+        journey->river_route_state = (short)(river_penalty - transfer);
+        journey->storm_distance_penalty =
+            (short)(storm_distance + transfer / 10);
+    }
+}
+
+void JourneyWeatherState_000199a0::
+    OtAdvanceWeatherState_000199a0_20260603_SourceOrder()
+{
+    register JourneyWeatherState_000199a0* journey = this;
+    register short storm_distance = 0;
+    volatile short river_penalty = 0;
+    short season = g_currentTrailStop_004199a0[3];
+    short reroll_weather = (short)OtRandomBelow_RealCpp(2);
+    int weather = journey->weather_code;
+    int season_offset;
+    register short base_severity;
+    int storm_region;
+    int storm_chance;
+    int storm_roll;
+    int storm_today;
+
+    if (weather >= 7 && (weather <= 9 || weather == 11)) {
+        reroll_weather = 1;
+    }
+    if (reroll_weather != 0) {
+        journey->weather_code = (short)OtRandomBelow_RealCpp(3);
+    }
+
+    season_offset = (int)season * 12;
+    base_severity =
+        g_weatherTable_004199a0[journey->hunt_region + season_offset];
+    base_severity = (short)(base_severity + OtRandomBelow_RealCpp(40));
+
+    journey->weather_severity = (short)(base_severity / 20);
+    storm_region = journey->hunt_region;
+    storm_chance =
+        g_weatherTable_004199a0[0x48 + storm_region + season_offset];
+    storm_roll = OtRandomBelow_RealCpp(1000);
+    if (storm_chance > storm_roll) {
+        storm_today = 1;
+    } else {
+        storm_today = 0;
+    }
+
+    if (storm_today != 0) {
+        if (base_severity <= 1) {
+            journey->weather_code = 5;
+            if (OtRandomBelow_RealCpp(100) < 30) {
+                journey->weather_code = 6;
+            }
+        } else {
+            journey->weather_code = 3;
+            if (OtRandomBelow_RealCpp(100) < 30) {
+                journey->weather_code = 4;
+            }
+        }
+
+        switch (journey->weather_code) {
+        case 3:
+            storm_distance = 20;
+            break;
+        case 4:
+            storm_distance = 80;
+            break;
+        case 5:
+            river_penalty = 160;
+            break;
+        case 6:
+            river_penalty = 640;
+            break;
+        }
+    }
+
+    storm_distance =
+        (short)(storm_distance + ((int)journey->storm_distance_penalty * 9) / 10);
+    journey->storm_distance_penalty = storm_distance;
+
+    river_penalty =
+        (short)(river_penalty + ((int)journey->river_route_state * 97) / 100);
+    journey->river_route_state = river_penalty;
+
+    if (journey->weather_severity > 2 || journey->weather_code == 4) {
+        short transfer = 500;
+        if (river_penalty < 500) {
+            transfer = river_penalty;
+        }
+        journey->river_route_state = (short)(river_penalty - transfer);
+        journey->storm_distance_penalty =
+            (short)(storm_distance + transfer / 10);
+    }
+}
+
+void JourneyWeatherState_000199a0::
+    OtAdvanceWeatherState_000199a0_20260603_RegOffset()
+{
+    register JourneyWeatherState_000199a0* journey = this;
+    register short storm_distance = 0;
+    volatile short river_penalty = 0;
+    short season = g_currentTrailStop_004199a0[3];
+    short reroll_weather = (short)OtRandomBelow_RealCpp(2);
+    int weather = journey->weather_code;
+    register int season_offset;
+    register short base_severity;
+    int storm_region;
+    int storm_chance;
+    int storm_roll;
+    int storm_today;
+
+    if (weather >= 7 && (weather <= 9 || weather == 11)) {
+        reroll_weather = 1;
+    }
+    if (reroll_weather != 0) {
+        journey->weather_code = (short)OtRandomBelow_RealCpp(3);
+    }
+
+    season_offset = (int)season * 12;
+    base_severity =
+        g_weatherTable_004199a0[journey->hunt_region + season_offset];
+    base_severity = (short)(base_severity + OtRandomBelow_RealCpp(40));
+
+    journey->weather_severity = (short)(base_severity / 20);
+    storm_region = journey->hunt_region;
+    storm_chance =
+        g_weatherTable_004199a0[0x48 + storm_region + season_offset];
+    storm_roll = OtRandomBelow_RealCpp(1000);
+    if (storm_chance > storm_roll) {
+        storm_today = 1;
+    } else {
+        storm_today = 0;
+    }
+
+    if (storm_today != 0) {
+        if (base_severity <= 1) {
+            journey->weather_code = 5;
+            if (OtRandomBelow_RealCpp(100) < 30) {
+                journey->weather_code = 6;
+            }
+        } else {
+            journey->weather_code = 3;
+            if (OtRandomBelow_RealCpp(100) < 30) {
+                journey->weather_code = 4;
+            }
+        }
+
+        switch (journey->weather_code) {
+        case 3:
+            storm_distance = 20;
+            break;
+        case 4:
+            storm_distance = 80;
+            break;
+        case 5:
+            river_penalty = 160;
+            break;
+        case 6:
+            river_penalty = 640;
+            break;
+        }
+    }
+
+    storm_distance =
+        (short)(storm_distance + ((int)journey->storm_distance_penalty * 9) / 10);
+    journey->storm_distance_penalty = storm_distance;
+
+    river_penalty =
+        (short)(river_penalty + ((int)journey->river_route_state * 97) / 100);
+    journey->river_route_state = river_penalty;
+
+    if (journey->weather_severity > 2 || journey->weather_code == 4) {
+        short transfer = 500;
+        if (river_penalty < 500) {
+            transfer = river_penalty;
+        }
+        journey->river_route_state = (short)(river_penalty - transfer);
+        journey->storm_distance_penalty =
+            (short)(storm_distance + transfer / 10);
+    }
+}
+
+void JourneyWeatherState_000199a0::
+    OtAdvanceWeatherState_000199a0_20260603_AddressedRiver()
+{
+    register JourneyWeatherState_000199a0* journey = this;
+    register short storm_distance = 0;
+    short river_penalty = 0;
+    short* river_slot = &river_penalty;
+    short season = g_currentTrailStop_004199a0[3];
+    short reroll_weather = (short)OtRandomBelow_RealCpp(2);
+    int weather = journey->weather_code;
+    int season_offset;
+    register short base_severity;
+    int storm_region;
+    int storm_chance;
+    int storm_roll;
+    int storm_today;
+
+    if (weather >= 7 && (weather <= 9 || weather == 11)) {
+        reroll_weather = 1;
+    }
+    if (reroll_weather != 0) {
+        journey->weather_code = (short)OtRandomBelow_RealCpp(3);
+    }
+
+    season_offset = (int)season * 12;
+    base_severity =
+        g_weatherTable_004199a0[journey->hunt_region + season_offset];
+    base_severity = (short)(base_severity + OtRandomBelow_RealCpp(40));
+
+    journey->weather_severity = (short)(base_severity / 20);
+    storm_region = journey->hunt_region;
+    storm_chance =
+        g_weatherTable_004199a0[0x48 + storm_region + season_offset];
+    storm_roll = OtRandomBelow_RealCpp(1000);
+    if (storm_chance > storm_roll) {
+        storm_today = 1;
+    } else {
+        storm_today = 0;
+    }
+
+    if (storm_today != 0) {
+        if (base_severity <= 1) {
+            journey->weather_code = 5;
+            if (OtRandomBelow_RealCpp(100) < 30) {
+                journey->weather_code = 6;
+            }
+        } else {
+            journey->weather_code = 3;
+            if (OtRandomBelow_RealCpp(100) < 30) {
+                journey->weather_code = 4;
+            }
+        }
+
+        switch (journey->weather_code) {
+        case 3:
+            storm_distance = 20;
+            break;
+        case 4:
+            storm_distance = 80;
+            break;
+        case 5:
+            *river_slot = 160;
+            break;
+        case 6:
+            *river_slot = 640;
+            break;
+        }
+    }
+
+    storm_distance =
+        (short)(storm_distance + ((int)journey->storm_distance_penalty * 9) / 10);
+    journey->storm_distance_penalty = storm_distance;
+
+    river_penalty =
+        (short)(river_penalty + ((int)journey->river_route_state * 97) / 100);
     journey->river_route_state = river_penalty;
 
     if (journey->weather_severity > 2 || journey->weather_code == 4) {

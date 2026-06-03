@@ -1,0 +1,139 @@
+# OtInitializeJourneyRuntime 2026-06-03b WIP Notes
+
+Target: `OtInitializeJourneyRuntime_0001a120`, `Oregon32.exe` RVA
+`0x0001a120`, VA `0x0041a120`, manifest size `0x12e` / 302 bytes.
+Current manifest row `tools/otmatch/functions.vc40-real-cpp.csv` row 777
+still maps to `_OtInitializeJourneyRuntime_0001a120_Wip`.
+
+Scope for this pass:
+`src/otwin/_recovery/trail/initialize_journey_runtime_20260603b_wip.cpp`.
+The TU is default-disabled behind
+`OTWIN_ENABLE_INITIALIZE_JOURNEY_RUNTIME_20260603B_WIP`.
+
+## Dossier
+
+- Manifest: `OtInitializeJourneyRuntime_0001a120`, original PE
+  `Oregon32.exe`, RVA `0x0001a120`, size `0x12e`, candidate symbol
+  `_OtInitializeJourneyRuntime_0001a120_Wip`, noted as a WIP semantic
+  conversion with a 2026-05-21 `296/302` residual.
+- Exact scaffold: `src/otwin/_exact/generated/coverage_bulk_scaffold.cpp`
+  has `OtInitializeJourneyRuntime_0001a120_Exact_RealCpp`, non-contiguous,
+  78 instructions. The scaffold bytes show a VC4 C++ EH prologue, journey
+  constructor cleanup state, route raw allocation, grave constructor cleanup
+  funclet, weather resource load, event table init, and post-init calls.
+- Ghidra: `tools/ghidra/otwin32/output/onehundrednineteenth_graphics_decompile.c`
+  names the target and describes allocation of journey, route descriptor, and
+  grave-site runtime blocks, then loading `WEATHER`, initializing the event
+  table, and loading the starting route descriptor.
+- Metrics: `tools/ghidra/otwin32/output/function_metrics_oregon32_exe.csv`
+  reports RVA `0x1a120`, size `0x12e`, 78 instructions, non-contiguous body
+  count 289.
+- Existing WIPs: `initialize_journey_runtime_20260602_wip.cpp` first got the
+  EH/allocation shape to `96/302` under target-object `/GX`. The
+  `20260603` pass improved the focused `/GX` residual to `94/302` for
+  `_OtInitializeJourneyRuntime_0001a120_20260603_GlobalFirstArg` in
+  `a/ijr1`.
+
+Semantic read:
+
+- Allocate `g_journeyState` with `operator new(0x158)` and run the
+  constructor-like date-name copy path.
+- Allocate `g_activeRouteDescriptor` with `operator new(0x13c)`.
+- Allocate `g_graveSiteRuntime` with `operator new(0x48)` and run the
+  constructor that initializes active grave index to `-1`.
+- Load `FindResourceA(g_resourceModule, "WEATHER", 0x4b0)`, then
+  `LoadResource`, then `LockResource`, storing the handle/data globals.
+- Call the trail event table initializer, journey default-state initializer,
+  starting route descriptor loader with route id `0`, and grave epitaph cache
+  refresh when their globals are non-null.
+
+## Build Status
+
+The normal baseline build was attempted before edits:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File tools\otmatch\build-match-candidates.ps1 `
+  -Toolchain LegacyMsvc -VcToolsRoot C:\msdev `
+  -OutputDirectory artifacts\otmatch\vc40 `
+  -DefaultOptimization /Od -SemanticOptimization /O1
+```
+
+It compiled the current dirty tree but failed at link with
+`LINK : fatal error LNK1141: failure during build of exports file` before this
+WIP file existed. Full manifest verification was therefore blocked by the
+pre-existing dirty-tree link failure.
+
+Focused validation used the previously successful `a/ijr1` object set, compiled
+only the assigned WIP object with `/GX`, and relinked to:
+
+- Artifact: `a/ijr_b/otwin-match-candidates-gx.dll`
+- Map: `a/ijr_b/otwin-match-candidates-gx.map`
+- Object: `a/ijr_b/src_otwin__recovery_trail_initialize_journey_runtime_20260603b_wip.obj`
+
+## Probe Results
+
+Raw byte diffs against RVA `0x0001a120`, size `0x12e`:
+
+- `_OtInitializeJourneyRuntime_0001a120_20260603b_GlobalFirstArg`: `100/302`
+  in `a/ijr_b`; same source shape as the prior `20260603_GlobalFirstArg`
+  carry-forward, but local helper/call displacement coincidences differ in this
+  object layout.
+- `_OtInitializeJourneyRuntime_0001a120_20260603b_RegisterModule`: `99/302`.
+- `_OtInitializeJourneyRuntime_0001a120_20260603b_RegisterAssignInCall`:
+  `99/302`.
+- `_OtInitializeJourneyRuntime_0001a120_20260603b_RegisterCommaNameAssign`:
+  `99/302`.
+- `_OtInitializeJourneyRuntime_0001a120_20260603b_TypeLocal`: `100/302`.
+- `_OtInitializeJourneyRuntime_0001a120_20260603b_DirectThenLocal`: `150/302`.
+- `_OtInitializeJourneyRuntime_0001a120_20260603b_DirectGlobals`: `151/302`.
+- `_OtInitializeJourneyRuntime_0001a120_20260603b_VolatileGlobal`: `151/302`.
+
+Best overall known residual remains the prior focused artifact:
+
+- Symbol: `_OtInitializeJourneyRuntime_0001a120_20260603_GlobalFirstArg`
+- Artifact: `a/ijr1/otwin-match-candidates-gx.dll`
+- Map: `a/ijr1/otwin-match-candidates-gx.map`
+- Raw diff: `94/302`
+
+## Residual
+
+The carry-forward/best shape matches the EH prologue, cleanup state stores,
+allocation branches, grave delete funclet, weather call chain, post-init global
+tests, and direct call forms. The blocker remains the weather argument
+schedule:
+
+```text
+Original 0xbc-0xc6:
+68 b0 04 00 00 8b 35 a8 90 43 00
+push 4b0h; mov esi,[g_resourceModule]
+
+Best source shape:
+8b 35 <module> 68 b0 04 00 00
+mov esi,[g_resourceModule]; push 4b0h
+```
+
+Those bytes are non-maskable instruction-order drift, not relocation/IAT/call
+operands.
+
+The direct-global probes proved VC4 can emit the first half of the desired
+schedule:
+
+```text
+push 4b0h
+mov eax,[g_resourceModule]
+```
+
+but then it uses `eax`/`ecx` reloads instead of preserving `esi`, shifting the
+weather tail and post-call block. That is also non-maskable instruction/register
+drift.
+
+Legal masks after a future schedule fix are still limited to the EH handler
+address, global/string/data operands, IAT operands for `FindResourceA`,
+`LoadResource`, `LockResource`, and direct-call displacements. No mask was
+applied in this pass, and the manifest/backlog/product/exact files were not
+edited.
+
+Conclusion: not byte-closed. Preserve this TU as the 2026-06-03b isolated WIP;
+next work should find a pure VC4 C++ way to combine `push 4b0h` before the
+module load with `esi` reuse through `LoadResource`.

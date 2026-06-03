@@ -1,0 +1,159 @@
+# OtRunSlaughterOxForFoodEvent WIP - 2026-06-03
+
+## Target
+
+- Function: `OtRunSlaughterOxForFoodEvent_00016680`
+- Original: `Oregon32.exe` VA `0x00416680`, RVA `0x00016680`
+- Size: `0x21e` / 542 bytes
+- Active manifest symbol:
+  `_OtRunSlaughterOxForFoodEvent_00016680_Wip`
+- Current manifest note: WIP semantic conversion replacing the exact scaffold,
+  measured `528/542` residual in the drain-to-100 pass.
+- Exact scaffold:
+  `src/otwin/_exact/generated/coverage_bulk_scaffold.cpp`, generated symbol
+  `_OtRunSlaughterOxForFoodEvent_00016680_Exact_RealCpp`.
+- Primary decompiler sources:
+  `tools/ghidra/otwin32/output/ninetythird_graphics_decompile.c` and
+  `tools/ghidra/otwin32/output/wip_cluster_decompile.c`.
+- Existing broad WIP source:
+  `src/otwin/_recovery/root/scaffold_drain_to_100_wip.cpp`.
+
+## Dossier
+
+Recovered behavior:
+
+- Prime the active trail-event context.
+- Continue only when runner `+0x2a` is set and journey `+0x9c` is zero.
+- Format the no-food prompt with the current ox count and an `ox` / `oxen`
+  resource string, then set the message argument and format message `0x2cc`.
+- Set the dialog choice global to `-1` and post `SendMessageA(..., 0x477,
+  event->message_count, g_trailEventMessageBuffer)` when the party is alive
+  or `event->message_count == 1`.
+- If the response is neither `6` nor `1`, clear runner `+0x2a` and return.
+- On acceptance, add one trail-delay day, roll `OtRandomBelow(100) + 175`
+  pounds of meat, cap the added hunting-food component against the 2000-pound
+  total, clear the sick-ox field, decrement oxen, update the no-oxen shortage
+  flag, format message `0x2cd`, and post it with the same message-gate tail.
+
+Important recovered offsets:
+
+- `TrailEventRunner +0x06`: message count.
+- `TrailEventRunner +0x2a`: pending no-food follow-up flag.
+- `JourneyState +0x5a`: shortage/stop flags; bit `0x01` is no usable oxen.
+- `JourneyState +0x96`: oxen count.
+- `JourneyState +0x98`: sick ox flag.
+- `JourneyState +0x9c`: event gate checked before prompting.
+- `JourneyState +0xa4` and `+0xa6`: food components used for the 2000-pound cap.
+
+Nearby pattern anchors:
+
+- `OtRunNoGrassForOxenEvent` supplies the ox/oxen resource-string prompt shape.
+- `OtRunWildFruitEvent` and `OtRunIndianFoodGiftEvent` supply the short food-cap
+  accumulator pattern.
+- `OtRunOxDeathEvent` and `OtApplyLossEventAdjustmentList` supply the ox-count
+  and shortage-flag decrement pattern.
+
+## WIP Source
+
+Isolated source:
+
+```text
+src/otwin/_recovery/trail/run_slaughter_ox_for_food_event_20260603_wip.cpp
+```
+
+The source is default-disabled. Enable with:
+
+```text
+/DOTWIN_ENABLE_RUN_SLAUGHTER_OX_FOR_FOOD_EVENT_20260603_WIP=1
+```
+
+Focused candidate symbol:
+
+```text
+?OtRunSlaughterOxForFoodEvent_20260603_Wip@TrailEventRunner_00416680_20260603@@QAEXXZ
+```
+
+The candidate is intentionally isolated and uses local unique data/import names
+so it cannot collide with product or shared WIP symbols. It compiles to an empty
+object without the macro.
+
+## Validation
+
+Baseline:
+
+- `git status --short --branch` showed existing dirty shared files and many
+  unrelated untracked WIPs before this work.
+- The standard VC4 candidate build failed before any edits at final link:
+  `LINK : fatal error LNK1141: failure during build of exports file`.
+  The build compiled many existing WIP files first and removed the main
+  `artifacts/otmatch/vc40/otwin-match-candidates.dll`, so the normal manifest
+  diff could not be used in that artifact directory.
+
+Focused commands used:
+
+```powershell
+C:\msdev\bin\cl.exe /nologo /c /Gd /Zl /O1 `
+  /DOTWIN_ENABLE_RUN_SLAUGHTER_OX_FOR_FOOD_EVENT_20260603_WIP=1 `
+  /Foartifacts\otmatch\vc40-slaughter-ox-focused-20260603\run_slaughter_ox_for_food_event_20260603_wip.obj `
+  src\otwin\_recovery\trail\run_slaughter_ox_for_food_event_20260603_wip.cpp
+
+C:\msdev\bin\link.exe /nologo /DLL /NOENTRY /INCREMENTAL:NO /OPT:NOREF `
+  /DEBUG /FORCE:UNRESOLVED `
+  /MAP:artifacts\otmatch\vc40-slaughter-ox-focused-20260603\slaughter-ox-focused.map `
+  /PDB:artifacts\otmatch\vc40-slaughter-ox-focused-20260603\slaughter-ox-focused.pdb `
+  /OUT:artifacts\otmatch\vc40-slaughter-ox-focused-20260603\slaughter-ox-focused.dll `
+  artifacts\otmatch\vc40-slaughter-ox-focused-20260603\run_slaughter_ox_for_food_event_20260603_wip.obj
+
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File tools\otmatch\diff-symbol-bytes.ps1 `
+  -OriginalPath "Sample\Oregon Trail CD\OTWIN32\Oregon32.exe" `
+  -OriginalRva 0x00016680 -Size 0x21e `
+  -CandidatePath artifacts\otmatch\vc40-slaughter-ox-focused-20260603\slaughter-ox-focused.dll `
+  -CandidateMapPath artifacts\otmatch\vc40-slaughter-ox-focused-20260603\slaughter-ox-focused.map `
+  -CandidateSymbol "?OtRunSlaughterOxForFoodEvent_20260603_Wip@TrailEventRunner_00416680_20260603@@QAEXXZ" `
+  -DumpHex
+```
+
+Results:
+
+- Focused candidate RVA: `0x00001000`.
+- Initial source shape: `351/542` raw residual.
+- Removing the extra saved pre-decrement ox-count temp matched the original
+  `sub esp,24h` frame and improved the residual to `340/542`.
+- A follow-up register-biased source pass for the food/ox block did not move
+  the residual.
+- Default-disabled compile check passed.
+
+This focused link is not promotion-quality verification because dependency
+calls and data operands are unresolved and forced. It is only a stable
+instruction-shape comparison for the candidate body.
+
+## Blockers
+
+Not byte-closed, and not mask-close.
+
+Maskable-only address/call operand drift is present throughout because the
+focused DLL uses local unique data symbols and forced unresolved dependencies.
+That is expected. The remaining mismatch is much larger than address operands:
+
+- LoadString setup diverges near offset `0x2b`: the original pushes the max
+  length and buffer pointer before loading the `LoadStringA` function pointer,
+  then uses `ecx` for both the journey load and the call target. The candidate
+  loads the function pointer first and uses `edx` for the journey count check.
+- Food-cap block diverges near `0x117`: the original keeps recovered food in
+  `ebx`, loads journey into `edi`, stores `ebx` at `[esp+0x10]`, uses `dx` for
+  food component `+0xa4`, and accumulates in `ecx`. The candidate keeps the
+  recovered-food integer in `ecx`, uses `edx` for journey/sum work, and writes
+  through a later `ecx` reload.
+- Ox decrement block diverges near `0x15b`: the original reloads journey into
+  both `ebp` and `ebx`, uses `ebp` as `&oxen_count`, `edi/di` as the remaining
+  ox count, `edx` as the flags pointer, `cx` as the flags word, and `ax` as the
+  no-oxen flag mask. The candidate compacts this to one journey pointer in
+  `ecx`, uses `edx` for `&oxen_count`, `eax` for the flags pointer, `di` for
+  remaining oxen, and `bx/bp` for the flags word/mask.
+- The focused candidate body ends at `0x21a` bytes while the original function
+  body is `0x21e`; the four-byte shortfall follows from the more compact food
+  and ox reload schedule, not a maskable relocation.
+
+Current endpoint: preserve the readable WIP source and notes; leave the exact
+scaffold and manifest row unchanged.

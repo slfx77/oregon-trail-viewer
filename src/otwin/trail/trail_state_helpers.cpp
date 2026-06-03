@@ -658,4 +658,36 @@ extern "C" void __stdcall OtAddTrailDelayDaysAlt31_00416380_80pct(short days)
         requested_delay);
 }
 
+#pragma optimize("a", off)
+#pragma optimize("g", on)
+/**
+ * Purpose: add a pending travel delay and mark the route stopped when the
+ * requested delay exceeds the current pending delay.
+ *
+ * Parameters:
+ * - days: delay length to apply and forward into the shared calendar updater.
+ */
+extern "C" void __stdcall OtAddTrailDelayDays_00416380_RealCpp(short days)
+{
+    register JourneyState_00416380_40pct* journey = g_journeyState;
+    register short requested_delay = days;
+    short current_delay = journey->delay_days;
+    register short updated_delay = current_delay;
+    JourneyState_00416380_40pct* flags_source;
+
+    journey = reinterpret_cast<JourneyState_00416380_40pct*>(
+        reinterpret_cast<char*>(journey) + 0x94);
+
+    if (requested_delay > current_delay) {
+        updated_delay = static_cast<short>(updated_delay + requested_delay);
+        flags_source = g_journeyState;
+        *reinterpret_cast<short*>(journey) = updated_delay;
+        flags_source->route_stop_flags =
+            static_cast<unsigned char>(flags_source->route_stop_flags | 0x20);
+    }
+
+    g_trailEventRuntimeState.OtAdvanceTrailCalendarDependency_RealCpp(
+        requested_delay);
+}
+
 #pragma optimize("", on)

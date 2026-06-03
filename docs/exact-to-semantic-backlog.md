@@ -7,7 +7,7 @@ Current denominator (after the tenth WIP semantic scaffold-drain redirect
 and the 2026-05-26 no-ASM WIP closes):
 
 - Total functions: `787` (EXE) + `69` (DLL) = `856`
-- Active manifest byte-match baseline: **`683/856`**. The 173 failures are
+- Active manifest byte-match baseline: **`696/856`**. The 160 failures are
   deliberate recovery-source replacements for `_emit` scaffolds and are the
   current reshape queue, not accidental regressions.
 - Last full byte-perfect manifest verification before the WIP redirect:
@@ -19,8 +19,77 @@ and the 2026-05-26 no-ASM WIP closes):
   domain names, subsystem headers, and byte closure. Buildable recovery WIP
   candidates do not count as product semantic until they move out of
   `src/otwin/_recovery/`.
-- Latest WIP manifest verification: `683/856` on 2026-06-03 after
-  promoting `OtAdvanceHuntProjectile_00014450` and
+- Latest WIP manifest verification: `696/856` on 2026-06-03 after
+  promoting `FUN_00411fd0_00011fd0` as the grave/epitaph INI cache refresh,
+  `FUN_00405320_00005320` as option-menu font/state synchronization,
+  `FUN_00405a40_00005a40` as WinMain startup/window-object attach dispatch,
+  `FUN_0041f8f0_0001f8f0` as the talk-dialog response message builder, and
+  `FUN_0042ff00_0002ff00` as the trail leaderboard profile writer from
+  readable product-tree source. The promoted shapes preserve their original
+  profile-string, font creation, startup path, message-dialog, and leaderboard
+  serialization behavior. Masks cover only globals/string operands, imported
+  USER32/KERNEL32/GDI operands, VC4 EH metadata, CRT direct-call displacements,
+  and other direct helper-call operands. The layout-sensitive `write_char` and
+  `OtMfcSehUnwindFunclet_00422080` hardcoded candidate RVAs were re-anchored
+  to the current VC4 link at `0x00073610` and `0x0006ad10`. Full
+  `match-functions.ps1 -SummaryOnly -AllowMismatches` against `a\final160`
+  reports the remaining `160` failures as WIP semantic conversions. Previous
+  WIP verification: `691/856` on 2026-06-03 after
+  promoting `FUN_0040f870_0000f870` as the trail-journal edit-control
+  subclass proc and `FUN_004038d0_000038d0` as the string-resource-group
+  bitmap loader from readable product-tree source. The edit subclass preserves
+  the kill-focus selection notification, parent `WM_COMMAND` posts, scroll
+  focus recovery, and saved previous-wndproc tail call. The string-resource
+  loader preserves the owner client-rect query, positioned-bitmap descriptor
+  load, 20-pixel padding clip, and right/bottom recompute. Masks cover only
+  USER32/KERNEL32 import operands, data/global operands, the VC4 EH handler
+  address, and direct-call displacements. The layout-sensitive `write_char`
+  and `OtMfcSehUnwindFunclet_00422080` hardcoded candidate RVAs were
+  re-anchored to the current VC4 link at `0x00073a80` and `0x0006b1c0`.
+  Full `match-functions.ps1 -SummaryOnly -AllowMismatches` against
+  `a\final165` reports the remaining `165` failures as WIP semantic
+  conversions. Previous WIP verification: `689/856` on 2026-06-03 after
+  promoting `OtInitLandmarkDisplay_00005bd0` from readable product-tree
+  source. The landmark-display shape preserves descriptor resource load,
+  failure message/quit handling, image and label rectangle setup, positioned
+  bitmap allocation/loading, label string load, static-control creation, and
+  descriptor cleanup. Masks cover only the VC4 EH handler address,
+  USER32/KERNEL32 import operands, string/global data operands, and direct-call
+  displacements. The layout-sensitive `write_char` and
+  `OtMfcSehUnwindFunclet_00422080` hardcoded candidate RVAs were re-anchored
+  to the current VC4 link at `0x00072700` and `0x00069e50`. Full
+  `match-functions.ps1 -SummaryOnly -AllowMismatches` against `a\landprod1`
+  reports the remaining `167` failures as WIP semantic conversions. Previous
+  WIP verification: `688/856` on 2026-06-03 after
+  promoting `OtDrawTrailSceneCaption_0002af80` and
+  `OtPrepareMessagePronounSet_0001aac0` from readable product-tree source
+  shapes. The caption drawing shape preserves the backdrop blit, caption rect
+  fill, text-mode/font/alignment setup, caption resource load, centered
+  `TextOutA`, and font/alignment restore sequence. The pronoun-cache shape
+  preserves the party-count singular/plural override, resource string loads,
+  uppercase subject/verb cache entries, cached-mode update, and active-name
+  pointer selection. Masks cover only globals, GDI/USER32 import operands, and
+  direct-call displacements. The layout-sensitive `write_char` and
+  `OtMfcSehUnwindFunclet_00422080` hardcoded candidate RVAs were re-anchored
+  to the current VC4 link at `0x000724e0` and `0x00069c40`. Full
+  `match-functions.ps1 -SummaryOnly -AllowMismatches` against `a\final168`
+  reports the remaining `168` failures as WIP semantic conversions. Previous
+  WIP verification: `686/856` on 2026-06-03 after
+  promoting `OtAddTrailDelayDays`, `OtBlitRawIndexedBitmap`, and
+  `OtRiver_BlitDialogClientArea` from readable product/recovery source
+  shapes; masks cover only globals, USER32/KERNEL32/GDI IAT operands, and
+  direct-call/member-call displacements. The trail-delay shape preserves the
+  pending-delay clamp and calendar update, the raw indexed bitmap shape
+  rebuilds and blits the indexed DIB while recording draw coordinates, and the
+  river dialog blit shape compacts the shared journal text buffer, redraws the
+  edit control, moves the caret to the end, and unlocks the buffer. The
+  layout-sensitive `write_char` and
+  `OtMfcSehUnwindFunclet_00422080` hardcoded candidate RVAs were re-anchored
+  to the current VC4 link at `0x00072230` and `0x000699b0`. Full
+  `match-functions.ps1 -SummaryOnly -AllowMismatches` reports the remaining
+  `170` failures as WIP semantic conversions. Previous WIP verification:
+  `683/856` on 2026-06-03 after promoting
+  `OtAdvanceHuntProjectile_00014450` and
   `OtHandleChangeRationsAction_0002b610` from readable recovery WIP source
   shapes; masks cover only WINMM import function-pointer operands,
   globals/string addresses, IAT slots, VC4 switch jump-table addresses, and

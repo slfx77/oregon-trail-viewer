@@ -1,0 +1,167 @@
+# OtUpdateTrailModeAfterAction recovery notes, 2026-06-03
+
+Target: `OtUpdateTrailModeAfterAction_0002a790`, original RVA
+`0x0002a790`, size `0x106`.
+
+Owned WIP source:
+`src/otwin/_recovery/trail/update_trail_mode_after_action_20260603_wip.cpp`.
+It is default-disabled behind
+`OTWIN_ENABLE_UPDATE_TRAIL_MODE_AFTER_ACTION_20260603_WIP`.
+
+The manifest row still points at `_OtUpdateTrailModeAfterAction_0002a790_Wip`.
+No manifest, backlog, generated exact, or shared product TU edits were made.
+
+## Candidate
+
+Symbol:
+`?OtUpdateTrailModeAfterAction_20260603_RealCpp@TrailModeState_0042a790_20260603@@QAEHPAX@Z`
+
+Build:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File tools\otmatch\build-match-candidates.ps1 `
+  -Toolchain LegacyMsvc -VcToolsRoot C:\msdev `
+  -OutputDirectory a `
+  -DefaultOptimization /Od -SemanticOptimization /O1 `
+  -ExtraCompileFlags /DOTWIN_ENABLE_UPDATE_TRAIL_MODE_AFTER_ACTION_20260603_WIP=1
+```
+
+The first attempt used `artifacts\otmatch\agent-update-mode-20260603`, but
+the current dirty tree has enough candidate TUs that VC4 `link.exe` exceeded
+the Windows command-line/filename limit. The same build succeeded with the
+short artifact directory `a`.
+
+Diff:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File tools\otmatch\diff-symbol-bytes.ps1 `
+  -OriginalPath "Sample\Oregon Trail CD\OTWIN32\Oregon32.exe" `
+  -OriginalRva 0x0002a790 -Size 0x106 `
+  -CandidatePath a\otwin-match-candidates.dll `
+  -CandidateMapPath a\otwin-match-candidates.map `
+  -CandidateSymbol "?OtUpdateTrailModeAfterAction_20260603_RealCpp@TrailModeState_0042a790_20260603@@QAEHPAX@Z" `
+  -DumpHex
+```
+
+Candidate RVA in `a\otwin-match-candidates.dll`: `0x00069670`.
+
+Result: `74/262` raw residual.
+
+Raw diff offsets:
+
+```text
+0x5, 0x6, 0x7, 0x8, 0x13, 0x14, 0x15, 0x16,
+0x1b, 0x1c, 0x1d, 0x1e, 0x21, 0x22, 0x23, 0x24,
+0x29, 0x2a, 0x2b, 0x2c, 0x2f, 0x30, 0x31, 0x32,
+0x37, 0x38, 0x39, 0x3a, 0x3f, 0x4f, 0x50, 0x5b,
+0x5c, 0x5d, 0x5e, 0x61, 0x62, 0x63, 0x64, 0x69,
+0x6b, 0x6c, 0x6d, 0x6e, 0x79, 0x7a, 0x7f, 0x80,
+0x81, 0x82, 0xa0, 0xa1, 0xa8, 0xa9, 0xb9, 0xba,
+0xbb, 0xbc, 0xbf, 0xc1, 0xc2, 0xc3, 0xc4, 0xcd,
+0xce, 0xcf, 0xd0, 0xdc, 0xdd, 0xe4, 0xe5, 0xe6,
+0xe7, 0xef
+```
+
+## Mask-Eligible Ranges
+
+These ranges are legal only if the two non-maskable branch bytes close:
+
+```text
+5-8      abs32 operand for g_riverTravelMode_0042a790
+13-16    abs32 operand for g_midiEnabled_0042a790
+1b-1e    rel32 direct call to OtCloseWaveAudioDeviceDependency_20260603
+21-24    abs32 operand for g_runtimeFeatureFlag_0042a790
+29-2c    rel32 direct call to OtCloseMidiAudioDeviceDependency_20260603
+2f-32    abs32 operand for g_runtimeFeatureFlag_0042a790
+37-3a    rel32 direct call to OtCloseMidiAudioDeviceDependency_20260603
+3e-41    rel32 direct call to OtRecomputeTrailTravelMetricsDependency_20260603
+4f-52    rel32 direct call to OtComputeTrailProgressRangeDependency_20260603
+5b-5e    rel32 direct call to OtValidateTrailContinueRequestDependency_20260603
+61-64    abs32 operand for g_riverTravelMode_0042a790
+6b-6e    abs32 operand for g_journeyState
+79-7c    rel32 direct call to OtResetTrailActionStateDependency_20260603
+7f-82    abs32 operand for g_riverTravelMode_0042a790
+9f-a2    rel32 direct call to OtResumeTrailTravelViewDependency_20260603
+a8-ab    rel32 direct call to OtRefreshTrailStatusPanelDependency_20260603
+b9-bc    abs32 operand for g_riverTravelMode_0042a790
+c1-c4    abs32 operand for g_currentTrailStop_0042a790
+cd-d0    abs32 operand for g_journeyState
+dc-df    rel32 direct call to OtRunRiverCrossingDecisionFlowDependency_20260603
+e4-e7    abs32 operand for g_riverTravelMode_0042a790
+ef-f2    rel32 direct call to OtResolveActiveTrailOverlayDependency_20260603
+```
+
+Justification: every listed range is either a 32-bit relocated absolute data
+operand or a 32-bit direct-call displacement. No opcode, register, stack,
+condition-code, or branch-displacement bytes are included.
+
+## Non-Maskable Blockers
+
+The candidate is not promotable. After legal masks, two branch displacement
+bytes remain:
+
+```text
+0x69: original `74 78`, candidate `74 13`
+0xbf: original `74 bd`, candidate `74 c6`
+```
+
+Both are short conditional branch targets. The original routes the first
+zero-river path through the later overlay check block and routes the second
+zero-river path back through the shared post-river check. VC4 continues to
+fold both candidate branches directly to the resume/post body because the
+preceding global compare proves the zero value.
+
+Tried here and not retained as an improvement:
+
+- Cloned the 2026-06-02 best method into an isolated 2026-06-03 TU.
+- Reshaped the river handling as independent top-level river-mode blocks.
+- Reshaped it as an explicit initial river block plus separate overlay block.
+- Switched the structured river tests between volatile lvalue reads and normal
+  global reads.
+
+All pure C++ branch-shape variants compiled back to the same `74/262` object.
+The preserved WIP source keeps the most readable structured form found in this
+pass while leaving the candidate disabled by default.
+
+## 2026-06-03 Follow-up
+
+Rebuilt the isolated candidate in a shared dirty tree with a short output
+directory:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File tools\otmatch\build-match-candidates.ps1 `
+  -Toolchain LegacyMsvc -VcToolsRoot C:\msdev `
+  -OutputDirectory u `
+  -DefaultOptimization /Od -SemanticOptimization /O1 `
+  -ExtraCompileFlags /DOTWIN_ENABLE_UPDATE_TRAIL_MODE_AFTER_ACTION_20260603_WIP=1
+```
+
+Focused diff command:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File tools\otmatch\diff-symbol-bytes.ps1 `
+  -OriginalPath "Sample\Oregon Trail CD\OTWIN32\Oregon32.exe" `
+  -OriginalRva 0x0002a790 -Size 0x106 `
+  -CandidatePath u\otwin-match-candidates.dll `
+  -CandidateMapPath u\otwin-match-candidates.map `
+  -CandidateSymbol "?OtUpdateTrailModeAfterAction_20260603_RealCpp@TrailModeState_0042a790_20260603@@QAEHPAX@Z" `
+  -DumpHex
+```
+
+Result remained `74/262` raw residual. Candidate RVA in this build was
+`0x0006b850`; all differing offsets were unchanged from the list above.
+
+Full manifest summary against this dirty tree reported `407/856` failures.
+This includes many unrelated active WIP rows and newly added recovery files in
+the shared workspace; no manifest or backlog edits were made for this target.
+
+Additional source-only attempt tried an explicit-label layout for the river
+branch cluster so the first zero-river branch would target the late overlay
+check and the second would target the redundant post-river check. VC4 preserved
+different source block order instead and regressed the candidate to `175/262`.
+That experiment was not retained; the WIP source was restored to the prior
+`74/262` structured form.
