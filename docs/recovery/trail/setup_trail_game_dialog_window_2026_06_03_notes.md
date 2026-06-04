@@ -251,3 +251,109 @@ Still non-maskable blockers:
   jumps directly to the epilogue and relies on `mov esp, ebp`.
 
 No byte-identical or mask-only-valid readable C++ close was found.
+
+## 2026-06-04 Continuation
+
+Scope guard:
+
+- Owned edits only:
+  `src/otwin/_recovery/trail/setup_trail_game_dialog_window_20260603_wip.cpp`
+  and this note.
+- Initial `git status --short --branch` was clean. No manifest, backlog,
+  generated exact source, product TU, or sibling WIP edits were made.
+- All new probes remain under the existing default-disabled
+  `OTWIN_ENABLE_SETUP_TRAIL_GAME_DIALOG_WINDOW_20260603_WIP` gate.
+
+Default-disabled verification:
+
+- `a\setupdlg_codex_20260604_base` reproduced the known VC4 link command-line
+  failure: `Program 'link.exe' failed to run: The filename or extension is too
+  long`.
+- Short-path default builds `d4` and final `l4` completed.
+- Final manifest summary on `l4` remained `701/856` matched and `155/856`
+  failed. The setup row remains the manifest-owned
+  `_OtSetupTrailGameDialogWindow_0002ee60_Wip` root WIP.
+
+Focused enabled `/GX` build:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -Command `
+  "& tools\otmatch\build-match-candidates.ps1 -Toolchain LegacyMsvc -VcToolsRoot C:\msdev -OutputDirectory k4 -DefaultOptimization /Od -SemanticOptimization /O1 -ExtraCompileFlags @('/DOTWIN_ENABLE_SETUP_TRAIL_GAME_DIALOG_WINDOW_20260603_WIP=1','/GX')"
+```
+
+Final focused residuals from `k4`:
+
+| Symbol | Candidate RVA | Raw residual |
+| --- | ---: | ---: |
+| `_OtSetupTrailGameDialogWindowWidthSlotLateHeightRegisterControlPost_20260604_Wip` | `0x00060df0` | `105/296` |
+| `_OtSetupTrailGameDialogWindowWidthSlotLateHeightPlainInitState_20260604_Wip` | `0x000612f0` | `105/296` |
+| `_OtSetupTrailGameDialogWindowWidthSlotLateHeightPlainState_20260604_Wip` | `0x00060f30` | `107/296` |
+| `_OtSetupTrailGameDialogWindowWidthSlotLateHeightZeroState_20260604_Wip` | `0x00061070` | `107/296` |
+| `_OtSetupTrailGameDialogWindowWidthSlot_20260603_Wip` | `0x00060670` | `141/296` |
+| `_OtSetupTrailGameDialogWindowWidthSlotLateHeightRegisterControl_20260604_Wip` | `0x00060cb0` | `158/296` |
+| `_OtSetupTrailGameDialogWindowWidthSlotLateHeightGlobalNewZeroState_20260604_Wip` | `0x000611b0` | `256/296` |
+
+Best retained candidate:
+`_OtSetupTrailGameDialogWindowWidthSlotLateHeightRegisterControlPost_20260604_Wip`.
+
+The useful source lever was declaring the control counter as `register` but
+assigning `0x1068` only after the second `GetClientRect`. That keeps the owner
+dialog in `esi`, keeps `GetDialogBaseUnits` in `edi`, prevents VC4 from caching
+`GetClientRect` in `ebx`, and gives the original `SetWindowPos` schedule:
+`x` in `ecx`, `y` in `edx`, `push 4`, `movzx edi,ax`, then height/width
+pushes. The child-control loops now match instruction-for-instruction apart
+from direct-call operands.
+
+Raw diff command for the best WIP:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\otmatch\diff-symbol-bytes.ps1 `
+  -OriginalPath "Sample\Oregon Trail CD\OTWIN32\Oregon32.exe" `
+  -OriginalRva 0x0002ee60 -Size 0x128 `
+  -CandidatePath k4\otwin-match-candidates.dll `
+  -CandidateMapPath k4\otwin-match-candidates.map `
+  -CandidateSymbol _OtSetupTrailGameDialogWindowWidthSlotLateHeightRegisterControlPost_20260604_Wip `
+  -DumpHex
+```
+
+Backend flag check against the best source shape:
+
+| Flags | Artifact | Raw residual |
+| --- | --- | ---: |
+| `/GX` | `k4` | `105/296` |
+| `/GX /Ow` | `j1` | `106/296` |
+| `/GX /d2nosched` | `j2` | `168/296` |
+
+Mask review:
+
+Not promotable. The final best candidate has a large address-only prefix, but
+the allocation/new tail still has real instruction-shape drift.
+
+Legal address operand ranges in the aligned prefix include:
+
+- `0x0c-0x0f`: VC4 EH handler address.
+- `0x28-0x2b`: `GetParent` IAT operand.
+- `0x2f-0x32`: first `GetClientRect` IAT operand.
+- `0x35-0x38`: `GetDialogBaseUnits` IAT operand.
+- `0x77-0x7a`: `SetWindowPos` IAT operand.
+- `0x82-0x85`: second `GetClientRect` IAT operand.
+- `0x8f-0x92` and `0xac-0xaf`: direct-call operands for the two
+  `OtScaleDialogChildFromDialogUnits` loop calls.
+- `0xc1-0xc4`: direct-call operand for allocation/operator new.
+
+Non-maskable blockers:
+
+- The C++ `new` sequence still emits
+  `mov [ebp-4],0; mov edi,eax; mov eax,0; test edi,edi`, while the original
+  emits `mov edi,eax; mov ecx,0; mov [ebp-4],0; test edi,edi`.
+- The null-construct branch remains `je +0x07`; original is `je +0x09`
+  because it has the extra `mov ecx,eax` after the constructor call.
+- The candidate stores/tests the constructed state through `eax` with
+  `mov [global],eax; test eax,eax`; original stores/tests through `ecx` with
+  `mov [global],ecx; test ecx,ecx`.
+- The successful init tail still emits `add esp,8` before the epilogue; the
+  original jumps directly to the shared epilogue and relies on `mov esp, ebp`.
+- The global-`new` probe was not useful (`256/296`), matching similar
+  allocation-tail behavior seen in other VC4 recovery lanes.
+
+No byte-identical or mask-only-valid readable C++ close was found in this pass.

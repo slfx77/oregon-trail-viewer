@@ -215,3 +215,161 @@ Justification: these ranges are `rel32` direct-call operands or absolute
 global/IAT operands in otherwise corresponding call/global instructions. They
 do not cover opcode, register, stack displacement, branch condition, or
 instruction-order mismatches.
+
+## 2026-06-04 Continuation
+
+Scope note: concurrent dirty work was present in sibling trail WIP files during
+this pass. Those files were not edited. Builds below used the short `O:\` repo
+path because the longer workspace/output path can trip VC4/linker path limits.
+
+Default-disabled verification after adding the 20260604 probe block:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File tools\otmatch\build-match-candidates.ps1 `
+  -Toolchain LegacyMsvc -VcToolsRoot C:\msdev `
+  -OutputDirectory a\bs4f `
+  -DefaultOptimization /Od -SemanticOptimization /O1
+```
+
+- Artifact: `O:\a\bs4f`.
+- `otwin-match-candidates.map` contains no
+  `OtResolveBrokenSupplyEvent_00017190_20260604` symbols.
+- The manifest WIP symbol still measures `292/307`:
+  `_OtResolveBrokenSupplyEvent_00017190_Wip`, candidate RVA `0x00066e80`.
+- A full manifest summary on this dirty tree reported `155/856` failures. This
+  pass did not investigate those global failures because they include concurrent
+  sibling WIP work outside the owned lane.
+
+Existing 20260603 gate was remeasured from a linked short-path artifact:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File tools\otmatch\build-match-candidates.ps1 `
+  -Toolchain LegacyMsvc -VcToolsRoot C:\msdev `
+  -OutputDirectory a\brokensupply_codex_20260604_gate03 `
+  -DefaultOptimization /Od -SemanticOptimization /O1 `
+  -ExtraCompileFlags /DOTWIN_ENABLE_RESOLVE_BROKEN_SUPPLY_EVENT_20260603_WIP=1
+```
+
+Results in `O:\a\brokensupply_codex_20260604_gate03`:
+
+- `A`: `98/307`, RVA `0x0005fe70`.
+- `B`: `103/307`, RVA `0x0005ffb0`.
+- `C`: `103/307`, RVA `0x000600f0`.
+- `D`: `111/307`, RVA `0x00060230`.
+- `E`: `111/307`, RVA `0x00060370`.
+- `F`: `111/307`, RVA `0x000604b0`.
+- `G`: `98/307`, RVA `0x000605f0`.
+- `H`: `98/307`, RVA `0x00060730`.
+- `I`: `241/307`, RVA `0x00060870`.
+- `J`: `103/307`, RVA `0x000609b0`.
+- `K`: `132/307`, RVA `0x00060af0`.
+- `L`: `103/307`, RVA `0x00060c30`.
+- `M`: `103/307`, RVA `0x00060d70`.
+- `N`: `98/307`, RVA `0x00060eb0`.
+- `O`: `103/307`, RVA `0x00060ff0`.
+
+Added gated 20260604 probes `P` through `X` in
+`src/otwin/_recovery/trail/resolve_broken_supply_event_20260603_wip.cpp`.
+They are gated by `OTWIN_ENABLE_RESOLVE_BROKEN_SUPPLY_EVENT_20260604_WIP`,
+default `0`. The probes covered unsigned repair-probability pressure,
+register-parameter pressure, non-register dialog-address pressure, explicit
+supply-count lifetime, inverted choice branches, direct `int` dialog use,
+`char*` dialog-byte use, and a delay-call argument side-effect schedule probe.
+
+Enabled build:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File tools\otmatch\build-match-candidates.ps1 `
+  -Toolchain LegacyMsvc -VcToolsRoot C:\msdev `
+  -OutputDirectory a\bs4q `
+  -DefaultOptimization /Od -SemanticOptimization /O1 `
+  -ExtraCompileFlags /DOTWIN_ENABLE_RESOLVE_BROKEN_SUPPLY_EVENT_20260604_WIP=1
+```
+
+Results in `O:\a\bs4q`:
+
+- `_OtResolveBrokenSupplyEvent_00017190_20260604_P_Wip`: `98/307`,
+  candidate RVA `0x0005fe70`.
+- `_OtResolveBrokenSupplyEvent_00017190_20260604_Q_Wip`: `98/307`,
+  candidate RVA `0x0005ffb0`.
+- `_OtResolveBrokenSupplyEvent_00017190_20260604_R_Wip`: `98/307`,
+  candidate RVA `0x000600f0`.
+- `_OtResolveBrokenSupplyEvent_00017190_20260604_S_Wip`: `297/307`,
+  candidate RVA `0x00060230`.
+- `_OtResolveBrokenSupplyEvent_00017190_20260604_T_Wip`: `280/307`,
+  candidate RVA `0x00060370`.
+- `_OtResolveBrokenSupplyEvent_00017190_20260604_U_Wip`: `111/307`,
+  candidate RVA `0x000604b0`.
+- `_OtResolveBrokenSupplyEvent_00017190_20260604_V_Wip`: `103/307`,
+  candidate RVA `0x000605f0`.
+- `_OtResolveBrokenSupplyEvent_00017190_20260604_W_Wip`: `103/307`,
+  candidate RVA `0x00060730`.
+- `_OtResolveBrokenSupplyEvent_00017190_20260604_X_Wip`: `98/307`,
+  candidate RVA `0x00060870`.
+
+The best 20260604 probes tie the previous `98/307` best but do not improve the
+blocking register allocation. `P`, `Q`, `R`, and `X` all retain:
+
+```text
+mov ebp,dword ptr [esp+14h]
+mov ecx,ebp
+lea esi,dword ptr [ebp+6]
+xor bx,bx
+xor edi,edi
+push 1
+mov ecx,ebp
+mov bx,32h
+mov bx,4Bh
+movsx ecx,bx
+```
+
+The original still requires:
+
+```text
+mov ebx,dword ptr [esp+0Ch]
+mov ecx,ebx
+lea esi,dword ptr [ebx+6]
+xor bp,bp
+push 1
+mov ecx,ebx
+xor edi,edi
+mov bp,32h
+mov bp,4Bh
+movsx ecx,bp
+```
+
+Best 20260604 raw diff offsets are unchanged from the prior best:
+
+```text
+0x2, 0x3, 0x4, 0x5, 0x6, 0x7, 0xe, 0x10, 0x11, 0x12,
+0x13, 0x1a, 0x1b, 0x1c, 0x1d, 0x1f, 0x20, 0x26, 0x27,
+0x28, 0x29, 0x2e, 0x2f, 0x30, 0x31, 0x33, 0x34, 0x3d,
+0x46, 0x49, 0x4a, 0x4b, 0x4c, 0x51, 0x52, 0x53, 0x54,
+0x61, 0x62, 0x63, 0x64, 0x67, 0x6b, 0x6c, 0x6d, 0x6e,
+0x75, 0x76, 0x77, 0x78, 0x7c, 0x7d, 0x7e, 0x7f, 0x80,
+0x81, 0x83, 0x84, 0x85, 0x86, 0x88, 0x89, 0x8a, 0x8b,
+0x9a, 0xa4, 0xaa, 0xab, 0xac, 0xb0, 0xe5, 0xe6, 0xe7,
+0xe8, 0xef, 0xf0, 0xf1, 0xf2, 0xf4, 0xf5, 0xfa, 0xfb,
+0xfc, 0xfd, 0xff, 0x100, 0x10f, 0x110, 0x111, 0x112,
+0x11a, 0x11b, 0x11c, 0x11d, 0x127, 0x128, 0x129, 0x12a
+```
+
+Using the legal mask ranges already listed above, the best `98/307` diff splits
+into `79` address/call-operand bytes and `19` non-maskable instruction bytes.
+The non-maskable offsets are:
+
+```text
+0x2, 0x3, 0x4, 0x5, 0x6, 0x7, 0xe, 0x3d, 0x46, 0x67,
+0x7c, 0x7d, 0x7e, 0x7f, 0x80, 0x81, 0x9a, 0xa4, 0xb0
+```
+
+No byte-identical or legal-mask-only candidate was found. The best readable
+candidate remains the prior `98/307` shape, now tied by
+`_OtResolveBrokenSupplyEvent_00017190_20260604_P_Wip`,
+`Q`, `R`, and `X` in `O:\a\bs4q`. The blocker is still VC4 choosing `EBP` for
+the dialog pointer and `BX` for repair probability, plus the delay-call setup
+order `xor edi; push 1; mov ecx,ebp` instead of
+`push 1; mov ecx,ebx; xor edi`.

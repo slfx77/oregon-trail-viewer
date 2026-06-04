@@ -237,3 +237,119 @@ Conclusion remains not promotable. The best readable candidate for this pass
 is `_OtInitializeJourneyRuntime_0001a120_20260603b_TypeLocal` in
 `a/ijr_20260603c/otwin-match-candidates-gx-frombase.dll` at `86/302`, with
 the same weather argument schedule blocker.
+
+## Continuation: 2026-06-04 volatile and size-mode probes
+
+Scope remained limited to
+`src/otwin/_recovery/trail/initialize_journey_runtime_20260603b_wip.cpp`.
+No manifest, backlog, product, exact, generated, or sibling WIP files were
+edited.
+
+Baseline status:
+
+- `git status --short --branch` was clean on `main` before this pass.
+- The existing `artifacts\otmatch\vc40` candidate is not a usable clean
+  baseline for this row in the current checkout; `match-functions.ps1
+  -SummaryOnly` reports `401/856` failures, including
+  `OtInitializeJourneyRuntime_0001a120`.
+- A fresh default-disabled build to
+  `a\initjourney_codex_20260604_base` compiled the object set but hit the
+  pre-existing command-length launch failure at `link.exe`.
+- A response-file relink of that fresh object set then failed with
+  `LINK : fatal error LNK1141: failure during build of exports file`.
+- Replacing only this WIP object in the last successful
+  `artifacts\otmatch\vc40` object set also failed with the same `LNK1141`.
+
+New source-only variants added behind the existing default-disabled
+`OTWIN_ENABLE_INITIALIZE_JOURNEY_RUNTIME_20260603B_WIP` guard:
+
+```text
+_OtInitializeJourneyRuntime_0001a120_20260603b_RegisterVolatileFirstArgAssign
+_OtInitializeJourneyRuntime_0001a120_20260603b_VolatileFirstArgAssign
+_OtInitializeJourneyRuntime_0001a120_20260603b_RegisterVolatileTypeFirstArg
+_OtInitializeJourneyRuntime_0001a120_20260603b_VolatileTypeFirstArg
+_OtInitializeJourneyRuntime_0001a120_20260603b_SizeModeTypeLocal
+_OtInitializeJourneyRuntime_0001a120_20260603b_SizeModeDirectThenLocal
+```
+
+Focused validation:
+
+- Artifact object/disasm:
+  `a\initjourney_codex_20260604_probe2\wip.obj` and
+  `a\initjourney_codex_20260604_probe2\disasm.txt`.
+- The checkout does not currently have `src\otwin\entropy_otwin.h`, so the
+  focused object compile used the same effective path as the build script:
+  no `/FI entropy_otwin.h`.
+- A minimal forced PE was produced only to get approximate raw byte counts:
+  `a\initjourney_codex_20260604_minlink\min.dll`,
+  `a\initjourney_codex_20260604_minlink\min.map`.
+  This link used `/FORCE:UNRESOLVED` and therefore leaves global operands
+  unresolved; treat its counts as local shape comparisons, not final
+  promotion evidence.
+
+Forced-link raw diffs against RVA `0x0001a120`, size `0x12e`:
+
+```text
+_OtInitializeJourneyRuntime_0001a120_20260603b_TypeLocal: 97/302, RVA 0x000015b0
+_OtInitializeJourneyRuntime_0001a120_20260603b_RegisterVolatileFirstArgAssign: 97/302, RVA 0x00002420
+_OtInitializeJourneyRuntime_0001a120_20260603b_VolatileTypeFirstArg: 97/302, RVA 0x00002810
+_OtInitializeJourneyRuntime_0001a120_20260603b_VolatileFirstArgAssign: 98/302, RVA 0x00002570
+_OtInitializeJourneyRuntime_0001a120_20260603b_RegisterVolatileTypeFirstArg: 98/302, RVA 0x000026c0
+_OtInitializeJourneyRuntime_0001a120_20260603b_DirectThenLocal: 151/302, RVA 0x00001310
+_OtInitializeJourneyRuntime_0001a120_20260603b_VolatileGlobal: 152/302, RVA 0x00001700
+_OtInitializeJourneyRuntime_0001a120_20260603b_SizeModeTypeLocal: 283/302, RVA 0x00002955
+_OtInitializeJourneyRuntime_0001a120_20260603b_SizeModeDirectThenLocal: 290/302, RVA 0x00002a89
+```
+
+Object-disassembly findings:
+
+- The volatile first-argument assignment family still folds to the same
+  non-maskable schedule as `TypeLocal`:
+
+  ```text
+  000000BC: 8B 35 ...        mov esi,[g_resourceModule]
+  000000C2: 68 B0 04 00 00  push 4B0h
+  ```
+
+- The direct-global/direct-then-local family still gets the first half of
+  the original schedule but loses the preserved `esi`:
+
+  ```text
+  000000BC: 68 B0 04 00 00  push 4B0h
+  000000C1: A1 ...           mov eax,[g_resourceModule]
+  ...
+  000000D3: 8B 0D ...        mov ecx,[g_resourceModule]
+  ```
+
+- The size-mode variants are not close. `SizeModeTypeLocal` remains
+  `mov esi` before `push 4B0h` and shifts the function shorter. The
+  size-mode direct variant uses `push 4B0h` first but still uses `eax` plus
+  later reloads, and the EH/allocation/postcall layout no longer aligns.
+
+Additional target-object flag probes on `TypeLocal`:
+
+```text
+/O1:       same mov-esi-before-push schedule
+/O2:       same mov-esi-before-push schedule
+/O1 /Ob0:  same mov-esi-before-push schedule
+/O1 /Gf:   same mov-esi-before-push schedule
+/O1 /Oy-:  same mov-esi-before-push schedule
+```
+
+The default-disabled WIP still compiles:
+
+```powershell
+cl.exe /nologo /c /Gd /Zl /O1 `
+  /Foa\initjourney_codex_20260604_disabled\disabled_initialize_journey_runtime_20260603b_wip.obj `
+  src\otwin\_recovery\trail\initialize_journey_runtime_20260603b_wip.cpp
+```
+
+Conclusion remains not promotable. The best reliable candidate is still the
+prior focused `_OtInitializeJourneyRuntime_0001a120_20260603b_TypeLocal`
+artifact at `86/302`; today's probes did not produce a byte-identical or
+mask-only-valid semantic C++ candidate. The non-maskable blocker is unchanged:
+VC4 can either preserve `g_resourceModule` in `esi` and hoist the load before
+the resource-type push, or emit `push 4B0h` first while using `eax`/`ecx`
+reloads. Neither shape can be repaired by legal masks because the remaining
+bytes are opcode/register/instruction-order differences, not relocation,
+IAT, EH-handler, global-address, or direct-call operands.

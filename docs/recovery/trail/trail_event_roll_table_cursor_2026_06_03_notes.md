@@ -97,6 +97,149 @@ mov [0043B638],eax
 call 00430A40
 ```
 
+## 2026-06-04 continuation
+
+Fresh baseline from the short `O:\` checkout path:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\otmatch\build-match-candidates.ps1 `
+  -Toolchain LegacyMsvc -VcToolsRoot C:\msdev -OutputDirectory a\rcb `
+  -DefaultOptimization /Od -SemanticOptimization /O1
+```
+
+Building from the longer `C:\Users\mmc99\source\repos\OTWINRe` path reached
+link but failed with path/export-file issues. The same default-disabled build
+succeeded from `O:\a\rcb`.
+
+Default manifest summary against `O:\a\rcb`: `155 / 856` failures in the
+current checkout. `FUN_0041896d_0001896d` remains one of the deliberate WIP
+failures. The active manifest symbol still measured `268 / 274` raw byte
+differences:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\otmatch\diff-symbol-bytes.ps1 `
+  -OriginalPath "Sample\Oregon Trail CD\OTWIN32\Oregon32.exe" `
+  -OriginalRva 0x0001896d -Size 0x112 `
+  -CandidatePath a\rcb\otwin-match-candidates.dll `
+  -CandidateMapPath a\rcb\otwin-match-candidates.map `
+  -CandidateSymbol _OtTrailEventRollTableCursor_0001896d_Wip -DumpHex
+```
+
+The generated exact scaffold symbol is still a byte target, not a semantic
+candidate, and measured `0 / 274` raw differences:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\otmatch\diff-symbol-bytes.ps1 `
+  -OriginalPath "Sample\Oregon Trail CD\OTWIN32\Oregon32.exe" `
+  -OriginalRva 0x0001896d -Size 0x112 `
+  -CandidatePath a\rcb\otwin-match-candidates.dll `
+  -CandidateMapPath a\rcb\otwin-match-candidates.map `
+  -CandidateSymbol _FUN_0041896d_0001896d_Exact_RealCpp -DumpHex
+```
+
+A new default-disabled constructor-shaped probe was added:
+`_OtTrailEventRollTableCursor_0001896d_CtorShapeWip`. It models the tail as
+VC4 `new DerivedTrailEvent` expansion with a base constructor call, because the
+original bytes have the compiler's allocation/local/EH-state/vtable pattern.
+Build:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -Command "& { `
+  .\tools\otmatch\build-match-candidates.ps1 `
+  -Toolchain LegacyMsvc -VcToolsRoot C:\msdev -OutputDirectory a\rcc6 `
+  -DefaultOptimization /Od -SemanticOptimization /O1 `
+  -ExtraCompileFlags @('/DOTWIN_ENABLE_TRAIL_EVENT_ROLL_TABLE_CURSOR_20260603_WIP=1','/GX') }"
+```
+
+Best raw result:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\otmatch\diff-symbol-bytes.ps1 `
+  -OriginalPath "Sample\Oregon Trail CD\OTWIN32\Oregon32.exe" `
+  -OriginalRva 0x0001896d -Size 0x112 `
+  -CandidatePath a\rcc6\otwin-match-candidates.dll `
+  -CandidateMapPath a\rcc6\otwin-match-candidates.map `
+  -CandidateSymbol _OtTrailEventRollTableCursor_0001896d_CtorShapeWip -DumpHex
+```
+
+Result: `261 / 274` raw byte differences. No legal mask is defensible. With
+`/GX`, the probe emits a normal EH function prologue and then the expected VC4
+constructor expansion. The useful matching shape begins only after the public
+symbol entry:
+
+```asm
+; candidate _CtorShapeWip
+mov eax,fs:[0]
+push ebp
+mov ebp,esp
+push 0ffh
+push <handler>
+push eax
+mov fs:[0],esp
+mov eax,[ebp+8]
+sub esp,8
+mov dword ptr [eax],<vtable>
+mov [g_trailEventTable+0x74],eax
+push esi
+push edi
+push 2ah
+call <operator new>
+mov [ebp-10h],eax
+add esp,4
+mov [ebp-4],0
+...
+```
+
+The corresponding original row begins inside the already-established
+`OtInitTrailEventTable` frame:
+
+```asm
+; original before and at the row boundary
+test esi,esi
+je 00418973
+push 1eh
+mov ecx,esi
+call 00416320
+mov eax,esi
+0041896d: mov dword ptr [esi],437080h
+00418973: mov dword ptr [ebp-4],0ffffffffh
+push 2ah
+mov [0043b638],eax
+call 00430a40
+mov [ebp-10h],eax
+add esp,4
+mov [ebp-4],1eh
+```
+
+The constructor-shaped probe confirms the probable source pattern, but also
+confirms this manifest row is structurally not a standalone C++ function:
+
+- Public-symbol entry mismatch: candidate must begin with EH prologue setup;
+  original starts at `mov [esi],437080h`, after a preceding non-null branch.
+- Register provenance mismatch: original consumes inherited `ESI` and `EAX`
+  from the previous basic block; a source-level standalone function reloads a
+  parameter from `[ebp+8]` or `[esp+4]`.
+- EH-state ordinal mismatch: the source probe's local new-expressions get
+  states `0..3`; original uses containing-function states `0x1e..0x21`.
+- Epilogue ownership mismatch: original restores `fs:[0]`, pops `edi`, `esi`,
+  and `ebx`, then returns from `OtInitTrailEventTable`; the standalone probe
+  can only restore its own frame and saved registers.
+- Maskable operands exist (vtable globals, table globals, direct call targets),
+  but they are surrounded by non-maskable opcode, register, frame-layout, and
+  state-value differences.
+
+Post-edit default-disabled verification:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\otmatch\build-match-candidates.ps1 `
+  -Toolchain LegacyMsvc -VcToolsRoot C:\msdev -OutputDirectory a\rcd `
+  -DefaultOptimization /Od -SemanticOptimization /O1
+```
+
+The default-disabled build succeeded. The manifest summary against `a\rcd`
+remained `155 / 856` failures, including this row, so the opt-in probe did not
+change accepted build behavior.
+
 ## Masks
 
 No promotion mask is defensible for this trial. The remaining differences are

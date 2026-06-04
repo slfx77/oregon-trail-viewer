@@ -240,3 +240,87 @@ at `24 / 232` in `a/postlude_2fc30_20260604_probe2`. The real blocker remains
 the `wsprintfA` setup schedule: source forms either preserve cached `call edi`
 and miss the primary/secondary reload order, or get the reload order with direct
 calls and lose the original call shape. No promotion candidate was found.
+
+## 2026-06-04 Codex Continuation
+
+Baseline at start of continuation:
+
+- `git status --short --branch`: clean `main`.
+- No existing `a\postlude_2fc30_20260604*` scratch artifacts were present in
+  this checkout, so measurements below were regenerated.
+
+Enabled rebuild from `O:\`:
+
+```text
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\otmatch\build-match-candidates.ps1 -Toolchain LegacyMsvc -VcToolsRoot C:\msdev -OutputDirectory a\postlude_codex_20260604_base -DefaultOptimization /Od -SemanticOptimization /O1 -ExtraCompileFlags /DOTWIN_ENABLE_TRAIL_GAME_COMMAND_POSTLUDE_20260603_WIP=1
+```
+
+Result: success.
+
+Focused diffs from `a\postlude_codex_20260604_base`:
+
+- `?InsertRankedScorePreClearRegisterLateSecond@TrailGameScoreListPostlude_0042fc30@@QAEHHH@Z`: `24 / 232`
+- `?InsertRankedScoreTrailMicro9@TrailGameScoreList_0042fc30@@QAEHHH@Z`: `25 / 232`
+- `_OtTrailGameCommandPostlude_0002fc30_Wip`: `220 / 232`
+
+Best regenerated raw diff offsets:
+
+```text
+0x14, 0x15, 0x16, 0x17,
+0xab, 0xac, 0xad, 0xae, 0xaf, 0xb0, 0xb1, 0xb2, 0xb3,
+0xb6, 0xb7, 0xb8, 0xb9,
+0xc1, 0xc7,
+0xc9, 0xca, 0xcb, 0xcc,
+0xd6
+```
+
+Legal-mask candidates are unchanged:
+
+- `0x14-0x17`: direct parser-helper call displacement.
+- `0xb6-0xb9`: first format-string address.
+- `0xc9-0xcc`: second format-string address.
+- `0xd6-0xd9`: repaint-helper direct-call displacement; only `0xd6` differs
+  in this artifact.
+
+Non-maskable blockers are unchanged:
+
+- `0xab-0xb3`: original emits `mov eax, [esp+18h]` before
+  `mov edi, [PTR_wsprintfA]`; the candidate emits the cached
+  `PTR_wsprintfA` load first.
+- `0xc1` and `0xc7`: original reloads and pushes the second score through
+  `ECX`; the candidate reloads and pushes through `EAX`.
+
+Additional source-shape probes tried during this continuation:
+
+- Temporary `__declspec(dllimport)` cached-pointer forms, built in
+  `a\postlude_codex_20260604_dllimport`, did not improve the tail:
+  - `?InsertRankedScoreDllImportCached@TrailGameScoreListPostlude_0042fc30@@QAEHHH@Z`: `31 / 232`
+  - `?InsertRankedScoreDllImportCachedRegisterValues@TrailGameScoreListPostlude_0042fc30@@QAEHHH@Z`: `28 / 232`
+  - `?InsertRankedScoreDllImportCachedLatePointer@TrailGameScoreListPostlude_0042fc30@@QAEHHH@Z`: `30 / 232`
+- The `dllimport` declaration was not retained. In this TU it also disturbed
+  the previously aligned shift-loop compare in the best retained symbol,
+  moving it to `27 / 232`.
+- A temporary direct global-pointer call through
+  `PTR_wsprintfA_postlude_0042fc30`, built in
+  `a\postlude_codex_20260604_ptrglobal`, gave the desired primary/secondary
+  argument reload order but emitted `call dword ptr [global]` (`ff 15`) instead
+  of the original cached `call edi` shape. The scratch
+  `?InsertRankedScoreDirectCallControl@TrailGameScoreListPostlude_0042fc30@@QAEHHH@Z`
+  measured `70 / 232`.
+- A temporary register-pointer form of the best source, built in
+  `a\postlude_codex_20260604_regptr`, measured `24 / 232` with the same raw
+  offsets as the regenerated best. It was not retained because it did not move
+  the non-mask tail bytes.
+
+The WIP source was restored after the temporary probes; this continuation leaves
+no retained source change in
+`src/otwin/_recovery/trail/trail_game_command_postlude_20260603_wip.cpp`.
+Because the retained source is unchanged and the only lasting edit is this note,
+no default no-probe rebuild was needed for default-build safety.
+
+Status after continuation: no byte-identical or legal-mask-only semantic
+candidate found. Best remains
+`?InsertRankedScorePreClearRegisterLateSecond@TrailGameScoreListPostlude_0042fc30@@QAEHHH@Z`
+at `24 / 232`; the remaining blocker is still the mutually exclusive choice
+between cached `call edi` shape and the original `wsprintfA` argument/register
+schedule.

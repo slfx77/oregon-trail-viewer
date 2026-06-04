@@ -36,6 +36,58 @@ struct TER_1896d {
 };
 #pragma pack(pop)
 
+#pragma pack(push, 1)
+struct TrailEventCtorBase_1896d {
+    void* vtable;
+    unsigned long descriptor_dwords[9];
+    unsigned short descriptor_tail;
+
+    static void* __cdecl operator new(unsigned int bytes);
+    TrailEventCtorBase_1896d(unsigned int resource_id);
+    void Load(unsigned int resource_id);
+};
+
+struct TrailEvent7080_1896d : TrailEventCtorBase_1896d {
+    TrailEvent7080_1896d(unsigned int resource_id)
+        : TrailEventCtorBase_1896d(resource_id)
+    {
+        vtable = &g_te_vt_7080_1896d;
+    }
+};
+
+struct TrailEvent7020_1896d : TrailEventCtorBase_1896d {
+    TrailEvent7020_1896d()
+        : TrailEventCtorBase_1896d(0x1f)
+    {
+        vtable = &g_te_vt_7020_1896d;
+    }
+};
+
+struct TrailEvent70f8_1896d : TrailEventCtorBase_1896d {
+    TrailEvent70f8_1896d()
+        : TrailEventCtorBase_1896d(0x22)
+    {
+        vtable = &g_te_vt_70f8_1896d;
+    }
+};
+
+struct TrailEvent70b0_1896d : TrailEventCtorBase_1896d {
+    TrailEvent70b0_1896d()
+        : TrailEventCtorBase_1896d(0x21)
+    {
+        vtable = &g_te_vt_70b0_1896d;
+    }
+};
+
+struct TrailEvent7050_1896d : TrailEventCtorBase_1896d {
+    TrailEvent7050_1896d()
+        : TrailEventCtorBase_1896d(0x20)
+    {
+        vtable = &g_te_vt_7050_1896d;
+    }
+};
+#pragma pack(pop)
+
 extern "C" TER_1896d* g_trailEventTable[];
 
 void* __cdecl TER_1896d::operator new(unsigned int bytes)
@@ -44,6 +96,20 @@ void* __cdecl TER_1896d::operator new(unsigned int bytes)
 }
 
 void TER_1896d::Load(unsigned int)
+{
+}
+
+void* __cdecl TrailEventCtorBase_1896d::operator new(unsigned int bytes)
+{
+    return OtAllocateNewBlock_RealCpp(bytes);
+}
+
+TrailEventCtorBase_1896d::TrailEventCtorBase_1896d(unsigned int resource_id)
+{
+    Load(resource_id);
+}
+
+void TrailEventCtorBase_1896d::Load(unsigned int)
 {
 }
 
@@ -91,6 +157,20 @@ extern "C" void __cdecl OtTrailEventRollTableCursor_0001896d_TrailWip(
         event_1f->vtable = &g_te_vt_7050_1896d;
     }
     g_trailEventTable[0x1f] = event_1f;
+}
+
+// Ctor-shaped probe: the original byte stream looks like VC4's `new Derived`
+// expansion inside OtInitTrailEventTable, including EH state changes around
+// allocation and base construction.
+extern "C" void __cdecl OtTrailEventRollTableCursor_0001896d_CtorShapeWip(
+    TrailEvent7080_1896d* prior_event)
+{
+    prior_event->vtable = &g_te_vt_7080_1896d;
+    g_trailEventTable[0x1d] = (TER_1896d*)prior_event;
+    g_trailEventTable[0x1e] = (TER_1896d*)new TrailEvent7020_1896d;
+    g_trailEventTable[0x21] = (TER_1896d*)new TrailEvent70f8_1896d;
+    g_trailEventTable[0x20] = (TER_1896d*)new TrailEvent70b0_1896d;
+    g_trailEventTable[0x1f] = (TER_1896d*)new TrailEvent7050_1896d;
 }
 
 #pragma optimize("", on)
