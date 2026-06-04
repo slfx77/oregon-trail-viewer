@@ -220,3 +220,95 @@ Follow-up blocker:
   active residual is still not legal-mask-only: address/call/data operands can
   be masked, but the central state-update block still has real opcode,
   register, and schedule drift.
+
+2026-06-04 Agent2 continuation:
+
+- Scope stayed in the owned WIP/notes files. Scratch/build output was written
+  under `a\oxdeath_20260604_agent2` from the short `O:\` repo root.
+- Re-read the workflow, playbook, prior notes, active WIP TU, manifest row,
+  and Ghidra decompile before editing. Current manifest row still points at:
+  `?OtRunOxDeathEvent_000164f0_SemanticCandidate@TrailEventRunner_004164f0@@QAEXXZ`.
+- Baseline/default build:
+  `a\oxdeath_20260604_agent2\base`, candidate RVA `0x0005be00`,
+  raw `79/202`. Full summary was `703` matches and `153` mismatches in this
+  shared WIP tree.
+- Added seven default-disabled probes to
+  `src/otwin/_recovery/trail/ox_death_event_20260603_wip.cpp`:
+  `AGENT2_ALIAS_ACTIVE`, `AGENT2_EAX_MASK_ORDER`,
+  `AGENT2_COUNT_SLOT_FIRST`, `AGENT2_SPLIT_LIVE_RANGE`,
+  `AGENT2_STATE_PAIR_THEN_COUNT`, `AGENT2_SEED_STATE_BEFORE_COUNT`, and
+  `AGENT2_COUNT_STATE_CAST_SLOT`.
+- Focused one-object `/FORCE:UNRESOLVED` probe results:
+
+| Probe macro | Symbol suffix | Focused raw diff |
+|---|---:|---:|
+| `OTWIN_ENABLE_OX_DEATH_20260604_AGENT2_ALIAS_ACTIVE` | `Agent2AliasActive` | `143/202` |
+| `OTWIN_ENABLE_OX_DEATH_20260604_AGENT2_EAX_MASK_ORDER` | `Agent2EaxMaskOrder` | `190/202` |
+| `OTWIN_ENABLE_OX_DEATH_20260604_AGENT2_COUNT_SLOT_FIRST` | `Agent2CountSlotFirst` | `188/202` |
+| `OTWIN_ENABLE_OX_DEATH_20260604_AGENT2_SPLIT_LIVE_RANGE` | `Agent2SplitLiveRange` | `167/202` |
+| `OTWIN_ENABLE_OX_DEATH_20260604_AGENT2_STATE_PAIR_THEN_COUNT` | `Agent2StatePairThenCount` | `160/202` |
+| `OTWIN_ENABLE_OX_DEATH_20260604_AGENT2_SEED_STATE_BEFORE_COUNT` | `Agent2SeedStateBeforeCount` | `190/202` |
+| `OTWIN_ENABLE_OX_DEATH_20260604_AGENT2_COUNT_STATE_CAST_SLOT` | `Agent2CountStateCastSlot` | `162/202` |
+
+- Full linked validation for the least-bad new probe:
+  `Agent2AliasActive` at
+  `?OtRunOxDeathEvent_20260604_Agent2AliasActive@TrailEventRunner_004164f0_20260603@@QAEXXZ`
+  was built under `a\oxdeath_20260604_agent2\f1` after the longer child path
+  `full_Agent2AliasActive` hit the known VC4/link command-length failure.
+  The full diff was candidate RVA `0x0005be00`, raw `144/202`, so this probe
+  is a real regression, not focused-link operand noise.
+- Default-disabled post-probe verification:
+  `a\oxdeath_20260604_agent2\after` leaves the active manifest symbol at
+  candidate RVA `0x0005be00`, raw `79/202`; the probe TU object remains
+  114 bytes when no macro is enabled; full summary remains `703` matches and
+  `153` mismatches.
+- Active post-probe diff offsets remain:
+  `0x7 0x8 0x11 0x12 0x13 0x14 0x16 0x17 0x18 0x19 0x1b 0x1c 0x1d 0x1e 0x2a 0x2b 0x2c 0x2d 0x2e 0x2f 0x30 0x31 0x32 0x34 0x35 0x36 0x3b 0x3c 0x3d 0x3e 0x3f 0x40 0x41 0x42 0x43 0x44 0x45 0x46 0x47 0x48 0x4a 0x4c 0x4d 0x4e 0x4f 0x50 0x51 0x56 0x5b 0x5f 0x63 0x66 0x70 0x78 0x7b 0x7e 0x7f 0x80 0x81 0x92 0x93 0x94 0x95 0x97 0x98 0x99 0x9a 0xa8 0xa9 0xaa 0xab 0xb4 0xb5 0xb6 0xb7 0xc1 0xc2 0xc3 0xc4`.
+- Legal mask-only ranges remain only the existing address/call/data operands:
+  `0x07-0x0a`, `0x11-0x14`, `0x16-0x19`, `0x1b-0x1e`,
+  `0x2a-0x2d`, `0x7e-0x81`, `0x92-0x95`, `0x97-0x9a`,
+  `0xa8-0xab`, `0xb4-0xb7`, and `0xc1-0xc4`. The active residual is not
+  legal-mask-only.
+- `Agent2AliasActive` (`#pragma optimize("a", on)`) regressed the central
+  roles to count base in `eax`, decremented count in `bp`, state in `ecx`,
+  flags pointer in `edx`, flags in `di`, and mask in `bx`.
+  `STATE_PAIR_THEN_COUNT` and `COUNT_STATE_CAST_SLOT` did not keep the
+  original `ebp/edi/dx/ebx/cx/ax` contract either. The seed-mask forms grew
+  the body and moved the mask away from `ax`.
+- Current endpoint: no byte-identical or mask-only-valid candidate was found.
+  Best retained candidate remains the active `80pct` symbol at raw `79/202`;
+  the next blocker is still the central allocator/scheduler requirement:
+  original `ebp` count pointer, `edi` second journey reload, `dx` count,
+  `ebx` flags pointer, `cx` flags word, and `ax` mask versus active full
+  candidate `ebp/eax/ecx/bx/dx/di`.
+
+Commands used:
+
+```powershell
+git status --short --branch
+
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\otmatch\build-match-candidates.ps1 `
+  -Toolchain LegacyMsvc -VcToolsRoot C:\msdev `
+  -OutputDirectory a\oxdeath_20260604_agent2\base `
+  -DefaultOptimization /Od -SemanticOptimization /O1
+
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\otmatch\diff-symbol-bytes.ps1 `
+  -OriginalPath "Sample\Oregon Trail CD\OTWIN32\Oregon32.exe" `
+  -OriginalRva 0x000164f0 -Size 0xca `
+  -CandidatePath a\oxdeath_20260604_agent2\base\otwin-match-candidates.dll `
+  -CandidateMapPath a\oxdeath_20260604_agent2\base\otwin-match-candidates.map `
+  -CandidateSymbol "?OtRunOxDeathEvent_000164f0_SemanticCandidate@TrailEventRunner_004164f0@@QAEXXZ" `
+  -DumpHex
+
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\otmatch\match-functions.ps1 `
+  -ManifestPath tools\otmatch\functions.vc40-real-cpp.csv `
+  -OriginalPath "Sample\Oregon Trail CD\OTWIN32\Oregon32.exe" `
+  -OriginalDllPath "Sample\Oregon Trail CD\OTWIN32\OREGON32.DLL" `
+  -CandidatePath a\oxdeath_20260604_agent2\after\otwin-match-candidates.dll `
+  -CandidateMapPath a\oxdeath_20260604_agent2\after\otwin-match-candidates.map `
+  -CandidateLcmtPath a\oxdeath_20260604_agent2\after\otwin-match-candidates-lcmt.dll `
+  -CandidateLcmtMapPath a\oxdeath_20260604_agent2\after\otwin-match-candidates-lcmt.map `
+  -CandidateDllcrtPath a\oxdeath_20260604_agent2\after\otwin-match-candidates-dllcrt.dll `
+  -CandidateDllcrtMapPath a\oxdeath_20260604_agent2\after\otwin-match-candidates-dllcrt.map `
+  -SummaryOnly
+```

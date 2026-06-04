@@ -417,6 +417,232 @@ The strip-scroll manifest row still fails at `62/157`.
 
 No manifest, backlog, scaffold, product-tree, or generated files were edited.
 
+## 2026-06-04 agent continuation
+
+Scope remained limited to
+`src/otwin/_recovery/trail/trail_viewport_strip_scroll_20260603_wip.cpp` and
+this notes file. The probe TU remains default-disabled through
+`OTWIN_ENABLE_TRAIL_VIEWPORT_STRIP_SCROLL_20260603_WIP`.
+
+Baseline and final disabled-state builds used the requested scratch root:
+
+```text
+O:\a\strip_scroll_20260604_agent
+```
+
+Disabled baseline:
+
+```text
+O:\a\strip_scroll_20260604_agent\b0
+?OtAdvanceTrailViewportStripScrollAlt4_00407000_RealCpp@TrailTravelViewport_00407000@@QAEXHI@Z
+raw residual: 62/157
+
+match-functions.ps1 -SummaryOnly -AllowMismatches:
+match:    703
+mismatch: 153
+```
+
+Enabled-probe artifacts:
+
+```text
+O:\a\strip_scroll_20260604_agent\e0
+O:\a\strip_scroll_20260604_agent\p1
+O:\a\strip_scroll_20260604_agent\p2
+O:\a\strip_scroll_20260604_agent\p3
+O:\a\strip_scroll_20260604_agent\d2b
+```
+
+New measured symbols:
+
+```text
+?OtAdvanceTrailViewportStripScrollWip94_00407000_RealCpp@TrailTravelViewport_00407000_20260603@@QAEXHI@Z
+?OtAdvanceTrailViewportStripScrollWip95_00407000_RealCpp@TrailTravelViewport_00407000_20260603@@QAEXHI@Z
+?OtAdvanceTrailViewportStripScrollWip96_00407000_RealCpp@TrailTravelViewport_00407000_20260603@@QAEXHI@Z
+?OtAdvanceTrailViewportStripScrollWip97_00407000_RealCpp@TrailTravelViewport_00407000_20260603@@QAEXHI@Z
+?OtAdvanceTrailViewportStripScrollWip98_00407000_RealCpp@TrailTravelViewport_00407000_20260603@@QAEXHI@Z
+?OtAdvanceTrailViewportStripScrollWip99_00407000_RealCpp@TrailTravelViewport_00407000_20260603@@QAEXHI@Z
+?OtAdvanceTrailViewportStripScrollWip100_00407000_RealCpp@TrailTravelViewport_00407000_20260603@@QAEXHI@Z
+?OtAdvanceTrailViewportStripScrollWip101_00407000_RealCpp@TrailTravelViewport_00407000_20260603@@QAEXHI@Z
+?OtAdvanceTrailViewportStripScrollWip102_00407000_RealCpp@TrailTravelViewport_00407000_20260603@@QAEXHI@Z
+?OtAdvanceTrailViewportStripScrollWip103_00407000_RealCpp@TrailTravelViewport_00407000_20260603@@QAEXHI@Z
+?OtAdvanceTrailViewportStripScrollWip104_00407000_RealCpp@TrailTravelViewport_00407000_20260603@@QAEXHI@Z
+?OtAdvanceTrailViewportStripScrollWip105_00407000_RealCpp@TrailTravelViewport_00407000_20260603@@QAEXHI@Z
+?OtAdvanceTrailViewportStripScrollWip106_00407000_RealCpp@TrailTravelViewport_00407000_20260603@@QAEXHI@Z
+?OtAdvanceTrailViewportStripScrollWip107_00407000_RealCpp@TrailTravelViewport_00407000_20260603@@QAEXHI@Z
+?OtAdvanceTrailViewportStripScrollWip108_00407000_RealCpp@TrailTravelViewport_00407000_20260603@@QAEXHI@Z
+?OtAdvanceTrailViewportStripScrollWip109_00407000_RealCpp@TrailTravelViewport_00407000_20260603@@QAEXHI@Z
+?OtAdvanceTrailViewportStripScrollWip110_00407000_RealCpp@TrailTravelViewport_00407000_20260603@@QAEXHI@Z
+?OtAdvanceTrailViewportStripScrollWip111_00407000_RealCpp@TrailTravelViewport_00407000_20260603@@QAEXHI@Z
+?OtAdvanceTrailViewportStripScrollWip112_00407000_RealCpp@TrailTravelViewport_00407000_20260603@@QAEXHI@Z
+?OtAdvanceTrailViewportStripScrollWip113_00407000_RealCpp@TrailTravelViewport_00407000_20260603@@QAEXHI@Z
+?OtAdvanceTrailViewportStripScrollWip114_00407000_RealCpp@TrailTravelViewport_00407000_20260603@@QAEXHI@Z
+?OtAdvanceTrailViewportStripScrollWip115_00407000_RealCpp@TrailTravelViewport_00407000_20260603@@QAEXHI@Z
+```
+
+New measurement table:
+
+```text
+Wip94   RVA 0x0006d9c0   49/157  Wip91 plus volatile direct first-clamp read; foreground-order drift reopened
+Wip95   RVA 0x0006da60   49/157  Wip91 plus volatile char-offset >= orientation; foreground-order drift reopened
+Wip96   RVA 0x0006db00   49/157  Wip91 plus late clip_field pointer; foreground-order drift reopened
+Wip97   RVA 0x0006dba0   49/157  Wip91 plus char* store/member compare; foreground-order drift reopened
+Wip98   RVA 0x0006dc40   49/157  Wip91 plus member store/char* compare; foreground-order drift reopened
+Wip99   RVA 0x0006dce0   49/157  Wip91 plus char* store/compare; foreground-order drift reopened
+Wip100  RVA 0x0006dd80   45/157  field-relative clip alias; folded to Wip91 raw shape
+Wip101  RVA 0x0006de20   47/157  product local; folded to Wip63 structural blocker
+Wip102  RVA 0x0006dec0   64/157  explicit product assignment; regressed to delayed span/clip schedule
+Wip103  RVA 0x0006df60   65/157  route_strip_span_units reload; delayed span/clip schedule
+Wip104  RVA 0x0006e000   65/157  neutral +0 product expression; delayed span/clip schedule
+Wip105  RVA 0x0006e0a0   56/157  early clip_field alias preserves product/origin, but moves sub edx,2 after branch
+Wip106  RVA 0x0006e140   47/157  Wip105 pressure plus pre-branch clip -= 2; falls back to Wip63 blocker
+Wip107  RVA 0x0006e1e0   49/157  Wip106 with short origin; foreground-order drift reopened
+Wip108  RVA 0x0006e280   47/157  Wip106 with char-offset origin; falls back to Wip63 blocker
+Wip109  RVA 0x0006e320   61/157  viewport_width - 2 initializer; branch/tail regression
+Wip110  RVA 0x0006e3c0   47/157  char-offset clip_field pointer; falls back to Wip63 blocker
+Wip111  RVA 0x0006e450   66/157  branch-local clip -= 2 first; large branch/register regression
+Wip112  RVA 0x0006e4f0   57/157  subtract origin before branch; branch/tail regression
+Wip113  RVA 0x0006e590   70/157  0 < progress_span orientation; large branch/register regression
+Wip114  RVA 0x0006e630   44/157  progress_span < 1 branch orientation; best raw count, structurally worse
+Wip115  RVA 0x0006e6d0   56/157  common clip/origin subtract before positive branch; branch/tail regression
+```
+
+Best raw candidate from this continuation:
+
+```text
+?OtAdvanceTrailViewportStripScrollWip114_00407000_RealCpp@TrailTravelViewport_00407000_20260603@@QAEXHI@Z
+raw residual: 44/157
+```
+
+Raw diff offsets for `Wip114`:
+
+```text
+0x2, 0x3, 0x4, 0x5,
+0x31, 0x32, 0x3d, 0x3e,
+0x4e, 0x5a, 0x5b, 0x5c, 0x5d, 0x5e, 0x5f, 0x60,
+0x61, 0x62, 0x64, 0x65, 0x66, 0x67, 0x68, 0x69,
+0x6a, 0x6b, 0x6c, 0x6d, 0x6e, 0x6f, 0x70, 0x71,
+0x72, 0x73, 0x74, 0x75, 0x76, 0x77, 0x78, 0x79,
+0x7a, 0x7b, 0x7c, 0x7d
+```
+
+Only `0x2..0x5` is maskable as the relocated `g_journeyState` global load
+operand. The remaining `40` residual bytes are real instruction-shape drift;
+`Wip114` is not byte-closed and is not mask-only-valid.
+
+`Wip114` reduces the raw count by one byte compared with the prior `Wip91`
+best, but the improvement is alignment only. It reopens foreground-span order
+drift (`[ecx+0cch]` before `[ecx+2a0h]`), moves the clip base to `ebx`, keeps
+the product in `eax`, loads the origin into `edx`, and still compares the
+first clamp against a register:
+
+```asm
+; Wip114
+mov  ebx,[ecx+9Ch]
+mov  [ecx+268h],eax
+movsx edx,word ptr [ecx+28Ch]
+imul eax,edi
+cmp  eax,1
+...
+mov  [ecx+274h],ebx
+cmp  ebx,esi
+```
+
+The most structurally interesting new probe is `Wip105`, not the raw winner.
+Its early `clip_field` alias plus `int origin` preserves the original
+post-divide store/product/origin sequence through offset `0x62`:
+
+```asm
+mov  edx,[ecx+9Ch]
+mov  [ecx+268h],eax
+imul edi,eax
+movsx eax,word ptr [ecx+28Ch]
+```
+
+but because `clip -= 2` is branch-local in the source, VC4 schedules
+`sub edx,2` after the branch merge instead of before `test edi,edi`.
+Moving `clip -= 2` back before the branch (`Wip106`, `Wip108`, `Wip110`)
+immediately falls back to the old Wip63-family `eax`/`edi` product-origin swap.
+
+Backend flag check:
+
+```text
+O:\a\strip_scroll_20260604_agent\d2b
+/d2norecy with the WIP macro enabled:
+Wip114  44/157
+Wip105  71/157
+Wip106  47/157
+```
+
+`/d2norecy` did not improve the new raw or structural candidates.
+
+Final disabled-state verification:
+
+```text
+O:\a\strip_scroll_20260604_agent\f0
+?OtAdvanceTrailViewportStripScrollAlt4_00407000_RealCpp@TrailTravelViewport_00407000@@QAEXHI@Z
+raw residual: 62/157
+
+match-functions.ps1 -SummaryOnly -AllowMismatches:
+match:    703
+mismatch: 153
+```
+
+Commands used, in representative form:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File tools\otmatch\build-match-candidates.ps1 `
+  -Toolchain LegacyMsvc -VcToolsRoot C:\msdev `
+  -OutputDirectory a\strip_scroll_20260604_agent\<dir> `
+  -DefaultOptimization /Od -SemanticOptimization /O1
+
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File tools\otmatch\build-match-candidates.ps1 `
+  -Toolchain LegacyMsvc -VcToolsRoot C:\msdev `
+  -OutputDirectory a\strip_scroll_20260604_agent\<dir> `
+  -DefaultOptimization /Od -SemanticOptimization /O1 `
+  -ExtraCompileFlags /DOTWIN_ENABLE_TRAIL_VIEWPORT_STRIP_SCROLL_20260603_WIP=1
+
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -Command "& tools\otmatch\build-match-candidates.ps1 `
+  -Toolchain LegacyMsvc -VcToolsRoot C:\msdev `
+  -OutputDirectory a\strip_scroll_20260604_agent\d2b `
+  -DefaultOptimization /Od -SemanticOptimization /O1 `
+  -ExtraCompileFlags '/DOTWIN_ENABLE_TRAIL_VIEWPORT_STRIP_SCROLL_20260603_WIP=1','/d2norecy'"
+
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File tools\otmatch\diff-symbol-bytes.ps1 `
+  -OriginalPath "Sample\Oregon Trail CD\OTWIN32\Oregon32.exe" `
+  -OriginalRva 0x00007000 -Size 0x9d `
+  -CandidatePath a\strip_scroll_20260604_agent\<dir>\otwin-match-candidates.dll `
+  -CandidateMapPath a\strip_scroll_20260604_agent\<dir>\otwin-match-candidates.map `
+  -CandidateSymbol "<decorated symbol>" -DumpHex
+
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File tools\otmatch\diff-symbol-disasm.ps1 `
+  -OriginalPath "Sample\Oregon Trail CD\OTWIN32\Oregon32.exe" `
+  -OriginalRva 0x00007000 -Size 0x9d `
+  -CandidatePath a\strip_scroll_20260604_agent\<dir>\otwin-match-candidates.dll `
+  -CandidateMapPath a\strip_scroll_20260604_agent\<dir>\otwin-match-candidates.map `
+  -CandidateSymbol "<decorated symbol>" -ContextBytes 0x4 -DumpHex
+
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File tools\otmatch\match-functions.ps1 `
+  -ManifestPath tools\otmatch\functions.vc40-real-cpp.csv `
+  -OriginalPath "Sample\Oregon Trail CD\OTWIN32\Oregon32.exe" `
+  -OriginalDllPath "Sample\Oregon Trail CD\OTWIN32\OREGON32.DLL" `
+  -CandidatePath a\strip_scroll_20260604_agent\f0\otwin-match-candidates.dll `
+  -CandidateMapPath a\strip_scroll_20260604_agent\f0\otwin-match-candidates.map `
+  -CandidateLcmtPath a\strip_scroll_20260604_agent\f0\otwin-match-candidates-lcmt.dll `
+  -CandidateLcmtMapPath a\strip_scroll_20260604_agent\f0\otwin-match-candidates-lcmt.map `
+  -CandidateDllcrtPath a\strip_scroll_20260604_agent\f0\otwin-match-candidates-dllcrt.dll `
+  -CandidateDllcrtMapPath a\strip_scroll_20260604_agent\f0\otwin-match-candidates-dllcrt.map `
+  -SummaryOnly -AllowMismatches
+```
+
+No byte-identical or mask-only-valid candidate was found. No manifest,
+backlog, scaffold, product-tree, or generated files were edited.
+
 ## 2026-06-04 macro-gated continuation
 
 Scope remained limited to

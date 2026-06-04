@@ -261,3 +261,94 @@ Hard blockers remain unchanged:
 
 The remaining bytes are opcode/register/addressing-mode differences, not legal
 relocation, IAT, or direct-call masks.
+
+## 2026-06-04 agent continuation
+
+Scope remained limited to:
+
+- `src/otwin/_recovery/trail/run_broken_wagon_tongue_event_20260603_wip.cpp`
+- `docs/recovery/trail/run_broken_wagon_tongue_event_2026_06_03_notes.md`
+
+No manifest, backlog, exact scaffold, generated file, product TU, or sibling
+WIP lane was edited. Temporary source probes were added only inside the owned
+WIP TU and removed before handoff because none beat the retained `38/113`
+floor.
+
+Build path note:
+
+- `O:\` was available.
+- The first enabled build to
+  `a\tongue_20260604_agent\enabled_base` compiled but failed at link with
+  `LINK : fatal error LNK1141: failure during build of exports file`.
+- Retrying with short output paths (`a\tg*`) linked successfully. This appears
+  to be a VC4 link/export path-length sensitivity, not a source issue.
+
+Fresh enabled retained-probe verification:
+
+- Build artifact: `a\tg7\otwin-match-candidates.dll`
+- Built from `O:\` with
+  `/DOTWIN_ENABLE_RUN_BROKEN_WAGON_TONGUE_EVENT_20260603_WIP=1`.
+- ProbeB:
+  `?OtRunBrokenWagonTongueEventProbeB_20260603@TrailEventRunner_RunBrokenWagonTongue_20260603@@QAEXXZ`,
+  candidate RVA `0x000603d0`, residual `38/113`.
+- ProbeJ:
+  `?OtRunBrokenWagonTongueEventProbeJ_20260603@TrailEventRunner_RunBrokenWagonTongue_20260603@@QAEXXZ`,
+  candidate RVA `0x00060770`, residual `38/113`.
+- ProbeB/ProbeJ raw diff offsets:
+  `0x02, 0x03, 0x04, 0x05, 0x0c, 0x0d, 0x0e, 0x0f, 0x18, 0x19, 0x1a, 0x1b, 0x20, 0x21, 0x22, 0x23, 0x26, 0x27, 0x28, 0x29, 0x2a, 0x2b, 0x2c, 0x2d, 0x30, 0x35, 0x38, 0x39, 0x3a, 0x40, 0x41, 0x42, 0x43, 0x44, 0x46, 0x4a, 0x64, 0x69`.
+
+Discarded source-probe batches:
+
+- `a\tg4`: temporary ProbeM-ProbeR with the normal LoadStringA IAT extern.
+  Residuals were ProbeM `102/113`, ProbeN `101/113`, ProbeO `103/113`,
+  ProbeP `103/113`, ProbeQ `102/113`, ProbeR `101/113`. These shapes also
+  hoisted the LoadStringA IAT into `EDI` and emitted `call edi`, so they were
+  structurally worse.
+- `a\tg5`: same probes with a temporary extra-probe-only `volatile`
+  LoadStringA IAT declaration. Residuals were ProbeM `92/113`, ProbeN
+  `46/113`, ProbeO `38/113`, ProbeP `77/113`, ProbeQ `90/113`, ProbeR
+  `45/113`. ProbeO tied the current floor and fixed the tail journey register
+  / final store (`EDX`), but still emitted `DX/EDX` for the resolver argument
+  and moved the route-stop pointer/value to `ESI/DI` instead of original
+  `EDI/SI`.
+- `a\tg6`: second tail-declaration pass under the same temporary volatile IAT
+  declaration. Residuals were ProbeM `41/113`, ProbeN `41/113`, ProbeO
+  `38/113`, ProbeP `41/113`, ProbeQ `38/113`, ProbeR `41/113`. No shape beat
+  ProbeB/ProbeJ.
+
+Default-disabled verification:
+
+- Build artifact: `a\tgd\otwin-match-candidates.dll`
+- Default-disabled map has no
+  `TrailEventRunner_RunBrokenWagonTongue_20260603` symbols.
+- Full manifest summary on the current dirty workspace default-disabled build:
+  `Function match failures: 160/856`, including the existing
+  `OtRunBrokenWagonTongueEvent` WIP row.
+
+Commands used:
+
+```powershell
+if (-not (Get-PSDrive -Name O -ErrorAction SilentlyContinue)) { subst O: C:\Users\mmc99\source\repos\OTWINRe }
+
+& .\tools\otmatch\build-match-candidates.ps1 -Toolchain LegacyMsvc -VcToolsRoot C:\msdev -OutputDirectory a\tg7 -DefaultOptimization /Od -SemanticOptimization /O1 -ExtraCompileFlags '/DOTWIN_ENABLE_RUN_BROKEN_WAGON_TONGUE_EVENT_20260603_WIP=1'
+
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\otmatch\diff-symbol-bytes.ps1 -OriginalPath "Sample\Oregon Trail CD\OTWIN32\Oregon32.exe" -OriginalRva 0x00017350 -Size 0x71 -CandidatePath a\tg7\otwin-match-candidates.dll -CandidateMapPath a\tg7\otwin-match-candidates.map -CandidateSymbol "?OtRunBrokenWagonTongueEventProbeB_20260603@TrailEventRunner_RunBrokenWagonTongue_20260603@@QAEXXZ" -DumpHex
+
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\otmatch\diff-symbol-bytes.ps1 -OriginalPath "Sample\Oregon Trail CD\OTWIN32\Oregon32.exe" -OriginalRva 0x00017350 -Size 0x71 -CandidatePath a\tg7\otwin-match-candidates.dll -CandidateMapPath a\tg7\otwin-match-candidates.map -CandidateSymbol "?OtRunBrokenWagonTongueEventProbeJ_20260603@TrailEventRunner_RunBrokenWagonTongue_20260603@@QAEXXZ"
+
+& .\tools\otmatch\build-match-candidates.ps1 -Toolchain LegacyMsvc -VcToolsRoot C:\msdev -OutputDirectory a\tgd -DefaultOptimization /Od -SemanticOptimization /O1
+
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\otmatch\match-functions.ps1 -ManifestPath tools\otmatch\functions.vc40-real-cpp.csv -OriginalPath "Sample\Oregon Trail CD\OTWIN32\Oregon32.exe" -OriginalDllPath "Sample\Oregon Trail CD\OTWIN32\OREGON32.DLL" -CandidatePath a\tgd\otwin-match-candidates.dll -CandidateMapPath a\tgd\otwin-match-candidates.map -CandidateLcmtPath a\tgd\otwin-match-candidates-lcmt.dll -CandidateLcmtMapPath a\tgd\otwin-match-candidates-lcmt.map -CandidateDllcrtPath a\tgd\otwin-match-candidates-dllcrt.dll -CandidateDllcrtMapPath a\tgd\otwin-match-candidates-dllcrt.map -SummaryOnly
+```
+
+Current blocker:
+
+- The best retained symbol remains ProbeB. Its residual is not mask-valid:
+  `0x30`/`0x35` are still `mov dx,[ecx+0a2h]` / `push edx` instead of
+  original `mov ax,[ecx+0a2h]` / `push eax`, and `0x40`, `0x46`, `0x4a`,
+  `0x64`, `0x69` still reflect the tail journey/flag pointer swap
+  (`EDI/EDX` instead of original `EDX/EDI`).
+- The best discarded tie (ProbeO in `a\tg5`) showed the opposite tradeoff:
+  it fixed `EDX` for the tail journey/final store but moved the route-stop
+  pointer/value to `ESI/DI`. No source shape found in this pass combined
+  `AX/EAX` resolver argument setup with `EDX/EDI/SI/CX` tail allocation.

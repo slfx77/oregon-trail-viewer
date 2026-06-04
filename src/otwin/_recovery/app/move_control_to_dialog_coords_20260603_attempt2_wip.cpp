@@ -2166,6 +2166,537 @@ extern "C" void __cdecl OtMoveControlToDialogCoordsTailMemoryThenRegisterAliasOn
         4);
 }
 
+extern "C" void __cdecl OtMoveControlToDialogCoordsTailRegisterChildCommaAliasOn_20260604_Wip(
+    void* dialog,
+    int control_id,
+    int new_x,
+    int new_y)
+{
+    OtMoveControlIsWindow_20260603_Attempt2 is_window;
+    OtMoveControlGetDlgItem_20260603_Attempt2 get_dlg_item;
+    OtMoveControlScreenToClient_20260603_Attempt2 screen_to_client;
+    int child_id;
+    long rect[4];
+    long* point;
+    long right;
+    long bottom;
+    register int x;
+    register int y;
+
+    is_window = PTR_IsWindow_00401480_20260603_attempt2;
+    if (is_window(dialog) == 0) {
+        return;
+    }
+
+    get_dlg_item = (child_id = control_id, PTR_GetDlgItem_00401480_20260603_attempt2);
+    if (is_window(get_dlg_item(dialog, child_id)) == 0) {
+        return;
+    }
+
+    point = rect;
+    PTR_GetWindowRect_00401480_20260603_attempt2(
+        get_dlg_item(dialog, child_id),
+        point);
+    screen_to_client = PTR_ScreenToClient_00401480_20260603_attempt2;
+    screen_to_client(dialog, point);
+    screen_to_client(dialog, point + 2);
+
+    x = new_x;
+    y = new_y;
+    right = rect[2];
+    bottom = rect[3];
+    right -= rect[0];
+    bottom -= rect[1];
+    right += x;
+    bottom += y;
+    rect[0] = x;
+    rect[1] = y;
+    rect[2] = right;
+    rect[3] = bottom;
+
+    PTR_SetWindowPos_00401480_20260603_attempt2(
+        get_dlg_item(dialog, child_id),
+        0,
+        x,
+        y,
+        ((volatile long*)rect)[2] - x,
+        ((volatile long*)rect)[3] - y,
+        4);
+}
+
+extern "C" void __cdecl OtMoveControlToDialogCoordsTailRegisterPointCommaAliasOn_20260604_Wip(
+    void* dialog,
+    int control_id,
+    int new_x,
+    int new_y)
+{
+    OtMoveControlIsWindow_20260603_Attempt2 is_window;
+    OtMoveControlGetDlgItem_20260603_Attempt2 get_dlg_item;
+    OtMoveControlScreenToClient_20260603_Attempt2 screen_to_client;
+    int child_id;
+    long rect[4];
+    long* point;
+    long right;
+    long bottom;
+    register int x;
+    register int y;
+
+    is_window = PTR_IsWindow_00401480_20260603_attempt2;
+    if (is_window(dialog) == 0) {
+        return;
+    }
+
+    child_id = control_id;
+    get_dlg_item = PTR_GetDlgItem_00401480_20260603_attempt2;
+    if (is_window(get_dlg_item(dialog, child_id)) == 0) {
+        return;
+    }
+
+    point = rect;
+    PTR_GetWindowRect_00401480_20260603_attempt2(
+        get_dlg_item(dialog, child_id),
+        point);
+    screen_to_client = (point = rect, PTR_ScreenToClient_00401480_20260603_attempt2);
+    screen_to_client(dialog, point);
+    point = rect + 2;
+    screen_to_client(dialog, point);
+
+    x = new_x;
+    y = new_y;
+    right = rect[2];
+    bottom = rect[3];
+    right -= rect[0];
+    bottom -= rect[1];
+    right += x;
+    bottom += y;
+    rect[0] = x;
+    rect[1] = y;
+    rect[2] = right;
+    rect[3] = bottom;
+
+    PTR_SetWindowPos_00401480_20260603_attempt2(
+        get_dlg_item(dialog, child_id),
+        0,
+        x,
+        y,
+        ((volatile long*)rect)[2] - x,
+        ((volatile long*)rect)[3] - y,
+        4);
+}
+
+extern "C" void __cdecl OtMoveControlToDialogCoordsTailRegisterChildPointCommaAliasOn_20260604_Wip(
+    void* dialog,
+    int control_id,
+    int new_x,
+    int new_y)
+{
+    OtMoveControlIsWindow_20260603_Attempt2 is_window;
+    OtMoveControlGetDlgItem_20260603_Attempt2 get_dlg_item;
+    OtMoveControlScreenToClient_20260603_Attempt2 screen_to_client;
+    int child_id;
+    long rect[4];
+    long* point;
+    long right;
+    long bottom;
+    register int x;
+    register int y;
+
+    is_window = PTR_IsWindow_00401480_20260603_attempt2;
+    if (is_window(dialog) == 0) {
+        return;
+    }
+
+    get_dlg_item = (child_id = control_id, PTR_GetDlgItem_00401480_20260603_attempt2);
+    if (is_window(get_dlg_item(dialog, child_id)) == 0) {
+        return;
+    }
+
+    point = rect;
+    PTR_GetWindowRect_00401480_20260603_attempt2(
+        get_dlg_item(dialog, child_id),
+        point);
+    screen_to_client = (point = rect, PTR_ScreenToClient_00401480_20260603_attempt2);
+    screen_to_client(dialog, point);
+    point = rect + 2;
+    screen_to_client(dialog, point);
+
+    x = new_x;
+    y = new_y;
+    right = rect[2];
+    bottom = rect[3];
+    right -= rect[0];
+    bottom -= rect[1];
+    right += x;
+    bottom += y;
+    rect[0] = x;
+    rect[1] = y;
+    rect[2] = right;
+    rect[3] = bottom;
+
+    PTR_SetWindowPos_00401480_20260603_attempt2(
+        get_dlg_item(dialog, child_id),
+        0,
+        x,
+        y,
+        ((volatile long*)rect)[2] - x,
+        ((volatile long*)rect)[3] - y,
+        4);
+}
+
+extern "C" void __cdecl OtMoveControlToDialogCoordsTailVolatileRectRegisterArgsAliasOn_20260604_Wip(
+    void* dialog,
+    int control_id,
+    int new_x,
+    int new_y)
+{
+    OtMoveControlIsWindow_20260603_Attempt2 is_window;
+    OtMoveControlGetDlgItem_20260603_Attempt2 get_dlg_item;
+    OtMoveControlScreenToClient_20260603_Attempt2 screen_to_client;
+    int child_id;
+    long rect[4];
+    long* point;
+    long right;
+    long bottom;
+    register int x;
+    register int y;
+
+    is_window = PTR_IsWindow_00401480_20260603_attempt2;
+    if (is_window(dialog) == 0) {
+        return;
+    }
+
+    child_id = control_id;
+    get_dlg_item = PTR_GetDlgItem_00401480_20260603_attempt2;
+    if (is_window(get_dlg_item(dialog, child_id)) == 0) {
+        return;
+    }
+
+    point = rect;
+    PTR_GetWindowRect_00401480_20260603_attempt2(
+        get_dlg_item(dialog, child_id),
+        point);
+    screen_to_client = PTR_ScreenToClient_00401480_20260603_attempt2;
+    screen_to_client(dialog, point);
+    screen_to_client(dialog, point + 2);
+
+    x = new_x;
+    y = new_y;
+    right = ((volatile long*)rect)[2];
+    bottom = ((volatile long*)rect)[3];
+    right -= ((volatile long*)rect)[0];
+    bottom -= ((volatile long*)rect)[1];
+    right += x;
+    bottom += y;
+    rect[0] = x;
+    rect[1] = y;
+    rect[2] = right;
+    rect[3] = bottom;
+
+    PTR_SetWindowPos_00401480_20260603_attempt2(
+        get_dlg_item(dialog, child_id),
+        0,
+        x,
+        y,
+        ((volatile long*)rect)[2] - x,
+        ((volatile long*)rect)[3] - y,
+        4);
+}
+
+extern "C" void __cdecl OtMoveControlToDialogCoordsTailVolatileRectLateRegisterArgsAliasOn_20260604_Wip(
+    void* dialog,
+    int control_id,
+    int new_x,
+    int new_y)
+{
+    OtMoveControlIsWindow_20260603_Attempt2 is_window;
+    OtMoveControlGetDlgItem_20260603_Attempt2 get_dlg_item;
+    OtMoveControlScreenToClient_20260603_Attempt2 screen_to_client;
+    int child_id;
+    long rect[4];
+    long* point;
+    long right;
+    long bottom;
+    register int x;
+    register int y;
+
+    is_window = PTR_IsWindow_00401480_20260603_attempt2;
+    if (is_window(dialog) == 0) {
+        return;
+    }
+
+    child_id = control_id;
+    get_dlg_item = PTR_GetDlgItem_00401480_20260603_attempt2;
+    if (is_window(get_dlg_item(dialog, child_id)) == 0) {
+        return;
+    }
+
+    point = rect;
+    PTR_GetWindowRect_00401480_20260603_attempt2(
+        get_dlg_item(dialog, child_id),
+        point);
+    screen_to_client = PTR_ScreenToClient_00401480_20260603_attempt2;
+    screen_to_client(dialog, point);
+    screen_to_client(dialog, point + 2);
+
+    right = ((volatile long*)rect)[2];
+    bottom = ((volatile long*)rect)[3];
+    right -= ((volatile long*)rect)[0];
+    bottom -= ((volatile long*)rect)[1];
+    x = new_x;
+    y = new_y;
+    right += x;
+    bottom += y;
+    rect[0] = x;
+    rect[1] = y;
+    rect[2] = right;
+    rect[3] = bottom;
+
+    PTR_SetWindowPos_00401480_20260603_attempt2(
+        get_dlg_item(dialog, child_id),
+        0,
+        x,
+        y,
+        ((volatile long*)rect)[2] - x,
+        ((volatile long*)rect)[3] - y,
+        4);
+}
+
+extern "C" void __cdecl OtMoveControlToDialogCoordsTailVolatileRectLateMemoryArgsAliasOn_20260604_Wip(
+    void* dialog,
+    int control_id,
+    int new_x,
+    int new_y)
+{
+    OtMoveControlIsWindow_20260603_Attempt2 is_window;
+    OtMoveControlGetDlgItem_20260603_Attempt2 get_dlg_item;
+    OtMoveControlScreenToClient_20260603_Attempt2 screen_to_client;
+    int child_id;
+    long rect[4];
+    long* point;
+    long right;
+    long bottom;
+    int x;
+    int y;
+
+    is_window = PTR_IsWindow_00401480_20260603_attempt2;
+    if (is_window(dialog) == 0) {
+        return;
+    }
+
+    child_id = control_id;
+    get_dlg_item = PTR_GetDlgItem_00401480_20260603_attempt2;
+    if (is_window(get_dlg_item(dialog, child_id)) == 0) {
+        return;
+    }
+
+    point = rect;
+    PTR_GetWindowRect_00401480_20260603_attempt2(
+        get_dlg_item(dialog, child_id),
+        point);
+    screen_to_client = PTR_ScreenToClient_00401480_20260603_attempt2;
+    screen_to_client(dialog, point);
+    screen_to_client(dialog, point + 2);
+
+    right = ((volatile long*)rect)[2];
+    bottom = ((volatile long*)rect)[3];
+    right -= ((volatile long*)rect)[0];
+    bottom -= ((volatile long*)rect)[1];
+    x = new_x;
+    y = new_y;
+    right += x;
+    bottom += y;
+    rect[0] = x;
+    rect[1] = y;
+    rect[2] = right;
+    rect[3] = bottom;
+
+    PTR_SetWindowPos_00401480_20260603_attempt2(
+        get_dlg_item(dialog, child_id),
+        0,
+        x,
+        y,
+        ((volatile long*)rect)[2] - x,
+        ((volatile long*)rect)[3] - y,
+        4);
+}
+
+extern "C" void __cdecl OtMoveControlToDialogCoordsTailVolatileRectVolatileLeftStoreAliasOn_20260604_Wip(
+    void* dialog,
+    int control_id,
+    int new_x,
+    int new_y)
+{
+    OtMoveControlIsWindow_20260603_Attempt2 is_window;
+    OtMoveControlGetDlgItem_20260603_Attempt2 get_dlg_item;
+    OtMoveControlScreenToClient_20260603_Attempt2 screen_to_client;
+    int child_id;
+    long rect[4];
+    long* point;
+    long right;
+    long bottom;
+    register int x;
+    register int y;
+
+    is_window = PTR_IsWindow_00401480_20260603_attempt2;
+    if (is_window(dialog) == 0) {
+        return;
+    }
+
+    child_id = control_id;
+    get_dlg_item = PTR_GetDlgItem_00401480_20260603_attempt2;
+    if (is_window(get_dlg_item(dialog, child_id)) == 0) {
+        return;
+    }
+
+    point = rect;
+    PTR_GetWindowRect_00401480_20260603_attempt2(
+        get_dlg_item(dialog, child_id),
+        point);
+    screen_to_client = PTR_ScreenToClient_00401480_20260603_attempt2;
+    screen_to_client(dialog, point);
+    screen_to_client(dialog, point + 2);
+
+    x = new_x;
+    y = new_y;
+    right = ((volatile long*)rect)[2];
+    bottom = ((volatile long*)rect)[3];
+    right -= ((volatile long*)rect)[0];
+    bottom -= ((volatile long*)rect)[1];
+    right += x;
+    bottom += y;
+    ((volatile long*)rect)[0] = x;
+    rect[1] = y;
+    rect[2] = right;
+    rect[3] = bottom;
+
+    PTR_SetWindowPos_00401480_20260603_attempt2(
+        get_dlg_item(dialog, child_id),
+        0,
+        x,
+        y,
+        ((volatile long*)rect)[2] - x,
+        ((volatile long*)rect)[3] - y,
+        4);
+}
+
+extern "C" void __cdecl OtMoveControlToDialogCoordsTailVolatileRectFinalRectArgsAliasOn_20260604_Wip(
+    void* dialog,
+    int control_id,
+    int new_x,
+    int new_y)
+{
+    OtMoveControlIsWindow_20260603_Attempt2 is_window;
+    OtMoveControlGetDlgItem_20260603_Attempt2 get_dlg_item;
+    OtMoveControlScreenToClient_20260603_Attempt2 screen_to_client;
+    int child_id;
+    long rect[4];
+    long* point;
+    long right;
+    long bottom;
+    register int x;
+    register int y;
+
+    is_window = PTR_IsWindow_00401480_20260603_attempt2;
+    if (is_window(dialog) == 0) {
+        return;
+    }
+
+    child_id = control_id;
+    get_dlg_item = PTR_GetDlgItem_00401480_20260603_attempt2;
+    if (is_window(get_dlg_item(dialog, child_id)) == 0) {
+        return;
+    }
+
+    point = rect;
+    PTR_GetWindowRect_00401480_20260603_attempt2(
+        get_dlg_item(dialog, child_id),
+        point);
+    screen_to_client = PTR_ScreenToClient_00401480_20260603_attempt2;
+    screen_to_client(dialog, point);
+    screen_to_client(dialog, point + 2);
+
+    x = new_x;
+    y = new_y;
+    right = ((volatile long*)rect)[2];
+    bottom = ((volatile long*)rect)[3];
+    right -= ((volatile long*)rect)[0];
+    bottom -= ((volatile long*)rect)[1];
+    right += x;
+    bottom += y;
+    rect[0] = x;
+    rect[1] = y;
+    rect[2] = right;
+    rect[3] = bottom;
+
+    PTR_SetWindowPos_00401480_20260603_attempt2(
+        get_dlg_item(dialog, child_id),
+        0,
+        x,
+        y,
+        ((volatile long*)rect)[2] - ((volatile long*)rect)[0],
+        ((volatile long*)rect)[3] - ((volatile long*)rect)[1],
+        4);
+}
+
+extern "C" void __cdecl OtMoveControlToDialogCoordsTailVolatileRectVolatileArgsAliasOn_20260604_Wip(
+    void* dialog,
+    int control_id,
+    int new_x,
+    int new_y)
+{
+    OtMoveControlIsWindow_20260603_Attempt2 is_window;
+    OtMoveControlGetDlgItem_20260603_Attempt2 get_dlg_item;
+    OtMoveControlScreenToClient_20260603_Attempt2 screen_to_client;
+    int child_id;
+    long rect[4];
+    long* point;
+    long right;
+    long bottom;
+    register int x;
+    register int y;
+
+    is_window = PTR_IsWindow_00401480_20260603_attempt2;
+    if (is_window(dialog) == 0) {
+        return;
+    }
+
+    child_id = control_id;
+    get_dlg_item = PTR_GetDlgItem_00401480_20260603_attempt2;
+    if (is_window(get_dlg_item(dialog, child_id)) == 0) {
+        return;
+    }
+
+    point = rect;
+    PTR_GetWindowRect_00401480_20260603_attempt2(
+        get_dlg_item(dialog, child_id),
+        point);
+    screen_to_client = PTR_ScreenToClient_00401480_20260603_attempt2;
+    screen_to_client(dialog, point);
+    screen_to_client(dialog, point + 2);
+
+    right = ((volatile long*)rect)[2];
+    bottom = ((volatile long*)rect)[3];
+    right -= ((volatile long*)rect)[0];
+    bottom -= ((volatile long*)rect)[1];
+    x = *(volatile int*)&new_x;
+    y = *(volatile int*)&new_y;
+    right += x;
+    bottom += y;
+    rect[0] = x;
+    rect[1] = y;
+    rect[2] = right;
+    rect[3] = bottom;
+
+    PTR_SetWindowPos_00401480_20260603_attempt2(
+        get_dlg_item(dialog, child_id),
+        0,
+        x,
+        y,
+        ((volatile long*)rect)[2] - x,
+        ((volatile long*)rect)[3] - y,
+        4);
+}
+
 #pragma optimize("a", off)
 
 extern "C" void __cdecl OtMoveControlToDialogCoordsPlainChildFirstAliasOff_20260603_Wip(

@@ -238,3 +238,123 @@ Current blocker state:
 - No semantic closure was found; the default-disabled WIP source remains the
   useful readable candidate, and the accepted exact scaffold/manifest row
   should remain unchanged.
+
+## 2026-06-04 Worker Continuation
+
+Scope:
+
+- Owned source remained
+  `src/otwin/_recovery/trail/run_slaughter_ox_for_food_event_20260603_wip.cpp`;
+  all source-shape probes were reverted after measurement.
+- Scratch/build outputs used only under
+  `a\slaughter_ox_20260604_worker`.
+- No manifest, backlog, exact scaffold, root scaffold, generated source, or
+  product TU edits.
+
+Focused remeasure commands:
+
+```powershell
+C:\msdev\bin\cl.exe /nologo /c /Gd /Zl /O1 `
+  /DOTWIN_ENABLE_RUN_SLAUGHTER_OX_FOR_FOOD_EVENT_20260603_WIP=1 `
+  /Foa\slaughter_ox_20260604_worker\run_slaughter_ox_for_food_event_20260603_wip.obj `
+  src\otwin\_recovery\trail\run_slaughter_ox_for_food_event_20260603_wip.cpp
+
+C:\msdev\bin\link.exe /nologo /DLL /NOENTRY /INCREMENTAL:NO /OPT:NOREF `
+  /DEBUG /FORCE:UNRESOLVED `
+  /MAP:a\slaughter_ox_20260604_worker\slaughter-ox-focused.map `
+  /PDB:a\slaughter_ox_20260604_worker\slaughter-ox-focused.pdb `
+  /IMPLIB:a\slaughter_ox_20260604_worker\slaughter-ox-focused.lib `
+  /OUT:a\slaughter_ox_20260604_worker\slaughter-ox-focused.dll `
+  a\slaughter_ox_20260604_worker\run_slaughter_ox_for_food_event_20260603_wip.obj
+
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File tools\otmatch\diff-symbol-bytes.ps1 `
+  -OriginalPath "Sample\Oregon Trail CD\OTWIN32\Oregon32.exe" `
+  -OriginalRva 0x00016680 -Size 0x21e `
+  -CandidatePath a\slaughter_ox_20260604_worker\slaughter-ox-focused.dll `
+  -CandidateMapPath a\slaughter_ox_20260604_worker\slaughter-ox-focused.map `
+  -CandidateSymbol "?OtRunSlaughterOxForFoodEvent_20260603_Wip@TrailEventRunner_00416680_20260603@@QAEXXZ" `
+  -DumpHex
+
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File tools\otmatch\diff-symbol-disasm.ps1 `
+  -OriginalPath "Sample\Oregon Trail CD\OTWIN32\Oregon32.exe" `
+  -OriginalRva 0x00016680 -Size 0x21e `
+  -CandidatePath a\slaughter_ox_20260604_worker\slaughter-ox-focused.dll `
+  -CandidateMapPath a\slaughter_ox_20260604_worker\slaughter-ox-focused.map `
+  -CandidateSymbol "?OtRunSlaughterOxForFoodEvent_20260603_Wip@TrailEventRunner_00416680_20260603@@QAEXXZ"
+```
+
+Artifacts:
+
+- Baseline remeasure:
+  `a\slaughter_ox_20260604_worker\current_bytes.txt` and
+  `a\slaughter_ox_20260604_worker\current_disasm.txt`.
+- Per-probe outputs:
+  `a\slaughter_ox_20260604_worker\probe1_loadstring_rawptr_cast`,
+  `probe2_food_text_no_register`, `probe3_food_current_food_local`,
+  `probe4_volatile_journey_slot`,
+  `probe5_ox_block_volatile_pointer_reads`,
+  `probe6_loadstring_buffer_pointer_local`, and
+  `probe7_loadstring_no_register_local`.
+
+Best focused result:
+
+- Candidate symbol:
+  `?OtRunSlaughterOxForFoodEvent_20260603_Wip@TrailEventRunner_00416680_20260603@@QAEXXZ`
+- Candidate RVA: `0x00001000`.
+- Raw residual: `340/542`.
+- Candidate body length: `0x21a`; original size remains `0x21e`.
+- This is not mask-valid. Legal relocation/IAT/direct-call/address operand
+  masks would cover only address operands in the forced-unresolved focused DLL;
+  the remaining differences include instruction order, register allocation,
+  branch displacement, and body-length mismatches.
+
+Additional probes tried and rejected:
+
+- `probe1_loadstring_rawptr_cast`: declaring the `LoadStringA` slot as
+  `void*` and casting at the call site again produced the direct-call shape and
+  measured `446/542`.
+- `probe2_food_text_no_register`: removing `register` from
+  `recovered_food_for_text` was a byte no-op at `340/542`.
+- `probe3_food_current_food_local`: adding an explicit `current_food` short
+  local for the cap expression was a byte no-op at `340/542`.
+- `probe4_volatile_journey_slot`: making the whole journey-state pointer slot
+  volatile expanded the body to `0x222` and worsened to `393/542`.
+- `probe5_ox_block_volatile_pointer_reads`: forcing only the two ox-block
+  journey pointer reads through volatile pointer dereferences expanded the body
+  to `0x21c` and worsened to `390/542`.
+- `probe6_loadstring_buffer_pointer_local`: hoisting the `ox_unit_text` buffer
+  address into a local pointer was optimized away and remained `340/542`.
+- `probe7_loadstring_no_register_local`: removing `register` from the
+  `LoadStringA` function-pointer local was a byte no-op at `340/542`.
+
+Current hard-byte blockers:
+
+- The first hard mismatch is still the prompt `LoadStringA` setup. The
+  readable indirect-call source emits `mov ecx,[PTR_LoadStringA]` before
+  pushing the max length and buffer pointer; the original computes the buffer,
+  pushes max and buffer, checks the ox-count string id, then loads the
+  function pointer into `ecx` immediately before the final two pushes and
+  `call ecx`.
+- Direct-call forms can improve the early push order but lose the original
+  `mov ecx,[slot]` / `call ecx` pair, so they are instruction-shape
+  mismatches rather than mask candidates.
+- The food-cap block remains allocator-bound: the candidate uses `ecx`/`edx`
+  and reloads the journey pointer for the store, while the original uses
+  `ebx` for the recovered-food text value, `edi` for the journey pointer,
+  `dx` for the current food component, and `ecx` for the sum.
+- The ox-decrement block remains alias-coalesced: attempts to force the
+  original two journey reloads grew the body or moved the mask/test registers
+  away from the original `ebp`/`ebx`/`edx`/`cx`/`ax` schedule.
+
+Endpoint:
+
+- No mask-valid candidate was found in this continuation.
+- Final verification after reverting all probes reproduced `340/542` in
+  `a\slaughter_ox_20260604_worker\finalcheck\bytes.txt`; the focused link
+  still emits the expected unresolved external diagnostics under `/FORCE`.
+- Default-disabled compile passed in
+  `a\slaughter_ox_20260604_worker\disabledcheck`.
+- The source file was returned to the prior best readable candidate; keep the
+  WIP default-disabled and leave the exact scaffold/manifest row unchanged.

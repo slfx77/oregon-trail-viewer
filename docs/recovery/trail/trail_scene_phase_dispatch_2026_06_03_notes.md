@@ -176,6 +176,183 @@ a representative `28/119` symbol in the 2026-06-03 probe object.
 
 Promotable: no.
 
+## 2026-06-04 Worker Store-Result Probe Pass
+
+Added retained probes `Alt195`-`Alt204` behind the existing default-disabled
+`OTWIN_ENABLE_TRAIL_SCENE_PHASE_DISPATCH_20260603_PROBES` gate plus a new
+default-disabled focused gate,
+`OTWIN_ENABLE_TRAIL_SCENE_PHASE_DISPATCH_20260604_WORKER_PROBES`.
+
+Probe intent:
+
+- `Alt195`/`Alt196`: set `any_dispatched` from
+  `(dispatch_flag = 0) + 1`, typed and raw-slot forms.
+- `Alt197`/`Alt198`: set `any_dispatched` from
+  `(dispatch_flag = 0) == 0`, typed and raw-slot forms.
+- `Alt199`/`Alt200`: ternary result from the flag-store expression, typed and
+  raw-slot forms.
+- `Alt201`/`Alt202`: assign `any_dispatched` from the flag-store expression
+  then increment it, typed and raw-slot forms.
+- `Alt203`/`Alt204`: volatile flag-store expression plus one, typed and
+  raw-slot forms.
+
+The extra worker gate keeps normal `20260603_PROBES=1` builds at the previous
+retained-probe set. Enable both macros to reproduce this batch.
+
+Short scratch-root setup used for the full probe build:
+
+```powershell
+cmd /c subst S: O:\a\scene_phase_20260604_worker
+New-Item -ItemType Junction -Path S:\src -Target O:\src
+New-Item -ItemType Junction -Path S:\tools -Target O:\tools
+```
+
+Quick compile checks:
+
+```powershell
+C:\msdev\bin\cl.exe /nologo /c /Gd /Zl /O1 `
+  /DOTWIN_ENABLE_TRAIL_SCENE_PHASE_DISPATCH_20260603_PROBES=1 `
+  /DOTWIN_ENABLE_TRAIL_SCENE_PHASE_DISPATCH_20260604_WORKER_PROBES=1 `
+  /Foa\scene_phase_20260604_worker\quick\trail_scene_phase_dispatch_20260603_wip.quick.obj `
+  src\otwin\_recovery\trail\trail_scene_phase_dispatch_20260603_wip.cpp
+
+C:\msdev\bin\cl.exe /nologo /c /Gd /Zl /O1 `
+  /DOTWIN_ENABLE_TRAIL_SCENE_PHASE_DISPATCH_20260603_PROBES=1 `
+  /Foa\scene_phase_20260604_worker\quick\trail_scene_phase_dispatch_20260603_wip.mainonly.obj `
+  src\otwin\_recovery\trail\trail_scene_phase_dispatch_20260603_wip.cpp
+
+C:\msdev\bin\cl.exe /nologo /c /Gd /Zl /O1 `
+  /Foa\scene_phase_20260604_worker\quick\trail_scene_phase_dispatch_20260603_wip.default.obj `
+  src\otwin\_recovery\trail\trail_scene_phase_dispatch_20260603_wip.cpp
+```
+
+The default-disabled object remains tiny (`114` bytes), confirming these probes
+do not affect normal candidate builds unless explicitly enabled.
+
+Final full focused build:
+
+```powershell
+& S:\tools\otmatch\build-match-candidates.ps1 `
+  -Toolchain LegacyMsvc -VcToolsRoot C:\msdev `
+  -OutputDirectory b5 `
+  -DefaultOptimization /Od -SemanticOptimization /O1 `
+  -ExtraCompileFlags @(
+      '/DOTWIN_ENABLE_TRAIL_SCENE_PHASE_DISPATCH_20260603_PROBES=1',
+      '/DOTWIN_ENABLE_TRAIL_SCENE_PHASE_DISPATCH_20260604_WORKER_PROBES=1')
+```
+
+Build output:
+
+- `a/scene_phase_20260604_worker/b5/otwin-match-candidates.dll`
+- `a/scene_phase_20260604_worker/b5/otwin-match-candidates.map`
+
+Filtered scan:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File O:\docs\recovery\scan-wip-alt-candidates.ps1 `
+  -BuildDirectories a\scene_phase_20260604_worker\b5 `
+  -OutputCsv a\scene_phase_20260604_worker\b5\trail-dispatch-scan.csv `
+  -ObjectPattern 'trail_scene_phase_dispatch_20260603' `
+  -MaxDiff 140
+```
+
+New-probe results:
+
+```text
+Alt195  27/119  size 119
+Alt196  23/119  size 119
+Alt197  39/119  size 119
+Alt198  24/119  size 119
+Alt199  27/119  size 119
+Alt200  24/119  size 119
+Alt201  27/119  size 119
+Alt202  24/119  size 119
+Alt203  27/119  size 119
+Alt204  37/119  size 119
+```
+
+`Alt196` is the lowest raw-count symbol in this build:
+`_OtDispatchTrailScenePhaseCallbacksAlt196_00419200_RealCpp`, `23/119`,
+offsets
+`0x11-0x14 0x1b-0x1e 0x3a-0x3b 0x42-0x45 0x4c-0x54`.
+
+The lower raw count is from legal operand-byte coincidences in this link: only
+two gate-call rel32 bytes differ (`0x3a-0x3b`) even though the legal mask
+concept remains the full `0x39-0x3c` operand. The hard block is unchanged.
+
+Representative `Alt196` dispatch block:
+
+```asm
+66 89 1D xx xx xx xx  mov word ptr ds:[dispatch_flag],bx
+8B 4D 00              mov ecx,dword ptr [ebp+0]
+BF 01 00 00 00        mov edi,1
+8B 01                 mov eax,dword ptr [ecx]
+FF 50 04              call dword ptr [eax+4]
+```
+
+This is not mask-valid: the flag store is scheduled before the selected
+callback reload, so `0x4c-0x54` is instruction-order drift.
+
+`Alt195`, `Alt199`, `Alt201`, and `Alt203` stayed on the readable typed
+plateau at `27/119` in this link, with the same hard block as the manifest
+candidate:
+
+```asm
+8B 4D 00              mov ecx,dword ptr [ebp+0]
+BF 01 00 00 00        mov edi,1
+66 89 1D xx xx xx xx  mov word ptr ds:[dispatch_flag],bx
+8B 01                 mov eax,dword ptr [ecx]
+FF 50 04              call dword ptr [eax+4]
+```
+
+This is also not mask-valid: `mov edi,1` is still hoisted before the
+dispatch-flag store, so `0x4f-0x5a` remains instruction-order drift.
+
+`Alt197` and `Alt204` changed register allocation/prologue bytes and are not
+useful.
+
+Final diff artifacts:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File O:\tools\otmatch\diff-symbol-bytes.ps1 `
+  -OriginalPath "Sample\Oregon Trail CD\OTWIN32\Oregon32.exe" `
+  -OriginalRva 0x00019200 -Size 0x77 `
+  -CandidatePath a\scene_phase_20260604_worker\b5\otwin-match-candidates.dll `
+  -CandidateMapPath a\scene_phase_20260604_worker\b5\otwin-match-candidates.map `
+  -CandidateSymbol _OtDispatchTrailScenePhaseCallbacksAlt196_00419200_RealCpp `
+  -DumpHex
+
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File O:\tools\otmatch\diff-symbol-disasm.ps1 `
+  -OriginalPath "Sample\Oregon Trail CD\OTWIN32\Oregon32.exe" `
+  -OriginalRva 0x00019200 -Size 0x77 `
+  -CandidatePath a\scene_phase_20260604_worker\b5\otwin-match-candidates.dll `
+  -CandidateMapPath a\scene_phase_20260604_worker\b5\otwin-match-candidates.map `
+  -CandidateSymbol _OtDispatchTrailScenePhaseCallbacksAlt196_00419200_RealCpp
+```
+
+Stored outputs:
+
+- `a/scene_phase_20260604_worker/b5/Alt196.bytes.txt`
+- `a/scene_phase_20260604_worker/b5/Alt196.disasm.txt`
+- `a/scene_phase_20260604_worker/b5/Alt195.bytes.txt`
+- `a/scene_phase_20260604_worker/b5/Alt195.disasm.txt`
+
+Mask legality remains unchanged:
+
+- Legal: `0x11-0x14`, owner-window global store operand.
+- Legal: `0x1b-0x1e`, callback-array global displacement.
+- Legal: `0x39-0x3c`, gate-dependency direct-call rel32.
+- Legal: `0x42-0x45`, runtime-state global load operand.
+- Not legal: `0x4c-0x54` for `Alt196`/raw-store-result family, because the
+  dispatch-flag store is before the selected-callback reload.
+- Not legal: `0x4f-0x5a` for `Alt195`/typed family, because `mov edi,1` is
+  before the dispatch-flag store.
+
+Promotable: no.
+
 ## 2026-06-04 Focused Store-Before-EDI Pass
 
 Retained probes `Alt180`-`Alt189` behind the default-disabled

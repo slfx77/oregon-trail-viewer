@@ -113,3 +113,60 @@ Potential legal masks after structural closure would be limited to the rel32
 helper-call displacements for the recovery queue, living-member counter, and
 event trigger calls. The current residual contains opcode/register/scheduling
 drift, so masking would be invalid.
+
+## 2026-06-04 Continuation
+
+Workspace baseline was already dirty outside this lane. Work stayed confined to
+the isolated WIP TU and this note file, with scratch artifacts under
+`a/advance_health_20260604_agent2` and short output directories under `a/ah2*`.
+
+Verification and probes:
+
+- Initial full build from `O:\` to the long scratch path compiled but failed to
+  launch `link.exe` with `The filename or extension is too long`; short output
+  directories were used after that.
+- Full candidate build to `a\ah2` succeeded. A summary manifest match on the
+  dirty workspace reported `153/856` function failures, including this target,
+  so it was used only as a baseline-orientation signal.
+- Manifest-routed candidate `_OtAdvancePartyHealthState_00019d40_Wip` diffed
+  at raw `470/530` against RVA `0x00019d40`.
+- Macro-enabled isolated build to `a\ah2e` kept the offset-oriented symbol as
+  the best default source candidate:
+  `?OtAdvancePartyHealthState_20260603_Wip@JourneyHealthState_00419d40_20260603@@QAEXXZ`
+  at raw `456/530`. The indexed reference symbol diffed at raw `465/530`.
+- Source-only probes using short-slot bases, explicit member-state locals,
+  volatile member pointers, and explicit member-state pointers failed to beat
+  the offset-oriented default candidate. The non-improving short-slot probe was
+  removed rather than preserved in the TU.
+- After removing the failed probe, a final default macro-enabled build to
+  `a\ah2final` confirmed the offset-oriented symbol still diffs at raw
+  `456/530`.
+- `/d2norecy` with the isolated WIP stayed at raw `456/530`.
+- Scratch-only `/d2nosched` with the same offset-oriented symbol produced the
+  best measured raw residual, `103/530`, but this is not byte-closed and is not
+  legal-mask-only. It moves the loop closer by materializing `EBP` before the
+  member-state load:
+  `movsx ecx,bx; lea ebp,[esi+ecx*2]; mov ax,[ebp+0x116]`.
+  The remaining differences are still real opcode/register/scheduling drift,
+  including prologue order, `xor ebx,ebx` versus `xor bx,bx`, stack-local
+  zeroing, recovery-call cleanup/order, shortage-pressure registers, and final
+  pressure-sum scheduling.
+
+Useful commands from this continuation:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\otmatch\build-match-candidates.ps1 -Toolchain LegacyMsvc -VcToolsRoot C:\msdev -OutputDirectory a\ah2 -DefaultOptimization /Od -SemanticOptimization /O1
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\otmatch\match-functions.ps1 -ManifestPath tools\otmatch\functions.vc40-real-cpp.csv -OriginalPath "Sample\Oregon Trail CD\OTWIN32\Oregon32.exe" -OriginalDllPath "Sample\Oregon Trail CD\OTWIN32\OREGON32.DLL" -CandidatePath a\ah2\otwin-match-candidates.dll -CandidateMapPath a\ah2\otwin-match-candidates.map -CandidateLcmtPath a\ah2\otwin-match-candidates-lcmt.dll -CandidateLcmtMapPath a\ah2\otwin-match-candidates-lcmt.map -CandidateDllcrtPath a\ah2\otwin-match-candidates-dllcrt.dll -CandidateDllcrtMapPath a\ah2\otwin-match-candidates-dllcrt.map -SummaryOnly
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\otmatch\diff-symbol-bytes.ps1 -OriginalPath "Sample\Oregon Trail CD\OTWIN32\Oregon32.exe" -OriginalRva 0x19d40 -Size 0x212 -CandidatePath a\ah2\otwin-match-candidates.dll -CandidateMapPath a\ah2\otwin-match-candidates.map -CandidateSymbol _OtAdvancePartyHealthState_00019d40_Wip
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\otmatch\build-match-candidates.ps1 -Toolchain LegacyMsvc -VcToolsRoot C:\msdev -OutputDirectory a\ah2e -DefaultOptimization /Od -SemanticOptimization /O1 -ExtraCompileFlags /DOTWIN_ENABLE_ADVANCE_PARTY_HEALTH_STATE_20260603_WIP=1
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\otmatch\diff-symbol-bytes.ps1 -OriginalPath "Sample\Oregon Trail CD\OTWIN32\Oregon32.exe" -OriginalRva 0x19d40 -Size 0x212 -CandidatePath a\ah2e\otwin-match-candidates.dll -CandidateMapPath a\ah2e\otwin-match-candidates.map -CandidateSymbol "?OtAdvancePartyHealthState_20260603_Wip@JourneyHealthState_00419d40_20260603@@QAEXXZ"
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\otmatch\build-match-candidates.ps1 -Toolchain LegacyMsvc -VcToolsRoot C:\msdev -OutputDirectory a\ah2final -DefaultOptimization /Od -SemanticOptimization /O1 -ExtraCompileFlags /DOTWIN_ENABLE_ADVANCE_PARTY_HEALTH_STATE_20260603_WIP=1
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\otmatch\diff-symbol-bytes.ps1 -OriginalPath "Sample\Oregon Trail CD\OTWIN32\Oregon32.exe" -OriginalRva 0x19d40 -Size 0x212 -CandidatePath a\ah2final\otwin-match-candidates.dll -CandidateMapPath a\ah2final\otwin-match-candidates.map -CandidateSymbol "?OtAdvancePartyHealthState_20260603_Wip@JourneyHealthState_00419d40_20260603@@QAEXXZ"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "& { .\tools\otmatch\build-match-candidates.ps1 -Toolchain LegacyMsvc -VcToolsRoot C:\msdev -OutputDirectory a\ah2d2ns -DefaultOptimization /Od -SemanticOptimization /O1 -ExtraCompileFlags @('/DOTWIN_ENABLE_ADVANCE_PARTY_HEALTH_STATE_20260603_WIP=1','/d2nosched') }"
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\otmatch\diff-symbol-bytes.ps1 -OriginalPath "Sample\Oregon Trail CD\OTWIN32\Oregon32.exe" -OriginalRva 0x19d40 -Size 0x212 -CandidatePath a\ah2d2ns\otwin-match-candidates.dll -CandidateMapPath a\ah2d2ns\otwin-match-candidates.map -CandidateSymbol "?OtAdvancePartyHealthState_20260603_Wip@JourneyHealthState_00419d40_20260603@@QAEXXZ"
+```
+
+No legal mask ranges are proposed. The next blocker is finding a source shape
+or accepted per-function compiler lever that keeps the `/d2nosched` loop-base
+improvement while recovering the original prologue/register allocation and the
+later call-cleanup and pressure-sum schedules.

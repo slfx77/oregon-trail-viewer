@@ -29,8 +29,6 @@ void LossEventAdjustmentListApplier_0041a660::
     unsigned short flags;
     unsigned short flag;
     char* journey;
-    short member_index;
-    short member_state_dead;
 
     value = *(short*)(g_journeyState_0041a660 + 0x96);
     if (entries[0] > value) {
@@ -162,25 +160,39 @@ void LossEventAdjustmentListApplier_0041a660::
     *(int*)(g_journeyState_0041a660 + 0xa8) =
         *(int*)(g_journeyState_0041a660 + 0xa8) - entries[7] * 100;
 
-    member_state_dead = 0x0f;
-    member_index = 8;
-    while (member_index < 13) {
-        if (entries[member_index] != 0 &&
-            *(short*)(g_journeyState_0041a660 +
-                      0x116 + (member_index - 8) * 2) == member_state_dead) {
-            entries[member_index] = 0;
+    {
+        short member_slot;
+        register short member_index;
+        register int member_state_dead;
+
+        member_state_dead = 0x0f;
+        member_index = 8;
+        while (member_index < 13) {
+            member_slot = (short)(member_index - 8);
+            if (entries[member_index] != 0 &&
+                *(short*)(g_journeyState_0041a660 +
+                          0x116 + member_slot * 2) == member_state_dead) {
+                entries[member_index] = 0;
+            }
+            ++member_index;
         }
-        ++member_index;
     }
 
-    member_state_dead = 0x0f;
-    member_index = 8;
-    while (member_index < 13) {
-        if (entries[member_index] != 0) {
-            *(short*)(g_journeyState_0041a660 +
-                      0x116 + (member_index - 8) * 2) = member_state_dead;
+    {
+        short member_slot;
+        register int member_state_dead;
+        register short member_index;
+
+        member_state_dead = 0x0f;
+        member_index = 8;
+        while (member_index < 13) {
+            if (entries[member_index] != 0) {
+                member_slot = (short)(member_index - 8);
+                *(short*)(g_journeyState_0041a660 +
+                          0x116 + member_slot * 2) = member_state_dead;
+            }
+            ++member_index;
         }
-        ++member_index;
     }
 }
 

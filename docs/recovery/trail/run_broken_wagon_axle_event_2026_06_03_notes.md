@@ -282,3 +282,103 @@ that artifact. No byte-identical or mask-only-valid readable candidate was
 found. The remaining non-maskable bytes are still the resolver argument
 `DX/EDX` versus target `AX/EAX`, and the tail register/addressing split versus
 the original route-stop flag pointer and spare-mask allocation.
+
+## 2026-06-04 agent continuation
+
+Scope stayed limited to the owned axle WIP TU and this notes file. The
+manifest, backlog, exact scaffolds, product TUs, generated files, and sibling
+broken-wagon WIP lanes were not edited. Builds were run from `O:\` with output
+under `a\axle_20260604_agent`.
+
+Added a third disabled probe guard:
+
+```text
+OTWIN_ENABLE_RUN_BROKEN_WAGON_AXLE_EVENT_20260604_AGENT_WIP
+```
+
+The guard contains `ProbeAG` through `ProbeAQ`. It is nested behind the
+existing 20260603 WIP guard, so the added probes are absent unless both macros
+are explicitly enabled. The direct `LoadStringA` import declaration used by
+these probes is also inside the new guard; an unguarded declaration was tested
+and temporarily perturbed the stable `ProbeE` layout to `103/113`, so it was
+not left active for normal 20260603 WIP builds.
+
+Final stable retained-probe verification:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\otmatch\build-match-candidates.ps1 -Toolchain LegacyMsvc -VcToolsRoot C:\msdev -OutputDirectory a\axle_20260604_agent\fpe2 -DefaultOptimization /Od -SemanticOptimization /O1 -ExtraCompileFlags /DOTWIN_ENABLE_RUN_BROKEN_WAGON_AXLE_EVENT_20260603_WIP=1
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\otmatch\diff-symbol-bytes.ps1 -OriginalPath "Sample\Oregon Trail CD\OTWIN32\Oregon32.exe" -OriginalRva 0x000172d0 -Size 0x71 -CandidatePath a\axle_20260604_agent\fpe2\otwin-match-candidates.dll -CandidateMapPath a\axle_20260604_agent\fpe2\otwin-match-candidates.map -CandidateSymbol "?OtRunBrokenWagonAxleEventProbeE_20260603@TrailEventRunner_BrokenWagonAxle_20260603@@QAEXXZ" -DumpHex
+```
+
+Result:
+
+- Best retained symbol:
+  `?OtRunBrokenWagonAxleEventProbeE_20260603@TrailEventRunner_BrokenWagonAxle_20260603@@QAEXXZ`
+- Artifact:
+  `a\axle_20260604_agent\fpe2\otwin-match-candidates.dll`
+- Candidate RVA: `0x00060520`
+- Raw residual: `41/113`
+- Raw diff offsets:
+  `0x02, 0x03, 0x04, 0x05, 0x0c, 0x0d, 0x0e, 0x0f, 0x18, 0x19, 0x1a, 0x1b, 0x20, 0x21, 0x22, 0x23, 0x26, 0x27, 0x28, 0x29, 0x2a, 0x2b, 0x2c, 0x2d, 0x30, 0x35, 0x38, 0x39, 0x3a, 0x40, 0x41, 0x42, 0x43, 0x44, 0x46, 0x4a, 0x4d, 0x50, 0x5b, 0x64, 0x69`.
+
+Agent-probe build command:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -Command "& { .\tools\otmatch\build-match-candidates.ps1 -Toolchain LegacyMsvc -VcToolsRoot C:\msdev -OutputDirectory a\axle_20260604_agent\p1 -DefaultOptimization /Od -SemanticOptimization /O1 -ExtraCompileFlags @('/DOTWIN_ENABLE_RUN_BROKEN_WAGON_AXLE_EVENT_20260603_WIP=1','/DOTWIN_ENABLE_RUN_BROKEN_WAGON_AXLE_EVENT_20260604_AGENT_WIP=1') }"
+```
+
+Agent-probe scan from `a\axle_20260604_agent\p1`:
+
+| Probe | Candidate RVA | Raw residual |
+| --- | ---: | ---: |
+| ProbeE | `0x00060520` | `41/113` |
+| ProbeAG | `0x000608e0` | `103/113` |
+| ProbeAH | `0x00060960` | `41/113` |
+| ProbeAI | `0x000609e0` | `103/113` |
+| ProbeAJ | `0x00060a60` | `41/113` |
+| ProbeAK | `0x00060ae0` | `41/113` |
+| ProbeAL | `0x00060b60` | `103/113` |
+| ProbeAM | `0x00060be0` | `59/113` |
+| ProbeAN | `0x00060c50` | `103/113` |
+| ProbeAO | `0x00060cd0` | `59/113` |
+| ProbeAP | `0x00060d40` | `103/113` |
+| ProbeAQ | `0x00060dc0` | `59/113` |
+
+The tied `41/113` agent probes collapse to the same hard-miss byte shape as
+`ProbeE`: `mov dx,[ecx+0a0h]` / `push edx`, then tail
+`EDI=g_journeyState`, `EDX=&route_stop_flags`, `SI=route_stop_flags`, and
+`CX=spare_mask`. The direct-call/register-pressure probes can move some tail
+roles independently, but only by caching `LoadStringA` through `EDI` or by
+shortening the tail branch family, which regresses the raw diff to `59/113` or
+`103/113`.
+
+Default-disabled guardrail:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\otmatch\build-match-candidates.ps1 -Toolchain LegacyMsvc -VcToolsRoot C:\msdev -OutputDirectory a\axle_20260604_agent\def -DefaultOptimization /Od -SemanticOptimization /O1
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\otmatch\diff-symbol-bytes.ps1 -OriginalPath "Sample\Oregon Trail CD\OTWIN32\Oregon32.exe" -OriginalRva 0x000172d0 -Size 0x71 -CandidatePath a\axle_20260604_agent\def\otwin-match-candidates.dll -CandidateMapPath a\axle_20260604_agent\def\otwin-match-candidates.map -CandidateSymbol "?OtRunBrokenWagonAxleEventAlt1_004172d0_RealCpp@TrailEventRunner_004172d0@@QAEXXZ" -DumpHex
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\otmatch\match-functions.ps1 -ManifestPath tools\otmatch\functions.vc40-real-cpp.csv -OriginalPath "Sample\Oregon Trail CD\OTWIN32\Oregon32.exe" -OriginalDllPath "Sample\Oregon Trail CD\OTWIN32\OREGON32.DLL" -CandidatePath a\axle_20260604_agent\def\otwin-match-candidates.dll -CandidateMapPath a\axle_20260604_agent\def\otwin-match-candidates.map -CandidateLcmtPath a\axle_20260604_agent\def\otwin-match-candidates-lcmt.dll -CandidateLcmtMapPath a\axle_20260604_agent\def\otwin-match-candidates-lcmt.map -CandidateDllcrtPath a\axle_20260604_agent\def\otwin-match-candidates-dllcrt.dll -CandidateDllcrtMapPath a\axle_20260604_agent\def\otwin-match-candidates-dllcrt.map -SummaryOnly -AllowMismatches
+```
+
+Results:
+
+- Manifest symbol:
+  `?OtRunBrokenWagonAxleEventAlt1_004172d0_RealCpp@TrailEventRunner_004172d0@@QAEXXZ`
+- Default-disabled artifact:
+  `a\axle_20260604_agent\def\otwin-match-candidates.dll`
+- Candidate RVA: `0x00053d00`
+- Raw residual: `101/113`
+- Full manifest summary in this shared WIP tree: `703` match, `153`
+  mismatch. `OtRunBrokenWagonAxleEvent` remains one of the expected WIP
+  mismatches.
+
+One base-only rebuild to `a\axle_20260604_agent\final_probeE2` failed with
+`LINK : fatal error LNK1141: failure during build of exports file`; the same
+command succeeded when rerun to the shorter `a\axle_20260604_agent\fpe2`
+output path.
+
+Legal mask ranges remain unchanged from the `ProbeE` analysis. The raw
+residual is not mask-only legal: after relocation, IAT, absolute-data, and
+direct-call masks, the remaining bytes are still real instruction/register
+drift at the resolver supply push and the tail register allocation. No
+byte-identical or mask-only-valid semantic candidate was found in this pass.

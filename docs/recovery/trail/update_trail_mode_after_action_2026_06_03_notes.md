@@ -398,3 +398,73 @@ That matches the clean-branch baseline WIP count. A full summary against the
 WIP-enabled `a\trailmode_codex_20260604_after` artifact reported `157/856`
 failures because compiling the isolated probe TU perturbs extra WIP/blank-anchor
 rows; it was not used as the default-baseline verification.
+
+## 2026-06-04 Worker Continuation
+
+Starting baseline supplied for this pass: `O:\a\baseline153o` full manifest
+summary `703/856`, with `153` deliberate WIP mismatches. No manifest, backlog,
+product-tree, exact scaffold, or generated scaffold edits were made.
+
+The stable focused-build artifact path for this worker was the scratch root
+itself:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File tools\otmatch\build-match-candidates.ps1 `
+  -Toolchain LegacyMsvc -VcToolsRoot C:\msdev `
+  -OutputDirectory a\update_mode_20260604_worker `
+  -DefaultOptimization /Od -SemanticOptimization /O1 `
+  -ExtraCompileFlags /DOTWIN_ENABLE_UPDATE_TRAIL_MODE_AFTER_ACTION_20260603_WIP=1
+```
+
+Deeper per-probe subdirectories under
+`a\update_mode_20260604_worker\*` intermittently failed during VC4 `link.exe`
+Pass1 after the first successful `b0` build. Building directly to
+`a\update_mode_20260604_worker` linked reliably.
+
+Focused diff command:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File tools\otmatch\diff-symbol-bytes.ps1 `
+  -OriginalPath "Sample\Oregon Trail CD\OTWIN32\Oregon32.exe" `
+  -OriginalRva 0x0002a790 -Size 0x106 `
+  -CandidatePath a\update_mode_20260604_worker\otwin-match-candidates.dll `
+  -CandidateMapPath a\update_mode_20260604_worker\otwin-match-candidates.map `
+  -CandidateSymbol "?OtUpdateTrailModeAfterAction_20260603_RealCpp@TrailModeState_0042a790_20260603@@QAEHPAX@Z" `
+  -DumpHex
+```
+
+Normal readable candidate result: `74/262` raw residual, candidate RVA
+`0x0006add0`, unchanged raw diff offset set. The legal mask-eligible ranges
+remain the relocation/direct-call ranges listed above, but the candidate is
+still not mask-valid because the same two hard branch-displacement bytes remain:
+
+```text
+0x69: original `74 78`, candidate `74 13`
+0xbf: original `74 bd`, candidate `74 c6`
+```
+
+Additional probes tried in this pass:
+
+```text
+VOLATILE_RIVER_PROBE, temporarily default-enabled for a one-macro build  74/262
+/d2norange backend diagnostic                                            74/262
+/d2nojsched backend diagnostic                                           74/262
+```
+
+The volatile probe was restored to default-disabled after measurement. Both
+backend diagnostics used the same focused diff command and did not move either
+branch displacement byte.
+
+Also tried a literal Ghidra-label source shape as an unretained experiment:
+the zero-river arm entered an overlay label matching the decompile structure.
+The full candidate link failed before producing a DLL, and object disassembly
+showed it was not promising: VC4 reordered the cluster, inserted an extra river
+compare before the stop-kind check, and moved the first zero branch only to the
+post-river block (`je 0000009E`) rather than the original late overlay block.
+That source was removed and is not present in the WIP TU.
+
+Best measured candidate remains the normal
+`?OtUpdateTrailModeAfterAction_20260603_RealCpp@TrailModeState_0042a790_20260603@@QAEHPAX@Z`
+at `74/262`, not promotable.

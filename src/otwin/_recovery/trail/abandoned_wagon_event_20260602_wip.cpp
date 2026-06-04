@@ -58,6 +58,20 @@ struct EventAdjustmentListLocalNew_00416e40 {
     int OtHasEventAdjustmentEntriesDependency_00416e40() const;
 };
 
+struct EventAdjustmentListInlineCtor_00416e40 {
+    short entries[13];
+
+    EventAdjustmentListInlineCtor_00416e40()
+    {
+        OtClearEventAdjustmentList_RealCpp(entries);
+    }
+
+    void OtApplyEventAdjustmentListDependency_00416e40();
+    short OtFormatEventAdjustmentListDependency_00416e40(
+        const char* person_event_text);
+    int OtHasEventAdjustmentEntriesDependency_00416e40() const;
+};
+
 struct TrailEventTextState_00416e40_20260602 {
     void* first_argument;
 
@@ -77,6 +91,9 @@ struct TrailEventRunner_00416e40_20260602 {
     void OtRunAbandonedWagonEventBranchMergedZeroedRegister_20260603_Wip();
     void OtRunAbandonedWagonEventBranchMergedNoEventAlias_20260604_Wip();
     void OtRunAbandonedWagonEventBranchMergedNoEventAliasZeroed_20260604_Wip();
+    void OtRunAbandonedWagonEventDirectHasZeroed_20260604_Wip();
+    void OtRunAbandonedWagonEventEntriesAlias_20260604_Wip();
+    void OtRunAbandonedWagonEventInlineCtorZeroed_20260604_Wip();
 };
 #pragma pack(pop)
 
@@ -136,6 +153,24 @@ short EventAdjustmentListLocalNew_00416e40::
 }
 
 int EventAdjustmentListLocalNew_00416e40::
+    OtHasEventAdjustmentEntriesDependency_00416e40() const
+{
+    return OtHasEventAdjustmentEntries_RealCpp(entries);
+}
+
+void EventAdjustmentListInlineCtor_00416e40::
+    OtApplyEventAdjustmentListDependency_00416e40()
+{
+}
+
+short EventAdjustmentListInlineCtor_00416e40::
+    OtFormatEventAdjustmentListDependency_00416e40(
+        const char*)
+{
+    return 0;
+}
+
+int EventAdjustmentListInlineCtor_00416e40::
     OtHasEventAdjustmentEntriesDependency_00416e40() const
 {
     return OtHasEventAdjustmentEntries_RealCpp(entries);
@@ -554,6 +589,167 @@ void TrailEventRunner_00416e40_20260602::
 {
     register EventAdjustmentListGlobalNew_00416e40* adjustments = 0;
     adjustments = new EventAdjustmentListGlobalNew_00416e40;
+
+    if (OtRandomBelow_RealCpp(2) != 0) {
+        adjustments->entries[3] =
+            static_cast<short>(OtRandomBelow_RealCpp(3) + 1);
+    }
+    if (OtRandomBelow_RealCpp(2) != 0) {
+        adjustments->entries[4] =
+            static_cast<short>(OtRandomBelow_RealCpp(3) + 1);
+    }
+    if (OtRandomBelow_RealCpp(2) != 0) {
+        adjustments->entries[5] =
+            static_cast<short>(OtRandomBelow_RealCpp(3) + 1);
+    }
+    if (OtRandomBelow_RealCpp(2) != 0) {
+        adjustments->entries[2] =
+            static_cast<short>(OtRandomBelow_RealCpp(21) + 20);
+    }
+    if (OtRandomBelow_RealCpp(2) != 0) {
+        adjustments->entries[1] =
+            static_cast<short>(OtRandomBelow_RealCpp(3) + 1);
+    }
+
+    OtPrimeActiveTrailEventContextDependency_00416e40();
+    adjustments->OtApplyEventAdjustmentListDependency_00416e40();
+    if (adjustments->OtHasEventAdjustmentEntriesDependency_00416e40() != 0) {
+        g_abandonedWagonFormattedAdjustmentCount_00416e40 =
+            adjustments->OtFormatEventAdjustmentListDependency_00416e40(
+                g_abandonedWagonFoundItemsText_00416e40);
+        g_trailEventRuntimeState.OtFormatGameMessageTextDependency_00416e40(
+            0x2f2);
+    } else {
+        g_trailEventRuntimeState.OtFormatGameMessageTextDependency_00416e40(
+            0x2f3);
+    }
+
+    if (OtCountLivingPartyMembers_RealCpp(g_journeyState) > 0 ||
+        message_count == 1) {
+        PTR_SendMessageA_0040feb0(
+            g_trailEventDialogWindow,
+            0x477,
+            static_cast<unsigned short>(message_count),
+            reinterpret_cast<long>(g_trailEventMessageBuffer));
+    }
+
+    delete adjustments;
+}
+
+// Keeps the current best zeroed/no-event-alias allocation shape, but uses the
+// free has-entries dependency call shape from the matched wagon-fire source.
+void TrailEventRunner_00416e40_20260602::
+    OtRunAbandonedWagonEventDirectHasZeroed_20260604_Wip()
+{
+    register EventAdjustmentListGlobalNew_00416e40* adjustments = 0;
+    adjustments = new EventAdjustmentListGlobalNew_00416e40;
+
+    if (OtRandomBelow_RealCpp(2) != 0) {
+        adjustments->entries[3] =
+            static_cast<short>(OtRandomBelow_RealCpp(3) + 1);
+    }
+    if (OtRandomBelow_RealCpp(2) != 0) {
+        adjustments->entries[4] =
+            static_cast<short>(OtRandomBelow_RealCpp(3) + 1);
+    }
+    if (OtRandomBelow_RealCpp(2) != 0) {
+        adjustments->entries[5] =
+            static_cast<short>(OtRandomBelow_RealCpp(3) + 1);
+    }
+    if (OtRandomBelow_RealCpp(2) != 0) {
+        adjustments->entries[2] =
+            static_cast<short>(OtRandomBelow_RealCpp(21) + 20);
+    }
+    if (OtRandomBelow_RealCpp(2) != 0) {
+        adjustments->entries[1] =
+            static_cast<short>(OtRandomBelow_RealCpp(3) + 1);
+    }
+
+    OtPrimeActiveTrailEventContextDependency_00416e40();
+    adjustments->OtApplyEventAdjustmentListDependency_00416e40();
+    if (OtHasEventAdjustmentEntries_RealCpp(adjustments->entries) != 0) {
+        g_abandonedWagonFormattedAdjustmentCount_00416e40 =
+            adjustments->OtFormatEventAdjustmentListDependency_00416e40(
+                g_abandonedWagonFoundItemsText_00416e40);
+        g_trailEventRuntimeState.OtFormatGameMessageTextDependency_00416e40(
+            0x2f2);
+    } else {
+        g_trailEventRuntimeState.OtFormatGameMessageTextDependency_00416e40(
+            0x2f3);
+    }
+
+    if (OtCountLivingPartyMembers_RealCpp(g_journeyState) > 0 ||
+        message_count == 1) {
+        PTR_SendMessageA_0040feb0(
+            g_trailEventDialogWindow,
+            0x477,
+            static_cast<unsigned short>(message_count),
+            reinterpret_cast<long>(g_trailEventMessageBuffer));
+    }
+
+    delete adjustments;
+}
+
+// Carries the offset-zero entries pointer as the source-level durable value.
+// This checks whether VC4 will reuse ESI for the stores/calls/delete while the
+// compiler-managed new expression keeps its EH cleanup frame.
+void TrailEventRunner_00416e40_20260602::
+    OtRunAbandonedWagonEventEntriesAlias_20260604_Wip()
+{
+    EventAdjustmentListGlobalNew_00416e40* adjustments =
+        new EventAdjustmentListGlobalNew_00416e40;
+    register short* entries = adjustments->entries;
+
+    if (OtRandomBelow_RealCpp(2) != 0) {
+        entries[3] = static_cast<short>(OtRandomBelow_RealCpp(3) + 1);
+    }
+    if (OtRandomBelow_RealCpp(2) != 0) {
+        entries[4] = static_cast<short>(OtRandomBelow_RealCpp(3) + 1);
+    }
+    if (OtRandomBelow_RealCpp(2) != 0) {
+        entries[5] = static_cast<short>(OtRandomBelow_RealCpp(3) + 1);
+    }
+    if (OtRandomBelow_RealCpp(2) != 0) {
+        entries[2] = static_cast<short>(OtRandomBelow_RealCpp(21) + 20);
+    }
+    if (OtRandomBelow_RealCpp(2) != 0) {
+        entries[1] = static_cast<short>(OtRandomBelow_RealCpp(3) + 1);
+    }
+
+    OtPrimeActiveTrailEventContextDependency_00416e40();
+    reinterpret_cast<EventAdjustmentListGlobalNew_00416e40*>(entries)->
+        OtApplyEventAdjustmentListDependency_00416e40();
+    if (OtHasEventAdjustmentEntries_RealCpp(entries) != 0) {
+        g_abandonedWagonFormattedAdjustmentCount_00416e40 =
+            reinterpret_cast<EventAdjustmentListGlobalNew_00416e40*>(entries)->
+                OtFormatEventAdjustmentListDependency_00416e40(
+                    g_abandonedWagonFoundItemsText_00416e40);
+        g_trailEventRuntimeState.OtFormatGameMessageTextDependency_00416e40(
+            0x2f2);
+    } else {
+        g_trailEventRuntimeState.OtFormatGameMessageTextDependency_00416e40(
+            0x2f3);
+    }
+
+    if (OtCountLivingPartyMembers_RealCpp(g_journeyState) > 0 ||
+        message_count == 1) {
+        PTR_SendMessageA_0040feb0(
+            g_trailEventDialogWindow,
+            0x477,
+            static_cast<unsigned short>(message_count),
+            reinterpret_cast<long>(g_trailEventMessageBuffer));
+    }
+
+    delete reinterpret_cast<EventAdjustmentListGlobalNew_00416e40*>(entries);
+}
+
+// Uses an inline constructor body to perturb only the constructor call site
+// around the compiler-managed new expression.
+void TrailEventRunner_00416e40_20260602::
+    OtRunAbandonedWagonEventInlineCtorZeroed_20260604_Wip()
+{
+    register EventAdjustmentListInlineCtor_00416e40* adjustments = 0;
+    adjustments = new EventAdjustmentListInlineCtor_00416e40;
 
     if (OtRandomBelow_RealCpp(2) != 0) {
         adjustments->entries[3] =

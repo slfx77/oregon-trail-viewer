@@ -434,3 +434,151 @@ Conclusion:
 Not promotable. The best guarded source remains `38/112` raw residual, but the
 remaining non-maskable bytes are real VC4 allocator/register-shape mismatches,
 not legal relocation, IAT, global-address, or direct-call operand noise.
+
+## 2026-06-04 continuation - agent scratch pass
+
+Scope stayed limited to this notes file and temporary edits in:
+
+- `src/otwin/_recovery/trail/run_broken_wagon_wheel_event_20260603_wip.cpp`
+
+The temporary source probes were removed before final verification because none
+beat or tied the retained best in a useful way. No manifest, backlog, exact
+scaffold, generated file, product source, or sibling WIP lane was edited.
+
+Build notes:
+
+- Built from `O:\`.
+- Scratch root: `a\wheel_20260604_agent`.
+- The first default-disabled build using
+  `a\wheel_20260604_agent\base_disabled` failed at link with `LNK1141:
+  failure during build of exports file`; shortening the output path to
+  `a\wheel_20260604_agent\b` linked cleanly.
+
+Baseline/default-disabled verification:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\otmatch\build-match-candidates.ps1 -Toolchain LegacyMsvc -VcToolsRoot C:\msdev -OutputDirectory a\wheel_20260604_agent\b -DefaultOptimization /Od -SemanticOptimization /O1
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\otmatch\match-functions.ps1 -ManifestPath tools\otmatch\functions.vc40-real-cpp.csv -OriginalPath "Sample\Oregon Trail CD\OTWIN32\Oregon32.exe" -OriginalDllPath "Sample\Oregon Trail CD\OTWIN32\OREGON32.DLL" -CandidatePath a\wheel_20260604_agent\b\otwin-match-candidates.dll -CandidateMapPath a\wheel_20260604_agent\b\otwin-match-candidates.map -CandidateLcmtPath a\wheel_20260604_agent\b\otwin-match-candidates-lcmt.dll -CandidateLcmtMapPath a\wheel_20260604_agent\b\otwin-match-candidates-lcmt.map -CandidateDllcrtPath a\wheel_20260604_agent\b\otwin-match-candidates-dllcrt.dll -CandidateDllcrtMapPath a\wheel_20260604_agent\b\otwin-match-candidates-dllcrt.map -SummaryOnly
+```
+
+- Full manifest summary in the shared WIP tree:
+  `Function match failures: 153/856`, including
+  `OtRunBrokenWagonWheelEvent`.
+- Manifest-row symbol
+  `?OtRunBrokenWagonWheelEventAlt12_004173d0_RealCpp@TrailEventRunner_004173d0@@QAEXXZ`:
+  candidate RVA `0x000553c0`, raw residual `103/112`.
+- Retained adjacent symbol
+  `?OtRunBrokenWagonWheelEventAlt23_004173d0_RealCpp@TrailEventRunner_004173d0@@QAEXXZ`:
+  candidate RVA `0x000558f0`, raw residual `39/112`.
+
+Existing guarded-probe measurement before temporary edits:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -Command "& { .\tools\otmatch\build-match-candidates.ps1 -Toolchain LegacyMsvc -VcToolsRoot C:\msdev -OutputDirectory a\wheel_20260604_agent\e -DefaultOptimization /Od -SemanticOptimization /O1 -ExtraCompileFlags @('/DOTWIN_ENABLE_RUN_BROKEN_WAGON_WHEEL_EVENT_20260603_WIP=1','/DOTWIN_ENABLE_RUN_BROKEN_WAGON_WHEEL_EVENT_20260604_EXTRA_WIP=1') }"
+```
+
+Best existing guarded candidates in that layout:
+
+| Probe | Candidate RVA | Raw residual |
+| --- | ---: | ---: |
+| `ProbeG` | `0x00060610` | `38/112` |
+| `ProbeAA` | `0x00060d10` | `38/112` |
+| `ProbeAL` | `0x00061210` | `38/112` |
+
+Representative best symbol:
+
+`?OtRunBrokenWagonWheelEventProbeG_20260603@TrailEventRunner_BrokenWagonWheel_20260603@@QAEXXZ`
+
+Raw diff offsets for `ProbeG`:
+
+`0x02, 0x03, 0x04, 0x05, 0x0c, 0x0d, 0x0e, 0x0f, 0x18, 0x19, 0x1a, 0x1b, 0x20, 0x21, 0x22, 0x23, 0x26, 0x27, 0x28, 0x29, 0x2a, 0x2b, 0x2c, 0x2d, 0x30, 0x35, 0x39, 0x3a, 0x41, 0x42, 0x43, 0x44, 0x46, 0x4a, 0x4d, 0x50, 0x5b, 0x63`.
+
+Legal mask ranges remain:
+
+- Decimal `2-5`: `g_appInstance` absolute address operand.
+- Decimal `12-15`: `g_trailEventTempText` immediate address.
+- Decimal `24-27`: `LoadStringA` IAT operand.
+- Decimal `32-35`: source `g_journeyState` absolute address operand.
+- Decimal `38-45`: `g_trailEventTextArgument` store address plus
+  `g_trailEventTempText` immediate value.
+- Decimal `56-59`: direct-call displacement to
+  `OtResolveBrokenSupplyEventDependency_RealCpp`; in this layout only
+  `0x39-0x3a` differ because two displacement bytes happen to match.
+- Decimal `65-68`: tail `g_journeyState` absolute address operand.
+
+Remaining non-maskable bytes:
+
+- `0x30`: target `mov ax,[ecx+9eh]`; `ProbeG` emits
+  `mov dx,[ecx+9eh]`.
+- `0x35`: target `push eax`; `ProbeG` emits `push edx`.
+- `0x46`: target `lea esi,[edi+5ah]`; `ProbeG` emits
+  `lea ecx,[edi+5ah]`.
+- `0x4a`: target reads flags from `[esi]`; `ProbeG` reads from `[ecx]`.
+- `0x4d`: target copies `dx` into `cx`; `ProbeG` copies `dx` into `si`.
+- `0x50`: target masks `cx`; `ProbeG` masks `si`.
+- `0x5b`: target tests `cx`; `ProbeG` tests `si`.
+- `0x63`: target stores flags through `[esi]`; `ProbeG` stores through
+  `[ecx]`.
+
+Temporary probes tried and removed:
+
+- `ProbeAO`/`ProbeAR`: resolver called through a source-level function-pointer
+  cast with an `unsigned short` supply argument.
+- `ProbeAP`: resolver called through an `int` supply-argument cast.
+- `ProbeAQ`/`ProbeAR`: direct `__declspec(dllimport) LoadStringA` call form.
+- `ProbeAS`-`ProbeAV`: tail declaration-order variants aimed at `ESI/CX`.
+- `ProbeAW`/`ProbeAX`: unsigned field lvalue variants for the supply count.
+- `ProbeAY`/`ProbeAZ`: compact assignment-in-condition spare-mask tails.
+
+Focused temporary-probe results:
+
+| Build | Probe results |
+| --- | --- |
+| `a\wheel_20260604_agent\p1`, `20260603_WIP + agent guard` | `ProbeAO`, `ProbeAP`, `ProbeAS`, `ProbeAT`, `ProbeAU`, `ProbeAV`: `78/112`; `ProbeAQ`, `ProbeAR`: `101/112`. |
+| `a\wheel_20260604_agent\p2`, `20260603_WIP + EXTRA_WIP + agent guard` | `ProbeAO`, `ProbeAQ`, `ProbeAR`, `ProbeAS`, `ProbeAT`, `ProbeAU`: `39/112`; `ProbeAP`: `41/112`; `ProbeAV`: `55/112`. |
+| `a\wheel_20260604_agent\p3`, `20260603_WIP + EXTRA_WIP + agent guard` after adding `ProbeAW`-`ProbeAZ` | `ProbeAW`: `103/112`; `ProbeAX`: `102/112`; `ProbeAY`: `103/112`; `ProbeAZ`: `103/112`. |
+
+Backend flag spike:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -Command "& { .\tools\otmatch\build-match-candidates.ps1 -Toolchain LegacyMsvc -VcToolsRoot C:\msdev -OutputDirectory a\wheel_20260604_agent\d2nr -DefaultOptimization /Od -SemanticOptimization /O1 -ExtraCompileFlags @('/DOTWIN_ENABLE_RUN_BROKEN_WAGON_WHEEL_EVENT_20260603_WIP=1','/DOTWIN_ENABLE_RUN_BROKEN_WAGON_WHEEL_EVENT_20260604_EXTRA_WIP=1','/d2norecy') }"
+```
+
+`/d2norecy` regressed this lane. The best guarded result in that artifact was
+`ProbeP` at `43/112`; most useful scheduled probes regressed to `88/112` or
+worse.
+
+Conclusion:
+
+No byte-close, mask-only-valid body, or strictly better readable WIP probe was
+found. The best raw residual remains `38/112`, and not all residual bytes are
+legal masks. The next blocker is still the coupled VC4 allocator choice:
+source forms that preserve the original argument schedule choose `DX/EDX` for
+the resolver supply argument and `ECX/SI` for the tail flag pointer/mask, while
+forms that reach `AX/EAX` hoist the journey load or lengthen the tail.
+
+Final guardrail after removing temporary probes:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\otmatch\build-match-candidates.ps1 -Toolchain LegacyMsvc -VcToolsRoot C:\msdev -OutputDirectory a\wheel_20260604_agent\f -DefaultOptimization /Od -SemanticOptimization /O1
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\otmatch\match-functions.ps1 -ManifestPath tools\otmatch\functions.vc40-real-cpp.csv -OriginalPath "Sample\Oregon Trail CD\OTWIN32\Oregon32.exe" -OriginalDllPath "Sample\Oregon Trail CD\OTWIN32\OREGON32.DLL" -CandidatePath a\wheel_20260604_agent\f\otwin-match-candidates.dll -CandidateMapPath a\wheel_20260604_agent\f\otwin-match-candidates.map -CandidateLcmtPath a\wheel_20260604_agent\f\otwin-match-candidates-lcmt.dll -CandidateLcmtMapPath a\wheel_20260604_agent\f\otwin-match-candidates-lcmt.map -CandidateDllcrtPath a\wheel_20260604_agent\f\otwin-match-candidates-dllcrt.dll -CandidateDllcrtMapPath a\wheel_20260604_agent\f\otwin-match-candidates-dllcrt.map -SummaryOnly
+powershell -NoProfile -ExecutionPolicy Bypass -Command "& { .\tools\otmatch\build-match-candidates.ps1 -Toolchain LegacyMsvc -VcToolsRoot C:\msdev -OutputDirectory a\wheel_20260604_agent\g -DefaultOptimization /Od -SemanticOptimization /O1 -ExtraCompileFlags @('/DOTWIN_ENABLE_RUN_BROKEN_WAGON_WHEEL_EVENT_20260603_WIP=1','/DOTWIN_ENABLE_RUN_BROKEN_WAGON_WHEEL_EVENT_20260604_EXTRA_WIP=1') }"
+```
+
+- Default-disabled final artifact:
+  `a\wheel_20260604_agent\f\otwin-match-candidates.dll`.
+- Default-disabled map contains no
+  `TrailEventRunner_BrokenWagonWheel_20260603` or
+  `TrailEventRunner_BrokenWagonWheelTail_20260603` probe symbols.
+- Final default-disabled full manifest summary stayed at
+  `Function match failures: 153/856`, including
+  `OtRunBrokenWagonWheelEvent`.
+- Final default-disabled `Alt12`: candidate RVA `0x000553c0`,
+  `103/112` raw residual.
+- Final default-disabled `Alt23`: candidate RVA `0x000558f0`,
+  `39/112` raw residual.
+- Final enabled WIP artifact:
+  `a\wheel_20260604_agent\g\otwin-match-candidates.dll`.
+- Final enabled WIP best symbols:
+  `ProbeG` at candidate RVA `0x00060610`, `ProbeAA` at
+  `0x00060d10`, and `ProbeAL` at `0x00061210`; each is `38/112`.

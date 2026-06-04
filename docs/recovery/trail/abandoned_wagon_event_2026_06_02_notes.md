@@ -301,3 +301,186 @@ Verification notes:
   compiled the tree but failed before link with PowerShell/native invocation
   error `The filename or extension is too long` while calling `link.exe` from
   the full `C:\Users\mmc99\source\repos\OTWINRe` path.
+
+## Continuation, 2026-06-04 Agent 2
+
+Owned source updated:
+`src/otwin/_recovery/trail/abandoned_wagon_event_20260602_wip.cpp`.
+The TU remains default-disabled through
+`OTWIN_ENABLE_ABANDONED_WAGON_EVENT_20260602_WIP`.
+
+Added sibling probes:
+
+- `?OtRunAbandonedWagonEventDirectHasZeroed_20260604_Wip@TrailEventRunner_00416e40_20260602@@QAEXXZ`
+- `?OtRunAbandonedWagonEventEntriesAlias_20260604_Wip@TrailEventRunner_00416e40_20260602@@QAEXXZ`
+- `?OtRunAbandonedWagonEventInlineCtorZeroed_20260604_Wip@TrailEventRunner_00416e40_20260602@@QAEXXZ`
+
+These probes did not beat the retained candidate directly, but their presence
+in the enabled WIP TU perturbed VC4 codegen for the existing zeroed/no-event-
+alias probe. The best symbol is now:
+
+```text
+?OtRunAbandonedWagonEventBranchMergedNoEventAliasZeroed_20260604_Wip@TrailEventRunner_00416e40_20260602@@QAEXXZ
+```
+
+Focused `/GX` validation artifact:
+
+```text
+a\abandoned_20260604_agent2\probes1\abandoned-wagon-focused.dll
+a\abandoned_20260604_agent2\probes1\abandoned-wagon-focused.map
+```
+
+Best focused result:
+
+- Candidate RVA: `0x00001b40`.
+- Raw residual: `86/374`.
+- All residual bytes are legal masks in the focused artifact.
+- The old non-maskable bytes
+  `0x2e, 0x2f, 0x3c, 0x40, 0x47, 0x6b, 0x89, 0xa7, 0xc7, 0xe5,
+  0xef, 0xf6, 0x106, 0x15d` are gone.
+
+Raw diff offsets:
+
+```text
+0x5, 0xd, 0xe, 0xf, 0x17, 0x23, 0x24, 0x25, 0x26,
+0x43, 0x44, 0x45, 0x52, 0x53, 0x60, 0x61, 0x70,
+0x71, 0x7e, 0x7f, 0x8e, 0x8f, 0x9c, 0x9d, 0xac,
+0xad, 0xba, 0xbb, 0xcc, 0xcd, 0xda, 0xdb, 0xea,
+0xf1, 0xf2, 0xf3, 0xf4, 0xf8, 0xf9, 0xfa, 0xfb,
+0x101, 0x102, 0x103, 0x104, 0x108, 0x109, 0x10a,
+0x10b, 0x10e, 0x10f, 0x110, 0x111, 0x11f, 0x120,
+0x121, 0x122, 0x124, 0x125, 0x126, 0x127, 0x12a,
+0x12b, 0x12c, 0x12d, 0x12f, 0x130, 0x131, 0x132,
+0x140, 0x141, 0x142, 0x143, 0x14c, 0x14d, 0x14e,
+0x14f, 0x159, 0x15a, 0x15b, 0x15c, 0x15f, 0x160,
+0x161, 0x162, 0x16e
+```
+
+Legal mask ranges used for the focused artifact:
+
+```text
+0x005, 0x017, 0x16e: focused-link __except_list artifact bytes.
+0x0c-0x0f: EH handler pointer.
+0x23-0x26: operator new direct-call operand.
+0x42-0x45: adjustment-list constructor/clear direct-call operand.
+0x52-0x55, 0x60-0x63, 0x70-0x73, 0x7e-0x81,
+0x8e-0x91, 0x9c-0x9f, 0xac-0xaf, 0xba-0xbd,
+0xcc-0xcf, 0xda-0xdd: OtRandomBelow direct-call operands.
+0xea-0xed, 0xf1-0xf4, 0xf8-0xfb, 0x108-0x10b,
+0x124-0x127, 0x12f-0x132, 0x15f-0x162: event-helper
+and delete direct-call operands.
+0x101-0x104, 0x10e-0x111, 0x11f-0x122, 0x12a-0x12d,
+0x140-0x143, 0x14c-0x14f, 0x159-0x15c: static text,
+formatted-count global, runtime text state, journey state, dialog globals,
+message buffer, and SendMessageA IAT operands.
+```
+
+Representative candidate disassembly now matches the original allocation-list
+register roles:
+
+```asm
+8b f8              mov edi,eax
+be 00 00 00 00     mov esi,0
+85 ff              test edi,edi
+8b cf              mov ecx,edi
+8b f0              mov esi,eax
+66 89 46 xx        mov [esi+xx],ax
+8b ce              mov ecx,esi
+56                 push esi
+```
+
+Other enabled focused probe results from the same artifact:
+
+- `?OtRunAbandonedWagonEventDirectHasZeroed_20260604_Wip@TrailEventRunner_00416e40_20260602@@QAEXXZ`: `102/374`, candidate RVA `0x00001cd0`.
+- `?OtRunAbandonedWagonEventEntriesAlias_20260604_Wip@TrailEventRunner_00416e40_20260602@@QAEXXZ`: `103/374`, candidate RVA `0x00001e60`.
+- `?OtRunAbandonedWagonEventInlineCtorZeroed_20260604_Wip@TrailEventRunner_00416e40_20260602@@QAEXXZ`: `105/374`, candidate RVA `0x00001ff0`.
+
+Commands run from `O:\`:
+
+```powershell
+$out = 'O:\a\abandoned_20260604_agent2\baseline_current'
+New-Item -ItemType Directory -Force -Path $out
+C:\msdev\bin\cl.exe /nologo /c /Gd /Zl /O1 /GX `
+  /DOTWIN_ENABLE_ABANDONED_WAGON_EVENT_20260602_WIP=1 `
+  /Fo"$out\abandoned_wagon_event_20260602_wip.obj" `
+  O:\src\otwin\_recovery\trail\abandoned_wagon_event_20260602_wip.cpp
+C:\msdev\bin\link.exe /nologo /DLL /NOENTRY /INCREMENTAL:NO /OPT:NOREF `
+  /DEBUG /FORCE:UNRESOLVED `
+  /MAP:"$out\abandoned-wagon-focused.map" `
+  /OUT:"$out\abandoned-wagon-focused.dll" `
+  "$out\abandoned_wagon_event_20260602_wip.obj"
+
+$out = 'O:\a\abandoned_20260604_agent2\probes1'
+New-Item -ItemType Directory -Force -Path $out
+C:\msdev\bin\cl.exe /nologo /c /Gd /Zl /O1 /GX `
+  /DOTWIN_ENABLE_ABANDONED_WAGON_EVENT_20260602_WIP=1 `
+  /Fo"$out\abandoned_wagon_event_20260602_wip.obj" `
+  O:\src\otwin\_recovery\trail\abandoned_wagon_event_20260602_wip.cpp
+C:\msdev\bin\link.exe /nologo /DLL /NOENTRY /INCREMENTAL:NO /OPT:NOREF `
+  /DEBUG /FORCE:UNRESOLVED `
+  /MAP:"$out\abandoned-wagon-focused.map" `
+  /OUT:"$out\abandoned-wagon-focused.dll" `
+  "$out\abandoned_wagon_event_20260602_wip.obj"
+
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File O:\tools\otmatch\diff-symbol-bytes.ps1 `
+  -OriginalPath "O:\Sample\Oregon Trail CD\OTWIN32\Oregon32.exe" `
+  -OriginalRva 0x00016e40 -Size 0x176 `
+  -CandidatePath O:\a\abandoned_20260604_agent2\probes1\abandoned-wagon-focused.dll `
+  -CandidateMapPath O:\a\abandoned_20260604_agent2\probes1\abandoned-wagon-focused.map `
+  -CandidateSymbol "?OtRunAbandonedWagonEventBranchMergedNoEventAliasZeroed_20260604_Wip@TrailEventRunner_00416e40_20260602@@QAEXXZ" `
+  -DumpHex
+
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File O:\tools\otmatch\diff-symbol-disasm.ps1 `
+  -OriginalPath "O:\Sample\Oregon Trail CD\OTWIN32\Oregon32.exe" `
+  -OriginalRva 0x00016e40 -Size 0x176 `
+  -CandidatePath O:\a\abandoned_20260604_agent2\probes1\abandoned-wagon-focused.dll `
+  -CandidateMapPath O:\a\abandoned_20260604_agent2\probes1\abandoned-wagon-focused.map `
+  -CandidateSymbol "?OtRunAbandonedWagonEventBranchMergedNoEventAliasZeroed_20260604_Wip@TrailEventRunner_00416e40_20260602@@QAEXXZ" `
+  -CandidateObjectPath O:\a\abandoned_20260604_agent2\probes1\abandoned_wagon_event_20260602_wip.obj `
+  -DumpHex
+
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File tools\otmatch\build-match-candidates.ps1 `
+  -Toolchain LegacyMsvc -VcToolsRoot C:\msdev `
+  -OutputDirectory a\abandoned_20260604_agent2\full_enabled_gx `
+  -DefaultOptimization /Od -SemanticOptimization /O1 `
+  -ExtraCompileFlags @('/GX','/DOTWIN_ENABLE_ABANDONED_WAGON_EVENT_20260602_WIP=1')
+
+$out = 'O:\a\abandoned_20260604_agent2\disabled_compile'
+New-Item -ItemType Directory -Force -Path $out
+C:\msdev\bin\cl.exe /nologo /c /Gd /Zl /O1 `
+  /Fo"$out\abandoned_wagon_event_20260602_wip.disabled.obj" `
+  O:\src\otwin\_recovery\trail\abandoned_wagon_event_20260602_wip.cpp
+```
+
+Full enabled build status:
+
+- Absolute `O:\...` `-OutputDirectory` was rejected by
+  `build-match-candidates.ps1` with `The given path's format is not supported`.
+- Relative `a\abandoned_20260604_agent2\full_enabled_gx` compiled the tree
+  from `O:\`, then failed at final `link.exe` invocation with
+  `The filename or extension is too long`.
+- Default-disabled single-file compile passed:
+  `a\abandoned_20260604_agent2\disabled_compile\abandoned_wagon_event_20260602_wip.disabled.obj`.
+
+No manifest, backlog, product, generated, or other agents' WIP files were
+edited. Promotion is still blocked on producing a full candidate DLL/map or
+otherwise fixing the long link invocation so the mask-only focused result can
+be verified in the normal match-candidate artifact.
+
+Main-agent product promotion check, 2026-06-04:
+
+- A product-tree rewrite in `src/otwin/trail/abandoned_wagon_event_20260604.cpp`
+  was tested with a per-file `/GX` build hook. The single target method built
+  in the full candidate DLL, but diffed at `105/374` and reintroduced the
+  non-maskable ESI/EDI allocation-list role inversion that the focused WIP
+  artifact avoided.
+- Adding a sibling no-event-alias method before the target to mimic the WIP TU
+  perturbation caused the normal full candidate link to fail with
+  `LNK1141: failure during build of exports file` before a manifest artifact
+  could be produced.
+- The product file and build hook were removed. Keep the focused
+  `BranchMergedNoEventAliasZeroed` result as WIP evidence only until the
+  full-candidate link path can verify the same hard bytes.

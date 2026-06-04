@@ -385,3 +385,117 @@ variant improves the final `SetWindowPos` argument setup versus the prior
 ID order, `ScreenToClient` load/LEA order, and middle rectangle arithmetic
 scheduling drift. No byte-identical or mask-only-valid semantic candidate was
 found.
+
+## 2026-06-04 worker continuation
+
+Scope stayed limited to:
+
+- `src/otwin/_recovery/app/move_control_to_dialog_coords_20260603_attempt2_wip.cpp`
+- `docs/recovery/app/move_control_to_dialog_coords_2026_06_03_attempt2_notes.md`
+
+Scratch/artifacts:
+
+- `a\move_control_20260604_worker\probe0`: revalidated current best
+  focused probe DLL.
+- `a\move_control_20260604_worker\probe1` through `probe4`: new focused
+  probe DLL batches.
+- `a\move_control_20260604_worker\disabled_compile`: default-disabled
+  single-TU compile check.
+
+Focused build method:
+
+```text
+C:\msdev\bin\cl.exe /nologo /c /Gd /Zl /O1 /DOT_MOVE_CONTROL_20260603_ATTEMPT2_ENABLE_PROBES=1 /Fo<obj> src\otwin\_recovery\app\move_control_to_dialog_coords_20260603_attempt2_wip.cpp
+C:\msdev\bin\link.exe /nologo /DLL /NOENTRY /INCREMENTAL:NO /OPT:NOREF /DEBUG /MAP:<map> /OUT:<dll> <obj>
+```
+
+Diff commands used the repo helpers:
+
+```text
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\otmatch\diff-symbol-bytes.ps1 -OriginalPath "Sample\Oregon Trail CD\OTWIN32\Oregon32.exe" -OriginalRva 0x1480 -Size 0xaa -CandidatePath a\move_control_20260604_worker\probe4\move-control-attempt2.dll -CandidateMapPath a\move_control_20260604_worker\probe4\move-control-attempt2.map -CandidateSymbol <symbol> -DumpHex
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\otmatch\diff-symbol-disasm.ps1 -OriginalPath "Sample\Oregon Trail CD\OTWIN32\Oregon32.exe" -OriginalRva 0x1480 -Size 0xaa -CandidatePath a\move_control_20260604_worker\probe4\move-control-attempt2.dll -CandidateMapPath a\move_control_20260604_worker\probe4\move-control-attempt2.map -CandidateSymbol <symbol> -CandidateObjectPath a\move_control_20260604_worker\probe4\move_control_to_dialog_coords_20260603_attempt2_wip.obj
+```
+
+New probes measured from final artifact
+`a\move_control_20260604_worker\probe4`:
+
+- `_OtMoveControlToDialogCoordsTailRegisterChildCommaAliasOn_20260604_Wip`:
+  `87/170`, candidate RVA `0x00002a30`.
+- `_OtMoveControlToDialogCoordsTailRegisterPointCommaAliasOn_20260604_Wip`:
+  `87/170`, candidate RVA `0x00002ae0`.
+- `_OtMoveControlToDialogCoordsTailRegisterChildPointCommaAliasOn_20260604_Wip`:
+  `91/170`, candidate RVA `0x00002b90`.
+- `_OtMoveControlToDialogCoordsTailVolatileRectRegisterArgsAliasOn_20260604_Wip`:
+  `53/170`, candidate RVA `0x00002c40`.
+- `_OtMoveControlToDialogCoordsTailVolatileRectLateRegisterArgsAliasOn_20260604_Wip`:
+  `53/170`, candidate RVA `0x00002cf0`.
+- `_OtMoveControlToDialogCoordsTailVolatileRectLateMemoryArgsAliasOn_20260604_Wip`:
+  `53/170`, candidate RVA `0x00002da0`.
+- `_OtMoveControlToDialogCoordsTailVolatileRectVolatileLeftStoreAliasOn_20260604_Wip`:
+  `53/170`, candidate RVA `0x00002e50`.
+- `_OtMoveControlToDialogCoordsTailVolatileRectFinalRectArgsAliasOn_20260604_Wip`:
+  `83/170`, candidate RVA `0x00002f00`.
+- `_OtMoveControlToDialogCoordsTailVolatileRectVolatileArgsAliasOn_20260604_Wip`:
+  `59/170`, candidate RVA `0x00002fb0`.
+
+Best verified symbol:
+
+```text
+_OtMoveControlToDialogCoordsTailVolatileRectRegisterArgsAliasOn_20260604_Wip
+artifact: O:\a\move_control_20260604_worker\probe4
+candidate image: O:\a\move_control_20260604_worker\probe4\move-control-attempt2.dll
+candidate map: O:\a\move_control_20260604_worker\probe4\move-control-attempt2.map
+candidate object: O:\a\move_control_20260604_worker\probe4\move_control_to_dialog_coords_20260603_attempt2_wip.obj
+candidate RVA: 0x00002c40
+raw residual: 53/170
+```
+
+Raw diff offsets for the best symbol:
+
+```text
+0xe, 0xf, 0x10, 0x11, 0x1d, 0x1e, 0x1f, 0x20, 0x21, 0x22, 0x23, 0x24, 0x25, 0x3d, 0x3e, 0x3f, 0x40, 0x41, 0x42, 0x43, 0x44, 0x45, 0x46, 0x47, 0x48, 0x49, 0x4a, 0x50, 0x53, 0x5c, 0x5e, 0x5f, 0x60, 0x62, 0x63, 0x64, 0x66, 0x67, 0x68, 0x6a, 0x6b, 0x6c, 0x6e, 0x73, 0x74, 0x75, 0x76, 0x77, 0x78, 0x9e, 0x9f, 0xa0, 0xa1
+```
+
+Legal mask ranges remain:
+
+```text
+0x0e-0x11  IsWindow pointer operand
+0x3d-0x40  GetWindowRect pointer/call operand
+0x9e-0xa1  SetWindowPos pointer/call operand
+```
+
+Applying those three legal address ranges leaves `41` non-maskable differing
+bytes.
+
+Findings:
+
+- `TailVolatileRectRegisterArgsAliasOn` improves the previous `55/170` best
+  by recovering more of the middle rect arithmetic: it keeps the `right` and
+  `bottom` accumulator registers aligned through the add pair.
+- The comma-expression child and point probes did not fix the two large
+  schedule blockers. VC4 still emits the `GetDlgItem` pointer load before the
+  `control_id` stack load, and still emits the `ScreenToClient` function
+  pointer load before the first point `lea`.
+- The late x/y and volatile x/y probes did not produce the original argument
+  load order. The best emitted math block still loads `new_x`/`new_y` before
+  both subtractions and pushes `4` before the `rect[0]` store.
+- The `GetDlgItem` bytes at `0x1d-0x25` are not maskable because the drift
+  covers instruction order and register scheduling, not just the pointer
+  operand.
+- The `ScreenToClient` bytes at `0x41-0x4a`, plus `0x50` and `0x53`, are not
+  maskable because the candidate has `mov ebp,[ScreenToClient]` before the
+  first `lea` and uses `eax` for the second point where the original uses
+  `ecx`.
+- The middle math/store bytes at `0x5c-0x78` are not maskable because they are
+  real load/sub/store/push scheduling differences.
+
+Default-disabled verification:
+
+- `C:\msdev\bin\cl.exe /nologo /c /Gd /Zl /O1 /Fo...` without
+  `OT_MOVE_CONTROL_20260603_ATTEMPT2_ENABLE_PROBES=1` produced a 132-byte
+  object in `a\move_control_20260604_worker\disabled_compile`, confirming the
+  WIP probes remain inert by default.
+
+Promotable: no. No byte-identical or mask-only-valid semantic candidate was
+found in this pass. Best measured result is now `53/170`, but the remaining
+`41` bytes after legal masks are hard codegen differences.

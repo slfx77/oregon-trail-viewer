@@ -311,3 +311,97 @@ Updated best status:
   `?Alt96@RcoState603@@QAEXPAX0@Z` at `87/114`.
 - No byte-identical candidate found.
 - No mask-only-valid candidate found.
+
+2026-06-04 Alt100-Alt123 worker continuation:
+- Owned WIP changed:
+  `src/otwin/_recovery/river/update_river_crossing_overlay_20260603_wip.cpp`.
+  Added default-disabled probes `Alt100`-`Alt123`; the probe macro remains
+  `OTWIN_ENABLE_UPDATE_RIVER_CROSSING_OVERLAY_20260603_PROBES 0`.
+- Rebuilt the pre-edit current standalone baseline under
+  `O:\a\river_overlay_20260604_worker\baseline`; confirmed
+  `?Alt96@RcoState603@@QAEXPAX0@Z` still measures `87/114`.
+- New standalone enabled artifacts:
+  - `O:\a\river_overlay_20260604_worker\alt100_113\update_river_crossing_overlay_20260603_wip.dll`
+  - `O:\a\river_overlay_20260604_worker\alt100_113\update_river_crossing_overlay_20260603_wip.map`
+  - `O:\a\river_overlay_20260604_worker\alt114_123\update_river_crossing_overlay_20260603_wip.dll`
+  - `O:\a\river_overlay_20260604_worker\alt114_123\update_river_crossing_overlay_20260603_wip.map`
+- Enabled standalone build shape:
+  `C:\msdev\bin\cl.exe /nologo /c /Gd /Zl /O1
+  /DOTWIN_ENABLE_UPDATE_RIVER_CROSSING_OVERLAY_20260603_PROBES=1
+  /FoO:\a\river_overlay_20260604_worker\<artifact>\update_river_crossing_overlay_20260603_wip.obj
+  O:\src\otwin\_recovery\river\update_river_crossing_overlay_20260603_wip.cpp`
+  followed by
+  `C:\msdev\bin\link.exe /nologo /DLL /NOENTRY /INCREMENTAL:NO /DEBUG
+  /OUT:O:\a\river_overlay_20260604_worker\<artifact>\update_river_crossing_overlay_20260603_wip.dll
+  /MAP:O:\a\river_overlay_20260604_worker\<artifact>\update_river_crossing_overlay_20260603_wip.map
+  O:\a\river_overlay_20260604_worker\<artifact>\update_river_crossing_overlay_20260603_wip.obj`.
+- Default-disabled compile check:
+  `C:\msdev\bin\cl.exe /nologo /c /Gd /Zl /O1
+  /FoO:\a\river_overlay_20260604_worker\default_disabled_after\update_river_crossing_overlay_20260603_wip.obj
+  O:\src\otwin\_recovery\river\update_river_crossing_overlay_20260603_wip.cpp`
+  succeeded.
+- Final latest-artifact confirmations against
+  `O:\a\river_overlay_20260604_worker\alt114_123`:
+  - `?Alt96@RcoState603@@QAEXPAX0@Z`: candidate RVA `0x000029b0`,
+    raw diff `87/114`.
+  - `?Alt100@RcoState603@@QAEXPAX0@Z`: candidate RVA `0x00002bb0`,
+    raw diff `87/114`.
+
+Additional standalone residual table:
+
+| Symbol | Artifact | Raw diff | Notes |
+| --- | --- | ---: | --- |
+| `?Alt100@RcoState603@@QAEXPAX0@Z` | `O:\a\river_overlay_20260604_worker\alt100_113` | `87/114` | Ties `Alt96`; exact prologue and post-gate body schedule, but hard `je` plus volatile word store remains. |
+| `?Alt101@RcoState603@@QAEXPAX0@Z` | `O:\a\river_overlay_20260604_worker\alt100_113` | `93/114` | Self-assignment payload adds read/write noise. |
+| `?Alt102@RcoState603@@QAEXPAX0@Z` | `O:\a\river_overlay_20260604_worker\alt100_113` | `97/114` | Inverted volatile short read remains non-maskable. |
+| `?Alt103@RcoState603@@QAEXPAX0@Z` | `O:\a\river_overlay_20260604_worker\alt100_113` | `87/114` | Ties `Alt96`/`Alt100`; still has real branch/store bytes. |
+| `?Alt104@RcoState603@@QAEXPAX0@Z` | `O:\a\river_overlay_20260604_worker\alt100_113` | `87/114` | Same residual class as `Alt96`. |
+| `?Alt105@RcoState603@@QAEXPAX0@Z` | `O:\a\river_overlay_20260604_worker\alt100_113` | `87/114` | Goto-around-store form still leaves branch/store bytes. |
+| `?Alt106@RcoState603@@QAEXPAX0@Z` | `O:\a\river_overlay_20260604_worker\alt100_113` | `87/114` | Goto-around-store inverse ties the best raw class. |
+| `?Alt107@RcoState603@@QAEXPAX0@Z` | `O:\a\river_overlay_20260604_worker\alt100_113` | `110/114` | Branch-to-next plus stack-slot read regresses to byte-test gate and stack test. |
+| `?Alt108@RcoState603@@QAEXPAX0@Z` | `O:\a\river_overlay_20260604_worker\alt100_113` | `110/114` | Same regression class as `Alt107`. |
+| `?Alt109@RcoState603@@QAEXPAX0@Z` | `O:\a\river_overlay_20260604_worker\alt100_113` | `110/114` | Empty if/else plus stack-slot read did not preserve the word compare. |
+| `?Alt110@RcoState603@@QAEXPAX0@Z` | `O:\a\river_overlay_20260604_worker\alt100_113` | `110/114` | Nonvolatile compare result plus stack-slot read regressed. |
+| `?Alt111@RcoState603@@QAEXPAX0@Z` | `O:\a\river_overlay_20260604_worker\alt100_113` | `98/114` | Switch case payload remains hard control-flow/store code. |
+| `?Alt112@RcoState603@@QAEXPAX0@Z` | `O:\a\river_overlay_20260604_worker\alt100_113` | `97/114` | Switch default/case reorder did not help. |
+| `?Alt113@RcoState603@@QAEXPAX0@Z` | `O:\a\river_overlay_20260604_worker\alt100_113` | `109/114` | Loop-with-break form regressed. |
+| `?Alt114@RcoState603@@QAEXPAX0@Z` | `O:\a\river_overlay_20260604_worker\alt114_123` | `113/114` | Address-taking a volatile stack local did not reserve the stack slot; relational read became byte-test code. |
+| `?Alt115@RcoState603@@QAEXPAX0@Z` | `O:\a\river_overlay_20260604_worker\alt114_123` | `113/114` | `>= 0` dead relation did not produce a branch-free word compare. |
+| `?Alt116@RcoState603@@QAEXPAX0@Z` | `O:\a\river_overlay_20260604_worker\alt114_123` | `113/114` | `<= 0` dead relation did not help. |
+| `?Alt117@RcoState603@@QAEXPAX0@Z` | `O:\a\river_overlay_20260604_worker\alt114_123` | `113/114` | `> 0` dead relation did not help. |
+| `?Alt118@RcoState603@@QAEXPAX0@Z` | `O:\a\river_overlay_20260604_worker\alt114_123` | `113/114` | Explicit offset relation did not help. |
+| `?Alt119@RcoState603@@QAEXPAX0@Z` | `O:\a\river_overlay_20260604_worker\alt114_123` | `113/114` | Algebraic `gate - 1 == -1` did not help. |
+| `?Alt120@RcoState603@@QAEXPAX0@Z` | `O:\a\river_overlay_20260604_worker\alt114_123` | `113/114` | Logical-not dead expression did not help. |
+| `?Alt121@RcoState603@@QAEXPAX0@Z` | `O:\a\river_overlay_20260604_worker\alt114_123` | `113/114` | No-stack `< 0` relation did not help. |
+| `?Alt122@RcoState603@@QAEXPAX0@Z` | `O:\a\river_overlay_20260604_worker\alt114_123` | `113/114` | No-stack `>= 0` relation did not help. |
+| `?Alt123@RcoState603@@QAEXPAX0@Z` | `O:\a\river_overlay_20260604_worker\alt114_123` | `113/114` | No-stack algebraic compare did not help. |
+
+Additional disassembly findings:
+- `Alt100` matches the original from function start through `mov esi,ecx`,
+  except for the global operand bytes at offsets `0x04-0x07`, then emits
+  `74 07; 66 c7 44 24 0e 00 00`
+  (`je` around a volatile word stack store). After the inserted block, the
+  layer updates, owner load, render-call setup, restores, local-stack release,
+  and `ret 8` follow the original schedule but are shifted.
+- `Alt107` shows the branch-to-next/stack-slot idea is not useful: VC4 lowers
+  the gate to `test byte ptr [eax+56h],0`, emits a second stack-byte test, and
+  returns to the older register-schedule drift.
+- `Alt114` shows address-taking a volatile local is optimized away for stack
+  reservation purposes; the function starts with saved-register pushes and the
+  dead relational gate read still lowers to `test byte ptr [eax+56h],0`.
+
+Current hard-byte blockers:
+- Best raw standalone remains `87/114`, now tied by
+  `?Alt96@RcoState603@@QAEXPAX0@Z`,
+  `?Alt100@RcoState603@@QAEXPAX0@Z`,
+  `?Alt103@RcoState603@@QAEXPAX0@Z`,
+  `?Alt104@RcoState603@@QAEXPAX0@Z`,
+  `?Alt105@RcoState603@@QAEXPAX0@Z`, and
+  `?Alt106@RcoState603@@QAEXPAX0@Z`.
+- No byte-identical or mask-only-valid candidate found. The only maskable
+  bytes in the best class would be the global load operand and direct-call
+  rel32 operands after stream alignment, but the current candidates still have
+  real inserted branch/store bytes at `0x12` and shifted call sites.
+- Branch-free source expressions still either delete the gate or emit byte-test
+  code. Source forms that force the exact word compare still make VC4 keep a
+  real branch/payload before the overlay update body.

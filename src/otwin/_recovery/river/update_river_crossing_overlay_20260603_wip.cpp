@@ -99,6 +99,30 @@ struct RcoState603 {
     void Alt97(void* dc, void* owner);
     void Alt98(void* dc, void* owner);
     void Alt99(void* dc, void* owner);
+    void Alt100(void* dc, void* owner);
+    void Alt101(void* dc, void* owner);
+    void Alt102(void* dc, void* owner);
+    void Alt103(void* dc, void* owner);
+    void Alt104(void* dc, void* owner);
+    void Alt105(void* dc, void* owner);
+    void Alt106(void* dc, void* owner);
+    void Alt107(void* dc, void* owner);
+    void Alt108(void* dc, void* owner);
+    void Alt109(void* dc, void* owner);
+    void Alt110(void* dc, void* owner);
+    void Alt111(void* dc, void* owner);
+    void Alt112(void* dc, void* owner);
+    void Alt113(void* dc, void* owner);
+    void Alt114(void* dc, void* owner);
+    void Alt115(void* dc, void* owner);
+    void Alt116(void* dc, void* owner);
+    void Alt117(void* dc, void* owner);
+    void Alt118(void* dc, void* owner);
+    void Alt119(void* dc, void* owner);
+    void Alt120(void* dc, void* owner);
+    void Alt121(void* dc, void* owner);
+    void Alt122(void* dc, void* owner);
+    void Alt123(void* dc, void* owner);
 };
 
 struct RcoBackdrop603 {
@@ -1243,6 +1267,373 @@ void RcoState603::Alt99(void* dc, void* owner)
             ->overlay_gate == 0) {
         dead_read;
     }
+
+    OTWIN_RCO_STATE_BODY_20260603();
+}
+
+void RcoState603::Alt100(void* dc, void* owner)
+{
+    volatile short dead_assignment;
+    register RcoState603* state = this;
+    register void* owner_window;
+    register void* render_dc;
+
+    if (((volatile RcoJourney603Plain*)g_journeyState_00427e80_probe_20260603)
+            ->overlay_gate != 0) {
+        dead_assignment = 0;
+    }
+
+    OTWIN_RCO_STATE_BODY_20260603();
+}
+
+void RcoState603::Alt101(void* dc, void* owner)
+{
+    volatile short dead_assignment;
+    register RcoState603* state = this;
+    register void* owner_window;
+    register void* render_dc;
+
+    if (((volatile RcoJourney603Plain*)g_journeyState_00427e80_probe_20260603)
+            ->overlay_gate == 0) {
+        dead_assignment = dead_assignment;
+    }
+
+    OTWIN_RCO_STATE_BODY_20260603();
+}
+
+void RcoState603::Alt102(void* dc, void* owner)
+{
+    volatile short dead_read;
+    register RcoState603* state = this;
+    register void* owner_window;
+    register void* render_dc;
+
+    if (((volatile RcoJourney603Plain*)g_journeyState_00427e80_probe_20260603)
+            ->overlay_gate != 0) {
+        dead_read;
+    }
+
+    OTWIN_RCO_STATE_BODY_20260603();
+}
+
+void RcoState603::Alt103(void* dc, void* owner)
+{
+    volatile short dead_assignment;
+    register RcoState603* state = this;
+    register void* owner_window;
+    register void* render_dc;
+
+    if (((volatile RcoJourney603Plain*)g_journeyState_00427e80_probe_20260603)
+            ->overlay_gate == 0) {
+    } else {
+        dead_assignment = 0;
+    }
+
+    OTWIN_RCO_STATE_BODY_20260603();
+}
+
+void RcoState603::Alt104(void* dc, void* owner)
+{
+    volatile short dead_assignment;
+    register RcoState603* state = this;
+    register void* owner_window;
+    register void* render_dc;
+
+    if (((volatile RcoJourney603Plain*)g_journeyState_00427e80_probe_20260603)
+            ->overlay_gate != 0) {
+    } else {
+        dead_assignment = 0;
+    }
+
+    OTWIN_RCO_STATE_BODY_20260603();
+}
+
+void RcoState603::Alt105(void* dc, void* owner)
+{
+    volatile short dead_assignment;
+    register RcoState603* state = this;
+    register void* owner_window;
+    register void* render_dc;
+
+    if (((volatile RcoJourney603Plain*)g_journeyState_00427e80_probe_20260603)
+            ->overlay_gate == 0) {
+        goto after_gate;
+    }
+    dead_assignment = 0;
+after_gate:
+
+    OTWIN_RCO_STATE_BODY_20260603();
+}
+
+void RcoState603::Alt106(void* dc, void* owner)
+{
+    volatile short dead_assignment;
+    register RcoState603* state = this;
+    register void* owner_window;
+    register void* render_dc;
+
+    if (((volatile RcoJourney603Plain*)g_journeyState_00427e80_probe_20260603)
+            ->overlay_gate != 0) {
+        goto after_gate;
+    }
+    dead_assignment = 0;
+after_gate:
+
+    OTWIN_RCO_STATE_BODY_20260603();
+}
+
+void RcoState603::Alt107(void* dc, void* owner)
+{
+    volatile short stack_slot;
+    register RcoState603* state = this;
+    register void* owner_window;
+    register void* render_dc;
+
+    if (((volatile RcoJourney603Plain*)g_journeyState_00427e80_probe_20260603)
+            ->overlay_gate == 0) {
+        goto after_gate;
+    }
+after_gate:
+    stack_slot;
+
+    OTWIN_RCO_STATE_BODY_20260603();
+}
+
+void RcoState603::Alt108(void* dc, void* owner)
+{
+    volatile short stack_slot;
+    register RcoState603* state = this;
+    register void* owner_window;
+    register void* render_dc;
+
+    if (((volatile RcoJourney603Plain*)g_journeyState_00427e80_probe_20260603)
+            ->overlay_gate != 0) {
+        goto after_gate;
+    }
+after_gate:
+    stack_slot;
+
+    OTWIN_RCO_STATE_BODY_20260603();
+}
+
+void RcoState603::Alt109(void* dc, void* owner)
+{
+    volatile int stack_slot;
+    register RcoState603* state = this;
+    register void* owner_window;
+    register void* render_dc;
+
+    if (((volatile RcoJourney603Plain*)g_journeyState_00427e80_probe_20260603)
+            ->overlay_gate == 0) {
+    } else {
+    }
+    stack_slot;
+
+    OTWIN_RCO_STATE_BODY_20260603();
+}
+
+void RcoState603::Alt110(void* dc, void* owner)
+{
+    volatile short stack_slot;
+    int compare_result;
+    register RcoState603* state = this;
+    register void* owner_window;
+    register void* render_dc;
+
+    compare_result =
+        (((volatile RcoJourney603Plain*)g_journeyState_00427e80_probe_20260603)
+             ->overlay_gate == 0);
+    if (compare_result) {
+    }
+    stack_slot;
+
+    OTWIN_RCO_STATE_BODY_20260603();
+}
+
+void RcoState603::Alt111(void* dc, void* owner)
+{
+    volatile short dead_assignment;
+    register RcoState603* state = this;
+    register void* owner_window;
+    register void* render_dc;
+
+    switch (((volatile RcoJourney603Plain*)g_journeyState_00427e80_probe_20260603)
+                ->overlay_gate) {
+    case 0:
+        dead_assignment = 0;
+        break;
+    }
+
+    OTWIN_RCO_STATE_BODY_20260603();
+}
+
+void RcoState603::Alt112(void* dc, void* owner)
+{
+    volatile short dead_assignment;
+    register RcoState603* state = this;
+    register void* owner_window;
+    register void* render_dc;
+
+    switch (((volatile RcoJourney603Plain*)g_journeyState_00427e80_probe_20260603)
+                ->overlay_gate) {
+    default:
+        break;
+    case 0:
+        dead_assignment = 0;
+        break;
+    }
+
+    OTWIN_RCO_STATE_BODY_20260603();
+}
+
+void RcoState603::Alt113(void* dc, void* owner)
+{
+    volatile short stack_slot;
+    register RcoState603* state = this;
+    register void* owner_window;
+    register void* render_dc;
+
+    while (((volatile RcoJourney603Plain*)g_journeyState_00427e80_probe_20260603)
+               ->overlay_gate == 0) {
+        break;
+    }
+    stack_slot;
+
+    OTWIN_RCO_STATE_BODY_20260603();
+}
+
+void RcoState603::Alt114(void* dc, void* owner)
+{
+    volatile short stack_slot;
+    register RcoState603* state = this;
+    register void* owner_window;
+    register void* render_dc;
+
+    &stack_slot;
+    ((volatile RcoJourney603Plain*)g_journeyState_00427e80_probe_20260603)
+        ->overlay_gate < 0;
+
+    OTWIN_RCO_STATE_BODY_20260603();
+}
+
+void RcoState603::Alt115(void* dc, void* owner)
+{
+    volatile short stack_slot;
+    register RcoState603* state = this;
+    register void* owner_window;
+    register void* render_dc;
+
+    &stack_slot;
+    ((volatile RcoJourney603Plain*)g_journeyState_00427e80_probe_20260603)
+        ->overlay_gate >= 0;
+
+    OTWIN_RCO_STATE_BODY_20260603();
+}
+
+void RcoState603::Alt116(void* dc, void* owner)
+{
+    volatile short stack_slot;
+    register RcoState603* state = this;
+    register void* owner_window;
+    register void* render_dc;
+
+    &stack_slot;
+    ((volatile RcoJourney603Plain*)g_journeyState_00427e80_probe_20260603)
+        ->overlay_gate <= 0;
+
+    OTWIN_RCO_STATE_BODY_20260603();
+}
+
+void RcoState603::Alt117(void* dc, void* owner)
+{
+    volatile short stack_slot;
+    register RcoState603* state = this;
+    register void* owner_window;
+    register void* render_dc;
+
+    &stack_slot;
+    ((volatile RcoJourney603Plain*)g_journeyState_00427e80_probe_20260603)
+        ->overlay_gate > 0;
+
+    OTWIN_RCO_STATE_BODY_20260603();
+}
+
+void RcoState603::Alt118(void* dc, void* owner)
+{
+    volatile short stack_slot;
+    register RcoState603* state = this;
+    register void* owner_window;
+    register void* render_dc;
+
+    &stack_slot;
+    (*(volatile short*)((char*)g_journeyState_00427e80_probe_20260603 + 0x56)) <
+        0;
+
+    OTWIN_RCO_STATE_BODY_20260603();
+}
+
+void RcoState603::Alt119(void* dc, void* owner)
+{
+    volatile short stack_slot;
+    register RcoState603* state = this;
+    register void* owner_window;
+    register void* render_dc;
+
+    &stack_slot;
+    (((volatile RcoJourney603Plain*)g_journeyState_00427e80_probe_20260603)
+         ->overlay_gate -
+     1) == -1;
+
+    OTWIN_RCO_STATE_BODY_20260603();
+}
+
+void RcoState603::Alt120(void* dc, void* owner)
+{
+    volatile short stack_slot;
+    register RcoState603* state = this;
+    register void* owner_window;
+    register void* render_dc;
+
+    &stack_slot;
+    !((volatile RcoJourney603Plain*)g_journeyState_00427e80_probe_20260603)
+         ->overlay_gate;
+
+    OTWIN_RCO_STATE_BODY_20260603();
+}
+
+void RcoState603::Alt121(void* dc, void* owner)
+{
+    register RcoState603* state = this;
+    register void* owner_window;
+    register void* render_dc;
+
+    ((volatile RcoJourney603Plain*)g_journeyState_00427e80_probe_20260603)
+        ->overlay_gate < 0;
+
+    OTWIN_RCO_STATE_BODY_20260603();
+}
+
+void RcoState603::Alt122(void* dc, void* owner)
+{
+    register RcoState603* state = this;
+    register void* owner_window;
+    register void* render_dc;
+
+    ((volatile RcoJourney603Plain*)g_journeyState_00427e80_probe_20260603)
+        ->overlay_gate >= 0;
+
+    OTWIN_RCO_STATE_BODY_20260603();
+}
+
+void RcoState603::Alt123(void* dc, void* owner)
+{
+    register RcoState603* state = this;
+    register void* owner_window;
+    register void* render_dc;
+
+    (((volatile RcoJourney603Plain*)g_journeyState_00427e80_probe_20260603)
+         ->overlay_gate -
+     1) == -1;
 
     OTWIN_RCO_STATE_BODY_20260603();
 }

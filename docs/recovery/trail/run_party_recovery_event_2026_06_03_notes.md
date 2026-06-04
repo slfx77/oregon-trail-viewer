@@ -399,3 +399,134 @@ mov   [esi+ebp*4+2a],0
 ```
 
 No readable byte-identical or mask-only-valid closure was found.
+
+## 2026-06-04 scaled-index probe continuation
+
+Scope constraints:
+
+- Continued only `OtRunPartyRecoveryEvent`, `Oregon32.exe` RVA `0x000165f0`.
+- Edited only
+  `src/otwin/_recovery/trail/run_party_recovery_event_fresh_20260603_wip.cpp`
+  and this notes file.
+- No manifest, backlog, exact scaffold, generated scaffold, product source, or
+  other agents' WIP files were edited.
+
+Build setup:
+
+- `O:\` was available and points at the same repo root.
+- Scratch directory: `a\party_recovery_20260604_agent`.
+- A default full candidate build from `O:\` to
+  `a\party_recovery_20260604_agent\baseline` compiled sources but failed at
+  the final VC4 link with `LINK : fatal error LNK1141: failure during build of
+  exports file`. Focused `/FORCE:UNRESOLVED` comparison DLLs were used for
+  instruction-shape validation, matching the prior fallback workflow.
+- The edited fresh TU was also compiled with no macros defined and produced the
+  expected default-disabled empty object:
+  `a\party_recovery_20260604_agent\default_disabled_compile\fresh_default.obj`.
+
+Focused active WIP comparison:
+
+| Symbol | Focused raw diff | Shape |
+| --- | ---: | --- |
+| `@OtRunPartyRecoveryEvent_000165f0_SemanticCandidate@4` | `106/139` | Existing cached selected-slot pointer in `EBP`. |
+
+Existing late probes checked in the same focused setup:
+
+| Symbol | Focused raw diff | Result |
+| --- | ---: | --- |
+| `?OtRunPartyRecoveryEventPendingValueLocal_20260604_Wip@TrailEventRunner_004165f0_fresh@@QAEXXZ` | `106/139` | Tie; cached-slot shape unchanged. |
+| `?OtRunPartyRecoveryEventPendingValueIntRaw_20260604_Wip@TrailEventRunner_004165f0_fresh@@QAEXXZ` | `113/139` | Regressed. |
+| `?OtRunPartyRecoveryEventClearIntAfterFormat_20260604_Wip@TrailEventRunner_004165f0_fresh@@QAEXXZ` | `109/139` | Regressed. |
+| `?OtRunPartyRecoveryEventVolatileClearBase_20260604_Wip@TrailEventRunner_004165f0_fresh@@QAEXXZ` | `130/139` | Regressed. |
+| `@OtRunPartyRecoveryEventNoGlobalIntRaw_20260604_Wip@4` | `131/139` | Regressed. |
+
+New default-disabled probes added to the fresh WIP TU:
+
+| Symbol | Focused raw diff | Result |
+| --- | ---: | --- |
+| `?OtRunPartyRecoveryEventRegisterEventIndex_20260604_Wip@TrailEventRunner_004165f0_fresh@@QAEXXZ` | `106/139` | Tie; same cached-slot shape. |
+| `?OtRunPartyRecoveryEventClearShortIndex_20260604_Wip@TrailEventRunner_004165f0_fresh@@QAEXXZ` | `107/139` | Regressed. |
+| `?OtRunPartyRecoveryEventSelfAssignIndex_20260604_Wip@TrailEventRunner_004165f0_fresh@@QAEXXZ` | `106/139` | Best retained probe: scaled compare/clear operands, but `EBX`/`EBP` roles swapped. |
+| `?OtRunPartyRecoveryEventEventBaseRegister_20260604_Wip@TrailEventRunner_004165f0_fresh@@QAEXXZ` | `106/139` | Tie; cached-slot shape unchanged. |
+| `?OtRunPartyRecoveryEventSelfAssignRegisterIndex_20260604_Wip@TrailEventRunner_004165f0_fresh@@QAEXXZ` | `107/139` | Regressed; same register-role class. |
+| `?OtRunPartyRecoveryEventSelfAssignRegisterOne_20260604_Wip@TrailEventRunner_004165f0_fresh@@QAEXXZ` | `114/139` | Regressed. |
+| `?OtRunPartyRecoveryEventSelfAssignRegisterBoth_20260604_Wip@TrailEventRunner_004165f0_fresh@@QAEXXZ` | `106/139` | Same code shape as `SelfAssignIndex`. |
+| `?OtRunPartyRecoveryEventSelfAssignIndexThenOne_20260604_Wip@TrailEventRunner_004165f0_fresh@@QAEXXZ` | `107/139` | Regressed. |
+| `?OtRunPartyRecoveryEventSelfAssignLocalOne_20260604_Wip@TrailEventRunner_004165f0_fresh@@QAEXXZ` | `107/139` | Regressed. |
+| `?OtRunPartyRecoveryEventSelfAssignShortOne_20260604_Wip@TrailEventRunner_004165f0_fresh@@QAEXXZ` | `107/139` | Regressed. |
+| `?OtRunPartyRecoveryEventSelfAssignRegisterShortOne_20260604_Wip@TrailEventRunner_004165f0_fresh@@QAEXXZ` | `107/139` | Regressed. |
+
+Best retained candidate:
+
+```text
+?OtRunPartyRecoveryEventSelfAssignIndex_20260604_Wip@TrailEventRunner_004165f0_fresh@@QAEXXZ
+focused raw residual: 106/139
+```
+
+This is not a raw-count improvement over the focused active WIP, but it is a
+strictly better diagnostic/readable probe for the hard loop: the selected flag
+address is no longer cached in `EBP`, and both pending-flag accesses are scaled
+memory operands.
+
+Original loop role:
+
+```asm
+bb 01 00 00 00       mov   ebx,1
+0f bf ef             movsx ebp,di
+39 5c ae 2a          cmp   [esi+ebp*4+2a],ebx
+...
+c7 44 ae 2a 00...    mov   [esi+ebp*4+2a],0
+...
+66 39 5e 06          cmp   [esi+6],bx
+```
+
+Best retained probe:
+
+```asm
+bd 01 00 00 00       mov   ebp,1
+0f bf df             movsx ebx,di
+39 6c 9e 2a          cmp   [esi+ebx*4+2a],ebp
+...
+0f bf cb             movsx ecx,bx
+c7 44 8e 2a 00...    mov   [esi+ecx*4+2a],0
+...
+66 39 6e 06          cmp   [esi+6],bp
+```
+
+The remaining blocker is now a narrower register-role/scheduling issue:
+the original keeps `EBX` as the constant-one register and `EBP` as the
+sign-extended member index. The best retained source form keeps scaled memory
+operands but chooses `EBP` for the constant and `EBX`/`ECX` for the index,
+including an extra post-format `movsx ecx,bx` before the clear.
+
+Mask status:
+
+- No mask is proposed.
+- The residual is not limited to relocation, IAT, direct-call, or global
+  address operands.
+- Not all residual bytes are legal masks; opcode/register encodings, the extra
+  index reload, branch displacement, and function-length drift remain
+  non-maskable.
+
+Verification commands used:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\otmatch\build-match-candidates.ps1 -Toolchain LegacyMsvc -VcToolsRoot C:\msdev -OutputDirectory a\party_recovery_20260604_agent\baseline -DefaultOptimization /Od -SemanticOptimization /O1
+
+C:\msdev\bin\cl.exe /nologo /c /Gd /Zl /O1 /Fo"a\party_recovery_20260604_agent\focused_active\party_recovery_event_wip.obj" src\otwin\_recovery\trail\party_recovery_event_wip.cpp
+C:\msdev\bin\link.exe /nologo /DLL /NOENTRY /INCREMENTAL:NO /OPT:NOREF /DEBUG /FORCE:UNRESOLVED /MAP:"a\party_recovery_20260604_agent\focused_active\focused_active.map" /PDB:"a\party_recovery_20260604_agent\focused_active\focused_active.pdb" /OUT:"a\party_recovery_20260604_agent\focused_active\focused_active.dll" "a\party_recovery_20260604_agent\focused_active\party_recovery_event_wip.obj"
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\otmatch\diff-symbol-bytes.ps1 -OriginalPath "Sample\Oregon Trail CD\OTWIN32\Oregon32.exe" -OriginalRva 0x165f0 -Size 0x8b -CandidatePath "a\party_recovery_20260604_agent\focused_active\focused_active.dll" -CandidateMapPath "a\party_recovery_20260604_agent\focused_active\focused_active.map" -CandidateSymbol "@OtRunPartyRecoveryEvent_000165f0_SemanticCandidate@4" -DumpHex
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\otmatch\diff-symbol-disasm.ps1 -OriginalPath "Sample\Oregon Trail CD\OTWIN32\Oregon32.exe" -OriginalRva 0x165f0 -Size 0x8b -CandidatePath "a\party_recovery_20260604_agent\focused_active\focused_active.dll" -CandidateMapPath "a\party_recovery_20260604_agent\focused_active\focused_active.map" -CandidateSymbol "@OtRunPartyRecoveryEvent_000165f0_SemanticCandidate@4"
+
+C:\msdev\bin\cl.exe /nologo /c /Gd /Zl /O1 /DOTWIN_ENABLE_RUN_PARTY_RECOVERY_FRESH_REGISTER_EVENT_INDEX /DOTWIN_ENABLE_RUN_PARTY_RECOVERY_FRESH_CLEAR_SHORT_INDEX /DOTWIN_ENABLE_RUN_PARTY_RECOVERY_FRESH_SELF_ASSIGN_INDEX /DOTWIN_ENABLE_RUN_PARTY_RECOVERY_FRESH_EVENT_BASE_REGISTER /Fo"a\party_recovery_20260604_agent\focused_new_probe1\fresh_new_probe1.obj" src\otwin\_recovery\trail\run_party_recovery_event_fresh_20260603_wip.cpp
+C:\msdev\bin\link.exe /nologo /DLL /NOENTRY /INCREMENTAL:NO /OPT:NOREF /DEBUG /FORCE:UNRESOLVED /MAP:"a\party_recovery_20260604_agent\focused_new_probe1\focused_new_probe1.map" /PDB:"a\party_recovery_20260604_agent\focused_new_probe1\focused_new_probe1.pdb" /OUT:"a\party_recovery_20260604_agent\focused_new_probe1\focused_new_probe1.dll" "a\party_recovery_20260604_agent\focused_new_probe1\fresh_new_probe1.obj"
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\otmatch\diff-symbol-disasm.ps1 -OriginalPath "Sample\Oregon Trail CD\OTWIN32\Oregon32.exe" -OriginalRva 0x165f0 -Size 0x8b -CandidatePath "a\party_recovery_20260604_agent\focused_new_probe1\focused_new_probe1.dll" -CandidateMapPath "a\party_recovery_20260604_agent\focused_new_probe1\focused_new_probe1.map" -CandidateSymbol "?OtRunPartyRecoveryEventSelfAssignIndex_20260604_Wip@TrailEventRunner_004165f0_fresh@@QAEXXZ"
+
+C:\msdev\bin\cl.exe /nologo /c /Gd /Zl /O1 /DOTWIN_ENABLE_RUN_PARTY_RECOVERY_FRESH_SELF_ASSIGN_REGISTER_INDEX /DOTWIN_ENABLE_RUN_PARTY_RECOVERY_FRESH_SELF_ASSIGN_REGISTER_ONE /DOTWIN_ENABLE_RUN_PARTY_RECOVERY_FRESH_SELF_ASSIGN_REGISTER_BOTH /Fo"a\party_recovery_20260604_agent\focused_new_probe2\fresh_new_probe2.obj" src\otwin\_recovery\trail\run_party_recovery_event_fresh_20260603_wip.cpp
+C:\msdev\bin\cl.exe /nologo /c /Gd /Zl /O1 /DOTWIN_ENABLE_RUN_PARTY_RECOVERY_FRESH_SELF_ASSIGN_INDEX_THEN_ONE /DOTWIN_ENABLE_RUN_PARTY_RECOVERY_FRESH_SELF_ASSIGN_LOCAL_ONE /Fo"a\party_recovery_20260604_agent\focused_new_probe3\fresh_new_probe3.obj" src\otwin\_recovery\trail\run_party_recovery_event_fresh_20260603_wip.cpp
+C:\msdev\bin\cl.exe /nologo /c /Gd /Zl /O1 /DOTWIN_ENABLE_RUN_PARTY_RECOVERY_FRESH_SELF_ASSIGN_SHORT_ONE /DOTWIN_ENABLE_RUN_PARTY_RECOVERY_FRESH_SELF_ASSIGN_REGISTER_SHORT_ONE /Fo"a\party_recovery_20260604_agent\focused_new_probe4\fresh_new_probe4.obj" src\otwin\_recovery\trail\run_party_recovery_event_fresh_20260603_wip.cpp
+
+C:\msdev\bin\cl.exe /nologo /c /Gd /Zl /O1 /Fo"a\party_recovery_20260604_agent\default_disabled_compile\fresh_default.obj" src\otwin\_recovery\trail\run_party_recovery_event_fresh_20260603_wip.cpp
+```
+
+Result: not byte-closed and not mask-valid.

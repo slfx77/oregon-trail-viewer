@@ -373,3 +373,153 @@ candidate remains the prior `98/307` shape, now tied by
 the dialog pointer and `BX` for repair probability, plus the delay-call setup
 order `xor edi; push 1; mov ecx,ebp` instead of
 `push 1; mov ecx,ebx; xor edi`.
+
+## 2026-06-04 Agent2 Continuation
+
+Scope stayed limited to this notes file plus temporary edits in:
+
+- `src/otwin/_recovery/trail/resolve_broken_supply_event_20260603_wip.cpp`
+
+The temporary source probes were removed before final verification because none
+beat or tied the retained readable floor. No manifest, backlog, exact scaffold,
+generated file, product source, or sibling WIP lane was edited.
+
+Build path note:
+
+- `O:\` was available.
+- The requested long scratch shape was tried first:
+  `a\resolve_broken_supply_20260604_agent2\baseline_04`.
+- That build compiled but failed at link with
+  `The filename or extension is too long`, so the remaining builds used the
+  shorter unique scratch root `a\rbs604a2`.
+
+Fresh 20260604 retained-probe verification:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\otmatch\build-match-candidates.ps1 -Toolchain LegacyMsvc -VcToolsRoot C:\msdev -OutputDirectory a\rbs604a2\fin04 -DefaultOptimization /Od -SemanticOptimization /O1 -ExtraCompileFlags /DOTWIN_ENABLE_RESOLVE_BROKEN_SUPPLY_EVENT_20260604_WIP=1
+```
+
+Final enabled results from `a\rbs604a2\fin04`:
+
+| Probe | Candidate RVA | Raw residual |
+| --- | ---: | ---: |
+| `_OtResolveBrokenSupplyEvent_00017190_20260604_P_Wip` | `0x00060190` | `98/307` |
+| `_OtResolveBrokenSupplyEvent_00017190_20260604_Q_Wip` | `0x000602d0` | `98/307` |
+| `_OtResolveBrokenSupplyEvent_00017190_20260604_R_Wip` | `0x00060410` | `97/307` |
+| `_OtResolveBrokenSupplyEvent_00017190_20260604_S_Wip` | `0x00060550` | `297/307` |
+| `_OtResolveBrokenSupplyEvent_00017190_20260604_T_Wip` | `0x00060690` | `280/307` |
+| `_OtResolveBrokenSupplyEvent_00017190_20260604_U_Wip` | `0x000607d0` | `111/307` |
+| `_OtResolveBrokenSupplyEvent_00017190_20260604_V_Wip` | `0x00060910` | `102/307` |
+| `_OtResolveBrokenSupplyEvent_00017190_20260604_W_Wip` | `0x00060a50` | `103/307` |
+| `_OtResolveBrokenSupplyEvent_00017190_20260604_X_Wip` | `0x00060b90` | `98/307` |
+
+Best measured symbol:
+
+```text
+_OtResolveBrokenSupplyEvent_00017190_20260604_R_Wip
+artifact: a\rbs604a2\fin04\otwin-match-candidates.dll
+candidate RVA: 0x00060410
+raw residual: 97/307
+```
+
+The one-byte improvement versus the earlier `98/307` note is not a new source
+shape. It is a direct-call displacement coincidence: offset `0xaa`, previously
+inside the legal `0xaa-0xad` call-operand range, happened to match in this
+layout. The hard instruction/register bytes are unchanged.
+
+Best raw diff offsets:
+
+```text
+0x2, 0x3, 0x4, 0x5, 0x6, 0x7, 0xe, 0x10, 0x11, 0x12,
+0x13, 0x1a, 0x1b, 0x1c, 0x1d, 0x1f, 0x20, 0x26, 0x27,
+0x28, 0x29, 0x2e, 0x2f, 0x30, 0x31, 0x33, 0x34, 0x3d,
+0x46, 0x49, 0x4a, 0x4b, 0x4c, 0x51, 0x52, 0x53, 0x54,
+0x61, 0x62, 0x63, 0x64, 0x67, 0x6b, 0x6c, 0x6d, 0x6e,
+0x75, 0x76, 0x77, 0x78, 0x7c, 0x7d, 0x7e, 0x7f, 0x80,
+0x81, 0x83, 0x84, 0x85, 0x86, 0x88, 0x89, 0x8a, 0x8b,
+0x9a, 0xa4, 0xab, 0xac, 0xb0, 0xe5, 0xe6, 0xe7, 0xe8,
+0xef, 0xf0, 0xf1, 0xf2, 0xf4, 0xf5, 0xfa, 0xfb, 0xfc,
+0xfd, 0xff, 0x100, 0x10f, 0x110, 0x111, 0x112, 0x11a,
+0x11b, 0x11c, 0x11d, 0x127, 0x128, 0x129, 0x12a
+```
+
+Using the legal mask ranges already listed above, the best `97/307` diff
+splits into `78` address/call-operand bytes and `19` non-maskable instruction
+bytes. The non-maskable offsets remain:
+
+```text
+0x2, 0x3, 0x4, 0x5, 0x6, 0x7, 0xe, 0x3d, 0x46, 0x67,
+0x7c, 0x7d, 0x7e, 0x7f, 0x80, 0x81, 0x9a, 0xa4, 0xb0
+```
+
+All residual bytes are therefore not legal masks. The legal mask ranges remain
+only the prior relocation, IAT, global-address, and direct-call operand ranges:
+
+```text
+0x10-0x13, 0x1a-0x1d, 0x1f-0x22, 0x26-0x29,
+0x2e-0x31, 0x33-0x36, 0x49-0x4c, 0x51-0x54,
+0x61-0x64, 0x6b-0x6e, 0x75-0x78, 0x83-0x86,
+0x88-0x8b, 0xaa-0xad, 0xe5-0xe8, 0xef-0xf2,
+0xf4-0xf7, 0xfa-0xfd, 0xff-0x102, 0x10f-0x112,
+0x11a-0x11d, 0x127-0x12a
+```
+
+Representative hard-miss disassembly is unchanged:
+
+```text
+candidate: mov ebp,dword ptr [esp+14h]
+target:    mov ebx,dword ptr [esp+0Ch]
+
+candidate: lea esi,dword ptr [ebp+6]
+target:    lea esi,dword ptr [ebx+6]
+
+candidate: xor bx,bx / mov bx,32h / mov bx,4Bh / movsx ecx,bx
+target:    xor bp,bp / mov bp,32h / mov bp,4Bh / movsx ecx,bp
+
+candidate: xor edi,edi; push 1; mov ecx,ebp
+target:    push 1; mov ecx,ebx; xor edi,edi
+```
+
+Temporary source probes tried and removed:
+
+| Probe | Artifact | Raw residual | Result |
+| --- | --- | ---: | --- |
+| `Y` | `a\rbs604a2\p1` | `298/307` | Union slot intended to share dialog pointer and returned supply count destroyed the useful layout. |
+| `Z` | `a\rbs604a2\p1` | `190/307` | Single `int` dialog/supply slot regressed the tail and return shape. |
+| `AA` | `a\rbs604a2\p1` | `298/307` | Union slot plus `#pragma optimize("a", on)` stayed a near-total miss. |
+| `AB` | `a\rbs604a2\p1` | `170/307` | R-style body under `#pragma optimize("a", on)` regressed the middle/tail. |
+
+Backend flag spike:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -Command "& { .\tools\otmatch\build-match-candidates.ps1 -Toolchain LegacyMsvc -VcToolsRoot C:\msdev -OutputDirectory a\rbs604a2\d2nr -DefaultOptimization /Od -SemanticOptimization /O1 -ExtraCompileFlags @('/DOTWIN_ENABLE_RESOLVE_BROKEN_SUPPLY_EVENT_20260604_WIP=1','/d2norecy') }"
+```
+
+`/d2norecy` regressed `_OtResolveBrokenSupplyEvent_00017190_20260604_R_Wip` to
+`253/307`, so no backend-flag candidate was retained.
+
+Default-disabled guardrail:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\otmatch\build-match-candidates.ps1 -Toolchain LegacyMsvc -VcToolsRoot C:\msdev -OutputDirectory a\rbs604a2\def -DefaultOptimization /Od -SemanticOptimization /O1
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\otmatch\diff-symbol-bytes.ps1 -OriginalPath "Sample\Oregon Trail CD\OTWIN32\Oregon32.exe" -OriginalRva 0x00017190 -Size 0x133 -CandidatePath a\rbs604a2\def\otwin-match-candidates.dll -CandidateMapPath a\rbs604a2\def\otwin-match-candidates.map -CandidateSymbol _OtResolveBrokenSupplyEvent_00017190_Wip
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\otmatch\match-functions.ps1 -ManifestPath tools\otmatch\functions.vc40-real-cpp.csv -OriginalPath "Sample\Oregon Trail CD\OTWIN32\Oregon32.exe" -OriginalDllPath "Sample\Oregon Trail CD\OTWIN32\OREGON32.DLL" -CandidatePath a\rbs604a2\def\otwin-match-candidates.dll -CandidateMapPath a\rbs604a2\def\otwin-match-candidates.map -CandidateLcmtPath a\rbs604a2\def\otwin-match-candidates-lcmt.dll -CandidateLcmtMapPath a\rbs604a2\def\otwin-match-candidates-lcmt.map -CandidateDllcrtPath a\rbs604a2\def\otwin-match-candidates-dllcrt.dll -CandidateDllcrtMapPath a\rbs604a2\def\otwin-match-candidates-dllcrt.map -SummaryOnly -AllowMismatches
+```
+
+- Default-disabled map contains no `OtResolveBrokenSupplyEvent_00017190_20260602`,
+  `20260603`, or `20260604` guarded probe symbols.
+- Manifest row symbol `_OtResolveBrokenSupplyEvent_00017190_Wip` remains
+  `292/307` raw residual at candidate RVA `0x000671a0`.
+- Full manifest summary in the shared WIP tree: `Function match failures:
+  153/856`, including `OtResolveBrokenSupplyEvent_00017190`.
+
+Conclusion:
+
+No byte-identical or mask-only-valid semantic body was found. The best measured
+readable candidate remains the existing
+`_OtResolveBrokenSupplyEvent_00017190_20260604_R_Wip` at `97/307` raw residual,
+but the one-byte movement is mask-eligible displacement noise. The next blocker
+is still the coupled VC4 allocator/scheduler choice: source forms that preserve
+the original branch/call structure keep the dialog pointer in `EBP`, repair
+probability in `BX`, and delay-call setup as `xor edi; push 1; mov ecx,ebp`
+instead of the original `EBX`/`BP` split and `push; mov; xor` schedule.

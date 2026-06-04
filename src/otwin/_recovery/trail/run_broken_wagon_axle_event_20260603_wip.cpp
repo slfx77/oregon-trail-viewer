@@ -15,6 +15,10 @@
 #define OTWIN_ENABLE_RUN_BROKEN_WAGON_AXLE_EVENT_20260604_CODEX_WIP 0
 #endif
 
+#ifndef OTWIN_ENABLE_RUN_BROKEN_WAGON_AXLE_EVENT_20260604_AGENT_WIP
+#define OTWIN_ENABLE_RUN_BROKEN_WAGON_AXLE_EVENT_20260604_AGENT_WIP 0
+#endif
+
 #if OTWIN_ENABLE_RUN_BROKEN_WAGON_AXLE_EVENT_20260603_WIP
 
 #if !defined(_MSC_VER) || !defined(_M_IX86)
@@ -31,6 +35,14 @@ extern "C" void* g_appInstance;
 extern "C" char g_trailEventTempText[0x1d];
 extern "C" void* g_trailEventTextArgument;
 extern "C" LoadStringAFn_BrokenWagonAxle_20260603 PTR_LoadStringA_004177e0;
+
+#if OTWIN_ENABLE_RUN_BROKEN_WAGON_AXLE_EVENT_20260604_AGENT_WIP
+extern "C" __declspec(dllimport) int __stdcall LoadStringA(
+    void* instance,
+    unsigned int string_id,
+    char* buffer,
+    int buffer_max);
+#endif
 
 extern "C" short __cdecl OtResolveBrokenSupplyEventDependency_RealCpp(
     void* event,
@@ -81,6 +93,19 @@ struct TrailEventRunner_BrokenWagonAxle_20260603 {
     void OtRunBrokenWagonAxleEventProbeAD_20260604();
     void OtRunBrokenWagonAxleEventProbeAE_20260604();
     void OtRunBrokenWagonAxleEventProbeAF_20260604();
+#endif
+#if OTWIN_ENABLE_RUN_BROKEN_WAGON_AXLE_EVENT_20260604_AGENT_WIP
+    void OtRunBrokenWagonAxleEventProbeAG_20260604();
+    void OtRunBrokenWagonAxleEventProbeAH_20260604();
+    void OtRunBrokenWagonAxleEventProbeAI_20260604();
+    void OtRunBrokenWagonAxleEventProbeAJ_20260604();
+    void OtRunBrokenWagonAxleEventProbeAK_20260604();
+    void OtRunBrokenWagonAxleEventProbeAL_20260604();
+    void OtRunBrokenWagonAxleEventProbeAM_20260604();
+    void OtRunBrokenWagonAxleEventProbeAN_20260604();
+    void OtRunBrokenWagonAxleEventProbeAO_20260604();
+    void OtRunBrokenWagonAxleEventProbeAP_20260604();
+    void OtRunBrokenWagonAxleEventProbeAQ_20260604();
 #endif
 };
 #pragma pack(pop)
@@ -867,6 +892,444 @@ extern "C" void __fastcall OtRunBrokenWagonAxleEventFastProbeB_20260604(
     }
 
     *reinterpret_cast<short*>(journey + 0xa0) = axles;
+}
+
+#endif
+
+#if OTWIN_ENABLE_RUN_BROKEN_WAGON_AXLE_EVENT_20260604_AGENT_WIP
+
+void TrailEventRunner_BrokenWagonAxle_20260603::OtRunBrokenWagonAxleEventProbeAG_20260604()
+{
+    register TrailEventRunner_BrokenWagonAxle_20260603* event = this;
+    JourneyState_BrokenWagonAxle_20260603* source;
+
+    LoadStringA(
+        g_appInstance,
+        0x38c,
+        g_trailEventTempText,
+        0x1d);
+
+    register short supply_count =
+        ((source = g_journeyState),
+         (g_trailEventTextArgument = g_trailEventTempText),
+         source->wagon_axles);
+
+    short axles = OtResolveBrokenSupplyEventDependency_RealCpp(
+        event,
+        supply_count,
+        4);
+
+    register short spare_flag;
+    register JourneyState_BrokenWagonAxle_20260603* journey = g_journeyState;
+    register short* flags = &journey->route_stop_flags;
+    short route_stop_flags = *flags;
+    spare_flag = route_stop_flags;
+    spare_flag = static_cast<short>(spare_flag & 4);
+
+    if (spare_flag != 0 && axles > 0) {
+        if (spare_flag != 0) {
+            *flags = static_cast<short>(route_stop_flags ^ 4);
+        }
+        --axles;
+    }
+
+    journey->wagon_axles = axles;
+}
+
+void TrailEventRunner_BrokenWagonAxle_20260603::OtRunBrokenWagonAxleEventProbeAH_20260604()
+{
+    short axles;
+    {
+        register TrailEventRunner_BrokenWagonAxle_20260603* event = this;
+        JourneyState_BrokenWagonAxle_20260603* source;
+        short supply_count;
+
+        LoadStringA(
+            g_appInstance,
+            0x38c,
+            g_trailEventTempText,
+            0x1d);
+
+        supply_count =
+            ((source = g_journeyState),
+             (g_trailEventTextArgument = g_trailEventTempText),
+             source->wagon_axles);
+
+        axles = OtResolveBrokenSupplyEventDependency_RealCpp(
+            event,
+            supply_count,
+            4);
+    }
+
+    register short spare_flag;
+    register JourneyState_BrokenWagonAxle_20260603* journey = g_journeyState;
+    register short* flags = &journey->route_stop_flags;
+    short route_stop_flags = *flags;
+    spare_flag = route_stop_flags;
+    spare_flag = static_cast<short>(spare_flag & 4);
+
+    if (spare_flag != 0 && axles > 0) {
+        if (spare_flag != 0) {
+            *flags = static_cast<short>(route_stop_flags ^ 4);
+        }
+        --axles;
+    }
+
+    journey->wagon_axles = axles;
+}
+
+void TrailEventRunner_BrokenWagonAxle_20260603::OtRunBrokenWagonAxleEventProbeAI_20260604()
+{
+    register TrailEventRunner_BrokenWagonAxle_20260603* event = this;
+    JourneyState_BrokenWagonAxle_20260603* source;
+
+    LoadStringA(
+        g_appInstance,
+        0x38c,
+        g_trailEventTempText,
+        0x1d);
+
+    short axles = OtResolveBrokenSupplyEventDependency_RealCpp(
+        event,
+        ((source = g_journeyState),
+         (g_trailEventTextArgument = g_trailEventTempText),
+         source->wagon_axles),
+        4);
+
+    JourneyState_BrokenWagonAxle_20260603* journey = g_journeyState;
+    register short* flags = &journey->route_stop_flags;
+    register short route_stop_flags = *flags;
+    short spare_flag = route_stop_flags;
+    spare_flag = static_cast<short>(spare_flag & 4);
+
+    if (spare_flag != 0 && axles > 0) {
+        if (spare_flag != 0) {
+            *flags = static_cast<short>(route_stop_flags ^ 4);
+        }
+        --axles;
+    }
+
+    journey->wagon_axles = axles;
+}
+
+void TrailEventRunner_BrokenWagonAxle_20260603::OtRunBrokenWagonAxleEventProbeAJ_20260604()
+{
+    short axles;
+    {
+        register TrailEventRunner_BrokenWagonAxle_20260603* event = this;
+        JourneyState_BrokenWagonAxle_20260603* source;
+
+        LoadStringA(
+            g_appInstance,
+            0x38c,
+            g_trailEventTempText,
+            0x1d);
+
+        axles = OtResolveBrokenSupplyEventDependency_RealCpp(
+            event,
+            ((source = g_journeyState),
+             (g_trailEventTextArgument = g_trailEventTempText),
+             (axles = source->wagon_axles)),
+            4);
+    }
+
+    register short spare_flag;
+    register JourneyState_BrokenWagonAxle_20260603* journey = g_journeyState;
+    register short* flags = &journey->route_stop_flags;
+    short route_stop_flags = *flags;
+    spare_flag = route_stop_flags;
+    spare_flag = static_cast<short>(spare_flag & 4);
+
+    if (spare_flag != 0 && axles > 0) {
+        if (spare_flag != 0) {
+            *flags = static_cast<short>(route_stop_flags ^ 4);
+        }
+        --axles;
+    }
+
+    journey->wagon_axles = axles;
+}
+
+void TrailEventRunner_BrokenWagonAxle_20260603::OtRunBrokenWagonAxleEventProbeAK_20260604()
+{
+    short axles;
+    {
+        register TrailEventRunner_BrokenWagonAxle_20260603* event = this;
+        JourneyState_BrokenWagonAxle_20260603* source;
+
+        LoadStringA(
+            g_appInstance,
+            0x38c,
+            g_trailEventTempText,
+            0x1d);
+
+        source = g_journeyState;
+        g_trailEventTextArgument = g_trailEventTempText;
+        axles = source->wagon_axles;
+        axles = OtResolveBrokenSupplyEventDependency_RealCpp(
+            event,
+            axles,
+            4);
+    }
+
+    register short spare_flag;
+    register JourneyState_BrokenWagonAxle_20260603* journey = g_journeyState;
+    register short* flags = &journey->route_stop_flags;
+    short route_stop_flags = *flags;
+    spare_flag = route_stop_flags;
+    spare_flag = static_cast<short>(spare_flag & 4);
+
+    if (spare_flag != 0 && axles > 0) {
+        if (spare_flag != 0) {
+            *flags = static_cast<short>(route_stop_flags ^ 4);
+        }
+        --axles;
+    }
+
+    journey->wagon_axles = axles;
+}
+
+void TrailEventRunner_BrokenWagonAxle_20260603::OtRunBrokenWagonAxleEventProbeAL_20260604()
+{
+    register TrailEventRunner_BrokenWagonAxle_20260603* event = this;
+    JourneyState_BrokenWagonAxle_20260603* source;
+
+    LoadStringA(
+        g_appInstance,
+        0x38c,
+        g_trailEventTempText,
+        0x1d);
+
+    short axles =
+        ((source = g_journeyState),
+         (g_trailEventTextArgument = g_trailEventTempText),
+         source->wagon_axles);
+
+    axles = OtResolveBrokenSupplyEventDependency_RealCpp(
+        event,
+        axles,
+        4);
+
+    register short spare_flag;
+    register JourneyState_BrokenWagonAxle_20260603* journey = g_journeyState;
+    register short* flags = &journey->route_stop_flags;
+    short route_stop_flags = *flags;
+    spare_flag = route_stop_flags;
+    spare_flag = static_cast<short>(spare_flag & 4);
+
+    if (spare_flag != 0 && axles > 0) {
+        if (spare_flag != 0) {
+            *flags = static_cast<short>(route_stop_flags ^ 4);
+        }
+        --axles;
+    }
+
+    journey->wagon_axles = axles;
+}
+
+void TrailEventRunner_BrokenWagonAxle_20260603::OtRunBrokenWagonAxleEventProbeAM_20260604()
+{
+    short axles;
+    {
+        register TrailEventRunner_BrokenWagonAxle_20260603* event = this;
+        JourneyState_BrokenWagonAxle_20260603* source;
+        short supply_count;
+
+        LoadStringA(
+            g_appInstance,
+            0x38c,
+            g_trailEventTempText,
+            0x1d);
+
+        supply_count =
+            ((source = g_journeyState),
+             (g_trailEventTextArgument = g_trailEventTempText),
+             source->wagon_axles);
+
+        axles = OtResolveBrokenSupplyEventDependency_RealCpp(
+            event,
+            supply_count,
+            4);
+    }
+
+    JourneyState_BrokenWagonAxle_20260603* journey = g_journeyState;
+    register short* flags = &journey->route_stop_flags;
+    register short route_stop_flags = *flags;
+    short spare_flag = route_stop_flags;
+    spare_flag = static_cast<short>(spare_flag & 4);
+
+    if (spare_flag != 0 && axles > 0) {
+        if (spare_flag != 0) {
+            *flags = static_cast<short>(route_stop_flags ^ 4);
+        }
+        --axles;
+    }
+
+    journey->wagon_axles = axles;
+}
+
+void TrailEventRunner_BrokenWagonAxle_20260603::OtRunBrokenWagonAxleEventProbeAN_20260604()
+{
+    short axles;
+    {
+        register TrailEventRunner_BrokenWagonAxle_20260603* event = this;
+        JourneyState_BrokenWagonAxle_20260603* source;
+        short supply_count;
+
+        LoadStringA(
+            g_appInstance,
+            0x38c,
+            g_trailEventTempText,
+            0x1d);
+
+        supply_count =
+            ((source = g_journeyState),
+             (g_trailEventTextArgument = g_trailEventTempText),
+             source->wagon_axles);
+
+        axles = OtResolveBrokenSupplyEventDependency_RealCpp(
+            event,
+            supply_count,
+            4);
+    }
+
+    JourneyState_BrokenWagonAxle_20260603* journey = g_journeyState;
+    register short* flags = &journey->route_stop_flags;
+    short route_stop_flags = *flags;
+    register short spare_flag = route_stop_flags;
+    spare_flag = static_cast<short>(spare_flag & 4);
+
+    if (spare_flag != 0 && axles > 0) {
+        if (spare_flag != 0) {
+            *flags = static_cast<short>(route_stop_flags ^ 4);
+        }
+        --axles;
+    }
+
+    journey->wagon_axles = axles;
+}
+
+void TrailEventRunner_BrokenWagonAxle_20260603::OtRunBrokenWagonAxleEventProbeAO_20260604()
+{
+    short axles;
+    {
+        register TrailEventRunner_BrokenWagonAxle_20260603* event = this;
+        JourneyState_BrokenWagonAxle_20260603* source;
+        short supply_count;
+
+        LoadStringA(
+            g_appInstance,
+            0x38c,
+            g_trailEventTempText,
+            0x1d);
+
+        supply_count =
+            ((source = g_journeyState),
+             (g_trailEventTextArgument = g_trailEventTempText),
+             source->wagon_axles);
+
+        axles = OtResolveBrokenSupplyEventDependency_RealCpp(
+            event,
+            supply_count,
+            4);
+    }
+
+    JourneyState_BrokenWagonAxle_20260603* journey = g_journeyState;
+    register short* flags = &journey->route_stop_flags;
+    short route_stop_flags = *flags;
+    short spare_flag = route_stop_flags;
+    spare_flag = static_cast<short>(spare_flag & 4);
+
+    if (spare_flag != 0 && axles > 0) {
+        if (spare_flag != 0) {
+            *flags = static_cast<short>(route_stop_flags ^ 4);
+        }
+        --axles;
+    }
+
+    journey->wagon_axles = axles;
+}
+
+void TrailEventRunner_BrokenWagonAxle_20260603::OtRunBrokenWagonAxleEventProbeAP_20260604()
+{
+    short axles;
+    {
+        register TrailEventRunner_BrokenWagonAxle_20260603* event = this;
+        JourneyState_BrokenWagonAxle_20260603* source;
+        short supply_count;
+
+        LoadStringA(
+            g_appInstance,
+            0x38c,
+            g_trailEventTempText,
+            0x1d);
+
+        supply_count =
+            ((source = g_journeyState),
+             (g_trailEventTextArgument = g_trailEventTempText),
+             source->wagon_axles);
+
+        axles = OtResolveBrokenSupplyEventDependency_RealCpp(
+            event,
+            supply_count,
+            4);
+    }
+
+    int journey = reinterpret_cast<int>(g_journeyState);
+    register short* flags = reinterpret_cast<short*>(journey + 0x5a);
+    short route_stop_flags = *flags;
+    register short spare_flag = route_stop_flags;
+    spare_flag = static_cast<short>(spare_flag & 4);
+
+    if (spare_flag != 0 && axles > 0) {
+        if (spare_flag != 0) {
+            *flags = static_cast<short>(route_stop_flags ^ 4);
+        }
+        --axles;
+    }
+
+    *reinterpret_cast<short*>(journey + 0xa0) = axles;
+}
+
+void TrailEventRunner_BrokenWagonAxle_20260603::OtRunBrokenWagonAxleEventProbeAQ_20260604()
+{
+    short axles;
+    {
+        register TrailEventRunner_BrokenWagonAxle_20260603* event = this;
+        JourneyState_BrokenWagonAxle_20260603* source;
+        short supply_count;
+
+        LoadStringA(
+            g_appInstance,
+            0x38c,
+            g_trailEventTempText,
+            0x1d);
+
+        supply_count =
+            ((source = g_journeyState),
+             (g_trailEventTextArgument = g_trailEventTempText),
+             source->wagon_axles);
+
+        axles = OtResolveBrokenSupplyEventDependency_RealCpp(
+            event,
+            supply_count,
+            4);
+    }
+
+    register short* flags = &g_journeyState->route_stop_flags;
+    JourneyState_BrokenWagonAxle_20260603* journey = g_journeyState;
+    register short route_stop_flags = *flags;
+    short spare_flag = route_stop_flags;
+    spare_flag = static_cast<short>(spare_flag & 4);
+
+    if (spare_flag != 0 && axles > 0) {
+        if (spare_flag != 0) {
+            *flags = static_cast<short>(route_stop_flags ^ 4);
+        }
+        --axles;
+    }
+
+    journey->wagon_axles = axles;
 }
 
 #endif
