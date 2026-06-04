@@ -7,7 +7,7 @@ Current denominator (after the tenth WIP semantic scaffold-drain redirect
 and the 2026-05-26 no-ASM WIP closes):
 
 - Total functions: `787` (EXE) + `69` (DLL) = `856`
-- Active manifest byte-match baseline: **`703/856`**. The 153 failures are
+- Active manifest byte-match baseline: **`704/856`**. The 152 failures are
   deliberate recovery-source replacements for `_emit` scaffolds and are the
   current reshape queue, not accidental regressions.
 - Last full byte-perfect manifest verification before the WIP redirect:
@@ -19,7 +19,20 @@ and the 2026-05-26 no-ASM WIP closes):
   domain names, subsystem headers, and byte closure. Buildable recovery WIP
   candidates do not count as product semantic until they move out of
   `src/otwin/_recovery/`.
-- Latest WIP manifest verification: `703/856` on 2026-06-04 after
+- Latest WIP manifest verification: `704/856` on 2026-06-04 after
+  promoting `OtHandleDropSuppliesAction_0002b0b0` from readable product-tree
+  source in `src/otwin/trail/handle_drop_supplies_action_20260604.cpp`. The
+  promoted shape preserves the drop-supplies dialog result handoff, diary
+  prefix selection, dropped-amount/item text formatting, singular-item
+  handling, bounded diary append, status refresh, and post-action gate. Masks
+  cover only resource/journey/audio/post-action globals, dialog/string
+  addresses, `LoadStringA` IAT operand, and direct helper-call displacements.
+  The layout-sensitive `write_char` and
+  `OtMfcSehUnwindFunclet_00422080` hardcoded candidate RVAs were re-anchored
+  to the current VC4 link at `0x00074060` and `0x0006b760`. Full
+  `match-functions.ps1 -SummaryOnly -AllowMismatches` against
+  `a\drop_promote_probe1` reports the remaining `152` failures as WIP
+  semantic conversions. Previous WIP verification: `703/856` on 2026-06-04 after
   promoting `OtRunPartyDeathEvent_000168d0` from readable product-tree source
   in `src/otwin/trail/party_death_event_20260604.cpp`. The promoted shape
   preserves grouped drowned-member text formatting, queued member-death flag

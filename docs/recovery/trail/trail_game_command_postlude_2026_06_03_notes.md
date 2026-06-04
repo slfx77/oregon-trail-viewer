@@ -324,3 +324,93 @@ candidate found. Best remains
 at `24 / 232`; the remaining blocker is still the mutually exclusive choice
 between cached `call edi` shape and the original `wsprintfA` argument/register
 schedule.
+
+## 2026-06-04 Command Postlude Worker Continuation
+
+Workspace state at start of this pass was no longer clean because other workers
+had dirty trail/manifest files. This pass only touched the command-postlude WIP
+temporarily and restored it before exit; the only retained edit is this note.
+
+Scratch directory:
+
+```text
+a\command_postlude_20260604_worker
+```
+
+The first enabled build to
+`a\command_postlude_20260604_worker\base` hit the VC4 linker/export-file path
+limit:
+
+```text
+LINK : fatal error LNK1141: failure during build of exports file
+```
+
+The same scratch directory has DOS short alias `a\COMMAN~1`, which kept the
+artifacts under the allowed worker directory while shortening linker-visible
+paths. Enabled baseline command:
+
+```text
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\otmatch\build-match-candidates.ps1 -Toolchain LegacyMsvc -VcToolsRoot C:\msdev -OutputDirectory a\COMMAN~1\b -DefaultOptimization /Od -SemanticOptimization /O1 -ExtraCompileFlags /DOTWIN_ENABLE_TRAIL_GAME_COMMAND_POSTLUDE_20260603_WIP=1
+```
+
+Focused baseline diffs from `a\command_postlude_20260604_worker\b`:
+
+- `?InsertRankedScorePreClearRegisterLateSecond@TrailGameScoreListPostlude_0042fc30@@QAEHHH@Z`: `24 / 232`
+- `?InsertRankedScoreTrailMicro9@TrailGameScoreList_0042fc30@@QAEHHH@Z`: `25 / 232`
+
+Best raw diff offsets were unchanged:
+
+```text
+0x14, 0x15, 0x16, 0x17,
+0xab, 0xac, 0xad, 0xae, 0xaf, 0xb0, 0xb1, 0xb2, 0xb3,
+0xb6, 0xb7, 0xb8, 0xb9,
+0xc1, 0xc7,
+0xc9, 0xca, 0xcb, 0xcc,
+0xd6
+```
+
+Legal-mask candidates for the best retained symbol remain:
+
+- `0x14-0x17`: direct parser-helper call displacement.
+- `0xb6-0xb9`: first format-string address.
+- `0xc9-0xcc`: second format-string address.
+- `0xd6-0xd9`: repaint-helper direct-call displacement; only `0xd6` differs
+  in this artifact.
+
+Non-maskable hard bytes remain:
+
+- `0xab-0xb3`: original emits `mov eax, [esp+18h]` before
+  `mov edi, [PTR_wsprintfA]`; the candidate still emits the cached pointer load
+  first.
+- `0xc1` and `0xc7`: original reloads and pushes the second score through
+  `ECX`; the candidate still uses `EAX`.
+
+Additional probes in this pass:
+
+- `/d2norecy`, built in `a\command_postlude_20260604_worker\nr`, measured
+  `24 / 232` with the same raw offsets as baseline.
+- `/d2nosched`, built in `a\command_postlude_20260604_worker\ns`, regressed the
+  best retained symbol to `108 / 232`.
+- `/d2norisc`, built in `a\command_postlude_20260604_worker\ri`, measured
+  `24 / 232` with the same raw offsets as baseline.
+- Temporary call-expression pointer assignment forms, built in
+  `a\command_postlude_20260604_worker\v1`, did not improve the hard tail:
+  - `?InsertRankedScoreCallExpressionPointer@TrailGameScoreListPostlude_0042fc30@@QAEHHH@Z`: `35 / 232`
+  - `?InsertRankedScoreCallExpressionDirectArgs@TrailGameScoreListPostlude_0042fc30@@QAEHHH@Z`: `33 / 232`
+  - `?InsertRankedScoreRegisterPointerLocal@TrailGameScoreListPostlude_0042fc30@@QAEHHH@Z`: `33 / 232`
+- The temporary extra methods also perturbed the retained best symbol to
+  `26 / 232` by changing the aligned shift-loop compare at `0x69-0x6a`, so they
+  were removed.
+- Temporary volatile-parameter forms, built in
+  `a\command_postlude_20260604_worker\v2`, were worse:
+  - `?InsertRankedScoreVolatilePrimaryValue@TrailGameScoreListPostlude_0042fc30@@QAEHHH@Z`: `62 / 232`
+  - `?InsertRankedScoreVolatileBothValues@TrailGameScoreListPostlude_0042fc30@@QAEHHH@Z`: `65 / 232`
+  - Disassembly showed the primary value load moved before the clear loop and
+    was pushed early, so this is structurally incompatible with the original
+    tail.
+
+Status after this pass: no byte-identical or legal-mask-only semantic candidate
+found. The best retained candidate remains
+`?InsertRankedScorePreClearRegisterLateSecond@TrailGameScoreListPostlude_0042fc30@@QAEHHH@Z`
+at `24 / 232` in `a\command_postlude_20260604_worker\b`; the hard blocker is
+still the `wsprintfA` setup schedule/register choice.

@@ -17,7 +17,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#pragma intrinsic(memset, strcpy, strcat)
+#pragma intrinsic(memset, strcpy, strcat, strlen)
 
 #pragma pack(push, 1)
 struct JourneyState_0042b0b0_20260603 {

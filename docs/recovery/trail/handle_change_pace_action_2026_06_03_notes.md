@@ -15,8 +15,10 @@
   `/DOTWIN_ENABLE_HANDLE_CHANGE_PACE_ACTION_20260603_WIP=1`
 - Symbol:
   `?OtHandleChangePaceAction_20260603@TrailDialogState_0042b3d0_20260603@@QAEXPAX@Z`
-- Candidate RVA: `0x0005a430`
-- Final raw residual: `111/572`
+- Best linked candidate RVA: `0x0005aec0`
+- Best raw residual: `109/572`
+  (`a/change_pace_20260604_worker/b`; prior 2026-06-03 linked artifact
+  measured `111/572`)
 - Default-disabled build: succeeded; the candidate symbol is absent from the
   default-disabled map.
 
@@ -181,3 +183,119 @@ Source-shape variants tried inside the owned WIP TU, then reverted:
 No byte-identical or mask-only-valid variant was found. The best retained
 state remains the existing readable WIP source at `111/572` raw residual, with
 only offsets `0x15d` and `0x161` outside the legal address-operand masks.
+
+## 2026-06-04 Short-Path Worker Pass
+
+Artifact directory: `a/change_pace_20260604_worker`.
+
+The longer checkout/output-path builds exposed two path-sensitive VC4/linker
+failures:
+
+```text
+C:\...\a\change_pace_20260604_worker\vc40-base:
+Program 'link.exe' failed to run: The filename or extension is too long
+
+O:\a\change_pace_20260604_worker\vc40-base-o:
+LINK : fatal error LNK1141: failure during build of exports file
+```
+
+Using the same `O:\` checkout with a shorter output directory linked cleanly:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File tools\otmatch\build-match-candidates.ps1 `
+  -Toolchain LegacyMsvc -VcToolsRoot C:\msdev `
+  -OutputDirectory a\change_pace_20260604_worker\b `
+  -DefaultOptimization /Od -SemanticOptimization /O1 `
+  -ExtraCompileFlags /DOTWIN_ENABLE_HANDLE_CHANGE_PACE_ACTION_20260603_WIP=1
+```
+
+Fresh focused diff:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File tools\otmatch\diff-symbol-bytes.ps1 `
+  -OriginalPath "Sample\Oregon Trail CD\OTWIN32\Oregon32.exe" `
+  -OriginalRva 0x0002b3d0 -Size 0x23c `
+  -CandidatePath a\change_pace_20260604_worker\b\otwin-match-candidates.dll `
+  -CandidateMapPath a\change_pace_20260604_worker\b\otwin-match-candidates.map `
+  -CandidateSymbol "?OtHandleChangePaceAction_20260603@TrailDialogState_0042b3d0_20260603@@QAEXPAX@Z" `
+  -DumpHex
+```
+
+Result:
+
+```text
+Candidate RVA: 0x0005aec0
+Raw residual: 109/572
+Reports:
+  a/change_pace_20260604_worker/fresh-linked-diff-bytes.txt
+  a/change_pace_20260604_worker/fresh-linked-diff-disasm.txt
+```
+
+The raw residual improved from `111/572` only because this link layout makes
+two address bytes coincide by chance. The hard codegen blockers are unchanged:
+
+```text
+original:  0000015c: 66 39 44 24 10  cmp word ptr [esp+10h],ax
+original:  00000161: 7d 07           jge +0x07
+candidate: 0000015c: 66 3b 44 24 10  cmp ax,word ptr [esp+10h]
+candidate: 00000161: 7e 07           jle +0x07
+```
+
+Scratch branch-shape runner:
+
+```text
+a/change_pace_20260604_worker/run_branch_variants.ps1
+a/change_pace_20260604_worker/branch_variants/branch-variant-results.txt
+a/change_pace_20260604_worker/branch_variants/branch-variant-summary.csv
+```
+
+Variants tried:
+
+```text
+direct_ge_less_first, current_le_old_less_first, current_gt_old_more_first,
+goto_ge_less_label, goto_not_lt_less_label, goto_lt_more_label,
+old_pointer_ge, volatile_old_pointer_ge, volatile_old_cast_lt,
+current_snapshot_ge, selected_snapshot_lt, const_old_pace,
+register_old_pace, int_old_pace, selected_before_old,
+old_assigned_after_decls, state_not_register, truthy_current_test,
+zero_left_current_test, do_break_current_test, inline_asm_mem_first_cmp
+```
+
+No pure C++ variant produced the original memory-first compare. The `>=`/goto
+forms changed the branch to `jg` but retained `cmp ax,[old]`; pointer,
+declaration, and current-test variants either kept the baseline hard bytes or
+shifted/regressed the local window. The inline-asm boundary probe proved that
+forcing a memory-first compare is possible, but it regressed the surrounding
+current-pace test and expanded the branch to a long jump with duplicated append
+logic, so it was not retained as a semantic candidate.
+
+Corrected mask-eligible operand ranges for the fresh linked candidate, if the
+hard compare/branch drift were solved:
+
+```text
+7-10 47-50 52-55 59-62 82-85 98-101 109-112 127-130
+171-174 176-179 187-190 194-197 239-242 256-259
+263-266 269-272 279-282 332-335 356-359 363-366
+473-476 479-482 488-491 496-499 504-507 510-513
+528-531 536-539 555-558
+```
+
+The only fresh diff offsets outside those legal address/call/string operand
+ranges are `0x15d` and `0x161`, so no mask-valid candidate was found.
+
+Default-disabled verification:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File tools\otmatch\build-match-candidates.ps1 `
+  -Toolchain LegacyMsvc -VcToolsRoot C:\msdev `
+  -OutputDirectory a\change_pace_20260604_worker\bd `
+  -DefaultOptimization /Od -SemanticOptimization /O1
+
+rg "HandleChangePaceAction_20260603" `
+  a\change_pace_20260604_worker\bd\otwin-match-candidates.map
+```
+
+Result: symbol absent.

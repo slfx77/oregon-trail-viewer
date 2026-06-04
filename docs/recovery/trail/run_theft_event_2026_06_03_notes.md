@@ -177,3 +177,89 @@ Potential next levers:
   direct-call, jump-table, EH-handler, and SEH slot operands.
 - If this promotes later, add per-file `/GX` for the enabled TU; without `/GX`
   the new/EH frame will not match the original family.
+
+## 2026-06-04 Worker Continuation
+
+Started from checkpoint `fa844a4` and reproduced the existing best focused
+candidate before trying new probes:
+
+```powershell
+C:\msdev\bin\cl.exe /nologo /c /Gd /Zl /O1 /GX /FAs /DOTWIN_ENABLE_RUN_THEFT_EVENT_20260603_WIP=1 /Foa\theft_20260604_worker\base\run_theft_event_20260603_wip.obj /Faa\theft_20260604_worker\base\run_theft_event_20260603_wip.asm src\otwin\_recovery\trail\run_theft_event_20260603_wip.cpp
+
+C:\msdev\bin\link.exe /nologo /DLL /NOENTRY /INCREMENTAL:NO /OPT:NOREF /DEBUG /FORCE:UNRESOLVED /MAP:a\theft_20260604_worker\base\run_theft_event_20260603_wip.map /PDB:a\theft_20260604_worker\base\run_theft_event_20260603_wip.pdb /OUT:a\theft_20260604_worker\base\run_theft_event_20260603_wip.dll a\theft_20260604_worker\base\run_theft_event_20260603_wip.obj
+
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\otmatch\diff-symbol-bytes.ps1 -OriginalPath "Sample\Oregon Trail CD\OTWIN32\Oregon32.exe" -OriginalRva 0x00017de0 -Size 0x235 -CandidatePath a\theft_20260604_worker\base\run_theft_event_20260603_wip.dll -CandidateMapPath a\theft_20260604_worker\base\run_theft_event_20260603_wip.map -CandidateSymbol "?OtRunTheftEventLateSlot_20260604_Wip@TrailEventRunner_00417de0_20260603@@QAEXXZ" -DumpHex
+```
+
+Reproduced raw residual: `129/565`.
+
+Tried a real candidate-image build with the WIP macro enabled:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\otmatch\build-match-candidates.ps1 -Toolchain LegacyMsvc -VcToolsRoot C:\msdev -OutputDirectory a\theft_20260604_worker\full_enable -DefaultOptimization /Od -SemanticOptimization /O1 -ExtraCompileFlags @('/DOTWIN_ENABLE_RUN_THEFT_EVENT_20260603_WIP=1','/GX')
+```
+
+The full enabled build still failed at the existing final link step with
+`LINK : fatal error LNK1141: failure during build of exports file`, so this
+pass could not audit the candidate in a real linked image or produce an
+authoritative mask-valid result.
+
+Scratch helper used for the focused probe matrix:
+`a\theft_20260604_worker\Measure-TheftProbe.ps1`.
+
+All source-shape probes below compiled and linked as focused single-object
+DLLs, then diffed against
+`?OtRunTheftEventLateSlot_20260604_Wip@TrailEventRunner_00417de0_20260603@@QAEXXZ`.
+None improved the `129/565` baseline:
+
+| Probe | Source lever | Raw residual |
+|---|---|---:|
+| `p1_local_pointer` | local `journey = g_journeyState` before `item_slot = 0` | `129/565` |
+| `p2_oxen_short_temp` | short `oxen_count` temporary before `item_slot = 0` | `129/565` |
+| `p3_oxen_int_temp` | int `oxen_count` temporary before `item_slot = 0` | `129/565` |
+| `p4_zero_after_store` | move `item_slot = 0` after the slot-0 amount store | `129/565` |
+| `p5_pointer_amount_temp` | local journey pointer plus explicit amount temporary | `129/565` |
+| `p6_pointer_mask_zero` | zero slot through a pointer-mask expression | `129/565` |
+| `p7_pointer_cond_zero` | zero slot through a pointer-dependent ternary | `129/565` |
+| `p8_pointer_sub_zero` | zero slot through pointer subtraction | `129/565` |
+| `p9_byte_offset_oxen` | byte-offset access for the first oxen read | `129/565` |
+| `p10_switch_selector_local` | explicit short switch-selector local | `129/565` |
+| `p11_register_item_slot` | `register short item_slot` | `129/565` |
+| `p12_initialized_item_slot` | initialize `item_slot` at declaration | `129/565` |
+
+Backend diagnostic probes on the unchanged source also failed to find a legal
+direction:
+
+| Flags | Raw residual |
+|---|---:|
+| `/d2norecy` | `225/565` |
+| `/d2norisc` | `225/565` |
+| `/d2nosched` | `255/565` |
+| `/d2sched1` | `261/565` |
+| `/d2nojsched` | `129/565` |
+| `/d2noforder` | `129/565` |
+
+Best measured symbol remains
+`?OtRunTheftEventLateSlot_20260604_Wip@TrailEventRunner_00417de0_20260603@@QAEXXZ`
+from `a\theft_20260604_worker\base`, raw residual `129/565`.
+
+The focused disassembly still has the same non-maskable hard blocker in
+case `0`:
+
+```asm
+; original at 0x00417e4b
+mov eax, [00439d58h]
+xor edi, edi
+movsx ecx, word ptr [eax+96h]
+
+; current focused candidate
+xor edi, edi
+mov eax, DWORD PTR _g_journeyState
+movsx ecx, WORD PTR [eax+150]
+```
+
+This opcode-order swap cannot be covered by legal relocation/IAT/call-target
+masks. The other raw focused differences are still dominated by artificial
+single-object DLL address, IAT, direct-call, jump-table, EH-handler, and SEH
+slot bytes, but without a successful real candidate link they cannot be
+audited as a mask-only residual.

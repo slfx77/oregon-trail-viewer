@@ -111,6 +111,112 @@ not maskable.
   - New allocator-pressure shapes `26` through `38`: no improvement; best among them was `shape 32` / `34` at `305/411`. Shapes `35` through `38` also failed to combine direct `[journey+0x94]` with `DX`.
   - `shape 14` / `16` reproduce `mov dx,[esp+10h]`, `mov eax,[g_journeyState]`, and `inc dx`, but still require `lea ecx,[eax+94h]` plus `add [ecx],dx`.
 
+## 2026-06-04 Follow-Up
+
+Scratch artifacts:
+
+```text
+a/handle_rest_20260604_worker/build_one.ps1
+a/handle_rest_20260604_worker/diff_one.ps1
+a/handle_rest_20260604_worker/final_s25_v1.dll
+a/handle_rest_20260604_worker/final_s25_v1.map
+a/handle_rest_20260604_worker/final_s25_v1.obj
+```
+
+Focused baseline command:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File a\handle_rest_20260604_worker\build_one.ps1 `
+  -Shape 25 -VolatileJourney 1 -DelayPragmas 0 `
+  -Name final_s25_v1
+
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File a\handle_rest_20260604_worker\diff_one.ps1 `
+  -Name final_s25_v1
+```
+
+The harness reproduces the prior best exactly:
+
+```text
+Candidate symbol:
+?OtHandleRestAction_20260603@TrailDialogState_0042b7e0_20260603@@QAEXPAX@Z
+
+Candidate RVA: 0x00001000
+Raw residual: 89/411
+```
+
+Additional source-shape probes were added as default-disabled
+`OTWIN_HANDLE_REST_DELAY_SHAPE_20260603` cases `39` through `53`. Normal builds
+still use the existing default `shape 25`.
+
+Sweep results:
+
+```text
+shape 39: 335/411
+shape 40: 305/411
+shape 41: 322/411
+shape 42: 305/411
+shape 43: 335/411
+shape 44:  90/411
+shape 45: 300/411
+shape 46:  90/411
+shape 47: 300/411
+shape 48:  89/411
+shape 49: 322/411
+shape 50: 334/411
+shape 51:  89/411
+shape 52: 305/411
+shape 53: 305/411
+```
+
+`OTWIN_HANDLE_REST_DELAY_PRAGMAS_20260603=1` was also checked for shapes
+`13`, `20`, `25`, `48`, and `51`; it did not improve any residual.
+
+Two useful but non-closing families are now identified:
+
+```text
+shape 20 / 21:
+A1 <g_journeyState>
+8B 4C 24 10
+83 BB 48 0A 00 00 01
+76 01
+41
+66 01 88 94 00 00 00
+55
+80 48 5A 10
+```
+
+This has the original global reload order, `EAX` journey pointer, and direct
+`[eax+94h]` add, but uses `ECX/CX` for the day count. The one-byte `inc ecx`
+also shortens the block versus original `66 42`.
+
+```text
+shape 14 / 16:
+66 8B 54 24 10
+A1 <g_journeyState>
+83 BB 48 0A 00 00 01
+8D 88 94 00 00 00
+76 02
+66 42
+66 01 11
+55
+80 48 5A 10
+```
+
+This gets `DX` and `EAX`, but materializes `&journey->delay_days` in `ECX`,
+making the block too long and shifting the remainder.
+
+The new tied shapes are not mask-valid:
+
+- `shape 48` ties `89/411` but is the same hard allocation family as `shape 25`
+  (`ECX` journey, `EAX/AX` day count).
+- `shape 51` ties `89/411` but changes the hard block to a `movsx ecx, word`
+  family and still uses `ECX/CX` for the add.
+
+No 2026-06-04 candidate reduces the true hard-byte residual below `89/411`, and
+no new masks are proposed.
+
 ## Mask Assessment
 
 No masks are proposed.
