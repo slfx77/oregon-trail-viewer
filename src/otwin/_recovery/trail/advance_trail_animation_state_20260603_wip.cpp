@@ -213,6 +213,141 @@ extern "C" int __cdecl OtRouteFlagWordLowByteProbe5_20260603_2d490()
     return 0;
 }
 
+extern "C" int __cdecl OtRouteFlagWordLowByteBranchProbe1_20260604_2d490()
+{
+    register unsigned short route_flags = g_journeyState->route_stop_flags;
+    int result = 0;
+
+    if ((route_flags & 0x30) != 0) {
+        result = 1;
+    }
+
+    return result;
+}
+
+extern "C" int __cdecl OtRouteFlagWordLowByteBranchProbe2_20260604_2d490()
+{
+    register unsigned short route_flags = g_journeyState->route_stop_flags;
+    int result = 1;
+
+    if ((route_flags & 0x30) != 0) {
+        result = 0;
+    }
+
+    return result;
+}
+
+extern "C" int __cdecl OtRouteFlagWordLowByteBranchProbe3_20260604_2d490()
+{
+    register unsigned short route_flags;
+    int result = 0;
+
+    route_flags = g_journeyState->route_stop_flags;
+    if (((unsigned char)route_flags & 0x30) != 0) {
+        result = 1;
+    }
+
+    return result;
+}
+
+extern "C" int __cdecl OtRouteFlagWordLowByteBranchProbe4_20260604_2d490()
+{
+    register unsigned short route_flags =
+        *(unsigned short*)((char*)g_journeyState + 0x5a);
+    int result = 0;
+
+    if (((unsigned char)route_flags & 0x30) != 0) {
+        result = 1;
+    }
+
+    return result;
+}
+
+static __inline int OtRouteFlagLowMaskSet_20260604_2d490(
+    unsigned short route_flags)
+{
+    return (route_flags & 0x30) != 0;
+}
+
+static __inline int OtRouteFlagLowMaskClear_20260604_2d490(
+    unsigned short route_flags)
+{
+    return (route_flags & 0x30) == 0;
+}
+
+extern "C" int __cdecl OtRouteFlagWordLowByteBranchProbe5_20260604_2d490()
+{
+    int result = 0;
+
+    if (OtRouteFlagLowMaskSet_20260604_2d490(
+            g_journeyState->route_stop_flags)) {
+        result = 1;
+    }
+
+    return result;
+}
+
+extern "C" int __cdecl OtRouteFlagWordLowByteBranchProbe6_20260604_2d490()
+{
+    int result = 1;
+
+    if (OtRouteFlagLowMaskSet_20260604_2d490(
+            g_journeyState->route_stop_flags)) {
+        result = 0;
+    }
+
+    return result;
+}
+
+extern "C" int __cdecl OtRouteFlagWordLowByteBranchProbe7_20260604_2d490()
+{
+    int result = 0;
+
+    if (OtRouteFlagLowMaskClear_20260604_2d490(
+            g_journeyState->route_stop_flags)) {
+        result = 1;
+    }
+
+    return result;
+}
+
+extern "C" int __cdecl OtRouteFlagWordLowByteBranchProbe8_20260604_2d490()
+{
+    register unsigned short route_flags;
+    int result = 0;
+
+    if ((route_flags = g_journeyState->route_stop_flags) & 0x30) {
+        result = 1;
+    }
+
+    return result;
+}
+
+extern "C" int __cdecl OtRouteFlagWordLowByteBranchProbe9_20260604_2d490()
+{
+    register unsigned short route_flags;
+    int result = 1;
+
+    if ((route_flags = g_journeyState->route_stop_flags) & 0x30) {
+        result = 0;
+    }
+
+    return result;
+}
+
+extern "C" int __cdecl OtRouteFlagWordLowByteBranchProbe10_20260604_2d490()
+{
+    register unsigned short route_flags;
+    int result = 0;
+
+    if (((unsigned char)(route_flags = g_journeyState->route_stop_flags) &
+         0x30) == 0) {
+        result = 1;
+    }
+
+    return result;
+}
+
 void TrailAnimationState_0002d490_20260603::
     OtAdvanceTrailAnimationStateWip1_20260603_RealCpp(void* owner_window)
 {

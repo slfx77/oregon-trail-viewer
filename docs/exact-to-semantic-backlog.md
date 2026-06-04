@@ -7,7 +7,7 @@ Current denominator (after the tenth WIP semantic scaffold-drain redirect
 and the 2026-05-26 no-ASM WIP closes):
 
 - Total functions: `787` (EXE) + `69` (DLL) = `856`
-- Active manifest byte-match baseline: **`701/856`**. The 155 failures are
+- Active manifest byte-match baseline: **`702/856`**. The 154 failures are
   deliberate recovery-source replacements for `_emit` scaffolds and are the
   current reshape queue, not accidental regressions.
 - Last full byte-perfect manifest verification before the WIP redirect:
@@ -19,8 +19,19 @@ and the 2026-05-26 no-ASM WIP closes):
   domain names, subsystem headers, and byte closure. Buildable recovery WIP
   candidates do not count as product semantic until they move out of
   `src/otwin/_recovery/`.
-- Latest WIP manifest verification: `701/856` on 2026-06-04 after
-  promoting `OtApplyTrailStepProgress_00019bd0` from readable product-tree
+- Latest WIP manifest verification: `702/856` on 2026-06-04 after
+  promoting `FUN_0041a960_0001a960` as an inventory-limit predicate from
+  readable product-tree source in
+  `src/otwin/trail/inventory_limit_check_20260604.cpp`. The promoted shape
+  preserves the selector dispatch and caps for oxen, clothing, ammunition,
+  wagon wheels, axles, tongues, and combined food. Masks cover only the switch
+  jump-table absolute operand and `g_journeyState` absolute operands. The
+  layout-sensitive `write_char` and `OtMfcSehUnwindFunclet_00422080` hardcoded
+  candidate RVAs were re-anchored to the current VC4 link at `0x00073b70` and
+  `0x0006b270`. Full `match-functions.ps1 -SummaryOnly` against
+  `a\inventory_limit_promote_probe1` reports the remaining `154` failures as
+  WIP semantic conversions. Previous WIP verification: `701/856` on 2026-06-04
+  after promoting `OtApplyTrailStepProgress_00019bd0` from readable product-tree
   source in `src/otwin/trail/apply_trail_step_progress_20260604.cpp`. The
   promoted shape preserves progress-percent mile updates, remaining-step
   clamping, weather and party-factor derivation, effective-oxen stop handling,
