@@ -24,7 +24,17 @@
     defined(OTWIN_ENABLE_RUN_PARTY_RECOVERY_FRESH_VOLATILE_BASE_RECOMPUTE) || \
     defined(OTWIN_ENABLE_RUN_PARTY_RECOVERY_FRESH_VOLATILE_BASE_ONE_RECOMPUTE) || \
     defined(OTWIN_ENABLE_RUN_PARTY_RECOVERY_FRESH_VOLATILE_ARRAY_CAST) || \
-    defined(OTWIN_ENABLE_RUN_PARTY_RECOVERY_FRESH_SPLIT_VOLATILE_BLOCKS)
+    defined(OTWIN_ENABLE_RUN_PARTY_RECOVERY_FRESH_SPLIT_VOLATILE_BLOCKS) || \
+    defined(OTWIN_ENABLE_RUN_PARTY_RECOVERY_FRESH_STANDALONE_INT_RAW) || \
+    defined(OTWIN_ENABLE_RUN_PARTY_RECOVERY_FRESH_STANDALONE_INT_REGISTER) || \
+    defined(OTWIN_ENABLE_RUN_PARTY_RECOVERY_FRESH_STANDALONE_INT_RELOAD_CLEAR) || \
+    defined(OTWIN_ENABLE_RUN_PARTY_RECOVERY_FRESH_STANDALONE_INT_SHORT_INDEX) || \
+    defined(OTWIN_ENABLE_RUN_PARTY_RECOVERY_FRESH_METHOD_EVENT_INT) || \
+    defined(OTWIN_ENABLE_RUN_PARTY_RECOVERY_FRESH_PENDING_VALUE_LOCAL) || \
+    defined(OTWIN_ENABLE_RUN_PARTY_RECOVERY_FRESH_PENDING_VALUE_INT_RAW) || \
+    defined(OTWIN_ENABLE_RUN_PARTY_RECOVERY_FRESH_CLEAR_INT_AFTER_FORMAT) || \
+    defined(OTWIN_ENABLE_RUN_PARTY_RECOVERY_FRESH_VOLATILE_CLEAR_BASE) || \
+    defined(OTWIN_ENABLE_RUN_PARTY_RECOVERY_FRESH_NO_GLOBAL_INT_RAW)
 
 #if !defined(_MSC_VER) || !defined(_M_IX86)
 #error "This match-candidate file must be compiled with 32-bit MSVC."
@@ -80,6 +90,11 @@ struct TrailEventRunner_004165f0_fresh {
     void OtRunPartyRecoveryEventVolatileBaseOneRecompute_20260603_Wip();
     void OtRunPartyRecoveryEventVolatileArrayCast_20260603_Wip();
     void OtRunPartyRecoveryEventSplitVolatileBlocks_20260603_Wip();
+    void OtRunPartyRecoveryEventMethodEventInt_20260604_Wip();
+    void OtRunPartyRecoveryEventPendingValueLocal_20260604_Wip();
+    void OtRunPartyRecoveryEventPendingValueIntRaw_20260604_Wip();
+    void OtRunPartyRecoveryEventClearIntAfterFormat_20260604_Wip();
+    void OtRunPartyRecoveryEventVolatileClearBase_20260604_Wip();
 };
 
 struct TrailEventRunnerVolatile_004165f0_fresh {
@@ -906,6 +921,354 @@ void TrailEventRunner_004165f0_fresh::
         ++member_slot;
     } while (member_slot < 5);
 }
+#endif
+
+#if defined(OTWIN_ENABLE_RUN_PARTY_RECOVERY_FRESH_STANDALONE_INT_RAW)
+extern "C" void __fastcall
+OtRunPartyRecoveryEventStandaloneIntRaw_20260604_Wip(int event_address)
+{
+    short member_slot = 0;
+
+    reinterpret_cast<TrailEventRunner_004165f0_fresh*>(event_address)->
+        OtPrimeActiveTrailEventContextDependency_004165f0_fresh();
+    do {
+        int member_index = member_slot;
+        if (*reinterpret_cast<int*>(
+                event_address + 0x2a + member_index * 4) == 1) {
+            g_trailEventRuntimeState.first_argument =
+                reinterpret_cast<char*>(g_journeyState) +
+                member_index * 0x0f + 0xc0;
+            g_trailEventRuntimeState.
+                OtSetTrailEventTextDependency_004165f0_fresh(0x2c8);
+            *reinterpret_cast<int*>(
+                event_address + 0x2a + member_index * 4) = 0;
+
+            if (OtCountLivingPartyMembers_RealCpp(g_journeyState) > 0 ||
+                *reinterpret_cast<short*>(event_address + 6) == 1) {
+                PTR_SendMessageA_0040feb0(
+                    g_trailEventDialogWindow,
+                    0x477,
+                    static_cast<unsigned short>(
+                        *reinterpret_cast<short*>(event_address + 6)),
+                    reinterpret_cast<long>(g_trailEventMessageBuffer));
+            }
+        }
+        ++member_slot;
+    } while (member_slot < 5);
+}
+#endif
+
+#if defined(OTWIN_ENABLE_RUN_PARTY_RECOVERY_FRESH_STANDALONE_INT_REGISTER)
+extern "C" void __fastcall
+OtRunPartyRecoveryEventStandaloneIntRegister_20260604_Wip(int event_address)
+{
+    short member_slot = 0;
+    register int member_index;
+    register int one = 1;
+
+    reinterpret_cast<TrailEventRunner_004165f0_fresh*>(event_address)->
+        OtPrimeActiveTrailEventContextDependency_004165f0_fresh();
+    do {
+        member_index = member_slot;
+        if (*reinterpret_cast<int*>(
+                event_address + 0x2a + member_index * 4) == one) {
+            g_trailEventRuntimeState.first_argument =
+                reinterpret_cast<char*>(g_journeyState) +
+                member_index * 0x0f + 0xc0;
+            g_trailEventRuntimeState.
+                OtSetTrailEventTextDependency_004165f0_fresh(0x2c8);
+            *reinterpret_cast<int*>(
+                event_address + 0x2a + member_index * 4) = 0;
+
+            if (OtCountLivingPartyMembers_RealCpp(g_journeyState) > 0 ||
+                *reinterpret_cast<short*>(event_address + 6) == one) {
+                PTR_SendMessageA_0040feb0(
+                    g_trailEventDialogWindow,
+                    0x477,
+                    static_cast<unsigned short>(
+                        *reinterpret_cast<short*>(event_address + 6)),
+                    reinterpret_cast<long>(g_trailEventMessageBuffer));
+            }
+        }
+        ++member_slot;
+    } while (member_slot < 5);
+}
+#endif
+
+#if defined(OTWIN_ENABLE_RUN_PARTY_RECOVERY_FRESH_STANDALONE_INT_RELOAD_CLEAR)
+extern "C" void __fastcall
+OtRunPartyRecoveryEventStandaloneIntReloadClear_20260604_Wip(int event_address)
+{
+    short member_slot = 0;
+
+    reinterpret_cast<TrailEventRunner_004165f0_fresh*>(event_address)->
+        OtPrimeActiveTrailEventContextDependency_004165f0_fresh();
+    do {
+        int member_index = member_slot;
+        if (*reinterpret_cast<int*>(
+                event_address + 0x2a + member_index * 4) == 1) {
+            g_trailEventRuntimeState.first_argument =
+                reinterpret_cast<char*>(g_journeyState) +
+                member_index * 0x0f + 0xc0;
+            g_trailEventRuntimeState.
+                OtSetTrailEventTextDependency_004165f0_fresh(0x2c8);
+            member_index = member_slot;
+            *reinterpret_cast<int*>(
+                event_address + member_index * 4 + 0x2a) = 0;
+
+            if (OtCountLivingPartyMembers_RealCpp(g_journeyState) > 0 ||
+                *reinterpret_cast<short*>(event_address + 6) == 1) {
+                PTR_SendMessageA_0040feb0(
+                    g_trailEventDialogWindow,
+                    0x477,
+                    static_cast<unsigned short>(
+                        *reinterpret_cast<short*>(event_address + 6)),
+                    reinterpret_cast<long>(g_trailEventMessageBuffer));
+            }
+        }
+        ++member_slot;
+    } while (member_slot < 5);
+}
+#endif
+
+#if defined(OTWIN_ENABLE_RUN_PARTY_RECOVERY_FRESH_STANDALONE_INT_SHORT_INDEX)
+extern "C" void __fastcall
+OtRunPartyRecoveryEventStandaloneIntShortIndex_20260604_Wip(int event_address)
+{
+    short member_slot = 0;
+
+    reinterpret_cast<TrailEventRunner_004165f0_fresh*>(event_address)->
+        OtPrimeActiveTrailEventContextDependency_004165f0_fresh();
+    do {
+        if (*reinterpret_cast<int*>(
+                event_address + 0x2a + member_slot * 4) == 1) {
+            g_trailEventRuntimeState.first_argument =
+                reinterpret_cast<char*>(g_journeyState) +
+                member_slot * 0x0f + 0xc0;
+            g_trailEventRuntimeState.
+                OtSetTrailEventTextDependency_004165f0_fresh(0x2c8);
+            *reinterpret_cast<int*>(
+                event_address + 0x2a + member_slot * 4) = 0;
+
+            if (OtCountLivingPartyMembers_RealCpp(g_journeyState) > 0 ||
+                *reinterpret_cast<short*>(event_address + 6) == 1) {
+                PTR_SendMessageA_0040feb0(
+                    g_trailEventDialogWindow,
+                    0x477,
+                    static_cast<unsigned short>(
+                        *reinterpret_cast<short*>(event_address + 6)),
+                    reinterpret_cast<long>(g_trailEventMessageBuffer));
+            }
+        }
+        ++member_slot;
+    } while (member_slot < 5);
+}
+#endif
+
+#if defined(OTWIN_ENABLE_RUN_PARTY_RECOVERY_FRESH_METHOD_EVENT_INT)
+void TrailEventRunner_004165f0_fresh::
+    OtRunPartyRecoveryEventMethodEventInt_20260604_Wip()
+{
+    short member_slot = 0;
+    int event_address = reinterpret_cast<int>(this);
+
+    OtPrimeActiveTrailEventContextDependency_004165f0_fresh();
+    do {
+        int member_index = member_slot;
+        if (*reinterpret_cast<int*>(
+                event_address + 0x2a + member_index * 4) == 1) {
+            g_trailEventRuntimeState.first_argument =
+                reinterpret_cast<char*>(g_journeyState) +
+                member_index * 0x0f + 0xc0;
+            g_trailEventRuntimeState.
+                OtSetTrailEventTextDependency_004165f0_fresh(0x2c8);
+            *reinterpret_cast<int*>(
+                event_address + 0x2a + member_index * 4) = 0;
+
+            if (OtCountLivingPartyMembers_RealCpp(g_journeyState) > 0 ||
+                *reinterpret_cast<short*>(event_address + 6) == 1) {
+                PTR_SendMessageA_0040feb0(
+                    g_trailEventDialogWindow,
+                    0x477,
+                    static_cast<unsigned short>(
+                        *reinterpret_cast<short*>(event_address + 6)),
+                    reinterpret_cast<long>(g_trailEventMessageBuffer));
+            }
+        }
+        ++member_slot;
+    } while (member_slot < 5);
+}
+#endif
+
+#if defined(OTWIN_ENABLE_RUN_PARTY_RECOVERY_FRESH_PENDING_VALUE_LOCAL)
+void TrailEventRunner_004165f0_fresh::
+    OtRunPartyRecoveryEventPendingValueLocal_20260604_Wip()
+{
+    short member_slot = 0;
+
+    OtPrimeActiveTrailEventContextDependency_004165f0_fresh();
+    do {
+        int member_index = member_slot;
+        int pending_value = party_member_event_pending[member_index];
+        if (pending_value == 1) {
+            g_trailEventRuntimeState.first_argument =
+                &g_journeyState->party_member_names[member_index][0];
+            g_trailEventRuntimeState.
+                OtSetTrailEventTextDependency_004165f0_fresh(0x2c8);
+            party_member_event_pending[member_index] = 0;
+
+            if (OtCountLivingPartyMembers_RealCpp(g_journeyState) > 0 ||
+                message_count == 1) {
+                PTR_SendMessageA_0040feb0(
+                    g_trailEventDialogWindow,
+                    0x477,
+                    static_cast<unsigned short>(message_count),
+                    reinterpret_cast<long>(g_trailEventMessageBuffer));
+            }
+        }
+        ++member_slot;
+    } while (member_slot < 5);
+}
+#endif
+
+#if defined(OTWIN_ENABLE_RUN_PARTY_RECOVERY_FRESH_PENDING_VALUE_INT_RAW)
+void TrailEventRunner_004165f0_fresh::
+    OtRunPartyRecoveryEventPendingValueIntRaw_20260604_Wip()
+{
+    short member_slot = 0;
+    int event_address = reinterpret_cast<int>(this);
+
+    OtPrimeActiveTrailEventContextDependency_004165f0_fresh();
+    do {
+        int member_index = member_slot;
+        int pending_value =
+            *reinterpret_cast<int*>(
+                event_address + 0x2a + member_index * 4);
+        if (pending_value == 1) {
+            g_trailEventRuntimeState.first_argument =
+                reinterpret_cast<char*>(g_journeyState) +
+                member_index * 0x0f + 0xc0;
+            g_trailEventRuntimeState.
+                OtSetTrailEventTextDependency_004165f0_fresh(0x2c8);
+            *reinterpret_cast<int*>(
+                event_address + 0x2a + member_index * 4) = 0;
+
+            if (OtCountLivingPartyMembers_RealCpp(g_journeyState) > 0 ||
+                *reinterpret_cast<short*>(event_address + 6) == 1) {
+                PTR_SendMessageA_0040feb0(
+                    g_trailEventDialogWindow,
+                    0x477,
+                    static_cast<unsigned short>(
+                        *reinterpret_cast<short*>(event_address + 6)),
+                    reinterpret_cast<long>(g_trailEventMessageBuffer));
+            }
+        }
+        ++member_slot;
+    } while (member_slot < 5);
+}
+#endif
+
+#if defined(OTWIN_ENABLE_RUN_PARTY_RECOVERY_FRESH_CLEAR_INT_AFTER_FORMAT)
+void TrailEventRunner_004165f0_fresh::
+    OtRunPartyRecoveryEventClearIntAfterFormat_20260604_Wip()
+{
+    short member_slot = 0;
+
+    OtPrimeActiveTrailEventContextDependency_004165f0_fresh();
+    do {
+        int member_index = member_slot;
+        if (party_member_event_pending[member_index] == 1) {
+            g_trailEventRuntimeState.first_argument =
+                &g_journeyState->party_member_names[member_index][0];
+            g_trailEventRuntimeState.
+                OtSetTrailEventTextDependency_004165f0_fresh(0x2c8);
+            {
+                int event_address = reinterpret_cast<int>(this);
+                *reinterpret_cast<int*>(
+                    event_address + 0x2a + member_index * 4) = 0;
+            }
+
+            if (OtCountLivingPartyMembers_RealCpp(g_journeyState) > 0 ||
+                message_count == 1) {
+                PTR_SendMessageA_0040feb0(
+                    g_trailEventDialogWindow,
+                    0x477,
+                    static_cast<unsigned short>(message_count),
+                    reinterpret_cast<long>(g_trailEventMessageBuffer));
+            }
+        }
+        ++member_slot;
+    } while (member_slot < 5);
+}
+#endif
+
+#if defined(OTWIN_ENABLE_RUN_PARTY_RECOVERY_FRESH_VOLATILE_CLEAR_BASE)
+void TrailEventRunner_004165f0_fresh::
+    OtRunPartyRecoveryEventVolatileClearBase_20260604_Wip()
+{
+    short member_slot = 0;
+    volatile int clear_event_address = reinterpret_cast<int>(this);
+
+    OtPrimeActiveTrailEventContextDependency_004165f0_fresh();
+    do {
+        int member_index = member_slot;
+        if (party_member_event_pending[member_index] == 1) {
+            g_trailEventRuntimeState.first_argument =
+                &g_journeyState->party_member_names[member_index][0];
+            g_trailEventRuntimeState.
+                OtSetTrailEventTextDependency_004165f0_fresh(0x2c8);
+            *reinterpret_cast<int*>(
+                clear_event_address + 0x2a + member_index * 4) = 0;
+
+            if (OtCountLivingPartyMembers_RealCpp(g_journeyState) > 0 ||
+                message_count == 1) {
+                PTR_SendMessageA_0040feb0(
+                    g_trailEventDialogWindow,
+                    0x477,
+                    static_cast<unsigned short>(message_count),
+                    reinterpret_cast<long>(g_trailEventMessageBuffer));
+            }
+        }
+        ++member_slot;
+    } while (member_slot < 5);
+}
+#endif
+
+#if defined(OTWIN_ENABLE_RUN_PARTY_RECOVERY_FRESH_NO_GLOBAL_INT_RAW)
+#pragma optimize("g", off)
+extern "C" void __fastcall
+OtRunPartyRecoveryEventNoGlobalIntRaw_20260604_Wip(int event_address)
+{
+    short member_slot = 0;
+
+    reinterpret_cast<TrailEventRunner_004165f0_fresh*>(event_address)->
+        OtPrimeActiveTrailEventContextDependency_004165f0_fresh();
+    do {
+        int member_index = member_slot;
+        if (*reinterpret_cast<int*>(
+                event_address + 0x2a + member_index * 4) == 1) {
+            g_trailEventRuntimeState.first_argument =
+                reinterpret_cast<char*>(g_journeyState) +
+                member_index * 0x0f + 0xc0;
+            g_trailEventRuntimeState.
+                OtSetTrailEventTextDependency_004165f0_fresh(0x2c8);
+            *reinterpret_cast<int*>(
+                event_address + 0x2a + member_index * 4) = 0;
+
+            if (OtCountLivingPartyMembers_RealCpp(g_journeyState) > 0 ||
+                *reinterpret_cast<short*>(event_address + 6) == 1) {
+                PTR_SendMessageA_0040feb0(
+                    g_trailEventDialogWindow,
+                    0x477,
+                    static_cast<unsigned short>(
+                        *reinterpret_cast<short*>(event_address + 6)),
+                    reinterpret_cast<long>(g_trailEventMessageBuffer));
+            }
+        }
+        ++member_slot;
+    } while (member_slot < 5);
+}
+#pragma optimize("g", on)
 #endif
 
 #pragma optimize("", on)

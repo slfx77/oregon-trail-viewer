@@ -607,3 +607,37 @@ Conclusion for this pass: no byte-identical or mask-only-valid readable
 semantic C++ candidate was found. The only mask-only-valid candidate remains
 the naked schedule reference, which is useful for documenting the exact
 instruction schedule but is not a readable semantic promotion target.
+
+## 2026-06-04 direct-import continuation
+
+Scope stayed limited to
+`src/otwin/_recovery/graphics/load_raw_indexed_bitmap_20260603_wip.cpp`.
+No manifest, backlog, exact scaffold, generated file, or product source was
+edited.
+
+Added readable source-only probes for direct Win32 imports and alternate
+`SizeofResource`/`FreeResource` scheduling:
+
+- `OtLoadRawIndexedBitmapSizeofVolatileValueFreeLocal_00410490_Wip`
+- `OtLoadRawIndexedBitmapSizeofUnionFreeLocal_00410490_Wip`
+- `OtLoadRawIndexedBitmapDirectImportFreeLocal_00410490_Wip`
+- `OtLoadRawIndexedBitmapDirectImportFreeLocalComma_00410490_Wip`
+- `OtLoadRawIndexedBitmapDirectImportVolatileTailComma_00410490_Wip`
+
+Best verified readable candidate:
+
+```text
+?OtLoadRawIndexedBitmapDirectImportFreeLocal_00410490_Wip@RawIndexedBitmapLoad_00410490_20260603Wip@@QAEPAU1@PAXHHPBX@Z
+artifact: artifacts\codex-load-raw-indexed-20260604\probe2
+candidate RVA: 0x00001f30
+raw residual: 57/191
+```
+
+Mask status: not mask-only-valid. Thirty-six bytes are legal import/IAT
+operand material, but the remaining bytes include real instruction-order drift
+in the initial `GlobalAlloc` setup and tail register/order drift near the
+resource-copy cleanup.
+
+The only mask-only-valid shape remains the naked schedule reference at
+`36/191`; it is still a schedule oracle, not a readable semantic promotion
+target.

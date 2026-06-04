@@ -248,3 +248,37 @@ hard blockers are still:
   `SI=route_stop_flags`, and `DX=spare_mask`; the tied `41/113` shapes still
   emit `EDI=g_journeyState`, `EDX=&route_stop_flags`, `SI=route_stop_flags`,
   and `CX=spare_mask`.
+
+## 2026-06-04 Codex extra probe pass
+
+Scope stayed limited to
+`src/otwin/_recovery/trail/run_broken_wagon_axle_event_20260603_wip.cpp`.
+No manifest, backlog, exact scaffold, generated file, product TU, or sibling
+broken-wagon lane was edited.
+
+Added a second disabled probe guard,
+`OTWIN_ENABLE_RUN_BROKEN_WAGON_AXLE_EVENT_20260604_CODEX_WIP`, containing
+`ProbeAA` through `ProbeAF` plus fast-tail variants. These probes are absent
+unless both the 20260603 WIP guard and the Codex guard are enabled.
+
+Best verified symbol remains:
+
+```text
+?OtRunBrokenWagonAxleEventProbeE_20260603@TrailEventRunner_BrokenWagonAxle_20260603@@QAEXXZ
+artifact: a\axle_codex_base
+candidate RVA: 0x00060200
+raw residual: 41/113
+```
+
+The new probe batch in `a\axle_codex_probe1` did not improve the row:
+
+```text
+ProbeAA-ProbeAD, ProbeAF, FastProbeA: 103/113
+ProbeAE, FastProbeB:                 101/113
+```
+
+Enabling the new guard also perturbed `ProbeE` to the bad `103/113` layout in
+that artifact. No byte-identical or mask-only-valid readable candidate was
+found. The remaining non-maskable bytes are still the resolver argument
+`DX/EDX` versus target `AX/EAX`, and the tail register/addressing split versus
+the original route-stop flag pointer and spare-mask allocation.

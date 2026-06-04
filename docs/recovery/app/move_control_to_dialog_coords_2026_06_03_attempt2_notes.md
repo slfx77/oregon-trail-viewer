@@ -353,3 +353,35 @@ Promotable: no. No byte-identical or mask-only-valid semantic candidate was
 found. The best 2026-06-04 probe only ties the previous `64/170` residual, and
 the hard blockers remain real instruction-order/register-schedule differences,
 not maskable address operands.
+
+## 2026-06-04 tail-register continuation
+
+Scope stayed limited to
+`src/otwin/_recovery/app/move_control_to_dialog_coords_20260603_attempt2_wip.cpp`.
+No manifest, backlog, exact scaffold, generated file, product TU, or notes
+outside this file were edited by the worker pass.
+
+Additional probes were added to test child-id load order, call-assignment
+forms, and late tail argument registers. Best verified symbol:
+
+```text
+_OtMoveControlToDialogCoordsTailRegisterArgsAliasOn_20260604_Wip
+artifact: O:\a\move_ctrl_codex_20260604_variants1
+candidate RVA: 0x00002820
+raw residual: 55/170
+```
+
+Legal masks still cover only these operand ranges:
+
+```text
+0x0e-0x11  IsWindow
+0x3d-0x40  GetWindowRect
+0x9e-0xa1  SetWindowPos
+```
+
+After those legal masks, `43` non-maskable bytes remain. The new tail-register
+variant improves the final `SetWindowPos` argument setup versus the prior
+`64/170` best, but the row is still blocked by real `GetDlgItem` load/control
+ID order, `ScreenToClient` load/LEA order, and middle rectangle arithmetic
+scheduling drift. No byte-identical or mask-only-valid semantic candidate was
+found.

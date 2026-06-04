@@ -259,3 +259,55 @@ Updated blocker characterization:
 - No byte-identical candidate found. No mask-only-valid candidate found:
   `Alt85` has real branch bytes and changed owner/dc register roles, and
   `Alt34`/`Alt71` still have non-maskable spill/test/register-schedule drift.
+
+2026-06-04 Alt90-Alt99 continuation:
+- Owned WIP changed:
+  `src/otwin/_recovery/river/update_river_crossing_overlay_20260603_wip.cpp`.
+  Added default-disabled probes `Alt90`-`Alt99`; the probe macro remains
+  `OTWIN_ENABLE_UPDATE_RIVER_CROSSING_OVERLAY_20260603_PROBES 0`.
+- Rebuilt current standalone baseline under `O:\rco604_baseline`; confirmed
+  `Alt34` and `Alt71` still measure `92/114`, and `Alt85` measures `96/114`.
+- New standalone enabled artifacts:
+  - `O:\rco604_alt90_94\update_river_crossing_overlay_20260603_wip.dll`
+  - `O:\rco604_alt95_99\update_river_crossing_overlay_20260603_wip.dll`
+- Default-disabled compile check:
+  `C:\msdev\bin\cl.exe /nologo /c /Gd /Zl /O1
+  /Fo:O:\rco604_default_disabled\update_river_crossing_overlay_20260603_wip.obj
+  src\otwin\_recovery\river\update_river_crossing_overlay_20260603_wip.cpp`
+  succeeded.
+
+Additional standalone residual table:
+
+| Symbol | Artifact | Raw diff | Notes |
+| --- | --- | ---: | --- |
+| `?Alt90@RcoState603@@QAEXPAX0@Z` | `O:\rco604_alt90_94` | `108/114` | Nonvolatile dummy assignment is optimized away; loses the gate/prologue shape. |
+| `?Alt91@RcoState603@@QAEXPAX0@Z` | `O:\rco604_alt90_94` | `88/114` | Exact prologue plus hard `jne` and volatile dword stack store. |
+| `?Alt92@RcoState603@@QAEXPAX0@Z` | `O:\rco604_alt90_94` | `113/114` | Nonvolatile compare result collapses to the old byte-test class. |
+| `?Alt93@RcoState603@@QAEXPAX0@Z` | `O:\rco604_alt90_94` | `102/114` | Volatile compare result keeps arithmetic/store bytes after the compare. |
+| `?Alt94@RcoState603@@QAEXPAX0@Z` | `O:\rco604_alt90_94` | `107/114` | Duplicate owner assignment deletes the gate and regresses to no-prologue body shape. |
+| `?Alt95@RcoState603@@QAEXPAX0@Z` | `O:\rco604_alt95_99` | `97/114` | Volatile byte store shortens the branch payload but shifts the matching body less favorably. |
+| `?Alt96@RcoState603@@QAEXPAX0@Z` | `O:\rco604_alt95_99` | `87/114` | New best raw diagnostic: exact prologue, exact post-gate body schedule, hard `jne` plus volatile word store in between. |
+| `?Alt97@RcoState603@@QAEXPAX0@Z` | `O:\rco604_alt95_99` | `97/114` | Volatile byte read has the same non-maskable branch/read class as `Alt95`. |
+| `?Alt98@RcoState603@@QAEXPAX0@Z` | `O:\rco604_alt95_99` | `97/114` | Volatile short read has the same non-maskable branch/read class as `Alt95`. |
+| `?Alt99@RcoState603@@QAEXPAX0@Z` | `O:\rco604_alt95_99` | `97/114` | Volatile dword read has the same non-maskable branch/read class as `Alt95`. |
+
+`Alt96` disassembly finding:
+- `Alt96` matches the original instruction stream from function start through
+  `mov esi,ecx`, except for the global operand bytes at offsets `0x04-0x07`.
+- It then emits non-maskable bytes:
+  `75 07; 66 c7 44 24 0e 00 00`
+  (`jne` around a volatile word stack store).
+- After that inserted branch/store block, the layer updates, owner load,
+  backdrop call setup, sprite-layer calls, remaining-layer call, saved-register
+  restores, local-stack release, and `ret 8` all follow the original schedule,
+  but shifted by the inserted bytes.
+- Legal mask closure is still not defensible. The global operand and direct
+  call rel32 operands would be maskable only after the instruction stream
+  aligns; the current residual includes real branch/store bytes and shifted
+  call sites.
+
+Updated best status:
+- Best raw standalone symbol is now
+  `?Alt96@RcoState603@@QAEXPAX0@Z` at `87/114`.
+- No byte-identical candidate found.
+- No mask-only-valid candidate found.

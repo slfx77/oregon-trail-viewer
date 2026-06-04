@@ -356,3 +356,46 @@ Mask status:
   scaled `[esi+ebp*4+0x2a]` operands for both compare and clear.
 
 Result: not byte-closed and not mask-valid.
+
+## 2026-06-04 standalone-int continuation
+
+Scope stayed limited to
+`src/otwin/_recovery/trail/run_party_recovery_event_fresh_20260603_wip.cpp`.
+No manifest, backlog, exact scaffold, generated file, or product source was
+edited.
+
+Best verified result from this continuation remains the manifest-adjacent
+semantic candidate:
+
+```text
+@OtRunPartyRecoveryEvent_000165f0_SemanticCandidate@4
+raw residual: 113/139
+```
+
+New verified probes
+`@OtRunPartyRecoveryEventStandaloneIntRaw_20260604_Wip@4`,
+`@OtRunPartyRecoveryEventStandaloneIntRegister_20260604_Wip@4`, and
+`@OtRunPartyRecoveryEventStandaloneIntShortIndex_20260604_Wip@4` also tied at
+`113/139`; reload and method variants regressed.
+
+The remaining bytes are still not legal masks. The hard loop mismatch is the
+same cached-slot shape:
+
+```asm
+movsx eax,di
+lea   ebp,[esi+eax*4+2a]
+cmp   [ebp],ebx
+...
+mov   [ebp],0
+```
+
+instead of the original scaled-index form:
+
+```asm
+movsx ebp,di
+cmp   [esi+ebp*4+2a],ebx
+...
+mov   [esi+ebp*4+2a],0
+```
+
+No readable byte-identical or mask-only-valid closure was found.
