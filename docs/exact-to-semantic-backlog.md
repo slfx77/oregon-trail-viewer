@@ -7,7 +7,7 @@ Current denominator (after the tenth WIP semantic scaffold-drain redirect
 and the 2026-05-26 no-ASM WIP closes):
 
 - Total functions: `787` (EXE) + `69` (DLL) = `856`
-- Active manifest byte-match baseline: **`699/856`**. The 157 failures are
+- Active manifest byte-match baseline: **`700/856`**. The 156 failures are
   deliberate recovery-source replacements for `_emit` scaffolds and are the
   current reshape queue, not accidental regressions.
 - Last full byte-perfect manifest verification before the WIP redirect:
@@ -19,7 +19,20 @@ and the 2026-05-26 no-ASM WIP closes):
   domain names, subsystem headers, and byte closure. Buildable recovery WIP
   candidates do not count as product semantic until they move out of
   `src/otwin/_recovery/`.
-- Latest WIP manifest verification: `699/856` on 2026-06-03 after
+- Latest WIP manifest verification: `700/856` on 2026-06-04 after
+  promoting `OtRunWagonFireEvent_00018040` from readable product-tree source
+  in `src/otwin/trail/wagon_fire_event_20260604.cpp`. The promoted shape
+  preserves wagon-fire supply loss rolls for wheels, food, axles, tongues,
+  bullets, and clothing, then primes the event context, applies/records
+  clamped losses, formats message `0x33c`, and posts the trail-event dialog
+  message when party/dialog state allows it. Masks cover only VC4 EH metadata,
+  global data operands, USER32 import/function-pointer operands, and
+  direct/member-call displacements. The layout-sensitive `write_char` and
+  `OtMfcSehUnwindFunclet_00422080` hardcoded candidate RVAs were re-anchored
+  to the current VC4 link at `0x00073fe0` and `0x0006b6e0`. Full
+  `match-functions.ps1 -SummaryOnly -AllowMismatches` against
+  `a\current156` reports the remaining `156` failures as WIP semantic
+  conversions. Previous WIP verification: `699/856` on 2026-06-03 after
   promoting `OtResumeTrailTravelView_0002a950` from readable product-tree
   source in `src/otwin/trail/resume_trail_travel_view_20260603.cpp`. The
   promoted shape preserves trail view repainting, map progress reset/advance,

@@ -228,3 +228,191 @@ journey-state global load operand; all other residual bytes are opcode,
 register, branch, or schedule drift.
 
 No manifest, backlog, scaffold, or product source files were edited.
+
+## 2026-06-04 continuation
+
+Scope remained limited to
+`src/otwin/_recovery/trail/trail_viewport_strip_scroll_20260603_wip.cpp` and
+this notes file. The probe TU is still default-disabled with `#if 0`.
+
+The first full build from the normal repository path failed at link time with
+`link.exe`: `The filename or extension is too long`. Re-running from the short
+`O:\` repository mapping fixed the path-length issue while preserving artifact
+dirs under `a\strip_*`.
+
+Baseline artifact:
+
+```text
+O:\a\strip_20260604_baseline_o
+```
+
+Baseline measurements:
+
+```text
+?OtAdvanceTrailViewportStripScrollAlt4_00407000_RealCpp@TrailTravelViewport_00407000@@QAEXHI@Z
+raw residual: 62/157
+
+full manifest summary with -AllowMismatches:
+match:    699
+mismatch: 157
+```
+
+New enabled-probe artifacts:
+
+```text
+O:\a\strip_20260604_probe1
+O:\a\strip_20260604_probe2
+O:\a\strip_20260604_d2norecy
+```
+
+Additional measured symbols:
+
+```text
+?OtAdvanceTrailViewportStripScrollWip57_00407000_RealCpp@TrailTravelViewport_00407000_20260603@@QAEXHI@Z
+?OtAdvanceTrailViewportStripScrollWip58_00407000_RealCpp@TrailTravelViewport_00407000_20260603@@QAEXHI@Z
+?OtAdvanceTrailViewportStripScrollWip59_00407000_RealCpp@TrailTravelViewport_00407000_20260603@@QAEXHI@Z
+?OtAdvanceTrailViewportStripScrollWip60_00407000_RealCpp@TrailTravelViewport_00407000_20260603@@QAEXHI@Z
+?OtAdvanceTrailViewportStripScrollWip61_00407000_RealCpp@TrailTravelViewport_00407000_20260603@@QAEXHI@Z
+?OtAdvanceTrailViewportStripScrollWip62_00407000_RealCpp@TrailTravelViewport_00407000_20260603@@QAEXHI@Z
+?OtAdvanceTrailViewportStripScrollWip63_00407000_RealCpp@TrailTravelViewport_00407000_20260603@@QAEXHI@Z
+?OtAdvanceTrailViewportStripScrollWip64_00407000_RealCpp@TrailTravelViewport_00407000_20260603@@QAEXHI@Z
+?OtAdvanceTrailViewportStripScrollWip65_00407000_RealCpp@TrailTravelViewport_00407000_20260603@@QAEXHI@Z
+?OtAdvanceTrailViewportStripScrollWip66_00407000_RealCpp@TrailTravelViewport_00407000_20260603@@QAEXHI@Z
+?OtAdvanceTrailViewportStripScrollWip67_00407000_RealCpp@TrailTravelViewport_00407000_20260603@@QAEXHI@Z
+?OtAdvanceTrailViewportStripScrollWip68_00407000_RealCpp@TrailTravelViewport_00407000_20260603@@QAEXHI@Z
+?OtAdvanceTrailViewportStripScrollWip69_00407000_RealCpp@TrailTravelViewport_00407000_20260603@@QAEXHI@Z
+?OtAdvanceTrailViewportStripScrollWip70_00407000_RealCpp@TrailTravelViewport_00407000_20260603@@QAEXHI@Z
+?OtAdvanceTrailViewportStripScrollWip71_00407000_RealCpp@TrailTravelViewport_00407000_20260603@@QAEXHI@Z
+?OtAdvanceTrailViewportStripScrollWip72_00407000_RealCpp@TrailTravelViewport_00407000_20260603@@QAEXHI@Z
+?OtAdvanceTrailViewportStripScrollWip73_00407000_RealCpp@TrailTravelViewport_00407000_20260603@@QAEXHI@Z
+?OtAdvanceTrailViewportStripScrollWip74_00407000_RealCpp@TrailTravelViewport_00407000_20260603@@QAEXHI@Z
+?OtAdvanceTrailViewportStripScrollWip75_00407000_RealCpp@TrailTravelViewport_00407000_20260603@@QAEXHI@Z
+?OtAdvanceTrailViewportStripScrollWip76_00407000_RealCpp@TrailTravelViewport_00407000_20260603@@QAEXHI@Z
+```
+
+New measurement table:
+
+```text
+Wip57  RVA 0x0006c510   77/157  direct route_strip_x in both branch arms; regressed branch/origin schedule
+Wip58  RVA 0x0006c5b0   52/157  subtract origin before the positive-progress branch; shorter branch, still eax product
+Wip59  RVA 0x0006c650   81/157  0 < progress_span orientation; large branch/register regression
+Wip60  RVA 0x0006c6f0   68/157  separate span_product local; tail/register regression
+Wip61  RVA 0x0006c790   51/157  casted span multiply; same hard product/origin issue plus small ordering drift
+Wip62  RVA 0x0006c830   64/157  char-offset origin with register local; tail/register regression
+Wip63  RVA 0x0006c8d0   47/157  char-offset origin without register; folded to Wip24-family blocker
+Wip64  RVA 0x0006c970   47/157  explicit this-cast first-clamp reads; folded to Wip24-family blocker
+Wip65  RVA 0x0006ca10   47/157  inline char-offset clip field reads; folded to Wip24-family blocker
+Wip66  RVA 0x0006cab0   47/157  negated clamp predicates; folded to Wip24-family blocker
+Wip67  RVA 0x0006cb50  144/157  volatile span store; stack/register blow-up
+Wip68  RVA 0x0006cc00  149/157  volatile span store plus field multiply; stack/register blow-up
+Wip69  RVA 0x0006ccb0   65/157  span pointer store; returned to Alt4-style post-idiv drift
+Wip70  RVA 0x0006cd50   65/157  char-offset span reload multiply; returned to Alt4-style post-idiv drift
+Wip71  RVA 0x0006cdf0   64/157  origin loaded before multiply; post-idiv/order regression
+Wip72  RVA 0x0006ce90   47/157  non-register progress_span; folded to Wip24-family blocker
+Wip73  RVA 0x0006cf30   47/157  clip declared after multiply; folded to Wip24-family blocker
+Wip74  RVA 0x0006cfd0   49/157  register short origin; near structural blocker but worse tail schedule
+Wip75  RVA 0x0006d070   47/157  assignment-expression first clamp; folded to Wip24-family blocker
+Wip76  RVA 0x0006d110   51/157  reversed clamp comparisons; small tail/branch regression
+```
+
+The retained best raw candidate remains:
+
+```text
+?OtAdvanceTrailViewportStripScrollWip26_00407000_RealCpp@TrailTravelViewport_00407000_20260603@@QAEXHI@Z
+raw residual: 45/157
+```
+
+`Wip26` still wins on raw count by moving some tail bytes back into alignment,
+but its non-maskable mid-body drift is structurally worse than Wip24: it loads
+`route_strip_x` into `dx` before the span store, uses `imul eax,edi`, moves the
+clip base into `edi`, and emits extra `movsx`/branch scheduling around the
+positive-progress path.
+
+The retained best structural source remains the Wip8/Wip24/Wip40/Wip63-family
+shape:
+
+```text
+?OtAdvanceTrailViewportStripScrollWip24_00407000_RealCpp@TrailTravelViewport_00407000_20260603@@QAEXHI@Z
+raw residual: 47/157
+```
+
+It preserves the original post-divide width load and span store:
+
+```asm
+mov  edx,[ecx+9Ch]
+mov  [ecx+268h],eax
+```
+
+but VC4 still chooses the wrong product/origin register roles:
+
+```asm
+; original
+imul  edi,eax
+movsx eax,word ptr [ecx+28Ch]
+
+; Wip24-family
+imul  eax,edi
+movsx edi,word ptr [ecx+28Ch]
+```
+
+The first clamp also remains a real code-shape blocker. Source-level alias,
+cast, assignment-expression, negated predicate, and char-offset variants either
+fold back to the live-register compare or regress:
+
+```asm
+; original
+mov [ecx+274h],edx
+cmp [ecx+274h],esi
+jge ...
+
+; Wip24-family
+mov [ecx+274h],edx
+cmp edx,esi
+jge ...
+```
+
+Only decimal offsets `2-5` (`0x2..0x5`) are maskable as the relocated
+`g_journeyState` global load operand. No byte-identical or mask-only-valid
+candidate was found.
+
+Backend flag spike:
+
+```text
+O:\a\strip_20260604_d2norecy
+Wip24 51/157
+Wip26 49/157
+Wip63 47/157
+Wip72 47/157
+Wip73 47/157
+Wip75 47/157
+```
+
+The global `/d2norecy` check did not improve the best raw or structural shapes;
+it worsened `Wip24`/`Wip26` and left the structural clones at `47/157`.
+
+Final disabled-state verification artifact:
+
+```text
+O:\a\strip_20260604_final_disabled
+```
+
+Focused diff in the final disabled-state build:
+
+```text
+?OtAdvanceTrailViewportStripScrollAlt4_00407000_RealCpp@TrailTravelViewport_00407000@@QAEXHI@Z
+raw residual: 62/157
+```
+
+Full manifest summary with `-AllowMismatches` in the final disabled-state build:
+
+```text
+match:    700
+mismatch: 156
+```
+
+That one-row improvement is unrelated concurrent workspace state:
+`OtRunWagonFireEvent_00018040` no longer appeared in the final failure list,
+and the final build included an out-of-scope `wagon_fire_event_20260604.cpp`.
+The strip-scroll manifest row still fails at `62/157`.
+
+No manifest, backlog, scaffold, product-tree, or generated files were edited.

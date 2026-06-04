@@ -166,3 +166,96 @@ Promotion status:
   advance layer 1 by `(x += 2, y += 1)`, advance layer 0 by `(x += 2, y += 1)`,
   render the backdrop, render layers 1 and 0, then render remaining layers.
   It still does not byte-close under VC4 source-only shaping.
+
+2026-06-04 continuation:
+- Owned WIP changed:
+  `src/otwin/_recovery/river/update_river_crossing_overlay_20260603_wip.cpp`.
+  Added default-disabled probes `Alt61`-`Alt89`; the probe macro remains
+  `OTWIN_ENABLE_UPDATE_RIVER_CROSSING_OVERLAY_20260603_PROBES 0`.
+- Default-disabled compile check:
+  `C:\msdev\bin\cl.exe /nologo /c /Gd /Zl /O1
+  /Fo:a\riveroverlay_20260604_default_disabled\update_river_crossing_overlay_20260603_wip.obj
+  src\otwin\_recovery\river\update_river_crossing_overlay_20260603_wip.cpp`
+  succeeded with probes disabled.
+- Standalone enabled artifacts:
+  - `a\riveroverlay_20260604_baseline\update_river_crossing_overlay_20260603_wip.dll`
+  - `a\riveroverlay_20260604_alt61_75\update_river_crossing_overlay_20260603_wip.dll`
+  - `a\riveroverlay_20260604_alt76_85\update_river_crossing_overlay_20260603_wip.dll`
+  - `a\riveroverlay_20260604_alt86_89\update_river_crossing_overlay_20260603_wip.dll`
+  - `/d2` sweep artifacts: `a\riveroverlay_20260604_d2_nojmp`,
+    `a\riveroverlay_20260604_d2_nojsched`, `a\riveroverlay_20260604_d2_nofpeep`,
+    `a\riveroverlay_20260604_d2_nocombine`, `a\riveroverlay_20260604_d2_nosched`,
+    `a\riveroverlay_20260604_d2_norecy`, `a\riveroverlay_20260604_d2_norisc`,
+    `a\riveroverlay_20260604_d2_noforder`, and
+    `a\riveroverlay_20260604_d2_nostack`.
+- Full candidate build attempts:
+  - `a\riveroverlay_20260604_full` compiled this TU with probes disabled but
+    failed before link completion with `Program 'link.exe' failed to run:
+    The filename or extension is too long`.
+  - Retried through the short `O:\rco604` junction into
+    `a\riveroverlay_20260604_full_o`; compile reached link, then failed with
+    `LINK : fatal error LNK1141: failure during build of exports file`.
+  - No full manifest match was run from these failed full-build attempts.
+
+Standalone residual table:
+
+| Symbol | Artifact | Raw diff | Notes |
+| --- | --- | ---: | --- |
+| `?Alt34@RcoState603@@QAEXPAX0@Z` | `a\riveroverlay_20260604_baseline` | `92/114` | Existing best standalone shape; stack slot plus spill/test gate. |
+| `?Alt40@RcoState603@@QAEXPAX0@Z` | `a\riveroverlay_20260604_baseline` | `92/114` | Same codegen as `Alt34` in this artifact. |
+| `?Alt41@RcoState603@@QAEXPAX0@Z` | `a\riveroverlay_20260604_baseline` | `92/114` | Same codegen as `Alt34` in this artifact. |
+| `?Alt48@RcoState603@@QAEXPAX0@Z` | `a\riveroverlay_20260604_baseline` | `108/114` | Register pointer-local variant remains worse. |
+| `?Alt50@RcoState603@@QAEXPAX0@Z` | `a\riveroverlay_20260604_baseline` | `108/114` | Good later layer roles, but no gate/prologue. |
+| `?Alt60@RcoState603@@QAEXPAX0@Z` | `a\riveroverlay_20260604_baseline` | `113/114` | Register journey pointer remains unusable. |
+| `?Alt61@RcoState603@@QAEXPAX0@Z` | `a\riveroverlay_20260604_alt61_75` | `113/114` | Volatile plain-struct expression still becomes byte test. |
+| `?Alt62@RcoState603@@QAEXPAX0@Z` | `a\riveroverlay_20260604_alt61_75` | `113/114` | Volatile unsigned field did not help. |
+| `?Alt63@RcoState603@@QAEXPAX0@Z` | `a\riveroverlay_20260604_alt61_75` | `113/114` | Empty-if through volatile plain struct did not help. |
+| `?Alt64@RcoState603@@QAEXPAX0@Z` | `a\riveroverlay_20260604_alt61_75` | `113/114` | Goto-to-next form did not help. |
+| `?Alt65@RcoState603@@QAEXPAX0@Z` | `a\riveroverlay_20260604_alt61_75` | `101/114` | First probe to emit `cmp word ptr [eax+56h],0`, but no stack slot and has `je 00`. |
+| `?Alt66@RcoState603@@QAEXPAX0@Z` | `a\riveroverlay_20260604_alt61_75` | `101/114` | Same residual class as `Alt65`. |
+| `?Alt67@RcoState603@@QAEXPAX0@Z` | `a\riveroverlay_20260604_alt61_75` | `101/114` | Same residual class as `Alt65`. |
+| `?Alt68@RcoState603@@QAEXPAX0@Z` | `a\riveroverlay_20260604_alt61_75` | `113/114` | Local-zero compare did not help. |
+| `?Alt69@RcoState603@@QAEXPAX0@Z` | `a\riveroverlay_20260604_alt61_75` | `110/114` | Volatile global-zero compare worsened. |
+| `?Alt70@RcoState603@@QAEXPAX0@Z` | `a\riveroverlay_20260604_alt61_75` | `108/114` | Direct-member no-gate body matches `Alt50` class. |
+| `?Alt71@RcoState603@@QAEXPAX0@Z` | `a\riveroverlay_20260604_alt61_75` | `92/114` | Direct-member body plus gate local collapses to existing best class. |
+| `?Alt72@RcoState603@@QAEXPAX0@Z` | `a\riveroverlay_20260604_alt61_75` | `108/114` | Layer-array local remains worse. |
+| `?Alt73@RcoState603@@QAEXPAX0@Z` | `a\riveroverlay_20260604_alt61_75` | `108/114` | Explicit layer locals remain worse. |
+| `?Alt74@RcoState603@@QAEXPAX0@Z` | `a\riveroverlay_20260604_alt61_75` | `107/114` | Short-circuit owner assignment worsened. |
+| `?Alt75@RcoState603@@QAEXPAX0@Z` | `a\riveroverlay_20260604_alt61_75` | `113/114` | Subtract-zero read did not help. |
+| `?Alt76@RcoState603@@QAEXPAX0@Z` | `a\riveroverlay_20260604_alt76_85` | `101/114` | Nonvolatile stack local did not reserve the original slot. |
+| `?Alt77@RcoState603@@QAEXPAX0@Z` | `a\riveroverlay_20260604_alt76_85` | `94/114` | Stack slot plus exact word compare, but keeps owner-load/`je 00`/stack-test hard bytes. |
+| `?Alt78@RcoState603@@QAEXPAX0@Z` | `a\riveroverlay_20260604_alt76_85` | `101/114` | Nonvolatile byte array did not reserve the original slot. |
+| `?Alt79@RcoState603@@QAEXPAX0@Z` | `a\riveroverlay_20260604_alt76_85` | `94/114` | Same residual class as `Alt77`. |
+| `?Alt80@RcoState603@@QAEXPAX0@Z` | `a\riveroverlay_20260604_alt76_85` | `108/114` | Body-neutral compare result was optimized away. |
+| `?Alt81@RcoState603@@QAEXPAX0@Z` | `a\riveroverlay_20260604_alt76_85` | `103/114` | Volatile compare result adds hard stores. |
+| `?Alt82@RcoState603@@QAEXPAX0@Z` | `a\riveroverlay_20260604_alt76_85` | `103/114` | Emits word compare plus `je 00`, but no stack slot and `mov esi,ecx` is delayed. |
+| `?Alt83@RcoState603@@QAEXPAX0@Z` | `a\riveroverlay_20260604_alt76_85` | `101/114` | Register declaration reorder did not help. |
+| `?Alt84@RcoState603@@QAEXPAX0@Z` | `a\riveroverlay_20260604_alt76_85` | `110/114` | Early dc assignment worsened. |
+| `?Alt85@RcoState603@@QAEXPAX0@Z` | `a\riveroverlay_20260604_alt76_85` | `96/114` | Best diagnostic prologue: bytes `0x00-0x0c` match structurally except global operand, then real branch bytes diverge. |
+| `?Alt86@RcoState603@@QAEXPAX0@Z` | `a\riveroverlay_20260604_alt86_89` | `113/114` | Comma expression through volatile plain struct did not help. |
+| `?Alt87@RcoState603@@QAEXPAX0@Z` | `a\riveroverlay_20260604_alt86_89` | `113/114` | Comma expression through volatile field did not help. |
+| `?Alt88@RcoState603@@QAEXPAX0@Z` | `a\riveroverlay_20260604_alt86_89` | `109/114` | Comma plus volatile stack local worsened. |
+| `?Alt89@RcoState603@@QAEXPAX0@Z` | `a\riveroverlay_20260604_alt86_89` | `109/114` | Comma plus stack-slot read worsened. |
+
+`/d2` sweep on `Alt65`:
+- Tested `/d2nojmp`, `/d2nojsched`, `/d2nofpeep`, `/d2nocombine`,
+  `/d2nosched`, `/d2norecy`, `/d2norisc`, `/d2noforder`, and `/d2nostack`.
+- Best remained `101/114`; `/d2nosched` regressed to `103/114`.
+- None removed the zero-displacement branch or introduced the missing original
+  stack reservation.
+
+Updated blocker characterization:
+- The exact prologue can now be produced by `Alt85`:
+  `sub esp,4; mov eax,[global]; cmp word ptr [eax+56h],0; push ebx; push esi;
+  push edi; mov esi,ecx`. The global operand alone would be maskable.
+- Every source form found that emits the exact word compare needs the
+  comparison result for a real `if`, so VC4 emits hard branch bytes (`je 00`,
+  `jne`, or a branch/load/jump cluster) before the layer updates.
+- Every branch-free/dead expression form either deletes the gate entirely or
+  emits the older byte-test/spill shape.
+- The current best raw residual remains `92/114` (`Alt34`/`Alt40`/`Alt41`/`Alt71`),
+  but `Alt85` is the best retained diagnostic for the now-understood
+  prologue problem.
+- No byte-identical candidate found. No mask-only-valid candidate found:
+  `Alt85` has real branch bytes and changed owner/dc register roles, and
+  `Alt34`/`Alt71` still have non-maskable spill/test/register-schedule drift.

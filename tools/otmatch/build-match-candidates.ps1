@@ -388,6 +388,9 @@ foreach ($sourceRecord in $sourceRecords) {
     if ($sourceFile.Name -eq "window_object_attach_dispatch_20260603.cpp") {
         $compileArgs += "/GX"
     }
+    if ($sourceFile.Name -eq "wagon_fire_event_20260604.cpp") {
+        $compileArgs += "/GX"
+    }
     if ($sourceFile.Name -eq "scaffold_drain_to_50_wip.cpp") {
         $compileArgs += "/Oy-"
     }

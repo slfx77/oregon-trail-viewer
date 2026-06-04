@@ -152,3 +152,99 @@ stores the final axle count through `[EDI+0xa0]`.
 
 No byte-close or mask-valid semantic body was found in this follow-up. No new
 source probe was retained.
+
+## 2026-06-04 continuation
+
+Scope stayed on the owned axle WIP TU and this notes file. Sibling broken-wagon
+source/notes were read for shape comparison only; no sibling files, manifest,
+backlog, exact scaffold, or product-tree files were edited.
+
+Added a second default-disabled guard inside
+`src/otwin/_recovery/trail/run_broken_wagon_axle_event_20260603_wip.cpp`:
+
+- Existing guard:
+  `/DOTWIN_ENABLE_RUN_BROKEN_WAGON_AXLE_EVENT_20260603_WIP=1`
+- New extra-probe guard:
+  `/DOTWIN_ENABLE_RUN_BROKEN_WAGON_AXLE_EVENT_20260604_EXTRA_WIP=1`
+
+The extra guard is nested so the stable ProbeA-L lane is still unchanged when
+only the 20260603 guard is enabled.
+
+Final default-disabled verification:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\otmatch\build-match-candidates.ps1 -Toolchain LegacyMsvc -VcToolsRoot C:\msdev -OutputDirectory a\axle_20260604_final_default -DefaultOptimization /Od -SemanticOptimization /O1
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\otmatch\diff-symbol-bytes.ps1 -OriginalPath "Sample\Oregon Trail CD\OTWIN32\Oregon32.exe" -OriginalRva 0x000172d0 -Size 0x71 -CandidatePath a\axle_20260604_final_default\otwin-match-candidates.dll -CandidateMapPath a\axle_20260604_final_default\otwin-match-candidates.map -CandidateSymbol "?OtRunBrokenWagonAxleEventAlt1_004172d0_RealCpp@TrailEventRunner_004172d0@@QAEXXZ" -DumpHex
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\otmatch\match-functions.ps1 -ManifestPath tools\otmatch\functions.vc40-real-cpp.csv -OriginalPath "Sample\Oregon Trail CD\OTWIN32\Oregon32.exe" -OriginalDllPath "Sample\Oregon Trail CD\OTWIN32\OREGON32.DLL" -CandidatePath a\axle_20260604_final_default\otwin-match-candidates.dll -CandidateMapPath a\axle_20260604_final_default\otwin-match-candidates.map -CandidateLcmtPath a\axle_20260604_final_default\otwin-match-candidates-lcmt.dll -CandidateLcmtMapPath a\axle_20260604_final_default\otwin-match-candidates-lcmt.map -CandidateDllcrtPath a\axle_20260604_final_default\otwin-match-candidates-dllcrt.dll -CandidateDllcrtMapPath a\axle_20260604_final_default\otwin-match-candidates-dllcrt.map -SummaryOnly -AllowMismatches
+```
+
+Results:
+
+- Current manifest symbol:
+  `?OtRunBrokenWagonAxleEventAlt1_004172d0_RealCpp@TrailEventRunner_004172d0@@QAEXXZ`
+- Artifact:
+  `a/axle_20260604_final_default/otwin-match-candidates.dll`
+- Candidate RVA: `0x00053b90`
+- Raw residual: `101/113`
+- Full manifest summary in this shared WIP tree: `700` match, `156` mismatch.
+  `OtRunBrokenWagonAxleEvent` remains one of the WIP mismatches.
+
+Stable retained ProbeE verification:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\otmatch\build-match-candidates.ps1 -Toolchain LegacyMsvc -VcToolsRoot C:\msdev -OutputDirectory a\axle_20260604_final_probeE -DefaultOptimization /Od -SemanticOptimization /O1 -ExtraCompileFlags /DOTWIN_ENABLE_RUN_BROKEN_WAGON_AXLE_EVENT_20260603_WIP=1
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\otmatch\diff-symbol-bytes.ps1 -OriginalPath "Sample\Oregon Trail CD\OTWIN32\Oregon32.exe" -OriginalRva 0x000172d0 -Size 0x71 -CandidatePath a\axle_20260604_final_probeE\otwin-match-candidates.dll -CandidateMapPath a\axle_20260604_final_probeE\otwin-match-candidates.map -CandidateSymbol "?OtRunBrokenWagonAxleEventProbeE_20260603@TrailEventRunner_BrokenWagonAxle_20260603@@QAEXXZ" -DumpHex
+```
+
+Results:
+
+- Stable retained best symbol:
+  `?OtRunBrokenWagonAxleEventProbeE_20260603@TrailEventRunner_BrokenWagonAxle_20260603@@QAEXXZ`
+- Artifact:
+  `a/axle_20260604_final_probeE/otwin-match-candidates.dll`
+- Candidate RVA: `0x00060090`
+- Raw residual: `41/113`
+- Raw diff offsets:
+  `0x02, 0x03, 0x04, 0x05, 0x0c, 0x0d, 0x0e, 0x0f, 0x18, 0x19, 0x1a, 0x1b, 0x20, 0x21, 0x22, 0x23, 0x26, 0x27, 0x28, 0x29, 0x2a, 0x2b, 0x2c, 0x2d, 0x30, 0x35, 0x38, 0x39, 0x3a, 0x40, 0x41, 0x42, 0x43, 0x44, 0x46, 0x4a, 0x4d, 0x50, 0x5b, 0x64, 0x69`.
+
+Extra-probe build command:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -Command "& { .\tools\otmatch\build-match-candidates.ps1 -Toolchain LegacyMsvc -VcToolsRoot C:\msdev -OutputDirectory a\axle_20260604_extra3 -DefaultOptimization /Od -SemanticOptimization /O1 -ExtraCompileFlags @('/DOTWIN_ENABLE_RUN_BROKEN_WAGON_AXLE_EVENT_20260603_WIP=1','/DOTWIN_ENABLE_RUN_BROKEN_WAGON_AXLE_EVENT_20260604_EXTRA_WIP=1') }"
+```
+
+Extra-probe scan from `a/axle_20260604_extra3`:
+
+| Probe | Candidate RVA | Raw residual |
+| --- | ---: | ---: |
+| ProbeM | `0x00060450` | `103/113` |
+| ProbeN | `0x000604d0` | `41/113` |
+| ProbeO | `0x00060550` | `103/113` |
+| ProbeP | `0x000605d0` | `41/113` |
+| ProbeQ | `0x00060650` | `41/113` |
+| ProbeR | `0x000606d0` | `41/113` |
+| ProbeS | `0x00060750` | `103/113` |
+| ProbeT | `0x000607d0` | `59/113` |
+| ProbeU | `0x00060840` | `103/113` |
+| ProbeV | `0x000608c0` | `59/113` |
+| ProbeW | `0x00060930` | `59/113` |
+| ProbeX | `0x000609a0` | `59/113` |
+| ProbeY | `0x00060a10` | `58/113` |
+| ProbeZ | `0x00060a80` | `103/113` |
+
+ProbeN, ProbeP, ProbeQ, and ProbeR tie the `41/113` floor but emit the same
+non-maskable shape as ProbeE: `DX/EDX` for the resolver supply push, `EDI` as
+the tail journey pointer, `EDX` as the route-stop flag pointer, and `CX` as the
+spare-mask register. ProbeY is the next best extra tail variant at `58/113`,
+but it returns to the shorter/worse tail family.
+
+Legal mask ranges are unchanged from the ProbeE analysis above. No
+byte-identical or mask-only-valid product candidate was found. The remaining
+hard blockers are still:
+
+- `AX/EAX` wanted for the pre-call wagon-axle load and push, but all useful
+  scheduled shapes still emit `DX/EDX`.
+- Tail reload wants `ECX=g_journeyState`, `EDI=&route_stop_flags`,
+  `SI=route_stop_flags`, and `DX=spare_mask`; the tied `41/113` shapes still
+  emit `EDI=g_journeyState`, `EDX=&route_stop_flags`, `SI=route_stop_flags`,
+  and `CX=spare_mask`.

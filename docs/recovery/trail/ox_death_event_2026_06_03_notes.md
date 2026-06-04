@@ -135,3 +135,49 @@ Follow-up blocker:
   `edi`/`ebx` ownership. The explicit `register` count probe moved the count
   into `di`, not `dx`, and shortened the body to `0xc5`.
 - No byte-identical or mask-only-valid candidate was found in this pass.
+
+2026-06-04 continuation:
+
+- Added four more default-disabled probes to
+  `src/otwin/_recovery/trail/ox_death_event_20260603_wip.cpp`:
+  `RELOAD_BEFORE_COUNT`, `INT_MASK_RELOAD`, `DECOMP_RELOADS`, and
+  `SHORT_ACCUM_COPY`.
+- Focused one-object `/FORCE:UNRESOLVED` DLLs were used for quick
+  instruction-shape checks under `a\oxdeath_solo_*`. These are not promotion
+  evidence because unresolved call/data operands distort raw counts, but they
+  are useful for central-block register/schedule diagnostics.
+
+| Probe macro | Symbol suffix | Focused raw diff |
+|---|---:|---:|
+| `OTWIN_ENABLE_OX_DEATH_20260604_RELOAD_BEFORE_COUNT` | `ReloadBeforeCount` | `155/202` |
+| `OTWIN_ENABLE_OX_DEATH_20260604_INT_MASK_RELOAD` | `IntMaskReload` | `192/202` |
+| `OTWIN_ENABLE_OX_DEATH_20260604_DECOMP_RELOADS` | `DecompReloads` | `162/202` |
+| `OTWIN_ENABLE_OX_DEATH_20260604_SHORT_ACCUM_COPY` | `ShortAccumCopy` | `169/202` |
+
+- `ReloadBeforeCount` was the least-bad new probe, but its object disassembly
+  still missed the original allocator contract: it used `edi` as the ox-count
+  base, `bp` as the decremented count, `ebx` as the state reload, `eax` as
+  `&route_stop_flags`, `cx` as route flags, and `dx` as the mask. That is a
+  different non-maskable schedule from both the original and the active
+  `80pct` candidate.
+- `DecompReloads` preserved the Ghidra-style original-count local and extra
+  journey reloads, but lengthened the body and split the central roles into
+  `edi`/`eax`/`ebx`/`cx`/`ax`/`bp`, including `lea edx,[ecx-1]` and
+  `lea edx,[ecx-2]` instead of the original `dx` decrement sequence.
+- Default-disabled full VC4 build through the short `O:\` repo root succeeded
+  at `a\oxdeath_20260604_default`. The probe TU compiled to a 114-byte empty
+  object when no macro was enabled.
+- Active default diff for
+  `?OtRunOxDeathEvent_000164f0_SemanticCandidate@TrailEventRunner_004164f0@@QAEXXZ`
+  in `a\oxdeath_20260604_default` remains candidate RVA `0x0005bb50`,
+  raw `79/202`, with the same diff offsets and mask assessment as above.
+- Full summary verification against `a\oxdeath_20260604_default` reported
+  `698` matches and `158` mismatches in this workspace build; the failures
+  remain the expected WIP semantic-conversion queue plus layout-sensitive rows
+  such as `write_char` and `OtMfcSehUnwindFunclet_00422080` that the main
+  promotion agent owns for re-anchoring.
+- No byte-identical or mask-only-valid candidate was found. The best retained
+  WIP remains the active default-disabled/passive probe file plus the manifest
+  active `80pct` symbol; the hard blocker is still the central update wanting
+  original `ebp/edi/dx/ebx/cx/ax` roles while the active full candidate emits
+  `ebp/eax/ecx/bx/dx/di`.

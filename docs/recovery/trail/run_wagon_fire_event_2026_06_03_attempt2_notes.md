@@ -5,12 +5,57 @@
 - Function: `OtRunWagonFireEvent_00018040`
 - Original: `Oregon32.exe` VA `0x00418040`, RVA `0x00018040`
 - Size: `0x1d7` bytes
-- Current manifest symbol: `_OtRunWagonFireEvent_00018040_Wip`
+- Current manifest symbol:
+  `?OtRunWagonFireEvent_20260604_RealCpp@TrailEventRunner_00418040_20260604@@QAEXXZ`
 - Attempt 2 source:
   `src/otwin/_recovery/trail/run_wagon_fire_event_20260603_attempt2_wip.cpp`
 
 The attempt2 TU is default-disabled through
 `OTWIN_ENABLE_RUN_WAGON_FIRE_EVENT_20260603_ATTEMPT2_WIP`.
+
+## Product Promotion, 2026-06-04
+
+The attempt2 shape was promoted to
+`src/otwin/trail/wagon_fire_event_20260604.cpp` with a per-file `/GX` compile
+hook in `tools/otmatch/build-match-candidates.ps1`.
+
+Promoted symbol:
+
+```text
+?OtRunWagonFireEvent_20260604_RealCpp@TrailEventRunner_00418040_20260604@@QAEXXZ
+```
+
+Validation artifact:
+
+```text
+a/wfire_promote1/otwin-match-candidates.dll
+a/wfire_promote1/otwin-match-candidates.map
+```
+
+Fresh full-manifest verification after redirecting the row and re-anchoring
+`write_char`/`OtMfcSehUnwindFunclet_00422080` used the current tree build in
+`a/current156`:
+
+```text
+match: 700
+mismatch: 156
+```
+
+The final raw residual for the promoted symbol is `128/471`, and every
+remaining byte is covered by legal relocation/call/global/import/EH masks:
+
+```text
+12-15 35-38 66-69 82-85 94-97 108-111 122-125 134-137
+140-143 164-167 178-181 190-193 204-207 218-221 230-233
+244-247 258-261 270-273 284-287 298-301 310-313 324-327
+338-341 345-348 352-355 361-364 368-371 374-377 384-387
+389-392 395-398 400-403 417-420 429-432 442-445 448-451
+```
+
+Layout-sensitive row re-anchors for this link:
+
+- `write_char`: `0x00073fe0`
+- `OtMfcSehUnwindFunclet_00422080`: `0x0006b6e0`
 
 ## Retained Source Shape
 

@@ -176,6 +176,134 @@ a representative `28/119` symbol in the 2026-06-03 probe object.
 
 Promotable: no.
 
+### 2026-06-04 Continuation Pass
+
+Artifacts:
+
+- `a/dispatch_20260604a`: first continuation source batch, normal `/O1`
+  build/scan with `Alt160`-`Alt171`.
+- `a/dispatch_20260604b`: final continuation source batch, normal `/O1`
+  build/scan with `Alt160`-`Alt179`.
+- `a/dispatch_20260604_d2nosched`, `a/dispatch_20260604_d2norecy`,
+  `a/dispatch_20260604_d2sched1`: one-TU backend-flag diagnostic objects
+  and disassembly.
+- `a/dispatch_20260604_d2nosched_probes`: corrected full `/d2nosched`
+  probe build/scan.
+
+New retained default-disabled probes in
+`trail_scene_phase_dispatch_20260603_wip.cpp`:
+
+- `Alt160`/`Alt161`: speed-favoring pragma probes around the typed and raw
+  selected-callback forms.
+- `Alt162`/`Alt163`: inline helper to clear the dispatch flag.
+- `Alt164`: inline helper to compute the dispatched result after the flag
+  clear.
+- `Alt165`: inline pass-through helper for the selected callback.
+- `Alt166`/`Alt167`: `do { ... } while (0)` dispatch-block wrappers.
+- `Alt168`/`Alt169`: comma-expression dispatch-object/argument variants.
+- `Alt170`/`Alt171`: single-iteration `for (;;)` dispatch-block wrappers.
+- `Alt172`/`Alt173`: self-equality result expression.
+- `Alt174`/`Alt175`: selected-callback subtraction result expression.
+- `Alt176`/`Alt177`: volatile dispatch-flag pointer plus selected-callback
+  equality expression.
+- `Alt178`/`Alt179`: selected-callback bitwise result expression. These
+  forced real `or al,1` work and are retained only as a negative probe.
+
+Normal `/O1` scan results:
+
+```text
+a/dispatch_20260604a:
+Alt163  25/119  size 119
+Alt167  25/119  size 119
+Alt169  25/119  size 119
+Alt171  25/119  size 119
+Alt164  27/119  size 119
+
+a/dispatch_20260604b:
+Alt173  25/119  size 119
+Alt175  25/119  size 119
+Alt172  28/119  size 119
+Alt174  28/119  size 119
+Alt176  28/119  size 119
+Alt177  28/119  size 119
+Alt178  56/119  size 124
+Alt179  60/119  size 124
+```
+
+`Alt163`, `Alt167`, `Alt169`, `Alt171`, `Alt173`, and `Alt175` are ties with
+the known raw family:
+
+```text
+Differences: 25 / 119
+All diff offsets:
+0x11 0x12 0x13 0x14 0x1b 0x1c 0x1d 0x1e
+0x39 0x3a 0x3b 0x3c 0x42 0x43 0x44 0x45
+0x4c 0x4d 0x4e 0x4f 0x50 0x51 0x52 0x53 0x54
+```
+
+Representative dispatch block for
+`_OtDispatchTrailScenePhaseCallbacksAlt173_00419200_RealCpp`:
+
+```asm
+66 89 1D xx xx xx xx  mov word ptr ds:[dispatch_flag],bx
+8B 4D 00              mov ecx,dword ptr [ebp+0]
+BF 01 00 00 00        mov edi,1
+8B 01                 mov eax,dword ptr [ecx]
+FF 50 04              call dword ptr [eax+4]
+```
+
+This is still not mask-only valid because the store instruction is scheduled
+before the selected-callback reload. The hard drift remains `0x4c-0x54`.
+
+`Alt164` is the best new typed-family result:
+
+```text
+Differences: 27 / 119
+All diff offsets:
+0x11 0x12 0x13 0x14 0x1b 0x1c 0x1d 0x1e
+0x3a 0x3b 0x3c 0x42 0x43 0x44 0x45
+0x4f 0x50 0x51 0x52 0x53 0x54 0x55 0x56 0x57 0x58 0x59 0x5a
+```
+
+Its dispatch block remains the readable plateau:
+
+```asm
+8B 4D 00              mov ecx,dword ptr [ebp+0]
+BF 01 00 00 00        mov edi,1
+66 89 1D xx xx xx xx  mov word ptr ds:[dispatch_flag],bx
+8B 01                 mov eax,dword ptr [ecx]
+FF 50 04              call dword ptr [eax+4]
+```
+
+The lower count is a coincidental direct-call byte match at `0x39`; the
+dispatch block is still nonmaskable opcode/order drift at `0x4f-0x5a`.
+
+Backend flag diagnostics:
+
+- One-TU `/d2nosched` objects can emit the desired local sequence
+  `mov ecx,[ebp+0]`, flag store, `mov edi,1`, vtable load/call.
+- A corrected full `/d2nosched` probe build regressed the prologue and
+  owner-window store order. Best full-build rows were `36/119` to `37/119`
+  with hard drift at `0x00-0x10` plus the legal relocation/call bytes and the
+  dispatch-flag operand bytes.
+- `/d2sched1` moved the vtable load before `mov edi,1`; `/d2norecy` did not
+  improve the local schedule.
+
+The backend-flag route is diagnostic only. It does not produce a
+byte-identical or mask-only-valid product candidate.
+
+Mask legality is unchanged:
+
+- `0x11-0x14`: owner-window global store operand.
+- `0x1b-0x1e`: callback-array global displacement.
+- `0x39-0x3c`: gate-dependency direct-call displacement.
+- `0x42-0x45`: runtime-state global load operand.
+
+No candidate in this continuation pass makes the dispatch-flag store operand
+maskable without introducing other nonmaskable byte drift.
+
+Promotable: no.
+
 Exact non-maskable blocker:
 
 - `Alt107`: the dispatch flag store is scheduled before
