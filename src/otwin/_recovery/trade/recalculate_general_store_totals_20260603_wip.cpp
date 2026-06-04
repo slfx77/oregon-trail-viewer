@@ -716,6 +716,174 @@ OtRecalculateGeneralStoreTotals_00009560_20260603_ScratchPointerWip(
     SetWindowTextA(GetDlgItem(dialog, 0x62d), scratch_ptr->text);
 }
 
+extern "C" void __cdecl
+OtRecalculateGeneralStoreTotals_00009560_20260603_ClearBeforeIncrementWip(
+    void* dialog)
+{
+    int item_totals[7];
+    int translated;
+    StoreTotalFormatScratch_00409560_20260603 scratch;
+    int total;
+    register int item_index;
+    register int* item_total;
+    register char* text_buffer;
+    register int divisor;
+    int amount;
+    short quantity;
+
+    total = 0;
+    item_total = item_totals;
+    item_index = 0;
+
+    do {
+        if (item_total == item_totals + 2) {
+            quantity = (short)((short)GetDlgItemInt(
+                dialog,
+                item_index + 0x604,
+                &translated,
+                0) * 0x14);
+            if ((short)item_index == 7) {
+                *item_total = (int)quantity * 100;
+            } else {
+                *item_total =
+                    ((g_generalStorePriceTable_00409560_20260603[
+                          (short)item_index] *
+                        (int)*(short*)(DAT_0043a094 + 4)) / 100) *
+                    (int)quantity;
+            }
+        } else {
+            quantity = (short)GetDlgItemInt(
+                dialog,
+                item_index + 0x604,
+                &translated,
+                0);
+            if ((short)item_index == 7) {
+                *item_total = (int)quantity * 100;
+            } else {
+                *item_total =
+                    ((g_generalStorePriceTable_00409560_20260603[
+                          (short)item_index] *
+                        (int)*(short*)(DAT_0043a094 + 4)) / 100) *
+                    (int)quantity;
+            }
+        }
+
+        amount = *item_total;
+        text_buffer = scratch.text;
+        divisor = 100;
+        *(int*)text_buffer = 0;
+        *(int*)(text_buffer + 4) = 0;
+        text_buffer[8] = 0;
+        ++item_total;
+        ++item_index;
+
+        scratch.money[0] = amount / divisor;
+        scratch.money[1] = amount % divisor;
+        wvsprintfA(
+            text_buffer,
+            g_storeCurrencyFormat_00409560_20260603,
+            (char*)scratch.money);
+        SetWindowTextA(
+            GetDlgItem(dialog, item_index + 0x621),
+            text_buffer);
+
+        total += amount;
+    } while (item_total < item_totals + 7);
+
+    divisor = 100;
+    scratch.money[0] = total / divisor;
+    scratch.money[1] = total % divisor;
+    wvsprintfA(
+        scratch.text,
+        g_storeCurrencyFormat_00409560_20260603,
+        (char*)scratch.money);
+    SetWindowTextA(GetDlgItem(dialog, 0x62d), scratch.text);
+}
+
+extern "C" void __cdecl
+OtRecalculateGeneralStoreTotals_00009560_20260603_VolatileClearWip(
+    void* dialog)
+{
+    int item_totals[7];
+    int translated;
+    StoreTotalFormatScratch_00409560_20260603 scratch;
+    int total;
+    register int item_index;
+    register int* item_total;
+    register char* text_buffer;
+    register int divisor;
+    int amount;
+    short quantity;
+
+    total = 0;
+    item_total = item_totals;
+    item_index = 0;
+
+    do {
+        if (item_total == item_totals + 2) {
+            quantity = (short)((short)GetDlgItemInt(
+                dialog,
+                item_index + 0x604,
+                &translated,
+                0) * 0x14);
+            if ((short)item_index == 7) {
+                *item_total = (int)quantity * 100;
+            } else {
+                *item_total =
+                    ((g_generalStorePriceTable_00409560_20260603[
+                          (short)item_index] *
+                        (int)*(short*)(DAT_0043a094 + 4)) / 100) *
+                    (int)quantity;
+            }
+        } else {
+            quantity = (short)GetDlgItemInt(
+                dialog,
+                item_index + 0x604,
+                &translated,
+                0);
+            if ((short)item_index == 7) {
+                *item_total = (int)quantity * 100;
+            } else {
+                *item_total =
+                    ((g_generalStorePriceTable_00409560_20260603[
+                          (short)item_index] *
+                        (int)*(short*)(DAT_0043a094 + 4)) / 100) *
+                    (int)quantity;
+            }
+        }
+
+        amount = *item_total;
+        text_buffer = scratch.text;
+        divisor = 100;
+        ++item_total;
+        ++item_index;
+        *(volatile int*)text_buffer = 0;
+        *(volatile int*)(text_buffer + 4) = 0;
+        *(volatile char*)(text_buffer + 8) = 0;
+
+        scratch.money[0] = amount / divisor;
+        scratch.money[1] = amount % divisor;
+        wvsprintfA(
+            text_buffer,
+            g_storeCurrencyFormat_00409560_20260603,
+            (char*)scratch.money);
+        SetWindowTextA(
+            GetDlgItem(dialog, item_index + 0x621),
+            text_buffer);
+
+        total += amount;
+    } while (item_total < item_totals + 7);
+
+    divisor = 100;
+    scratch.money[0] = total / divisor;
+    scratch.money[1] = total % divisor;
+    wvsprintfA(
+        scratch.text,
+        g_storeCurrencyFormat_00409560_20260603,
+        (char*)scratch.money);
+    SetWindowTextA(GetDlgItem(dialog, 0x62d), scratch.text);
+}
+
 #pragma optimize("", on)
 
 extern "C" void __cdecl

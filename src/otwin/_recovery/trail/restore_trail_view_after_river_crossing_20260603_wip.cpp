@@ -33,6 +33,13 @@ extern "C" __declspec(dllimport) int __stdcall EnableMenuItem(
     unsigned int flags);
 extern "C" __declspec(dllimport) int __stdcall DrawMenuBar(void* window);
 
+typedef void* (__stdcall* GetParentFn_0042c180_20260603)(void*);
+typedef void* (__stdcall* GetMenuFn_0042c180_20260603)(void*);
+typedef int (__stdcall* EnableMenuItemFn_0042c180_20260603)(
+    void*,
+    unsigned int,
+    unsigned int);
+
 extern "C" int __cdecl OtRunSharedMessageDialog_00401e70_RealCpp(
     void* owner_window,
     const char* message,
@@ -138,7 +145,7 @@ void TrailRestoreViewState_0042c180_20260603::
         &start_progress,
         &end_progress);
 
-    register void* dc = GetDC(owner);
+    void* dc = GetDC(owner);
     SelectPalette(dc, DAT_004390bc, 0);
     RealizePalette(dc);
 
@@ -162,6 +169,50 @@ void TrailRestoreViewState_0042c180_20260603::
     EnableMenuItem(GetMenu(GetParent(owner)), 2, 0x400);
     EnableMenuItem(GetMenu(GetParent(owner)), 3, 0x400);
     DrawMenuBar(GetParent(owner));
+}
+
+extern "C" void __cdecl OtProbeRestoreTrailViewMenuTailDirect_20260603(
+    void* owner_window)
+{
+    register void* owner = owner_window;
+
+    EnableMenuItem(GetMenu(GetParent(owner)), 0, 0x400);
+    EnableMenuItem(GetMenu(GetParent(owner)), 1, 0x400);
+    EnableMenuItem(GetMenu(GetParent(owner)), 2, 0x400);
+    EnableMenuItem(GetMenu(GetParent(owner)), 3, 0x400);
+    DrawMenuBar(GetParent(owner));
+}
+
+extern "C" void __cdecl OtProbeRestoreTrailViewMenuTailRegistered_20260603(
+    void* owner_window)
+{
+    register void* owner = owner_window;
+    register GetParentFn_0042c180_20260603 get_parent = GetParent;
+    register GetMenuFn_0042c180_20260603 get_menu = GetMenu;
+    register EnableMenuItemFn_0042c180_20260603 enable_menu_item =
+        EnableMenuItem;
+
+    enable_menu_item(get_menu(get_parent(owner)), 0, 0x400);
+    enable_menu_item(get_menu(get_parent(owner)), 1, 0x400);
+    enable_menu_item(get_menu(get_parent(owner)), 2, 0x400);
+    enable_menu_item(get_menu(get_parent(owner)), 3, 0x400);
+    DrawMenuBar(get_parent(owner));
+}
+
+extern "C" void __cdecl OtProbeRestoreTrailViewMenuTailComma_20260603(
+    void* owner_window)
+{
+    register void* owner = owner_window;
+    register GetParentFn_0042c180_20260603 get_parent;
+
+    EnableMenuItem(
+        GetMenu(get_parent(owner)),
+        (get_parent = GetParent, 0),
+        0x400);
+    EnableMenuItem(GetMenu(get_parent(owner)), 1, 0x400);
+    EnableMenuItem(GetMenu(get_parent(owner)), 2, 0x400);
+    EnableMenuItem(GetMenu(get_parent(owner)), 3, 0x400);
+    DrawMenuBar(get_parent(owner));
 }
 
 void RiverCrossingState_0042c180_20260603::

@@ -36,6 +36,10 @@ struct JourneyState_00019bd0_20260603_Wip {
 extern "C" short __fastcall OtApplyTrailStepProgressHealthScoreProbe_20260603(
     JourneyState_00019bd0_20260603_Wip* journey);
 
+#if !defined(OTWIN_APPLY_TRAIL_STEP_PROGRESS_20260603_VARIANT)
+#define OTWIN_APPLY_TRAIL_STEP_PROGRESS_20260603_VARIANT 0
+#endif
+
 #pragma optimize("s", off)
 #pragma optimize("t", on)
 
@@ -99,6 +103,95 @@ void JourneyState_00019bd0_20260603_Wip::
         next_allowance = 125;
     }
 
+#if OTWIN_APPLY_TRAIL_STEP_PROGRESS_20260603_VARIANT == 1
+    {
+        short terrain_factor;
+
+        terrain_factor = 12;
+        if (terrain_type <= 5) {
+            terrain_factor = 20;
+        }
+
+        travel_capacity = terrain_factor;
+        travel_capacity *= pace + 2;
+        travel_capacity *= weather_factor;
+        travel_capacity *= effective_oxen;
+        travel_capacity *= party_factor;
+    }
+#elif OTWIN_APPLY_TRAIL_STEP_PROGRESS_20260603_VARIANT == 2
+    if (terrain_type <= 5) {
+        travel_capacity = 20;
+    } else {
+        travel_capacity = 12;
+    }
+    travel_capacity *= pace + 2;
+    travel_capacity *= weather_factor;
+    travel_capacity *= effective_oxen;
+    travel_capacity *= party_factor;
+#elif OTWIN_APPLY_TRAIL_STEP_PROGRESS_20260603_VARIANT == 3
+    if (terrain_type > 5) {
+        travel_capacity = 12;
+    } else {
+        travel_capacity = 20;
+    }
+    travel_capacity *= pace + 2;
+    travel_capacity *= weather_factor;
+    travel_capacity *= effective_oxen;
+    travel_capacity *= party_factor;
+#elif OTWIN_APPLY_TRAIL_STEP_PROGRESS_20260603_VARIANT == 4
+    progress_percent = 12;
+    if (terrain_type <= 5) {
+        progress_percent = 20;
+    }
+    travel_capacity = (short)progress_percent;
+    travel_capacity *= pace + 2;
+    travel_capacity *= weather_factor;
+    travel_capacity *= effective_oxen;
+    travel_capacity *= party_factor;
+#elif OTWIN_APPLY_TRAIL_STEP_PROGRESS_20260603_VARIANT == 5
+    oxen_allowance = (short)((terrain_type <= 5) ? 20 : 12);
+    travel_capacity = oxen_allowance;
+    travel_capacity *= pace + 2;
+    travel_capacity *= weather_factor;
+    travel_capacity *= effective_oxen;
+    travel_capacity *= party_factor;
+#elif OTWIN_APPLY_TRAIL_STEP_PROGRESS_20260603_VARIANT == 6
+    oxen_allowance = 12;
+    if (terrain_type <= 5) {
+        oxen_allowance = 20;
+    }
+
+    travel_capacity = oxen_allowance;
+    travel_capacity = travel_capacity * (pace + 2);
+    travel_capacity = travel_capacity * weather_factor;
+    travel_capacity = travel_capacity * effective_oxen;
+    travel_capacity = travel_capacity * party_factor;
+#elif OTWIN_APPLY_TRAIL_STEP_PROGRESS_20260603_VARIANT == 7
+    oxen_allowance = (short)((terrain_type <= 5) ? 20 : 12);
+    travel_capacity = oxen_allowance;
+    travel_capacity = travel_capacity * (pace + 2);
+    travel_capacity = travel_capacity * weather_factor;
+    travel_capacity = travel_capacity * effective_oxen;
+    travel_capacity = travel_capacity * party_factor;
+#elif OTWIN_APPLY_TRAIL_STEP_PROGRESS_20260603_VARIANT == 8
+    oxen_allowance = (short)((terrain_type <= 5) ? 20 : 12);
+    travel_capacity =
+        (travel_capacity = oxen_allowance) * (pace + 2) * weather_factor;
+    travel_capacity *= effective_oxen;
+    travel_capacity *= party_factor;
+#elif OTWIN_APPLY_TRAIL_STEP_PROGRESS_20260603_VARIANT == 9
+    oxen_allowance = (short)((terrain_type <= 5) ? 20 : 12);
+    travel_capacity =
+        ((int)oxen_allowance * (pace + 2) * (int)weather_factor);
+    travel_capacity *= effective_oxen;
+    travel_capacity *= party_factor;
+#elif OTWIN_APPLY_TRAIL_STEP_PROGRESS_20260603_VARIANT == 10
+    oxen_allowance = (short)((terrain_type <= 5) ? 20 : 12);
+    travel_capacity = (int)oxen_allowance * (pace + 2);
+    travel_capacity = travel_capacity * (int)weather_factor;
+    travel_capacity = travel_capacity * (int)effective_oxen;
+    travel_capacity = travel_capacity * (int)party_factor;
+#else
     oxen_allowance = 12;
     if (terrain_type <= 5) {
         oxen_allowance = 20;
@@ -108,6 +201,7 @@ void JourneyState_00019bd0_20260603_Wip::
     travel_capacity *= weather_factor;
     travel_capacity *= effective_oxen;
     travel_capacity *= party_factor;
+#endif
     next_allowance = ((travel_capacity / 320000) * next_allowance) / 100;
     if (next_allowance < 1 && weather_factor != 0) {
         next_allowance = 1;
