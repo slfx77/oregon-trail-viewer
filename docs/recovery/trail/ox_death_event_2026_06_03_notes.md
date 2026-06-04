@@ -181,3 +181,42 @@ Follow-up blocker:
   active `80pct` symbol; the hard blocker is still the central update wanting
   original `ebp/edi/dx/ebx/cx/ax` roles while the active full candidate emits
   `ebp/eax/ecx/bx/dx/di`.
+
+2026-06-04 Codex continuation:
+
+- Reverified the clean default-disabled build from the short `O:\` repo root:
+  `a\oxdeath_codex_20260604_base` and
+  `a\oxdeath_codex_20260604_afterprobes` both leave the active manifest symbol
+  `?OtRunOxDeathEvent_000164f0_SemanticCandidate@TrailEventRunner_004164f0@@QAEXXZ`
+  at candidate RVA `0x0005bcc0`, raw `79/202`, with the same diff offsets as
+  above. Full summary stayed at `701` matches and `155` mismatches.
+- Added six more default-disabled probes to
+  `src/otwin/_recovery/trail/ox_death_event_20260603_wip.cpp`:
+  `REGISTERED_GHIDRA`, `STATE_FIRST_COUNT`, `CHAR_BASE_SPLIT`,
+  `COUNT_PTR_THEN_GHIDRA`, `COUNT_PTR_INT_FLAG`, and
+  `POINTERS_FIRST_INT_FLAG`.
+- Focused one-object `/FORCE:UNRESOLVED` probe results under
+  `a\oxdeath_codex_20260604_probe_*`:
+
+| Probe macro | Symbol suffix | Focused raw diff |
+|---|---:|---:|
+| `OTWIN_ENABLE_OX_DEATH_20260604_REGISTERED_GHIDRA` | `RegisteredGhidra` | `188/202` |
+| `OTWIN_ENABLE_OX_DEATH_20260604_STATE_FIRST_COUNT` | `StateFirstCount` | `166/202` |
+| `OTWIN_ENABLE_OX_DEATH_20260604_CHAR_BASE_SPLIT` | `CharBaseSplit` | `162/202` |
+| `OTWIN_ENABLE_OX_DEATH_20260604_COUNT_PTR_THEN_GHIDRA` | `CountPtrThenGhidra` | `164/202` |
+| `OTWIN_ENABLE_OX_DEATH_20260604_COUNT_PTR_INT_FLAG` | `CountPtrIntFlag` | `159/202` |
+| `OTWIN_ENABLE_OX_DEATH_20260604_POINTERS_FIRST_INT_FLAG` | `PointersFirstIntFlag` | `159/202` |
+
+- `CharBaseSplit` and `CountPtrThenGhidra` got the decremented ox count into
+  `dx`, but kept the count pointer in `eax`, the sick-state base in `ecx`, the
+  route-stop pointer in `edi`, the route flags in `bx`, and the mask in `bp`.
+  The `int`-mask probes moved the mask to `ebp`, not `eax`, and still left the
+  count pointer in `eax`.
+- Existing-probe focused spot checks reconfirmed the split evidence:
+  `PointerTriplet` keeps route flags in `cx` but uses `di` for the count;
+  `DecompReloads` gets `edi` for the sick-state base and `dx` for the count,
+  but uses `ebx` as the count pointer and `bp` as the mask.
+- No source-only byte-identical or legal-mask closure was found. The remaining
+  active residual is still not legal-mask-only: address/call/data operands can
+  be masked, but the central state-update block still has real opcode,
+  register, and schedule drift.

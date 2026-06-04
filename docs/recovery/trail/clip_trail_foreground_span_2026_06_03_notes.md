@@ -331,3 +331,93 @@ Outcomes:
 Result:
 - No new promotable candidate. `Alt72` remains the best raw candidate, and
   `Alt65` remains the best comparison point for the hard compare/`lea` shape.
+
+## Codex Continuation Pass - 2026-06-04
+
+Scope:
+- Added default-disabled probes `Alt79`-`Alt98` in
+  `src/otwin/_recovery/trail/clip_trail_foreground_span_20260603_wip.cpp`.
+- Built from `O:\` with short artifact directories:
+  `O:\a\clipspan_codex_20260604_base`,
+  `O:\a\clipspan_codex_20260604_probe0`,
+  `O:\a\clipspan_codex_20260604_probe1`, and
+  `O:\a\clipspan_codex_20260604_probe2`.
+- Default build full manifest summary on
+  `O:\a\clipspan_codex_20260604_base` reported `155/856` failures, matching
+  the current WIP baseline.
+- Current manifest symbol
+  `?OtClipTrailForegroundSpanAlt4_004065d0_RealCpp@TrailForegroundSpan_000065d0@@QAEXPAXII@Z`
+  measured `108/236` raw in the same default build.
+
+Probe focus:
+- `Alt79`-`Alt88`: direct hybrids of the `Alt72` inline source-x tail with
+  alternate first-predicate and second-bound spellings.
+- `Alt89`-`Alt98`: kept the `Alt57` compare/LEA source shape and moved the
+  source-x accumulator assignment after the `clipped_span_start` store to test
+  whether VC4 would emit the original tail schedule without losing predicate
+  bytes.
+
+Probe outcomes:
+- `Alt79`: best raw result at `18/236`.
+- `Alt80`-`Alt84`: `19/236`; same hard shape as `Alt79`/`Alt72`.
+- `Alt85`: `27/236`; fixed the second `lea` byte but kept first-compare and
+  source-x schedule drift.
+- `Alt86`, `Alt87`, `Alt88`: `190/236`, `192/236`, `190/236`; empty
+  first-arm layouts reordered the function badly.
+- `Alt89`: `30/236`; moving `source_x` assignment after the start store still
+  used the old source-x schedule.
+- `Alt90`: `30/236`; fixed the second `lea` but kept first-compare and
+  source-x schedule drift.
+- `Alt91`, `Alt92`, `Alt94`: `31/236`; no improvement.
+- `Alt93`: `30/236`; same hard shape as `Alt90`.
+- `Alt95`: `28/236`; no improvement over the previous source-x-local family.
+- `Alt96`: `28/236`; restored the first compare and second `lea`, but kept
+  the old source-x schedule drift.
+- `Alt97`: `207/236`; delayed width store after the call collapsed the tail.
+- `Alt98`: `33/236`; broad second-block drift.
+
+Best raw candidate:
+- Symbol:
+  `?OtClipTrailForegroundSpanAlt79_004065d0_RealCpp@TrailForegroundSpan_20260603_065d0@@QAEXPAXII@Z`
+- Artifact dir: `O:\a\clipspan_codex_20260604_probe1`
+- Candidate RVA: `0x00059430`
+- Raw residual: `18/236`
+- Raw diff offsets:
+  `0x13 0x14 0x24 0x25 0x3e 0x3f 0x47 0x89 0x8a 0x8b 0x8c 0x90 0x91 0x92 0x93 0xa9 0xd8 0xd9`
+
+Legal mask ranges remain unchanged:
+- Decimal `19-22` (`0x13-0x16`): direct call operand for
+  `OtAdvanceTrailViewportStripScrollDependency`.
+- Decimal `62-65` (`0x3e-0x41`): direct call operand for first
+  `OtBlitWrappedPositionedBitmapDependency`.
+- Decimal `70-73` (`0x46-0x49`): direct call operand for
+  `OtCreateTrailGroundBrushDependency`.
+- Decimal `137-140` (`0x89-0x8c`): IAT/global pointer operand for `FillRect`.
+- Decimal `144-147` (`0x90-0x93`): IAT/global pointer operand for
+  `DeleteObject`.
+- Decimal `216-219` (`0xd8-0xdb`): direct call operand for second
+  `OtBlitWrappedPositionedBitmapDependency`.
+
+Remaining non-maskable drift for `Alt79` after legal masks:
+- Offsets: `0x24 0x25 0xa9`.
+- `0x24-0x25`: original emits `cmp eax, ecx; jge`; `Alt79` emits the
+  equivalent `cmp ecx, eax; jle`.
+- `0xa9`: original encodes the second-bound address as `lea edx,[ecx+edi]`;
+  `Alt79` encodes the equivalent `lea edx,[edi+ecx]`.
+- These are opcode/register/ModRM instruction-shape bytes, not relocation,
+  IAT, direct-call, or global-data operands.
+
+Comparison point:
+- `Alt96`
+  (`?OtClipTrailForegroundSpanAlt96_004065d0_RealCpp@TrailForegroundSpan_20260603_065d0@@QAEXPAXII@Z`)
+  in `O:\a\clipspan_codex_20260604_probe2` measured `28/236` raw with no
+  first-compare or second-LEA hard drift.
+- Its remaining non-maskable bytes are the old source-x schedule:
+  `0xb6 0xb7 0xb8 0xb9 0xba 0xbb 0xbc 0xbd 0xbe 0xc1 0xca 0xcf`.
+
+Promotability:
+- Not promotable. `Alt79` improves the best raw residual from `19/236` to
+  `18/236` and keeps the original source-x tail schedule, but the remaining
+  three hard bytes are not legal masks. `Alt96` proves the predicate bytes can
+  still be recovered in this source family, but doing so gives back the
+  source-x accumulator drift.

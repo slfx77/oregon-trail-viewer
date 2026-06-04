@@ -753,3 +753,145 @@ instruction-order drift, not legal relocation/IAT/global/direct-call operand
 differences.
 
 Promotable: no.
+
+## 2026-06-04 Codex Five-Lane Continuation
+
+Write scope:
+
+- `src/otwin/_recovery/trail/trail_scene_phase_dispatch_20260603_wip.cpp`
+- `docs/recovery/trail/trail_scene_phase_dispatch_2026_06_03_notes.md`
+
+No manifest, backlog, exact scaffold, generated scaffold, or product TU edits
+were made.
+
+Fresh probe baseline:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File O:\tools\otmatch\build-match-candidates.ps1 `
+  -Toolchain LegacyMsvc -VcToolsRoot C:\msdev `
+  -OutputDirectory a\scene_phase_codex_20260604_base `
+  -DefaultOptimization /Od -SemanticOptimization /O1 `
+  -ExtraCompileFlags /DOTWIN_ENABLE_TRAIL_SCENE_PHASE_DISPATCH_20260603_PROBES=1
+
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File O:\docs\recovery\scan-wip-alt-candidates.ps1 `
+  -BuildDirectories a\scene_phase_codex_20260604_base `
+  -OutputCsv a\scene_phase_codex_20260604_base\trail-dispatch-scan.csv `
+  -ObjectPattern 'trail_scene_phase_dispatch_20260603' `
+  -MaxDiff 140
+```
+
+Baseline scan confirmed the current retained families:
+
+- Best raw family: `Alt107`, `Alt145`, `Alt147`, `Alt149`, `Alt151`,
+  `Alt152`, `Alt153`, `Alt154`, `Alt158`, `Alt163`, `Alt167`, `Alt169`,
+  `Alt171`, `Alt173`, `Alt175`, `Alt181`, `Alt183`, `Alt185`; all
+  `25/119`, size `119`, with offsets
+  `0x11-0x14 0x1b-0x1e 0x39-0x3c 0x42-0x45 0x4c-0x54`.
+- Best readable/product-shape family remains `28/119`, size `119`, with
+  offsets `0x11-0x14 0x1b-0x1e 0x39-0x3c 0x42-0x45 0x4f-0x5a`.
+
+Added retained default-disabled probes `Alt190`-`Alt194`:
+
+- `Alt190`: typed selected callback, short-circuit `flag = 0 || result = 1`
+  guard around the virtual dispatch.
+- `Alt191`: typed selected callback, short-circuit `!(flag = 0) &&
+  result = 1` guard.
+- `Alt192`: typed selected callback, short-circuit expression that folds the
+  dispatch call into the right operand.
+- `Alt193`: typed selected callback, dispatch-flag store expressed as
+  `zero & any_dispatched`, testing whether old-result dependence delays the
+  `edi` mark.
+- `Alt194`: raw condition/slot family with a typed selected callback and the
+  `Alt190` short-circuit result guard.
+
+Build and scan:
+
+```powershell
+C:\msdev\bin\cl.exe /nologo /c /Gd /Zl /O1 `
+  /DOTWIN_ENABLE_TRAIL_SCENE_PHASE_DISPATCH_20260603_PROBES=1 `
+  /Foa\scene_phase_codex_20260604_q\trail_scene_phase_dispatch_20260603_wip.quick.obj `
+  src\otwin\_recovery\trail\trail_scene_phase_dispatch_20260603_wip.cpp
+
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File O:\tools\otmatch\build-match-candidates.ps1 `
+  -Toolchain LegacyMsvc -VcToolsRoot C:\msdev `
+  -OutputDirectory a\scene_phase_codex_20260604_5lanes `
+  -DefaultOptimization /Od -SemanticOptimization /O1 `
+  -ExtraCompileFlags /DOTWIN_ENABLE_TRAIL_SCENE_PHASE_DISPATCH_20260603_PROBES=1
+
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File O:\docs\recovery\scan-wip-alt-candidates.ps1 `
+  -BuildDirectories a\scene_phase_codex_20260604_5lanes `
+  -OutputCsv a\scene_phase_codex_20260604_5lanes\trail-dispatch-scan.csv `
+  -ObjectPattern 'trail_scene_phase_dispatch_20260603' `
+  -MaxDiff 140
+```
+
+New-probe results:
+
+```text
+Alt190  28/119  size 119
+Alt191  28/119  size 119
+Alt192  28/119  size 119
+Alt193  28/119  size 119
+Alt194  28/119  size 119
+```
+
+All five landed on the readable plateau:
+
+```asm
+8B 4D 00              mov ecx,dword ptr [ebp+0]
+BF 01 00 00 00        mov edi,1
+66 89 1D xx xx xx xx  mov word ptr ds:[dispatch_flag],bx
+8B 01                 mov eax,dword ptr [ecx]
+FF 50 04              call dword ptr [eax+4]
+```
+
+The original still requires:
+
+```asm
+8B 4D 00              mov ecx,dword ptr [ebp+0]
+66 89 1D xx xx xx xx  mov word ptr ds:[dispatch_flag],bx
+BF 01 00 00 00        mov edi,1
+8B 01                 mov eax,dword ptr [ecx]
+FF 50 04              call dword ptr [eax+4]
+```
+
+The best raw family remains `Alt107`/ties at `25/119`. Direct object disasm
+for `Alt107` in `a\scene_phase_codex_20260604_5lanes` shows:
+
+```asm
+66 89 1D xx xx xx xx  mov word ptr ds:[dispatch_flag],bx
+8B 4D 00              mov ecx,dword ptr [ebp+0]
+BF 01 00 00 00        mov edi,1
+8B 01                 mov eax,dword ptr [ecx]
+FF 50 04              call dword ptr [eax+4]
+```
+
+This is still nonmaskable: the dispatch-flag store is scheduled before the
+selected-callback reload.
+
+Mask legality remains unchanged:
+
+- Legal: `0x11-0x14`, owner-window global store operand.
+- Legal: `0x1b-0x1e`, callback-array global displacement.
+- Legal: `0x39-0x3c`, gate-dependency direct-call rel32.
+- Legal: `0x42-0x45`, runtime-state global load operand.
+- Not legal: `0x4c-0x54` for the raw family, because it is instruction-order
+  drift.
+- Not legal: `0x4f-0x5a` for the readable family and `Alt190`-`Alt194`,
+  because `mov edi,1` is still hoisted before the dispatch-flag store.
+
+Verification:
+
+- Probe-enabled full manifest summary for
+  `a\scene_phase_codex_20260604_5lanes`: `157/856` failures. The pre-edit
+  probe baseline in `a\scene_phase_codex_20260604_base` has the same
+  `157/856`, so the extra two are probe-build layout/reanchor effects, not
+  these five probes.
+- Normal no-probe build in `a\scene_phase_codex_20260604_norm` verifies the
+  expected baseline `155/856` failures.
+
+Promotable: no.

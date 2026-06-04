@@ -3565,4 +3565,187 @@ extern "C" int __cdecl OtDispatchTrailScenePhaseCallbacksAlt189_00419200_RealCpp
     return any_dispatched;
 }
 
+extern "C" int __cdecl OtDispatchTrailScenePhaseCallbacksAlt190_00419200_RealCpp(
+    void* owner_window,
+    int phase)
+{
+    register int zero = 0;
+    register unsigned short callback_index = 1;
+    register int any_dispatched = 0;
+
+    g_trailScenePhaseOwnerWindow_00419200 = owner_window;
+    do {
+        register TrailScenePhaseCallback_00419200_wip20260603** slot =
+            &g_trailScenePhaseCallbacks_00419200[(short)callback_index];
+
+        if ((*slot)->enabled != zero && (*slot)->phase == phase) {
+            if ((*slot)->gated == zero ||
+                (OtTrailScenePhaseGateDependency_00419200() == 0 &&
+                 g_trailScenePhaseRuntime_00419200->suppress_gated_callbacks ==
+                     zero)) {
+                register TrailScenePhaseCallback_00419200_wip20260603*
+                    selected_callback = *slot;
+                if ((g_trailScenePhaseDispatchFlag_00419200 =
+                         (short)zero) ||
+                    (any_dispatched = 1)) {
+                    selected_callback->OtDispatchSelectedPhaseDependency_00419200_wip20260603();
+                }
+            }
+
+            (*slot)->OtTickPhaseDependency_00419200_wip20260603(zero);
+        }
+
+        ++callback_index;
+    } while ((short)callback_index <= 0x22);
+
+    return any_dispatched;
+}
+
+extern "C" int __cdecl OtDispatchTrailScenePhaseCallbacksAlt191_00419200_RealCpp(
+    void* owner_window,
+    int phase)
+{
+    register int zero = 0;
+    register unsigned short callback_index = 1;
+    register int any_dispatched = 0;
+
+    g_trailScenePhaseOwnerWindow_00419200 = owner_window;
+    do {
+        register TrailScenePhaseCallback_00419200_wip20260603** slot =
+            &g_trailScenePhaseCallbacks_00419200[(short)callback_index];
+
+        if ((*slot)->enabled != zero && (*slot)->phase == phase) {
+            if ((*slot)->gated == zero ||
+                (OtTrailScenePhaseGateDependency_00419200() == 0 &&
+                 g_trailScenePhaseRuntime_00419200->suppress_gated_callbacks ==
+                     zero)) {
+                register TrailScenePhaseCallback_00419200_wip20260603*
+                    selected_callback = *slot;
+                if (!(g_trailScenePhaseDispatchFlag_00419200 =
+                          (short)zero) &&
+                    (any_dispatched = 1)) {
+                    selected_callback->OtDispatchSelectedPhaseDependency_00419200_wip20260603();
+                }
+            }
+
+            (*slot)->OtTickPhaseDependency_00419200_wip20260603(zero);
+        }
+
+        ++callback_index;
+    } while ((short)callback_index <= 0x22);
+
+    return any_dispatched;
+}
+
+extern "C" int __cdecl OtDispatchTrailScenePhaseCallbacksAlt192_00419200_RealCpp(
+    void* owner_window,
+    int phase)
+{
+    register int zero = 0;
+    register unsigned short callback_index = 1;
+    register int any_dispatched = 0;
+
+    g_trailScenePhaseOwnerWindow_00419200 = owner_window;
+    do {
+        register TrailScenePhaseCallback_00419200_wip20260603** slot =
+            &g_trailScenePhaseCallbacks_00419200[(short)callback_index];
+
+        if ((*slot)->enabled != zero && (*slot)->phase == phase) {
+            if ((*slot)->gated == zero ||
+                (OtTrailScenePhaseGateDependency_00419200() == 0 &&
+                 g_trailScenePhaseRuntime_00419200->suppress_gated_callbacks ==
+                     zero)) {
+                register TrailScenePhaseCallback_00419200_wip20260603*
+                    selected_callback = *slot;
+                (g_trailScenePhaseDispatchFlag_00419200 = (short)zero) ||
+                    (any_dispatched = 1,
+                     selected_callback
+                         ->OtDispatchSelectedPhaseDependency_00419200_wip20260603(),
+                     1);
+            }
+
+            (*slot)->OtTickPhaseDependency_00419200_wip20260603(zero);
+        }
+
+        ++callback_index;
+    } while ((short)callback_index <= 0x22);
+
+    return any_dispatched;
+}
+
+extern "C" int __cdecl OtDispatchTrailScenePhaseCallbacksAlt193_00419200_RealCpp(
+    void* owner_window,
+    int phase)
+{
+    register int zero = 0;
+    register unsigned short callback_index = 1;
+    register int any_dispatched = 0;
+
+    g_trailScenePhaseOwnerWindow_00419200 = owner_window;
+    do {
+        register TrailScenePhaseCallback_00419200_wip20260603** slot =
+            &g_trailScenePhaseCallbacks_00419200[(short)callback_index];
+
+        if ((*slot)->enabled != zero && (*slot)->phase == phase) {
+            if ((*slot)->gated == zero ||
+                (OtTrailScenePhaseGateDependency_00419200() == 0 &&
+                 g_trailScenePhaseRuntime_00419200->suppress_gated_callbacks ==
+                     zero)) {
+                register TrailScenePhaseCallback_00419200_wip20260603*
+                    selected_callback = *slot;
+                g_trailScenePhaseDispatchFlag_00419200 =
+                    (short)(zero & any_dispatched);
+                any_dispatched = 1;
+                selected_callback->OtDispatchSelectedPhaseDependency_00419200_wip20260603();
+            }
+
+            (*slot)->OtTickPhaseDependency_00419200_wip20260603(zero);
+        }
+
+        ++callback_index;
+    } while ((short)callback_index <= 0x22);
+
+    return any_dispatched;
+}
+
+extern "C" int __cdecl OtDispatchTrailScenePhaseCallbacksAlt194_00419200_RealCpp(
+    void* owner_window,
+    int phase)
+{
+    register int zero = 0;
+    register unsigned short callback_index = 1;
+    register int any_dispatched = 0;
+
+    g_trailScenePhaseOwnerWindow_00419200 = owner_window;
+    do {
+        register int* slot =
+            (int*)&g_trailScenePhaseCallbacks_00419200[(short)callback_index];
+        register int callback = *slot;
+
+        if (*(short*)(callback + 8) != zero &&
+            *(short*)(callback + 10) == phase) {
+            if (*(short*)(callback + 0x28) == zero ||
+                (OtTrailScenePhaseGateDependency_00419200() == 0 &&
+                 g_trailScenePhaseRuntime_00419200->suppress_gated_callbacks ==
+                     zero)) {
+                register TrailScenePhaseCallback_00419200_wip20260603*
+                    selected_callback =
+                        (TrailScenePhaseCallback_00419200_wip20260603*)*slot;
+                if ((g_trailScenePhaseDispatchFlag_00419200 =
+                         (short)zero) ||
+                    (any_dispatched = 1)) {
+                    selected_callback->OtDispatchSelectedPhaseDependency_00419200_wip20260603();
+                }
+            }
+
+            ((TrailScenePhaseCallback_00419200_wip20260603*)*slot)
+                ->OtTickPhaseDependency_00419200_wip20260603(zero);
+        }
+
+        ++callback_index;
+    } while ((short)callback_index <= 0x22);
+
+    return any_dispatched;
+}
+
 #endif

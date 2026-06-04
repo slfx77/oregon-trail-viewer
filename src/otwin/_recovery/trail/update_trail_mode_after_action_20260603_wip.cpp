@@ -26,6 +26,14 @@
 #define OTWIN_UPDATE_TRAIL_MODE_AFTER_ACTION_20260603_SWITCH_RIVER_PROBE 0
 #endif
 
+#ifndef OTWIN_UPDATE_TRAIL_MODE_AFTER_ACTION_20260603_LOOP_EXIT_PROBE
+#define OTWIN_UPDATE_TRAIL_MODE_AFTER_ACTION_20260603_LOOP_EXIT_PROBE 0
+#endif
+
+#ifndef OTWIN_UPDATE_TRAIL_MODE_AFTER_ACTION_20260603_BRANCH_ASM_PROBE
+#define OTWIN_UPDATE_TRAIL_MODE_AFTER_ACTION_20260603_BRANCH_ASM_PROBE 0
+#endif
+
 #if OTWIN_ENABLE_UPDATE_TRAIL_MODE_AFTER_ACTION_20260603_WIP
 
 #pragma pack(push, 1)
@@ -112,7 +120,72 @@ audio_gate:
         state->OtValidateTrailContinueRequestDependency_20260603(
             (void*)owner_window);
 
-#if OTWIN_UPDATE_TRAIL_MODE_AFTER_ACTION_20260603_VOLATILE_RIVER_PROBE || \
+#if OTWIN_UPDATE_TRAIL_MODE_AFTER_ACTION_20260603_LOOP_EXIT_PROBE
+    do {
+        if (OTWIN_RIVER_MODE_0042A790 == 0) {
+            break;
+        }
+
+        if ((g_journeyState->route_stop_flags_low & 0x10) != 0) {
+            state->OtResetTrailActionStateDependency_20260603(
+                (void*)owner_window);
+            goto post_river_mode;
+        }
+
+        if (OTWIN_RIVER_MODE_0042A790 == 0) {
+            goto post_river_mode;
+        }
+
+        if (g_currentTrailStop_0042a790->stop_kind == 1 &&
+            *(short*)&g_journeyState->route_stop_flags_low == 0) {
+            state->OtRunRiverCrossingDecisionFlowDependency_20260603(
+                (void*)owner_window);
+            goto post_river_mode;
+        }
+    } while (0);
+
+    if (OTWIN_RIVER_MODE_0042A790 != 0) {
+        if (state->OtResolveActiveTrailOverlayDependency_20260603(
+                (void*)owner_window) == 100) {
+            return 100;
+        }
+        goto post_river_mode;
+    }
+#elif OTWIN_UPDATE_TRAIL_MODE_AFTER_ACTION_20260603_BRANCH_ASM_PROBE
+    if (OTWIN_RIVER_MODE_0042A790 == 0) {
+        __asm {
+        }
+        goto resolve_overlay_asm_probe;
+    }
+
+    if ((g_journeyState->route_stop_flags_low & 0x10) != 0) {
+        state->OtResetTrailActionStateDependency_20260603(
+            (void*)owner_window);
+        goto post_river_mode;
+    }
+
+    if (OTWIN_RIVER_MODE_0042A790 == 0) {
+        __asm {
+        }
+        goto post_river_mode;
+    }
+
+    if (g_currentTrailStop_0042a790->stop_kind == 1 &&
+        *(short*)&g_journeyState->route_stop_flags_low == 0) {
+        state->OtRunRiverCrossingDecisionFlowDependency_20260603(
+            (void*)owner_window);
+        goto post_river_mode;
+    }
+
+resolve_overlay_asm_probe:
+    if (OTWIN_RIVER_MODE_0042A790 != 0) {
+        if (state->OtResolveActiveTrailOverlayDependency_20260603(
+                (void*)owner_window) == 100) {
+            return 100;
+        }
+        goto post_river_mode;
+    }
+#elif OTWIN_UPDATE_TRAIL_MODE_AFTER_ACTION_20260603_VOLATILE_RIVER_PROBE || \
     OTWIN_UPDATE_TRAIL_MODE_AFTER_ACTION_20260603_ALIAS_RIVER_PROBE || \
     OTWIN_UPDATE_TRAIL_MODE_AFTER_ACTION_20260603_EMPTY_ASM_BARRIER_PROBE || \
     OTWIN_UPDATE_TRAIL_MODE_AFTER_ACTION_20260603_SWITCH_RIVER_PROBE

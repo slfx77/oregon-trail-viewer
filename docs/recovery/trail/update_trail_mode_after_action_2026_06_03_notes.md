@@ -317,3 +317,84 @@ All successful combination builds used candidate RVA `0x0006b330` and retained
 the same raw diff offset set as the normal candidate. No source-shape
 improvement was found; the current best readable candidate remains not
 promotable and not mask-only-valid.
+
+## 2026-06-04 Codex Continuation
+
+Built from `O:\` using the requested short artifact prefix
+`a\trailmode_codex_20260604_*`.
+
+Baseline/default probe-off candidate:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File tools\otmatch\build-match-candidates.ps1 `
+  -Toolchain LegacyMsvc -VcToolsRoot C:\msdev `
+  -OutputDirectory a\trailmode_codex_20260604_base `
+  -DefaultOptimization /Od -SemanticOptimization /O1 `
+  -ExtraCompileFlags /DOTWIN_ENABLE_UPDATE_TRAIL_MODE_AFTER_ACTION_20260603_WIP=1
+```
+
+Focused byte and disasm diffs against
+`?OtUpdateTrailModeAfterAction_20260603_RealCpp@TrailModeState_0042a790_20260603@@QAEHPAX@Z`
+reported `74/262`, candidate RVA `0x0006aab0`, and the same raw diff offset
+set as the previous checkpoints. After legal relocation/direct-call masks,
+the only non-maskable bytes are still:
+
+```text
+0x69: original `74 78`, candidate `74 13`
+0xbf: original `74 bd`, candidate `74 c6`
+```
+
+Tried one no-source backend diagnostic:
+
+```text
+a\trailmode_codex_20260604_d2nj2  /d2nojmp  74/262
+```
+
+The first `/d2nojmp` attempt at `a\trailmode_codex_20260604_d2nojmp` is not a
+valid measurement because the extra flags were passed as one comma-joined
+argument, causing CL to treat `/d2nojmp` as part of the WIP-enable macro
+definition and warn near the pragma block. The corrected `d2nj2` run above
+compiled cleanly and did not move the branch bytes.
+
+Added two more default-disabled probes to the owned isolated WIP TU:
+
+```text
+OTWIN_UPDATE_TRAIL_MODE_AFTER_ACTION_20260603_LOOP_EXIT_PROBE
+OTWIN_UPDATE_TRAIL_MODE_AFTER_ACTION_20260603_BRANCH_ASM_PROBE
+```
+
+Probe results:
+
+```text
+a\trailmode_codex_20260604_after  normal probe-off rebuild             74/262
+a\trailmode_codex_20260604_loop   LOOP_EXIT_PROBE                      74/262
+a\trailmode_codex_20260604_basm   BRANCH_ASM_PROBE                     74/262
+```
+
+`LOOP_EXIT_PROBE` rewrites the river path as a `do { ... } while (0)` exit
+shape so the first zero-river test exits toward the overlay section in source.
+VC4 still folds the first branch to the post-river block and the second branch
+to the resume block.
+
+`BRANCH_ASM_PROBE` places empty inline-asm blocks inside the two zero-river
+source arms before the gotos. The emitted object is byte-identical to the
+normal candidate around the branch cluster, so empty inline asm is not a CFG
+barrier for this C2 fold.
+
+No manifest, backlog, product source, exact scaffold, or generated scaffold
+edits were made. The best readable source remains the default 20260603
+candidate, but it remains not promotable because the two branch displacement
+bytes are true instruction-shape residuals, not legal masks.
+
+Final default-disabled manifest verification rebuilt without the WIP-enable
+macro:
+
+```text
+a\trailmode_codex_20260604_manifest  full manifest summary 155/856 failures
+```
+
+That matches the clean-branch baseline WIP count. A full summary against the
+WIP-enabled `a\trailmode_codex_20260604_after` artifact reported `157/856`
+failures because compiling the isolated probe TU perturbs extra WIP/blank-anchor
+rows; it was not used as the default-baseline verification.

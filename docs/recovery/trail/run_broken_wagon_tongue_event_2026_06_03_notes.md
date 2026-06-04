@@ -201,3 +201,63 @@ Conclusion for this pass:
 No byte-identical or mask-only-valid semantic candidate was found. The best
 documented retained candidate remains ProbeB, with ProbeJ as an equivalent tied
 shape, both at `38/113` raw residual in the fresh 2026-06-04 enabled artifact.
+
+## 2026-06-04 Codex continuation
+
+Scope remained limited to:
+
+- `src/otwin/_recovery/trail/run_broken_wagon_tongue_event_20260603_wip.cpp`
+- `docs/recovery/trail/run_broken_wagon_tongue_event_2026_06_03_notes.md`
+
+No manifest, backlog, exact scaffold, generated file, product TU, or sibling
+WIP lane was edited.
+
+Fresh enabled retained-probe verification:
+
+- Build artifact: `a\tongue_codex_20260604_base\otwin-match-candidates.dll`
+- Built from `O:\` with
+  `/DOTWIN_ENABLE_RUN_BROKEN_WAGON_TONGUE_EVENT_20260603_WIP`.
+- Current manifest symbol
+  `?OtRunBrokenWagonTongueEventAlt1_00417350_RealCpp@TrailEventRunner_00417350@@QAEXXZ`
+  measured candidate RVA `0x00054820`, residual `101/113`.
+- ProbeB:
+  `?OtRunBrokenWagonTongueEventProbeB_20260603@TrailEventRunner_RunBrokenWagonTongue_20260603@@QAEXXZ`,
+  candidate RVA `0x000600b0`, residual `38/113`.
+- ProbeJ:
+  `?OtRunBrokenWagonTongueEventProbeJ_20260603@TrailEventRunner_RunBrokenWagonTongue_20260603@@QAEXXZ`,
+  candidate RVA `0x00060450`, residual `38/113`.
+- Both tied probes have the same raw diff offsets:
+  `0x02, 0x03, 0x04, 0x05, 0x0c, 0x0d, 0x0e, 0x0f, 0x18, 0x19, 0x1a, 0x1b, 0x20, 0x21, 0x22, 0x23, 0x26, 0x27, 0x28, 0x29, 0x2a, 0x2b, 0x2c, 0x2d, 0x30, 0x35, 0x38, 0x39, 0x3a, 0x40, 0x41, 0x42, 0x43, 0x44, 0x46, 0x4a, 0x64, 0x69`.
+
+Additional discarded source-only probes:
+
+- Scratch object probe directory:
+  `a\tongue_codex_20260604_objprobe`.
+- Temporary ProbeM-ProbeV shapes were added, compiled at object level, and
+  removed before check-in because none improved the retained A-L source set.
+- ProbeM/ProbeN/ProbeO kept the resolver setup as `mov dx,[ecx+0a2h]` /
+  `push edx` and moved the tail to `journey ecx`, `flags edx`,
+  `route_stop_flags si`, `spare_flag di`; this fixed neither hard blocker.
+- ProbeP produced `flags edi`, but shifted `journey` to `esi`, route flags to
+  `cx`, spare mask to `dx`, and used the shorter byte-xor tail.
+- ProbeQ/ProbeS direct/register supply-expression shapes still used
+  `DX/EDX` for the resolver argument and shifted the tail to `journey ecx`,
+  `flags esi`, `route_stop_flags di`, `spare_flag dx`.
+- ProbeT/ProbeV collapsed back to the retained ProbeB tail shape:
+  `journey edi`, `flags edx`, `route_stop_flags si`, `spare_flag cx`.
+- A temporary ABI-equivalent `int supply_count` resolver prototype was also
+  tested and reverted. It emitted `movsx edx,[ecx+0a2h]` for ProbeB/ProbeT
+  and an explicit zero-extend schedule for the unsigned probe, not the original
+  `mov ax,[ecx+0a2h]` / `push eax` pair.
+
+Hard blockers remain unchanged:
+
+- `0x30` and `0x35`: retained ProbeB/ProbeJ still emit
+  `mov dx,[ecx+0a2h]` / `push edx`; original emits
+  `mov ax,[ecx+0a2h]` / `push eax`.
+- `0x40`, `0x46`, `0x4a`, `0x64`, and `0x69`: retained ProbeB/ProbeJ still
+  swap the tail journey pointer and route-stop pointer registers relative to
+  the original (`edi`/`edx` instead of `edx`/`edi`).
+
+The remaining bytes are opcode/register/addressing-mode differences, not legal
+relocation, IAT, or direct-call masks.
