@@ -65,22 +65,31 @@ void EventAdjustmentListApplier_0041a430::
         entries[6] = value;
     }
 
-    journey = g_journeyState_0041a430;
-    value = (short)(entries[0] + *(short*)(g_journeyState_0041a430 + 0x96));
-    count = (short*)(g_journeyState_0041a430 + 0x96);
-    flags = *(unsigned short*)(g_journeyState_0041a430 + 0x5a);
-    flag = (unsigned short)(flags & 1);
-    if (flag != 0 && value > 0) {
-        if (flag != 0) {
-            *(unsigned short*)(g_journeyState_0041a430 + 0x5a) =
-                (unsigned short)(flags ^ 1);
+    {
+        char* count_journey;
+        register unsigned short* flag_count;
+        register short oxen_value;
+        register char* sick_journey;
+
+        oxen_value = entries[0];
+        count_journey = g_journeyState_0041a430;
+        sick_journey = g_journeyState_0041a430;
+        oxen_value = (short)(oxen_value + *(short*)(count_journey + 0x96));
+        count = (short*)(count_journey + 0x96);
+        flag_count = (unsigned short*)(sick_journey + 0x5a);
+        flags = *flag_count;
+        flag = (unsigned short)(flags & 1);
+        if (flag != 0 && oxen_value > 0) {
+            if (flag != 0) {
+                *flag_count = (unsigned short)(flags ^ 1);
+            }
+            if (*(short*)(sick_journey + 0x98) != 0) {
+                *(short*)(sick_journey + 0x98) = 0;
+                --oxen_value;
+            }
         }
-        if (*(short*)(journey + 0x98) != 0) {
-            *(short*)(journey + 0x98) = 0;
-            --value;
-        }
+        *count = oxen_value;
     }
-    *count = value;
 
     *(short*)(g_journeyState_0041a430 + 0x9a) =
         (short)(*(short*)(g_journeyState_0041a430 + 0x9a) + entries[1]);

@@ -44,6 +44,7 @@ struct JourneyWeatherState_000199a0 {
     void OtAdvanceWeatherState_000199a0_20260603_RegionFirstAccum();
     void OtAdvanceWeatherState_000199a0_20260603_RiverAccumLate();
     void OtAdvanceWeatherState_000199a0_20260603_RiverSlotAccum();
+    void OtAdvanceWeatherState_000199a0_20260604_BaseFirstRegs();
     void OtAdvanceWeatherState_000199a0_20260603_RiverSlotReadFirst();
     void OtAdvanceWeatherState_000199a0_20260603_RiverSlotOffsetReg();
 };
@@ -1338,6 +1339,99 @@ void JourneyWeatherState_000199a0::
     int weather = journey->weather_code;
     int season_offset;
     register short base_severity;
+    int storm_region;
+    int storm_chance;
+    int storm_roll;
+    int storm_today;
+
+    if (weather >= 7 && (weather <= 9 || weather == 11)) {
+        reroll_weather = 1;
+    }
+    if (reroll_weather != 0) {
+        journey->weather_code = (short)OtRandomBelow_RealCpp(3);
+    }
+
+    season_offset = (int)season * 12;
+    base_severity =
+        g_weatherTable_004199a0[journey->hunt_region + season_offset];
+    base_severity = (short)(base_severity + OtRandomBelow_RealCpp(40));
+
+    journey->weather_severity = (short)(base_severity / 20);
+    storm_region = journey->hunt_region;
+    storm_chance =
+        g_weatherTable_004199a0[0x48 + storm_region + season_offset];
+    storm_roll = OtRandomBelow_RealCpp(1000);
+    if (storm_chance > storm_roll) {
+        storm_today = 1;
+    } else {
+        storm_today = 0;
+    }
+
+    if (storm_today != 0) {
+        if (base_severity <= 1) {
+            journey->weather_code = 5;
+            if (OtRandomBelow_RealCpp(100) < 30) {
+                journey->weather_code = 6;
+            }
+        } else {
+            journey->weather_code = 3;
+            if (OtRandomBelow_RealCpp(100) < 30) {
+                journey->weather_code = 4;
+            }
+        }
+
+        switch (journey->weather_code) {
+        case 3:
+            storm_distance = 20;
+            break;
+        case 4:
+            storm_distance = 80;
+            break;
+        case 5:
+            *river_slot = 160;
+            break;
+        case 6:
+            *river_slot = 640;
+            break;
+        }
+    }
+
+    storm_distance =
+        (short)(storm_distance + ((int)journey->storm_distance_penalty * 9) / 10);
+    journey->storm_distance_penalty = storm_distance;
+
+    {
+        int river_decay = ((int)journey->river_route_state * 97) / 100;
+        register short river_accum = *river_slot;
+        river_accum = (short)(river_accum + river_decay);
+        journey->river_route_state = river_accum;
+
+        if (journey->weather_severity > 2 || journey->weather_code == 4) {
+            short transfer = 500;
+            if (river_accum < 500) {
+                transfer = river_accum;
+            }
+            journey->river_route_state = (short)(river_accum - transfer);
+            journey->storm_distance_penalty =
+                (short)(storm_distance + transfer / 10);
+        }
+    }
+}
+
+void JourneyWeatherState_000199a0::
+    OtAdvanceWeatherState_000199a0_20260604_BaseFirstRegs()
+{
+    // Ties RiverSlotAccum at 83/412; declaration order alone does not recover
+    // the original ebx/bp weather-table register schedule.
+    register JourneyWeatherState_000199a0* journey = this;
+    register short storm_distance = 0;
+    short river_penalty = 0;
+    short* river_slot = &river_penalty;
+    short season = g_currentTrailStop_004199a0[3];
+    short reroll_weather = (short)OtRandomBelow_RealCpp(2);
+    int weather = journey->weather_code;
+    register short base_severity;
+    register int season_offset;
     int storm_region;
     int storm_chance;
     int storm_roll;

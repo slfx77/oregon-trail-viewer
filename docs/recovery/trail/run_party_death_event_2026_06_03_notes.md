@@ -50,10 +50,9 @@ Source: `src/otwin/_recovery/trail/run_party_death_event_20260603_wip.cpp`.
 The TU is default-disabled:
 `OTWIN_ENABLE_RUN_PARTY_DEATH_EVENT_20260603_WIP` defaults to `0`.
 
-Readable probes currently present:
+Readable candidate currently present:
 
 - `TrailEventRunner_004168d0_20260603::OtRunPartyDeathEventStackAlias_20260603_Wip`.
-- `TrailEventRunner_004168d0_20260603::OtRunPartyDeathEventIndexed_20260603_Wip`.
 
 ## Validation
 
@@ -80,25 +79,86 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\otmatch\diff-symbol-by
 Result: `_OtRunPartyDeathEvent_000168d0_Wip` is still `449/451`, candidate
 RVA `0x0004e060`.
 
-## Current Status
+## Product Promotion
 
-Continuation pass kept the source default-disabled and did not change the
-manifest row.
+2026-06-04 continuation promoted the byte-closed source into
+`src/otwin/trail/party_death_event_20260604.cpp` and updated the manifest row
+to product symbol
+`?OtRunPartyDeathEvent_20260604_RealCpp@TrailEventRunner_004168d0_20260604@@QAEXXZ`.
 
-Best candidate:
+Product verification artifact:
+
+```text
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\otmatch\build-match-candidates.ps1 -Toolchain LegacyMsvc -VcToolsRoot C:\msdev -OutputDirectory a\partydeath_promote_probe1 -DefaultOptimization /Od -SemanticOptimization /O1
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\otmatch\diff-symbol-bytes.ps1 -OriginalPath "Sample\Oregon Trail CD\OTWIN32\Oregon32.exe" -OriginalRva 0x000168d0 -Size 0x1c3 -CandidatePath a\partydeath_promote_probe1\otwin-match-candidates.dll -CandidateMapPath a\partydeath_promote_probe1\otwin-match-candidates.map -CandidateSymbol "?OtRunPartyDeathEvent_20260604_RealCpp@TrailEventRunner_004168d0_20260604@@QAEXXZ" -DumpHex
+```
+
+Product diff result:
+
+```text
+Original RVA:  0x000168d0
+Candidate RVA: 0x0005bed0
+Size:          451 bytes
+Differences:   87 / 451
+```
+
+All product differences are legal address operands. The accepted decimal mask
+is:
+
+```text
+42-45 82-85 96-99 103-106 130-133 137-140 166-169 173-176 207-210 214-217 253-256 260-263 292-295 306-309 331-334 366-369 375-378 381-384 386-389 403-406 415-418 428-431 433-436
+```
+
+Full manifest verification against `a\partydeath_promote_probe1` initially
+reported `701` matches and `155` mismatches because adding the product TU
+shifted the known hardcoded CRT/MFC anchor rows. Re-anchoring updated
+`write_char` to `0x00073d50` and `OtMfcSehUnwindFunclet_00422080` to
+`0x0006b450`; the known missing EH-thunk rows remained unchanged. The rerun
+reported `703` matches and `153` mismatches, with
+`OtRunPartyDeathEvent_000168d0` removed from the failure list.
+
+## Accepted WIP Candidate
+
+Accepted WIP candidate:
 
 - Symbol:
   `?OtRunPartyDeathEventStackAlias_20260603_Wip@TrailEventRunner_004168d0_20260603@@QAEXXZ`.
-- Linked candidate RVA: unavailable. `a\rpde1\base` compiled through the
-  default-disabled TU but failed the full link with `LINK : fatal error
-  LNK1141`; `a\rpde1\enabled0` compiled the enabled TU but failed before link
-  with the command-line filename/extension length error. Single-TU VC4 object
-  comparison was used for the WIP symbols.
-- Object artifact:
-  `a\rpde1\finaltu\run_party_death_event.obj`.
-- Object-level raw residual against the original bytes: `77/451`. The legal
-  relocation/IAT/direct-call/table operands account for all but `7` hard bytes.
-- Mask-closed: no.
+- Standalone linked candidate RVA: `0x00001010`.
+- Standalone artifacts:
+  `a\partydeath_codex_20260604_standalone\partydeath.dll`,
+  `a\partydeath_codex_20260604_standalone\partydeath.map`, and
+  `a\partydeath_codex_20260604_standalone\run_party_death_event.obj`.
+- Raw residual against the original bytes: `85/451`.
+- Mask-closed: yes. All raw byte differences are legal relocation, IAT,
+  direct-call, or switch jump-table operands.
+- Source-shape closure: replacing the manual five-store clear block with VC4
+  intrinsic `memset(party_member_death_pending, 0,
+  sizeof(party_member_death_pending))` emits the original clear block:
+  `lea ecx,[ebx+2a]; xor eax,eax; mov [ecx],eax; ...`.
+
+Standalone verification:
+
+```text
+C:\msdev\bin\cl.exe /nologo /c /Gd /Zl /O1 /DOTWIN_ENABLE_RUN_PARTY_DEATH_EVENT_20260603_WIP=1 /Foa\partydeath_codex_20260604_standalone\run_party_death_event.obj src\otwin\_recovery\trail\run_party_death_event_20260603_wip.cpp
+C:\msdev\bin\cl.exe /nologo /c /Gd /Zl /O1 /Foa\partydeath_codex_20260604_standalone\partydeath_stubs.obj a\partydeath_codex_20260604_standalone\partydeath_stubs.cpp
+C:\msdev\bin\link.exe /nologo /DLL /NOENTRY /INCREMENTAL:NO /OPT:NOREF /DEBUG /MAP:a\partydeath_codex_20260604_standalone\partydeath.map /PDB:a\partydeath_codex_20260604_standalone\partydeath.pdb /OUT:a\partydeath_codex_20260604_standalone\partydeath.dll a\partydeath_codex_20260604_standalone\run_party_death_event.obj a\partydeath_codex_20260604_standalone\partydeath_stubs.obj user32.lib
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\otmatch\diff-symbol-bytes.ps1 -OriginalPath "Sample\Oregon Trail CD\OTWIN32\Oregon32.exe" -OriginalRva 0x000168d0 -Size 0x1c3 -CandidatePath a\partydeath_codex_20260604_standalone\partydeath.dll -CandidateMapPath a\partydeath_codex_20260604_standalone\partydeath.map -CandidateSymbol "?OtRunPartyDeathEventStackAlias_20260603_Wip@TrailEventRunner_004168d0_20260603@@QAEXXZ"
+```
+
+Result:
+
+```text
+Original RVA:  0x000168d0
+Candidate RVA: 0x00001010
+Size:          451 bytes
+Differences:   85 / 451
+All diff offsets: 0x2a, 0x2b, 0x2c, 0x2d, 0x52, 0x53, 0x54, 0x55, 0x60, 0x61, 0x62, 0x63, 0x67, 0x68, 0x69, 0x6a, 0x82, 0x83, 0x84, 0x85, 0x89, 0x8a, 0x8b, 0x8c, 0xa6, 0xa7, 0xa8, 0xa9, 0xad, 0xae, 0xaf, 0xb0, 0xcf, 0xd0, 0xd1, 0xd2, 0xd6, 0xd7, 0xd8, 0xd9, 0xfd, 0xfe, 0xff, 0x100, 0x104, 0x105, 0x106, 0x107, 0x124, 0x125, 0x126, 0x127, 0x132, 0x133, 0x134, 0x135, 0x14b, 0x14c, 0x14d, 0x14e, 0x16f, 0x177, 0x178, 0x17d, 0x17e, 0x17f, 0x180, 0x182, 0x183, 0x193, 0x194, 0x195, 0x196, 0x19f, 0x1a0, 0x1a1, 0x1a2, 0x1ac, 0x1ad, 0x1ae, 0x1af, 0x1b1, 0x1b2, 0x1b3, 0x1b4
+```
+
+The full candidate build with this TU default-disabled compiled all source
+files but still failed at final link with the pre-existing `LINK : fatal error
+LNK1141: failure during build of exports file`, so full manifest verification
+was not available in this pass.
 
 Additional clear-block probes:
 
@@ -117,8 +177,8 @@ but it also changes earlier allocation/prologue shape and loses the aligned
 prefix. The other non-regressing probes all keep the same hard seven-byte
 clear-block drift as the original `StackAlias` source.
 
-Legal would-be mask ranges, in candidate byte offsets, are relocation/IAT,
-jump-table, or direct-call operands only:
+Legal mask ranges, in candidate byte offsets, are relocation/IAT, jump-table,
+or direct-call operands only:
 
 - `0x2a-0x2d`: `g_journeyState` absolute address.
 - `0x52-0x55`: VC4 switch jump-table address.
@@ -134,20 +194,9 @@ jump-table, or direct-call operands only:
   `g_journeyState`, message-buffer, dialog-window, and no-food-event globals.
 - `0x1ac-0x1af`: `SendMessageA` IAT operand.
 
-Hard blocker:
-
-- Clear-block register allocation at `0x159`, `0x15c`, `0x15e`, `0x160`,
-  `0x163`, `0x166`, `0x169`.
-- Original:
-  `lea ecx,[ebx+2a]; xor eax,eax; mov [ecx],eax; mov [ecx+4],eax; ...`
-- Candidate:
-  `lea eax,[ebx+2a]; xor ecx,ecx; mov [eax],ecx; mov [eax+4],ecx; ...`
-- This is opcode/register-encoding drift, not relocation/IAT/direct-call
-  drift, so it is not maskable.
-
-Exact hard-byte window:
+Clear-block closure window:
 
 ```text
 orig 0x158: 8d 4b 2a 33 c0 89 01 89 41 04 89 41 08 89 41 0c 89 41 10
-cand 0x158: 8d 43 2a 33 c9 89 08 89 48 04 89 48 08 89 48 0c 89 48 10
+cand 0x158: 8d 4b 2a 33 c0 89 01 89 41 04 89 41 08 89 41 0c 89 41 10
 ```

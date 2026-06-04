@@ -28,6 +28,11 @@ typedef int (__stdcall *LoadStringAFn_00417de0)(
     unsigned int string_id,
     char* buffer,
     int buffer_max);
+extern "C" __declspec(dllimport) int __stdcall LoadStringA(
+    void* instance,
+    unsigned int string_id,
+    char* buffer,
+    int buffer_max);
 extern "C" LoadStringAFn_00417de0 PTR_LoadStringA_004177e0;
 extern "C" int (__cdecl *PTR_wsprintfA_00417de0)(
     char* buffer,
@@ -370,7 +375,6 @@ void TrailEventRunner_00417de0_20260603::
     short item_slot;
     EventAdjustmentListLocalNew_00417de0_20260603* adjustments =
         new EventAdjustmentListLocalNew_00417de0_20260603;
-    LoadStringAFn_00417de0 load_string;
 
     switch (static_cast<short>(OtRandomBelow_RealCpp(4))) {
     case 0:
@@ -429,8 +433,7 @@ void TrailEventRunner_00417de0_20260603::
 
     if (suppress_message == 0) {
         event->OtPrimeActiveTrailEventContextDependency_20260603();
-        load_string = PTR_LoadStringA_004177e0;
-        load_string(
+        LoadStringA(
             g_appInstance,
             (adjustments->entries[item_slot] > 1) + 900 + item_slot * 2,
             unit_text,

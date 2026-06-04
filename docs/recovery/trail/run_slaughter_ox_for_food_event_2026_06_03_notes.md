@@ -157,3 +157,84 @@ That is expected. The remaining mismatch is much larger than address operands:
 
 Current endpoint: preserve the readable WIP source and notes; leave the exact
 scaffold and manifest row unchanged.
+
+## 2026-06-04 Follow-up
+
+Scope:
+
+- Owned files only:
+  `src/otwin/_recovery/trail/run_slaughter_ox_for_food_event_20260603_wip.cpp`
+  and this note.
+- Scratch/build outputs used only under
+  `a\slaughterox_codex_20260604_*`.
+- No manifest, backlog, exact scaffold, root scaffold, generated source, or
+  product TU edits.
+
+Focused final-check commands:
+
+```powershell
+C:\msdev\bin\cl.exe /nologo /c /Gd /Zl /O1 `
+  /DOTWIN_ENABLE_RUN_SLAUGHTER_OX_FOR_FOOD_EVENT_20260603_WIP=1 `
+  /Foa\slaughterox_codex_20260604_finalcheck\run_slaughter_ox_for_food_event_20260603_wip.obj `
+  src\otwin\_recovery\trail\run_slaughter_ox_for_food_event_20260603_wip.cpp
+
+C:\msdev\bin\link.exe /nologo /DLL /NOENTRY /INCREMENTAL:NO /OPT:NOREF `
+  /DEBUG /FORCE:UNRESOLVED `
+  /MAP:a\slaughterox_codex_20260604_finalcheck\slaughter-ox-focused.map `
+  /PDB:a\slaughterox_codex_20260604_finalcheck\slaughter-ox-focused.pdb `
+  /IMPLIB:a\slaughterox_codex_20260604_finalcheck\slaughter-ox-focused.lib `
+  /OUT:a\slaughterox_codex_20260604_finalcheck\slaughter-ox-focused.dll `
+  a\slaughterox_codex_20260604_finalcheck\run_slaughter_ox_for_food_event_20260603_wip.obj
+
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File tools\otmatch\diff-symbol-bytes.ps1 `
+  -OriginalPath "Sample\Oregon Trail CD\OTWIN32\Oregon32.exe" `
+  -OriginalRva 0x00016680 -Size 0x21e `
+  -CandidatePath a\slaughterox_codex_20260604_finalcheck\slaughter-ox-focused.dll `
+  -CandidateMapPath a\slaughterox_codex_20260604_finalcheck\slaughter-ox-focused.map `
+  -CandidateSymbol "?OtRunSlaughterOxForFoodEvent_20260603_Wip@TrailEventRunner_00416680_20260603@@QAEXXZ"
+```
+
+Final focused result after reverting unhelpful probes:
+
+- Candidate RVA: `0x00001000`.
+- Raw residual: `340/542`.
+- Candidate body length remains `0x21a`, four bytes shorter than original
+  `0x21e`.
+- Default-disabled compile check passed:
+
+```powershell
+C:\msdev\bin\cl.exe /nologo /c /Gd /Zl /O1 `
+  /Foa\slaughterox_codex_20260604_disabled\run_slaughter_ox_for_food_event_20260603_wip.obj `
+  src\otwin\_recovery\trail\run_slaughter_ox_for_food_event_20260603_wip.cpp
+```
+
+Probes tried and rejected:
+
+- Explicit `ox_unit_string_id` local before the `LoadStringA` function-pointer
+  local worsened the focused residual to `474/542`.
+- Decompiler-literal food and ox locals moved part of the ox block into saved
+  registers, but grew the frame and worsened the focused residual to `341/542`.
+- Calling `PTR_LoadStringA_00416680_20260603` directly matched the original
+  early argument push order, but emitted `call dword ptr [...]` instead of the
+  original `mov ecx, [...]` / `call ecx` form and worsened the focused residual
+  to `446/542`.
+- Marking `PTR_LoadStringA_00416680_20260603` volatile did not change that
+  direct-call form.
+
+Current blocker state:
+
+- Not byte-closed and not mask-close.
+- Legal relocation/IAT/direct-call/address operand masks still explain many
+  address bytes in focused forced-unresolved output, but the first divergent
+  `LoadStringA` block remains an instruction-shape mismatch unless the source
+  can produce both the original argument order and the original register-call
+  form.
+- The food-cap block still keeps the recovered-food text value in `ecx` before
+  spilling, while the original uses `ebx`, stores it at `[esp+0x10]`, and uses
+  `edi`/`dx`/`ecx` for the journey and cap calculation.
+- The ox-decrement block still compacts journey aliases compared with the
+  original `ebp`/`ebx` reload schedule and `edx` flag pointer.
+- No semantic closure was found; the default-disabled WIP source remains the
+  useful readable candidate, and the accepted exact scaffold/manifest row
+  should remain unchanged.

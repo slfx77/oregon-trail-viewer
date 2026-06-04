@@ -96,3 +96,56 @@ The full guarded match-candidate link still fails after compilation with
 `LINK : fatal error LNK1141: failure during build of exports file`. The old
 linker also ignores `/NOIMPLIB`, so the measured artifact above is a focused
 scratch DLL linked from the guarded weather object plus three local stubs.
+
+## 2026-06-04 Focused Probe
+
+Revalidated the current best under the allowed scratch prefix:
+
+- Scratch artifact DLL/map:
+  `a/weather_codex_20260604_mini/weather-mini.dll`,
+  `a/weather_codex_20260604_mini/weather-mini.map`.
+- Final diff dump:
+  `a/weather_codex_20260604_mini/river_slot_accum_final_diff.txt`.
+- Symbol:
+  `?OtAdvanceWeatherState_000199a0_20260603_RiverSlotAccum@JourneyWeatherState_000199a0@@QAEXXZ`
+- Candidate RVA: `0x000029b0`
+- Raw residual: `83/412`
+- Raw diff offsets:
+  `0x11, 0x12, 0x13, 0x14, 0x1c, 0x1d, 0x1e, 0x1f, 0x42, 0x43, 0x44, 0x45, 0x5d, 0x65, 0x66, 0x67, 0x68, 0x6a, 0x6d, 0x70, 0x71, 0x72, 0x73, 0x76, 0x80, 0x86, 0x87, 0x88, 0x89, 0x8a, 0x8b, 0x8c, 0x8d, 0x8e, 0x8f, 0x90, 0x91, 0x92, 0x93, 0x94, 0x95, 0x96, 0x97, 0x98, 0x99, 0x9a, 0x9c, 0x9f, 0xa6, 0xa7, 0xa8, 0xa9, 0xae, 0xb4, 0xbe, 0xcb, 0xcc, 0xcd, 0xce, 0xe8, 0xe9, 0xea, 0xeb, 0x109, 0x10a, 0x10b, 0x10c, 0x13b, 0x13c, 0x13d, 0x13e, 0x13f, 0x140, 0x141, 0x142, 0x15f, 0x160, 0x161, 0x162, 0x163, 0x164, 0x165, 0x166`
+
+Legal mask-only ranges remain limited to relocation or direct-call operands
+whose surrounding instruction shape already matches:
+
+- `0x11..0x14`: `g_currentTrailStop_004199a0` data pointer operand.
+- `0x1c..0x1f`, `0x42..0x45`, `0x70..0x73`, `0xa6..0xa9`,
+  `0xcb..0xce`, `0xe8..0xeb`: direct-call rel32 operands to
+  `OtRandomBelow_RealCpp`.
+- `0x65..0x68`: `g_weatherTable_004199a0` data pointer operand.
+- `0x109..0x10c`: switch jump-table absolute address operand.
+
+No closure was found. The remaining non-maskable blockers are unchanged:
+
+- Original uses `ebx` for the season table offset and `bp` for base severity;
+  VC4 keeps the best readable river-slot variants on `ebp`/`bx`.
+- Original reloads the hunt-region index before the severity store; forcing
+  that source order changed the block shape and regressed to `307/412`.
+- Original loads `river_route_state` before storing `storm_distance_penalty`,
+  then compares `weather_severity` before storing the new river accumulator.
+  Source attempts to force those store placements expanded the tail instead of
+  improving it.
+
+Added one default-disabled source probe:
+
+- `?OtAdvanceWeatherState_000199a0_20260604_BaseFirstRegs@JourneyWeatherState_000199a0@@QAEXXZ`
+  declares `base_severity` before a `register int season_offset`. It ties the
+  best candidate at `83/412` with identical raw offsets, confirming declaration
+  order alone does not recover the original `ebx`/`bp` allocation.
+
+Discarded worse probes:
+
+- `SeasonIntOffset`: initializing `season_offset` directly from the trail-stop
+  season produced `334/412`.
+- `RegionFirstSlotAccum`: moving the hunt-region reload before the severity
+  store produced `307/412`.
+- `TailCompareFirst`: trying to preserve the original tail store/compare order
+  produced `161/412`.
