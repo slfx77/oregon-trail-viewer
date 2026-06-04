@@ -122,3 +122,132 @@ Legal address/import/direct-call operands present in the best WIP include:
   original jumps to the shared epilogue and relies on `mov esp, ebp`.
 
 No promotion or mask was attempted.
+
+## Continuation Pass
+
+Owned WIP source was extended only under the existing default-disabled
+`OTWIN_ENABLE_SETUP_TRAIL_GAME_DIALOG_WINDOW_20260603_WIP` gate. No manifest,
+backlog, generated exact source, or product TU edits were made.
+
+Default-disabled verification used a short output path to avoid the known
+VC4/link command-line limit:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -Command `
+  "& tools\otmatch\build-match-candidates.ps1 -Toolchain LegacyMsvc -VcToolsRoot C:\msdev -OutputDirectory s4 -DefaultOptimization /Od -SemanticOptimization /O1"
+```
+
+Full manifest summary on `s4`:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\otmatch\match-functions.ps1 `
+  -ManifestPath tools\otmatch\functions.vc40-real-cpp.csv `
+  -OriginalPath "Sample\Oregon Trail CD\OTWIN32\Oregon32.exe" `
+  -OriginalDllPath "Sample\Oregon Trail CD\OTWIN32\OREGON32.DLL" `
+  -CandidatePath s4\otwin-match-candidates.dll `
+  -CandidateMapPath s4\otwin-match-candidates.map `
+  -CandidateLcmtPath s4\otwin-match-candidates-lcmt.dll `
+  -CandidateLcmtMapPath s4\otwin-match-candidates-lcmt.map `
+  -CandidateDllcrtPath s4\otwin-match-candidates-dllcrt.dll `
+  -CandidateDllcrtMapPath s4\otwin-match-candidates-dllcrt.map `
+  -SummaryOnly -AllowMismatches
+```
+
+Result: `698/856` matched, `158/856` failed. The manifest-owned setup row
+remains `_OtSetupTrailGameDialogWindow_0002ee60_Wip` at candidate RVA
+`0x0004ea40` with raw residual `289/296`.
+
+Focused enabled `/GX` artifacts:
+
+- `s1`: first new width/height lifetime probes.
+- `s2`: SetWindowPos register/late-height/expression probes.
+- `s3`: final retained WIP source shape for this pass.
+
+The first attempted long artifact directory,
+`a\setup-ee60-20260603-codex1`, reproduced the known linker failure:
+`Program 'link.exe' failed to run: The filename or extension is too long`.
+
+Final focused `/GX` build command:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -Command `
+  "& tools\otmatch\build-match-candidates.ps1 -Toolchain LegacyMsvc -VcToolsRoot C:\msdev -OutputDirectory s3 -DefaultOptimization /Od -SemanticOptimization /O1 -ExtraCompileFlags @('/DOTWIN_ENABLE_SETUP_TRAIL_GAME_DIALOG_WINDOW_20260603_WIP=1','/GX')"
+```
+
+Final focused residuals from `s3`:
+
+| Symbol | Candidate RVA | Raw residual |
+| --- | ---: | ---: |
+| `_OtSetupTrailGameDialogWindowWidthSlot_20260603_Wip` | `0x00060320` | `140/296` |
+| `_OtSetupTrailGameDialogWindowDirectBaseUnits_20260603_Wip` | `0x00060460` | `140/296` |
+| `_OtSetupTrailGameDialogWindowUnsignedHeight_20260603_Wip` | `0x000601e0` | `141/296` |
+| `_OtSetupTrailGameDialogWindowOwnerAuto_20260603_Wip` | `0x000605a0` | `141/296` |
+| `_OtSetupTrailGameDialogWindowWidthSlotExpressions_20260603_Wip` | `0x00060960` | `244/296` |
+| `_OtSetupTrailGameDialogWindowTempsNewExpr_20260603_Wip` | `0x000600a0` | `247/296` |
+| `_OtSetupTrailGameDialogWindowWidthSlotSizeTemps_20260603_Wip` | `0x00060be0` | `248/296` |
+| `_OtSetupTrailGameDialogWindowBaseUnitsLocalWidth_20260603_Wip` | `0x0005fe20` | `250/296` |
+| `_OtSetupTrailGameDialogWindowExplicitInitResult_20260603_Wip` | `0x0005ff60` | `250/296` |
+| `_OtSetupTrailGameDialogWindowWidthSlotRegisterWindow_20260603_Wip` | `0x000606e0` | `254/296` |
+| `_OtSetupTrailGameDialogWindowWidthSlotLateHeight_20260603_Wip` | `0x00060820` | `254/296` |
+| `_OtSetupTrailGameDialogWindowWidthSlotPositionTemps_20260603_Wip` | `0x00060aa0` | `260/296` |
+| `_OtSetupTrailGameDialogWindowManualConstruct_20260603_Wip` | `0x00060d20` | `289/296` |
+
+Best retained candidates:
+`_OtSetupTrailGameDialogWindowWidthSlot_20260603_Wip` and
+`_OtSetupTrailGameDialogWindowDirectBaseUnits_20260603_Wip`.
+
+The `WidthSlot` variant is the more informative shape. It now matches the
+original EH prologue/frame size, caches `GetDialogBaseUnits` in `edi`, stores
+the low dialog-unit width in `[ebp-10]`, keeps high dialog-unit height in
+`edi`, and matches both child-control loop bodies apart from direct-call
+operands. The `DialogUnitWidthSlot_0042ee60_20260603` wrapper was the useful
+source lever; it forced the width lifetime into the reusable stack slot without
+growing the frame.
+
+Raw diff command for the best WIP:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\otmatch\diff-symbol-bytes.ps1 `
+  -OriginalPath "Sample\Oregon Trail CD\OTWIN32\Oregon32.exe" `
+  -OriginalRva 0x0002ee60 -Size 0x128 `
+  -CandidatePath s3\otwin-match-candidates.dll `
+  -CandidateMapPath s3\otwin-match-candidates.map `
+  -CandidateSymbol _OtSetupTrailGameDialogWindowWidthSlot_20260603_Wip `
+  -DumpHex
+```
+
+## Continuation Mask Review
+
+Not promotable. The improved `WidthSlot` candidate has legal address operands
+in isolation, but still has non-maskable instruction scheduling and result
+register drift.
+
+Legal address operand ranges visible in the best WIP include:
+
+- `0x0c-0x0f`: VC4 EH handler address.
+- `0x28-0x2b`: `GetParent` IAT operand.
+- `0x2f-0x32`: first `GetClientRect` IAT operand.
+- `0x35-0x38`: `GetDialogBaseUnits` IAT operand; opcode/register shape now
+  matches.
+- `0x77-0x7a`: `SetWindowPos` IAT operand; call site aligns, but its argument
+  schedule still does not.
+- `0x82-0x85`: second `GetClientRect` IAT operand.
+- Direct-call operands for both `OtScaleDialogChildFromDialogUnits` loop calls,
+  allocation, constructor, and init are address operands in isolation.
+
+Still non-maskable blockers:
+
+- `SetWindowPos` setup differs. The original computes `x` in `ecx` and `y` in
+  `edx`, pushes `4`, then converts high dialog units into `edi` before
+  computing/pushing height and width. The best WIP has the correct live
+  width/height roles but computes `top/right/bottom/left` in a different
+  schedule before the push run.
+- The C++ `new` path still orders the EH state write before `mov edi,eax`,
+  uses `eax` as the initialized-state/global-store register, and emits a
+  shorter null-construct branch. The original uses `mov edi,eax`, `mov ecx,0`,
+  then writes EH state, moves constructor return into `ecx`, stores through
+  `ecx`, and tests `ecx`.
+- Successful init still emits `add esp,8` before the shared epilogue; original
+  jumps directly to the epilogue and relies on `mov esp, ebp`.
+
+No byte-identical or mask-only-valid readable C++ close was found.

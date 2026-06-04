@@ -10,6 +10,22 @@
 #define OTWIN_ENABLE_UPDATE_TRAIL_MODE_AFTER_ACTION_20260603_WIP 0
 #endif
 
+#ifndef OTWIN_UPDATE_TRAIL_MODE_AFTER_ACTION_20260603_VOLATILE_RIVER_PROBE
+#define OTWIN_UPDATE_TRAIL_MODE_AFTER_ACTION_20260603_VOLATILE_RIVER_PROBE 0
+#endif
+
+#ifndef OTWIN_UPDATE_TRAIL_MODE_AFTER_ACTION_20260603_ALIAS_RIVER_PROBE
+#define OTWIN_UPDATE_TRAIL_MODE_AFTER_ACTION_20260603_ALIAS_RIVER_PROBE 0
+#endif
+
+#ifndef OTWIN_UPDATE_TRAIL_MODE_AFTER_ACTION_20260603_EMPTY_ASM_BARRIER_PROBE
+#define OTWIN_UPDATE_TRAIL_MODE_AFTER_ACTION_20260603_EMPTY_ASM_BARRIER_PROBE 0
+#endif
+
+#ifndef OTWIN_UPDATE_TRAIL_MODE_AFTER_ACTION_20260603_SWITCH_RIVER_PROBE
+#define OTWIN_UPDATE_TRAIL_MODE_AFTER_ACTION_20260603_SWITCH_RIVER_PROBE 0
+#endif
+
 #if OTWIN_ENABLE_UPDATE_TRAIL_MODE_AFTER_ACTION_20260603_WIP
 
 #pragma pack(push, 1)
@@ -46,7 +62,16 @@ struct TrailModeState_0042a790_20260603 {
 };
 #pragma pack(pop)
 
+#if OTWIN_UPDATE_TRAIL_MODE_AFTER_ACTION_20260603_ALIAS_RIVER_PROBE
+extern "C" char g_riverTravelMode_0042a790[];
+#define OTWIN_RIVER_MODE_0042A790 (*(int*)g_riverTravelMode_0042a790)
+#elif OTWIN_UPDATE_TRAIL_MODE_AFTER_ACTION_20260603_VOLATILE_RIVER_PROBE
+extern "C" volatile int g_riverTravelMode_0042a790;
+#define OTWIN_RIVER_MODE_0042A790 g_riverTravelMode_0042a790
+#else
 extern "C" int g_riverTravelMode_0042a790;
+#define OTWIN_RIVER_MODE_0042A790 g_riverTravelMode_0042a790
+#endif
 extern "C" int g_runtimeFeatureFlag_0042a790;
 extern "C" int g_midiEnabled_0042a790;
 extern "C" JourneyState_0042a790_20260603* volatile g_journeyState;
@@ -65,7 +90,7 @@ int TrailModeState_0042a790_20260603::
     int progress_end;
     int progress_start;
 
-    if (g_riverTravelMode_0042a790 == 0 || g_midiEnabled_0042a790 == 0) {
+    if (OTWIN_RIVER_MODE_0042A790 == 0 || g_midiEnabled_0042a790 == 0) {
 audio_gate:
         if (g_runtimeFeatureFlag_0042a790 == 0) {
             OtCloseMidiAudioDeviceDependency_20260603();
@@ -87,14 +112,68 @@ audio_gate:
         state->OtValidateTrailContinueRequestDependency_20260603(
             (void*)owner_window);
 
-    if (g_riverTravelMode_0042a790 != 0) {
+#if OTWIN_UPDATE_TRAIL_MODE_AFTER_ACTION_20260603_VOLATILE_RIVER_PROBE || \
+    OTWIN_UPDATE_TRAIL_MODE_AFTER_ACTION_20260603_ALIAS_RIVER_PROBE || \
+    OTWIN_UPDATE_TRAIL_MODE_AFTER_ACTION_20260603_EMPTY_ASM_BARRIER_PROBE || \
+    OTWIN_UPDATE_TRAIL_MODE_AFTER_ACTION_20260603_SWITCH_RIVER_PROBE
+#if OTWIN_UPDATE_TRAIL_MODE_AFTER_ACTION_20260603_SWITCH_RIVER_PROBE
+    switch (OTWIN_RIVER_MODE_0042A790) {
+    case 0:
+        goto resolve_overlay;
+    }
+#else
+    if (OTWIN_RIVER_MODE_0042A790 == 0) {
+        goto resolve_overlay;
+    }
+#endif
+
+    if ((g_journeyState->route_stop_flags_low & 0x10) != 0) {
+        state->OtResetTrailActionStateDependency_20260603(
+            (void*)owner_window);
+        goto post_river_mode;
+    }
+
+#if OTWIN_UPDATE_TRAIL_MODE_AFTER_ACTION_20260603_SWITCH_RIVER_PROBE
+    switch (OTWIN_RIVER_MODE_0042A790) {
+    case 0:
+        goto post_river_mode;
+    }
+#else
+    if (OTWIN_RIVER_MODE_0042A790 == 0) {
+        goto post_river_mode;
+    }
+#endif
+
+    if (g_currentTrailStop_0042a790->stop_kind != 1 ||
+        *(short*)&g_journeyState->route_stop_flags_low != 0) {
+        goto resolve_overlay;
+    }
+
+    state->OtRunRiverCrossingDecisionFlowDependency_20260603(
+        (void*)owner_window);
+    goto post_river_mode;
+
+resolve_overlay:
+#if OTWIN_UPDATE_TRAIL_MODE_AFTER_ACTION_20260603_EMPTY_ASM_BARRIER_PROBE
+    __asm {
+    }
+#endif
+    if (OTWIN_RIVER_MODE_0042A790 != 0) {
+        if (state->OtResolveActiveTrailOverlayDependency_20260603(
+                (void*)owner_window) == 100) {
+            return 100;
+        }
+        goto post_river_mode;
+    }
+#else
+    if (OTWIN_RIVER_MODE_0042A790 != 0) {
         if ((g_journeyState->route_stop_flags_low & 0x10) != 0) {
             state->OtResetTrailActionStateDependency_20260603(
                 (void*)owner_window);
             goto post_river_mode;
         }
 
-        if (g_riverTravelMode_0042a790 == 0) {
+        if (OTWIN_RIVER_MODE_0042A790 == 0) {
             goto post_river_mode;
         }
 
@@ -106,16 +185,21 @@ audio_gate:
         }
     }
 
-    if (g_riverTravelMode_0042a790 != 0) {
+    if (OTWIN_RIVER_MODE_0042A790 != 0) {
         if (state->OtResolveActiveTrailOverlayDependency_20260603(
                 (void*)owner_window) == 100) {
             return 100;
         }
         goto post_river_mode;
     }
+#endif
 
 post_river_mode:
-    if (g_riverTravelMode_0042a790 != 0) {
+#if OTWIN_UPDATE_TRAIL_MODE_AFTER_ACTION_20260603_EMPTY_ASM_BARRIER_PROBE
+    __asm {
+    }
+#endif
+    if (OTWIN_RIVER_MODE_0042A790 != 0) {
         goto refresh_status;
     }
 

@@ -137,3 +137,103 @@ edited.
 Conclusion: not byte-closed. Preserve this TU as the 2026-06-03b isolated WIP;
 next work should find a pure VC4 C++ way to combine `push 4b0h` before the
 module load with `esi` reuse through `LoadResource`.
+
+## Continuation: focused source-shape probes
+
+This pass kept using
+`src/otwin/_recovery/trail/initialize_journey_runtime_20260603b_wip.cpp`
+because the isolated 20260603b lane already existed. All new symbols remain
+behind the default-disabled
+`OTWIN_ENABLE_INITIALIZE_JOURNEY_RUNTIME_20260603B_WIP` guard.
+
+New source-only variants added:
+
+- `_OtInitializeJourneyRuntime_0001a120_20260603b_TypeAssignInCall`
+- `_OtInitializeJourneyRuntime_0001a120_20260603b_TypeCommaNameAssign`
+- `_OtInitializeJourneyRuntime_0001a120_20260603b_RegisterDirectThenLocal`
+- `_OtInitializeJourneyRuntime_0001a120_20260603b_RegisterLoadAssign`
+- `_OtInitializeJourneyRuntime_0001a120_20260603b_TypeFirstLocal`
+- `_OtInitializeJourneyRuntime_0001a120_20260603b_DirectFirstSecondAssign`
+- `_OtInitializeJourneyRuntime_0001a120_20260603b_RegisterDirectFirstSecondAssign`
+
+Focused validation rebuilt only this WIP object with `/GX`, then relinked it
+against the stable read-only `a/mcdc4_current_relink` object set:
+
+- Artifact: `a/ijr_20260603c/otwin-match-candidates-gx-frombase.dll`
+- Map: `a/ijr_20260603c/otwin-match-candidates-gx-frombase.map`
+- Object:
+  `a/ijr_20260603c/src_otwin__recovery_trail_initialize_journey_runtime_20260603b_wip.obj`
+
+The normal focused build to `a/ijr_20260603c` compiled the objects but failed
+at link with the pre-existing command-length style failure:
+`link.exe` reported "The filename or extension is too long". A response-file
+link of that fresh object set then hit a VC4 linker internal error in
+`src_otwin__exact_generated_coverage_bulk_scaffold.obj` during Pass1, so this
+pass used the prior successful relink directory only as a stable object base.
+
+Final raw diffs for the focused `/GX` relink:
+
+```text
+_OtInitializeJourneyRuntime_0001a120_20260603b_TypeLocal: 86/302, RVA 0x000523b0
+_OtInitializeJourneyRuntime_0001a120_20260603b_RegisterAssignInCall: 89/302, RVA 0x00052650
+_OtInitializeJourneyRuntime_0001a120_20260603b_GlobalFirstArg: 90/302, RVA 0x00051e70
+_OtInitializeJourneyRuntime_0001a120_20260603b_RegisterModule: 90/302, RVA 0x00052260
+_OtInitializeJourneyRuntime_0001a120_20260603b_RegisterCommaNameAssign: 90/302, RVA 0x000527a0
+_OtInitializeJourneyRuntime_0001a120_20260603b_TypeAssignInCall: 90/302, RVA 0x000528f0
+_OtInitializeJourneyRuntime_0001a120_20260603b_TypeCommaNameAssign: 90/302, RVA 0x00052a40
+_OtInitializeJourneyRuntime_0001a120_20260603b_TypeFirstLocal: 90/302, RVA 0x00052e30
+_OtInitializeJourneyRuntime_0001a120_20260603b_DirectFirstSecondAssign: 90/302, RVA 0x00052f80
+_OtInitializeJourneyRuntime_0001a120_20260603b_RegisterDirectFirstSecondAssign: 90/302, RVA 0x000530d0
+_OtInitializeJourneyRuntime_0001a120_20260603b_RegisterDirectThenLocal: 143/302, RVA 0x00052b90
+_OtInitializeJourneyRuntime_0001a120_20260603b_DirectThenLocal: 144/302, RVA 0x00052110
+_OtInitializeJourneyRuntime_0001a120_20260603b_RegisterLoadAssign: 144/302, RVA 0x00052ce0
+_OtInitializeJourneyRuntime_0001a120_20260603b_DirectGlobals: 145/302, RVA 0x00051fc0
+_OtInitializeJourneyRuntime_0001a120_20260603b_VolatileGlobal: 145/302, RVA 0x00052500
+```
+
+The best raw count improved to `86/302` because adding isolated symbols changed
+rel32/direct-call displacement coincidences in this focused artifact. It is
+not a mask-only close. `TypeLocal` still emits:
+
+```text
+000000BC: 8B 35 ...        mov esi,[g_resourceModule]
+000000C2: 68 B0 04 00 00  push 4B0h
+```
+
+The original remains:
+
+```text
+0041A1DC: 68 B0 04 00 00  push 4B0h
+0041A1E1: 8B 35 ...        mov esi,[g_resourceModule]
+```
+
+Offsets `0xbc-0xc5` therefore remain non-maskable instruction-order drift.
+The direct-first family emits `push 4B0h` first, but uses `eax`/`ecx` reloads
+instead of preserving `esi`, so those variants trade the schedule blocker for
+register/instruction-shape drift.
+
+Diagnostic target-object C2 flag probes on `TypeLocal`:
+
+```text
+baseline:   86/302
+/d2sched0:  86/302
+/d2norecy:  86/302
+/d2norisc:  86/302
+/d2noimmreg:86/302
+/d2noforder:86/302
+/d2sched1:  137/302
+/d2nosched: 140/302
+```
+
+The disabled default TU also compiled successfully without the WIP macro:
+
+```powershell
+cl.exe /nologo /c /Gd /Zl /O1 `
+  /FoO:\a\ijr_20260603c\disabled_initialize_journey_runtime_20260603b_wip.obj `
+  O:\src\otwin\_recovery\trail\initialize_journey_runtime_20260603b_wip.cpp
+```
+
+Conclusion remains not promotable. The best readable candidate for this pass
+is `_OtInitializeJourneyRuntime_0001a120_20260603b_TypeLocal` in
+`a/ijr_20260603c/otwin-match-candidates-gx-frombase.dll` at `86/302`, with
+the same weather argument schedule blocker.

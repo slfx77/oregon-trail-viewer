@@ -160,3 +160,145 @@ Conclusion: no promotable byte-identical or mask-only-valid candidate was found.
 The best readable shape remains a VC4 `/GX` C++ `new`/constructor-unwind probe,
 but it is blocked by instruction order, branch displacement, zero-register
 choice, and store-source register choice.
+
+## Continuation Probe
+
+Initial workspace sanity:
+
+- `git status --short --branch` reported `## main` plus untracked `a/` only.
+- Current verified baseline artifact `a\current158b` still measures the
+  manifest-selected `_OtPaintInitHuntDialogAlt4_004155b0_80pct@4` at
+  `221 / 241` raw diff.
+- Final scope check also showed unrelated dirty files in other recovery lanes
+  plus extra untracked short artifact directories; they were not touched.
+
+The full WIP-enabled `/GX` build to `a\pihd0` compiled objects but hit
+`LNK1141` during export-file generation. The focused validation path was
+therefore:
+
+```powershell
+# Compile only the owned WIP TU with /GX and the opt-in macro.
+C:\msdev\bin\cl.exe /nologo /c /Gd /Zl /O1 /GX `
+  /DOTWIN_ENABLE_PAINT_INIT_HUNT_DIALOG_20260603_WIP=1 `
+  /Fo a\<probe>\src_otwin__recovery_hunt_paint_init_hunt_dialog_20260603_wip.obj `
+  src\otwin\_recovery\hunt\paint_init_hunt_dialog_20260603_wip.cpp
+
+# Relink against copied a\current158b objects through short O:\ response paths.
+C:\msdev\bin\link.exe @O:\a\<probe>\relink.rsp
+```
+
+New retained variants in
+`src/otwin/_recovery/hunt/paint_init_hunt_dialog_20260603_wip.cpp`
+remain default-disabled behind
+`OTWIN_ENABLE_PAINT_INIT_HUNT_DIALOG_20260603_WIP`:
+
+- `_OtPaintInitHuntDialogAlt15_004155b0_20260603_GlobalNewLocal`
+  - Artifact `a\pihd2c`, candidate RVA `0x00040480`
+  - Raw diff `68 / 241`
+- `_OtPaintInitHuntDialogAlt16_004155b0_20260603_GlobalNewStoreExpr`
+  - Artifact `a\pihd2c`, candidate RVA `0x00040590`
+  - Raw diff `67 / 241`
+- `_OtPaintInitHuntDialogAlt17_004155b0_20260603_GlobalNewRegister`
+  - Artifact `a\pihd2c`, candidate RVA `0x000406a0`
+  - Raw diff `68 / 241`
+- `_OtPaintInitHuntDialogAlt18_004155b0_20260603_GlobalNewFieldCall`
+  - Artifact `a\pihd4`, candidate RVA `0x000407b0`
+  - Raw diff `65 / 241`
+- `_OtPaintInitHuntDialogAlt19_004155b0_20260603_GlobalNewSlot`
+  - Artifact `a\pihd4`, candidate RVA `0x000408c0`
+  - Raw diff `168 / 241`
+- `_OtPaintInitHuntDialogAlt20_004155b0_20260603_InitRegisterLocal`
+  - Artifact `a\pihd4`, candidate RVA `0x000409d0`
+  - Raw diff `68 / 241`
+
+`Alt18_GlobalNewFieldCall` is the best raw candidate. It replaces the
+class-local `operator new/delete` wrapper with normal global `new/delete` and
+calls blit through `state->background_bitmap`. The raw count improved only by
+address-byte coincidences; the non-maskable instruction schedule stayed the
+same as the prior `69 / 241` probes.
+
+Small backend-flag sweep against `Alt16_GlobalNewStoreExpr`:
+
+```text
+/Ow          67 / 241  a\pihd3ow
+/d2noimmreg 67 / 241  a\pihd3d2noimm
+/d2cost0    67 / 241  a\pihd3d2cost0
+/d2cost1    67 / 241  a\pihd3d2cost1
+/Oi-        67 / 241  a\pihd3OiOff
+/d2norecy   130 / 241 a\pihd3d2norecy
+/d2norisc   130 / 241 a\pihd3d2norisc
+/d2nosched  142 / 241 a\pihd3d2nosched
+/d2sched1   144 / 241 a\pihd3d2sched1
+/Og-        220 / 241 a\pihd3OgOff
+```
+
+Best `Alt18` diff offsets:
+
+```text
+0xd, 0xe, 0xf,
+0x26, 0x27, 0x28, 0x29,
+0x36, 0x37, 0x38, 0x39,
+0x3f, 0x40, 0x41, 0x42,
+0x47, 0x49, 0x4a,
+0x4e, 0x50, 0x51,
+0x5f, 0x60,
+0x65, 0x66, 0x67,
+0x6f, 0x70, 0x71,
+0x79, 0x7a, 0x7b,
+0x80, 0x81, 0x82,
+0x8a,
+0x93, 0x94, 0x95, 0x96,
+0xac, 0xad,
+0xb0, 0xb1, 0xb2, 0xb3, 0xb4, 0xb5, 0xb6,
+0xb9, 0xba, 0xbb, 0xbc, 0xbd, 0xbe, 0xbf, 0xc0, 0xc1, 0xc2,
+0xc5, 0xc6,
+0xdd, 0xde, 0xdf, 0xe0
+```
+
+Legal mask-like ranges are still only the EH handler pointer, IAT/global
+operands, and direct call displacements:
+
+```text
+0x0c-0x0f   EH handler address pushed by the C++ EH prologue
+0x26-0x29   USER32 GetWindowLongA IAT operand
+0x36-0x39   USER32 BeginPaint IAT operand
+0x3f-0x42   DAT_004390bc global palette operand
+0x47-0x4a   GDI32 SelectPalette IAT operand
+0x4e-0x51   GDI32 RealizePalette IAT operand
+0x5f-0x62   direct call operand: raw bitmap free helper
+0x65-0x68   direct call operand: object free/delete helper
+0x6f-0x72   direct call operand: object allocation/operator new helper
+0x93-0x96   DAT_004390ac application module/global operand
+0xac-0xaf   direct call operand: raw bitmap load helper
+0xc5-0xc8   direct call operand: raw bitmap blit helper
+0xdd-0xe0   USER32 EndPaint IAT operand
+```
+
+After removing those legal operand bytes, `Alt18` still has the same hard
+non-maskable drift:
+
+```text
+0x79, 0x7a, 0x7b,
+0x80, 0x81, 0x82,
+0x8a,
+0xb0, 0xb1, 0xb2, 0xb3, 0xb4, 0xb5, 0xb6,
+0xb9, 0xba, 0xbb, 0xbc, 0xbd, 0xbe, 0xbf, 0xc0, 0xc1, 0xc2
+```
+
+Instruction-shape blockers:
+
+- Allocation EH scheduling is still candidate
+  `mov [ebp-4],0; mov edi,eax; mov eax,0; test edi,edi`
+  vs original
+  `mov edi,eax; mov ecx,0; mov [ebp-4],0; test edi,edi`.
+- The null branch remains `je +0x25` instead of original `je +0x27`.
+- Post-load scheduling is still candidate
+  `push 0x1e; mov ecx,eax; mov [ebp-4],-1; push 0x14; mov [esi+0x178],eax`
+  vs original
+  `mov ecx,eax; mov [ebp-4],-1; push 0x1e; mov [esi+0x178],ecx; push 0x14`.
+
+Conclusion: no byte-identical or mask-only-valid readable candidate was found.
+The best retained candidate is
+`_OtPaintInitHuntDialogAlt18_004155b0_20260603_GlobalNewFieldCall` in
+`a\pihd4`, raw `65 / 241`, but it remains blocked by real instruction order,
+branch displacement, zero-register choice, and store-source register choice.

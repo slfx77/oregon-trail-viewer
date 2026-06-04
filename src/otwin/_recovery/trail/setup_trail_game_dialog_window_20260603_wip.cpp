@@ -31,6 +31,10 @@ struct TrailGameDialogState_0042ee60_20260603 {
 
     TrailGameDialogState_0042ee60_20260603();
 };
+
+struct DialogUnitWidthSlot_0042ee60_20260603 {
+    int value;
+};
 #pragma pack(pop)
 
 typedef unsigned int (__stdcall *GetDialogBaseUnitsFn_0042ee60_20260603)();
@@ -263,6 +267,609 @@ OtSetupTrailGameDialogWindowTempsNewExpr_20260603_Wip(
             owner_dialog,
             control_id,
             dialog_unit_width,
+            dialog_unit_height);
+        ++control_id;
+    } while (control_id <= 0x0fe1);
+
+    register TrailGameDialogState_0042ee60_20260603* state =
+        new TrailGameDialogState_0042ee60_20260603;
+    g_trailGameDialogState_0042ee60_20260603 = state;
+
+    if (state == 0) {
+        MessageBoxA(
+            owner_dialog,
+            g_setupTrailGameDialogAllocFailText_0042ee60_20260603,
+            g_setupTrailGameDialogCaption_0042ee60_20260603,
+            0);
+    } else {
+        OtInitTrailGameDialog_0002c2e0_Wip(g_appInstance, owner_dialog);
+    }
+}
+
+extern "C" void __cdecl
+OtSetupTrailGameDialogWindowUnsignedHeight_20260603_Wip(
+    HWND_0042ee60_20260603 dialog)
+{
+    Rect_0042ee60_20260603 client_rect;
+    register HWND_0042ee60_20260603 owner_dialog = dialog;
+
+    GetClientRect(GetParent(owner_dialog), &client_rect);
+
+    register GetDialogBaseUnitsFn_0042ee60_20260603 get_dialog_base_units =
+        GetDialogBaseUnits;
+    unsigned int dialog_base_units = get_dialog_base_units();
+    int dialog_unit_width = static_cast<unsigned short>(dialog_base_units);
+    dialog_base_units = get_dialog_base_units();
+    register int dialog_unit_height =
+        static_cast<unsigned short>(dialog_base_units >> 16);
+
+    int window_x = client_rect.left + 10;
+    int window_y = client_rect.top + 10;
+    int window_cx = (client_rect.right - client_rect.left) - 20;
+    int window_cy = (client_rect.bottom - client_rect.top) - 20;
+
+    SetWindowPos(
+        owner_dialog,
+        0,
+        window_x,
+        window_y,
+        window_cx,
+        window_cy,
+        4);
+
+    GetClientRect(owner_dialog, &client_rect);
+
+    int control_id = 0x1068;
+    do {
+        OtScaleDialogChildFromDialogUnits_00401290_DirectImport(
+            owner_dialog,
+            control_id,
+            dialog_unit_width,
+            dialog_unit_height);
+        ++control_id;
+    } while (control_id <= 0x107b);
+
+    control_id = 0x0fd2;
+    do {
+        OtScaleDialogChildFromDialogUnits_00401290_DirectImport(
+            owner_dialog,
+            control_id,
+            dialog_unit_width,
+            dialog_unit_height);
+        ++control_id;
+    } while (control_id <= 0x0fe1);
+
+    register TrailGameDialogState_0042ee60_20260603* state =
+        new TrailGameDialogState_0042ee60_20260603;
+    g_trailGameDialogState_0042ee60_20260603 = state;
+
+    if (state == 0) {
+        MessageBoxA(
+            owner_dialog,
+            g_setupTrailGameDialogAllocFailText_0042ee60_20260603,
+            g_setupTrailGameDialogCaption_0042ee60_20260603,
+            0);
+    } else {
+        OtInitTrailGameDialog_0002c2e0_Wip(g_appInstance, owner_dialog);
+    }
+}
+
+extern "C" void __cdecl
+OtSetupTrailGameDialogWindowWidthSlot_20260603_Wip(
+    HWND_0042ee60_20260603 dialog)
+{
+    Rect_0042ee60_20260603 client_rect;
+    DialogUnitWidthSlot_0042ee60_20260603 dialog_unit_width;
+    register HWND_0042ee60_20260603 owner_dialog = dialog;
+
+    GetClientRect(GetParent(owner_dialog), &client_rect);
+
+    register GetDialogBaseUnitsFn_0042ee60_20260603 get_dialog_base_units =
+        GetDialogBaseUnits;
+    unsigned int dialog_base_units = get_dialog_base_units();
+    dialog_unit_width.value = static_cast<unsigned short>(dialog_base_units);
+    dialog_base_units = get_dialog_base_units();
+    register int dialog_unit_height =
+        static_cast<unsigned short>(dialog_base_units >> 16);
+
+    int window_x = client_rect.left + 10;
+    int window_y = client_rect.top + 10;
+    int window_cx = (client_rect.right - client_rect.left) - 20;
+    int window_cy = (client_rect.bottom - client_rect.top) - 20;
+
+    SetWindowPos(
+        owner_dialog,
+        0,
+        window_x,
+        window_y,
+        window_cx,
+        window_cy,
+        4);
+
+    GetClientRect(owner_dialog, &client_rect);
+
+    int control_id = 0x1068;
+    do {
+        OtScaleDialogChildFromDialogUnits_00401290_DirectImport(
+            owner_dialog,
+            control_id,
+            dialog_unit_width.value,
+            dialog_unit_height);
+        ++control_id;
+    } while (control_id <= 0x107b);
+
+    control_id = 0x0fd2;
+    do {
+        OtScaleDialogChildFromDialogUnits_00401290_DirectImport(
+            owner_dialog,
+            control_id,
+            dialog_unit_width.value,
+            dialog_unit_height);
+        ++control_id;
+    } while (control_id <= 0x0fe1);
+
+    register TrailGameDialogState_0042ee60_20260603* state =
+        new TrailGameDialogState_0042ee60_20260603;
+    g_trailGameDialogState_0042ee60_20260603 = state;
+
+    if (state == 0) {
+        MessageBoxA(
+            owner_dialog,
+            g_setupTrailGameDialogAllocFailText_0042ee60_20260603,
+            g_setupTrailGameDialogCaption_0042ee60_20260603,
+            0);
+    } else {
+        OtInitTrailGameDialog_0002c2e0_Wip(g_appInstance, owner_dialog);
+    }
+}
+
+extern "C" void __cdecl
+OtSetupTrailGameDialogWindowDirectBaseUnits_20260603_Wip(
+    HWND_0042ee60_20260603 dialog)
+{
+    Rect_0042ee60_20260603 client_rect;
+    register HWND_0042ee60_20260603 owner_dialog = dialog;
+
+    GetClientRect(GetParent(owner_dialog), &client_rect);
+
+    unsigned int dialog_base_units = GetDialogBaseUnits();
+    int dialog_unit_width = static_cast<unsigned short>(dialog_base_units);
+    dialog_base_units = GetDialogBaseUnits();
+    register int dialog_unit_height =
+        static_cast<unsigned short>(dialog_base_units >> 16);
+
+    int window_x = client_rect.left + 10;
+    int window_y = client_rect.top + 10;
+    int window_cx = (client_rect.right - client_rect.left) - 20;
+    int window_cy = (client_rect.bottom - client_rect.top) - 20;
+
+    SetWindowPos(
+        owner_dialog,
+        0,
+        window_x,
+        window_y,
+        window_cx,
+        window_cy,
+        4);
+
+    GetClientRect(owner_dialog, &client_rect);
+
+    int control_id = 0x1068;
+    do {
+        OtScaleDialogChildFromDialogUnits_00401290_DirectImport(
+            owner_dialog,
+            control_id,
+            dialog_unit_width,
+            dialog_unit_height);
+        ++control_id;
+    } while (control_id <= 0x107b);
+
+    control_id = 0x0fd2;
+    do {
+        OtScaleDialogChildFromDialogUnits_00401290_DirectImport(
+            owner_dialog,
+            control_id,
+            dialog_unit_width,
+            dialog_unit_height);
+        ++control_id;
+    } while (control_id <= 0x0fe1);
+
+    register TrailGameDialogState_0042ee60_20260603* state =
+        new TrailGameDialogState_0042ee60_20260603;
+    g_trailGameDialogState_0042ee60_20260603 = state;
+
+    if (state == 0) {
+        MessageBoxA(
+            owner_dialog,
+            g_setupTrailGameDialogAllocFailText_0042ee60_20260603,
+            g_setupTrailGameDialogCaption_0042ee60_20260603,
+            0);
+    } else {
+        OtInitTrailGameDialog_0002c2e0_Wip(g_appInstance, owner_dialog);
+    }
+}
+
+extern "C" void __cdecl
+OtSetupTrailGameDialogWindowOwnerAuto_20260603_Wip(
+    HWND_0042ee60_20260603 dialog)
+{
+    Rect_0042ee60_20260603 client_rect;
+    HWND_0042ee60_20260603 owner_dialog = dialog;
+
+    GetClientRect(GetParent(owner_dialog), &client_rect);
+
+    register GetDialogBaseUnitsFn_0042ee60_20260603 get_dialog_base_units =
+        GetDialogBaseUnits;
+    unsigned int dialog_base_units = get_dialog_base_units();
+    int dialog_unit_width = static_cast<unsigned short>(dialog_base_units);
+    dialog_base_units = get_dialog_base_units();
+    register int dialog_unit_height =
+        static_cast<unsigned short>(dialog_base_units >> 16);
+
+    int window_x = client_rect.left + 10;
+    int window_y = client_rect.top + 10;
+    int window_cx = (client_rect.right - client_rect.left) - 20;
+    int window_cy = (client_rect.bottom - client_rect.top) - 20;
+
+    SetWindowPos(
+        owner_dialog,
+        0,
+        window_x,
+        window_y,
+        window_cx,
+        window_cy,
+        4);
+
+    GetClientRect(owner_dialog, &client_rect);
+
+    int control_id = 0x1068;
+    do {
+        OtScaleDialogChildFromDialogUnits_00401290_DirectImport(
+            owner_dialog,
+            control_id,
+            dialog_unit_width,
+            dialog_unit_height);
+        ++control_id;
+    } while (control_id <= 0x107b);
+
+    control_id = 0x0fd2;
+    do {
+        OtScaleDialogChildFromDialogUnits_00401290_DirectImport(
+            owner_dialog,
+            control_id,
+            dialog_unit_width,
+            dialog_unit_height);
+        ++control_id;
+    } while (control_id <= 0x0fe1);
+
+    register TrailGameDialogState_0042ee60_20260603* state =
+        new TrailGameDialogState_0042ee60_20260603;
+    g_trailGameDialogState_0042ee60_20260603 = state;
+
+    if (state == 0) {
+        MessageBoxA(
+            owner_dialog,
+            g_setupTrailGameDialogAllocFailText_0042ee60_20260603,
+            g_setupTrailGameDialogCaption_0042ee60_20260603,
+            0);
+    } else {
+        OtInitTrailGameDialog_0002c2e0_Wip(g_appInstance, owner_dialog);
+    }
+}
+
+extern "C" void __cdecl
+OtSetupTrailGameDialogWindowWidthSlotRegisterWindow_20260603_Wip(
+    HWND_0042ee60_20260603 dialog)
+{
+    Rect_0042ee60_20260603 client_rect;
+    DialogUnitWidthSlot_0042ee60_20260603 dialog_unit_width;
+    register HWND_0042ee60_20260603 owner_dialog = dialog;
+
+    GetClientRect(GetParent(owner_dialog), &client_rect);
+
+    register GetDialogBaseUnitsFn_0042ee60_20260603 get_dialog_base_units =
+        GetDialogBaseUnits;
+    unsigned int dialog_base_units = get_dialog_base_units();
+    dialog_unit_width.value = static_cast<unsigned short>(dialog_base_units);
+    dialog_base_units = get_dialog_base_units();
+    register int dialog_unit_height =
+        static_cast<unsigned short>(dialog_base_units >> 16);
+
+    register int window_x = client_rect.left + 10;
+    register int window_y = client_rect.top + 10;
+
+    SetWindowPos(
+        owner_dialog,
+        0,
+        window_x,
+        window_y,
+        (client_rect.right - client_rect.left) - 20,
+        (client_rect.bottom - client_rect.top) - 20,
+        4);
+
+    GetClientRect(owner_dialog, &client_rect);
+
+    int control_id = 0x1068;
+    do {
+        OtScaleDialogChildFromDialogUnits_00401290_DirectImport(
+            owner_dialog,
+            control_id,
+            dialog_unit_width.value,
+            dialog_unit_height);
+        ++control_id;
+    } while (control_id <= 0x107b);
+
+    control_id = 0x0fd2;
+    do {
+        OtScaleDialogChildFromDialogUnits_00401290_DirectImport(
+            owner_dialog,
+            control_id,
+            dialog_unit_width.value,
+            dialog_unit_height);
+        ++control_id;
+    } while (control_id <= 0x0fe1);
+
+    register TrailGameDialogState_0042ee60_20260603* state =
+        new TrailGameDialogState_0042ee60_20260603;
+    g_trailGameDialogState_0042ee60_20260603 = state;
+
+    if (state == 0) {
+        MessageBoxA(
+            owner_dialog,
+            g_setupTrailGameDialogAllocFailText_0042ee60_20260603,
+            g_setupTrailGameDialogCaption_0042ee60_20260603,
+            0);
+    } else {
+        OtInitTrailGameDialog_0002c2e0_Wip(g_appInstance, owner_dialog);
+    }
+}
+
+extern "C" void __cdecl
+OtSetupTrailGameDialogWindowWidthSlotLateHeight_20260603_Wip(
+    HWND_0042ee60_20260603 dialog)
+{
+    Rect_0042ee60_20260603 client_rect;
+    DialogUnitWidthSlot_0042ee60_20260603 dialog_unit_width;
+    register HWND_0042ee60_20260603 owner_dialog = dialog;
+
+    GetClientRect(GetParent(owner_dialog), &client_rect);
+
+    register GetDialogBaseUnitsFn_0042ee60_20260603 get_dialog_base_units =
+        GetDialogBaseUnits;
+    unsigned int dialog_base_units = get_dialog_base_units();
+    dialog_unit_width.value = static_cast<unsigned short>(dialog_base_units);
+    dialog_base_units = get_dialog_base_units() >> 16;
+
+    register int window_x = client_rect.left + 10;
+    register int window_y = client_rect.top + 10;
+    register int dialog_unit_height =
+        static_cast<unsigned short>(dialog_base_units);
+
+    SetWindowPos(
+        owner_dialog,
+        0,
+        window_x,
+        window_y,
+        (client_rect.right - client_rect.left) - 20,
+        (client_rect.bottom - client_rect.top) - 20,
+        4);
+
+    GetClientRect(owner_dialog, &client_rect);
+
+    int control_id = 0x1068;
+    do {
+        OtScaleDialogChildFromDialogUnits_00401290_DirectImport(
+            owner_dialog,
+            control_id,
+            dialog_unit_width.value,
+            dialog_unit_height);
+        ++control_id;
+    } while (control_id <= 0x107b);
+
+    control_id = 0x0fd2;
+    do {
+        OtScaleDialogChildFromDialogUnits_00401290_DirectImport(
+            owner_dialog,
+            control_id,
+            dialog_unit_width.value,
+            dialog_unit_height);
+        ++control_id;
+    } while (control_id <= 0x0fe1);
+
+    register TrailGameDialogState_0042ee60_20260603* state =
+        new TrailGameDialogState_0042ee60_20260603;
+    g_trailGameDialogState_0042ee60_20260603 = state;
+
+    if (state == 0) {
+        MessageBoxA(
+            owner_dialog,
+            g_setupTrailGameDialogAllocFailText_0042ee60_20260603,
+            g_setupTrailGameDialogCaption_0042ee60_20260603,
+            0);
+    } else {
+        OtInitTrailGameDialog_0002c2e0_Wip(g_appInstance, owner_dialog);
+    }
+}
+
+extern "C" void __cdecl
+OtSetupTrailGameDialogWindowWidthSlotExpressions_20260603_Wip(
+    HWND_0042ee60_20260603 dialog)
+{
+    Rect_0042ee60_20260603 client_rect;
+    DialogUnitWidthSlot_0042ee60_20260603 dialog_unit_width;
+    register HWND_0042ee60_20260603 owner_dialog = dialog;
+
+    GetClientRect(GetParent(owner_dialog), &client_rect);
+
+    register GetDialogBaseUnitsFn_0042ee60_20260603 get_dialog_base_units =
+        GetDialogBaseUnits;
+    unsigned int dialog_base_units = get_dialog_base_units();
+    dialog_unit_width.value = static_cast<unsigned short>(dialog_base_units);
+    dialog_base_units = get_dialog_base_units();
+    register int dialog_unit_height =
+        static_cast<unsigned short>(dialog_base_units >> 16);
+
+    SetWindowPos(
+        owner_dialog,
+        0,
+        client_rect.left + 10,
+        client_rect.top + 10,
+        (client_rect.right - client_rect.left) - 20,
+        (client_rect.bottom - client_rect.top) - 20,
+        4);
+
+    GetClientRect(owner_dialog, &client_rect);
+
+    int control_id = 0x1068;
+    do {
+        OtScaleDialogChildFromDialogUnits_00401290_DirectImport(
+            owner_dialog,
+            control_id,
+            dialog_unit_width.value,
+            dialog_unit_height);
+        ++control_id;
+    } while (control_id <= 0x107b);
+
+    control_id = 0x0fd2;
+    do {
+        OtScaleDialogChildFromDialogUnits_00401290_DirectImport(
+            owner_dialog,
+            control_id,
+            dialog_unit_width.value,
+            dialog_unit_height);
+        ++control_id;
+    } while (control_id <= 0x0fe1);
+
+    register TrailGameDialogState_0042ee60_20260603* state =
+        new TrailGameDialogState_0042ee60_20260603;
+    g_trailGameDialogState_0042ee60_20260603 = state;
+
+    if (state == 0) {
+        MessageBoxA(
+            owner_dialog,
+            g_setupTrailGameDialogAllocFailText_0042ee60_20260603,
+            g_setupTrailGameDialogCaption_0042ee60_20260603,
+            0);
+    } else {
+        OtInitTrailGameDialog_0002c2e0_Wip(g_appInstance, owner_dialog);
+    }
+}
+
+extern "C" void __cdecl
+OtSetupTrailGameDialogWindowWidthSlotPositionTemps_20260603_Wip(
+    HWND_0042ee60_20260603 dialog)
+{
+    Rect_0042ee60_20260603 client_rect;
+    DialogUnitWidthSlot_0042ee60_20260603 dialog_unit_width;
+    register HWND_0042ee60_20260603 owner_dialog = dialog;
+
+    GetClientRect(GetParent(owner_dialog), &client_rect);
+
+    register GetDialogBaseUnitsFn_0042ee60_20260603 get_dialog_base_units =
+        GetDialogBaseUnits;
+    unsigned int dialog_base_units = get_dialog_base_units();
+    dialog_unit_width.value = static_cast<unsigned short>(dialog_base_units);
+    dialog_base_units = get_dialog_base_units();
+    register int dialog_unit_height =
+        static_cast<unsigned short>(dialog_base_units >> 16);
+
+    int window_x = client_rect.left + 10;
+    int window_y = client_rect.top + 10;
+
+    SetWindowPos(
+        owner_dialog,
+        0,
+        window_x,
+        window_y,
+        (client_rect.right - client_rect.left) - 20,
+        (client_rect.bottom - client_rect.top) - 20,
+        4);
+
+    GetClientRect(owner_dialog, &client_rect);
+
+    int control_id = 0x1068;
+    do {
+        OtScaleDialogChildFromDialogUnits_00401290_DirectImport(
+            owner_dialog,
+            control_id,
+            dialog_unit_width.value,
+            dialog_unit_height);
+        ++control_id;
+    } while (control_id <= 0x107b);
+
+    control_id = 0x0fd2;
+    do {
+        OtScaleDialogChildFromDialogUnits_00401290_DirectImport(
+            owner_dialog,
+            control_id,
+            dialog_unit_width.value,
+            dialog_unit_height);
+        ++control_id;
+    } while (control_id <= 0x0fe1);
+
+    register TrailGameDialogState_0042ee60_20260603* state =
+        new TrailGameDialogState_0042ee60_20260603;
+    g_trailGameDialogState_0042ee60_20260603 = state;
+
+    if (state == 0) {
+        MessageBoxA(
+            owner_dialog,
+            g_setupTrailGameDialogAllocFailText_0042ee60_20260603,
+            g_setupTrailGameDialogCaption_0042ee60_20260603,
+            0);
+    } else {
+        OtInitTrailGameDialog_0002c2e0_Wip(g_appInstance, owner_dialog);
+    }
+}
+
+extern "C" void __cdecl
+OtSetupTrailGameDialogWindowWidthSlotSizeTemps_20260603_Wip(
+    HWND_0042ee60_20260603 dialog)
+{
+    Rect_0042ee60_20260603 client_rect;
+    DialogUnitWidthSlot_0042ee60_20260603 dialog_unit_width;
+    register HWND_0042ee60_20260603 owner_dialog = dialog;
+
+    GetClientRect(GetParent(owner_dialog), &client_rect);
+
+    register GetDialogBaseUnitsFn_0042ee60_20260603 get_dialog_base_units =
+        GetDialogBaseUnits;
+    unsigned int dialog_base_units = get_dialog_base_units();
+    dialog_unit_width.value = static_cast<unsigned short>(dialog_base_units);
+    dialog_base_units = get_dialog_base_units();
+    register int dialog_unit_height =
+        static_cast<unsigned short>(dialog_base_units >> 16);
+
+    int window_cx = (client_rect.right - client_rect.left) - 20;
+    int window_cy = (client_rect.bottom - client_rect.top) - 20;
+
+    SetWindowPos(
+        owner_dialog,
+        0,
+        client_rect.left + 10,
+        client_rect.top + 10,
+        window_cx,
+        window_cy,
+        4);
+
+    GetClientRect(owner_dialog, &client_rect);
+
+    int control_id = 0x1068;
+    do {
+        OtScaleDialogChildFromDialogUnits_00401290_DirectImport(
+            owner_dialog,
+            control_id,
+            dialog_unit_width.value,
+            dialog_unit_height);
+        ++control_id;
+    } while (control_id <= 0x107b);
+
+    control_id = 0x0fd2;
+    do {
+        OtScaleDialogChildFromDialogUnits_00401290_DirectImport(
+            owner_dialog,
+            control_id,
+            dialog_unit_width.value,
             dialog_unit_height);
         ++control_id;
     } while (control_id <= 0x0fe1);

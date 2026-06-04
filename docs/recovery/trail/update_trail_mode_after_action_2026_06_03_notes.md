@@ -165,3 +165,75 @@ check and the second would target the redundant post-river check. VC4 preserved
 different source block order instead and regressed the candidate to `175/262`.
 That experiment was not retained; the WIP source was restored to the prior
 `74/262` structured form.
+
+## 2026-06-04 Continuation
+
+Added four default-disabled probes to the owned isolated WIP TU. They are
+active only when `OTWIN_ENABLE_UPDATE_TRAIL_MODE_AFTER_ACTION_20260603_WIP=1`
+and the specific probe macro is also set:
+
+```text
+OTWIN_UPDATE_TRAIL_MODE_AFTER_ACTION_20260603_VOLATILE_RIVER_PROBE
+OTWIN_UPDATE_TRAIL_MODE_AFTER_ACTION_20260603_ALIAS_RIVER_PROBE
+OTWIN_UPDATE_TRAIL_MODE_AFTER_ACTION_20260603_EMPTY_ASM_BARRIER_PROBE
+OTWIN_UPDATE_TRAIL_MODE_AFTER_ACTION_20260603_SWITCH_RIVER_PROBE
+```
+
+Probe intent:
+
+- `VOLATILE_RIVER_PROBE`: redeclare the river-mode global as volatile and use
+  explicit `resolve_overlay`/`post_river_mode` labels.
+- `ALIAS_RIVER_PROBE`: read the same river-mode storage through a `char[]`
+  alias cast while preserving direct absolute compare syntax.
+- `EMPTY_ASM_BARRIER_PROBE`: place empty inline-asm barriers at the two labels
+  that VC4 keeps retargeting.
+- `SWITCH_RIVER_PROBE`: lower the two zero-river tests through one-case
+  `switch` statements instead of direct `if` tests.
+
+All four probes compiled back to the same `74/262` byte residual as the normal
+candidate. They did not improve the two non-maskable branch displacement bytes:
+
+```text
+0x69: original `74 78`, candidate `74 13`
+0xbf: original `74 bd`, candidate `74 c6`
+```
+
+The normal WIP path was rebuilt after adding the disabled probes, with all
+probe flags off:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File tools\otmatch\build-match-candidates.ps1 `
+  -Toolchain LegacyMsvc -VcToolsRoot C:\msdev `
+  -OutputDirectory q `
+  -DefaultOptimization /Od -SemanticOptimization /O1 `
+  -ExtraCompileFlags /DOTWIN_ENABLE_UPDATE_TRAIL_MODE_AFTER_ACTION_20260603_WIP=1
+```
+
+Focused diff:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File tools\otmatch\diff-symbol-bytes.ps1 `
+  -OriginalPath "Sample\Oregon Trail CD\OTWIN32\Oregon32.exe" `
+  -OriginalRva 0x0002a790 -Size 0x106 `
+  -CandidatePath q\otwin-match-candidates.dll `
+  -CandidateMapPath q\otwin-match-candidates.map `
+  -CandidateSymbol "?OtUpdateTrailModeAfterAction_20260603_RealCpp@TrailModeState_0042a790_20260603@@QAEHPAX@Z" `
+  -DumpHex
+```
+
+Result: `74/262` raw residual, candidate RVA `0x0006ae90`, unchanged diff
+offset set. Probe artifacts:
+
+```text
+w  VOLATILE_RIVER_PROBE       74/262
+x  ALIAS_RIVER_PROBE          74/262
+y  EMPTY_ASM_BARRIER_PROBE    74/262
+z  SWITCH_RIVER_PROBE         74/262
+```
+
+The longer artifact path `a\umaa-20260604-baseline` failed at link time with
+the known VC4 command-line/filename-length limit; one-letter output directories
+were used for successful measurements. No manifest, backlog, product source,
+exact scaffold, or generated scaffold edits were made.

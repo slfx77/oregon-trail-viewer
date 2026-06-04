@@ -311,6 +311,170 @@ OtInitializeJourneyRuntime_0001a120_20260603b_RegisterCommaNameAssign()
     OTWIN_INITIALIZE_JOURNEY_POSTCALLS_20260603B();
 }
 
+extern "C" void __cdecl
+OtInitializeJourneyRuntime_0001a120_20260603b_TypeAssignInCall()
+{
+    JourneyRuntime_0041a120_20260603b* journey;
+    RouteDescriptorRuntime_0041a120_20260603b* route;
+    GraveSiteRuntime_0041a120_20260603b* graves;
+    void* module;
+    void* resource_info;
+    const void* resource_type;
+
+    OTWIN_INITIALIZE_JOURNEY_ALLOCATIONS_20260603B();
+
+    resource_type = reinterpret_cast<const void*>(0x4b0);
+    resource_info = FindResourceA(
+        (module = g_resourceModule),
+        g_weatherResourceName_0041a120_20260603b,
+        resource_type);
+    g_cachedTrailResourceHandle = LoadResource(module, resource_info);
+    g_cachedTrailWeatherResourceData_0041a120_20260603b =
+        LockResource(g_cachedTrailResourceHandle);
+
+    OTWIN_INITIALIZE_JOURNEY_POSTCALLS_20260603B();
+}
+
+extern "C" void __cdecl
+OtInitializeJourneyRuntime_0001a120_20260603b_TypeCommaNameAssign()
+{
+    JourneyRuntime_0041a120_20260603b* journey;
+    RouteDescriptorRuntime_0041a120_20260603b* route;
+    GraveSiteRuntime_0041a120_20260603b* graves;
+    void* module;
+    void* resource_info;
+    const void* resource_type;
+
+    OTWIN_INITIALIZE_JOURNEY_ALLOCATIONS_20260603B();
+
+    resource_type = reinterpret_cast<const void*>(0x4b0);
+    resource_info = FindResourceA(
+        module,
+        ((module = *(void* volatile*)&g_resourceModule),
+         g_weatherResourceName_0041a120_20260603b),
+        resource_type);
+    g_cachedTrailResourceHandle = LoadResource(module, resource_info);
+    g_cachedTrailWeatherResourceData_0041a120_20260603b =
+        LockResource(g_cachedTrailResourceHandle);
+
+    OTWIN_INITIALIZE_JOURNEY_POSTCALLS_20260603B();
+}
+
+extern "C" void __cdecl
+OtInitializeJourneyRuntime_0001a120_20260603b_RegisterDirectThenLocal()
+{
+    JourneyRuntime_0041a120_20260603b* journey;
+    RouteDescriptorRuntime_0041a120_20260603b* route;
+    GraveSiteRuntime_0041a120_20260603b* graves;
+    register void* module;
+    void* resource_info;
+
+    OTWIN_INITIALIZE_JOURNEY_ALLOCATIONS_20260603B();
+
+    resource_info = FindResourceA(
+        g_resourceModule,
+        g_weatherResourceName_0041a120_20260603b,
+        reinterpret_cast<const void*>(0x4b0));
+    module = g_resourceModule;
+    g_cachedTrailResourceHandle = LoadResource(module, resource_info);
+    g_cachedTrailWeatherResourceData_0041a120_20260603b =
+        LockResource(g_cachedTrailResourceHandle);
+
+    OTWIN_INITIALIZE_JOURNEY_POSTCALLS_20260603B();
+}
+
+extern "C" void __cdecl
+OtInitializeJourneyRuntime_0001a120_20260603b_RegisterLoadAssign()
+{
+    JourneyRuntime_0041a120_20260603b* journey;
+    RouteDescriptorRuntime_0041a120_20260603b* route;
+    GraveSiteRuntime_0041a120_20260603b* graves;
+    register void* module;
+    void* resource_info;
+
+    OTWIN_INITIALIZE_JOURNEY_ALLOCATIONS_20260603B();
+
+    resource_info = FindResourceA(
+        g_resourceModule,
+        g_weatherResourceName_0041a120_20260603b,
+        reinterpret_cast<const void*>(0x4b0));
+    g_cachedTrailResourceHandle =
+        LoadResource((module = g_resourceModule), resource_info);
+    g_cachedTrailWeatherResourceData_0041a120_20260603b =
+        LockResource(g_cachedTrailResourceHandle);
+
+    OTWIN_INITIALIZE_JOURNEY_POSTCALLS_20260603B();
+}
+
+extern "C" void __cdecl
+OtInitializeJourneyRuntime_0001a120_20260603b_TypeFirstLocal()
+{
+    JourneyRuntime_0041a120_20260603b* journey;
+    RouteDescriptorRuntime_0041a120_20260603b* route;
+    GraveSiteRuntime_0041a120_20260603b* graves;
+    const void* resource_type;
+    void* module;
+    void* resource_info;
+
+    OTWIN_INITIALIZE_JOURNEY_ALLOCATIONS_20260603B();
+
+    resource_type = reinterpret_cast<const void*>(0x4b0);
+    module = g_resourceModule;
+    resource_info = FindResourceA(
+        g_resourceModule,
+        g_weatherResourceName_0041a120_20260603b,
+        resource_type);
+    g_cachedTrailResourceHandle = LoadResource(module, resource_info);
+    g_cachedTrailWeatherResourceData_0041a120_20260603b =
+        LockResource(g_cachedTrailResourceHandle);
+
+    OTWIN_INITIALIZE_JOURNEY_POSTCALLS_20260603B();
+}
+
+extern "C" void __cdecl
+OtInitializeJourneyRuntime_0001a120_20260603b_DirectFirstSecondAssign()
+{
+    JourneyRuntime_0041a120_20260603b* journey;
+    RouteDescriptorRuntime_0041a120_20260603b* route;
+    GraveSiteRuntime_0041a120_20260603b* graves;
+    void* module;
+    void* resource_info;
+
+    OTWIN_INITIALIZE_JOURNEY_ALLOCATIONS_20260603B();
+
+    resource_info = FindResourceA(
+        g_resourceModule,
+        ((module = g_resourceModule), g_weatherResourceName_0041a120_20260603b),
+        reinterpret_cast<const void*>(0x4b0));
+    g_cachedTrailResourceHandle = LoadResource(module, resource_info);
+    g_cachedTrailWeatherResourceData_0041a120_20260603b =
+        LockResource(g_cachedTrailResourceHandle);
+
+    OTWIN_INITIALIZE_JOURNEY_POSTCALLS_20260603B();
+}
+
+extern "C" void __cdecl
+OtInitializeJourneyRuntime_0001a120_20260603b_RegisterDirectFirstSecondAssign()
+{
+    JourneyRuntime_0041a120_20260603b* journey;
+    RouteDescriptorRuntime_0041a120_20260603b* route;
+    GraveSiteRuntime_0041a120_20260603b* graves;
+    register void* module;
+    void* resource_info;
+
+    OTWIN_INITIALIZE_JOURNEY_ALLOCATIONS_20260603B();
+
+    resource_info = FindResourceA(
+        g_resourceModule,
+        ((module = g_resourceModule), g_weatherResourceName_0041a120_20260603b),
+        reinterpret_cast<const void*>(0x4b0));
+    g_cachedTrailResourceHandle = LoadResource(module, resource_info);
+    g_cachedTrailWeatherResourceData_0041a120_20260603b =
+        LockResource(g_cachedTrailResourceHandle);
+
+    OTWIN_INITIALIZE_JOURNEY_POSTCALLS_20260603B();
+}
+
 #undef OTWIN_INITIALIZE_JOURNEY_POSTCALLS_20260603B
 #undef OTWIN_INITIALIZE_JOURNEY_ALLOCATIONS_20260603B
 
