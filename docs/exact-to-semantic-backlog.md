@@ -7,7 +7,7 @@ Current denominator (after the tenth WIP semantic scaffold-drain redirect
 and the 2026-05-26 no-ASM WIP closes):
 
 - Total functions: `787` (EXE) + `69` (DLL) = `856`
-- Active manifest byte-match baseline: **`698/856`**. The 158 failures are
+- Active manifest byte-match baseline: **`699/856`**. The 157 failures are
   deliberate recovery-source replacements for `_emit` scaffolds and are the
   current reshape queue, not accidental regressions.
 - Last full byte-perfect manifest verification before the WIP redirect:
@@ -19,7 +19,18 @@ and the 2026-05-26 no-ASM WIP closes):
   domain names, subsystem headers, and byte closure. Buildable recovery WIP
   candidates do not count as product semantic until they move out of
   `src/otwin/_recovery/`.
-- Latest WIP manifest verification: `698/856` on 2026-06-03 after
+- Latest WIP manifest verification: `699/856` on 2026-06-03 after
+  promoting `OtResumeTrailTravelView_0002a950` from readable product-tree
+  source in `src/otwin/trail/resume_trail_travel_view_20260603.cpp`. The
+  promoted shape preserves trail view repainting, map progress reset/advance,
+  resume/pause handling, action-control synchronization, and MIDI/WAVE resume
+  cleanup. Masks cover only GDI/USER32 import operands, global data operands,
+  and direct/member-call displacements. The layout-sensitive `write_char` and
+  `OtMfcSehUnwindFunclet_00422080` hardcoded candidate RVAs were re-anchored
+  to the current VC4 link at `0x00073dd0` and `0x0006b4d0`. Full
+  `match-functions.ps1 -SummaryOnly -AllowMismatches` against
+  `a\resume_promote1` reports the remaining `157` failures as WIP semantic
+  conversions. Previous WIP verification: `698/856` on 2026-06-03 after
   promoting `OtResolveActiveTrailOverlay` from readable product-tree source in
   `src/otwin/trail/resolve_active_trail_overlay.cpp`. The promoted shape
   preserves trail divide choice handling, route sentinel handoff posting,

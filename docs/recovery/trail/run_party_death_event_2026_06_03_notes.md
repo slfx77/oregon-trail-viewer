@@ -82,23 +82,43 @@ RVA `0x0004e060`.
 
 ## Current Status
 
-Stopped at the first object-level plateau per user instruction.
+Continuation pass kept the source default-disabled and did not change the
+manifest row.
 
 Best candidate:
 
 - Symbol:
   `?OtRunPartyDeathEventStackAlias_20260603_Wip@TrailEventRunner_004168d0_20260603@@QAEXXZ`.
-- Linked candidate RVA: unavailable. Both default-disabled and enabled full
-  links hit `LINK : fatal error LNK1141` after concurrent unrelated recovery
-  WIP files appeared in the worktree. The candidate object compiled and the
-  function starts at object section offset `0x00000000`.
-- Object-level raw residual against the original bytes: approximately
-  `99/451`. Of those, `92` bytes are relocation/import/direct-call/table
-  operands and `7` bytes are hard opcode/register-encoding drift.
+- Linked candidate RVA: unavailable. `a\rpde1\base` compiled through the
+  default-disabled TU but failed the full link with `LINK : fatal error
+  LNK1141`; `a\rpde1\enabled0` compiled the enabled TU but failed before link
+  with the command-line filename/extension length error. Single-TU VC4 object
+  comparison was used for the WIP symbols.
+- Object artifact:
+  `a\rpde1\finaltu\run_party_death_event.obj`.
+- Object-level raw residual against the original bytes: `77/451`. The legal
+  relocation/IAT/direct-call/table operands account for all but `7` hard bytes.
 - Mask-closed: no.
 
-Legal would-be mask ranges, in candidate byte offsets, are relocation/IAT or
-direct-call operands only:
+Additional clear-block probes:
+
+| Probe artifact | Source shape | Best residual |
+| --- | --- | --- |
+| `a\rpde1\directclear` | Direct `party_member_death_pending[i] = 0` stores | `415/451` |
+| `a\rpde1\regclear` | `register` zero and pointer locals | `77/451` |
+| `a\rpde1\orderclear` | Pointer local declared before zero local | `77/451` |
+| `a\rpde1\rawbase` | Raw `char*` base plus casted stores | `77/451` |
+| `a\rpde1\ptrconst` | Pointer local plus literal zero stores | `77/451` |
+| `a\rpde1\preclearptr` | Clear pointer predeclared before `strcpy` blocks | `419/451` |
+| `a\rpde1\voidptr` | Opaque `void*` base plus casted stores | `77/451` |
+
+The direct-store probe gets the desired `xor eax` family for the clear value,
+but it also changes earlier allocation/prologue shape and loses the aligned
+prefix. The other non-regressing probes all keep the same hard seven-byte
+clear-block drift as the original `StackAlias` source.
+
+Legal would-be mask ranges, in candidate byte offsets, are relocation/IAT,
+jump-table, or direct-call operands only:
 
 - `0x2a-0x2d`: `g_journeyState` absolute address.
 - `0x52-0x55`: VC4 switch jump-table address.
@@ -124,3 +144,10 @@ Hard blocker:
   `lea eax,[ebx+2a]; xor ecx,ecx; mov [eax],ecx; mov [eax+4],ecx; ...`
 - This is opcode/register-encoding drift, not relocation/IAT/direct-call
   drift, so it is not maskable.
+
+Exact hard-byte window:
+
+```text
+orig 0x158: 8d 4b 2a 33 c0 89 01 89 41 04 89 41 08 89 41 0c 89 41 10
+cand 0x158: 8d 43 2a 33 c9 89 08 89 48 04 89 48 08 89 48 0c 89 48 10
+```

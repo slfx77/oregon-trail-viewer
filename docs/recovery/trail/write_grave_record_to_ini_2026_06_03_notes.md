@@ -41,3 +41,65 @@
 - Final epitaph write at `0x159`: original pushes `edi`, candidate pushes `esi`; this is the same preserved-epitaph-pointer register drift and cannot be masked.
 
 No legal mask set is proposed for this WIP because the remaining residuals are not limited to address/import/direct-call operands.
+
+## Follow-Up Focused Probes
+
+- Initial `git status --short --branch` for this run showed no tracked-file
+  edits, only existing untracked scratch directories.
+- A default full candidate build into `a\wgri1` compiled the WIP TU while
+  default-disabled, then failed in the shared final link step with
+  `LINK : fatal error LNK1141: failure during build of exports file`. No
+  full-manifest summary was available from this checkout state.
+- Focused enabled build used:
+  `C:\msdev\bin\cl.exe /nologo /c /Gd /Zl /O1 /DOTWIN_ENABLE_WRITE_GRAVE_RECORD_TO_INI_20260603_WIP=1`
+  plus a one-object `/FORCE:UNRESOLVED` DLL link. This is a code-shape probe;
+  unresolved external address bytes are artificial and not an acceptance
+  artifact.
+- Best focused artifact after trimming back to the single candidate:
+  `a\wgri8\candidate.dll`, `a\wgri8\candidate.map`.
+- Best symbol remains:
+  `?OtWriteGraveRecordToIni_20260603_CandidateA@GraveRecord_004120b0_20260603@@QAEXPBD@Z`.
+- Focused candidate RVA: `0x00001000`.
+- Raw focused diff in the forced-link artifact: `117 / 364`. The one-byte
+  difference from the earlier `118 / 364` full-candidate artifact is from the
+  focused unresolved call displacement at the CRT `strncpy` call site, not a
+  source-shape improvement.
+
+## Additional Attempts
+
+- Rechecked the older direct-member 2026-06-02 spelling in `a\wgri5`; it also
+  measured `117 / 364` in a forced one-object DLL and still materialized
+  `this + 0x17` in `esi`, not `edi`.
+- Added temporary same-TU variants that:
+  - marked the epitaph destination `register` and removed `register` from the
+    INI writer pointer;
+  - folded `wsprintfA`/`WritePrivateProfileStringA` pointer assignment into the
+    call expression;
+  - disabled global optimization around the function;
+  - preloaded the INI writer pointer before the name/epitaph copy.
+- The register/call-expression variants were byte-identical to CandidateA.
+  The global-optimization-off probe regressed to `354 / 364`; it used a stack
+  frame and broad non-original scheduling. The preloaded-writer probe regressed
+  to `189 / 364` and still kept the epitaph pointer in `esi`.
+- Backend flag sweep against CandidateA:
+  - unchanged at `117 / 364`: default, `/d2noimmreg`, `/d2nofpeep`,
+    `/d2sched0`, `/d2cost0`, `/d2cost1`;
+  - regressed: `/d2norecy` `324 / 364`, `/d2nosched` `261 / 364`,
+    `/d2norisc` `324 / 364`, `/d2sched1` `255 / 364`.
+
+## Current Blockers
+
+The remaining non-maskable blockers are unchanged:
+
+- `0x23-0x24`: original `cmp ax,cx` after `xor cx,cx`; CandidateA still emits
+  `test ax,ax`.
+- `0x85` and final epitaph write setup: original preserves `this + 0x17` in
+  `edi`; CandidateA preserves it in `esi`.
+- `0x9c-0xa2`: original pushes the first `wsprintfA` numeric argument before
+  loading the function pointer into `ebp`; CandidateA loads `ebp` first.
+- First and later INI writes still differ in `esi`/`edi` function-pointer
+  allocation and local-buffer `lea` scheduling. Address operands in these
+  regions are not legally maskable until the register and scheduler shape
+  aligns.
+
+No byte-identical or mask-only-valid candidate was found in this follow-up.

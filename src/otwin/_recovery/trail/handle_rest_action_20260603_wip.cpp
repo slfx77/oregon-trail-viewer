@@ -9,7 +9,7 @@
 #endif
 
 #ifndef OTWIN_HANDLE_REST_DELAY_SHAPE_20260603
-#define OTWIN_HANDLE_REST_DELAY_SHAPE_20260603 7
+#define OTWIN_HANDLE_REST_DELAY_SHAPE_20260603 25
 #endif
 
 #ifndef OTWIN_HANDLE_REST_VOLATILE_JOURNEY_GLOBAL_20260603
@@ -411,6 +411,159 @@ void TrailDialogState_0042b7e0_20260603::OtHandleRestAction_20260603(
             *(unsigned char*)&journey->route_stop_flags =
                 (unsigned char)(*(unsigned char*)&journey->route_stop_flags |
                                 0x10);
+#elif OTWIN_HANDLE_REST_DELAY_SHAPE_20260603 == 26
+            register short delay_days = (short)rest_days;
+            register JourneyState_0042b7e0_20260603* journey =
+                g_journeyState;
+            if (state->progress_numerator > 1) {
+                ++delay_days;
+            }
+            journey->delay_days = (short)(journey->delay_days + delay_days);
+            *(unsigned char*)&journey->route_stop_flags =
+                (unsigned char)(*(unsigned char*)&journey->route_stop_flags |
+                                0x10);
+#elif OTWIN_HANDLE_REST_DELAY_SHAPE_20260603 == 27
+            register short delay_days;
+            register JourneyState_0042b7e0_20260603* journey;
+            delay_days = (short)rest_days;
+            journey = g_journeyState;
+            if (state->progress_numerator > 1) {
+                ++delay_days;
+            }
+            journey->delay_days = (short)(journey->delay_days + delay_days);
+            *(unsigned char*)&journey->route_stop_flags =
+                (unsigned char)(*(unsigned char*)&journey->route_stop_flags |
+                                0x10);
+#elif OTWIN_HANDLE_REST_DELAY_SHAPE_20260603 == 28
+            register short delay_days = (short)rest_days;
+            register JourneyState_0042b7e0_20260603* journey =
+                g_journeyState;
+            if (state->progress_numerator > 1) {
+                delay_days = (short)(delay_days + 1);
+            }
+            *(short*)((char*)journey + 0x94) =
+                (short)(*(short*)((char*)journey + 0x94) + delay_days);
+            *(unsigned char*)((char*)journey + 0x5a) =
+                (unsigned char)(*(unsigned char*)((char*)journey + 0x5a) |
+                                0x10);
+#elif OTWIN_HANDLE_REST_DELAY_SHAPE_20260603 == 29
+            register short delay_days;
+            register JourneyState_0042b7e0_20260603* journey;
+            delay_days = (short)rest_days;
+            journey = g_journeyState;
+            if (state->progress_numerator > 1) {
+                delay_days = (short)(delay_days + 1);
+            }
+            *(short*)((char*)journey + 0x94) =
+                (short)(*(short*)((char*)journey + 0x94) + delay_days);
+            *(unsigned char*)((char*)journey + 0x5a) =
+                (unsigned char)(*(unsigned char*)((char*)journey + 0x5a) |
+                                0x10);
+#elif OTWIN_HANDLE_REST_DELAY_SHAPE_20260603 == 30
+            register JourneyState_0042b7e0_20260603* journey;
+            register int delay_days;
+            journey = g_journeyState;
+            delay_days = (short)rest_days;
+            if (state->progress_numerator > 1) {
+                delay_days = (short)(delay_days + 1);
+            }
+            journey->delay_days =
+                (short)(journey->delay_days + (short)delay_days);
+            *(unsigned char*)&journey->route_stop_flags =
+                (unsigned char)(*(unsigned char*)&journey->route_stop_flags |
+                                0x10);
+#elif OTWIN_HANDLE_REST_DELAY_SHAPE_20260603 == 31
+            register int delay_days;
+            register JourneyState_0042b7e0_20260603* journey;
+            delay_days = (short)rest_days;
+            journey = g_journeyState;
+            if (state->progress_numerator > 1) {
+                delay_days = (short)(delay_days + 1);
+            }
+            journey->delay_days =
+                (short)(journey->delay_days + (short)delay_days);
+            *(unsigned char*)&journey->route_stop_flags =
+                (unsigned char)(*(unsigned char*)&journey->route_stop_flags |
+                                0x10);
+#elif OTWIN_HANDLE_REST_DELAY_SHAPE_20260603 == 32
+            register JourneyState_0042b7e0_20260603* journey =
+                g_journeyState;
+            short delay_days = (short)rest_days;
+            if (state->progress_numerator > 1) {
+                ++delay_days;
+            }
+            journey->delay_days += delay_days;
+            *(unsigned char*)&journey->route_stop_flags =
+                (unsigned char)(*(unsigned char*)&journey->route_stop_flags |
+                                0x10);
+#elif OTWIN_HANDLE_REST_DELAY_SHAPE_20260603 == 33
+            register short delay_days = (short)rest_days;
+            register JourneyState_0042b7e0_20260603* journey =
+                g_journeyState;
+            if (state->progress_numerator > 1) {
+                ++delay_days;
+            }
+            journey->delay_days += delay_days;
+            *(unsigned char*)&journey->route_stop_flags =
+                (unsigned char)(*(unsigned char*)&journey->route_stop_flags |
+                                0x10);
+#elif OTWIN_HANDLE_REST_DELAY_SHAPE_20260603 == 34
+            register JourneyState_0042b7e0_20260603* journey =
+                g_journeyState;
+            register short delay_days = (short)rest_days;
+            if (state->progress_numerator > 1) {
+                ++delay_days;
+            }
+            *(short*)((char*)journey + 0x94) += delay_days;
+            *(unsigned char*)((char*)journey + 0x5a) =
+                (unsigned char)(*(unsigned char*)((char*)journey + 0x5a) |
+                                0x10);
+#elif OTWIN_HANDLE_REST_DELAY_SHAPE_20260603 == 35
+            register JourneyState_0042b7e0_20260603* journey =
+                g_journeyState;
+            register char* journey_bytes = (char*)journey;
+            register short delay_days = (short)rest_days;
+            if (state->progress_numerator > 1) {
+                ++delay_days;
+            }
+            journey->delay_days = (short)(journey->delay_days + delay_days);
+            *(unsigned char*)(journey_bytes + 0x5a) =
+                (unsigned char)(*(unsigned char*)(journey_bytes + 0x5a) |
+                                0x10);
+#elif OTWIN_HANDLE_REST_DELAY_SHAPE_20260603 == 36
+            register short delay_days = (short)rest_days;
+            register JourneyState_0042b7e0_20260603* journey =
+                g_journeyState;
+            register char* journey_bytes = (char*)journey;
+            if (state->progress_numerator > 1) {
+                ++delay_days;
+            }
+            journey->delay_days = (short)(journey->delay_days + delay_days);
+            *(unsigned char*)(journey_bytes + 0x5a) =
+                (unsigned char)(*(unsigned char*)(journey_bytes + 0x5a) |
+                                0x10);
+#elif OTWIN_HANDLE_REST_DELAY_SHAPE_20260603 == 37
+            register JourneyState_0042b7e0_20260603* journey =
+                g_journeyState;
+            register short delay_days = (short)rest_days;
+            register unsigned char* stop_flags =
+                (unsigned char*)&journey->route_stop_flags;
+            if (state->progress_numerator > 1) {
+                ++delay_days;
+            }
+            journey->delay_days = (short)(journey->delay_days + delay_days);
+            *stop_flags = (unsigned char)(*stop_flags | 0x10);
+#elif OTWIN_HANDLE_REST_DELAY_SHAPE_20260603 == 38
+            register short delay_days = (short)rest_days;
+            register JourneyState_0042b7e0_20260603* journey =
+                g_journeyState;
+            register unsigned char* stop_flags =
+                (unsigned char*)&journey->route_stop_flags;
+            if (state->progress_numerator > 1) {
+                ++delay_days;
+            }
+            journey->delay_days = (short)(journey->delay_days + delay_days);
+            *stop_flags = (unsigned char)(*stop_flags | 0x10);
 #endif
         }
 

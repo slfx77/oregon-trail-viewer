@@ -39,3 +39,60 @@ small subset of the residual; the remaining hard drift includes the
 weather-table register split (`ebx`/`bp` in the original versus the candidate's
 remaining offset/severity role swap) and the river-penalty tail schedule from
 `0x157` through the epilogue.
+
+## 2026-06-03 Additional Probe
+
+Added guarded source-shaping probes in the same default-disabled TU. The best
+new candidate is:
+
+- Symbol:
+  `?OtAdvanceWeatherState_000199a0_20260603_RiverSlotAccum@JourneyWeatherState_000199a0@@QAEXXZ`
+- Scratch artifact DLL/map: `a/aws8/aws-mini.dll`, `a/aws8/aws-mini.map`
+- Candidate RVA: `0x000029b0`
+- Raw residual: `83/412`
+- Raw diff offsets:
+  `0x11, 0x12, 0x13, 0x14, 0x1c, 0x1d, 0x1e, 0x1f, 0x42, 0x43, 0x44, 0x45, 0x5d, 0x65, 0x66, 0x67, 0x68, 0x6a, 0x6d, 0x70, 0x71, 0x72, 0x73, 0x76, 0x80, 0x86, 0x87, 0x88, 0x89, 0x8a, 0x8b, 0x8c, 0x8d, 0x8e, 0x8f, 0x90, 0x91, 0x92, 0x93, 0x94, 0x95, 0x96, 0x97, 0x98, 0x99, 0x9a, 0x9c, 0x9f, 0xa6, 0xa7, 0xa8, 0xa9, 0xae, 0xb4, 0xbe, 0xcb, 0xcc, 0xcd, 0xce, 0xe8, 0xe9, 0xea, 0xeb, 0x109, 0x10a, 0x10b, 0x10c, 0x13b, 0x13c, 0x13d, 0x13e, 0x13f, 0x140, 0x141, 0x142, 0x15f, 0x160, 0x161, 0x162, 0x163, 0x164, 0x165, 0x166`
+
+Legal mask-only ranges in this scratch artifact are limited to relocation or
+direct-call operands whose instruction shape already matches:
+
+- `0x11..0x14`: `g_currentTrailStop_004199a0` data pointer operand.
+- `0x1c..0x1f`, `0x42..0x45`, `0x70..0x73`, `0xa6..0xa9`,
+  `0xcb..0xce`, `0xe8..0xeb`: direct-call rel32 operands to
+  `OtRandomBelow_RealCpp`.
+- `0x65..0x68`: `g_weatherTable_004199a0` data pointer operand.
+- `0x109..0x10c`: switch jump-table absolute address operand.
+
+The candidate is still not mask-closed. Hard non-maskable blockers:
+
+- Weather-table setup still has the original `ebx`/`bp` schedule swapped into
+  `ebp`/`bx` from `0x5d`, `0x6a`, `0x6d`, `0x76`, and `0x80`.
+- The severity-store/storm-chance region from `0x86..0x9f` is still scheduled
+  differently because the candidate stores `weather_severity` before reloading
+  the hunt-region index, while the original reloads the index first.
+- The storm roll compare at `0xae`/`0xb4` and severity branch at `0xbe` still
+  use the candidate's swapped registers.
+- The tail now matches the river accumulator register sequence, but two store
+  ordering blocks remain non-maskable: `0x13b..0x142` stores
+  `storm_distance_penalty` before loading `river_route_state`, and
+  `0x15f..0x166` stores `river_route_state` before the first weather-severity
+  compare.
+
+Probe results:
+
+- `RiverSlotAccum`: best scratch residual, `83/412`.
+- `RiverAccum`: recovered exact function length and most of the tail but kept
+  the river accumulator in `bx`; scratch residual `128/412`.
+- `PlainRiver`, `RegionFirstPlain`, and `RegisterRiver`: removing the
+  stack-backed/aliased river slot broke the early shape (`379/412` to
+  `392/412`).
+- `RiverSlotReadFirst`: trying to force the original storm-distance store
+  order made scheduling worse (`162/412`).
+- Per-TU C2 flags on `RiverSlotAccum`: `/d2cost0` and `/d2cost1` tied the
+  default `83/412`; `/d2norecy`, `/d2norisc`, `/d2noimmreg`, `/d2sched1`, and
+  `/d2nosched` were worse.
+
+The full guarded match-candidate link still fails after compilation with
+`LINK : fatal error LNK1141: failure during build of exports file`. The old
+linker also ignores `/NOIMPLIB`, so the measured artifact above is a focused
+scratch DLL linked from the guarded weather object plus three local stubs.

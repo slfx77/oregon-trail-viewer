@@ -16,7 +16,7 @@ When enabled, the default probe uses:
 
 ```text
 OTWIN_HANDLE_REST_VOLATILE_JOURNEY_GLOBAL_20260603=1
-OTWIN_HANDLE_REST_DELAY_SHAPE_20260603=7
+OTWIN_HANDLE_REST_DELAY_SHAPE_20260603=25
 ```
 
 Focused candidate symbol:
@@ -33,31 +33,31 @@ No manifest, backlog, generated exact, or product-promotion files were edited.
 - Initial manifest summary: `170/856` failures, matching the user-provided dirty baseline.
 - Later default no-macro build after unrelated workspace WIP appeared: `artifacts/otmatch/hD`
 - Later manifest summary: `179/856` failures. The additional failures are outside this function and were not edited in this pass.
+- 2026-06-03 follow-up fresh full-candidate build to `a/hra1` compiled all objects but failed at the final legacy-link step with `LNK1141: failure during build of exports file`. Focused evidence below uses a one-function mini-DLL in `a/hra1` plus local throwaway global definitions.
 
 ## Best Candidate
 
-- Build artifact: `artifacts/otmatch/h7v2`
-- Candidate RVA: `0x0005a670`
-- Raw residual: `300/411`
+- Build artifact: `a/hra1/hra_default_s25.dll`
+- Map artifact: `a/hra1/hra_default_s25.map`
+- Candidate symbol: `?OtHandleRestAction_20260603@TrailDialogState_0042b7e0_20260603@@QAEXPAX@Z`
+- Candidate RVA: `0x00001000`
+- Raw residual: `89/411`
 - Raw diff ranges:
 
 ```text
-0x19-0x1c, 0x1e-0x21, 0x25-0x28, 0x33,
-0x4a-0x4d, 0x56-0x59, 0x5b-0x5e, 0x60,
-0x6b-0x71, 0x74-0x7d, 0x7f-0x80, 0x83-0xa8,
-0xac-0xb5, 0xb7-0xde, 0xe0-0xe8, 0xec-0xf9,
-0xfd-0x121, 0x125-0x132, 0x136-0x151, 0x153-0x155,
-0x157-0x162, 0x164-0x16a, 0x16d-0x174, 0x176-0x185,
-0x187-0x189, 0x18b-0x19a
+0x19-0x1c, 0x1e-0x21, 0x25-0x28, 0x4a-0x4d,
+0x56-0x5d, 0x5f-0x67, 0x69-0x6d, 0x70, 0x77,
+0x87-0x8a, 0x8d-0x90, 0x92-0x95, 0x9d-0xa0,
+0xa4-0xa7, 0xdd-0xde, 0x116-0x120, 0x15a-0x15d,
+0x160-0x163, 0x173-0x175, 0x17a-0x17d, 0x18d-0x190
 ```
 
-The best source shape fixes the prior extra `g_journeyState` reload by declaring
-the global pointer as volatile in this probe TU and using a direct typed journey
-member update:
+The best source shape is the existing top-level `int delay_days` variant
+(`shape 25`) with the journey global still declared volatile in this probe TU:
 
 ```cpp
 register JourneyState_0042b7e0_20260603* journey = g_journeyState;
-register int delay_days = rest_days;
+delay_days = rest_days;
 if (state->progress_numerator > 1) {
     ++delay_days;
 }
@@ -80,19 +80,22 @@ A1 <g_journeyState>
 80 48 5A 10
 
 best candidate:
-A1 <g_journeyState>
-8B 4C 24 10
+8B 0D <g_journeyState>
+8B 44 24 10
 83 BB 48 0A 00 00 01
 76 01
-41
-66 01 88 94 00 00 00
+40
+66 01 81 94 00 00 00
 55
-80 48 5A 10
+80 49 5A 10
 ```
 
-This is a real opcode/register/length mismatch: VC4 keeps the day count in
-`ECX/CX`; the original uses `EDX/DX`. Because `inc ecx` is one byte shorter
-than `inc dx`, the remainder of the function is shifted. This is not maskable.
+This candidate keeps the rest of the function aligned, but the delay update is
+still a real opcode/register mismatch. The original uses `EAX` for
+`g_journeyState` and `EDX/DX` for the day count; the best candidate uses `ECX`
+for `g_journeyState` and `EAX/AX` for the day count. The branch displacement,
+`inc`, add, and flag-or instructions differ because of that allocation. This is
+not maskable.
 
 ## Other Probes
 
@@ -100,20 +103,41 @@ than `inc dx`, the remainder of the function is shifted. This is not maskable.
 - Typed short delay shape (`shape 1` / `shape 3`) rebuilt in `artifacts/otmatch/h2` and `h3`: `322/411`, but it still used `CX` and kept the extra global reload.
 - `DX` + delay-field pointer shape (`shape 5`) rebuilt in `artifacts/otmatch/h5v`: `333/411`. It gets `DX` and `inc dx`, but emits `lea ecx,[eax+94h]` and `add [ecx],dx`, making the block longer than the original.
 - Object-only sweep artifacts live under `artifacts/otmatch/ho`.
+- 2026-06-03 focused mini-DLL sweep in `a/hra1`:
+  - `shape 25`: `89/411`, best aligned candidate.
+  - `shape 8`: `90/411`, same aligned family but not better.
+  - `shape 10`: `297/411`.
+  - `shape 2`, `6`, `7`, `12`, `20`, `21`: `300/411`.
+  - New allocator-pressure shapes `26` through `38`: no improvement; best among them was `shape 32` / `34` at `305/411`. Shapes `35` through `38` also failed to combine direct `[journey+0x94]` with `DX`.
+  - `shape 14` / `16` reproduce `mov dx,[esp+10h]`, `mov eax,[g_journeyState]`, and `inc dx`, but still require `lea ecx,[eax+94h]` plus `add [ecx],dx`.
 
 ## Mask Assessment
 
 No masks are proposed.
 
-The aligned prefix still contains legal address operands in principle:
+If the delay block were closed, the following remaining ranges are legal
+address/call/data operands in principle:
 
 ```text
-0x19-0x1c  g_resourceModule absolute address
-0x1e-0x21  rest dialog proc immediate/direct address
-0x25-0x28  modal-dialog helper rel32
-0x4a-0x4d  g_journeyState absolute address
-0x56-0x59  trail-progress helper rel32
+0x19-0x1c   g_resourceModule absolute address
+0x1e-0x21   rest dialog proc immediate address
+0x25-0x28   modal-dialog helper rel32
+0x4a-0x4d   g_journeyState absolute address for trail-progress thiscall
+0x56-0x59   trail-progress helper rel32
+0x87-0x8a   trail-mode updater rel32
+0x8d-0x90   g_journeyState absolute address for living-party count
+0x92-0x95   living-party count rel32
+0x9d-0xa0   party-rest prefix literal address
+0xa4-0xa7   solo-rest prefix literal address
+0xdd-0xe0   _itoa rel32
+0x116-0x119 days suffix literal address
+0x11d-0x120 one-day literal address
+0x15a-0x15d diary append rel32
+0x160-0x163 delayed-UI global absolute address
+0x172-0x175 post-rest gate global absolute address
+0x17a-0x17d g_journeyState absolute address for final flag test
+0x18d-0x190 post-rest action rel32
 ```
 
-Those cannot be accepted while the non-address `ECX/CX` versus `EDX/DX` delay
-block remains and shifts the rest of the function. No promotion was attempted.
+Those cannot be accepted while the non-address delay block at approximately
+`0x5a-0x77` remains. No promotion was attempted.

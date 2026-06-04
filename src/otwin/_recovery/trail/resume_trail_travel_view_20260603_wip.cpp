@@ -13,11 +13,6 @@
 
 #if OTWIN_ENABLE_RESUME_TRAIL_TRAVEL_VIEW_20260603_WIP
 
-typedef void* (__stdcall *SelectPaletteFn_0042a950_20260603)(
-    void* dc,
-    void* palette,
-    int force_background);
-
 extern "C" void* g_gamePalette;
 extern "C" int g_midiAudioEnabled;
 extern "C" int g_midiPlaybackActive;
@@ -25,13 +20,15 @@ extern "C" int g_waveAudioAvailable;
 
 extern "C" short g_trailSceneCaption_0042a950_20260603 = 0;
 
-extern "C" void* volatile PTR_SelectPalette_0042a950_20260603 = 0;
-
 extern "C" __declspec(dllimport) void* __stdcall GetDC(void* window);
 extern "C" __declspec(dllimport) unsigned int __stdcall RealizePalette(void* dc);
 extern "C" __declspec(dllimport) int __stdcall ReleaseDC(
     void* window,
     void* dc);
+extern "C" __declspec(dllimport) void* __stdcall SelectPalette(
+    void* dc,
+    void* palette,
+    int force_background);
 
 extern "C" void __cdecl OtCloseMidiAudioDeviceNoAsm_0040ccf0_RealCpp();
 extern "C" void __cdecl OtCloseWaveAudioDevice_0040d0a0_RealCpp();
@@ -106,10 +103,8 @@ int TrailResumeState_0042a950_20260603::
     register TrailResumeState_0042a950_20260603* state = this;
     register void* owner = owner_window;
     register void* dc = GetDC(owner);
-    register SelectPaletteFn_0042a950_20260603 select_palette =
-        (SelectPaletteFn_0042a950_20260603)PTR_SelectPalette_0042a950_20260603;
 
-    select_palette(dc, g_gamePalette, 0);
+    SelectPalette(dc, g_gamePalette, 0);
     RealizePalette(dc);
 
     if (state->overlay_caption_active != 0) {
