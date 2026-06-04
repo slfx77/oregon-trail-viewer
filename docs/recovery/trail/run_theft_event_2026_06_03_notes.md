@@ -96,32 +96,62 @@ externals. Treat absolute address, IAT, call-target, jump-table-address, and EH
 handler bytes in that artifact as artificial. The residual is still useful for
 instruction schedule and register-shape inspection, not as an acceptance diff.
 
+2026-06-04 focused probe:
+
+```powershell
+C:\msdev\bin\cl.exe /nologo /c /Gd /Zl /O1 /GX /FAs /DOTWIN_ENABLE_RUN_THEFT_EVENT_20260603_WIP=1 /Foa\theft7\run_theft_event_20260603_wip.obj /Faa\theft7\run_theft_event_20260603_wip.asm src\otwin\_recovery\trail\run_theft_event_20260603_wip.cpp
+
+C:\msdev\bin\link.exe /nologo /DLL /NOENTRY /INCREMENTAL:NO /OPT:NOREF /DEBUG /FORCE:UNRESOLVED /MAP:a\theft7\run_theft_event_20260603_wip.map /PDB:a\theft7\run_theft_event_20260603_wip.pdb /OUT:a\theft7\run_theft_event_20260603_wip.dll a\theft7\run_theft_event_20260603_wip.obj
+
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\otmatch\diff-symbol-bytes.ps1 -OriginalPath "Sample\Oregon Trail CD\OTWIN32\Oregon32.exe" -OriginalRva 0x00017de0 -Size 0x235 -CandidatePath a\theft7\run_theft_event_20260603_wip.dll -CandidateMapPath a\theft7\run_theft_event_20260603_wip.map -CandidateSymbol "?OtRunTheftEventLateSlot_20260604_Wip@TrailEventRunner_00417de0_20260603@@QAEXXZ" -DumpHex
+```
+
+- Added `OtRunTheftEventLateSlot_20260604_Wip`, still default-disabled behind
+  `OTWIN_ENABLE_RUN_THEFT_EVENT_20260603_WIP`.
+- Best measured symbol:
+  `?OtRunTheftEventLateSlot_20260604_Wip@TrailEventRunner_00417de0_20260603@@QAEXXZ`.
+- Focused artifact: `a/theft7`.
+- Raw residual: `152/565`.
+- Useful source-shaping lever: in the clothing arm, compute/store the stolen
+  amount first and assign `item_slot = 1` afterward. VC4 still schedules
+  `mov di, 1` before the call, but now emits the original-length `inc ax`
+  instead of `add ax, di`, restoring downstream alignment.
+- Dead-end probes: direct `PTR_LoadStringA_004177e0(...)` worsened the call
+  form to `call dword ptr [ptr]`; an assignment-expression function-pointer
+  call did not improve the measured late-slot residual; a scoped journey-state
+  pointer did not move the case-0 `xor edi, edi`.
+
 ## Residual And Blockers
 
 Not byte-closed. No manifest, backlog, product source, or exact scaffold edits
 were made.
 
-The best `LocalNew` variant now matches the original EH prologue, stack
+The best `LateSlot` variant now matches the original EH prologue, stack
 allocation, saved `this`, constructor cleanup state, 16-bit switch selector,
-and broad switch/control-flow family. Remaining mismatches are not legally
-maskable yet:
+function size, clothing-arm instruction length, fallback cash path, and
+`SendMessageA` tail schedule. Remaining mismatches are not legally maskable
+yet:
 
-- Clothing arm still emits `add ax, di` where the original uses `inc ax`.
-- Several case-arm branch spans differ by one byte because of that schedule.
+- Case `0` still schedules `xor edi, edi` before loading `g_journeyState`; the
+  original loads `g_journeyState` first and then clears `edi`.
 - Message-tail setup is close but not exact: the candidate loads
-  `PTR_LoadStringA_004177e0` before the early pushes, while the original pushes
-  length and buffer first, then loads the function pointer.
-- The `SendMessageA` tail uses a different event/message-count register
-  schedule than the original.
-- Full candidate DLL relink is blocked by the existing workspace-wide
-  `LNK1141`, so no authoritative full-manifest result or accepted mask audit
-  can be produced from this state.
+  `PTR_LoadStringA_004177e0` before the early pushes and compares the selected
+  adjustment before pushing the unit-text buffer, while the original pushes
+  length and buffer first, then loads the function pointer and computes the
+  selected adjustment address.
+- The forced single-object DLL still has artificial absolute-address, IAT,
+  direct-call, jump-table-address, EH-handler, and SEH slot bytes. Those are
+  potentially maskable only after the real candidate link is available; the
+  current `152/565` raw residual is not a mask-only-valid result.
+- Full candidate DLL relink was not re-run for this probe; the previous
+  workspace-wide `LNK1141` means no authoritative full-manifest result or
+  accepted mask audit has been produced from this state.
 
 Potential next levers:
 
-- Try a direct imported `LoadStringA` call versus the explicit function-pointer
-  local, as in the food-spoilage closed variants.
-- Find a source expression that keeps `di == item_slot` live in case `1` but
-  forces `inc ax` after the random call.
+- Find a source expression that loads `g_journeyState` before zeroing `edi` in
+  case `0` without changing the rest of the switch schedule.
+- Find a `LoadStringA` source shape that keeps `call ecx` but delays loading
+  `PTR_LoadStringA_004177e0` until after the length and buffer pushes.
 - If this promotes later, add per-file `/GX` for the enabled TU; without `/GX`
   the new/EH frame will not match the original family.

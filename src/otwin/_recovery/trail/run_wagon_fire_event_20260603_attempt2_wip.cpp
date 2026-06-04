@@ -105,7 +105,6 @@ void TrailEventRunner_00418040_20260603_Attempt2::
 void TrailEventRunner_00418040_20260603_Attempt2::
     OtRunWagonFireEvent_20260603_Attempt2_Wip()
 {
-    TrailEventRunner_00418040_20260603_Attempt2* event = this;
     EventAdjustmentList_00418040_20260603_Attempt2* adjustments =
         new EventAdjustmentList_00418040_20260603_Attempt2;
 
@@ -143,7 +142,7 @@ void TrailEventRunner_00418040_20260603_Attempt2::
                 g_journeyState->clothing + 1));
     }
 
-    event->OtPrimeActiveTrailEventContextDependency_20260603_Attempt2();
+    OtPrimeActiveTrailEventContextDependency_20260603_Attempt2();
     adjustments->OtApplyLossEventAdjustmentListDependency_20260603_Attempt2();
     if (OtHasEventAdjustmentEntries_RealCpp(adjustments->entries) != 0) {
         g_wagonFireFormattedAdjustmentCount_20260603_Attempt2 =
@@ -153,11 +152,11 @@ void TrailEventRunner_00418040_20260603_Attempt2::
             0x33c);
 
         if (OtCountLivingPartyMembers_RealCpp(g_journeyState) > 0 ||
-            event->message_count == 1) {
+            message_count == 1) {
             PTR_SendMessageA_0040feb0(
                 g_trailEventDialogWindow,
                 0x477,
-                static_cast<unsigned short>(event->message_count),
+                static_cast<unsigned short>(message_count),
                 reinterpret_cast<long>(g_trailEventMessageBuffer));
         }
     }

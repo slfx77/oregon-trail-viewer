@@ -44,6 +44,14 @@
   - Build: `a\pted3` with extra register hints.
   - Raw diff: `437 / 485`.
   - Rejected; it regressed from build 2.
+- 2026-06-04 probe:
+  - Default full build to `a\pted0` and focused full build to `a\p4` both compiled all objects but failed at the VC4 link step with `LNK1141: failure during build of exports file`.
+  - Baseline manifest check against recent artifact `a\resume_promote2` still reports `157/856` failures and includes `OtPaintTrailEventDialog_000227f0`, matching the active WIP baseline.
+  - Used one-TU compiles plus forced one-object mini links under `a\ptc` for schedule inspection, then manually linked the `a\p4` object set without `/OPT:NOICF` to get full-image residuals.
+  - The useful source-shape probe made the dialog parameter `volatile`, moved the grave-record load after the prefix copy, and used explicit append destinations for the variable grave fields. It fixed the local frame/register shape: stack allocation became `0xb4`, `grave_text` returned to `[esp+0x20]`, `paint` returned to `[esp+0x84]`, the dialog handle was reloaded from the stack, and the paint DC stayed in `ebx`.
+  - That probe also made the name and epitaph append clusters match the original scan/copy order and kept the grave record in `ebp`.
+  - Residual still regressed: one-object mini diff was `435/485`, and the manual full-image linked candidate `a\p4full` was `439/485` at candidate RVA `0x00051ad0`.
+  - Rejected as default source because it does not beat the preserved build-2 `420/485` WIP.
 
 ## Non-Maskable Blockers
 
@@ -52,5 +60,7 @@
 - Bitmap call schedule still differs. Original loads `GetWindowLongA(dialog, 8)`, computes `this + 0x140`, then pushes `0`, `0`, and `dc` for the direct member call. The best WIP is closer than the first attempt, but the surrounding register choices and operand order still do not align.
 - The grave-name and epitaph append clusters still store the source length through a stack temp, while the original keeps the relevant length in registers (`ecx`/`edx`) and uses `ebp` for the grave-record pointer.
 - Text drawing call setup differs: original loads `SetBkMode` into `ebp`, `SetTextColor` into `esi`, and `DrawTextA` into `edi` after the rect stores; best WIP loads/caches a different set of pointers and uses shifted rect/string stack offsets.
+- The 2026-06-04 stack-aligned probe removes the first, second, and grave-append blockers, but it exposes a different non-maskable schedule inversion: `SelectPalette` stays a direct memory call, `UnrealizeObject` is loaded through `ebp`, and `RealizePalette` stays direct, while the original uses `ebp` for `SelectPalette` and `RealizePalette` and calls `UnrealizeObject` directly.
+- The same probe still mismatches text API scheduling: it loads `SetTextColor` and `DrawTextA` too early and calls `SetBkMode` directly. Moving those local function-pointer declarations downward made the text block worse (`443/485` mini diff) instead of reproducing the original delayed loads.
 
 No legal mask set is proposed. The residual includes opcode/register/stack-layout and scheduling drift, not only address/import/direct-call operands.

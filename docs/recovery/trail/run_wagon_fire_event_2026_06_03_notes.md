@@ -187,3 +187,13 @@ productive lever is a per-file `/GX` build-script hook plus further
 source-shaping specifically aimed at swapping VC4's raw allocation temp and
 durable list pointer roles without losing the compiler-generated new cleanup
 frame.
+
+## 2026-06-04 Follow-Up
+
+See `run_wagon_fire_event_2026_06_03_attempt2_notes.md` for the continuation
+result. Removing the explicit `event = this` local in the attempt2 TU made the
+focused `/GX` candidate use the original allocator roles (`EDI` raw allocation
+temp, `ESI` durable adjustment list) and reduced the focused residual to
+`121/471`, with the remaining bytes classified as address/import/direct-call or
+focused-link SEH artifacts. Full candidate DLL verification is still blocked by
+`LNK1141`, so the row was not promoted.

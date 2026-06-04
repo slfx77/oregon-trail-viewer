@@ -126,3 +126,72 @@ Best preserved WIP:
 - Semantic readability: `OtDrawTrailConditionGauge_0042ad80_RealCpp`.
 - Register-shape exploration: `OtDrawTrailConditionGaugeRegisterDirect_0042ad80_RealCpp`
   and `OtDrawTrailConditionGaugeRegisterObject_0042ad80_RealCpp`.
+
+## 2026-06-04 follow-up
+
+Scope stayed within the disabled WIP TU and this note file. Manifest,
+backlog, product source, and generated exact scaffolds were not edited.
+
+Baseline:
+
+- Built default-disabled candidates from `O:\` into `a\dtcg1` to avoid VC4
+  link path-length failures.
+- Full manifest summary remained the expected WIP baseline:
+  `699/856`, `157` failures.
+
+Additional disabled WIP variants added:
+
+- `OtDrawTrailConditionGaugePtrText_0042ad80_RealCpp`
+- `OtDrawTrailConditionGaugeFrameProbe_0042ad80_RealCpp`
+- `OtDrawTrailConditionGaugeScheduleProbe_0042ad80_RealCpp`
+- `OtDrawTrailConditionGaugePtrDirect_0042ad80_RealCpp`
+- `OtDrawTrailConditionGaugePtrRegister_0042ad80_RealCpp`
+
+The useful lever was replacing the `LoadStringA`/`SetTextColor` calls in
+selected probes with local WIP global function-pointer calls:
+`PTR_LoadStringA_0042ad80` and `PTR_SetTextColor_0042ad80`. This stops VC4
+from adding the saved-font spill in the closest probe, so the best new shape
+uses the original `sub esp, 38h` frame and aligns the local text buffer at
+`[esp+20h]`.
+
+Measured follow-up candidates:
+
+| Artifact | Symbol | Candidate RVA | Raw diff |
+| --- | --- | ---: | ---: |
+| `a\dtcg2` | `?OtDrawTrailConditionGauge_0042ad80_RealCpp@TrailConditionGaugeState_0042ad80_20260603@@QAEXPAX@Z` | `0x00058c90` | `332 / 500` |
+| `a\dtcg2` | `?OtDrawTrailConditionGaugeLiteral_0042ad80_RealCpp@TrailConditionGaugeState_0042ad80_20260603@@QAEXPAX@Z` | `0x00058e90` | `332 / 500` |
+| `a\dtcg2` | `?OtDrawTrailConditionGaugeRegisterDirect_0042ad80_RealCpp@TrailConditionGaugeState_0042ad80_20260603@@QAEXPAX@Z` | `0x00059290` | `357 / 500` |
+| `a\dtcg3` | `?OtDrawTrailConditionGaugePtrText_0042ad80_RealCpp@TrailConditionGaugeState_0042ad80_20260603@@QAEXPAX@Z` | `0x00059690` | `289 / 500` |
+| `a\dtcg3` | `?OtDrawTrailConditionGaugeFrameProbe_0042ad80_RealCpp@TrailConditionGaugeState_0042ad80_20260603@@QAEXPAX@Z` | `0x00059890` | `427 / 500` |
+| `a\dtcg3` | `?OtDrawTrailConditionGaugeScheduleProbe_0042ad80_RealCpp@TrailConditionGaugeState_0042ad80_20260603@@QAEXPAX@Z` | `0x00059a90` | `375 / 500` |
+| `a\dtcg4` | `?OtDrawTrailConditionGaugePtrDirect_0042ad80_RealCpp@TrailConditionGaugeState_0042ad80_20260603@@QAEXPAX@Z` | `0x00059c80` | `432 / 500` |
+| `a\dtcg5` | `?OtDrawTrailConditionGaugePtrRegister_0042ad80_RealCpp@TrailConditionGaugeState_0042ad80_20260603@@QAEXPAX@Z` | `0x00059e70` | `288 / 500` |
+
+Best current raw residual:
+
+- Artifact: `a\dtcg5`
+- Symbol:
+  `?OtDrawTrailConditionGaugePtrRegister_0042ad80_RealCpp@TrailConditionGaugeState_0042ad80_20260603@@QAEXPAX@Z`
+- Candidate RVA: `0x00059e70`
+- Raw residual: `288 / 500`
+
+Not mask-valid:
+
+- The best probe recovers the `0x38` stack frame, but it loses the original
+  prologue register roles. Original starts `ebx=this`, `esi=dc`; best probe
+  keeps `ebp=this`, `ebx=dc`, with `esi` used first for the pen and later for
+  the saved font.
+- Pen/saved-object allocation is still inverted versus the original. Original
+  keeps the created pen in `ebp` and the first selected object in `edi`; best
+  probe uses `esi`/`edi` and then recycles `esi`.
+- The gauge-marker arithmetic remains scheduled as `eax`/`edx` work in the
+  candidate, while the original uses `edx=9`, `ecx=g_journeyState`,
+  `eax=condition`, then `lea edx,[edx+edx*4]`.
+- Label rectangle construction still differs. The original computes top and
+  bottom from one `label_bottom_base` load and stores bottom after the brush
+  push; probes either reload or store in a different order.
+- `PTR_LoadStringA_0042ad80` and `PTR_SetTextColor_0042ad80` introduce
+  direct-call address operands that would be mask-shaped in isolation, but the
+  surrounding opcode/register/schedule differences are real codegen drift.
+
+No legal mask range is proposed.

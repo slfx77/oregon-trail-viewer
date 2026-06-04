@@ -244,3 +244,87 @@ mask-valid.
 Final status for this worker pass: not byte-closed and not mask-valid. The
 retained attempt2 source was restored to the prior global-new, `s off`/`t on`
 shape; only this notes file records the additional probes.
+
+## Continuation, 2026-06-04
+
+The retained attempt2 source now removes the explicit local
+`TrailEventRunner* event = this` alias and uses the member object directly for
+the prime-context call and `message_count` reads. That source-only change keeps
+`this` in `EBX` but lets VC4 assign the compiler-managed `new` registers in the
+original order:
+
+- Original and new candidate: raw allocation temp in `EDI`, durable constructed
+  adjustment list in `ESI`.
+- Store/call sites now use `66 89 46 xx`, `8b ce`, and final `push esi`, matching
+  the original instruction shape.
+
+Focused validation artifact:
+
+```text
+a\wfire1_noevent\wagonfire-focused.dll
+a\wfire1_noevent\wagonfire-focused.map
+```
+
+Focused symbol:
+
+```text
+?OtRunWagonFireEvent_20260603_Attempt2_Wip@TrailEventRunner_00418040_20260603_Attempt2@@QAEXXZ
+```
+
+Focused diff command:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\otmatch\diff-symbol-bytes.ps1 -OriginalPath "Sample\Oregon Trail CD\OTWIN32\Oregon32.exe" -OriginalRva 0x00018040 -Size 0x1d7 -CandidatePath a\wfire1_noevent\wagonfire-focused.dll -CandidateMapPath a\wfire1_noevent\wagonfire-focused.map -CandidateSymbol "?OtRunWagonFireEvent_20260603_Attempt2_Wip@TrailEventRunner_00418040_20260603_Attempt2@@QAEXXZ" -DumpHex
+```
+
+Result:
+
+- Candidate RVA: `0x00001020`
+- Raw focused residual: `121/471`
+- Hard residual bytes: none found in focused disassembly.
+- Prior hard bytes cleared:
+  `0x2e, 0x2f, 0x3c, 0x40, 0x47, 0x72, 0xaa, 0xd2, 0xfa, 0x122, 0x14a, 0x157, 0x15e, 0x16e, 0x1be`.
+
+The remaining focused-link differences are legal address/import/direct-call or
+SEH-link artifact operands:
+
+- `0x005`, `0x017`, `0x1cf`: focused-link `__except_list` artifact bytes.
+- `0x0c-0x0f`: compiler EH handler pointer.
+- `0x23-0x26`, `0x42-0x45`: `operator new` and constructor direct-call
+  operands.
+- `0x52-0x53`, `0x6c-0x6d`, `0x7a-0x7b`, `0xa4-0xa5`, `0xb2-0xb3`,
+  `0xcc-0xcd`, `0xda-0xdb`, `0xf4-0xf5`, `0x102-0x103`, `0x11c-0x11d`,
+  `0x12a-0x12b`, `0x144-0x145`: `OtRandomBelow` direct-call operands whose
+  remaining bytes happen to match in the focused link.
+- `0x5e-0x61`, `0x86-0x89`, `0x8c-0x8f`, `0xbe-0xc1`, `0xe6-0xe9`,
+  `0x10e-0x111`, `0x136-0x139`, `0x18b-0x18e`: `g_journeyState` data operands.
+- `0x152-0x153`, `0x159-0x15c`, `0x160-0x163`, `0x170-0x173`,
+  `0x185-0x188`, `0x190-0x193`, `0x1c0-0x1c3`: direct-call operands for
+  trail-event helper calls and `operator delete`.
+- `0x169-0x16c`, `0x176-0x179`, `0x180-0x183`, `0x1a1-0x1a4`,
+  `0x1ad-0x1b0`: static text/global data operands.
+- `0x1ba-0x1bd`: `SendMessageA` IAT operand.
+
+Additional probes:
+
+- `a\wfire1_constptr`: making the adjustment-list pointer itself `const`
+  stayed byte-identical to the old baseline at `136/471`.
+- C2 flag spike on the old baseline source:
+  `/d2noimmreg` and `/d2noforder` stayed `136/471`; `/d2norecy` and
+  `/d2norisc` regressed to `165/471`; `/d2nosched` regressed to `208/471`;
+  `/d2sched1`, `/d2sched2`, and `/d2sched10` regressed to `213/471`.
+
+Build integration status:
+
+- Single-file default-disabled compile passed:
+  `a\wfire1_disabledcheck\run_wagon_fire_event_20260603_attempt2_wip.disabled.obj`.
+- A full enabled build with global `/GX` still fails at
+  `LINK : fatal error LNK1141: failure during build of exports file`.
+- Rebuilding the repo objects without global `/GX`, recompiling only the
+  attempt2 object with `/GX`, and relinking through a response file also hits
+  `LNK1141`.
+- A full default-disabled build to `a\wfired` also hits `LNK1141`, so the link
+  failure is not specific to the no-`event` source variant.
+
+Current endpoint: focused-link mask-only-valid source shape, but not promoted
+because no manifest-quality full candidate DLL was produced in this pass.

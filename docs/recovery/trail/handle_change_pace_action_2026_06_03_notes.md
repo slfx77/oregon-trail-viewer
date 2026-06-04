@@ -118,3 +118,66 @@ Mask-eligible operand ranges, if the hard branch drift were solved:
 These ranges are absolute global/string/IAT operands or rel32 direct/member-call
 operands only. They are not sufficient for promotion because of the hard
 compare/branch bytes above.
+
+## 2026-06-04 Follow-Up Attempt
+
+Artifact directory: `a/hcpa1`.
+
+The current shared workspace could not produce a new linked candidate DLL:
+
+```text
+LINK : fatal error LNK1141: failure during build of exports file
+```
+
+The failure occurs after compiling the WIP object and is treated as the
+workspace-wide link blocker seen in other active lanes, not as a pace-specific
+compile failure.
+
+Re-ran the byte diff against the existing linked artifact
+`artifacts/otmatch/vc40-pace-final-20260603`:
+
+```text
+Symbol: ?OtHandleChangePaceAction_20260603@TrailDialogState_0042b3d0_20260603@@QAEXPAX@Z
+Candidate RVA: 0x0005a430
+Raw residual: 111/572
+```
+
+Standalone VC4 object checks:
+
+- Enabled compile:
+  `a/hcpa1/restored-enabled.obj`
+- Disabled compile:
+  `a/hcpa1/restored-disabled.obj`
+- Disabled object check:
+  `HandleChangePaceAction_20260603` symbol absent.
+
+The restored enabled object still has the same hard residual window:
+
+```text
+candidate: 0000015C: 66 3B 44 24 10  cmp ax,word ptr [esp+10h]
+candidate: 00000161: 7E 07           jle 0000016A
+original:  0042B52C: 66 39 44 24 10  cmp word ptr [esp+10h],ax
+original:  0042B531: 7D 07           jge 0042B53A
+```
+
+Source-shape variants tried inside the owned WIP TU, then reverted:
+
+- `!(old_pace >= current_pace)`: canonicalized back to
+  `cmp ax,[old]; jle`.
+- Swapped `old_pace >= current_pace` arms: changed the branch to `jg`, still
+  with `cmp ax,[old]`.
+- Named `short current_pace` local: no movement.
+- `volatile short old_pace`: shifted nearby offsets and still kept
+  `cmp ax,[old]; jle`.
+- Signed difference form `(old_pace - current_pace) < 0`: regressed to
+  `movsx/movsx/sub/jns`.
+- Ternary/pointer-selected direction text: regressed the shared branch layout.
+- TU-local C2 flag sweep: `/d2norecy`, `/d2norisc`, `/d2noimmreg`,
+  `/d2nosched`, `/d2sched1`, `/d2cost0`, and `/d2cost1` all kept the same
+  compare direction. `/d2norecy` and `/d2norisc` shifted the block earlier but
+  did not reduce the hard residual.
+- Command-line `/O2` and `/Ox` also kept the same compare direction.
+
+No byte-identical or mask-only-valid variant was found. The best retained
+state remains the existing readable WIP source at `111/572` raw residual, with
+only offsets `0x15d` and `0x161` outside the legal address-operand masks.

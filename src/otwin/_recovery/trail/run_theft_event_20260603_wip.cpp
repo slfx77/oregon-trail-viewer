@@ -88,6 +88,7 @@ struct TrailEventRunner_00417de0_20260603 {
     void OtPrimeActiveTrailEventContextDependency_20260603();
     void OtRunTheftEvent_20260603_Wip();
     void OtRunTheftEventLocalNew_20260603_Wip();
+    void OtRunTheftEventLateSlot_20260604_Wip();
 };
 #pragma pack(pop)
 
@@ -298,6 +299,103 @@ void TrailEventRunner_00417de0_20260603::
                     g_journeyState->clothing));
             ++amount;
             adjustments->entries[1] = amount;
+        }
+        break;
+
+    case 2:
+        item_slot = 2;
+        adjustments->entries[2] =
+            static_cast<short>(OtRandomBelow_RealCpp(100) + 1);
+        break;
+
+    case 3:
+        item_slot = 6;
+        adjustments->entries[6] =
+            static_cast<short>(OtRandomBelow_RealCpp(100) + 1);
+        break;
+    }
+
+    adjustments->OtApplyLossEventAdjustmentListDependency_20260603();
+    if (adjustments->OtHasEventAdjustmentEntriesDependency_20260603() == 0) {
+        item_slot = 7;
+        adjustments->entries[7] =
+            static_cast<short>(OtRandomBelow_RealCpp(100) + 1);
+        adjustments->OtApplyLossEventAdjustmentListDependency_20260603();
+        if (g_journeyState->cash_cents < 100) {
+            --adjustments->entries[7];
+            g_journeyState->cash_cents += 100;
+            if (adjustments->entries[7] < 1) {
+                suppress_message = 1;
+            }
+        }
+    }
+
+    if (suppress_message == 0) {
+        event->OtPrimeActiveTrailEventContextDependency_20260603();
+        load_string = PTR_LoadStringA_004177e0;
+        load_string(
+            g_appInstance,
+            (adjustments->entries[item_slot] > 1) + 900 + item_slot * 2,
+            unit_text,
+            0x27);
+        PTR_wsprintfA_00417de0(
+            quantity_text,
+            g_theftCountFormat_00417de0,
+            static_cast<int>(adjustments->entries[item_slot]),
+            unit_text);
+        g_trailEventTextArgument = quantity_text;
+        g_trailEventRuntimeState.OtFormatGameMessageTextDependency_20260603(
+            0x338);
+
+        if (OtCountLivingPartyMembers_RealCpp(g_journeyState) > 0 ||
+            event->message_count == 1) {
+            PTR_SendMessageA_0040feb0(
+                g_trailEventDialogWindow,
+                0x477,
+                static_cast<unsigned short>(event->message_count),
+                reinterpret_cast<long>(g_trailEventMessageBuffer));
+        }
+    }
+
+    delete adjustments;
+}
+
+void TrailEventRunner_00417de0_20260603::
+    OtRunTheftEventLateSlot_20260604_Wip()
+{
+    char unit_text[40];
+    char quantity_text[40];
+    TrailEventRunner_00417de0_20260603* event = this;
+    int suppress_message = 0;
+    short item_slot;
+    EventAdjustmentListLocalNew_00417de0_20260603* adjustments =
+        new EventAdjustmentListLocalNew_00417de0_20260603;
+    LoadStringAFn_00417de0 load_string;
+
+    switch (static_cast<short>(OtRandomBelow_RealCpp(4))) {
+    case 0:
+        item_slot = 0;
+        adjustments->entries[0] =
+            static_cast<short>(OtRandomBelow_RealCpp(
+                g_journeyState->oxen_count) + 1);
+        if (OtRandomBelow_RealCpp(4) == 0) {
+            g_journeyState->ox_sick = 0;
+        }
+        if (g_journeyState->oxen_count == adjustments->entries[0]) {
+            g_journeyState->ox_sick = 0;
+            g_journeyState->route_stop_flags =
+                static_cast<unsigned char>(
+                    g_journeyState->route_stop_flags | 1);
+        }
+        break;
+
+    case 1:
+        {
+            short amount =
+                static_cast<short>(OtRandomBelow_RealCpp(
+                    g_journeyState->clothing) + 1);
+            adjustments->entries[1] = amount;
+            item_slot = 1;
         }
         break;
 
