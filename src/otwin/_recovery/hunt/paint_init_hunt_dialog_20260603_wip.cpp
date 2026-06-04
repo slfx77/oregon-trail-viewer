@@ -627,6 +627,243 @@ extern "C" void __cdecl OtPaintInitHuntDialogAlt20_004155b0_20260603_InitRegiste
     EndPaint(dialog, &paint);
 }
 
+extern "C" void __cdecl OtPaintInitHuntDialogAlt21_004155b0_20260604_DirectTryCatch(
+    void* dialog)
+{
+    PaintStruct_004155b0_20260603 paint;
+    register HuntDialogStateGlobalNew_004155b0_20260603* state;
+    register void* dc;
+    register RawIndexedBitmapGlobalNew_004155b0_20260603* old_background;
+    RawIndexedBitmapGlobalNew_004155b0_20260603* allocated_background;
+    RawIndexedBitmapGlobalNew_004155b0_20260603* loaded_background;
+
+    state = (HuntDialogStateGlobalNew_004155b0_20260603*)GetWindowLongA(dialog, 8);
+    dc = BeginPaint(dialog, &paint);
+    SelectPalette(dc, DAT_004390bc, 0);
+    RealizePalette(dc);
+
+    old_background = state->background_bitmap;
+    if (old_background != 0) {
+        old_background->OtFreeRawIndexedBitmapDependency_004155b0();
+        delete old_background;
+    }
+
+    allocated_background =
+        (RawIndexedBitmapGlobalNew_004155b0_20260603*)::operator new(0x20);
+    loaded_background = 0;
+    try {
+        if (allocated_background != 0) {
+            loaded_background =
+                allocated_background->OtLoadRawIndexedBitmapDependency_004155b0(
+                    DAT_004390ac,
+                    0x244,
+                    0x132,
+                    (const void*)(state->scene_variant_offset +
+                                  state->scene_base_resource));
+        }
+    } catch (...) {
+        ::operator delete(allocated_background);
+        throw;
+    }
+
+    state->background_bitmap = loaded_background;
+    loaded_background->OtBlitRawIndexedBitmapDependency_004155b0(
+        dc,
+        0x14,
+        0x1e);
+    state->paint_ready = 1;
+    EndPaint(dialog, &paint);
+}
+
+extern "C" void __cdecl OtPaintInitHuntDialogAlt22_004155b0_20260604_GlobalNewInitLocal(
+    void* dialog)
+{
+    PaintStruct_004155b0_20260603 paint;
+    register HuntDialogStateGlobalNew_004155b0_20260603* state;
+    register void* dc;
+    register RawIndexedBitmapGlobalNew_004155b0_20260603* old_background;
+    RawIndexedBitmapGlobalNew_004155b0_20260603* loaded_background;
+
+    state = (HuntDialogStateGlobalNew_004155b0_20260603*)GetWindowLongA(dialog, 8);
+    dc = BeginPaint(dialog, &paint);
+    SelectPalette(dc, DAT_004390bc, 0);
+    RealizePalette(dc);
+
+    old_background = state->background_bitmap;
+    if (old_background != 0) {
+        old_background->OtFreeRawIndexedBitmapDependency_004155b0();
+        delete old_background;
+    }
+
+    loaded_background = 0;
+    loaded_background =
+        new RawIndexedBitmapGlobalNew_004155b0_20260603(
+            DAT_004390ac,
+            0x244,
+            0x132,
+            (const void*)(state->scene_variant_offset +
+                          state->scene_base_resource));
+
+    state->background_bitmap = loaded_background;
+    loaded_background->OtBlitRawIndexedBitmapDependency_004155b0(
+        dc,
+        0x14,
+        0x1e);
+    state->paint_ready = 1;
+    EndPaint(dialog, &paint);
+}
+
+extern "C" void __cdecl OtPaintInitHuntDialogAlt23_004155b0_20260604_GlobalNewInitRegister(
+    void* dialog)
+{
+    PaintStruct_004155b0_20260603 paint;
+    register HuntDialogStateGlobalNew_004155b0_20260603* state;
+    register void* dc;
+    register RawIndexedBitmapGlobalNew_004155b0_20260603* old_background;
+    register RawIndexedBitmapGlobalNew_004155b0_20260603* loaded_background;
+
+    state = (HuntDialogStateGlobalNew_004155b0_20260603*)GetWindowLongA(dialog, 8);
+    dc = BeginPaint(dialog, &paint);
+    SelectPalette(dc, DAT_004390bc, 0);
+    RealizePalette(dc);
+
+    old_background = state->background_bitmap;
+    if (old_background != 0) {
+        old_background->OtFreeRawIndexedBitmapDependency_004155b0();
+        delete old_background;
+    }
+
+    loaded_background = 0;
+    loaded_background =
+        new RawIndexedBitmapGlobalNew_004155b0_20260603(
+            DAT_004390ac,
+            0x244,
+            0x132,
+            (const void*)(state->scene_variant_offset +
+                          state->scene_base_resource));
+
+    state->background_bitmap = loaded_background;
+    loaded_background->OtBlitRawIndexedBitmapDependency_004155b0(
+        dc,
+        0x14,
+        0x1e);
+    state->paint_ready = 1;
+    EndPaint(dialog, &paint);
+}
+
+extern "C" void __cdecl OtPaintInitHuntDialogAlt24_004155b0_20260604_GlobalNewAssignComma(
+    void* dialog)
+{
+    PaintStruct_004155b0_20260603 paint;
+    register HuntDialogStateGlobalNew_004155b0_20260603* state;
+    register void* dc;
+    register RawIndexedBitmapGlobalNew_004155b0_20260603* old_background;
+    RawIndexedBitmapGlobalNew_004155b0_20260603* loaded_background;
+
+    state = (HuntDialogStateGlobalNew_004155b0_20260603*)GetWindowLongA(dialog, 8);
+    dc = BeginPaint(dialog, &paint);
+    SelectPalette(dc, DAT_004390bc, 0);
+    RealizePalette(dc);
+
+    old_background = state->background_bitmap;
+    if (old_background != 0) {
+        old_background->OtFreeRawIndexedBitmapDependency_004155b0();
+        delete old_background;
+    }
+
+    state->background_bitmap =
+        loaded_background =
+            new RawIndexedBitmapGlobalNew_004155b0_20260603(
+                DAT_004390ac,
+                0x244,
+                0x132,
+                (const void*)(state->scene_variant_offset +
+                              state->scene_base_resource));
+    loaded_background->OtBlitRawIndexedBitmapDependency_004155b0(
+        dc,
+        0x14,
+        0x1e);
+
+    state->paint_ready = 1;
+    EndPaint(dialog, &paint);
+}
+
+#pragma optimize("t", off)
+#pragma optimize("s", on)
+
+extern "C" void __cdecl OtPaintInitHuntDialogAlt25_004155b0_20260604_SizeStoreExpr(
+    void* dialog)
+{
+    PaintStruct_004155b0_20260603 paint;
+    register HuntDialogStateGlobalNew_004155b0_20260603* state;
+    register void* dc;
+    register RawIndexedBitmapGlobalNew_004155b0_20260603* old_background;
+
+    state = (HuntDialogStateGlobalNew_004155b0_20260603*)GetWindowLongA(dialog, 8);
+    dc = BeginPaint(dialog, &paint);
+    SelectPalette(dc, DAT_004390bc, 0);
+    RealizePalette(dc);
+
+    old_background = state->background_bitmap;
+    if (old_background != 0) {
+        old_background->OtFreeRawIndexedBitmapDependency_004155b0();
+        delete old_background;
+    }
+
+    (state->background_bitmap =
+        new RawIndexedBitmapGlobalNew_004155b0_20260603(
+            DAT_004390ac,
+            0x244,
+            0x132,
+            (const void*)(state->scene_variant_offset +
+                          state->scene_base_resource)))
+        ->OtBlitRawIndexedBitmapDependency_004155b0(dc, 0x14, 0x1e);
+
+    state->paint_ready = 1;
+    EndPaint(dialog, &paint);
+}
+
+extern "C" void __cdecl OtPaintInitHuntDialogAlt26_004155b0_20260604_SizeInitLocal(
+    void* dialog)
+{
+    PaintStruct_004155b0_20260603 paint;
+    register HuntDialogStateGlobalNew_004155b0_20260603* state;
+    register void* dc;
+    register RawIndexedBitmapGlobalNew_004155b0_20260603* old_background;
+    RawIndexedBitmapGlobalNew_004155b0_20260603* loaded_background;
+
+    state = (HuntDialogStateGlobalNew_004155b0_20260603*)GetWindowLongA(dialog, 8);
+    dc = BeginPaint(dialog, &paint);
+    SelectPalette(dc, DAT_004390bc, 0);
+    RealizePalette(dc);
+
+    old_background = state->background_bitmap;
+    if (old_background != 0) {
+        old_background->OtFreeRawIndexedBitmapDependency_004155b0();
+        delete old_background;
+    }
+
+    loaded_background = 0;
+    loaded_background =
+        new RawIndexedBitmapGlobalNew_004155b0_20260603(
+            DAT_004390ac,
+            0x244,
+            0x132,
+            (const void*)(state->scene_variant_offset +
+                          state->scene_base_resource));
+
+    state->background_bitmap = loaded_background;
+    loaded_background->OtBlitRawIndexedBitmapDependency_004155b0(
+        dc,
+        0x14,
+        0x1e);
+    state->paint_ready = 1;
+    EndPaint(dialog, &paint);
+}
+
+#pragma optimize("s", off)
+#pragma optimize("t", on)
+
 #pragma optimize("", on)
 
 #endif

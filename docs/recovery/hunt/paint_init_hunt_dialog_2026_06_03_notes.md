@@ -302,3 +302,187 @@ The best retained candidate is
 `_OtPaintInitHuntDialogAlt18_004155b0_20260603_GlobalNewFieldCall` in
 `a\pihd4`, raw `65 / 241`, but it remains blocked by real instruction order,
 branch displacement, zero-register choice, and store-source register choice.
+
+## 2026-06-04 Continuation
+
+Scope guard:
+
+- Owned edits only:
+  `src/otwin/_recovery/hunt/paint_init_hunt_dialog_20260603_wip.cpp`
+  and this note.
+- Initial `git status --short --branch` was clean. Later status showed
+  unrelated dirty files in other recovery lanes; they were not touched.
+- `O:\` was already available or mapped with `subst O: <repo>` for short-path
+  experiments.
+
+Default/full-image status:
+
+- A default no-probe build to `a\paintinit_codex_20260604_base` compiled the
+  source objects but failed at the main link with the known VC4 long command
+  line/path pressure:
+  `Program 'link.exe' failed to run: The filename or extension is too long`.
+- Manual short-path relinks against the current source object set were also not
+  usable; response-file relinks tripped VC4 internal Pass1 errors and direct
+  short relinks reached `LNK1141` during export-file generation.
+- The default-disabled TU was compiled by itself without the opt-in macro:
+  `a\paintinit_codex_20260604_default_probe\paintinit_default.obj`, size
+  `114` bytes, confirming the new probes remain inert in no-probe builds.
+- Default no-probe manifest summary against the current baseline artifact
+  `artifacts\otmatch\vc40` remains `155 / 856` failures, with
+  `OtPaintInitHuntDialog_000155b0` still failing. This matches the current WIP
+  repository state rather than a new failure from the disabled source.
+
+Focused scratch probe method:
+
+- Used a minimal focused DLL because the full candidate image could not be
+  relinked in the current tree:
+
+```powershell
+C:\msdev\bin\cl.exe /nologo /c /Gd /Zl /O1 /GX `
+  /DOTWIN_ENABLE_PAINT_INIT_HUNT_DIALOG_20260603_WIP=1 `
+  /Fo a\<probe>\paintinit_wip.obj `
+  src\otwin\_recovery\hunt\paint_init_hunt_dialog_20260603_wip.cpp
+
+C:\msdev\bin\cl.exe /nologo /c /Gd /Zl /O1 `
+  /Fo a\<probe>\paintinit_stub.obj a\<probe>\paintinit_stub.cpp
+
+C:\msdev\bin\link.exe /nologo /DLL /NOENTRY /INCREMENTAL:NO /OPT:NOREF /DEBUG `
+  /MAP:paintinit-min.map /PDB:paintinit-min.pdb /OUT:paintinit-min.dll `
+  paintinit_wip.obj paintinit_stub.obj [throw_stub.obj] `
+  user32.lib gdi32.lib kernel32.lib
+```
+
+- The scratch stubs define only `DAT_004390ac`, `DAT_004390bc`,
+  `_except_list`, global `operator new/delete`, `__CxxFrameHandler`, and, for
+  catch/size-pragma experiments only, `__CxxThrowException@8`/`__EH_prolog`.
+- Minimal-link raw counts are higher than prior full-link counts because
+  `_except_list`, IAT/global operands, and direct-call targets all move in the
+  tiny DLL. Use them only to rank instruction shape, not as manifest-ready
+  mask proposals.
+
+New retained default-disabled variants:
+
+- `_OtPaintInitHuntDialogAlt21_004155b0_20260604_DirectTryCatch`
+  - Decompiler-shaped explicit global allocation, explicit loaded-result local,
+    and C++ `try/catch` cleanup.
+  - Artifact `a\paintinit_codex_20260604_min1`, candidate RVA `0x00001e60`
+  - Raw diff `218 / 241`
+  - Rejected: expands to a different EH/catch shape.
+- `_OtPaintInitHuntDialogAlt22_004155b0_20260604_GlobalNewInitLocal`
+  - Global `new`, explicit zeroed loaded-result local.
+  - Artifact `a\paintinit_codex_20260604_min1`, candidate RVA `0x00001fa0`
+  - Raw diff `76 / 241`
+  - Ties the minimal-link best but does not improve instruction scheduling.
+- `_OtPaintInitHuntDialogAlt23_004155b0_20260604_GlobalNewInitRegister`
+  - Same as Alt22 with a `register` loaded-result local.
+  - Artifact `a\paintinit_codex_20260604_min1`, candidate RVA `0x000020b0`
+  - Raw diff `76 / 241`
+  - Ties Alt22/Alt16 in minimal-link ranking.
+- `_OtPaintInitHuntDialogAlt24_004155b0_20260604_GlobalNewAssignComma`
+  - Chained assignment through a loaded-result local before blit.
+  - Artifact `a\paintinit_codex_20260604_min1`, candidate RVA `0x000021c0`
+  - Raw diff `79 / 241`
+  - Rejected: small regression.
+- `_OtPaintInitHuntDialogAlt25_004155b0_20260604_SizeStoreExpr`
+  - Alt16-style store expression under local size-oriented pragmas.
+  - Artifact `a\paintinit_codex_20260604_min2`, candidate RVA `0x000022c8`
+  - Raw diff `224 / 241`
+  - Rejected: emits `__EH_prolog` style and loses the original prologue shape.
+- `_OtPaintInitHuntDialogAlt26_004155b0_20260604_SizeInitLocal`
+  - Alt22-style explicit local under local size-oriented pragmas.
+  - Artifact `a\paintinit_codex_20260604_min2`, candidate RVA `0x000023bd`
+  - Raw diff `223 / 241`
+  - Rejected: same `__EH_prolog` prologue regression.
+
+Focused best new probe:
+
+- Symbol: `_OtPaintInitHuntDialogAlt22_004155b0_20260604_GlobalNewInitLocal`
+- Artifact dir: `a\paintinit_codex_20260604_min1`
+- Candidate RVA: `0x00001fa0`
+- Raw diff: `76 / 241` in the minimal focused DLL
+
+Raw diff offsets for Alt22 in the minimal focused DLL:
+
+```text
+0x2, 0x3, 0x5,
+0xc, 0xd, 0xe, 0xf,
+0x14, 0x15, 0x17,
+0x26, 0x27, 0x28, 0x29,
+0x36, 0x37, 0x38, 0x39,
+0x3f, 0x40, 0x41, 0x42,
+0x47, 0x48, 0x49, 0x4a,
+0x4e, 0x4f, 0x50, 0x51,
+0x5f, 0x60,
+0x65, 0x66, 0x67,
+0x6f, 0x70, 0x71,
+0x79, 0x7a, 0x7b,
+0x80, 0x81, 0x82,
+0x8a,
+0x93, 0x94, 0x95, 0x96,
+0xad,
+0xb0, 0xb1, 0xb2, 0xb3, 0xb4, 0xb5, 0xb6,
+0xb9, 0xba, 0xbb, 0xbc, 0xbd, 0xbe, 0xbf, 0xc0, 0xc1, 0xc2,
+0xc5, 0xc6,
+0xdd, 0xde, 0xdf, 0xe0,
+0xe7, 0xe8, 0xea
+```
+
+Scratch/minimal-link relocation-like ranges:
+
+```text
+0x02-0x05   _except_list/FS operand artifact from the focused stub DLL only
+0x14-0x17   _except_list/FS operand artifact from the focused stub DLL only
+0xe7-0xea   _except_list/FS operand artifact from the focused stub DLL only
+```
+
+The usual full-link legal operand ranges remain the same as the prior Alt18
+analysis:
+
+```text
+0x0c-0x0f   EH handler address pushed by the C++ EH prologue
+0x26-0x29   USER32 GetWindowLongA IAT operand
+0x36-0x39   USER32 BeginPaint IAT operand
+0x3f-0x42   DAT_004390bc global palette operand
+0x47-0x4a   GDI32 SelectPalette IAT operand
+0x4e-0x51   GDI32 RealizePalette IAT operand
+0x5f-0x62   direct call operand: raw bitmap free helper
+0x65-0x68   direct call operand: object free/delete helper
+0x6f-0x72   direct call operand: object allocation/operator new helper
+0x93-0x96   DAT_004390ac application module/global operand
+0xac-0xaf   direct call operand: raw bitmap load helper
+0xc5-0xc8   direct call operand: raw bitmap blit helper
+0xdd-0xe0   USER32 EndPaint IAT operand
+```
+
+After removing the scratch-only artifacts and legal operand bytes, Alt22 has
+the same hard non-maskable drift as the earlier best probes:
+
+```text
+0x79, 0x7a, 0x7b,
+0x80, 0x81, 0x82,
+0x8a,
+0xb0, 0xb1, 0xb2, 0xb3, 0xb4, 0xb5, 0xb6,
+0xb9, 0xba, 0xbb, 0xbc, 0xbd, 0xbe, 0xbf, 0xc0, 0xc1, 0xc2
+```
+
+Instruction-shape blockers are unchanged:
+
+- Allocation EH scheduling is still candidate
+  `mov [ebp-4],0; mov edi,eax; mov eax,0; test edi,edi`
+  vs original
+  `mov edi,eax; mov ecx,0; mov [ebp-4],0; test edi,edi`.
+- The null branch remains `je +0x25` instead of original `je +0x27`.
+- Post-load scheduling is still candidate
+  `push 0x1e; mov ecx,eax; mov [ebp-4],-1; push 0x14; mov [esi+0x178],eax`
+  vs original
+  `mov ecx,eax; mov [ebp-4],-1; push 0x1e; mov [esi+0x178],ecx; push 0x14`.
+
+Conclusion: no byte-identical or mask-only-valid candidate was found on
+2026-06-04. The best full-link candidate remains the prior
+`_OtPaintInitHuntDialogAlt18_004155b0_20260603_GlobalNewFieldCall`
+(`65 / 241` in `a\pihd4`, not present in this clean workspace). The best new
+focused-source shape is
+`_OtPaintInitHuntDialogAlt22_004155b0_20260604_GlobalNewInitLocal`,
+but it only ties the existing minimal-link best and leaves the same real
+instruction order, branch displacement, zero-register, and store-source
+blockers.

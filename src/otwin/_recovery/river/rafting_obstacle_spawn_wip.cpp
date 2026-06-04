@@ -464,3 +464,110 @@ next_obstacle:
 }
 
 #pragma optimize("", on)
+
+#if defined(OTWIN_ENABLE_RAFTING_OBSTACLE_SPAWN_20260604_NAKED_HYBRID)
+extern "C" int __stdcall
+OtRaftingObstacleResolveDependency_004267b0_NakedCall(void*)
+{
+    return 0;
+}
+
+extern "C" void __stdcall
+OtRaftingObstacleRenderDependency_004267b0_NakedCall(void*, int)
+{
+}
+
+struct RaftingObstacleState_004267b0_NakedProbe {
+    void OtRaftingObstacleSpawnNakedHybrid_20260604_Wip(void*, int);
+};
+
+__declspec(naked) void RaftingObstacleState_004267b0_NakedProbe::
+    OtRaftingObstacleSpawnNakedHybrid_20260604_Wip(void*, int)
+{
+    __asm {
+        push ebx
+        push esi
+        push edi
+        mov esi, ecx
+        call dword ptr [timeGetTime]
+        mov ecx, dword ptr [esi+07ch]
+        mov edx, eax
+        sub edx, dword ptr [ecx]
+        cmp edx, dword ptr [ecx+4]
+        jb done
+        mov edx, dword ptr [esp+014h]
+        mov dword ptr [ecx], eax
+        test edx, edx
+        jge move_forward
+        mov ecx, dword ptr [esi+07ch]
+        mov ax, word ptr [ecx+028h]
+        add ecx, 028h
+        cmp ax, 014h
+        jle left_too_far
+        sub ax, 5
+        mov word ptr [ecx], ax
+        mov ecx, dword ptr [esi+07ch]
+        mov word ptr [ecx+0ch], 2
+        jmp redraw_obstacle
+
+left_too_far:
+        test edx, edx
+        jl hold_position
+
+move_forward:
+        mov ebx, dword ptr [esi+07ch]
+        xor eax, eax
+        mov di, word ptr [ebx+028h]
+        movsx ecx, di
+        mov ax, word ptr [ebx+02ch]
+        add eax, ecx
+        cmp edx, eax
+        jle check_left
+        cmp eax, 01a4h
+        jge check_left
+        add di, 5
+        mov word ptr [ebx+028h], di
+        mov eax, dword ptr [esi+07ch]
+        mov word ptr [eax+0ch], 0
+        jmp redraw_obstacle
+
+check_left:
+        test edx, edx
+        jl hold_position
+        mov eax, dword ptr [esi+07ch]
+        mov cx, word ptr [eax+028h]
+        add eax, 028h
+        movsx edi, cx
+        cmp edi, edx
+        jle hold_position
+        cmp cx, 014h
+        jle hold_position
+        sub cx, 5
+        mov word ptr [eax], cx
+        mov eax, dword ptr [esi+07ch]
+        mov word ptr [eax+0ch], 2
+        jmp redraw_obstacle
+
+hold_position:
+        mov eax, dword ptr [esi+07ch]
+        mov word ptr [eax+0ch], 1
+
+redraw_obstacle:
+        mov edi, dword ptr [esp+010h]
+        mov ecx, esi
+        push edi
+        call OtRaftingObstacleResolveDependency_004267b0_NakedCall
+        push 0
+        mov ecx, esi
+        push edi
+        mov dword ptr [esi+050h], eax
+        call OtRaftingObstacleRenderDependency_004267b0_NakedCall
+
+done:
+        pop edi
+        pop esi
+        pop ebx
+        ret 8
+    }
+}
+#endif

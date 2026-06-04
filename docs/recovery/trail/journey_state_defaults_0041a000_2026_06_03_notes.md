@@ -154,3 +154,112 @@ The final `44 / 251` check uses `a\jmanual_final\trail_small.obj` linked into
 belong to sibling functions in the same WIP TU. The checked `Alt2` target uses
 only symbols defined in that object, so this scratch PE is suitable for
 single-symbol byte/disasm inspection but not for full-manifest validation.
+
+## 2026-06-04 continuation
+
+Baseline status was rechecked from `O:\` in this worktree. A normal isolated
+candidate build into `a\journeydefaults_codex_20260604_base` still compiles the
+WIP TU and then fails at the monolithic link step with:
+
+```text
+LINK : fatal error LNK1141: failure during build of exports file
+```
+
+The freshly compiled WIP object was linked alone with `/FORCE:UNRESOLVED` into
+`a\journeydefaults_codex_20260604_alt2\one-force.dll`. The current best symbol
+is still:
+
+```text
+?OtJourneyInitStateDefaultsOrderedAlt2_0041a000@JourneyStateDefaults_0041a000_20260525@@QAEXXZ
+```
+
+Fresh focused diff:
+
+```text
+Original RVA:  0x0001a000
+Candidate RVA: 0x000012f0
+Size:          251 bytes
+Differences:   44 / 251
+All diff offsets: 0x78, 0x79, 0x7a, 0x7b, 0x7e, 0x81, 0x85, 0x86, 0x87, 0x88, 0x8a, 0x8b, 0x8c, 0x8d, 0x8e, 0x8f, 0x90, 0x91, 0x92, 0x93, 0x94, 0x95, 0x97, 0x98, 0x99, 0x9a, 0xcf, 0xd0, 0xd1, 0xd2, 0xd6, 0xd7, 0xd8, 0xd9, 0xe0, 0xe1, 0xf1, 0xf2, 0xf3, 0xf4, 0xf6, 0xf7, 0xf8, 0xf9
+```
+
+Mask-eligible ranges remain the same as the prior pass:
+
+- `0xcf..0xd2`: absolute address for `g_firstTrailRoute_00437008`.
+- `0xd6..0xd9`: absolute address for `g_lastTrailRoute_0043700c`.
+- `0xe0..0xe3`: direct-call `rel32` to the route reset helper.
+- `0xf1..0xf4`: absolute address for `g_trailStatusDirty_0043b89c`.
+- `0xf6..0xf9`: absolute address for `g_trailDailyStateDirty_0043b70c`.
+
+The remaining `0x78..0x9a` offsets are still real instruction-schedule drift,
+not legal masks. `Alt2` emits:
+
+```asm
+lea ecx, [esi+0x116]
+mov [esi+0xa0], dx
+mov eax, 5
+mov [esi+0xa8], edx
+mov [esi+0x9e], dx
+mov [esi+0x9c], dx
+mov [esi+0x9a], dx
+mov [esi+0x96], dx
+```
+
+The target still requires:
+
+```asm
+mov [esi+0xa0], dx
+mov [esi+0xa8], edx
+mov [esi+0x9e], dx
+lea ecx, [esi+0x116]
+mov [esi+0x9c], dx
+mov eax, 5
+mov [esi+0x9a], dx
+mov [esi+0x96], dx
+```
+
+Additional probes on 2026-06-04 did not produce a byte-identical or
+mask-only-valid candidate. Temporary default-disabled `Alt5` source probes were
+compiled with `OTWIN_ENABLE_JOURNEY_DEFAULTS_0041A000_PROBES=1`, measured, and
+then removed from the shared WIP TU because none beat the existing `Alt2`.
+
+Probe results:
+
+- Backend flags against `Alt2`: `/d2norecy`, `/d2norisc`, and `/d2noforder`
+  stayed at `44/251`; `/d2nosched` regressed to `72/251`; `/d2noimmreg`
+  regressed to `207/251`; `/d2sched1`, `/d2sched2`, and `/d2sched10` regressed
+  to `74/251`.
+- Optimizer flags against `Alt2`: `/O1 /Og`, `/O1 /Os`, `/O1 /Ot`, `/O2`, and
+  `/Ox` stayed at `44/251`; `/O1 /Oa` and `/O1 /Oa /Og` regressed to `56/251`.
+- Comma-initializer and dependency expressions for party cursor/count:
+  `a\journeydefaults_codex_20260604_alt5`, `...\alt5_dep`; both `71/251`.
+- Reversed declaration order for explicit cursor/count:
+  `a\journeydefaults_codex_20260604_alt5_declorder`; `67/251`. This restored
+  the `ecx` cursor / `eax` count pair but hoisted both setup instructions before
+  `event_cooldown`.
+- Empty-asm barrier after `route_event`:
+  `a\journeydefaults_codex_20260604_alt5_declbarrier`; `137/251`. It delayed
+  setup into the target neighborhood but forced `this` into `edx`, changed the
+  zero register to `ax/si`, inserted an extra `xor esi, esi`, and shifted the
+  tail.
+- Explicit `register state = this` plus the same barrier:
+  `a\journeydefaults_codex_20260604_alt5_regstate_barrier`; still `137/251`
+  with the same `edx` base and zero-register drift.
+- Volatile `route_event` store:
+  `a\journeydefaults_codex_20260604_alt5_volroute`; `67/251`, no useful
+  scheduling boundary.
+- Source-order probes around the party loop:
+  `a\journeydefaults_codex_20260604_alt5_loopbefore_tailclears` was `141/251`;
+  `...\alt5_loop_between_location_travel` was `131/251`;
+  `...\alt5_tail_before_food` was `45/251`.
+- Local `route_event` pointer alias:
+  `a\journeydefaults_codex_20260604_alt5_routeptr`; `44/251`, identical
+  residual shape to `Alt2`.
+
+Observed scheduling rule from the source-order probes: for a simple scalar
+clear run immediately before the party `for` loop, VC4 emits the party
+`lea`, then the first pending scalar store, then `mov eax,5`, then the
+remaining pending scalar stores in source order. The target needs the
+`food_from_plants`, `last_random_event`, and `route_event` stores to stay before
+the `lea`, but no source-only barrier tested so far delays the `lea` without
+also changing register allocation or emitting extra code.
