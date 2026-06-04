@@ -161,13 +161,82 @@ gets the argument load order and `ECX` reload shape, but emits direct `call`
 instructions instead of the original cached `call edi` form and is far from
 byte-close as a whole.
 
+## 2026-06-04 Opt-In Postlude Probe
+
+The isolated postlude TU is now default-disabled behind:
+
+```text
+OTWIN_ENABLE_TRAIL_GAME_COMMAND_POSTLUDE_20260603_WIP
+```
+
+Enabled build from `O:\`:
+
+```text
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\otmatch\build-match-candidates.ps1 -Toolchain LegacyMsvc -VcToolsRoot C:\msdev -OutputDirectory a\postlude_2fc30_20260604_probe2 -DefaultOptimization /Od -SemanticOptimization /O1 -ExtraCompileFlags /DOTWIN_ENABLE_TRAIL_GAME_COMMAND_POSTLUDE_20260603_WIP=1
+```
+
+Result: success.
+
+Disabled/no-macro build from `O:\`:
+
+```text
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\otmatch\build-match-candidates.ps1 -Toolchain LegacyMsvc -VcToolsRoot C:\msdev -OutputDirectory a\postlude_2fc30_20260604_disabled -DefaultOptimization /Od -SemanticOptimization /O1
+```
+
+Result: success. The disabled map has no
+`TrailGameScoreListPostlude_0042fc30` or `PTR_wsprintfA_postlude_0042fc30`
+symbols. The manifest placeholder `_OtTrailGameCommandPostlude_0002fc30_Wip`
+still measures `220 / 232` in the disabled artifact.
+
+New retained postlude probes:
+
+- `?InsertRankedScorePreClearLateSecond@TrailGameScoreListPostlude_0042fc30@@QAEHHH@Z`: `31 / 232`
+- `?InsertRankedScorePreClearRegisterLateSecond@TrailGameScoreListPostlude_0042fc30@@QAEHHH@Z`: `24 / 232`
+- `?InsertRankedScoreDirectCallControl@TrailGameScoreListPostlude_0042fc30@@QAEHHH@Z`: `48 / 232`
+
+Comparison symbols in the same enabled artifact:
+
+- `?InsertRankedScoreTrailMicro9@TrailGameScoreList_0042fc30@@QAEHHH@Z`: `25 / 232`
+- `?InsertRankedScorePreClearValueLocals@TrailGameScoreListPostlude_0042fc30@@QAEHHH@Z`: `29 / 232`
+
+Best opt-in raw diff offsets for
+`?InsertRankedScorePreClearRegisterLateSecond@TrailGameScoreListPostlude_0042fc30@@QAEHHH@Z`:
+
+```text
+0x14, 0x15, 0x16, 0x17,
+0xab, 0xac, 0xad, 0xae, 0xaf, 0xb0, 0xb1, 0xb2, 0xb3,
+0xb6, 0xb7, 0xb8, 0xb9,
+0xc1, 0xc7,
+0xc9, 0xca, 0xcb, 0xcc,
+0xd6
+```
+
+Legal-mask candidates for the best opt-in symbol:
+
+- `0x14-0x17`: direct parser-helper call displacement.
+- `0xb6-0xb9`: first `"%d"` format-string address.
+- `0xc9-0xcc`: second `"%d"` format-string address.
+- `0xd6-0xd9`: repaint-helper direct-call displacement; only `0xd6` differs in this artifact.
+
+Not mask-valid:
+
+- `0xab-0xb3`: original emits `mov eax, [esp+18h]` before
+  `mov edi, [PTR_wsprintfA]`; the candidate still emits the cached
+  `PTR_wsprintfA` load first.
+- `0xc1` and `0xc7`: original reloads and pushes the second score through
+  `ECX`; the candidate still uses `EAX`.
+
+The local helper-layout adjustment is why the opt-in postlude symbol is now
+`24 / 232`: placing the local `RemoveScoreAt` immediately after the best probe
+makes that direct helper-call displacement byte-identical. This improves the
+fresh local/cluster measurement but does not solve the remaining wsprintf
+argument/register-order blocker.
+
 ## Status
 
-Not byte-closed. Best residual remains the cluster candidate
-`?InsertRankedScoreTrailMicro9@TrailGameScoreList_0042fc30@@QAEHHH@Z`
-(`25 / 232` in the fresh `a/postlude_2fc30_20260604_wrap_o` build, previously
-`24 / 232` in the saved artifact due only to relocation-byte drift). The real
-blocker remains the `wsprintfA` setup schedule: source forms either preserve
-cached `call edi` and miss the primary/secondary reload order, or get the reload
-order with direct calls and lose the original call shape. No promotion candidate
-was found.
+Not byte-closed. Best residual in the opt-in postlude file is now
+`?InsertRankedScorePreClearRegisterLateSecond@TrailGameScoreListPostlude_0042fc30@@QAEHHH@Z`
+at `24 / 232` in `a/postlude_2fc30_20260604_probe2`. The real blocker remains
+the `wsprintfA` setup schedule: source forms either preserve cached `call edi`
+and miss the primary/secondary reload order, or get the reload order with direct
+calls and lose the original call shape. No promotion candidate was found.

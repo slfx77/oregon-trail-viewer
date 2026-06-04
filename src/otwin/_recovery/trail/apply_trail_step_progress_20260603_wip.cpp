@@ -37,7 +37,7 @@ extern "C" short __fastcall OtApplyTrailStepProgressHealthScoreProbe_20260603(
     JourneyState_00019bd0_20260603_Wip* journey);
 
 #if !defined(OTWIN_APPLY_TRAIL_STEP_PROGRESS_20260603_VARIANT)
-#define OTWIN_APPLY_TRAIL_STEP_PROGRESS_20260603_VARIANT 5
+#define OTWIN_APPLY_TRAIL_STEP_PROGRESS_20260603_VARIANT 29
 #endif
 
 #pragma optimize("s", off)
@@ -47,6 +47,15 @@ void JourneyState_00019bd0_20260603_Wip::
     OtApplyTrailStepProgress_20260603(int progress_percent)
 {
     register short remaining_step = miles_remaining_in_step;
+#if OTWIN_APPLY_TRAIL_STEP_PROGRESS_20260603_VARIANT == 29
+    short effective_oxen;
+    short weather_factor;
+    register short party_factor = 10;
+    short member_index;
+    short oxen_allowance;
+    int travel_capacity;
+    int next_allowance;
+#else
     short weather_factor;
     short effective_oxen;
     register short party_factor = 10;
@@ -54,6 +63,7 @@ void JourneyState_00019bd0_20260603_Wip::
     short oxen_allowance;
     int travel_capacity;
     int next_allowance;
+#endif
 
     if (daily_miles_available > remaining_step) {
         daily_miles_available = remaining_step;
@@ -191,6 +201,13 @@ void JourneyState_00019bd0_20260603_Wip::
     travel_capacity = travel_capacity * (int)weather_factor;
     travel_capacity = travel_capacity * (int)effective_oxen;
     travel_capacity = travel_capacity * (int)party_factor;
+#elif OTWIN_APPLY_TRAIL_STEP_PROGRESS_20260603_VARIANT == 29
+    oxen_allowance = (short)((terrain_type <= 5) ? 20 : 12);
+    travel_capacity = oxen_allowance;
+    travel_capacity *= pace + 2;
+    travel_capacity *= weather_factor;
+    travel_capacity *= effective_oxen;
+    travel_capacity *= party_factor;
 #else
     oxen_allowance = 12;
     if (terrain_type <= 5) {

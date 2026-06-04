@@ -125,6 +125,77 @@ Verification in this dirty WIP tree:
 
 No promotion attempted.
 
+## 2026-06-04 Variant 29 Update
+
+Default isolated WIP variant changed from `5` to `29` in
+`src/otwin/_recovery/trail/apply_trail_step_progress_20260603_wip.cpp`.
+The WIP TU remains default-disabled behind
+`OTWIN_ENABLE_APPLY_TRAIL_STEP_PROGRESS_20260603_WIP`.
+
+Best candidate after this pass:
+
+- Decorated symbol:
+  `?OtApplyTrailStepProgress_20260603@JourneyState_00019bd0_20260603_Wip@@QAEXH@Z`
+- Full WIP-enabled no-override build artifact:
+  `a/atp29final`
+- Explicit variant-flag verification artifact:
+  `a/atp29flag`
+- Build flags:
+  `/DOTWIN_ENABLE_APPLY_TRAIL_STEP_PROGRESS_20260603_WIP=1`
+  and, for the explicit verification build,
+  `/DOTWIN_APPLY_TRAIL_STEP_PROGRESS_20260603_VARIANT=29`
+- Result: `4/365` raw residual.
+- Residual offsets:
+
+```text
+0xe3, 0xe4, 0xe5, 0xe6
+```
+
+The useful source lever was declaration order only: variant `29` declares
+`effective_oxen` before `weather_factor`, while keeping the variant `5`
+travel-capacity expression shape. This makes VC4 keep the prior matched prefix
+and emit the original product schedule:
+
+```text
+movsx ecx, word ptr [esi+92h]
+add   ecx, 2
+movsx edx, bx
+imul  eax, ecx
+imul  eax, edx
+movsx ecx, word ptr [esp+12h]
+imul  eax, ecx
+movsx edx, di
+imul  eax, edx
+```
+
+Mask assessment after variant `29`:
+
+- `0xe3-0xe6` is the direct-call `rel32` operand for the health-score call.
+  The instruction shape matches; the focused WIP build calls the local
+  `OtApplyTrailStepProgressHealthScoreProbe_20260603` stub, while a promotion
+  build must call the accepted party-health-score body.
+- No remaining product-order, register-selection, branch, stack-layout, or
+  opcode residual remains.
+
+Promotability: source shape is now mask/promote-ready, subject to replacing the
+local health-score probe with the real accepted callee in the promotion lane and
+using only the `0xe3-0xe6` call-target mask if the linked displacement still
+differs. No manifest/backlog/product promotion was attempted in this WIP-only
+pass.
+
+Additional temporary probes tried in this pass and not retained:
+
+- Variants `11`-`16`: register/int weather temporaries and argument/local reuse;
+  tied variant `5` at `16/365`.
+- Variants `17`-`21`: volatile effective-oxen product reads; regressed to
+  `26/365`.
+- Variants `22`-`26`: empty `__asm {}` ordering barriers; best was `19/365`
+  for variants `22` and `25`.
+- Variants `27` and `28`: nearby declaration-order probes; `14/365`.
+- Variants `30`-`32`: register-pressure declaration probes; tied variant `5`
+  at `16/365`.
+- Variant `33`: diagnostic inline-asm tail; regressed badly and was removed.
+
 ## Failed Probes
 
 - Renamed prior best into the `20260603` isolated WIP: `31/365`.

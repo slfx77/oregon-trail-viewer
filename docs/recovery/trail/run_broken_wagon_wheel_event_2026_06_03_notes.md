@@ -343,3 +343,94 @@ No byte-identical or mask-only-valid semantic body found. Best raw residual for
 the guarded WIP build is `38/112` on `ProbeN`, but the promotable assessment is
 unchanged from `ProbeB`: the remaining non-maskable drift is real VC4 allocator
 shape, not relocation noise.
+
+## 2026-06-04 continuation - Codex pass
+
+Scope stayed limited to:
+
+- `src/otwin/_recovery/trail/run_broken_wagon_wheel_event_20260603_wip.cpp`
+- `docs/recovery/trail/run_broken_wagon_wheel_event_2026_06_03_notes.md`
+
+No manifest, backlog, exact scaffold, generated file, product TU, or sibling
+broken-wagon WIP lane was edited.
+
+Source changes:
+
+- Added extra guarded probes `ProbeAG` through `ProbeAN` under the existing
+  default-disabled
+  `OTWIN_ENABLE_RUN_BROKEN_WAGON_WHEEL_EVENT_20260604_EXTRA_WIP` block.
+- The normal guard remains
+  `OTWIN_ENABLE_RUN_BROKEN_WAGON_WHEEL_EVENT_20260603_WIP`; `ProbeAG` through
+  `ProbeAN` are absent unless both guards are enabled.
+- Temporary `ProbeAO` through `ProbeAR` result/register-pressure variants were
+  tried and removed because they perturbed the extra-probe layout and regressed
+  the best residual to `39/112`.
+
+Focused builds from `O:\`:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -Command "& { .\tools\otmatch\build-match-candidates.ps1 -Toolchain LegacyMsvc -VcToolsRoot C:\msdev -OutputDirectory a\wheel_codex_final_extra -DefaultOptimization /Od -SemanticOptimization /O1 -ExtraCompileFlags @('/DOTWIN_ENABLE_RUN_BROKEN_WAGON_WHEEL_EVENT_20260603_WIP=1','/DOTWIN_ENABLE_RUN_BROKEN_WAGON_WHEEL_EVENT_20260604_EXTRA_WIP=1') }"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "& { .\tools\otmatch\build-match-candidates.ps1 -Toolchain LegacyMsvc -VcToolsRoot C:\msdev -OutputDirectory a\wheel_codex_final_enabled03 -DefaultOptimization /Od -SemanticOptimization /O1 -ExtraCompileFlags /DOTWIN_ENABLE_RUN_BROKEN_WAGON_WHEEL_EVENT_20260603_WIP=1 }"
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\otmatch\build-match-candidates.ps1 -Toolchain LegacyMsvc -VcToolsRoot C:\msdev -OutputDirectory a\wheel_codex_final_disabled -DefaultOptimization /Od -SemanticOptimization /O1
+```
+
+Final focused results:
+
+| Configuration | Best symbol | Candidate RVA | Raw residual |
+| --- | --- | ---: | ---: |
+| 20260603 guard only | `?OtRunBrokenWagonWheelEventProbeN_20260603@TrailEventRunner_BrokenWagonWheelTail_20260603@@QAEXXZ` | `0x00060810` | `38/112` |
+| 20260603 + 20260604 extra guards | `?OtRunBrokenWagonWheelEventProbeAK_20260603@TrailEventRunner_BrokenWagonWheel_20260603@@QAEXXZ` | `0x00060d10` | `38/112` |
+| 20260603 + 20260604 extra guards | `?OtRunBrokenWagonWheelEventProbeZ_20260603@TrailEventRunner_BrokenWagonWheel_20260603@@QAEXXZ` | `0x00060810` | `38/112` |
+
+`ProbeAK` is not a better promotable code shape than `ProbeN`; it emits the
+same hard-miss instruction family:
+
+- target `mov ax,[ecx+9eh]` / `push eax`; `ProbeAK` still emits
+  `mov dx,[ecx+9eh]` / `push edx`;
+- target `ESI=&route_stop_flags`, `DX=route_stop_flags`,
+  `CX=spare_mask`; `ProbeAK` still emits `ECX=&route_stop_flags`,
+  `DX=route_stop_flags`, `SI=spare_mask`.
+
+The one-byte raw improvement in the extra-guard layout versus the pre-pass
+both-guard build is still a direct-call displacement coincidence, not a
+mask-valid semantic close.
+
+Default-disabled guardrail:
+
+- Build artifact:
+  `a\wheel_codex_final_disabled\otwin-match-candidates.dll`.
+- The default-disabled map contains no
+  `TrailEventRunner_BrokenWagonWheel_20260603` or
+  `TrailEventRunner_BrokenWagonWheelTail_20260603` probe symbols.
+- Current manifest symbol
+  `?OtRunBrokenWagonWheelEventAlt12_004173d0_RealCpp@TrailEventRunner_004173d0@@QAEXXZ`
+  remains at candidate RVA `0x00055250`, `103/112` raw residual in this dirty
+  tree.
+- Retained adjacent `Alt23` remains at candidate RVA `0x00055780`,
+  `39/112` raw residual.
+- Full manifest summary on the shared WIP tree:
+  `Function match failures: 158/856`, including
+  `OtRunBrokenWagonWheelEvent`.
+
+Raw diff offsets for the best measured guarded candidates:
+
+`0x02, 0x03, 0x04, 0x05, 0x0c, 0x0d, 0x0e, 0x0f, 0x18, 0x19, 0x1a, 0x1b, 0x20, 0x21, 0x22, 0x23, 0x26, 0x27, 0x28, 0x29, 0x2a, 0x2b, 0x2c, 0x2d, 0x30, 0x35, 0x39, 0x3a, 0x41, 0x42, 0x43, 0x44, 0x46, 0x4a, 0x4d, 0x50, 0x5b, 0x63`.
+
+Legal mask ranges if the hard bytes close:
+
+- Decimal `2-5`: `g_appInstance` absolute address operand.
+- Decimal `12-15`: `g_trailEventTempText` immediate address.
+- Decimal `24-27`: `LoadStringA` IAT operand.
+- Decimal `32-35`: source `g_journeyState` absolute address operand.
+- Decimal `38-45`: `g_trailEventTextArgument` store address plus
+  `g_trailEventTempText` immediate value.
+- Decimal `56-59`: direct-call displacement to
+  `OtResolveBrokenSupplyEventDependency_RealCpp`; in the measured best only
+  bytes `0x39-0x3a` differ because two displacement bytes happen to match.
+- Decimal `65-68`: tail `g_journeyState` absolute address operand.
+
+Conclusion:
+
+Not promotable. The best guarded source remains `38/112` raw residual, but the
+remaining non-maskable bytes are real VC4 allocator/register-shape mismatches,
+not legal relocation, IAT, global-address, or direct-call operand noise.

@@ -176,6 +176,155 @@ a representative `28/119` symbol in the 2026-06-03 probe object.
 
 Promotable: no.
 
+## 2026-06-04 Focused Store-Before-EDI Pass
+
+Retained probes `Alt180`-`Alt189` behind the default-disabled
+`OTWIN_ENABLE_TRAIL_SCENE_PHASE_DISPATCH_20260603_PROBES` gate in
+`src/otwin/_recovery/trail/trail_scene_phase_dispatch_20260603_wip.cpp`.
+
+Probe intent:
+
+- `Alt180`/`Alt182`/`Alt184`: typed selected-callback reload with
+  source-level result marking moved after the dispatch call or folded through
+  call-containing comma/condition expressions.
+- `Alt181`/`Alt183`/`Alt185`: raw global-index selected-callback reloads with
+  the same after-dispatch/result-expression shapes.
+- `Alt186`-`Alt188`: raw `*slot` selected-callback reloads with explicit
+  fast-dispatch calls, testing whether using the slot value directly preserves
+  the callback reload before the flag store.
+- `Alt189`: typed slot plus explicit fast-dispatch call, with result marking
+  after the dispatch call.
+
+Quick one-TU compile:
+
+```powershell
+C:\msdev\bin\cl.exe /nologo /c /Gd /Zl /O1 `
+  /DOTWIN_ENABLE_TRAIL_SCENE_PHASE_DISPATCH_20260603_PROBES=1 `
+  /Foa\tspd6\trail_scene_phase_dispatch_20260603_wip.quick.obj `
+  src\otwin\_recovery\trail\trail_scene_phase_dispatch_20260603_wip.cpp
+```
+
+Focused full builds from `O:\`:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File O:\tools\otmatch\build-match-candidates.ps1 `
+  -Toolchain LegacyMsvc -VcToolsRoot C:\msdev `
+  -OutputDirectory a\td5 `
+  -DefaultOptimization /Od -SemanticOptimization /O1 `
+  -ExtraCompileFlags /DOTWIN_ENABLE_TRAIL_SCENE_PHASE_DISPATCH_20260603_PROBES=1
+
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File O:\tools\otmatch\build-match-candidates.ps1 `
+  -Toolchain LegacyMsvc -VcToolsRoot C:\msdev `
+  -OutputDirectory a\td6 `
+  -DefaultOptimization /Od -SemanticOptimization /O1 `
+  -ExtraCompileFlags /DOTWIN_ENABLE_TRAIL_SCENE_PHASE_DISPATCH_20260603_PROBES=1
+```
+
+Filtered scans:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File O:\docs\recovery\scan-wip-alt-candidates.ps1 `
+  -BuildDirectories a\td5 `
+  -OutputCsv a\td5\trail-dispatch-20260604-scan.csv `
+  -ObjectPattern 'trail_scene_phase_dispatch_20260603' `
+  -MaxDiff 140
+
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File O:\docs\recovery\scan-wip-alt-candidates.ps1 `
+  -BuildDirectories a\td6 `
+  -OutputCsv a\td6\trail-dispatch-20260604-scan.csv `
+  -ObjectPattern 'trail_scene_phase_dispatch_20260603' `
+  -MaxDiff 140
+```
+
+New-probe results:
+
+```text
+Alt180  28/119  size 119
+Alt181  25/119  size 119
+Alt182  28/119  size 119
+Alt183  25/119  size 119
+Alt184  28/119  size 119
+Alt185  25/119  size 119
+Alt186  28/119  size 119
+Alt187  28/119  size 119
+Alt188  28/119  size 119
+Alt189  28/119  size 119
+```
+
+`Alt181`, `Alt183`, and `Alt185` tie the existing raw-lowest family:
+
+```text
+Differences: 25 / 119
+All diff offsets:
+0x11 0x12 0x13 0x14 0x1b 0x1c 0x1d 0x1e
+0x39 0x3a 0x3b 0x3c 0x42 0x43 0x44 0x45
+0x4c 0x4d 0x4e 0x4f 0x50 0x51 0x52 0x53 0x54
+```
+
+Representative `Alt181` dispatch block:
+
+```asm
+66 89 1D xx xx xx xx  mov word ptr ds:[dispatch_flag],bx
+8B 4D 00              mov ecx,dword ptr [ebp+0]
+BF 01 00 00 00        mov edi,1
+8B 01                 mov eax,dword ptr [ecx]
+FF 50 04              call dword ptr [eax+4]
+```
+
+This is not mask-valid: the whole dispatch-flag store is scheduled before the
+selected-callback reload.
+
+`Alt180`, `Alt182`, `Alt184`, and `Alt186`-`Alt189` all fold to the readable
+plateau:
+
+```text
+Differences: 28 / 119
+All diff offsets:
+0x11 0x12 0x13 0x14 0x1b 0x1c 0x1d 0x1e
+0x39 0x3a 0x3b 0x3c 0x42 0x43 0x44 0x45
+0x4f 0x50 0x51 0x52 0x53 0x54 0x55 0x56 0x57 0x58 0x59 0x5a
+```
+
+Representative `Alt180` dispatch block:
+
+```asm
+8B 4D 00              mov ecx,dword ptr [ebp+0]
+BF 01 00 00 00        mov edi,1
+66 89 1D xx xx xx xx  mov word ptr ds:[dispatch_flag],bx
+8B 01                 mov eax,dword ptr [ecx]
+FF 50 04              call dword ptr [eax+4]
+```
+
+This also remains nonmaskable: `mov edi,1` is still hoisted before the
+dispatch-flag store.
+
+Final best residual remains unchanged. Best raw symbols include
+`_OtDispatchTrailScenePhaseCallbacksAlt107_00419200_RealCpp`,
+`_OtDispatchTrailScenePhaseCallbacksAlt181_00419200_RealCpp`,
+`_OtDispatchTrailScenePhaseCallbacksAlt183_00419200_RealCpp`, and
+`_OtDispatchTrailScenePhaseCallbacksAlt185_00419200_RealCpp`, all `25/119`.
+The manifest candidate
+`_OtDispatchTrailScenePhaseCallbacks_00419200_RealCpp` remains a readable
+`28/119` plateau candidate.
+
+Legal operand masks remain unchanged:
+
+- `0x11-0x14`: owner-window global store operand.
+- `0x1b-0x1e`: callback-array global displacement.
+- `0x39-0x3c`: gate-dependency direct call displacement.
+- `0x42-0x45`: runtime-state global load operand.
+
+The dispatch-flag store operand would become a legal relocation mask only if a
+candidate emitted the original local order at offsets `0x4c`-`0x5f`:
+`mov ecx,[ebp+0]`, flag store, `mov edi,1`, vtable load/call. No retained
+probe in this pass reached that order.
+
+Promotable: no.
+
 ### 2026-06-04 Continuation Pass
 
 Artifacts:

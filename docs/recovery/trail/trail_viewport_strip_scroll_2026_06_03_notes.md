@@ -416,3 +416,149 @@ and the final build included an out-of-scope `wagon_fire_event_20260604.cpp`.
 The strip-scroll manifest row still fails at `62/157`.
 
 No manifest, backlog, scaffold, product-tree, or generated files were edited.
+
+## 2026-06-04 macro-gated continuation
+
+Scope remained limited to
+`src/otwin/_recovery/trail/trail_viewport_strip_scroll_20260603_wip.cpp` and
+this notes file. The probe TU now uses the default-off macro
+`OTWIN_ENABLE_TRAIL_VIEWPORT_STRIP_SCROLL_20260603_WIP`, enabled for focused
+builds with:
+
+```text
+/DOTWIN_ENABLE_TRAIL_VIEWPORT_STRIP_SCROLL_20260603_WIP=1
+```
+
+Enabled-probe artifacts from `O:\`:
+
+```text
+O:\a\strip_20260604_codex_anchor
+O:\a\strip_20260604_codex_probe1
+O:\a\strip_20260604_codex_probe2
+O:\a\strip_20260604_codex_probe3
+```
+
+Macro-enabled anchor checks showed that the current stable structural family is
+`Wip63`/`Wip72`/`Wip73` at `47/157`; `Wip24` measures `51/157` in this
+command-line shape because VC4 swaps the foreground-span load order. `Wip26`
+also measures `49/157` under the macro build, reopening the foreground-span
+drift that earlier raw `45/157` notes did not have.
+
+New measured symbols:
+
+```text
+?OtAdvanceTrailViewportStripScrollWip77_00407000_RealCpp@TrailTravelViewport_00407000_20260603@@QAEXHI@Z
+?OtAdvanceTrailViewportStripScrollWip78_00407000_RealCpp@TrailTravelViewport_00407000_20260603@@QAEXHI@Z
+?OtAdvanceTrailViewportStripScrollWip79_00407000_RealCpp@TrailTravelViewport_00407000_20260603@@QAEXHI@Z
+?OtAdvanceTrailViewportStripScrollWip80_00407000_RealCpp@TrailTravelViewport_00407000_20260603@@QAEXHI@Z
+?OtAdvanceTrailViewportStripScrollWip81_00407000_RealCpp@TrailTravelViewport_00407000_20260603@@QAEXHI@Z
+?OtAdvanceTrailViewportStripScrollWip82_00407000_RealCpp@TrailTravelViewport_00407000_20260603@@QAEXHI@Z
+?OtAdvanceTrailViewportStripScrollWip83_00407000_RealCpp@TrailTravelViewport_00407000_20260603@@QAEXHI@Z
+?OtAdvanceTrailViewportStripScrollWip84_00407000_RealCpp@TrailTravelViewport_00407000_20260603@@QAEXHI@Z
+?OtAdvanceTrailViewportStripScrollWip85_00407000_RealCpp@TrailTravelViewport_00407000_20260603@@QAEXHI@Z
+?OtAdvanceTrailViewportStripScrollWip86_00407000_RealCpp@TrailTravelViewport_00407000_20260603@@QAEXHI@Z
+?OtAdvanceTrailViewportStripScrollWip87_00407000_RealCpp@TrailTravelViewport_00407000_20260603@@QAEXHI@Z
+?OtAdvanceTrailViewportStripScrollWip88_00407000_RealCpp@TrailTravelViewport_00407000_20260603@@QAEXHI@Z
+?OtAdvanceTrailViewportStripScrollWip89_00407000_RealCpp@TrailTravelViewport_00407000_20260603@@QAEXHI@Z
+?OtAdvanceTrailViewportStripScrollWip90_00407000_RealCpp@TrailTravelViewport_00407000_20260603@@QAEXHI@Z
+?OtAdvanceTrailViewportStripScrollWip91_00407000_RealCpp@TrailTravelViewport_00407000_20260603@@QAEXHI@Z
+?OtAdvanceTrailViewportStripScrollWip92_00407000_RealCpp@TrailTravelViewport_00407000_20260603@@QAEXHI@Z
+?OtAdvanceTrailViewportStripScrollWip93_00407000_RealCpp@TrailTravelViewport_00407000_20260603@@QAEXHI@Z
+```
+
+New measurement table:
+
+```text
+Wip77  RVA 0x0006ca90   65/157  field reload recovers imul edi,eax pressure but delays span/clip schedule
+Wip78  RVA 0x0006cb30  138/157  span-field pointer store/reload spills and blows up the body
+Wip79  RVA 0x0006cbd0   47/157  span_copy before store folds back to the Wip63 structural blocker
+Wip80  RVA 0x0006cc70   65/157  span_product plus field multiply returns to delayed span/clip schedule
+Wip81  RVA 0x0006cd10   65/157  reversed field multiply returns to delayed span/clip schedule
+Wip82  RVA 0x0006cdb0   65/157  assignment-expression span store returns to delayed span/clip schedule
+Wip83  RVA 0x0006ce50   65/157  clip-field pointer first clamp does not force memory compare
+Wip84  RVA 0x0006cef0   65/157  clip-field pointer plus branch orientation still regresses
+Wip85  RVA 0x0006cf90   49/157  explicit clip_left with short origin keeps Wip26-style foreground drift
+Wip86  RVA 0x0006d030   49/157  direct foreground-right minus clip-left keeps Wip26-style foreground drift
+Wip87  RVA 0x0006d0d0   46/157  expression span calc removes foreground drift but emits cmp esi,edi/jle
+Wip88  RVA 0x0006d170   58/157  fully combined span expression regresses mid-body/tail schedule
+Wip89  RVA 0x0006d210   47/157  volatile first-clamp read folds back to structural blocker
+Wip90  RVA 0x0006d2b0   47/157  volatile first-clamp orientation folds back to structural blocker
+Wip91  RVA 0x0006d350   45/157  Wip87 plus >= first-clamp orientation; best raw count
+Wip92  RVA 0x0006d3f0   45/157  Wip87 plus previous_clip > field orientation; same best raw count
+Wip93  RVA 0x0006d490   49/157  assignment-expression clamp reopens foreground drift
+```
+
+Best raw macro-enabled candidate:
+
+```text
+?OtAdvanceTrailViewportStripScrollWip91_00407000_RealCpp@TrailTravelViewport_00407000_20260603@@QAEXHI@Z
+raw residual: 45/157
+```
+
+Raw diff offsets for `Wip91`:
+
+```text
+0x2, 0x3, 0x4, 0x5,
+0x4d, 0x4e, 0x4f, 0x50, 0x51,
+0x53, 0x54, 0x55, 0x56, 0x57,
+0x59, 0x5a, 0x5b, 0x5c, 0x5d, 0x5e, 0x5f, 0x60,
+0x64, 0x67, 0x69, 0x6a, 0x6b, 0x6c, 0x6d, 0x6e,
+0x6f, 0x70, 0x71, 0x72, 0x73, 0x74, 0x75, 0x76,
+0x77, 0x78, 0x79, 0x7a, 0x7b, 0x7c, 0x7d
+```
+
+Only `0x2..0x5` is maskable as the relocated `g_journeyState` global load
+operand. `Wip91` is still not promotable: it recovers the old best raw count
+without closing the real instruction-shape drift. It loads `route_strip_x` into
+`dx` before the route-strip span store, emits `imul eax,edi`, moves the clip
+base into `edi`, and compares the just-stored clip in a register:
+
+```asm
+; original
+mov  edx,[ecx+9Ch]
+mov  [ecx+268h],eax
+imul edi,eax
+movsx eax,word ptr [ecx+28Ch]
+sub  edx,2
+
+; Wip91
+mov  dx,word ptr [ecx+28Ch]
+mov  [ecx+268h],eax
+imul eax,edi
+mov  edi,[ecx+9Ch]
+sub  edi,2
+```
+
+The retained best structural source remains the `Wip63`/`Wip72`/`Wip73`/`Wip79`
+family at `47/157` in macro-enabled builds. That family preserves the original
+foreground-span order and the post-divide width-load/span-store schedule, but
+still has the `eax`/`edi` product-origin swap and first-clamp register compare.
+
+Default-disabled verification from a short `O:\` output path:
+
+```text
+O:\a\sfd
+```
+
+Longer disabled output directories hit VC4 `link.exe` path sensitivity:
+
+```text
+LINK : fatal error LNK1141: failure during build of exports file
+```
+
+The short disabled build completed. Focused diff for the accepted manifest
+symbol remained unchanged:
+
+```text
+?OtAdvanceTrailViewportStripScrollAlt4_00407000_RealCpp@TrailTravelViewport_00407000@@QAEXHI@Z
+raw residual: 62/157
+```
+
+Full manifest summary with `-AllowMismatches` from the short disabled build:
+
+```text
+match:    698
+mismatch: 158
+```
+
+No manifest, backlog, scaffold, product-tree, or generated files were edited.

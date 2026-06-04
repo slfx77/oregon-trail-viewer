@@ -7,7 +7,7 @@ Current denominator (after the tenth WIP semantic scaffold-drain redirect
 and the 2026-05-26 no-ASM WIP closes):
 
 - Total functions: `787` (EXE) + `69` (DLL) = `856`
-- Active manifest byte-match baseline: **`700/856`**. The 156 failures are
+- Active manifest byte-match baseline: **`701/856`**. The 155 failures are
   deliberate recovery-source replacements for `_emit` scaffolds and are the
   current reshape queue, not accidental regressions.
 - Last full byte-perfect manifest verification before the WIP redirect:
@@ -19,8 +19,21 @@ and the 2026-05-26 no-ASM WIP closes):
   domain names, subsystem headers, and byte closure. Buildable recovery WIP
   candidates do not count as product semantic until they move out of
   `src/otwin/_recovery/`.
-- Latest WIP manifest verification: `700/856` on 2026-06-04 after
-  promoting `OtRunWagonFireEvent_00018040` from readable product-tree source
+- Latest WIP manifest verification: `701/856` on 2026-06-04 after
+  promoting `OtApplyTrailStepProgress_00019bd0` from readable product-tree
+  source in `src/otwin/trail/apply_trail_step_progress_20260604.cpp`. The
+  promoted shape preserves progress-percent mile updates, remaining-step
+  clamping, weather and party-factor derivation, effective-oxen stop handling,
+  the party-health score call, terrain/pace/weather/oxen/party travel-capacity
+  product, and final daily-mile allowance clamp. The mask covers only the
+  direct health-score call displacement. The layout-sensitive `write_char` and
+  `OtMfcSehUnwindFunclet_00422080` hardcoded candidate RVAs were re-anchored
+  to the current VC4 link at `0x00073a30` and `0x0006b130`. Full
+  `match-functions.ps1 -SummaryOnly -AllowMismatches` against
+  `a\apply_step_promote_probe1` reports the remaining `155` failures as WIP
+  semantic conversions. Previous WIP verification: `700/856` on 2026-06-04
+  after promoting
+  `OtRunWagonFireEvent_00018040` from readable product-tree source
   in `src/otwin/trail/wagon_fire_event_20260604.cpp`. The promoted shape
   preserves wagon-fire supply loss rolls for wheels, food, axles, tongues,
   bullets, and clothing, then primes the event context, applies/records
@@ -481,7 +494,7 @@ keeps those byte targets buildable.
   `OtDestroyHuntDialogState_00012730` `308/319`,
   `OtRollHuntTargetSpawnChance_000128c0` `248/258`,
   `OtResolveBrokenSupplyEvent_00017190` `293/307`,
-  `OtApplyTrailStepProgress_00019bd0` `340/365`,
+  `OtApplyTrailStepProgress_00019bd0` `340/365` (promoted 2026-06-04),
   `OtPrepareMessagePronounSet_0001aac0` `345/351`,
   `OtAdvanceRiverCrashVariantA_00028020` `320/337`,
   `OtAdvanceRiverCrashVariantB_000281c0` `266/285`,
