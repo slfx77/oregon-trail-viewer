@@ -28,6 +28,18 @@ struct TrailGameScoreListPostlude_0042fc30 {
     int InsertRankedScoreCommaPointerSecondRegister(
         int primary_value,
         int secondary_value);
+    int InsertRankedScoreValueLocalsFirst(
+        int primary_value,
+        int secondary_value);
+    int InsertRankedScoreRegisterValuesFirst(
+        int primary_value,
+        int secondary_value);
+    int InsertRankedScorePreClearValueLocals(
+        int primary_value,
+        int secondary_value);
+    int InsertRankedScorePointerAlias(
+        int primary_value,
+        int secondary_value);
     void RemoveScoreAt(int index);
     void RepaintScoreList();
 };
@@ -202,6 +214,224 @@ int TrailGameScoreListPostlude_0042fc30::InsertRankedScoreCommaPointerSecondRegi
             g_trailScorePrimaryFormat_postlude_0042fc30,
             first_value);
         register int second_value = secondary_value;
+        format_score(
+            list->entries[index].secondary,
+            g_trailScoreSecondaryFormat_postlude_0042fc30,
+            second_value);
+        list->RepaintScoreList();
+    }
+
+    return inserted;
+}
+
+int TrailGameScoreListPostlude_0042fc30::InsertRankedScoreValueLocalsFirst(
+    int primary_value,
+    int secondary_value)
+{
+    register TrailGameScoreListPostlude_0042fc30* list = this;
+    register char* cursor = list->entries[0].secondary;
+    int inserted = 0;
+    int index = 0;
+
+    do {
+        int parsed_score = ParseTrailScoreText_postlude_0042fc30(cursor);
+        if (secondary_value > parsed_score) {
+            inserted = 1;
+        } else {
+            cursor += sizeof(TrailGameListEntryPostlude_0042fc30);
+            ++index;
+        }
+    } while (index < list->count && inserted == 0);
+
+    if (list->count < 9) {
+        inserted = 1;
+    }
+
+    if (inserted != 0) {
+        if (list->count == 10) {
+            list->RemoveScoreAt(list->count - 1);
+        }
+
+        int old_count = ++list->count;
+        --old_count;
+        while (old_count > index) {
+            list->entries[old_count] = list->entries[old_count - 1];
+            --old_count;
+        }
+
+        memset(&list->entries[index], 0, sizeof(TrailGameListEntryPostlude_0042fc30));
+        int first_value = primary_value;
+        int second_value = secondary_value;
+        int (__cdecl *format_score)(char*, const char*, ...);
+        format_score = PTR_wsprintfA_postlude_0042fc30;
+        format_score(
+            list->entries[index].primary,
+            g_trailScorePrimaryFormat_postlude_0042fc30,
+            first_value);
+        format_score(
+            list->entries[index].secondary,
+            g_trailScoreSecondaryFormat_postlude_0042fc30,
+            second_value);
+        list->RepaintScoreList();
+    }
+
+    return inserted;
+}
+
+int TrailGameScoreListPostlude_0042fc30::InsertRankedScoreRegisterValuesFirst(
+    int primary_value,
+    int secondary_value)
+{
+    register TrailGameScoreListPostlude_0042fc30* list = this;
+    register char* cursor = list->entries[0].secondary;
+    int inserted = 0;
+    int index = 0;
+
+    do {
+        int parsed_score = ParseTrailScoreText_postlude_0042fc30(cursor);
+        if (secondary_value > parsed_score) {
+            inserted = 1;
+        } else {
+            cursor += sizeof(TrailGameListEntryPostlude_0042fc30);
+            ++index;
+        }
+    } while (index < list->count && inserted == 0);
+
+    if (list->count < 9) {
+        inserted = 1;
+    }
+
+    if (inserted != 0) {
+        if (list->count == 10) {
+            list->RemoveScoreAt(list->count - 1);
+        }
+
+        int old_count = ++list->count;
+        --old_count;
+        while (old_count > index) {
+            list->entries[old_count] = list->entries[old_count - 1];
+            --old_count;
+        }
+
+        memset(&list->entries[index], 0, sizeof(TrailGameListEntryPostlude_0042fc30));
+        register int first_value = primary_value;
+        register int second_value = secondary_value;
+        int (__cdecl *format_score)(char*, const char*, ...);
+        format_score = PTR_wsprintfA_postlude_0042fc30;
+        format_score(
+            list->entries[index].primary,
+            g_trailScorePrimaryFormat_postlude_0042fc30,
+            first_value);
+        format_score(
+            list->entries[index].secondary,
+            g_trailScoreSecondaryFormat_postlude_0042fc30,
+            second_value);
+        list->RepaintScoreList();
+    }
+
+    return inserted;
+}
+
+int TrailGameScoreListPostlude_0042fc30::InsertRankedScorePreClearValueLocals(
+    int primary_value,
+    int secondary_value)
+{
+    register TrailGameScoreListPostlude_0042fc30* list = this;
+    register char* cursor = list->entries[0].secondary;
+    int inserted = 0;
+    int index = 0;
+
+    do {
+        int parsed_score = ParseTrailScoreText_postlude_0042fc30(cursor);
+        if (secondary_value > parsed_score) {
+            inserted = 1;
+        } else {
+            cursor += sizeof(TrailGameListEntryPostlude_0042fc30);
+            ++index;
+        }
+    } while (index < list->count && inserted == 0);
+
+    if (list->count < 9) {
+        inserted = 1;
+    }
+
+    if (inserted != 0) {
+        if (list->count == 10) {
+            list->RemoveScoreAt(list->count - 1);
+        }
+
+        int old_count = ++list->count;
+        --old_count;
+        while (old_count > index) {
+            list->entries[old_count] = list->entries[old_count - 1];
+            --old_count;
+        }
+
+        int first_value = primary_value;
+        int second_value = secondary_value;
+        memset(&list->entries[index], 0, sizeof(TrailGameListEntryPostlude_0042fc30));
+        int (__cdecl *format_score)(char*, const char*, ...);
+        format_score = PTR_wsprintfA_postlude_0042fc30;
+        format_score(
+            list->entries[index].primary,
+            g_trailScorePrimaryFormat_postlude_0042fc30,
+            first_value);
+        format_score(
+            list->entries[index].secondary,
+            g_trailScoreSecondaryFormat_postlude_0042fc30,
+            second_value);
+        list->RepaintScoreList();
+    }
+
+    return inserted;
+}
+
+int TrailGameScoreListPostlude_0042fc30::InsertRankedScorePointerAlias(
+    int primary_value,
+    int secondary_value)
+{
+    register TrailGameScoreListPostlude_0042fc30* list = this;
+    register char* cursor = list->entries[0].secondary;
+    int inserted = 0;
+    int index = 0;
+
+    do {
+        int parsed_score = ParseTrailScoreText_postlude_0042fc30(cursor);
+        if (secondary_value > parsed_score) {
+            inserted = 1;
+        } else {
+            cursor += sizeof(TrailGameListEntryPostlude_0042fc30);
+            ++index;
+        }
+    } while (index < list->count && inserted == 0);
+
+    if (list->count < 9) {
+        inserted = 1;
+    }
+
+    if (inserted != 0) {
+        if (list->count == 10) {
+            list->RemoveScoreAt(list->count - 1);
+        }
+
+        int old_count = ++list->count;
+        --old_count;
+        while (old_count > index) {
+            list->entries[old_count] = list->entries[old_count - 1];
+            --old_count;
+        }
+
+        memset(&list->entries[index], 0, sizeof(TrailGameListEntryPostlude_0042fc30));
+        int first_value = primary_value;
+        int (__cdecl **format_score_slot)(char*, const char*, ...);
+        int (__cdecl *format_score)(char*, const char*, ...);
+        format_score_slot = &PTR_wsprintfA_postlude_0042fc30;
+        format_score = *format_score_slot;
+        format_score(
+            list->entries[index].primary,
+            g_trailScorePrimaryFormat_postlude_0042fc30,
+            first_value);
+        int second_value = secondary_value;
         format_score(
             list->entries[index].secondary,
             g_trailScoreSecondaryFormat_postlude_0042fc30,

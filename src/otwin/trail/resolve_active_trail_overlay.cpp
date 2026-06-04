@@ -1,4 +1,4 @@
-// Semantic candidates for OtResolveActiveTrailOverlay.
+// Product-tree semantic closure for OtResolveActiveTrailOverlay @ 0x0042a8a0.
 
 #if !defined(_MSC_VER) || !defined(_M_IX86)
 #error "This match-candidate file must be compiled with 32-bit MSVC."
@@ -26,7 +26,7 @@ struct TrailBranchVariant_0042a8a0 {
 struct TrailRouteSceneStrip_0042a8a0 {
     void OtUpdateTrailRouteSceneStripStateDependency_0042a8a0(
         void* resource_module,
-        unsigned short route_strip_state);
+        unsigned int route_strip_state);
 };
 
 struct TrailActiveOverlayState_0042a8a0 {
@@ -63,7 +63,6 @@ extern "C" void __stdcall OtAdvanceToNextRouteSegmentDependency_0042a8a0(
 #pragma optimize("s", off)
 #pragma optimize("t", on)
 
-#pragma optimize("a", on)
 // Resolves a pending trail divide, posts the river handoff sentinel, or
 // advances the normal trail route and refreshes route-strip state.
 int TrailActiveOverlayState_0042a8a0::OtResolveActiveTrailOverlay_RealCpp(
@@ -72,45 +71,49 @@ int TrailActiveOverlayState_0042a8a0::OtResolveActiveTrailOverlay_RealCpp(
     register TrailActiveOverlayState_0042a8a0* state = this;
     register void* window;
     int choice;
+    unsigned int strip_state;
 
-    if (g_activeRouteDescriptor->alternate_successor <= 0) {
-        choice = 0;
-        window = owner_window;
-    } else {
+    if (g_activeRouteDescriptor->alternate_successor > 0) {
         window = owner_window;
         choice = OtRunTrailDivideChoiceDialogDependency_0042a8a0(window);
+    } else {
+        choice = 0;
+        window = owner_window;
     }
 
     if ((short)choice == 0) {
         if (g_activeRouteDescriptor->primary_successor == 0x12) {
-            PTR_PostMessageA_0042a8a0(
-                PTR_GetParent_0042a8a0(window),
-                0x475,
-                0,
-                0);
-            return 100;
+            goto post_handoff;
         }
-    } else if (g_activeRouteDescriptor->alternate_successor == 0x12) {
-        PTR_PostMessageA_0042a8a0(
-            PTR_GetParent_0042a8a0(window),
-            0x475,
-            0,
-            0);
-        return 100;
+    } else {
+        if (g_activeRouteDescriptor->alternate_successor == 0x12) {
+            goto post_handoff;
+        }
     }
 
+    goto normal_route;
+
+post_handoff:
+    PTR_PostMessageA_0042a8a0(
+        PTR_GetParent_0042a8a0(window),
+        0x475,
+        0,
+        0);
+    return 100;
+
+normal_route:
     if ((g_journeyState->route_stop_flags & 0x10) == 0) {
         OtAdvanceToNextRouteSegmentDependency_0042a8a0(choice);
         g_trailProgressStopPending = 0;
         state->branch_variant->OtSelectTrailBranchVariantDependency_0042a8a0();
+        strip_state = g_activeRouteDescriptor->route_strip_state;
         state->route_scene_strip->OtUpdateTrailRouteSceneStripStateDependency_0042a8a0(
             g_resourceModule,
-            g_activeRouteDescriptor->route_strip_state);
+            strip_state);
     }
 
     return 0;
 }
-#pragma optimize("a", off)
 
 int TrailActiveOverlayState_0042a8a0::OtResolveActiveTrailOverlayAlt2_RealCpp(
     void* owner_window)
@@ -212,7 +215,7 @@ void TrailBranchVariant_0042a8a0::OtSelectTrailBranchVariantDependency_0042a8a0(
 
 void TrailRouteSceneStrip_0042a8a0::OtUpdateTrailRouteSceneStripStateDependency_0042a8a0(
     void*,
-    unsigned short)
+    unsigned int)
 {
     g_resolveActiveTrailOverlaySink_0042a8a0 = 1;
 }

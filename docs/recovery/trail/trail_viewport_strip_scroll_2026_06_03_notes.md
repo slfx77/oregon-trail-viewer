@@ -149,9 +149,82 @@ cmp esi,edx
 jle ...
 ```
 
-Conclusion: no promotable closure. The best new raw count is `45/157`, but its
-remaining bytes are real instruction-shape mismatches. The best structural
-source remains the Wip8/Wip24 family at `47/157`, still blocked on the
-`eax`/`edi` product-origin swap and the first-clamp memory compare.
+Continuation probes after `Wip37` were measured from `O:\` with the same build
+command, using these output directories:
+
+```text
+a\strip-scroll-20260603-probes1
+a\strip-scroll-20260603-probes2
+```
+
+Additional measured symbols:
+
+```text
+?OtAdvanceTrailViewportStripScrollWip38_00407000_RealCpp@TrailTravelViewport_00407000_20260603@@QAEXHI@Z
+?OtAdvanceTrailViewportStripScrollWip39_00407000_RealCpp@TrailTravelViewport_00407000_20260603@@QAEXHI@Z
+?OtAdvanceTrailViewportStripScrollWip40_00407000_RealCpp@TrailTravelViewport_00407000_20260603@@QAEXHI@Z
+?OtAdvanceTrailViewportStripScrollWip41_00407000_RealCpp@TrailTravelViewport_00407000_20260603@@QAEXHI@Z
+?OtAdvanceTrailViewportStripScrollWip42_00407000_RealCpp@TrailTravelViewport_00407000_20260603@@QAEXHI@Z
+?OtAdvanceTrailViewportStripScrollWip43_00407000_RealCpp@TrailTravelViewport_00407000_20260603@@QAEXHI@Z
+?OtAdvanceTrailViewportStripScrollWip44_00407000_RealCpp@TrailTravelViewport_00407000_20260603@@QAEXHI@Z
+?OtAdvanceTrailViewportStripScrollWip45_00407000_RealCpp@TrailTravelViewport_00407000_20260603@@QAEXHI@Z
+?OtAdvanceTrailViewportStripScrollWip46_00407000_RealCpp@TrailTravelViewport_00407000_20260603@@QAEXHI@Z
+?OtAdvanceTrailViewportStripScrollWip47_00407000_RealCpp@TrailTravelViewport_00407000_20260603@@QAEXHI@Z
+?OtAdvanceTrailViewportStripScrollWip48_00407000_RealCpp@TrailTravelViewport_00407000_20260603@@QAEXHI@Z
+?OtAdvanceTrailViewportStripScrollWip49_00407000_RealCpp@TrailTravelViewport_00407000_20260603@@QAEXHI@Z
+?OtAdvanceTrailViewportStripScrollWip50_00407000_RealCpp@TrailTravelViewport_00407000_20260603@@QAEXHI@Z
+?OtAdvanceTrailViewportStripScrollWip51_00407000_RealCpp@TrailTravelViewport_00407000_20260603@@QAEXHI@Z
+?OtAdvanceTrailViewportStripScrollWip52_00407000_RealCpp@TrailTravelViewport_00407000_20260603@@QAEXHI@Z
+?OtAdvanceTrailViewportStripScrollWip53_00407000_RealCpp@TrailTravelViewport_00407000_20260603@@QAEXHI@Z
+?OtAdvanceTrailViewportStripScrollWip54_00407000_RealCpp@TrailTravelViewport_00407000_20260603@@QAEXHI@Z
+?OtAdvanceTrailViewportStripScrollWip55_00407000_RealCpp@TrailTravelViewport_00407000_20260603@@QAEXHI@Z
+?OtAdvanceTrailViewportStripScrollWip56_00407000_RealCpp@TrailTravelViewport_00407000_20260603@@QAEXHI@Z
+```
+
+Continuation measurement table:
+
+```text
+Wip38  RVA 0x0006b770  51/157  non-register origin local; regressed foreground subtract order at 0x31/0x3d
+Wip39  RVA 0x0006b810  68/157  separately declared origin; regressed post-idiv schedule
+Wip40  RVA 0x0006b8b0  47/157  const origin local; identical raw offsets/blocker to Wip24
+Wip41  RVA 0x0006b950  58/157  register short origin; regressed tail schedule
+Wip42  RVA 0x0006b9f0  47/157  late clip-field pointer alias; folded back to Wip24 shape
+Wip43  RVA 0x0006ba90  47/157  span-relative clip alias; folded back to Wip24 shape
+Wip44  RVA 0x0006bb30  47/157  explicit read_clip local; folded back to Wip24 shape
+Wip45  RVA 0x0006bbd0  47/157  first-clamp branch orientation probe; folded back to Wip24 shape
+Wip46  RVA 0x0006bc70  47/157  non-register origin plus late pointer alias; folded back to Wip24 shape
+Wip47  RVA 0x0006bd10  51/157  char* tail alias; regressed foreground subtract order
+Wip48  RVA 0x0006bdb0 143/157  volatile tail pointer; introduced stack frame/register spill
+Wip49  RVA 0x0006be60  47/157  reversed local multiply expression; identical raw offsets/blocker to Wip24
+Wip50  RVA 0x0006bf00  47/157  casted multiply expression; identical raw offsets/blocker to Wip24
+Wip51  RVA 0x0006bfa0  65/157  field-based *=; returned to Alt4-style post-idiv drift
+Wip52  RVA 0x0006c040  69/157  reversed field multiply; post-idiv and foreground-order regression
+Wip53  RVA 0x0006c0e0  65/157  span_copy reload after store; returned to Alt4-style post-idiv drift
+Wip54  RVA 0x0006c180  51/157  store-before-clip-load ordering; regressed foreground subtract order
+Wip55  RVA 0x0006c220  51/157  assignment-expression span store; regressed foreground subtract order
+Wip56  RVA 0x0006c2c0  51/157  progress_offset copy; regressed foreground subtract order
+```
+
+Representative disassembly checks:
+
+- `Wip40` is a direct Wip24-family clone. It keeps
+  `mov edx,[ecx+9Ch]` and `mov [ecx+268h],eax`, but still emits
+  `imul eax,edi`, `movsx edi,[ecx+28Ch]`, `test eax,eax`, and the first
+  clamp as `cmp esi,edx`/`jle`.
+- `Wip38`, `Wip54`, `Wip55`, and `Wip56` add non-maskable foreground-span
+  order drift before the old post-idiv blocker by swapping the
+  `[ecx+2A0]`/`[ecx+0CCh]` subtract order.
+- `Wip51` and `Wip53` recover the `Alt4`-style product register pressure but
+  lose the desired width-load/span-store order; the diff reopens at `0x4d`.
+- `Wip48` confirms that volatile tail aliases are not a viable source-only
+  path here: VC4 emits a stack frame and spills the previous clip.
+
+Conclusion: no promotable closure. The best raw count remains the earlier
+`Wip26` at `45/157`, but its remaining bytes are real instruction-shape
+mismatches. The best structural source remains the Wip8/Wip24/Wip40 family at
+`47/157`, still blocked on the `eax`/`edi` product-origin swap and the
+first-clamp memory compare. Only `0x2..0x5` is maskable as the relocated
+journey-state global load operand; all other residual bytes are opcode,
+register, branch, or schedule drift.
 
 No manifest, backlog, scaffold, or product source files were edited.

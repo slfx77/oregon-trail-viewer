@@ -75,6 +75,66 @@ Probe results:
   - Shape: direct member access loses the stable `owner`/`dc` register roles;
     it loads owner into `edi` and dc into `ebx`, opposite of the original.
 
+Additional 2026-06-03 pass:
+- Added `Alt42`-`Alt60` to
+  `src/otwin/_recovery/river/update_river_crossing_overlay_20260603_wip.cpp`.
+  The probe block remains default-disabled by
+  `OTWIN_ENABLE_UPDATE_RIVER_CROSSING_OVERLAY_20260603_PROBES 0`.
+- Final standalone artifact:
+  `artifacts/otmatch/river-overlay-20260603-alt50/update_river_crossing_overlay_20260603_wip.dll`
+- Final standalone map:
+  `artifacts/otmatch/river-overlay-20260603-alt50/update_river_crossing_overlay_20260603_wip.map`
+- Final standalone object:
+  `artifacts/otmatch/river-overlay-20260603-alt50/update_river_crossing_overlay_20260603_wip.obj`
+- Build shape:
+  `C:\msdev\bin\cl.exe /nologo /c /Gd /Zl /O1 /DOTWIN_ENABLE_UPDATE_RIVER_CROSSING_OVERLAY_20260603_PROBES=1`
+  plus `C:\msdev\bin\link.exe /nologo /DLL /NOENTRY /INCREMENTAL:NO /DEBUG`.
+  VC4 `link.exe` rejected the modern `/OPT:NOICF` option, so the standalone
+  link used old-linker-compatible flags.
+- Consolidated diff pass against the final artifact:
+
+| Symbol | Candidate RVA | Raw diff | Result |
+| --- | ---: | ---: | --- |
+| `?Alt34@RcoState603@@QAEXPAX0@Z` | `0x00001000` | `92/114` | still best-known standalone shape |
+| `?Alt40@RcoState603@@QAEXPAX0@Z` | `0x00001080` | `92/114` | still best-known standalone shape |
+| `?Alt41@RcoState603@@QAEXPAX0@Z` | `0x00001100` | `92/114` | still best-known standalone shape |
+| `?Alt42@RcoState603@@QAEXPAX0@Z` | `0x00001180` | `113/114` | volatile empty-if gate |
+| `?Alt43@RcoState603@@QAEXPAX0@Z` | `0x000011f0` | `112/114` | volatile empty-if plus unused volatile local |
+| `?Alt44@RcoState603@@QAEXPAX0@Z` | `0x00001260` | `113/114` | explicit address-form volatile empty-if |
+| `?Alt45@RcoState603@@QAEXPAX0@Z` | `0x000012d0` | `113/114` | direct member access plus volatile empty-if |
+| `?Alt46@RcoState603@@QAEXPAX0@Z` | `0x00001340` | `113/114` | direct member access plus unused volatile local |
+| `?Alt47@RcoState603@@QAEXPAX0@Z` | `0x000013b0` | `113/114` | pointer-local reload plus volatile empty-if |
+| `?Alt48@RcoState603@@QAEXPAX0@Z` | `0x00001420` | `108/114` | register pointer-local variant |
+| `?Alt49@RcoState603@@QAEXPAX0@Z` | `0x00001480` | `113/114` | inverted volatile empty-if spelling |
+| `?Alt50@RcoState603@@QAEXPAX0@Z` | `0x000014f0` | `108/114` | empty `switch` gate form |
+| `?Alt51@RcoState603@@QAEXPAX0@Z` | `0x00001560` | `108/114` | `switch` with empty `case 0` |
+| `?Alt52@RcoState603@@QAEXPAX0@Z` | `0x000015d0` | `108/114` | `switch` with empty `default` |
+| `?Alt53@RcoState603@@QAEXPAX0@Z` | `0x00001640` | `113/114` | volatile `< 1` empty-if |
+| `?Alt54@RcoState603@@QAEXPAX0@Z` | `0x000016b0` | `113/114` | volatile `<= 0` empty-if |
+| `?Alt55@RcoState603@@QAEXPAX0@Z` | `0x00001720` | `113/114` | volatile `!= 0` empty-if |
+| `?Alt56@RcoState603@@QAEXPAX0@Z` | `0x00001790` | `113/114` | volatile truthy empty-if |
+| `?Alt57@RcoState603@@QAEXPAX0@Z` | `0x00001800` | `113/114` | direct volatile read cast to `void` |
+| `?Alt58@RcoState603@@QAEXPAX0@Z` | `0x00001870` | `113/114` | volatile pointer local |
+| `?Alt59@RcoState603@@QAEXPAX0@Z` | `0x000018e0` | `113/114` | non-volatile short local |
+| `?Alt60@RcoState603@@QAEXPAX0@Z` | `0x00001950` | `113/114` | register journey pointer |
+
+Additional disassembly findings:
+- `Alt42`/`Alt43`: the volatile empty-if condition still lowers to
+  `test byte ptr [eax+56h],0`, not the original
+  `cmp word ptr [eax+56h],0`. The unused volatile local in `Alt43` did not
+  force the original `sub esp,4` reservation.
+- `Alt48`: the register pointer-local form puts layer 1 in `eax`, but merges
+  the layer-1 x/y updates, drops the original stack reservation, and still
+  uses the byte-test gate read.
+- `Alt50`-`Alt52`: the empty `switch` forms delete the gate read entirely.
+  They do produce a closer later schedule, with `eax` for layer 1, `ecx` for
+  layer 0, and `mov ecx,esi` delayed until the backdrop call, but the missing
+  prologue/gate read and different `mov esi,ecx` placement make the candidate
+  non-maskable.
+- The consolidated standalone rerun measured `Alt40` at `92/114`; the earlier
+  `93/114` entry above came from the previous standalone artifact. The
+  instruction-shape blockers remain the same either way.
+
 Non-maskable blockers:
 - Gate read: original is `cmp word ptr [eax+56h],0`. All useful semantic
   shapes still emit a word load, a stack spill, and a dead byte test:

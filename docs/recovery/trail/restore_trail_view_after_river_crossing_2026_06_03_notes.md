@@ -170,3 +170,91 @@ call ebp
 - The earlier explicit function-pointer-local tail was worse (`233/343`) and
   loaded all three menu function pointers before the first menu-item pushes.
   The retained direct-import tail is closer and keeps the original length.
+
+## 2026-06-03 Continuation
+
+Reproduced the retained source from the short `O:\` repo path:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File tools\otmatch\build-match-candidates.ps1 `
+  -Toolchain LegacyMsvc -VcToolsRoot C:\msdev `
+  -OutputDirectory a\rtvr_c180_agent `
+  -DefaultOptimization /Od -SemanticOptimization /O1 `
+  -ExtraCompileFlags /DOTWIN_ENABLE_RESTORE_TRAIL_VIEW_AFTER_RIVER_CROSSING_20260603_WIP=1
+```
+
+Diff command:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File tools\otmatch\diff-symbol-bytes.ps1 `
+  -OriginalPath "Sample\Oregon Trail CD\OTWIN32\Oregon32.exe" `
+  -OriginalRva 0x0002c180 -Size 0x157 `
+  -CandidatePath a\rtvr_c180_agent\otwin-match-candidates.dll `
+  -CandidateMapPath a\rtvr_c180_agent\otwin-match-candidates.map `
+  -CandidateSymbol "?OtRestoreTrailViewAfterRiverCrossing_20260603_RealCpp@TrailRestoreViewState_0042c180_20260603@@QAEXPAX@Z" `
+  -DumpHex
+```
+
+Result remains `95/343` raw residual with the same raw offsets listed above.
+
+Additional probes compiled as single-TU VC4 object checks:
+
+- Wrapping the HDC render/reset/release block in an inner scope was byte-neutral
+  for the tail and did not change the retained `edi`/`ebx` import-cache swap.
+- Rewriting the tail with explicit `parent`, `menu`, `item`, and `flags`
+  locals delayed `push 400h` until after `GetParent`/`GetMenu`; this diverged
+  from the original schedule and was discarded.
+- Naming only `parent` as a register local also moved each `GetParent` call
+  before `push 400h`; discarded.
+- Routing only `GetParent` through a WIP function-pointer global made VC4 emit
+  repeated `call dword ptr [PTR_GetParent...]` calls and grew the function;
+  discarded.
+- A `register GetParentFn get_parent = GetParent;` local is the closest new
+  probe: it assigns `GetParent` to `ebx`, `GetMenu` to `edi`, and
+  `EnableMenuItem` to `ebp`, matching the original register colors. However,
+  VC4 hoists the `GetParent` IAT load before the first flags push:
+
+```text
+candidate probe:
+mov ebx,[GetParent]
+push 400h
+push 0
+push esi
+call ebx
+push eax
+mov edi,[GetMenu]
+call edi
+push eax
+mov ebp,[EnableMenuItem]
+call ebp
+```
+
+  Original still requires:
+
+```text
+push 400h
+mov ebx,[GetParent]
+push 0
+push esi
+call ebx
+push eax
+mov edi,[GetMenu]
+call edi
+push eax
+mov ebp,[EnableMenuItem]
+call ebp
+```
+
+- Moving the `get_parent = GetParent` assignment into the first nested call or
+  into a comma expression in the `item` argument did not prevent the hoist.
+- Declaring a `flags` register before `get_parent` made the register colors
+  worse (`GetParent` in `ebp`, `EnableMenuItem` in `ebx`).
+
+Conclusion: no byte-identical or mask-only-valid candidate was found. The
+remaining blocker is a non-maskable VC4 scheduler/allocation tradeoff: direct
+imports keep the original `push 400h` / load schedule but color `GetParent`
+and `GetMenu` as `edi`/`ebx`; the readable `GetParentFn` local colors them as
+`ebx`/`edi` but moves the `GetParent` load before `push 400h`. Neither the
+register byte drift nor the load/push inversion is legally maskable.

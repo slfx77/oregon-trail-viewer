@@ -122,11 +122,7 @@ void TrailEventRunner_00417b90_20260603::
 
     illness_slot = &g_journeyState->member_state[member_index];
     old_illness = *illness_slot;
-    if (old_illness == 0) {
-        *illness_slot = illness;
-        g_journeyState->recovery_days[member_index] =
-            static_cast<short>(OtRandomBelow_RealCpp(3) + 9);
-    } else {
+    if (old_illness != 0) {
         int near_doctor;
 
         already_ill = 1;
@@ -158,17 +154,25 @@ void TrailEventRunner_00417b90_20260603::
                         reinterpret_cast<long>(g_trailEventMessageBuffer));
                 }
 
-                old_illness = g_journeyState->recovery_days[member_index];
-                if (old_illness >= 3) {
+                member = g_journeyState->recovery_days[member_index];
+                if (member >= 3) {
                     return;
                 }
 
-                g_journeyState->recovery_days[member_index] =
-                    static_cast<short>(
-                        old_illness + OtRandomBelow_RealCpp(3));
+                {
+                    short updated_recovery_days =
+                        static_cast<short>(
+                            OtRandomBelow_RealCpp(3) + member);
+                    g_journeyState->recovery_days[member_index] =
+                        updated_recovery_days;
+                }
                 return;
             }
         }
+    } else {
+        *illness_slot = illness;
+        g_journeyState->recovery_days[member_index] =
+            static_cast<short>(OtRandomBelow_RealCpp(3) + 9);
     }
 
     if (already_ill != 0) {
@@ -189,20 +193,20 @@ void TrailEventRunner_00417b90_20260603::
     g_trailEventRuntimeState.OtFormatGameMessageTextDependency_00417b90(
         message_id);
 
-    if (already_ill == 0) {
-        if (OtCountLivingPartyMembers_RealCpp(g_journeyState) > 0 ||
-            event->message_count == 1) {
-            PTR_SendMessageA_0040feb0(
-                g_trailEventDialogWindow,
-                0x477,
-                static_cast<unsigned short>(event->message_count),
-                reinterpret_cast<long>(g_trailEventMessageBuffer));
-        }
+    if (already_ill != 0) {
+        g_pendingTrailEventDispatcher->
+            OtDispatchIllnessDeathFollowupDependency_00417b90(1);
         return;
     }
 
-    g_pendingTrailEventDispatcher->
-        OtDispatchIllnessDeathFollowupDependency_00417b90(1);
+    if (OtCountLivingPartyMembers_RealCpp(g_journeyState) > 0 ||
+        event->message_count == 1) {
+        PTR_SendMessageA_0040feb0(
+            g_trailEventDialogWindow,
+            0x477,
+            static_cast<unsigned short>(event->message_count),
+            reinterpret_cast<long>(g_trailEventMessageBuffer));
+    }
 }
 
 // Variant with the prime-context call kept at the original first instruction
@@ -234,11 +238,7 @@ void TrailEventRunner_00417b90_20260603::
 
     illness_slot = &g_journeyState->member_state[member_index];
     old_illness = *illness_slot;
-    if (old_illness == 0) {
-        *illness_slot = illness;
-        g_journeyState->recovery_days[member_index] =
-            static_cast<short>(OtRandomBelow_RealCpp(3) + 9);
-    } else {
+    if (old_illness != 0) {
         int near_doctor;
 
         already_ill = 1;
@@ -270,17 +270,25 @@ void TrailEventRunner_00417b90_20260603::
                         reinterpret_cast<long>(g_trailEventMessageBuffer));
                 }
 
-                old_illness = g_journeyState->recovery_days[member_index];
-                if (old_illness >= 3) {
+                member = g_journeyState->recovery_days[member_index];
+                if (member >= 3) {
                     return;
                 }
 
-                g_journeyState->recovery_days[member_index] =
-                    static_cast<short>(
-                        old_illness + OtRandomBelow_RealCpp(3));
+                {
+                    short updated_recovery_days =
+                        static_cast<short>(
+                            OtRandomBelow_RealCpp(3) + member);
+                    g_journeyState->recovery_days[member_index] =
+                        updated_recovery_days;
+                }
                 return;
             }
         }
+    } else {
+        *illness_slot = illness;
+        g_journeyState->recovery_days[member_index] =
+            static_cast<short>(OtRandomBelow_RealCpp(3) + 9);
     }
 
     if (already_ill != 0) {
@@ -301,20 +309,20 @@ void TrailEventRunner_00417b90_20260603::
     g_trailEventRuntimeState.OtFormatGameMessageTextDependency_00417b90(
         message_id);
 
-    if (already_ill == 0) {
-        if (OtCountLivingPartyMembers_RealCpp(g_journeyState) > 0 ||
-            event->message_count == 1) {
-            PTR_SendMessageA_0040feb0(
-                g_trailEventDialogWindow,
-                0x477,
-                static_cast<unsigned short>(event->message_count),
-                reinterpret_cast<long>(g_trailEventMessageBuffer));
-        }
+    if (already_ill != 0) {
+        g_pendingTrailEventDispatcher->
+            OtDispatchIllnessDeathFollowupDependency_00417b90(1);
         return;
     }
 
-    g_pendingTrailEventDispatcher->
-        OtDispatchIllnessDeathFollowupDependency_00417b90(1);
+    if (OtCountLivingPartyMembers_RealCpp(g_journeyState) > 0 ||
+        event->message_count == 1) {
+        PTR_SendMessageA_0040feb0(
+            g_trailEventDialogWindow,
+            0x477,
+            static_cast<unsigned short>(event->message_count),
+            reinterpret_cast<long>(g_trailEventMessageBuffer));
+    }
 }
 
 #pragma optimize("", on)

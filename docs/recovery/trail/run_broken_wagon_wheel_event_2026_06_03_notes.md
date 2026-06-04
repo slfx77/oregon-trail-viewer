@@ -187,3 +187,65 @@ Not promotable. The best semantic source shape in this pass remains
 still at the resolver argument (`AX/EAX` wanted, `DX/EDX` emitted) and the
 spare-flag tail (`ESI` pointer and `CX` mask wanted, `ECX` pointer and `SI`
 mask emitted).
+
+## Worker pass - 2026-06-03 late
+
+Scope:
+
+- Stayed inside the assigned WIP TU and this notes file only.
+- Built from `O:\` with short outputs under `a\wgw6` through `a\wgw9`.
+- Did not promote or edit manifest/backlog/exact/shared subsystem files.
+
+Focused measurements:
+
+| Probe | Artifact | Candidate RVA | Raw residual | Notes |
+| --- | --- | ---: | ---: | --- |
+| `ProbeB` | `a\wgw9` | `0x0005fb40` | `39/112` | Best retained candidate. Keeps the original instruction schedule and direct `LoadStringA` call form, but still has the hard register split. |
+| `ProbeD` | `a\wgw6` | `0x0005fc40` | `55/112` | Gets the spare mask into `CX`, but uses `EDX/SI` for the flag pointer/value and grows the tail. |
+| `ProbeG` | `a\wgw6` | `0x0005fdb0` | `103/112` | In this layout VC4 cached `LoadStringA` into `EDI`, destroying the useful direct-call shape. |
+| `ProbeP` | `a\wgw6` | `0x000601f0` | `43/112` | Tail-class isolation still uses the same non-target tail registers and worsens pre-call scheduling. |
+| `ProbeQ` | `a\wgw7` | `0x00060060` | `78/112` | `register short supply_count` reaches `AX/EAX`, but loads `g_journeyState` before `push 2` and regresses the tail. |
+| `ProbeR` | `a\wgw7` | `0x000600d0` | `78/112` | Same early-load shape as `ProbeQ`. |
+| `ProbeS` | `a\wgw7` | `0x00060140` | `78/112` | Same early-load shape as `ProbeQ`. |
+| `ProbeT` | `a\wgw7` | `0x000601b0` | `78/112` | Scoped `register supply_count` also takes the early-load shape. |
+| `ProbeU` | `a\wgw8` | `0x00060200` | `78/112` | Reusing `wheels` as the pre-call supply local reaches `AX/EAX`, but keeps the early-load schedule and bad tail. |
+| `ProbeV` | `a\wgw8` | `0x00060270` | `78/112` | Comma-expression assignment to `wheels` matches `ProbeU`. |
+| `ProbeW` | `a\wgw9` | `0x000602c0` | `78/112` | Unsigned supply expression keeps the early-load regression. |
+| `ProbeX` | `a\wgw9` | `0x00060330` | `78/112` | Unsigned pointer expression keeps the early-load regression. |
+
+Best raw byte diff:
+
+- Symbol:
+  `?OtRunBrokenWagonWheelEventProbeB_20260603@TrailEventRunner_BrokenWagonWheel_20260603@@QAEXXZ`
+- Artifact:
+  `a\wgw9\otwin-match-candidates.dll`
+- Raw diff offsets:
+  `0x02, 0x03, 0x04, 0x05, 0x0c, 0x0d, 0x0e, 0x0f, 0x18, 0x19, 0x1a, 0x1b, 0x20, 0x21, 0x22, 0x23, 0x26, 0x27, 0x28, 0x29, 0x2a, 0x2b, 0x2c, 0x2d, 0x30, 0x35, 0x38, 0x39, 0x3a, 0x41, 0x42, 0x43, 0x44, 0x46, 0x4a, 0x4d, 0x50, 0x5b, 0x63`.
+
+Legal mask ranges if the hard bytes close:
+
+- Decimal `2-5`: `g_appInstance` absolute address operand.
+- Decimal `12-15`: `g_trailEventTempText` immediate address.
+- Decimal `24-27`: `LoadStringA` IAT operand.
+- Decimal `32-35`: `g_journeyState` absolute address operand.
+- Decimal `38-45`: `g_trailEventTextArgument` store address plus
+  `g_trailEventTempText` immediate value.
+- Decimal `56-59`: direct call displacement to
+  `OtResolveBrokenSupplyEventDependency_RealCpp`.
+- Decimal `65-68`: tail reload of `g_journeyState`.
+
+Hard blocker:
+
+- The best scheduled source shape (`ProbeB`) still emits `mov dx,[ecx+9eh]`
+  and `push edx` where the original emits `mov ax,[ecx+9eh]` and `push eax`.
+- The same best shape emits `ECX=&route_stop_flags` and `SI=spare_mask`
+  where the original emits `ESI=&route_stop_flags` and `CX=spare_mask`.
+- The source forms that reached `AX/EAX` (`ProbeQ` through `ProbeX`) all moved
+  the `g_journeyState` load ahead of the shortage-flag push and regressed the
+  tail, so none is a mask-valid semantic body.
+
+Conclusion:
+
+No byte-close or mask-valid semantic body found. Best residual remains
+`39/112` raw on `ProbeB`; after legal masks, the blocker is still real
+instruction/register allocation, not relocation noise.

@@ -88,49 +88,49 @@ void SpriteBlitter_00410a30_20260603::
     unsigned int column;
 
     if (source_pixels == 0) {
-        return;
+        goto composite_done;
     }
     if (destination_buffer == 0) {
-        return;
+        goto composite_done;
     }
 
     destination_left = destination_region->clip_x;
     if (base_bitmap->width <= destination_left) {
-        return;
+        goto composite_done;
     }
 
     destination_top = destination_region->clip_y;
     if (base_bitmap->height <= destination_top) {
-        return;
+        goto composite_done;
     }
 
     destination_width = destination_region->clip_width;
     if ((int)(destination_left + destination_width - 1) < 0) {
-        return;
+        goto composite_done;
     }
 
     destination_height_word = destination_region->clip_height;
     destination_height = destination_height_word;
     if ((int)(destination_top + destination_height - 1) < 0) {
-        return;
+        goto composite_done;
     }
 
     sprite_left = requested_x;
     sprite_width = source_width;
     if ((int)(sprite_left + sprite_width - 1) < destination_left) {
-        return;
+        goto composite_done;
     }
     if ((int)(destination_left + destination_width - 1) < sprite_left) {
-        return;
+        goto composite_done;
     }
 
     sprite_top = requested_y;
     sprite_height = source_height;
     if ((int)(sprite_height + sprite_top - 1) < destination_top) {
-        return;
+        goto composite_done;
     }
     if ((int)(destination_top + destination_height - 1) < sprite_top) {
-        return;
+        goto composite_done;
     }
 
     destination_stride = destination_width;
@@ -212,45 +212,52 @@ void SpriteBlitter_00410a30_20260603::
     }
 
     transparent = transparent_index;
-    if (horizontal_flip == 0) {
-        source_cursor = source_pixels + source_start_offset + 1;
-        destination_cursor = destination_buffer + destination_start_offset;
-        column = 0;
-        do {
-            do {
-                if (*source_cursor != transparent) {
-                    *destination_cursor = *source_cursor;
-                }
-                ++column;
-                ++destination_cursor;
-                ++source_cursor;
-            } while (column < copy_width);
-            destination_cursor -= column;
-            source_cursor -= column;
-            column = 0;
-            source_cursor -= source_stride;
-            destination_cursor -= destination_stride;
-        } while (destination_limit <= destination_cursor);
-    } else {
-        destination_cursor = destination_buffer + destination_start_offset;
-        source_cursor = source_pixels + source_start_offset + copy_width;
-        column = 0;
-        do {
-            do {
-                if (*source_cursor != transparent) {
-                    *destination_cursor = *source_cursor;
-                }
-                ++column;
-                ++destination_cursor;
-                --source_cursor;
-            } while (column < copy_width);
-            destination_cursor -= column;
-            column = 0;
-            source_cursor += copy_width;
-            source_cursor -= source_stride;
-            destination_cursor -= destination_stride;
-        } while (destination_limit <= destination_cursor);
+    if (horizontal_flip != 0) {
+        goto composite_flipped;
     }
+
+    source_cursor = source_pixels + source_start_offset + 1;
+    destination_cursor = destination_buffer + destination_start_offset;
+    column = 0;
+    do {
+        do {
+            if (*source_cursor != transparent) {
+                *destination_cursor = *source_cursor;
+            }
+            ++column;
+            ++destination_cursor;
+            ++source_cursor;
+        } while (column < copy_width);
+        destination_cursor -= column;
+        source_cursor -= column;
+        column = 0;
+        source_cursor -= source_stride;
+        destination_cursor -= destination_stride;
+    } while (destination_limit <= destination_cursor);
+
+composite_done:
+    return;
+
+composite_flipped:
+    destination_cursor = destination_buffer + destination_start_offset;
+    source_cursor = source_pixels + source_start_offset + copy_width;
+    column = 0;
+    do {
+        do {
+            if (*source_cursor != transparent) {
+                *destination_cursor = *source_cursor;
+            }
+            ++column;
+            ++destination_cursor;
+            --source_cursor;
+        } while (column < copy_width);
+        destination_cursor -= column;
+        column = 0;
+        source_cursor += copy_width;
+        source_cursor -= source_stride;
+        destination_cursor -= destination_stride;
+    } while (destination_limit <= destination_cursor);
+    goto composite_done;
 }
 
 #pragma optimize("", on)

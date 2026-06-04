@@ -412,8 +412,10 @@ void JourneyStateDefaults_0041a000_20260525::
 
     oxen_state = 0;
 
-    int last_route = g_lastTrailRoute_0043700c;
-    int route = g_firstTrailRoute_00437008;
+    int last_route;
+    int route;
+    route = g_firstTrailRoute_00437008;
+    last_route = g_lastTrailRoute_0043700c;
     while (route <= last_route) {
         OtResetRouteSegmentProgressCdecl_00418c90(route);
         ++route;

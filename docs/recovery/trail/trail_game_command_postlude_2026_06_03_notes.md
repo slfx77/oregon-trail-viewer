@@ -90,6 +90,18 @@ Symbols tested:
 
 The isolated baseline has three extra raw diffs versus the saved cluster because the local remove-helper call target is in a different TU layout. Those are direct-call displacement bytes, not new semantic drift. The two comma-expression variants did not move the `wsprintfA` pointer load after the primary argument load, and one also disturbed earlier helper-call displacements.
 
+Additional local postlude variants from `a\postlude-probe1`:
+
+- `?InsertRankedScoreValueLocalsFirst@TrailGameScoreListPostlude_0042fc30@@QAEHHH@Z`: `29 / 232`
+- `?InsertRankedScoreRegisterValuesFirst@TrailGameScoreListPostlude_0042fc30@@QAEHHH@Z`: `31 / 232`
+- `?InsertRankedScorePreClearValueLocals@TrailGameScoreListPostlude_0042fc30@@QAEHHH@Z`: `26 / 232`
+- `?InsertRankedScorePointerAlias@TrailGameScoreListPostlude_0042fc30@@QAEHHH@Z`: `26 / 232`
+
+These variants only moved local value declaration and function-pointer aliasing
+around the already-aligned tail. None fixed the hard bytes: VC4 still emits the
+`PTR_wsprintfA` load before the primary-score load and still reloads the second
+score through `EAX` instead of the original `ECX`.
+
 ## Status
 
 Not byte-closed. Best residual remains the saved cluster candidate at `24 / 232`, with the real blocker limited to the `wsprintfA` call setup schedule. The assigned WIP TU preserves a readable, isolated source shape and the failed targeted variants without touching the manifest, exact scaffold, backlog, product source, or shared trial file.

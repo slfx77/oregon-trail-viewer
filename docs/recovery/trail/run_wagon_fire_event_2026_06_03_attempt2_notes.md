@@ -192,3 +192,55 @@ Because these bytes encode real register selection in opcodes/modrm bytes and
 not address/import/direct-call operands, this attempt is not promotable.
 
 No manifest, backlog, generated exact files, or shared product TUs were edited.
+
+## Continuation Probes, 2026-06-03
+
+Builds were run from `O:\` with outputs under `a\...`:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -Command "& tools\otmatch\build-match-candidates.ps1 -Toolchain LegacyMsvc -VcToolsRoot C:\msdev -OutputDirectory a\rwfe2_probe0 -DefaultOptimization /Od -SemanticOptimization /O1 -ExtraCompileFlags @('/GX','/DOTWIN_ENABLE_RUN_WAGON_FIRE_EVENT_20260603_ATTEMPT2_WIP=1')"
+
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\otmatch\diff-symbol-bytes.ps1 -OriginalPath "Sample\Oregon Trail CD\OTWIN32\Oregon32.exe" -OriginalRva 0x00018040 -Size 0x1d7 -CandidatePath a\rwfe2_probe0\otwin-match-candidates.dll -CandidateMapPath a\rwfe2_probe0\otwin-match-candidates.map -CandidateSymbol "?OtRunWagonFireEvent_20260603_Attempt2_Wip@TrailEventRunner_00418040_20260603_Attempt2@@QAEXXZ" -DumpHex
+```
+
+The retained attempt2 source shape rebuilt successfully:
+
+- Artifact: `a\rwfe2_probe0\otwin-match-candidates.dll`
+- Candidate RVA: `0x0005fd40`
+- Raw residual: `141/471`
+- The remaining non-address residual is still the same allocator/register role
+  inversion: original raw allocation temp in `EDI` and durable list in `ESI`;
+  candidate raw allocation temp in `ESI` and durable list in `EDI`.
+
+Measured source-shape probes:
+
+- `a\rwfe2_probe1_adjust_first`: moved the adjustment-list declaration before
+  the explicit `event = this` alias. Result stayed `141/471`; allocator and
+  list stores stayed `esi` raw / `edi` durable.
+- `a\rwfe2_probe2_register_both`: marked both `event` and `adjustments`
+  `register`. Result `142/471`; allocator and list stores stayed `esi` raw /
+  `edi` durable, with only linked address layout drift added.
+- `a\rwfe2_probe3_local_new`: added a class-local `operator new` wrapper
+  around `OtAllocateNewBlock_RealCpp`. Result `143/471`; allocator and list
+  stores stayed `esi` raw / `edi` durable, and the wrapper added allocation
+  call-target drift.
+- `a\rwfe2_probe4_size_opt`: changed the scoped pragmas to size-oriented
+  optimization (`s on`, `t off`). Result `450/471`. This did put the durable
+  adjustment list in `ESI`, but VC4 emitted the compact EH-prolog helper form
+  (`mov eax, handler; call ...`) instead of the original inline SEH prologue,
+  shifting the whole body.
+- `a\rwfe2_probe5_no_t`: kept size optimization off but disabled the time
+  optimizer (`s off`, `t off`). Result also `450/471`, with the same useful
+  `ESI` durable list assignment and the same non-original EH-prolog helper
+  shape.
+
+The optimizer probes narrow the blocker: `t on` is needed for the original
+inline SEH/new cleanup frame, but with `t on` VC4 consistently assigns the
+compiler-managed `new` raw temp to `ESI` and the durable object pointer to
+`EDI`. Disabling `t` flips the object pointer to the original `ESI`, but also
+changes the EH/prologue family and tail enough that the result is not
+mask-valid.
+
+Final status for this worker pass: not byte-closed and not mask-valid. The
+retained attempt2 source was restored to the prior global-new, `s off`/`t on`
+shape; only this notes file records the additional probes.

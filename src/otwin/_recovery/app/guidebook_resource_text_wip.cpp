@@ -44,6 +44,10 @@ extern "C" HMODULE_0040ad80 g_appInstance;
 extern "C" unsigned int g_guidebookResourceBase2_0040ad80 = 0;
 extern "C" const char g_guidebookTitlePrefix_0040ad80[] = "Guide book: ";
 
+#ifndef OTWIN_ENABLE_GUIDEBOOK_RESOURCE_TEXT_AD80_20260603_PROBES
+#define OTWIN_ENABLE_GUIDEBOOK_RESOURCE_TEXT_AD80_20260603_PROBES 0
+#endif
+
 #pragma optimize("s", off)
 #pragma optimize("t", on)
 
@@ -121,5 +125,112 @@ extern "C" void __cdecl OtShowGuidebookResourceTextAlt3_0000ad80_Wip(
     SetWindowTextA(GetDlgItem(dialog, 23000), LockResource(guidebook_data));
     FreeResource(guidebook_data);
 }
+
+#if OTWIN_ENABLE_GUIDEBOOK_RESOURCE_TEXT_AD80_20260603_PROBES
+
+extern "C" void __cdecl OtShowGuidebookResourceTextAlt4_0000ad80_Wip(
+    HWND_0040ad80 dialog)
+{
+    char title[52];
+    HMODULE_0040ad80 instance = g_appInstance;
+    HRSRC_0040ad80 guidebook_resource = FindResourceA(
+        instance,
+        (const char*)(g_guidebookResourceBase2_0040ad80 + 0x5654),
+        (const char*)10);
+    HGLOBAL_0040ad80 guidebook_data =
+        LoadResource(instance, guidebook_resource);
+
+    memset(title, 0, 50);
+    strcpy(title, g_guidebookTitlePrefix_0040ad80);
+    instance = g_appInstance;
+    LoadStringA(
+        instance,
+        g_guidebookResourceBase2_0040ad80 + 2000,
+        title + strlen(title),
+        30);
+    SetWindowTextA(dialog, title);
+    SetWindowTextA(GetDlgItem(dialog, 23000), LockResource(guidebook_data));
+    FreeResource(guidebook_data);
+}
+
+extern "C" void __cdecl OtShowGuidebookResourceTextAlt5_0000ad80_Wip(
+    HWND_0040ad80 dialog)
+{
+    char title[52];
+    register HMODULE_0040ad80 instance;
+    HRSRC_0040ad80 guidebook_resource = FindResourceA(
+        (instance = g_appInstance),
+        (const char*)(g_guidebookResourceBase2_0040ad80 + 0x5654),
+        (const char*)10);
+    HGLOBAL_0040ad80 guidebook_data =
+        LoadResource(instance, guidebook_resource);
+
+    memset(title, 0, 50);
+    strcpy(title, g_guidebookTitlePrefix_0040ad80);
+    instance = g_appInstance;
+    LoadStringA(
+        instance,
+        g_guidebookResourceBase2_0040ad80 + 2000,
+        title + strlen(title),
+        30);
+    SetWindowTextA(dialog, title);
+    SetWindowTextA(GetDlgItem(dialog, 23000), LockResource(guidebook_data));
+    FreeResource(guidebook_data);
+}
+
+extern "C" void __cdecl OtShowGuidebookResourceTextAlt6_0000ad80_Wip(
+    HWND_0040ad80 dialog)
+{
+    char title[52];
+    HMODULE_0040ad80 instance;
+    HRSRC_0040ad80 guidebook_resource;
+    HGLOBAL_0040ad80 guidebook_data;
+
+    guidebook_resource = FindResourceA(
+        (instance = *(volatile HMODULE_0040ad80*)&g_appInstance),
+        (const char*)(g_guidebookResourceBase2_0040ad80 + 0x5654),
+        (const char*)10);
+    guidebook_data = LoadResource(instance, guidebook_resource);
+
+    memset(title, 0, 50);
+    strcpy(title, g_guidebookTitlePrefix_0040ad80);
+    LoadStringA(
+        (instance = *(volatile HMODULE_0040ad80*)&g_appInstance),
+        g_guidebookResourceBase2_0040ad80 + 2000,
+        title + strlen(title),
+        30);
+    SetWindowTextA(dialog, title);
+    SetWindowTextA(GetDlgItem(dialog, 23000), LockResource(guidebook_data));
+    FreeResource(guidebook_data);
+}
+
+extern "C" void __cdecl OtShowGuidebookResourceTextAlt7_0000ad80_Wip(
+    HWND_0040ad80 dialog)
+{
+    char title[52];
+    unsigned int resource_base = g_guidebookResourceBase2_0040ad80;
+    HMODULE_0040ad80 instance = g_appInstance;
+    HRSRC_0040ad80 guidebook_resource = FindResourceA(
+        instance,
+        (const char*)(resource_base + 0x5654),
+        (const char*)10);
+    HGLOBAL_0040ad80 guidebook_data =
+        LoadResource(instance, guidebook_resource);
+
+    memset(title, 0, 50);
+    strcpy(title, g_guidebookTitlePrefix_0040ad80);
+    resource_base = g_guidebookResourceBase2_0040ad80;
+    instance = g_appInstance;
+    LoadStringA(
+        instance,
+        resource_base + 2000,
+        title + strlen(title),
+        30);
+    SetWindowTextA(dialog, title);
+    SetWindowTextA(GetDlgItem(dialog, 23000), LockResource(guidebook_data));
+    FreeResource(guidebook_data);
+}
+
+#endif
 
 #pragma optimize("", on)

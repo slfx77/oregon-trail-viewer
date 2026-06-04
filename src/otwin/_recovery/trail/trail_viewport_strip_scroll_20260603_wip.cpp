@@ -74,6 +74,63 @@ struct TrailTravelViewport_00407000_20260603 {
     void OtAdvanceTrailViewportStripScrollWip37_00407000_RealCpp(
         int progress,
         unsigned int progress_limit);
+    void OtAdvanceTrailViewportStripScrollWip38_00407000_RealCpp(
+        int progress,
+        unsigned int progress_limit);
+    void OtAdvanceTrailViewportStripScrollWip39_00407000_RealCpp(
+        int progress,
+        unsigned int progress_limit);
+    void OtAdvanceTrailViewportStripScrollWip40_00407000_RealCpp(
+        int progress,
+        unsigned int progress_limit);
+    void OtAdvanceTrailViewportStripScrollWip41_00407000_RealCpp(
+        int progress,
+        unsigned int progress_limit);
+    void OtAdvanceTrailViewportStripScrollWip42_00407000_RealCpp(
+        int progress,
+        unsigned int progress_limit);
+    void OtAdvanceTrailViewportStripScrollWip43_00407000_RealCpp(
+        int progress,
+        unsigned int progress_limit);
+    void OtAdvanceTrailViewportStripScrollWip44_00407000_RealCpp(
+        int progress,
+        unsigned int progress_limit);
+    void OtAdvanceTrailViewportStripScrollWip45_00407000_RealCpp(
+        int progress,
+        unsigned int progress_limit);
+    void OtAdvanceTrailViewportStripScrollWip46_00407000_RealCpp(
+        int progress,
+        unsigned int progress_limit);
+    void OtAdvanceTrailViewportStripScrollWip47_00407000_RealCpp(
+        int progress,
+        unsigned int progress_limit);
+    void OtAdvanceTrailViewportStripScrollWip48_00407000_RealCpp(
+        int progress,
+        unsigned int progress_limit);
+    void OtAdvanceTrailViewportStripScrollWip49_00407000_RealCpp(
+        int progress,
+        unsigned int progress_limit);
+    void OtAdvanceTrailViewportStripScrollWip50_00407000_RealCpp(
+        int progress,
+        unsigned int progress_limit);
+    void OtAdvanceTrailViewportStripScrollWip51_00407000_RealCpp(
+        int progress,
+        unsigned int progress_limit);
+    void OtAdvanceTrailViewportStripScrollWip52_00407000_RealCpp(
+        int progress,
+        unsigned int progress_limit);
+    void OtAdvanceTrailViewportStripScrollWip53_00407000_RealCpp(
+        int progress,
+        unsigned int progress_limit);
+    void OtAdvanceTrailViewportStripScrollWip54_00407000_RealCpp(
+        int progress,
+        unsigned int progress_limit);
+    void OtAdvanceTrailViewportStripScrollWip55_00407000_RealCpp(
+        int progress,
+        unsigned int progress_limit);
+    void OtAdvanceTrailViewportStripScrollWip56_00407000_RealCpp(
+        int progress,
+        unsigned int progress_limit);
 };
 #pragma pack(pop)
 
@@ -694,6 +751,851 @@ void TrailTravelViewport_00407000_20260603::
     route_strip_clip_x = clip;
     if (previous_clip <= route_strip_clip_x) {
     } else {
+        route_strip_clip_x = previous_clip;
+    }
+
+    previous_clip += 4;
+    if (route_strip_clip_x > previous_clip) {
+        route_strip_clip_x = previous_clip;
+    }
+}
+
+void TrailTravelViewport_00407000_20260603::
+    OtAdvanceTrailViewportStripScrollWip38_00407000_RealCpp(
+        int progress,
+        unsigned int progress_limit)
+{
+    register int previous_clip = route_strip_clip_x;
+    register int progress_span;
+
+    progress_span = g_journeyState_00407000_20260603->segment_distance_target;
+    progress_span -=
+        (unsigned int)(g_journeyState_00407000_20260603->segment_distance_base *
+                       progress) /
+        progress_limit;
+
+    int span_units = foreground_right;
+    span_units -= foreground_clip_left;
+    int clip_right = foreground_clip_right;
+    span_units -= foreground_left;
+    span_units = (span_units + clip_right - 2) / 0x41;
+
+    register int clip = viewport_width;
+    route_strip_span_units = span_units;
+    progress_span *= span_units;
+    int origin = route_strip_x;
+
+    clip -= 2;
+    if (progress_span > 0) {
+        clip -= origin;
+        clip -= progress_span;
+    } else {
+        clip -= origin;
+    }
+
+    route_strip_clip_x = clip;
+    if (route_strip_clip_x < previous_clip) {
+        route_strip_clip_x = previous_clip;
+    }
+
+    previous_clip += 4;
+    if (route_strip_clip_x > previous_clip) {
+        route_strip_clip_x = previous_clip;
+    }
+}
+
+void TrailTravelViewport_00407000_20260603::
+    OtAdvanceTrailViewportStripScrollWip39_00407000_RealCpp(
+        int progress,
+        unsigned int progress_limit)
+{
+    register int previous_clip = route_strip_clip_x;
+    register int progress_span;
+    int origin;
+
+    progress_span = g_journeyState_00407000_20260603->segment_distance_target;
+    progress_span -=
+        (unsigned int)(g_journeyState_00407000_20260603->segment_distance_base *
+                       progress) /
+        progress_limit;
+
+    int span_units = foreground_right;
+    span_units -= foreground_clip_left;
+    int clip_right = foreground_clip_right;
+    span_units -= foreground_left;
+    span_units = (span_units + clip_right - 2) / 0x41;
+
+    register int clip = viewport_width;
+    route_strip_span_units = span_units;
+    progress_span *= span_units;
+    origin = route_strip_x;
+
+    clip -= 2;
+    if (progress_span > 0) {
+        clip -= origin;
+        clip -= progress_span;
+    } else {
+        clip -= origin;
+    }
+
+    route_strip_clip_x = clip;
+    if (route_strip_clip_x < previous_clip) {
+        route_strip_clip_x = previous_clip;
+    }
+
+    previous_clip += 4;
+    if (route_strip_clip_x > previous_clip) {
+        route_strip_clip_x = previous_clip;
+    }
+}
+
+void TrailTravelViewport_00407000_20260603::
+    OtAdvanceTrailViewportStripScrollWip40_00407000_RealCpp(
+        int progress,
+        unsigned int progress_limit)
+{
+    register int previous_clip = route_strip_clip_x;
+    register int progress_span;
+
+    progress_span = g_journeyState_00407000_20260603->segment_distance_target;
+    progress_span -=
+        (unsigned int)(g_journeyState_00407000_20260603->segment_distance_base *
+                       progress) /
+        progress_limit;
+
+    int span_units = foreground_right;
+    span_units -= foreground_clip_left;
+    int clip_right = foreground_clip_right;
+    span_units -= foreground_left;
+    span_units = (span_units + clip_right - 2) / 0x41;
+
+    register int clip = viewport_width;
+    route_strip_span_units = span_units;
+    progress_span *= span_units;
+    const int origin = route_strip_x;
+
+    clip -= 2;
+    if (progress_span > 0) {
+        clip -= origin;
+        clip -= progress_span;
+    } else {
+        clip -= origin;
+    }
+
+    route_strip_clip_x = clip;
+    if (route_strip_clip_x < previous_clip) {
+        route_strip_clip_x = previous_clip;
+    }
+
+    previous_clip += 4;
+    if (route_strip_clip_x > previous_clip) {
+        route_strip_clip_x = previous_clip;
+    }
+}
+
+void TrailTravelViewport_00407000_20260603::
+    OtAdvanceTrailViewportStripScrollWip41_00407000_RealCpp(
+        int progress,
+        unsigned int progress_limit)
+{
+    register int previous_clip = route_strip_clip_x;
+    register int progress_span;
+
+    progress_span = g_journeyState_00407000_20260603->segment_distance_target;
+    progress_span -=
+        (unsigned int)(g_journeyState_00407000_20260603->segment_distance_base *
+                       progress) /
+        progress_limit;
+
+    int span_units = foreground_right;
+    span_units -= foreground_clip_left;
+    int clip_right = foreground_clip_right;
+    span_units -= foreground_left;
+    span_units = (span_units + clip_right - 2) / 0x41;
+
+    register int clip = viewport_width;
+    route_strip_span_units = span_units;
+    progress_span *= span_units;
+    register short origin = route_strip_x;
+
+    clip -= 2;
+    if (progress_span > 0) {
+        clip -= origin;
+        clip -= progress_span;
+    } else {
+        clip -= origin;
+    }
+
+    route_strip_clip_x = clip;
+    if (route_strip_clip_x < previous_clip) {
+        route_strip_clip_x = previous_clip;
+    }
+
+    previous_clip += 4;
+    if (route_strip_clip_x > previous_clip) {
+        route_strip_clip_x = previous_clip;
+    }
+}
+
+void TrailTravelViewport_00407000_20260603::
+    OtAdvanceTrailViewportStripScrollWip42_00407000_RealCpp(
+        int progress,
+        unsigned int progress_limit)
+{
+    register int previous_clip = route_strip_clip_x;
+    register int progress_span;
+
+    progress_span = g_journeyState_00407000_20260603->segment_distance_target;
+    progress_span -=
+        (unsigned int)(g_journeyState_00407000_20260603->segment_distance_base *
+                       progress) /
+        progress_limit;
+
+    int span_units = foreground_right;
+    span_units -= foreground_clip_left;
+    int clip_right = foreground_clip_right;
+    span_units -= foreground_left;
+    span_units = (span_units + clip_right - 2) / 0x41;
+
+    register int clip = viewport_width;
+    route_strip_span_units = span_units;
+    progress_span *= span_units;
+    register int origin = route_strip_x;
+
+    clip -= 2;
+    if (progress_span > 0) {
+        clip -= origin;
+        clip -= progress_span;
+    } else {
+        clip -= origin;
+    }
+
+    route_strip_clip_x = clip;
+    int* clip_field = &route_strip_clip_x;
+    if (*clip_field < previous_clip) {
+        *clip_field = previous_clip;
+    }
+
+    previous_clip += 4;
+    if (*clip_field > previous_clip) {
+        *clip_field = previous_clip;
+    }
+}
+
+void TrailTravelViewport_00407000_20260603::
+    OtAdvanceTrailViewportStripScrollWip43_00407000_RealCpp(
+        int progress,
+        unsigned int progress_limit)
+{
+    register int previous_clip = route_strip_clip_x;
+    register int progress_span;
+
+    progress_span = g_journeyState_00407000_20260603->segment_distance_target;
+    progress_span -=
+        (unsigned int)(g_journeyState_00407000_20260603->segment_distance_base *
+                       progress) /
+        progress_limit;
+
+    int span_units = foreground_right;
+    span_units -= foreground_clip_left;
+    int clip_right = foreground_clip_right;
+    span_units -= foreground_left;
+    span_units = (span_units + clip_right - 2) / 0x41;
+
+    register int clip = viewport_width;
+    route_strip_span_units = span_units;
+    progress_span *= span_units;
+    register int origin = route_strip_x;
+
+    clip -= 2;
+    if (progress_span > 0) {
+        clip -= origin;
+        clip -= progress_span;
+    } else {
+        clip -= origin;
+    }
+
+    route_strip_clip_x = clip;
+    int* clip_field = (int*)((char*)&route_strip_span_units + 0x0c);
+    if (*clip_field < previous_clip) {
+        route_strip_clip_x = previous_clip;
+    }
+
+    previous_clip += 4;
+    if (route_strip_clip_x > previous_clip) {
+        route_strip_clip_x = previous_clip;
+    }
+}
+
+void TrailTravelViewport_00407000_20260603::
+    OtAdvanceTrailViewportStripScrollWip44_00407000_RealCpp(
+        int progress,
+        unsigned int progress_limit)
+{
+    register int previous_clip = route_strip_clip_x;
+    register int progress_span;
+
+    progress_span = g_journeyState_00407000_20260603->segment_distance_target;
+    progress_span -=
+        (unsigned int)(g_journeyState_00407000_20260603->segment_distance_base *
+                       progress) /
+        progress_limit;
+
+    int span_units = foreground_right;
+    span_units -= foreground_clip_left;
+    int clip_right = foreground_clip_right;
+    span_units -= foreground_left;
+    span_units = (span_units + clip_right - 2) / 0x41;
+
+    register int clip = viewport_width;
+    route_strip_span_units = span_units;
+    progress_span *= span_units;
+    register int origin = route_strip_x;
+
+    clip -= 2;
+    if (progress_span > 0) {
+        clip -= origin;
+        clip -= progress_span;
+    } else {
+        clip -= origin;
+    }
+
+    route_strip_clip_x = clip;
+    int read_clip = route_strip_clip_x;
+    if (read_clip < previous_clip) {
+        route_strip_clip_x = previous_clip;
+    }
+
+    previous_clip += 4;
+    if (route_strip_clip_x > previous_clip) {
+        route_strip_clip_x = previous_clip;
+    }
+}
+
+void TrailTravelViewport_00407000_20260603::
+    OtAdvanceTrailViewportStripScrollWip45_00407000_RealCpp(
+        int progress,
+        unsigned int progress_limit)
+{
+    register int previous_clip = route_strip_clip_x;
+    register int progress_span;
+
+    progress_span = g_journeyState_00407000_20260603->segment_distance_target;
+    progress_span -=
+        (unsigned int)(g_journeyState_00407000_20260603->segment_distance_base *
+                       progress) /
+        progress_limit;
+
+    int span_units = foreground_right;
+    span_units -= foreground_clip_left;
+    int clip_right = foreground_clip_right;
+    span_units -= foreground_left;
+    span_units = (span_units + clip_right - 2) / 0x41;
+
+    register int clip = viewport_width;
+    route_strip_span_units = span_units;
+    progress_span *= span_units;
+    register int origin = route_strip_x;
+
+    clip -= 2;
+    if (progress_span > 0) {
+        clip -= origin;
+        clip -= progress_span;
+    } else {
+        clip -= origin;
+    }
+
+    route_strip_clip_x = clip;
+    if (previous_clip <= route_strip_clip_x) {
+    } else {
+        route_strip_clip_x = previous_clip;
+    }
+
+    previous_clip += 4;
+    if (route_strip_clip_x > previous_clip) {
+        route_strip_clip_x = previous_clip;
+    }
+}
+
+void TrailTravelViewport_00407000_20260603::
+    OtAdvanceTrailViewportStripScrollWip46_00407000_RealCpp(
+        int progress,
+        unsigned int progress_limit)
+{
+    register int previous_clip = route_strip_clip_x;
+    register int progress_span;
+
+    progress_span = g_journeyState_00407000_20260603->segment_distance_target;
+    progress_span -=
+        (unsigned int)(g_journeyState_00407000_20260603->segment_distance_base *
+                       progress) /
+        progress_limit;
+
+    int span_units = foreground_right;
+    span_units -= foreground_clip_left;
+    int clip_right = foreground_clip_right;
+    span_units -= foreground_left;
+    span_units = (span_units + clip_right - 2) / 0x41;
+
+    register int clip = viewport_width;
+    route_strip_span_units = span_units;
+    progress_span *= span_units;
+    int origin = route_strip_x;
+
+    clip -= 2;
+    if (progress_span > 0) {
+        clip -= origin;
+        clip -= progress_span;
+    } else {
+        clip -= origin;
+    }
+
+    route_strip_clip_x = clip;
+    int* clip_field = &route_strip_clip_x;
+    if (*clip_field < previous_clip) {
+        *clip_field = previous_clip;
+    }
+
+    previous_clip += 4;
+    if (*clip_field > previous_clip) {
+        *clip_field = previous_clip;
+    }
+}
+
+void TrailTravelViewport_00407000_20260603::
+    OtAdvanceTrailViewportStripScrollWip47_00407000_RealCpp(
+        int progress,
+        unsigned int progress_limit)
+{
+    register int previous_clip = route_strip_clip_x;
+    register int progress_span;
+
+    progress_span = g_journeyState_00407000_20260603->segment_distance_target;
+    progress_span -=
+        (unsigned int)(g_journeyState_00407000_20260603->segment_distance_base *
+                       progress) /
+        progress_limit;
+
+    int span_units = foreground_right;
+    span_units -= foreground_clip_left;
+    int clip_right = foreground_clip_right;
+    span_units -= foreground_left;
+    span_units = (span_units + clip_right - 2) / 0x41;
+
+    register int clip = viewport_width;
+    route_strip_span_units = span_units;
+    progress_span *= span_units;
+    register int origin = route_strip_x;
+
+    clip -= 2;
+    if (progress_span > 0) {
+        clip -= origin;
+        clip -= progress_span;
+    } else {
+        clip -= origin;
+    }
+
+    route_strip_clip_x = clip;
+    char* self = (char*)this;
+    if (*(int*)(self + 0x274) < previous_clip) {
+        *(int*)(self + 0x274) = previous_clip;
+    }
+
+    previous_clip += 4;
+    if (*(int*)(self + 0x274) > previous_clip) {
+        *(int*)(self + 0x274) = previous_clip;
+    }
+}
+
+void TrailTravelViewport_00407000_20260603::
+    OtAdvanceTrailViewportStripScrollWip48_00407000_RealCpp(
+        int progress,
+        unsigned int progress_limit)
+{
+    register int previous_clip = route_strip_clip_x;
+    register int progress_span;
+
+    progress_span = g_journeyState_00407000_20260603->segment_distance_target;
+    progress_span -=
+        (unsigned int)(g_journeyState_00407000_20260603->segment_distance_base *
+                       progress) /
+        progress_limit;
+
+    int span_units = foreground_right;
+    span_units -= foreground_clip_left;
+    int clip_right = foreground_clip_right;
+    span_units -= foreground_left;
+    span_units = (span_units + clip_right - 2) / 0x41;
+
+    register int clip = viewport_width;
+    route_strip_span_units = span_units;
+    progress_span *= span_units;
+    register int origin = route_strip_x;
+
+    clip -= 2;
+    if (progress_span > 0) {
+        clip -= origin;
+        clip -= progress_span;
+    } else {
+        clip -= origin;
+    }
+
+    route_strip_clip_x = clip;
+    volatile int* clip_field = (volatile int*)((char*)this + 0x274);
+    if (*clip_field < previous_clip) {
+        *clip_field = previous_clip;
+    }
+
+    previous_clip += 4;
+    if (*clip_field > previous_clip) {
+        *clip_field = previous_clip;
+    }
+}
+
+void TrailTravelViewport_00407000_20260603::
+    OtAdvanceTrailViewportStripScrollWip49_00407000_RealCpp(
+        int progress,
+        unsigned int progress_limit)
+{
+    register int previous_clip = route_strip_clip_x;
+    register int progress_span;
+
+    progress_span = g_journeyState_00407000_20260603->segment_distance_target;
+    progress_span -=
+        (unsigned int)(g_journeyState_00407000_20260603->segment_distance_base *
+                       progress) /
+        progress_limit;
+
+    int span_units = foreground_right;
+    span_units -= foreground_clip_left;
+    int clip_right = foreground_clip_right;
+    span_units -= foreground_left;
+    span_units = (span_units + clip_right - 2) / 0x41;
+
+    register int clip = viewport_width;
+    route_strip_span_units = span_units;
+    progress_span = span_units * progress_span;
+    register int origin = route_strip_x;
+
+    clip -= 2;
+    if (progress_span > 0) {
+        clip -= origin;
+        clip -= progress_span;
+    } else {
+        clip -= origin;
+    }
+
+    route_strip_clip_x = clip;
+    if (route_strip_clip_x < previous_clip) {
+        route_strip_clip_x = previous_clip;
+    }
+
+    previous_clip += 4;
+    if (route_strip_clip_x > previous_clip) {
+        route_strip_clip_x = previous_clip;
+    }
+}
+
+void TrailTravelViewport_00407000_20260603::
+    OtAdvanceTrailViewportStripScrollWip50_00407000_RealCpp(
+        int progress,
+        unsigned int progress_limit)
+{
+    register int previous_clip = route_strip_clip_x;
+    register int progress_span;
+
+    progress_span = g_journeyState_00407000_20260603->segment_distance_target;
+    progress_span -=
+        (unsigned int)(g_journeyState_00407000_20260603->segment_distance_base *
+                       progress) /
+        progress_limit;
+
+    int span_units = foreground_right;
+    span_units -= foreground_clip_left;
+    int clip_right = foreground_clip_right;
+    span_units -= foreground_left;
+    span_units = (span_units + clip_right - 2) / 0x41;
+
+    register int clip = viewport_width;
+    route_strip_span_units = span_units;
+    progress_span = (int)(progress_span * span_units);
+    register int origin = route_strip_x;
+
+    clip -= 2;
+    if (progress_span > 0) {
+        clip -= origin;
+        clip -= progress_span;
+    } else {
+        clip -= origin;
+    }
+
+    route_strip_clip_x = clip;
+    if (route_strip_clip_x < previous_clip) {
+        route_strip_clip_x = previous_clip;
+    }
+
+    previous_clip += 4;
+    if (route_strip_clip_x > previous_clip) {
+        route_strip_clip_x = previous_clip;
+    }
+}
+
+void TrailTravelViewport_00407000_20260603::
+    OtAdvanceTrailViewportStripScrollWip51_00407000_RealCpp(
+        int progress,
+        unsigned int progress_limit)
+{
+    register int previous_clip = route_strip_clip_x;
+    register int progress_span;
+
+    progress_span = g_journeyState_00407000_20260603->segment_distance_target;
+    progress_span -=
+        (unsigned int)(g_journeyState_00407000_20260603->segment_distance_base *
+                       progress) /
+        progress_limit;
+
+    int span_units = foreground_right;
+    span_units -= foreground_clip_left;
+    int clip_right = foreground_clip_right;
+    span_units -= foreground_left;
+    span_units = (span_units + clip_right - 2) / 0x41;
+
+    register int clip = viewport_width;
+    route_strip_span_units = span_units;
+    progress_span *= route_strip_span_units;
+    register int origin = route_strip_x;
+
+    clip -= 2;
+    if (progress_span > 0) {
+        clip -= origin;
+        clip -= progress_span;
+    } else {
+        clip -= origin;
+    }
+
+    route_strip_clip_x = clip;
+    if (route_strip_clip_x < previous_clip) {
+        route_strip_clip_x = previous_clip;
+    }
+
+    previous_clip += 4;
+    if (route_strip_clip_x > previous_clip) {
+        route_strip_clip_x = previous_clip;
+    }
+}
+
+void TrailTravelViewport_00407000_20260603::
+    OtAdvanceTrailViewportStripScrollWip52_00407000_RealCpp(
+        int progress,
+        unsigned int progress_limit)
+{
+    register int previous_clip = route_strip_clip_x;
+    register int progress_span;
+
+    progress_span = g_journeyState_00407000_20260603->segment_distance_target;
+    progress_span -=
+        (unsigned int)(g_journeyState_00407000_20260603->segment_distance_base *
+                       progress) /
+        progress_limit;
+
+    int span_units = foreground_right;
+    span_units -= foreground_clip_left;
+    int clip_right = foreground_clip_right;
+    span_units -= foreground_left;
+    span_units = (span_units + clip_right - 2) / 0x41;
+
+    register int clip = viewport_width;
+    route_strip_span_units = span_units;
+    progress_span = route_strip_span_units * progress_span;
+    register int origin = route_strip_x;
+
+    clip -= 2;
+    if (progress_span > 0) {
+        clip -= origin;
+        clip -= progress_span;
+    } else {
+        clip -= origin;
+    }
+
+    route_strip_clip_x = clip;
+    if (route_strip_clip_x < previous_clip) {
+        route_strip_clip_x = previous_clip;
+    }
+
+    previous_clip += 4;
+    if (route_strip_clip_x > previous_clip) {
+        route_strip_clip_x = previous_clip;
+    }
+}
+
+void TrailTravelViewport_00407000_20260603::
+    OtAdvanceTrailViewportStripScrollWip53_00407000_RealCpp(
+        int progress,
+        unsigned int progress_limit)
+{
+    register int previous_clip = route_strip_clip_x;
+    register int progress_span;
+
+    progress_span = g_journeyState_00407000_20260603->segment_distance_target;
+    progress_span -=
+        (unsigned int)(g_journeyState_00407000_20260603->segment_distance_base *
+                       progress) /
+        progress_limit;
+
+    int span_units = foreground_right;
+    span_units -= foreground_clip_left;
+    int clip_right = foreground_clip_right;
+    span_units -= foreground_left;
+    span_units = (span_units + clip_right - 2) / 0x41;
+
+    register int clip = viewport_width;
+    route_strip_span_units = span_units;
+    int span_copy = route_strip_span_units;
+    progress_span *= span_copy;
+    register int origin = route_strip_x;
+
+    clip -= 2;
+    if (progress_span > 0) {
+        clip -= origin;
+        clip -= progress_span;
+    } else {
+        clip -= origin;
+    }
+
+    route_strip_clip_x = clip;
+    if (route_strip_clip_x < previous_clip) {
+        route_strip_clip_x = previous_clip;
+    }
+
+    previous_clip += 4;
+    if (route_strip_clip_x > previous_clip) {
+        route_strip_clip_x = previous_clip;
+    }
+}
+
+void TrailTravelViewport_00407000_20260603::
+    OtAdvanceTrailViewportStripScrollWip54_00407000_RealCpp(
+        int progress,
+        unsigned int progress_limit)
+{
+    register int previous_clip = route_strip_clip_x;
+    register int progress_span;
+
+    progress_span = g_journeyState_00407000_20260603->segment_distance_target;
+    progress_span -=
+        (unsigned int)(g_journeyState_00407000_20260603->segment_distance_base *
+                       progress) /
+        progress_limit;
+
+    int span_units = foreground_right;
+    span_units -= foreground_clip_left;
+    int clip_right = foreground_clip_right;
+    span_units -= foreground_left;
+    span_units = (span_units + clip_right - 2) / 0x41;
+
+    route_strip_span_units = span_units;
+    register int clip = viewport_width;
+    progress_span *= span_units;
+    register int origin = route_strip_x;
+
+    clip -= 2;
+    if (progress_span > 0) {
+        clip -= origin;
+        clip -= progress_span;
+    } else {
+        clip -= origin;
+    }
+
+    route_strip_clip_x = clip;
+    if (route_strip_clip_x < previous_clip) {
+        route_strip_clip_x = previous_clip;
+    }
+
+    previous_clip += 4;
+    if (route_strip_clip_x > previous_clip) {
+        route_strip_clip_x = previous_clip;
+    }
+}
+
+void TrailTravelViewport_00407000_20260603::
+    OtAdvanceTrailViewportStripScrollWip55_00407000_RealCpp(
+        int progress,
+        unsigned int progress_limit)
+{
+    register int previous_clip = route_strip_clip_x;
+    register int progress_span;
+
+    progress_span = g_journeyState_00407000_20260603->segment_distance_target;
+    progress_span -=
+        (unsigned int)(g_journeyState_00407000_20260603->segment_distance_base *
+                       progress) /
+        progress_limit;
+
+    int span_units = foreground_right;
+    span_units -= foreground_clip_left;
+    int clip_right = foreground_clip_right;
+    span_units -= foreground_left;
+    span_units = (span_units + clip_right - 2) / 0x41;
+
+    register int clip = viewport_width;
+    progress_span *= (route_strip_span_units = span_units);
+    register int origin = route_strip_x;
+
+    clip -= 2;
+    if (progress_span > 0) {
+        clip -= origin;
+        clip -= progress_span;
+    } else {
+        clip -= origin;
+    }
+
+    route_strip_clip_x = clip;
+    if (route_strip_clip_x < previous_clip) {
+        route_strip_clip_x = previous_clip;
+    }
+
+    previous_clip += 4;
+    if (route_strip_clip_x > previous_clip) {
+        route_strip_clip_x = previous_clip;
+    }
+}
+
+void TrailTravelViewport_00407000_20260603::
+    OtAdvanceTrailViewportStripScrollWip56_00407000_RealCpp(
+        int progress,
+        unsigned int progress_limit)
+{
+    register int previous_clip = route_strip_clip_x;
+    register int progress_span;
+
+    progress_span = g_journeyState_00407000_20260603->segment_distance_target;
+    progress_span -=
+        (unsigned int)(g_journeyState_00407000_20260603->segment_distance_base *
+                       progress) /
+        progress_limit;
+
+    int span_units = foreground_right;
+    span_units -= foreground_clip_left;
+    int clip_right = foreground_clip_right;
+    span_units -= foreground_left;
+    span_units = (span_units + clip_right - 2) / 0x41;
+
+    register int clip = viewport_width;
+    route_strip_span_units = span_units;
+    register int progress_offset = progress_span;
+    progress_offset *= span_units;
+    register int origin = route_strip_x;
+
+    clip -= 2;
+    if (progress_offset > 0) {
+        clip -= origin;
+        clip -= progress_offset;
+    } else {
+        clip -= origin;
+    }
+
+    route_strip_clip_x = clip;
+    if (route_strip_clip_x < previous_clip) {
         route_strip_clip_x = previous_clip;
     }
 

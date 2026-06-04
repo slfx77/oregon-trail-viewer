@@ -168,6 +168,110 @@ No opcode, register, stack displacement, branch, or instruction-length bytes
 remain different in the schedule reference. It is a mask reference only, not a
 readable source-only promotion candidate.
 
+## 2026-06-03 continuation pass
+
+Added four more source-only probes to the same default-disabled TU:
+
+```text
+src/otwin/_recovery/graphics/load_raw_indexed_bitmap_20260603_wip.cpp
+```
+
+Build:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File tools\otmatch\build-match-candidates.ps1 `
+  -Toolchain LegacyMsvc -VcToolsRoot C:\msdev `
+  -OutputDirectory a\lrib-20260603-probes2 `
+  -DefaultOptimization /Od -SemanticOptimization /O1 `
+  -ExtraCompileFlags /DOTWIN_ENABLE_LOAD_RAW_INDEXED_BITMAP_20260603_WIP
+```
+
+Measured symbols:
+
+```text
+?OtLoadRawIndexedBitmapCalleeCommaAlloc_00410490_Wip@RawIndexedBitmapLoad_00410490_20260603Wip@@QAEPAU1@PAXHHPBX@Z
+  candidate RVA 0x0003ee60
+  raw diff 159/191
+
+?OtLoadRawIndexedBitmapSizeofAssignCall_00410490_Wip@RawIndexedBitmapLoad_00410490_20260603Wip@@QAEPAU1@PAXHHPBX@Z
+  candidate RVA 0x0003ef20
+  raw diff 113/191
+
+?OtLoadRawIndexedBitmapIntegerSizeof_00410490_Wip@RawIndexedBitmapLoad_00410490_20260603Wip@@QAEPAU1@PAXHHPBX@Z
+  candidate RVA 0x0003efe0
+  raw diff 113/191
+
+?OtLoadRawIndexedBitmapTailComma_00410490_Wip@RawIndexedBitmapLoad_00410490_20260603Wip@@QAEPAU1@PAXHHPBX@Z
+  candidate RVA 0x0003f0a0
+  raw diff 113/191
+
+?OtLoadRawIndexedBitmapScheduleReference_00410490_Wip@RawIndexedBitmapLoad_00410490_20260603Wip@@QAEPAU1@PAXHHPBX@Z
+  candidate RVA 0x0003f160
+  raw diff 36/191
+```
+
+The schedule-reference diff offsets are unchanged:
+
+```text
+0x32, 0x33, 0x34, 0x35, 0x3c, 0x3d, 0x3e, 0x3f,
+0x55, 0x56, 0x57, 0x58, 0x5f, 0x60, 0x61, 0x62,
+0x68, 0x69, 0x6a, 0x6b, 0x73, 0x74, 0x75, 0x76,
+0x7f, 0x80, 0x81, 0x82, 0x8a, 0x8b, 0x8c, 0x8d,
+0xa9, 0xaa, 0xab, 0xac
+```
+
+The legal decimal mask ranges also remain unchanged:
+
+```text
+50-53 60-63 85-88 95-98 104-107 115-118 127-130 138-141 169-172
+```
+
+Each range is still only a pointer operand for a recovery function-pointer
+slot: first `GlobalAlloc`, first `GlobalLock`, `FindResourceA`,
+`LoadResource`, `LockResource`, `SizeofResource`, second `GlobalAlloc`, second
+`GlobalLock`, and `FreeResource`. No opcode, register, stack displacement,
+branch, or instruction-length bytes are included in those masks.
+
+### New probe outcomes
+
+- `CalleeCommaAlloc`: tried putting the first `GlobalAlloc` callee behind a
+  comma expression so the zero stores could be scheduled around argument
+  pushes. VC4 inserted `mov eax, [PTR_GlobalAlloc]; call eax`, delayed the
+  `[ebx+8]` and `[ebx]` zero stores, and regressed to `159/191`.
+- `SizeofAssignCall`: tried `(sizeof_resource = PTR_SizeofResource)(...)`.
+  VC4 still folded the single-use local to `call dword ptr [PTR_SizeofResource]`
+  instead of the original `mov ebp, [PTR_SizeofResource]; call ebp`.
+- `IntegerSizeof`: tried casting `PTR_SizeofResource` through a register-sized
+  integer local inside the callee expression. VC4 optimized it back to the same
+  memory-indirect call form at object offset `0x71`.
+- `TailComma`: tried placing the old resource-handle load, new pixel-pointer
+  store, and argument value in one comma expression. VC4 still emitted
+  `mov ecx, [ebx]; push ecx; mov [ebx+4], eax`, not the original
+  `mov ecx, [ebx]; mov [ebx+4], eax; push ecx`.
+
+Default-disabled verification:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File tools\otmatch\build-match-candidates.ps1 `
+  -Toolchain LegacyMsvc -VcToolsRoot C:\msdev `
+  -OutputDirectory a\lrib-20260603-disabled-check `
+  -DefaultOptimization /Od -SemanticOptimization /O1
+```
+
+The added probes do not perturb the normal candidate when disabled:
+
+```text
+?OtLoadRawIndexedBitmap_00410490_Semantic@RawIndexedBitmapLoad_00410490@@QAEPAU1@PAXHHPBX@Z
+  candidate RVA 0x0003ec20
+  raw diff 113/191
+
+_OtLoadRawIndexedBitmap_00010490_Exact_RealCpp
+  candidate RVA 0x00015fb7
+  raw diff 0/191
+```
+
 ## Non-maskable source-only blockers
 
 The best source-only shape remains non-promotable:
@@ -190,3 +294,147 @@ source-only probes did not improve beyond `113/191`. The schedule-reference
 function is mask-valid for address operands only, but it is intentionally
 implemented as a naked schedule reference and should not be promoted as readable
 semantic C++.
+
+## 2026-06-03 continuation pass 3
+
+Added eight focused source-only probes to the same default-disabled TU:
+
+```text
+src/otwin/_recovery/graphics/load_raw_indexed_bitmap_20260603_wip.cpp
+```
+
+The current shared worktree failed the full opt-in candidate link with:
+
+```text
+Program 'link.exe' failed to run: The filename or extension is too long
+```
+
+The WIP TU compiled successfully, so measurements below used a reduced
+single-object comparison DLL. This artifact is valid for symbol byte/disasm
+diffing of this TU only; it is not a full-manifest verification artifact.
+
+Compile/link artifact:
+
+```text
+a\lrib-20260603-codex3\otwin-lrib-minimal.dll
+a\lrib-20260603-codex3\otwin-lrib-minimal.map
+```
+
+Compile shape:
+
+```powershell
+C:\msdev\bin\cl.exe /nologo /c /Gd /Zl /O1 `
+  /DOTWIN_ENABLE_LOAD_RAW_INDEXED_BITMAP_20260603_WIP `
+  /Foa\lrib-20260603-codex3\src_otwin__recovery_graphics_load_raw_indexed_bitmap_20260603_wip.obj `
+  src\otwin\_recovery\graphics\load_raw_indexed_bitmap_20260603_wip.cpp
+```
+
+The reduced DLL was linked from that object with explicit exports for the
+measured WIP symbols and `/DLL /NOENTRY /OPT:NOREF /DEBUG`.
+
+Final all-symbol measurements in `a\lrib-20260603-codex3`:
+
+```text
+VolatileSizeof         0x00001000  119/191
+StoreAfterFree         0x000010c0  113/191
+CalleeCommaAlloc       0x00001180  154/191
+SizeofAssignCall       0x00001240  113/191
+IntegerSizeof          0x00001300  113/191
+TailComma              0x000013c0  113/191
+SizeofVolatileLocal    0x00001480  118/191
+SizeofPointerSlot      0x00001550  113/191
+FreeLocal              0x00001610  100/191
+FreeLocalHandleFirst   0x000016d0   93/191
+FreeLocalStoreFirst    0x00001790   94/191
+FreeLocalVolatileStore 0x00001850   99/191
+FreeLocalComma         0x00001910   93/191
+TailVolatile           0x000019d0  113/191
+ScheduleReference      0x00001a90   36/191
+```
+
+New probe outcomes:
+
+- `SizeofVolatileLocal`: used a volatile function-pointer local for
+  `SizeofResource`; regressed to `118/191` and did not produce the original
+  `mov ebp, [SizeofResource]; call ebp`.
+- `SizeofPointerSlot`: dereferenced a volatile pointer-to-function-pointer
+  slot; remained `113/191` and still folded to `call dword ptr [SizeofResource]`.
+- `FreeLocal`: cached `PTR_FreeResource` in a register local; final TU codegen
+  is `100/191`.
+- `FreeLocalHandleFirst`: loads the old resource handle before loading the
+  `FreeResource` local and is the best source-only shape at `93/191`.
+- `FreeLocalStoreFirst`: stores the new pixel pointer before capturing the old
+  handle; `94/191`.
+- `FreeLocalVolatileStore`: uses a volatile pixel-pointer store in the
+  `FreeResource`-local shape; `99/191`.
+- `FreeLocalComma`: puts the pixel-pointer store in the register-callee call
+  argument expression; ties best source-only at `93/191`.
+- `TailVolatile`: uses a volatile pixel-pointer store with the original
+  memory-indirect `FreeResource` callee shape; remained `113/191`.
+
+Best source-only tail shape (`FreeLocalHandleFirst` and `FreeLocalComma`) is:
+
+```text
+mov ecx, dword ptr [ebx]
+mov edx, dword ptr [PTR_FreeResource_00410490_20260603]
+push ecx
+mov dword ptr [ebx+4], eax
+call edx
+```
+
+Original tail is:
+
+```text
+mov ecx, dword ptr [ebx]
+mov dword ptr [ebx+4], eax
+push ecx
+call dword ptr [0043D46C]
+```
+
+This is not maskable: the source-only best still has a register-callee
+`FreeResource` call and the `push ecx` remains before the `[ebx+4]` store.
+
+Per-file C2 flag sweep against `FreeLocalHandleFirst`:
+
+```text
+baseline   93/191  a\lrib-20260603-c2-baseline
+/d2cost0   93/191  a\lrib-20260603-c2-d2cost0
+/d2norecy  97/191  a\lrib-20260603-c2-d2norecy
+/d2norisc  97/191  a\lrib-20260603-c2-d2norisc
+/d2nosched 133/191 a\lrib-20260603-c2-d2nosched
+/d2sched1  132/191 a\lrib-20260603-c2-d2sched1
+```
+
+Reverified mask-only schedule reference:
+
+```text
+?OtLoadRawIndexedBitmapScheduleReference_00410490_Wip@RawIndexedBitmapLoad_00410490_20260603Wip@@QAEPAU1@PAXHHPBX@Z
+  artifact: a\lrib-20260603-codex3
+  candidate RVA: 0x00001a90
+  raw diff: 36/191
+```
+
+Legal mask ranges remain unchanged:
+
+```text
+decimal: 50-53 60-63 85-88 95-98 104-107 115-118 127-130 138-141 169-172
+hex:     0x32-0x35 0x3c-0x3f 0x55-0x58 0x5f-0x62 0x68-0x6b
+         0x73-0x76 0x7f-0x82 0x8a-0x8d 0xa9-0xac
+```
+
+Those bytes are only pointer operands for the recovery slots:
+first `GlobalAlloc`, first `GlobalLock`, `FindResourceA`, `LoadResource`,
+`LockResource`, `SizeofResource`, second `GlobalAlloc`, second `GlobalLock`,
+and `FreeResource`. No opcode, register, displacement, branch, or
+instruction-length bytes are included. Caveat: this remains a naked schedule
+reference, not a readable source-only promotion candidate.
+
+Current source-only blockers:
+
+- Initial zeroing still emits `push 228h; push esi` before the zero stores,
+  instead of the original interleaved store/push/store schedule.
+- `SizeofResource` still emits `call dword ptr [PTR_SizeofResource]`, not the
+  original `mov ebp, [PTR_SizeofResource]; call ebp`.
+- The best source-only tail lowers the raw count but replaces the original
+  memory-indirect `FreeResource` call with a register-callee call and still
+  pushes the old handle before storing the owned pixel pointer.

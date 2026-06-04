@@ -107,6 +107,36 @@ Measured candidates:
   `_OtCommitWhoAmISelections_000294a0_A2_DirectParam_Wip`,
   artifact `a\cwai2`, candidate RVA `0x00036e00`, raw residual `378/423`.
 
+Fresh continuation probes from the attempt2 lane on 2026-06-03 used `O:\` and
+VC4 from `C:\msdev`. The disposable `a\cwai-a3-*` artifacts were removed after
+measurement.
+
+- Rebuilt attempt2 direct-param control:
+  `_OtCommitWhoAmISelections_000294a0_A2_DirectParam_Wip`,
+  artifact `a\cwai-a3-base`, candidate RVA `0x00036970`, raw residual
+  `378/423`.
+- Attempt2 direct-param with `/Og-` in `ExtraCompileFlags`: candidate RVA
+  `0x00038450`, raw residual `408/423`. This flag changed the prologue/frame
+  shape immediately and is a regression.
+- Attempt2 direct-param with `/Oi-` in `ExtraCompileFlags`: candidate RVA
+  `0x00036970`, raw residual `378/423`. Disabling intrinsics after `/O1` did
+  not move the allocator shape for this TU.
+- `OtCommitWhoAmISelections_000294a0_A2_OwnerFirst_Wip`: declares the
+  register dialog owner before the local text buffer and preserves the attempt2
+  final-loop declaration order. Candidate RVA `0x00037070`, raw residual
+  `378/423`; the prologue still emits `mov ecx,[esp+18h]`.
+- `OtCommitWhoAmISelections_000294a0_A2_OwnerFirstRegisterTrim_Wip`: also
+  gives the trimmed-text pointer a register hint. Candidate RVA `0x00037230`,
+  raw residual `378/423`; it still keeps the first trimmed pointer in `ebx`.
+- `OtCommitWhoAmISelections_000294a0_A2_SplitBuffer_Wip`: spells the
+  16-byte local buffer as first byte plus 15-byte tail. Candidate RVA
+  `0x000373f0`, raw residual `383/423`; this shifts the stack/local schedule
+  and is worse.
+- `OtCommitWhoAmISelections_000294a0_A2_OwnerBits_Wip`: carries the dialog as
+  a register-sized integer and casts at each `GetDlgItem` call. Candidate RVA
+  `0x000375b0`, raw residual `406/423`; VC4 materializes an extra stack local
+  with `mov eax,[esp+4]`, `sub esp,14h`, and `mov [esp+4],eax`.
+
 Best preserved WIP is
 `_OtCommitWhoAmISelections_000294a0_A2_DirectParam_Wip`: it is not closer by
 raw residual, but it restores the final loop's original `esi` function-pointer
@@ -151,12 +181,25 @@ instruction stream closes around:
 - The best attempt2 final loop has the desired `esi`/`edi` roles, but it still
   reloads dialog into `ecx` before `GetDlgItem` and the loop-back displacement
   is `7c cc` instead of original `7c d0` because of earlier length drift.
+- Continuation probes did not find a readable source spelling that makes VC4
+  reserve `ebx` for the dialog. Owner-first and register-trim declaration
+  changes are byte-identical in the decisive early schedule: candidate still
+  emits `mov ecx,[esp+18h]`, `push ecx`, then `lea ebx,[esp+10h]` for the
+  trimmed leader pointer. The original needs `mov ebx,[esp+18h]`, `push ebx`,
+  then `lea ebp,[esp+10h]`.
+- The integer-owner probe proves that forcing a non-pointer register spelling
+  is not useful here: it adds a real stack slot and changes the function frame
+  from the original `sub esp,10h`/local-at-`esp+10h` schedule. Those bytes are
+  opcode, stack-layout, and register-allocation drift, not relocatable operands.
 
 ## Next Leads
 
 - Find a source-only way to make VC4 reserve `ebx` for the dialog handle before
   the first call. The attempted `register` local, late owner declaration,
   register indexes, and register parameter hints did not move allocation.
+- The 2026-06-03 continuation also ruled out owner-first declaration order,
+  owner-first plus register trimmed pointer, split local-buffer spelling,
+  register-sized integer owner spelling, `/Og-`, and `/Oi-`.
 - If a future shape gets `ebx` dialog ownership, revisit the leader trim local:
   the original likely becomes reachable only when `ebx` is unavailable for the
   trimmed pointer, forcing `ebp`.

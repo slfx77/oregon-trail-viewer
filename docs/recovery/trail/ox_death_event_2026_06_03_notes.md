@@ -66,3 +66,72 @@ Current blocker:
   flags in `dx`, and computes the mask in `di`.
 - This remains a non-maskable allocator/schedule blocker, so the candidate is
   not promotable.
+
+Follow-up source-shaping pass:
+
+- Rechecked the active baseline from `a\overlay-promote1`:
+  `?OtRunOxDeathEvent_000164f0_SemanticCandidate@TrailEventRunner_004164f0@@QAEXXZ`
+  at candidate RVA `0x0005bb50` remains raw `79/202`.
+- Added more default-disabled probes to
+  `src/otwin/_recovery/trail/ox_death_event_20260603_wip.cpp`:
+  `GHIDRA_TEMPS`, `COUNT_TEMP`, `RAW_BYTES`, `SEEDED_MASK`, `STOP_FIRST`,
+  `REGISTER_COUNT`, and `DUAL_STOP_FIRST`.
+- A full `build-match-candidates.ps1` probe compiled the object but hit the
+  known VC4 link command-length failure (`filename or extension is too long`),
+  so focused `/FORCE:UNRESOLVED` DLLs were used for instruction-shape diffs.
+- Default-disabled compile check passed:
+  `a\oxd-20260603-default-empty\ox_death_event_20260603_wip.obj`
+  was emitted as a 114-byte empty object.
+
+Focused solo-probe results:
+
+- Artifacts were written under `a\oxd-20260603-solo-<SymbolSuffix>` and
+  diffed with `diff-symbol-bytes.ps1`; `RegisterCount` was also checked with
+  `diff-symbol-disasm.ps1`.
+
+| Probe macro | Symbol suffix | Raw diff |
+|---|---:|---:|
+| `OTWIN_ENABLE_OX_DEATH_20260603_BASELINE` | `Baseline` | `143/202` |
+| `OTWIN_ENABLE_OX_DEATH_20260603_STATE_FIRST` | `StateFirst` | `166/202` |
+| `OTWIN_ENABLE_OX_DEATH_20260603_FLAG_SPLIT` | `FlagSplit` | `143/202` |
+| `OTWIN_ENABLE_OX_DEATH_20260603_POINTER_TRIPLET` | `PointerTriplet` | `143/202` |
+| `OTWIN_ENABLE_OX_DEATH_20260603_GHIDRA_TEMPS` | `GhidraTemps` | `187/202` |
+| `OTWIN_ENABLE_OX_DEATH_20260603_COUNT_TEMP` | `CountTemp` | `188/202` |
+| `OTWIN_ENABLE_OX_DEATH_20260603_RAW_BYTES` | `RawBytes` | `166/202` |
+| `OTWIN_ENABLE_OX_DEATH_20260603_SEEDED_MASK` | `SeededMask` | `185/202` |
+| `OTWIN_ENABLE_OX_DEATH_20260603_STOP_FIRST` | `StopFirst` | `166/202` |
+| `OTWIN_ENABLE_OX_DEATH_20260603_REGISTER_COUNT` | `RegisterCount` | `164/202` |
+| `OTWIN_ENABLE_OX_DEATH_20260603_DUAL_STOP_FIRST` | `DualStopFirst` | `166/202` |
+
+Combined and backend-flag diagnostics:
+
+- `a\oxd-20260603-probes1` (old probes plus first new batch) produced a
+  focused-link `PointerTriplet` raw `75/202`, but disassembly showed the same
+  non-maskable central shape as the active `80pct` TU: `bx` holds the ox count,
+  `eax/ecx` hold the state/flag pointer pair, `dx` holds route flags, and `di`
+  holds the mask. The lower raw count is focused-link operand coincidence, not
+  a source-shape close.
+- `a\oxd-20260603-probes2` (all probes) regressed the combined
+  `PointerTriplet` to `143/202`; no combined probe beat the active full
+  candidate.
+- C2 flag sweep on the combined probe TU:
+  `/O1`, `/d2noimmreg`, `/d2noforder`, `/d2nocombine`, `/d2nofpeep`,
+  `/d2sched0`, `/d2cost0`, and `/d2cost1` all kept `PointerTriplet` as the
+  focused-link best at `75/202`; `/d2norecy` and `/d2norisc` regressed it to
+  `91/202`; `/d2sched1` regressed the best shape to `RawBytes` at `155/202`.
+  Artifacts were written under `a\oxd-20260603-<flag>`. No backend flag
+  changed the blocker into a mask-only residual.
+
+Follow-up blocker:
+
+- The active full-candidate result is still the meaningful best result:
+  `a\overlay-promote1`, candidate RVA `0x0005bb50`, raw `79/202`.
+- Legal mask ranges remain only the address/call/data operands already listed
+  above. The central-block bytes are still real instruction-shape drift:
+  original `ebp/edi/dx/ebx/cx/ax` roles versus candidate
+  `ebp/eax/ecx/bx/dx/di`.
+- New Ghidra-temp and count-temp forms preserved readable semantics but made
+  the body longer and increased residuals. Stop-first forms did not force
+  `edi`/`ebx` ownership. The explicit `register` count probe moved the count
+  into `di`, not `dx`, and shortened the body to `0xc5`.
+- No byte-identical or mask-only-valid candidate was found in this pass.

@@ -31,6 +31,25 @@ struct RcoState603 {
     void Alt34(void* dc, void* owner);
     void Alt40(void* dc, void* owner);
     void Alt41(void* dc, void* owner);
+    void Alt42(void* dc, void* owner);
+    void Alt43(void* dc, void* owner);
+    void Alt44(void* dc, void* owner);
+    void Alt45(void* dc, void* owner);
+    void Alt46(void* dc, void* owner);
+    void Alt47(void* dc, void* owner);
+    void Alt48(void* dc, void* owner);
+    void Alt49(void* dc, void* owner);
+    void Alt50(void* dc, void* owner);
+    void Alt51(void* dc, void* owner);
+    void Alt52(void* dc, void* owner);
+    void Alt53(void* dc, void* owner);
+    void Alt54(void* dc, void* owner);
+    void Alt55(void* dc, void* owner);
+    void Alt56(void* dc, void* owner);
+    void Alt57(void* dc, void* owner);
+    void Alt58(void* dc, void* owner);
+    void Alt59(void* dc, void* owner);
+    void Alt60(void* dc, void* owner);
 };
 
 struct RcoBackdrop603 {
@@ -134,6 +153,390 @@ void RcoState603::Alt41(void* dc, void* owner)
     ((RcoRemaining603*)state)
         ->OtRenderRiverCrossingRemainingLayers_RealCpp(render_dc, owner_window);
 }
+
+// Volatile empty-if probe. Prior non-volatile empty-if shapes deleted the
+// read entirely; this checks whether VC4 keeps a dead word compare.
+void RcoState603::Alt42(void* dc, void* owner)
+{
+    register RcoState603* state = this;
+    register void* owner_window;
+    register void* render_dc;
+
+    if (g_journeyState_00427e80_probe_20260603->overlay_gate == 0) {
+    }
+
+    state->layers[1]->x = (short)(state->layers[1]->x + 2);
+    owner_window = owner;
+    state->layers[1]->y = (short)(state->layers[1]->y + 1);
+    state->layers[0]->x = (short)(state->layers[0]->x + 2);
+    state->layers[0]->y = (short)(state->layers[0]->y + 1);
+
+    ((RcoBackdrop603*)state)
+        ->OtRenderRiverCrossingBackdrop_00428480_RealCpp(owner_window);
+    render_dc = dc;
+    ((RcoView603*)state)
+        ->OtRenderRiverCrossingSpriteLayer_00428520_RealCpp(render_dc, 1);
+    ((RcoView603*)state)
+        ->OtRenderRiverCrossingSpriteLayer_00428520_RealCpp(render_dc, 0);
+    ((RcoRemaining603*)state)
+        ->OtRenderRiverCrossingRemainingLayers_RealCpp(render_dc, owner_window);
+}
+
+// Same as Alt42, but with an otherwise-unused volatile local to see whether
+// VC4 reserves the original four-byte stack slot without emitting a spill.
+void RcoState603::Alt43(void* dc, void* owner)
+{
+    volatile int unused_stack_slot;
+    register RcoState603* state = this;
+    register void* owner_window;
+    register void* render_dc;
+
+    if (g_journeyState_00427e80_probe_20260603->overlay_gate == 0) {
+    }
+
+    state->layers[1]->x = (short)(state->layers[1]->x + 2);
+    owner_window = owner;
+    state->layers[1]->y = (short)(state->layers[1]->y + 1);
+    state->layers[0]->x = (short)(state->layers[0]->x + 2);
+    state->layers[0]->y = (short)(state->layers[0]->y + 1);
+
+    ((RcoBackdrop603*)state)
+        ->OtRenderRiverCrossingBackdrop_00428480_RealCpp(owner_window);
+    render_dc = dc;
+    ((RcoView603*)state)
+        ->OtRenderRiverCrossingSpriteLayer_00428520_RealCpp(render_dc, 1);
+    ((RcoView603*)state)
+        ->OtRenderRiverCrossingSpriteLayer_00428520_RealCpp(render_dc, 0);
+    ((RcoRemaining603*)state)
+        ->OtRenderRiverCrossingRemainingLayers_RealCpp(render_dc, owner_window);
+}
+
+// Explicit address-form volatile empty-if probe for the gate read.
+void RcoState603::Alt44(void* dc, void* owner)
+{
+    volatile int unused_stack_slot;
+    register RcoState603* state = this;
+    register void* owner_window;
+    register void* render_dc;
+
+    if ((*(volatile short*)((char*)g_journeyState_00427e80_probe_20260603 + 0x56)) == 0) {
+    }
+
+    state->layers[1]->x = (short)(state->layers[1]->x + 2);
+    owner_window = owner;
+    state->layers[1]->y = (short)(state->layers[1]->y + 1);
+    state->layers[0]->x = (short)(state->layers[0]->x + 2);
+    state->layers[0]->y = (short)(state->layers[0]->y + 1);
+
+    ((RcoBackdrop603*)state)
+        ->OtRenderRiverCrossingBackdrop_00428480_RealCpp(owner_window);
+    render_dc = dc;
+    ((RcoView603*)state)
+        ->OtRenderRiverCrossingSpriteLayer_00428520_RealCpp(render_dc, 1);
+    ((RcoView603*)state)
+        ->OtRenderRiverCrossingSpriteLayer_00428520_RealCpp(render_dc, 0);
+    ((RcoRemaining603*)state)
+        ->OtRenderRiverCrossingRemainingLayers_RealCpp(render_dc, owner_window);
+}
+
+// Direct member-access plus volatile empty-if, combining the only probe that
+// put layer[1] in EAX with a gate form that might produce a true cmp.
+void RcoState603::Alt45(void* dc, void* owner)
+{
+    register void* owner_window;
+    register void* render_dc;
+
+    if (g_journeyState_00427e80_probe_20260603->overlay_gate == 0) {
+    }
+
+    layers[1]->x = (short)(layers[1]->x + 2);
+    owner_window = owner;
+    layers[1]->y = (short)(layers[1]->y + 1);
+    layers[0]->x = (short)(layers[0]->x + 2);
+    layers[0]->y = (short)(layers[0]->y + 1);
+
+    ((RcoBackdrop603*)this)
+        ->OtRenderRiverCrossingBackdrop_00428480_RealCpp(owner_window);
+    render_dc = dc;
+    ((RcoView603*)this)
+        ->OtRenderRiverCrossingSpriteLayer_00428520_RealCpp(render_dc, 1);
+    ((RcoView603*)this)
+        ->OtRenderRiverCrossingSpriteLayer_00428520_RealCpp(render_dc, 0);
+    ((RcoRemaining603*)this)
+        ->OtRenderRiverCrossingRemainingLayers_RealCpp(render_dc, owner_window);
+}
+
+// Alt45 with the unused volatile stack local.
+void RcoState603::Alt46(void* dc, void* owner)
+{
+    volatile int unused_stack_slot;
+    register void* owner_window;
+    register void* render_dc;
+
+    if (g_journeyState_00427e80_probe_20260603->overlay_gate == 0) {
+    }
+
+    layers[1]->x = (short)(layers[1]->x + 2);
+    owner_window = owner;
+    layers[1]->y = (short)(layers[1]->y + 1);
+    layers[0]->x = (short)(layers[0]->x + 2);
+    layers[0]->y = (short)(layers[0]->y + 1);
+
+    ((RcoBackdrop603*)this)
+        ->OtRenderRiverCrossingBackdrop_00428480_RealCpp(owner_window);
+    render_dc = dc;
+    ((RcoView603*)this)
+        ->OtRenderRiverCrossingSpriteLayer_00428520_RealCpp(render_dc, 1);
+    ((RcoView603*)this)
+        ->OtRenderRiverCrossingSpriteLayer_00428520_RealCpp(render_dc, 0);
+    ((RcoRemaining603*)this)
+        ->OtRenderRiverCrossingRemainingLayers_RealCpp(render_dc, owner_window);
+}
+
+// Pointer-local reload probe with the volatile empty-if gate.
+void RcoState603::Alt47(void* dc, void* owner)
+{
+    register RcoState603* state = this;
+    register void* owner_window;
+    register void* render_dc;
+    RcoSprite603* layer;
+
+    if (g_journeyState_00427e80_probe_20260603->overlay_gate == 0) {
+    }
+
+    layer = state->layers[1];
+    layer->x = (short)(layer->x + 2);
+    layer = state->layers[1];
+    owner_window = owner;
+    layer->y = (short)(layer->y + 1);
+    layer = state->layers[0];
+    layer->x = (short)(layer->x + 2);
+    layer = state->layers[0];
+    layer->y = (short)(layer->y + 1);
+
+    ((RcoBackdrop603*)state)
+        ->OtRenderRiverCrossingBackdrop_00428480_RealCpp(owner_window);
+    render_dc = dc;
+    ((RcoView603*)state)
+        ->OtRenderRiverCrossingSpriteLayer_00428520_RealCpp(render_dc, 1);
+    ((RcoView603*)state)
+        ->OtRenderRiverCrossingSpriteLayer_00428520_RealCpp(render_dc, 0);
+    ((RcoRemaining603*)state)
+        ->OtRenderRiverCrossingRemainingLayers_RealCpp(render_dc, owner_window);
+}
+
+// Register pointer-local variant, trading reload fidelity for allocator shape.
+void RcoState603::Alt48(void* dc, void* owner)
+{
+    register RcoState603* state = this;
+    register RcoSprite603* layer;
+    register void* owner_window;
+    register void* render_dc;
+
+    if (g_journeyState_00427e80_probe_20260603->overlay_gate == 0) {
+    }
+
+    layer = state->layers[1];
+    layer->x = (short)(layer->x + 2);
+    owner_window = owner;
+    layer->y = (short)(layer->y + 1);
+    layer = state->layers[0];
+    layer->x = (short)(layer->x + 2);
+    layer->y = (short)(layer->y + 1);
+
+    ((RcoBackdrop603*)state)
+        ->OtRenderRiverCrossingBackdrop_00428480_RealCpp(owner_window);
+    render_dc = dc;
+    ((RcoView603*)state)
+        ->OtRenderRiverCrossingSpriteLayer_00428520_RealCpp(render_dc, 1);
+    ((RcoView603*)state)
+        ->OtRenderRiverCrossingSpriteLayer_00428520_RealCpp(render_dc, 0);
+    ((RcoRemaining603*)state)
+        ->OtRenderRiverCrossingRemainingLayers_RealCpp(render_dc, owner_window);
+}
+
+// Inverted comparison spelling for the volatile empty-if gate.
+void RcoState603::Alt49(void* dc, void* owner)
+{
+    register RcoState603* state = this;
+    register void* owner_window;
+    register void* render_dc;
+
+    if (0 == g_journeyState_00427e80_probe_20260603->overlay_gate) {
+    }
+
+    state->layers[1]->x = (short)(state->layers[1]->x + 2);
+    owner_window = owner;
+    state->layers[1]->y = (short)(state->layers[1]->y + 1);
+    state->layers[0]->x = (short)(state->layers[0]->x + 2);
+    state->layers[0]->y = (short)(state->layers[0]->y + 1);
+
+    ((RcoBackdrop603*)state)
+        ->OtRenderRiverCrossingBackdrop_00428480_RealCpp(owner_window);
+    render_dc = dc;
+    ((RcoView603*)state)
+        ->OtRenderRiverCrossingSpriteLayer_00428520_RealCpp(render_dc, 1);
+    ((RcoView603*)state)
+        ->OtRenderRiverCrossingSpriteLayer_00428520_RealCpp(render_dc, 0);
+    ((RcoRemaining603*)state)
+        ->OtRenderRiverCrossingRemainingLayers_RealCpp(render_dc, owner_window);
+}
+
+#define OTWIN_RCO_STATE_BODY_20260603() \
+    state->layers[1]->x = (short)(state->layers[1]->x + 2); \
+    owner_window = owner; \
+    state->layers[1]->y = (short)(state->layers[1]->y + 1); \
+    state->layers[0]->x = (short)(state->layers[0]->x + 2); \
+    state->layers[0]->y = (short)(state->layers[0]->y + 1); \
+    ((RcoBackdrop603*)state) \
+        ->OtRenderRiverCrossingBackdrop_00428480_RealCpp(owner_window); \
+    render_dc = dc; \
+    ((RcoView603*)state) \
+        ->OtRenderRiverCrossingSpriteLayer_00428520_RealCpp(render_dc, 1); \
+    ((RcoView603*)state) \
+        ->OtRenderRiverCrossingSpriteLayer_00428520_RealCpp(render_dc, 0); \
+    ((RcoRemaining603*)state) \
+        ->OtRenderRiverCrossingRemainingLayers_RealCpp(render_dc, owner_window)
+
+void RcoState603::Alt50(void* dc, void* owner)
+{
+    register RcoState603* state = this;
+    register void* owner_window;
+    register void* render_dc;
+
+    switch (g_journeyState_00427e80_probe_20260603->overlay_gate) {
+    }
+
+    OTWIN_RCO_STATE_BODY_20260603();
+}
+
+void RcoState603::Alt51(void* dc, void* owner)
+{
+    register RcoState603* state = this;
+    register void* owner_window;
+    register void* render_dc;
+
+    switch (g_journeyState_00427e80_probe_20260603->overlay_gate) {
+    case 0:
+        break;
+    }
+
+    OTWIN_RCO_STATE_BODY_20260603();
+}
+
+void RcoState603::Alt52(void* dc, void* owner)
+{
+    register RcoState603* state = this;
+    register void* owner_window;
+    register void* render_dc;
+
+    switch (g_journeyState_00427e80_probe_20260603->overlay_gate) {
+    default:
+        break;
+    }
+
+    OTWIN_RCO_STATE_BODY_20260603();
+}
+
+void RcoState603::Alt53(void* dc, void* owner)
+{
+    register RcoState603* state = this;
+    register void* owner_window;
+    register void* render_dc;
+
+    if (g_journeyState_00427e80_probe_20260603->overlay_gate < 1) {
+    }
+
+    OTWIN_RCO_STATE_BODY_20260603();
+}
+
+void RcoState603::Alt54(void* dc, void* owner)
+{
+    register RcoState603* state = this;
+    register void* owner_window;
+    register void* render_dc;
+
+    if (g_journeyState_00427e80_probe_20260603->overlay_gate <= 0) {
+    }
+
+    OTWIN_RCO_STATE_BODY_20260603();
+}
+
+void RcoState603::Alt55(void* dc, void* owner)
+{
+    register RcoState603* state = this;
+    register void* owner_window;
+    register void* render_dc;
+
+    if (g_journeyState_00427e80_probe_20260603->overlay_gate != 0) {
+    }
+
+    OTWIN_RCO_STATE_BODY_20260603();
+}
+
+void RcoState603::Alt56(void* dc, void* owner)
+{
+    register RcoState603* state = this;
+    register void* owner_window;
+    register void* render_dc;
+
+    if (g_journeyState_00427e80_probe_20260603->overlay_gate) {
+    }
+
+    OTWIN_RCO_STATE_BODY_20260603();
+}
+
+void RcoState603::Alt57(void* dc, void* owner)
+{
+    register RcoState603* state = this;
+    register void* owner_window;
+    register void* render_dc;
+
+    (void)g_journeyState_00427e80_probe_20260603->overlay_gate;
+
+    OTWIN_RCO_STATE_BODY_20260603();
+}
+
+void RcoState603::Alt58(void* dc, void* owner)
+{
+    register RcoState603* state = this;
+    register void* owner_window;
+    register void* render_dc;
+    volatile short* gate;
+
+    gate = &g_journeyState_00427e80_probe_20260603->overlay_gate;
+    *gate == 0;
+
+    OTWIN_RCO_STATE_BODY_20260603();
+}
+
+void RcoState603::Alt59(void* dc, void* owner)
+{
+    register RcoState603* state = this;
+    register void* owner_window;
+    register void* render_dc;
+    short gate;
+
+    gate = g_journeyState_00427e80_probe_20260603->overlay_gate;
+    gate == 0;
+
+    OTWIN_RCO_STATE_BODY_20260603();
+}
+
+void RcoState603::Alt60(void* dc, void* owner)
+{
+    register RcoState603* state = this;
+    register void* owner_window;
+    register void* render_dc;
+    register RcoJourney603* journey;
+
+    journey = g_journeyState_00427e80_probe_20260603;
+    journey->overlay_gate == 0;
+
+    OTWIN_RCO_STATE_BODY_20260603();
+}
+
+#undef OTWIN_RCO_STATE_BODY_20260603
 
 void RcoBackdrop603::OtRenderRiverCrossingBackdrop_00428480_RealCpp(void*)
 {

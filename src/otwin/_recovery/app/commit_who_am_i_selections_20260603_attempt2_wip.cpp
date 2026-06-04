@@ -381,6 +381,327 @@ OtCommitWhoAmISelections_000294a0_A2_RegisterParam_Wip(
     } while (occupation_index < 8);
 }
 
+extern "C" void __cdecl
+OtCommitWhoAmISelections_000294a0_A2_OwnerFirst_Wip(HWND_004294a0_A2 dialog)
+{
+    register HWND_004294a0_A2 owner = dialog;
+    char edit_text[16];
+    char* trimmed_text;
+    int source_index;
+    int compact_index;
+    SendMessageFn_004294a0_A2 send_message;
+    int occupation_index;
+
+    GetWindowTextA(GetDlgItem(owner, 0x528), edit_text, 0x0f);
+
+    trimmed_text = edit_text;
+    while (*trimmed_text == ' ') {
+        ++trimmed_text;
+    }
+
+    if (strcmp(trimmed_text, g_whoAmILeaderMinimum_004294a0_A2) < 0) {
+        strcpy(edit_text, g_whoAmIEmptyString_004294a0_A2);
+        SetWindowTextA(GetDlgItem(owner, 0x528), edit_text);
+    }
+
+    compact_index = 1;
+    source_index = 1;
+    OtCoverageFn_00430c50(
+        g_journeyState->party_member_names[0],
+        trimmed_text,
+        0x0f);
+
+    do {
+        GetWindowTextA(
+            GetDlgItem(owner, source_index + 0x528),
+            edit_text,
+            0x0f);
+
+        trimmed_text = edit_text;
+        while (*trimmed_text == ' ') {
+            ++trimmed_text;
+        }
+
+        if (strlen(trimmed_text) != 0) {
+            OtCoverageFn_00430c50(
+                g_journeyState->party_member_names[(short)compact_index],
+                trimmed_text,
+                0x0f);
+            ++compact_index;
+        }
+
+        ++source_index;
+    } while (source_index < 5);
+
+    while (compact_index < 5) {
+        OtCoverageFn_00430c50(
+            g_journeyState->party_member_names[(short)compact_index],
+            g_whoAmIEmptyString_004294a0_A2,
+            0x0f);
+        g_journeyState->party_member_state[(short)compact_index] = 0x0f;
+        ++compact_index;
+    }
+
+    send_message = SendMessageA;
+    occupation_index = 0;
+    do {
+        if (send_message(
+                GetDlgItem(owner, occupation_index + 0x51f),
+                0x00f0,
+                0,
+                0) != 0) {
+            ((JourneyOccupationState_00419760*)g_journeyState)->
+                OtSetOccupationAndStartingCash_00419760_RealCpp(
+                    (short)occupation_index);
+        }
+        ++occupation_index;
+    } while (occupation_index < 8);
+}
+
+extern "C" void __cdecl
+OtCommitWhoAmISelections_000294a0_A2_OwnerFirstRegisterTrim_Wip(
+    HWND_004294a0_A2 dialog)
+{
+    register HWND_004294a0_A2 owner = dialog;
+    char edit_text[16];
+    register char* trimmed_text;
+    int source_index;
+    int compact_index;
+    SendMessageFn_004294a0_A2 send_message;
+    int occupation_index;
+
+    GetWindowTextA(GetDlgItem(owner, 0x528), edit_text, 0x0f);
+
+    trimmed_text = edit_text;
+    while (*trimmed_text == ' ') {
+        ++trimmed_text;
+    }
+
+    if (strcmp(trimmed_text, g_whoAmILeaderMinimum_004294a0_A2) < 0) {
+        strcpy(edit_text, g_whoAmIEmptyString_004294a0_A2);
+        SetWindowTextA(GetDlgItem(owner, 0x528), edit_text);
+    }
+
+    compact_index = 1;
+    source_index = 1;
+    OtCoverageFn_00430c50(
+        g_journeyState->party_member_names[0],
+        trimmed_text,
+        0x0f);
+
+    do {
+        GetWindowTextA(
+            GetDlgItem(owner, source_index + 0x528),
+            edit_text,
+            0x0f);
+
+        trimmed_text = edit_text;
+        while (*trimmed_text == ' ') {
+            ++trimmed_text;
+        }
+
+        if (strlen(trimmed_text) != 0) {
+            OtCoverageFn_00430c50(
+                g_journeyState->party_member_names[(short)compact_index],
+                trimmed_text,
+                0x0f);
+            ++compact_index;
+        }
+
+        ++source_index;
+    } while (source_index < 5);
+
+    while (compact_index < 5) {
+        OtCoverageFn_00430c50(
+            g_journeyState->party_member_names[(short)compact_index],
+            g_whoAmIEmptyString_004294a0_A2,
+            0x0f);
+        g_journeyState->party_member_state[(short)compact_index] = 0x0f;
+        ++compact_index;
+    }
+
+    send_message = SendMessageA;
+    occupation_index = 0;
+    do {
+        if (send_message(
+                GetDlgItem(owner, occupation_index + 0x51f),
+                0x00f0,
+                0,
+                0) != 0) {
+            ((JourneyOccupationState_00419760*)g_journeyState)->
+                OtSetOccupationAndStartingCash_00419760_RealCpp(
+                    (short)occupation_index);
+        }
+        ++occupation_index;
+    } while (occupation_index < 8);
+}
+
+extern "C" void __cdecl
+OtCommitWhoAmISelections_000294a0_A2_SplitBuffer_Wip(
+    HWND_004294a0_A2 dialog)
+{
+    char edit_text_first;
+    char edit_text_tail[15];
+    char* edit_text;
+    char* trimmed_text;
+    int source_index;
+    int compact_index;
+    SendMessageFn_004294a0_A2 send_message;
+    int occupation_index;
+
+    edit_text = &edit_text_first;
+    GetWindowTextA(GetDlgItem(dialog, 0x528), edit_text, 0x0f);
+
+    trimmed_text = edit_text;
+    while (*trimmed_text == ' ') {
+        ++trimmed_text;
+    }
+
+    if (strcmp(trimmed_text, g_whoAmILeaderMinimum_004294a0_A2) < 0) {
+        strcpy(edit_text, g_whoAmIEmptyString_004294a0_A2);
+        SetWindowTextA(GetDlgItem(dialog, 0x528), edit_text);
+    }
+
+    compact_index = 1;
+    source_index = 1;
+    OtCoverageFn_00430c50(
+        g_journeyState->party_member_names[0],
+        trimmed_text,
+        0x0f);
+
+    do {
+        GetWindowTextA(
+            GetDlgItem(dialog, source_index + 0x528),
+            edit_text,
+            0x0f);
+
+        trimmed_text = edit_text;
+        while (*trimmed_text == ' ') {
+            ++trimmed_text;
+        }
+
+        if (strlen(trimmed_text) != 0) {
+            OtCoverageFn_00430c50(
+                g_journeyState->party_member_names[(short)compact_index],
+                trimmed_text,
+                0x0f);
+            ++compact_index;
+        }
+
+        ++source_index;
+    } while (source_index < 5);
+
+    while (compact_index < 5) {
+        OtCoverageFn_00430c50(
+            g_journeyState->party_member_names[(short)compact_index],
+            g_whoAmIEmptyString_004294a0_A2,
+            0x0f);
+        g_journeyState->party_member_state[(short)compact_index] = 0x0f;
+        ++compact_index;
+    }
+
+    send_message = SendMessageA;
+    occupation_index = 0;
+    do {
+        if (send_message(
+                GetDlgItem(dialog, occupation_index + 0x51f),
+                0x00f0,
+                0,
+                0) != 0) {
+            ((JourneyOccupationState_00419760*)g_journeyState)->
+                OtSetOccupationAndStartingCash_00419760_RealCpp(
+                    (short)occupation_index);
+        }
+        ++occupation_index;
+    } while (occupation_index < 8);
+}
+
+extern "C" void __cdecl
+OtCommitWhoAmISelections_000294a0_A2_OwnerBits_Wip(HWND_004294a0_A2 dialog)
+{
+    register unsigned long owner_bits = (unsigned long)dialog;
+    char edit_text[16];
+    char* trimmed_text;
+    int source_index;
+    int compact_index;
+    SendMessageFn_004294a0_A2 send_message;
+    int occupation_index;
+
+    GetWindowTextA(
+        GetDlgItem((HWND_004294a0_A2)owner_bits, 0x528),
+        edit_text,
+        0x0f);
+
+    trimmed_text = edit_text;
+    while (*trimmed_text == ' ') {
+        ++trimmed_text;
+    }
+
+    if (strcmp(trimmed_text, g_whoAmILeaderMinimum_004294a0_A2) < 0) {
+        strcpy(edit_text, g_whoAmIEmptyString_004294a0_A2);
+        SetWindowTextA(
+            GetDlgItem((HWND_004294a0_A2)owner_bits, 0x528),
+            edit_text);
+    }
+
+    compact_index = 1;
+    source_index = 1;
+    OtCoverageFn_00430c50(
+        g_journeyState->party_member_names[0],
+        trimmed_text,
+        0x0f);
+
+    do {
+        GetWindowTextA(
+            GetDlgItem(
+                (HWND_004294a0_A2)owner_bits,
+                source_index + 0x528),
+            edit_text,
+            0x0f);
+
+        trimmed_text = edit_text;
+        while (*trimmed_text == ' ') {
+            ++trimmed_text;
+        }
+
+        if (strlen(trimmed_text) != 0) {
+            OtCoverageFn_00430c50(
+                g_journeyState->party_member_names[(short)compact_index],
+                trimmed_text,
+                0x0f);
+            ++compact_index;
+        }
+
+        ++source_index;
+    } while (source_index < 5);
+
+    while (compact_index < 5) {
+        OtCoverageFn_00430c50(
+            g_journeyState->party_member_names[(short)compact_index],
+            g_whoAmIEmptyString_004294a0_A2,
+            0x0f);
+        g_journeyState->party_member_state[(short)compact_index] = 0x0f;
+        ++compact_index;
+    }
+
+    send_message = SendMessageA;
+    occupation_index = 0;
+    do {
+        if (send_message(
+                GetDlgItem(
+                    (HWND_004294a0_A2)owner_bits,
+                    occupation_index + 0x51f),
+                0x00f0,
+                0,
+                0) != 0) {
+            ((JourneyOccupationState_00419760*)g_journeyState)->
+                OtSetOccupationAndStartingCash_00419760_RealCpp(
+                    (short)occupation_index);
+        }
+        ++occupation_index;
+    } while (occupation_index < 8);
+}
+
 #pragma optimize("", on)
 
 #endif

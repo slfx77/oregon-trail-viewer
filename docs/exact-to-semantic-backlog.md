@@ -7,7 +7,7 @@ Current denominator (after the tenth WIP semantic scaffold-drain redirect
 and the 2026-05-26 no-ASM WIP closes):
 
 - Total functions: `787` (EXE) + `69` (DLL) = `856`
-- Active manifest byte-match baseline: **`696/856`**. The 160 failures are
+- Active manifest byte-match baseline: **`698/856`**. The 158 failures are
   deliberate recovery-source replacements for `_emit` scaffolds and are the
   current reshape queue, not accidental regressions.
 - Last full byte-perfect manifest verification before the WIP redirect:
@@ -19,7 +19,30 @@ and the 2026-05-26 no-ASM WIP closes):
   domain names, subsystem headers, and byte closure. Buildable recovery WIP
   candidates do not count as product semantic until they move out of
   `src/otwin/_recovery/`.
-- Latest WIP manifest verification: `696/856` on 2026-06-03 after
+- Latest WIP manifest verification: `698/856` on 2026-06-03 after
+  promoting `OtResolveActiveTrailOverlay` from readable product-tree source in
+  `src/otwin/trail/resolve_active_trail_overlay.cpp`. The promoted shape
+  preserves trail divide choice handling, route sentinel handoff posting,
+  normal route advancement, stop-pending clearing, branch variant selection,
+  and route-strip refresh. Masks cover only absolute globals/IAT operands and
+  direct-call displacements. The layout-sensitive `write_char` and
+  `OtMfcSehUnwindFunclet_00422080` hardcoded candidate RVAs were re-anchored
+  to the current VC4 link at `0x00073c00` and `0x0006b300`. Full
+  `match-functions.ps1 -SummaryOnly -AllowMismatches` against
+  `a\current158b` reports the remaining `158` failures as WIP semantic
+  conversions. Previous WIP verification: `697/856` on 2026-06-03 after
+  promoting `OtRunIllnessEvent_00017b90` from readable product-tree source in
+  `src/otwin/trail/illness_event_20260603.cpp`. The promoted shape preserves
+  the illness assignment/worsening flow, doctor recovery chance, death
+  follow-up dispatch, founder-death date capture, and trail-event message
+  posting. Masks cover only direct-call displacements, absolute globals/data
+  buffers, method-this immediates, and the `SendMessageA` IAT operand. The
+  layout-sensitive `write_char` and `OtMfcSehUnwindFunclet_00422080`
+  hardcoded candidate RVAs were re-anchored to the current VC4 link at
+  `0x00073860` and `0x0006af60`. Full `match-functions.ps1 -SummaryOnly
+  -AllowMismatches` against `a\illness-promote2` reports the remaining `159`
+  failures as WIP semantic conversions. Previous WIP verification: `696/856`
+  on 2026-06-03 after
   promoting `FUN_00411fd0_00011fd0` as the grave/epitaph INI cache refresh,
   `FUN_00405320_00005320` as option-menu font/state synchronization,
   `FUN_00405a40_00005a40` as WinMain startup/window-object attach dispatch,
@@ -950,7 +973,7 @@ remaining unpromoted graphics primitives have also been attempted in
 - `OtRefreshTrailAnimationFrame` `0x0002a3d0`
 - `OtHandleTrailSceneStop` `0x0002a480`
 - `OtDestroyTrailGameDialogOwnedResources` `0x0002a6f0`
-- `OtResolveActiveTrailOverlay` `0x0002a8a0`
+- `OtResolveActiveTrailOverlay` `0x0002a8a0` (promoted 2026-06-03)
 - `OtRefreshTrailTravelView` `0x0002acc0`
 - `OtAdvanceTrailOverlayStartPhase` `0x0002dc20`
 - `OtAdvanceTrailOverlayCompletionPhase` `0x0002dc80`

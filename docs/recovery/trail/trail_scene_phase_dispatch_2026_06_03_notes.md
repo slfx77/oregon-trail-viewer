@@ -182,3 +182,297 @@ Exact non-maskable blocker:
   `mov ecx,dword ptr [ebp+0]`; hard nonmaskable block `0x4c-0x54`.
 - Readable plateau: `mov edi,1` is still hoisted before the dispatch-flag
   store; hard nonmaskable block `0x4f-0x5a`.
+
+## 2026-06-03 Continued Worker Pass
+
+Added retained probes `Alt129`-`Alt135` behind the same default-disabled
+`OTWIN_ENABLE_TRAIL_SCENE_PHASE_DISPATCH_20260603_PROBES` gate in
+`src/otwin/_recovery/trail/trail_scene_phase_dispatch_20260603_wip.cpp`.
+
+Probe intent:
+
+- `Alt129`-`Alt134`: combine the `Alt107` raw-slot shape with store-result
+  and selected-callback dependencies, trying to force
+  `mov ecx; flag store; mov edi,1`.
+- `Alt135`: explicit inline-asm diagnostic for the desired five-instruction
+  dispatch block, retained only to document that inline asm changes the
+  surrounding VC4 allocation and is not a promotion-quality path.
+
+Quick one-TU compile:
+
+```powershell
+C:\msdev\bin\cl.exe /nologo /c /Gd /Zl /O1 `
+  /DOTWIN_ENABLE_TRAIL_SCENE_PHASE_DISPATCH_20260603_PROBES=1 `
+  /Foa\tspd\trail_scene_phase_dispatch_20260603_wip.quick2.obj `
+  src\otwin\_recovery\trail\trail_scene_phase_dispatch_20260603_wip.cpp
+```
+
+`O:\` was available. The first full build attempt used the longer output
+directory `a\otmatch\trail-scene-phase-dispatch-20260603-probes` and failed at
+link with the dirty-tree path/command length limit:
+
+```text
+Program 'link.exe' failed to run: The filename or extension is too long
+```
+
+The same build succeeded with shorter output under `a\...`:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File O:\tools\otmatch\build-match-candidates.ps1 `
+  -Toolchain LegacyMsvc -VcToolsRoot C:\msdev `
+  -OutputDirectory a\tspd `
+  -DefaultOptimization /Od -SemanticOptimization /O1 `
+  -ExtraCompileFlags /DOTWIN_ENABLE_TRAIL_SCENE_PHASE_DISPATCH_20260603_PROBES=1
+```
+
+Build output:
+
+- `a\tspd\otwin-match-candidates.dll`
+- `a\tspd\otwin-match-candidates.map`
+
+Filtered scan:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File docs\recovery\scan-wip-alt-candidates.ps1 `
+  -BuildDirectories a\tspd `
+  -OutputCsv a\tspd\trail-dispatch-20260603-scan.csv `
+  -ObjectPattern 'trail_scene_phase_dispatch_20260603' `
+  -MaxDiff 140
+```
+
+New-probe results:
+
+```text
+Alt129  28/119  size 119
+Alt130  27/119  size 119
+Alt131  28/119  size 119
+Alt132  28/119  size 119
+Alt133  28/119  size 119
+Alt134  28/119  size 119
+Alt135 116/119  size 118
+```
+
+Overall best raw symbol remains
+`_OtDispatchTrailScenePhaseCallbacksAlt107_00419200_RealCpp` at `25/119`.
+
+`Alt130` is the only distinct low-count new source probe. Its raw diff:
+
+```text
+Differences: 27 / 119
+All diff offsets:
+0x11 0x12 0x13 0x14 0x1b 0x1c 0x1d 0x1e
+0x3a 0x3b 0x3c 0x42 0x43 0x44 0x45
+0x4f 0x50 0x51 0x52 0x53 0x54 0x55 0x56 0x57 0x58 0x59 0x5a
+```
+
+`Alt130` does not improve the hard schedule. One direct-call operand byte
+matches coincidentally in this link, but the dispatch block is still the
+readable plateau:
+
+```asm
+8B 4D 00              mov ecx,dword ptr [ebp+0]
+BF 01 00 00 00        mov edi,1
+66 89 1D xx xx xx xx  mov word ptr ds:[dispatch_flag],bx
+8B 01                 mov eax,dword ptr [ecx]
+FF 50 04              call dword ptr [eax+4]
+```
+
+`Alt129`, `Alt131`, `Alt132`, `Alt133`, and `Alt134` all folded to the same
+`28/119` readable plateau with offsets
+`0x11-0x14 0x1b-0x1e 0x39-0x3c 0x42-0x45 0x4f-0x5a`.
+
+`Alt135` emits the desired local dispatch block inside the inline asm, but
+using inline asm forces VC4 into a frame-pointer shape and changes the whole
+function:
+
+```asm
+55                    push ebp
+8B 44 24 08           mov eax,dword ptr [esp+8]
+8B EC                 mov ebp,esp
+...
+8B 4D 00              mov ecx,dword ptr [ebp+0]
+66 89 1D xx xx xx xx  mov word ptr ds:[dispatch_flag],bx
+BF 01 00 00 00        mov edi,1
+8B 01                 mov eax,dword ptr [ecx]
+FF 50 04              call dword ptr [eax+4]
+...
+33 C0                 xor eax,eax
+```
+
+It measures `116/119` with candidate size `118`, so it is useful only as a
+diagnostic. It is not mask-valid and not promotion-quality.
+
+### Continued Mask Legality
+
+Legal operand masks remain unchanged:
+
+- `0x11-0x14`: owner-window global store operand.
+- `0x1b-0x1e`: callback-array global displacement.
+- `0x39-0x3c`: gate-dependency direct call displacement. In `Alt130`,
+  `0x39` happened to match, but the legal mask concept is still the full
+  rel32 operand.
+- `0x42-0x45`: runtime-state global load operand.
+
+The dispatch-flag store operand would be legal to mask only if the source
+candidate emitted the store at original offsets `0x4f-0x55` with surrounding
+instruction order closed. No retained C++ source probe reached that state.
+
+Hard blocker remains nonmaskable scheduling drift:
+
+- Best raw `Alt107`: `flag store; mov ecx; mov edi,1` at `0x4c-0x54`.
+- Best new source-only `Alt130`: `mov ecx; mov edi,1; flag store` at
+  `0x4f-0x5a`.
+- Inline-asm `Alt135`: local block can be written, but the function no longer
+  has the original prologue, loop register allocation, tick-call shape, or
+  return value.
+
+Promotable: no.
+
+## 2026-06-03 Continued Worker Pass 2
+
+Added retained probes `Alt136`-`Alt159` behind
+`OTWIN_ENABLE_TRAIL_SCENE_PHASE_DISPATCH_20260603_PROBES` in
+`src/otwin/_recovery/trail/trail_scene_phase_dispatch_20260603_wip.cpp`.
+
+Probe intent:
+
+- `Alt136`-`Alt143`: selected-callback reload plus volatile dispatch-flag
+  stores, testing whether volatile source constraints would keep `mov edi,1`
+  after the flag clear.
+- `Alt144`-`Alt151`: flag-clear condition/value expressions combined with the
+  `Alt107` global-index selected-callback reload shape.
+- `Alt152`-`Alt159`: global-index selected-callback reloads folded into the
+  flag-clear expression while keeping the result assignment as a following
+  statement.
+
+Quick one-TU compile and object disassembly:
+
+```powershell
+C:\msdev\bin\cl.exe /nologo /c /Gd /Zl /O1 `
+  /DOTWIN_ENABLE_TRAIL_SCENE_PHASE_DISPATCH_20260603_PROBES=1 `
+  /Foa\tspd4\trail_scene_phase_dispatch_20260603_wip.quick.obj `
+  src\otwin\_recovery\trail\trail_scene_phase_dispatch_20260603_wip.cpp
+
+C:\msdev\bin\dumpbin.exe /DISASM `
+  a\tspd4\trail_scene_phase_dispatch_20260603_wip.quick.obj `
+  > a\tspd4\trail_scene_phase_dispatch_20260603_wip.quick.disasm.txt
+```
+
+Final full build:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File O:\tools\otmatch\build-match-candidates.ps1 `
+  -Toolchain LegacyMsvc -VcToolsRoot C:\msdev `
+  -OutputDirectory a\tspd4 `
+  -DefaultOptimization /Od -SemanticOptimization /O1 `
+  -ExtraCompileFlags /DOTWIN_ENABLE_TRAIL_SCENE_PHASE_DISPATCH_20260603_PROBES=1
+```
+
+Build output:
+
+- `a\tspd4\otwin-match-candidates.dll`
+- `a\tspd4\otwin-match-candidates.map`
+
+Filtered scan:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File docs\recovery\scan-wip-alt-candidates.ps1 `
+  -BuildDirectories a\tspd4 `
+  -OutputCsv a\tspd4\trail-dispatch-20260603-scan.csv `
+  -ObjectPattern 'trail_scene_phase_dispatch_20260603' `
+  -MaxDiff 140
+```
+
+New-probe results:
+
+```text
+Alt136  28/119  size 119
+Alt137  28/119  size 119
+Alt138  28/119  size 119
+Alt139  28/119  size 119
+Alt140  40/119  size 119
+Alt141  55/119  size 121
+Alt142  55/119  size 121
+Alt143  56/119  size 126
+Alt144  40/119  size 119
+Alt145  25/119  size 119
+Alt146  28/119  size 119
+Alt147  25/119  size 119
+Alt148  40/119  size 119
+Alt149  25/119  size 119
+Alt150  28/119  size 119
+Alt151  25/119  size 119
+Alt152  38/119  size 119
+Alt153  25/119  size 119
+Alt154  25/119  size 119
+Alt155  62/119  size 130
+Alt156  59/119  size 123
+Alt157  59/119  size 123
+Alt158  25/119  size 119
+Alt159  25/119  size 119
+```
+
+The new `25/119` candidates are raw-count ties with the earlier `Alt107`
+family, not closures. Representative final diff for
+`_OtDispatchTrailScenePhaseCallbacksAlt153_00419200_RealCpp`:
+
+```text
+Original RVA:  0x00019200
+Candidate RVA: 0x000664b0
+Size:          119 bytes
+Differences:   25 / 119
+All diff offsets:
+0x11 0x12 0x13 0x14 0x1b 0x1c 0x1d 0x1e
+0x39 0x3a 0x3b 0x3c 0x42 0x43 0x44 0x45
+0x4c 0x4d 0x4e 0x4f 0x50 0x51 0x52 0x53 0x54
+```
+
+`Alt153` emits:
+
+```asm
+66 89 1D xx xx xx xx  mov word ptr ds:[dispatch_flag],bx
+8B 4D 00              mov ecx,dword ptr [ebp+0]
+BF 01 00 00 00        mov edi,1
+8B 01                 mov eax,dword ptr [ecx]
+FF 50 04              call dword ptr [eax+4]
+```
+
+This is the same nonmaskable order drift as `Alt107`: the flag store is before
+the selected-callback reload. `Alt145`, `Alt147`, `Alt149`, `Alt151`,
+`Alt154`, `Alt158`, and `Alt159` land in the same family.
+
+The volatile-store variants `Alt136`-`Alt139` stayed on the readable plateau:
+
+```asm
+8B 4D 00              mov ecx,dword ptr [ebp+0]
+BF 01 00 00 00        mov edi,1
+66 89 1D xx xx xx xx  mov word ptr ds:[dispatch_flag],bx
+8B 01                 mov eax,dword ptr [ecx]
+FF 50 04              call dword ptr [eax+4]
+```
+
+`Alt152`, `Alt155`, `Alt156`, and `Alt157` forced extra register or branch
+work and are not useful. `Alt152` also changed the loop/result register shape
+in the one-TU object disassembly.
+
+### Final Mask Legality For This Pass
+
+Legal operand masks remain unchanged:
+
+- `0x11-0x14`: owner-window global store operand.
+- `0x1b-0x1e`: callback-array global displacement.
+- `0x39-0x3c`: gate-dependency direct call displacement.
+- `0x42-0x45`: runtime-state global load operand.
+
+No new candidate makes the dispatch-flag store operand maskable. The final
+best raw family differs at `0x4c-0x54` because the whole store instruction is
+scheduled before `mov ecx,[ebp+0]`; the readable plateau differs at
+`0x4f-0x5a` because `mov edi,1` is still before the store. Both are opcode and
+instruction-order drift, not legal relocation/IAT/global/direct-call operand
+differences.
+
+Promotable: no.

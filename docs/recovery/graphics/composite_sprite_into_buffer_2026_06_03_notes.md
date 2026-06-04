@@ -16,13 +16,10 @@ Scope:
   `/DOTWIN_ENABLE_COMPOSITE_SPRITE_INTO_BUFFER_20260603_WIP`.
 
 Baseline:
-- `git status --short --branch` showed many pre-existing dirty and untracked
-  files outside this scope, including manifest/backlog changes.
-- The requested VC4 baseline build failed before this WIP was added:
-  `LINK : fatal error LNK1141: failure during build of exports file`.
-  The failure occurred after compiling unrelated dirty/untracked WIP files.
-- Because the full candidate DLL could not be built from the current tree, this
-  pass used isolated one-file DLLs for measurement.
+- `git status --short --branch` was clean on `main` at the start of this pass.
+- The manifest row still points at `_OtCompositeSpriteIntoBuffer_00010a30_Wip`;
+  this owned WIP TU remains default-disabled and was measured with isolated
+  one-file DLLs.
 
 Behavior recovered:
 - This is a `thiscall` sprite-buffer compositor:
@@ -46,14 +43,29 @@ Artifacts measured:
   - Raw diff: 622 / 699.
 - `artifacts/otmatch/composite-sprite-20260603-o1_d2norecy`
   - Current source compiled with `/O1 /d2norecy`.
-  - Raw diff: 617 / 699. This is the best measured candidate.
+  - Raw diff: 617 / 699.
+- `artifacts/otmatch/composite-sprite-20260603-clean-goto-o1_d2norecy`
+  - Current best source after converting early exits and the final loop
+    selection to explicit labels.
+  - Raw diff: 616 / 699. This is the best measured candidate after this pass.
+- Local source-shaping dead ends from this pass:
+  - Literal pointer-offset body: 648 / 699.
+  - Volatile transparent byte local: 627 / 699.
+  - Cached source-pixel base local: 628 / 699.
+  - Base-bitmap register alias: 619 / 699. This fixed the initial
+    destination/base EDX/ESI swap through the first clip checks, but worsened
+    the width/height widening and later spills.
+  - Destination-stride expression changed to use cached width: 623 / 699.
+  - Cached `horizontal_flip` short: 621 / 699.
 - Flag sweep on current source:
-  - `/O1`: 622 / 699.
-  - `/O2`: 622 / 699.
-  - `/O1 /d2noimmreg`: 622 / 699.
-  - `/Od`: 673 / 699.
-  - `/Os`: 673 / 699.
-  - `/Ot`: 673 / 699.
+  - `/O1`: 624 / 699.
+  - `/O2`: 624 / 699.
+  - `/O1 /d2norecy`: 616 / 699.
+  - `/O1 /d2noimmreg`: 624 / 699.
+  - `/O1 /d2norecy /d2noimmreg`: 616 / 699.
+  - `/Ox`: 624 / 699.
+  - `/Os`: 675 / 699.
+  - `/Ot`: 675 / 699.
 
 Best measured symbol:
 - `?OtCompositeSpriteIntoBuffer_00410a30_SourceWip@SpriteBlitter_00410a30_20260603@@QAEXPAU1@PAEPAURawIndexedBitmap_00410a30_20260603@@@Z`
@@ -62,7 +74,7 @@ Best measured symbol:
 Best isolated build command:
 
 ```powershell
-$out='artifacts\otmatch\composite-sprite-20260603-o1_d2norecy'
+$out='artifacts\otmatch\composite-sprite-20260603-clean-goto-o1_d2norecy'
 New-Item -ItemType Directory -Force -Path $out | Out-Null
 $env:PATH='C:\msdev\bin;' + $env:PATH
 $env:INCLUDE='C:\msdev\include;C:\msdev\mfc\include;' + $env:INCLUDE
@@ -70,7 +82,7 @@ $env:LIB='C:\msdev\lib;C:\msdev\mfc\lib;' + $env:LIB
 & C:\msdev\bin\cl.exe /nologo /c /Gd /Zl /O1 /d2norecy `
   /DOTWIN_ENABLE_COMPOSITE_SPRITE_INTO_BUFFER_20260603_WIP `
   /Fo"$out\composite_sprite_into_buffer_20260603_wip.obj" `
-  src\otwin\_recovery\graphics\composite_sprite_into_buffer_20260603_wip.cpp
+  O:\src\otwin\_recovery\graphics\composite_sprite_into_buffer_20260603_wip.cpp
 & C:\msdev\bin\link.exe /nologo /DLL /NOENTRY /INCREMENTAL:NO /OPT:NOREF /DEBUG `
   /MAP:"$out\otwin-match-candidates.map" `
   /OUT:"$out\otwin-match-candidates.dll" `
@@ -84,19 +96,20 @@ powershell -NoProfile -ExecutionPolicy Bypass `
   -File tools\otmatch\diff-symbol-bytes.ps1 `
   -OriginalPath "Sample\Oregon Trail CD\OTWIN32\Oregon32.exe" `
   -OriginalRva 0x00010a30 -Size 0x000002bb `
-  -CandidatePath artifacts\otmatch\composite-sprite-20260603-o1_d2norecy\otwin-match-candidates.dll `
-  -CandidateMapPath artifacts\otmatch\composite-sprite-20260603-o1_d2norecy\otwin-match-candidates.map `
+  -CandidatePath artifacts\otmatch\composite-sprite-20260603-clean-goto-o1_d2norecy\otwin-match-candidates.dll `
+  -CandidateMapPath artifacts\otmatch\composite-sprite-20260603-clean-goto-o1_d2norecy\otwin-match-candidates.map `
   -CandidateSymbol '?OtCompositeSpriteIntoBuffer_00410a30_SourceWip@SpriteBlitter_00410a30_20260603@@QAEXPAU1@PAEPAURawIndexedBitmap_00410a30_20260603@@@Z'
 ```
 
 Non-maskable blockers:
 - The original prolog is `push ebp; mov ebp,esp; sub esp,40h`. The best source
-  candidate reaches the same initial memory compare only after reducing the
-  frame to `sub esp,30h`; the stack layout and all frame-relative locals drift.
+  candidate still uses `sub esp,30h`; the stack layout and all frame-relative
+  locals drift.
 - The original loads `destination_region` into EDX and `base_bitmap` into ESI
-  before the first clip checks. The source candidate keeps them as ESI and EDX,
-  respectively, so the early instruction stream diverges after the shared
-  null checks.
+  before the first clip checks. The best source candidate still keeps them as
+  ESI and EDX. A `register` base-bitmap alias can fix this early schedule, but
+  it regresses the total diff to 619 / 699 by forcing worse width/height
+  widening and spill choices.
 - The original widens destination width/height through DI/SI and later reuses
   EDX for source width. The source candidate uses EAX/EBX/EDI differently,
   including `movzx`, `lea`, and extra stack temporaries where the original uses
@@ -109,6 +122,9 @@ Non-maskable blockers:
   destination cursor, EDX as the column counter, and push/pop ESI/EDI around
   the loop bodies. The candidate uses different cursor/counter registers and
   has no matching loop prologue shape.
+- Explicit return/loop labels improved the raw diff by one byte, but VC4 still
+  emits duplicated epilogues and orders the flipped/non-flipped loop blocks
+  differently from the original shared-epilogue layout.
 - This routine has no calls, imports, or absolute data references in the
   recovered body. All residual differences are instruction shape, register
   allocation, branch displacement, or stack-layout differences.

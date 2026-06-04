@@ -258,3 +258,101 @@ Mask status:
   operands for both compare and clear.
 
 Result: not byte-closed.
+
+## 2026-06-03 Continuation Pass
+
+Scope constraints:
+
+- Continued only `OtRunPartyRecoveryEvent`, `Oregon32.exe` RVA `0x000165f0`.
+- Wrote only the assigned fresh WIP TU and this notes file.
+- No manifest, backlog, exact scaffold, generated scaffold, or product source
+  promotion edits.
+
+Build setup:
+
+- `O:\` was available and the full candidate build succeeded there, avoiding
+  the prior long-path/link-command issue.
+- Default baseline output:
+  `a\partyrecovery_current_20260603`.
+- Probe batch outputs:
+  `a\partyrecovery_probe2_20260603`,
+  `a\partyrecovery_probe3_20260603`.
+- Diagnostic backend-flag output:
+  `a\partyrecovery_norecy_20260603`.
+
+Default full-build measurement:
+
+| Symbol | Candidate RVA | Raw diff |
+| --- | ---: | ---: |
+| `@OtRunPartyRecoveryEvent_000165f0_SemanticCandidate@4` | `0x0005eee0` | `113/139` |
+
+Added default-disabled fresh probes in
+`src/otwin/_recovery/trail/run_party_recovery_event_fresh_20260603_wip.cpp`.
+The fresh TU now also defines empty local dependency stubs so macro-enabled
+full builds link normally instead of requiring `/FORCE:UNRESOLVED`.
+
+Probe batch 2:
+
+| Symbol | Candidate RVA | Raw diff | Result |
+| --- | ---: | ---: | --- |
+| `?OtRunPartyRecoveryEventDirectShortSubscript_20260603_Wip@TrailEventRunner_004165f0_fresh@@QAEXXZ` | `0x0005fd30` | `113/139` | Tie; same cached pending-slot pointer. |
+| `?OtRunPartyRecoveryEventShortCastSubscript_20260603_Wip@TrailEventRunner_004165f0_fresh@@QAEXXZ` | `0x0005fdc0` | `113/139` | Tie; explicit short casts collapse away. |
+| `?OtRunPartyRecoveryEventVolatileIndex_20260603_Wip@TrailEventRunner_004165f0_fresh@@QAEXXZ` | `0x0005fe50` | `135/139` | Regressed; volatile index spills/reshapes the prologue. |
+| `?OtRunPartyRecoveryEventForLoop_20260603_Wip@TrailEventRunner_004165f0_fresh@@QAEXXZ` | `0x0005fef0` | `113/139` | Tie; `for` loop normalizes to current shape. |
+| `?OtRunPartyRecoveryEventIndexNameOffset_20260603_Wip@TrailEventRunner_004165f0_fresh@@QAEXXZ` | `0x0005ff80` | `114/139` | Regressed; name-offset local perturbs body scheduling. |
+| `?OtRunPartyRecoveryEventIndexAfterCount_20260603_Wip@TrailEventRunner_004165f0_fresh@@QAEXXZ` | `0x00060010` | `116/139` | Regressed; moving clear around count/send changes branches. |
+| `?OtRunPartyRecoveryEventGotoSkip_20260603_Wip@TrailEventRunner_004165f0_fresh@@QAEXXZ` | `0x000600b0` | `120/139` | Regressed; explicit skip label changes prologue/body shape. |
+| `?OtRunPartyRecoveryEventIndexAndOne_20260603_Wip@TrailEventRunner_004165f0_fresh@@QAEXXZ` | `0x00060140` | `113/139` | Tie; register `one` plus register index still caches slot in `EBP`. |
+
+Probe batch 3:
+
+| Symbol | Candidate RVA | Raw diff | Result |
+| --- | ---: | ---: | --- |
+| `?OtRunPartyRecoveryEventVolatileBaseSubscript_20260603_Wip@TrailEventRunner_004165f0_fresh@@QAEXXZ` | `0x0005fd30` | `113/139` | Tie; volatile base-subscript still becomes cached slot. |
+| `?OtRunPartyRecoveryEventVolatileBaseRecompute_20260603_Wip@TrailEventRunner_004165f0_fresh@@QAEXXZ` | `0x0005fdc0` | `113/139` | Tie; explicit base recompute is optimized away. |
+| `?OtRunPartyRecoveryEventVolatileBaseOneRecompute_20260603_Wip@TrailEventRunner_004165f0_fresh@@QAEXXZ` | `0x0005fe50` | `113/139` | Tie; register `one` does not change register roles. |
+| `?OtRunPartyRecoveryEventVolatileArrayCast_20260603_Wip@TrailEventRunner_004165f0_fresh@@QAEXXZ` | `0x0005fee0` | `113/139` | Tie; array cast normalizes to the same code. |
+| `?OtRunPartyRecoveryEventSplitVolatileBlocks_20260603_Wip@TrailEventRunner_004165f0_fresh@@QAEXXZ` | `0x0005ff70` | `112/139` | Not real progress; one-byte gain is call-displacement/layout only. |
+
+Best new source-shape disassembly remains the cached-slot form:
+
+```asm
+0f bf c7          movsx eax,di
+8d 6c 86 2a       lea   ebp,[esi+eax*4+2a]
+39 5d 00          cmp   [ebp],ebx
+75 60             jne   skip
+...
+c7 45 00 00 00 00 00    mov [ebp],0
+```
+
+Original remains:
+
+```asm
+0f bf ef          movsx ebp,di
+39 5c ae 2a       cmp   [esi+ebp*4+2a],ebx
+75 62             jne   skip
+...
+c7 44 ae 2a 00 00 00 00 mov [esi+ebp*4+2a],0
+```
+
+Diagnostic `/d2norecy` build:
+
+| Symbol | Candidate RVA | Raw diff | Result |
+| --- | ---: | ---: | --- |
+| `@OtRunPartyRecoveryEvent_000165f0_SemanticCandidate@4` | `0x0005eca0` | `98/139` | Better raw count, but still same non-maskable cached-slot loop. |
+
+`/d2norecy` also changes later send-message scheduling and is not a legal
+closure as a global build flag. More importantly, it does not fix the core
+register/instruction mismatch.
+
+Mask status:
+
+- No mask is proposed.
+- Remaining differences are not confined to relocation, IAT, direct-call, or
+  global-address operands.
+- The hard blocker is still opcode/register/instruction-length drift in the
+  loop body: VC4 keeps choosing `EBP` for the selected pending-flag address
+  while the original keeps `EBP` as the sign-extended member index and uses
+  scaled `[esi+ebp*4+0x2a]` operands for both compare and clear.
+
+Result: not byte-closed and not mask-valid.

@@ -105,3 +105,50 @@ Changed files owned by this pass:
 
 - `src/otwin/_recovery/trail/run_broken_wagon_axle_event_20260603_wip.cpp`
 - `docs/recovery/trail/run_broken_wagon_axle_event_2026_06_03_notes.md`
+
+## 2026-06-03 parallel pass follow-up
+
+Builds were run from the short `O:\` path, with outputs under `a\...`.
+Other dirty worker files were left untouched.
+
+Retained WIP verification:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\otmatch\build-match-candidates.ps1 -Toolchain LegacyMsvc -VcToolsRoot C:\msdev -OutputDirectory a\bwa-axle-20260603-final -DefaultOptimization /Od -SemanticOptimization /O1 -ExtraCompileFlags /DOTWIN_ENABLE_RUN_BROKEN_WAGON_AXLE_EVENT_20260603_WIP=1
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\otmatch\diff-symbol-bytes.ps1 -OriginalPath "Sample\Oregon Trail CD\OTWIN32\Oregon32.exe" -OriginalRva 0x000172d0 -Size 0x71 -CandidatePath a\bwa-axle-20260603-final\otwin-match-candidates.dll -CandidateMapPath a\bwa-axle-20260603-final\otwin-match-candidates.map -CandidateSymbol "?OtRunBrokenWagonAxleEventProbeE_20260603@TrailEventRunner_BrokenWagonAxle_20260603@@QAEXXZ" -DumpHex
+```
+
+Final retained best remains:
+
+- Symbol:
+  `?OtRunBrokenWagonAxleEventProbeE_20260603@TrailEventRunner_BrokenWagonAxle_20260603@@QAEXXZ`
+- Artifact:
+  `a/bwa-axle-20260603-final/otwin-match-candidates.dll`
+- Candidate RVA: `0x0005fc90`
+- Raw residual: `41/113`
+- Raw diff offsets:
+  `0x02, 0x03, 0x04, 0x05, 0x0c, 0x0d, 0x0e, 0x0f, 0x18, 0x19, 0x1a, 0x1b, 0x20, 0x21, 0x22, 0x23, 0x26, 0x27, 0x28, 0x29, 0x2a, 0x2b, 0x2c, 0x2d, 0x30, 0x35, 0x38, 0x39, 0x3a, 0x40, 0x41, 0x42, 0x43, 0x44, 0x46, 0x4a, 0x4d, 0x50, 0x5b, 0x64, 0x69`.
+
+Temporary tail/lifetime probes M-Q were tried by appending live candidates after
+ProbeL, then removed to preserve the stable WIP shape. Each used ProbeE's
+resolver setup and varied the post-call tail declarations or final axle store:
+route flags as a register local, spare flag as register/non-register, explicit
+`char* + 0x5a` flag pointer arithmetic, and final store through
+`g_journeyState->wagon_axles`. In
+`a/bwa-axle-20260603-probes-mq`, all of ProbeM, ProbeN, ProbeO, ProbeP, and
+ProbeQ measured `103/113`. The same appended-probe build also degraded ProbeE
+to `103/113`, confirming this lane's TU-layout sensitivity rather than exposing
+a better semantic body.
+
+The hard blocker is unchanged: after legal relocation/IAT/direct-call masks,
+ProbeE still has real opcode/register drift at the resolver supply-count load
+and the tail allocation. The original uses `AX/EAX` for the supply push, reloads
+`g_journeyState` into `ECX`, uses `EDI` for `route_stop_flags`, keeps route
+flags in `SI`, keeps the spare mask in `DX`, stores flags through `[EDI]`, and
+stores the final axle count through `[ECX+0xa0]`. ProbeE still uses `DX/EDX`
+for the supply push, reloads the journey into `EDI`, computes the flag pointer
+in `EDX`, uses `CX` for the spare mask, stores flags through `[EDX]`, and
+stores the final axle count through `[EDI+0xa0]`.
+
+No byte-close or mask-valid semantic body was found in this follow-up. No new
+source probe was retained.
