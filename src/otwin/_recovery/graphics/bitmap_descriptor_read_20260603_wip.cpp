@@ -3,6 +3,11 @@
 // The manifest WIP name calls this a bitmap descriptor read, but Ghidra and the
 // surrounding guidebook dialog code show that it refreshes the guidebook text
 // and title for the current page/resource index.
+//
+// 2026-06-04 checkpoint: keep this TU gated unless explicitly probing with
+// /DOTWIN_ENABLE_BITMAP_DESCRIPTOR_READ_20260603_WIP=1. BdrWipA remains the
+// closest readable source shape at 70/196; the BdrHybrid naked oracle is
+// mask-only at 48/196 but is not a readable semantic candidate.
 
 #if !defined(_MSC_VER) || !defined(_M_IX86)
 #error "This match-candidate file must be compiled with 32-bit MSVC."

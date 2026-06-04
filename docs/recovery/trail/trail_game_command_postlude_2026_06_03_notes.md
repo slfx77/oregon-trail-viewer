@@ -102,6 +102,72 @@ around the already-aligned tail. None fixed the hard bytes: VC4 still emits the
 `PTR_wsprintfA` load before the primary-score load and still reloads the second
 score through `EAX` instead of the original `ECX`.
 
+## 2026-06-04 Checkpoint
+
+Fresh build artifact:
+
+```text
+a/postlude_2fc30_20260604_wrap_o
+```
+
+Build command, run from `O:\` to avoid long linker object paths:
+
+```text
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\otmatch\build-match-candidates.ps1 -Toolchain LegacyMsvc -VcToolsRoot C:\msdev -OutputDirectory a\postlude_2fc30_20260604_wrap_o -DefaultOptimization /Od -SemanticOptimization /O1
+```
+
+Result: success. A first attempt from `C:\Users\mmc99\source\repos\OTWINRe`
+failed at link because the object path list was too long; `O:` is subst'd to the
+repo root and resolves that.
+
+Focused diffs from the fresh artifact:
+
+- `?InsertRankedScoreTrailMicro9@TrailGameScoreList_0042fc30@@QAEHHH@Z`: `25 / 232`
+- `?InsertRankedScorePreClearValueLocals@TrailGameScoreListPostlude_0042fc30@@QAEHHH@Z`: `26 / 232`
+- `?InsertRankedScorePointerAlias@TrailGameScoreListPostlude_0042fc30@@QAEHHH@Z`: `26 / 232`
+- `_OtTrailGameCommandPostlude_0002fc30_Wip`: `220 / 232`
+
+Fresh `TrailMicro9` raw diff offsets:
+
+```text
+0x14, 0x15, 0x16, 0x17,
+0xab, 0xac, 0xad, 0xae, 0xaf, 0xb0, 0xb1, 0xb2, 0xb3,
+0xb6, 0xb7, 0xb8, 0xb9,
+0xc1, 0xc7,
+0xc9, 0xca, 0xcb, 0xcc,
+0xd6, 0xd7
+```
+
+The extra fresh-build byte versus the prior saved `24 / 232` result is part of
+the `mov edi, [PTR_wsprintfA]` absolute operand (`0xac`), so the mask/legal
+classification does not change. Non-mask drift remains:
+
+- `0xaa-0xb3`: candidate emits `mov edi, [PTR_wsprintfA]` before
+  `mov eax, [esp+18h]`; original loads the primary score first.
+- `0xc0-0xc7`: candidate reloads the second score through `EAX` and pushes
+  `EAX`; original uses `ECX`.
+
+Manifest summary against `a/postlude_2fc30_20260604_wrap_o`: `156 / 856`
+failures in the current shared WIP workspace, including
+`FUN_0042fc30_0002fc30`. This is not a promotion-ready artifact.
+
+One additional source-only variant pass was started with direct `wsprintfA`,
+global pointer-call, and primary-slot alias forms in this isolated WIP TU. The
+added public C++ symbols made the full candidate DLL link fail with
+`LINK : fatal error LNK1141: failure during build of exports file`, so the
+variant block was removed rather than leaving the lane unbuildable. The already
+existing direct-call cluster form demonstrates the useful negative result: it
+gets the argument load order and `ECX` reload shape, but emits direct `call`
+instructions instead of the original cached `call edi` form and is far from
+byte-close as a whole.
+
 ## Status
 
-Not byte-closed. Best residual remains the saved cluster candidate at `24 / 232`, with the real blocker limited to the `wsprintfA` call setup schedule. The assigned WIP TU preserves a readable, isolated source shape and the failed targeted variants without touching the manifest, exact scaffold, backlog, product source, or shared trial file.
+Not byte-closed. Best residual remains the cluster candidate
+`?InsertRankedScoreTrailMicro9@TrailGameScoreList_0042fc30@@QAEHHH@Z`
+(`25 / 232` in the fresh `a/postlude_2fc30_20260604_wrap_o` build, previously
+`24 / 232` in the saved artifact due only to relocation-byte drift). The real
+blocker remains the `wsprintfA` setup schedule: source forms either preserve
+cached `call edi` and miss the primary/secondary reload order, or get the reload
+order with direct calls and lose the original call shape. No promotion candidate
+was found.

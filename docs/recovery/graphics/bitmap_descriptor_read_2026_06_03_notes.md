@@ -109,3 +109,103 @@ Those ranges cover only page-index globals, app-instance globals, the title
 prefix address, and KERNEL32/USER32 import/function-pointer operands. No
 semantic instruction bytes differ in the hybrid oracle, but it remains a
 hybrid oracle rather than a readable product-semantic close.
+
+## 2026-06-04 checkpoint
+
+Scope stayed limited to `FUN_0040ad80_0000ad80`, RVA `0x0000ad80`, size
+`0x000000c4`. `O:` already existed as a real drive, so the VC4 link was run
+through a short repo alias:
+
+```powershell
+subst T: C:\Users\mmc99\source\repos\OTWINRe
+```
+
+Default build from the short alias:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File tools\otmatch\build-match-candidates.ps1 `
+  -Toolchain LegacyMsvc -VcToolsRoot C:\msdev `
+  -OutputDirectory a\bdr_ad80_20260604_build1 `
+  -DefaultOptimization /Od -SemanticOptimization /O1
+```
+
+Result: succeeded. The same command from the long `C:\Users\...` path to
+`a\bdr_ad80_20260604_base` failed at `link.exe` with
+`The filename or extension is too long`.
+
+Full manifest summary for `a\bdr_ad80_20260604_build1`:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File tools\otmatch\match-functions.ps1 `
+  -ManifestPath tools\otmatch\functions.vc40-real-cpp.csv `
+  -OriginalPath "Sample\Oregon Trail CD\OTWIN32\Oregon32.exe" `
+  -OriginalDllPath "Sample\Oregon Trail CD\OTWIN32\OREGON32.DLL" `
+  -CandidatePath a\bdr_ad80_20260604_build1\otwin-match-candidates.dll `
+  -CandidateMapPath a\bdr_ad80_20260604_build1\otwin-match-candidates.map `
+  -CandidateLcmtPath a\bdr_ad80_20260604_build1\otwin-match-candidates-lcmt.dll `
+  -CandidateLcmtMapPath a\bdr_ad80_20260604_build1\otwin-match-candidates-lcmt.map `
+  -CandidateDllcrtPath a\bdr_ad80_20260604_build1\otwin-match-candidates-dllcrt.dll `
+  -CandidateDllcrtMapPath a\bdr_ad80_20260604_build1\otwin-match-candidates-dllcrt.map `
+  -SummaryOnly -AllowMismatches
+```
+
+Result: `match: 700`, `mismatch: 156`; AD80 is one of the expected WIP
+failures in this dirty shared worktree. The manifest row still resolves to
+`_OtBitmapDescriptorRead_0000ad80_Wip` from
+`src_otwin__recovery_root_scaffold_drain_to_0_wip.obj`, with raw residual
+`193 / 196`.
+
+Readable app-side probes in the default artifact:
+
+| Symbol | Raw residual |
+| --- | ---: |
+| `_OtShowGuidebookResourceText_0000ad80_Wip` | 70 / 196 |
+| `_OtShowGuidebookResourceTextAlt2_0000ad80_Wip` | 181 / 196 |
+| `_OtShowGuidebookResourceTextAlt3_0000ad80_Wip` | 127 / 196 |
+| `_OtGuidebookDialogResourceTitle_0040ad80_CandidateA` | 70 / 196 |
+| `_OtGuidebookDialogResourceTitle_0040ad80_CandidateF` | 70 / 196 |
+| `_OtGuidebookDialogResourceTitle_0040ad80_CandidateI` | 123 / 196 |
+| `_OtGuidebookDialogResourceText_0040ad80_Hybrid` | 48 / 196 |
+
+Owned graphics WIP TU probe build:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File tools\otmatch\build-match-candidates.ps1 `
+  -Toolchain LegacyMsvc -VcToolsRoot C:\msdev `
+  -OutputDirectory a\bdr_ad80_20260604_bdr_enabled1 `
+  -DefaultOptimization /Od -SemanticOptimization /O1 `
+  -ExtraCompileFlags /DOTWIN_ENABLE_BITMAP_DESCRIPTOR_READ_20260603_WIP=1
+```
+
+Result: succeeded. Lane-local residuals:
+
+| Symbol | Raw residual |
+| --- | ---: |
+| `_OtGuidebookDialogTextRefresh_0040ad80_BdrWipA` | 70 / 196 |
+| `_OtGuidebookDialogTextRefresh_0040ad80_BdrWipB` | 183 / 196 |
+| `_OtGuidebookDialogTextRefresh_0040ad80_BdrWipC` | 123 / 196 |
+| `_OtGuidebookDialogTextRefresh_0040ad80_BdrHybrid` | 48 / 196 |
+
+Best readable candidate for this lane:
+`_OtGuidebookDialogTextRefresh_0040ad80_BdrWipA` in
+`a\bdr_ad80_20260604_bdr_enabled1`, raw residual `70 / 196`.
+
+Best mask-only oracle:
+`_OtGuidebookDialogTextRefresh_0040ad80_BdrHybrid` in
+`a\bdr_ad80_20260604_bdr_enabled1`, raw residual `48 / 196`. The remaining
+bytes are the same legal data/import operands as the 2026-06-03 analysis, but
+this remains a naked hybrid oracle and not readable semantic C++.
+
+Hard blocker:
+the tied readable `70 / 196` forms disassemble identically. VC4 hoists
+`g_appInstance` into `esi` before `push 0Ah` for `FindResourceA`, while the
+original pushes the `RT_RCDATA` type first and then loads `esi`. In the
+`LoadStringA` block, the best readable form computes/pushes the suffix pointer
+before adding `0x7d0` and uses `ecx` for the module argument; the original
+reloads page index into `eax` and app instance into `esi` before `not ecx`,
+then pushes suffix/resource/module. Source shapes that force earlier
+resource-id or module evaluation lose the matched suffix-scan/tail schedule and
+worsen to `123 / 196` or more. This is not a one-iteration readable close.

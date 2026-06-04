@@ -75,6 +75,8 @@ struct TrailEventRunner_00416e40_20260602 {
     void OtRunAbandonedWagonEventBranchMerged_20260602_Wip();
     void OtRunAbandonedWagonEventBranchMergedRegisterList_20260603_Wip();
     void OtRunAbandonedWagonEventBranchMergedZeroedRegister_20260603_Wip();
+    void OtRunAbandonedWagonEventBranchMergedNoEventAlias_20260604_Wip();
+    void OtRunAbandonedWagonEventBranchMergedNoEventAliasZeroed_20260604_Wip();
 };
 #pragma pack(pop)
 
@@ -483,6 +485,116 @@ void TrailEventRunner_00416e40_20260602::
             g_trailEventDialogWindow,
             0x477,
             static_cast<unsigned short>(event->message_count),
+            reinterpret_cast<long>(g_trailEventMessageBuffer));
+    }
+
+    delete adjustments;
+}
+
+// Mirrors the branch-merged candidate, but does not materialize a separate
+// source-level event pointer. This matches the wagon-fire shape that let VC4
+// keep the raw allocation in EDI and the durable adjustment list in ESI.
+void TrailEventRunner_00416e40_20260602::
+    OtRunAbandonedWagonEventBranchMergedNoEventAlias_20260604_Wip()
+{
+    EventAdjustmentListGlobalNew_00416e40* adjustments =
+        new EventAdjustmentListGlobalNew_00416e40;
+
+    if (OtRandomBelow_RealCpp(2) != 0) {
+        adjustments->entries[3] =
+            static_cast<short>(OtRandomBelow_RealCpp(3) + 1);
+    }
+    if (OtRandomBelow_RealCpp(2) != 0) {
+        adjustments->entries[4] =
+            static_cast<short>(OtRandomBelow_RealCpp(3) + 1);
+    }
+    if (OtRandomBelow_RealCpp(2) != 0) {
+        adjustments->entries[5] =
+            static_cast<short>(OtRandomBelow_RealCpp(3) + 1);
+    }
+    if (OtRandomBelow_RealCpp(2) != 0) {
+        adjustments->entries[2] =
+            static_cast<short>(OtRandomBelow_RealCpp(21) + 20);
+    }
+    if (OtRandomBelow_RealCpp(2) != 0) {
+        adjustments->entries[1] =
+            static_cast<short>(OtRandomBelow_RealCpp(3) + 1);
+    }
+
+    OtPrimeActiveTrailEventContextDependency_00416e40();
+    adjustments->OtApplyEventAdjustmentListDependency_00416e40();
+    if (adjustments->OtHasEventAdjustmentEntriesDependency_00416e40() != 0) {
+        g_abandonedWagonFormattedAdjustmentCount_00416e40 =
+            adjustments->OtFormatEventAdjustmentListDependency_00416e40(
+                g_abandonedWagonFoundItemsText_00416e40);
+        g_trailEventRuntimeState.OtFormatGameMessageTextDependency_00416e40(
+            0x2f2);
+    } else {
+        g_trailEventRuntimeState.OtFormatGameMessageTextDependency_00416e40(
+            0x2f3);
+    }
+
+    if (OtCountLivingPartyMembers_RealCpp(g_journeyState) > 0 ||
+        message_count == 1) {
+        PTR_SendMessageA_0040feb0(
+            g_trailEventDialogWindow,
+            0x477,
+            static_cast<unsigned short>(message_count),
+            reinterpret_cast<long>(g_trailEventMessageBuffer));
+    }
+
+    delete adjustments;
+}
+
+// Same no-event-alias shape, but forces the source-level adjustment-list
+// variable to exist before the new-expression so VC4 has a chance to assign it
+// to ESI before choosing a raw allocation temporary.
+void TrailEventRunner_00416e40_20260602::
+    OtRunAbandonedWagonEventBranchMergedNoEventAliasZeroed_20260604_Wip()
+{
+    register EventAdjustmentListGlobalNew_00416e40* adjustments = 0;
+    adjustments = new EventAdjustmentListGlobalNew_00416e40;
+
+    if (OtRandomBelow_RealCpp(2) != 0) {
+        adjustments->entries[3] =
+            static_cast<short>(OtRandomBelow_RealCpp(3) + 1);
+    }
+    if (OtRandomBelow_RealCpp(2) != 0) {
+        adjustments->entries[4] =
+            static_cast<short>(OtRandomBelow_RealCpp(3) + 1);
+    }
+    if (OtRandomBelow_RealCpp(2) != 0) {
+        adjustments->entries[5] =
+            static_cast<short>(OtRandomBelow_RealCpp(3) + 1);
+    }
+    if (OtRandomBelow_RealCpp(2) != 0) {
+        adjustments->entries[2] =
+            static_cast<short>(OtRandomBelow_RealCpp(21) + 20);
+    }
+    if (OtRandomBelow_RealCpp(2) != 0) {
+        adjustments->entries[1] =
+            static_cast<short>(OtRandomBelow_RealCpp(3) + 1);
+    }
+
+    OtPrimeActiveTrailEventContextDependency_00416e40();
+    adjustments->OtApplyEventAdjustmentListDependency_00416e40();
+    if (adjustments->OtHasEventAdjustmentEntriesDependency_00416e40() != 0) {
+        g_abandonedWagonFormattedAdjustmentCount_00416e40 =
+            adjustments->OtFormatEventAdjustmentListDependency_00416e40(
+                g_abandonedWagonFoundItemsText_00416e40);
+        g_trailEventRuntimeState.OtFormatGameMessageTextDependency_00416e40(
+            0x2f2);
+    } else {
+        g_trailEventRuntimeState.OtFormatGameMessageTextDependency_00416e40(
+            0x2f3);
+    }
+
+    if (OtCountLivingPartyMembers_RealCpp(g_journeyState) > 0 ||
+        message_count == 1) {
+        PTR_SendMessageA_0040feb0(
+            g_trailEventDialogWindow,
+            0x477,
+            static_cast<unsigned short>(message_count),
             reinterpret_cast<long>(g_trailEventMessageBuffer));
     }
 

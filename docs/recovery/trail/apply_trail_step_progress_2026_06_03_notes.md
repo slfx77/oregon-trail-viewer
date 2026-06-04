@@ -68,6 +68,63 @@ Not maskable:
 Conclusion: not promotable. Only the direct-call range is legally maskable; the
 remaining bytes are opcode/register/scheduling differences.
 
+## 2026-06-04 Checkpoint
+
+Default isolated WIP variant changed from `0` to `5` in
+`src/otwin/_recovery/trail/apply_trail_step_progress_20260603_wip.cpp`.
+This makes the no-override focused build use the best shape found in the
+existing variant harness.
+
+Best 2026-06-04 candidate:
+
+- Decorated symbol:
+  `?OtApplyTrailStepProgress_20260603@JourneyState_00019bd0_20260603_Wip@@QAEXH@Z`
+- Mini-build artifact:
+  `a/apply_step_20260604_default_v5_final`
+- Diff artifacts:
+  `a/apply_step_20260604_default_v5_final/diff.txt`
+  and `a/apply_step_20260604_default_v5_final/diff_disasm.txt`
+- Result: `16/365` raw residual.
+- Residual offsets:
+
+```text
+0xe3, 0xe4, 0xe5, 0xe6,
+0x11c, 0x11d, 0x11e, 0x11f, 0x120, 0x121, 0x122, 0x123,
+0x124, 0x125, 0x126, 0x127
+```
+
+The variant sweep found the same `16/365` residual for variants `5`, `7`, `8`,
+`9`, and `10`. Variants `0`, `1`, and `6` stayed at `31/365`; variants `2`,
+`3`, and `4` regressed to about `100/365`. The sweep artifacts are under
+`a/apply_step_20260604_variant_sweep`.
+
+Mask assessment after the improvement:
+
+- `0xe3-0xe6` is still the legal direct-call `rel32` operand for the local
+  health-score probe.
+- `0x11c-0x127` is not maskable. The original loads `weather_factor` from `BX`
+  before the second multiply, then loads stack-local `effective_oxen`. Variant
+  `5` loads stack-local `effective_oxen` first, multiplies by it, then reloads
+  `weather_factor` from `BX`. This is real instruction-order/register drift in
+  the product schedule, not a relocation or call-target byte range.
+
+Verification in this dirty WIP tree:
+
+- Full default-disabled build:
+  `a/as4fd`, succeeded. Longer final artifact paths hit VC4's command-line
+  length limit during link, so this short path is the final full-build
+  verification artifact.
+- Full manifest match on `a/as4fd`:
+  `156/856` failures; this assigned row still fails through the manifest
+  symbol `_OtApplyTrailStepProgress_00019bd0_Wip`.
+- Manifest WIP symbol diff on `a/as4fd`:
+  `_OtApplyTrailStepProgress_00019bd0_Wip` remains `340/365`.
+- No-override focused mini build with
+  `/DOTWIN_ENABLE_APPLY_TRAIL_STEP_PROGRESS_20260603_WIP`:
+  `a/apply_step_20260604_default_v5_final`, `16/365`.
+
+No promotion attempted.
+
 ## Failed Probes
 
 - Renamed prior best into the `20260603` isolated WIP: `31/365`.

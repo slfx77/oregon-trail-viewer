@@ -237,3 +237,83 @@ The longer artifact path `a\umaa-20260604-baseline` failed at link time with
 the known VC4 command-line/filename-length limit; one-letter output directories
 were used for successful measurements. No manifest, backlog, product source,
 exact scaffold, or generated scaffold edits were made.
+
+## 2026-06-04 Checkpoint
+
+`O:` was already mounted as a real drive, so it was not remapped. A temporary
+`subst P: C:\Users\mmc99\source\repos\OTWINRe` was used for builds to keep
+VC4 source/object paths short while still writing artifacts under the repo's
+`a\update_mode_20260604_*` directories.
+
+The requested relative artifact shape failed from the full `C:\Users\...`
+path:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File tools\otmatch\build-match-candidates.ps1 `
+  -Toolchain LegacyMsvc -VcToolsRoot C:\msdev `
+  -OutputDirectory a\update_mode_20260604_base `
+  -DefaultOptimization /Od -SemanticOptimization /O1 `
+  -ExtraCompileFlags /DOTWIN_ENABLE_UPDATE_TRAIL_MODE_AFTER_ACTION_20260603_WIP=1
+```
+
+Result: link failed with `Program 'link.exe' failed to run: The filename or
+extension is too long`.
+
+The same normal candidate build succeeded from `P:\`:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File tools\otmatch\build-match-candidates.ps1 `
+  -Toolchain LegacyMsvc -VcToolsRoot C:\msdev `
+  -OutputDirectory a\update_mode_20260604_pbase `
+  -DefaultOptimization /Od -SemanticOptimization /O1 `
+  -ExtraCompileFlags /DOTWIN_ENABLE_UPDATE_TRAIL_MODE_AFTER_ACTION_20260603_WIP=1
+```
+
+Focused byte/disasm diff commands:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File tools\otmatch\diff-symbol-bytes.ps1 `
+  -OriginalPath "Sample\Oregon Trail CD\OTWIN32\Oregon32.exe" `
+  -OriginalRva 0x0002a790 -Size 0x106 `
+  -CandidatePath a\update_mode_20260604_pbase\otwin-match-candidates.dll `
+  -CandidateMapPath a\update_mode_20260604_pbase\otwin-match-candidates.map `
+  -CandidateSymbol "?OtUpdateTrailModeAfterAction_20260603_RealCpp@TrailModeState_0042a790_20260603@@QAEHPAX@Z" `
+  -DumpHex
+
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File tools\otmatch\diff-symbol-disasm.ps1 `
+  -OriginalPath "Sample\Oregon Trail CD\OTWIN32\Oregon32.exe" `
+  -OriginalRva 0x0002a790 -Size 0x106 `
+  -CandidatePath a\update_mode_20260604_pbase\otwin-match-candidates.dll `
+  -CandidateMapPath a\update_mode_20260604_pbase\otwin-match-candidates.map `
+  -CandidateSymbol "?OtUpdateTrailModeAfterAction_20260603_RealCpp@TrailModeState_0042a790_20260603@@QAEHPAX@Z"
+```
+
+Result: `74/262` raw residual, candidate RVA `0x0006b060`, unchanged diff
+offset set. After legal relocation and direct-call masks, the same two branch
+displacements remain non-maskable:
+
+```text
+0x69: original `74 78`, candidate `74 13`
+0xbf: original `74 bd`, candidate `74 c6`
+```
+
+Additional combination probes were built from `P:\` with short artifact names
+because longer names such as `a\update_mode_20260604_c01b_volatile_empty`
+failed at link with `LNK1141`.
+
+```text
+a\update_mode_20260604_v1  VOLATILE_RIVER_PROBE + EMPTY_ASM_BARRIER_PROBE       74/262
+a\update_mode_20260604_v2  ALIAS_RIVER_PROBE + EMPTY_ASM_BARRIER_PROBE          74/262
+a\update_mode_20260604_v3  SWITCH_RIVER_PROBE + EMPTY_ASM_BARRIER_PROBE         74/262
+a\update_mode_20260604_v4  SWITCH_RIVER_PROBE + VOLATILE_RIVER_PROBE + EMPTY    74/262
+a\update_mode_20260604_v5  SWITCH_RIVER_PROBE + ALIAS_RIVER_PROBE + EMPTY       74/262
+```
+
+All successful combination builds used candidate RVA `0x0006b330` and retained
+the same raw diff offset set as the normal candidate. No source-shape
+improvement was found; the current best readable candidate remains not
+promotable and not mask-only-valid.

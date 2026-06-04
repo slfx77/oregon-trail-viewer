@@ -37,7 +37,7 @@ extern "C" short __fastcall OtApplyTrailStepProgressHealthScoreProbe_20260603(
     JourneyState_00019bd0_20260603_Wip* journey);
 
 #if !defined(OTWIN_APPLY_TRAIL_STEP_PROGRESS_20260603_VARIANT)
-#define OTWIN_APPLY_TRAIL_STEP_PROGRESS_20260603_VARIANT 0
+#define OTWIN_APPLY_TRAIL_STEP_PROGRESS_20260603_VARIANT 5
 #endif
 
 #pragma optimize("s", off)

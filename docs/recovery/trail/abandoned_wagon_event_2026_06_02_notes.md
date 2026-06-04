@@ -174,3 +174,130 @@ BF 00 00 00 00     mov edi,0
 ```
 
 No promotion or manifest update was made.
+
+## Continuation, 2026-06-04
+
+Owned source updated:
+`src/otwin/_recovery/trail/abandoned_wagon_event_20260602_wip.cpp`.
+The TU remains default-disabled through
+`OTWIN_ENABLE_ABANDONED_WAGON_EVENT_20260602_WIP`.
+
+Added probes:
+
+- `?OtRunAbandonedWagonEventBranchMergedNoEventAlias_20260604_Wip@TrailEventRunner_00416e40_20260602@@QAEXXZ`
+- `?OtRunAbandonedWagonEventBranchMergedNoEventAliasZeroed_20260604_Wip@TrailEventRunner_00416e40_20260602@@QAEXXZ`
+
+The no-event-alias probe mirrors the wagon-fire source shape that previously
+fixed the same `ESI`/`EDI` allocation inversion: it removes the explicit
+`TrailEventRunner* event = this` alias and uses the member object's implicit
+`this` for `OtPrimeActiveTrailEventContextDependency_00416e40()` and
+`message_count`.
+
+The zeroed probe additionally splits the adjustment-list declaration:
+`register EventAdjustmentListGlobalNew_00416e40* adjustments = 0; adjustments =
+new EventAdjustmentListGlobalNew_00416e40;`. This was intended to make the
+source-level durable list variable exist before the compiler-managed raw
+allocation temporary.
+
+Focused `/GX` validation artifacts:
+
+```powershell
+C:\msdev\bin\cl.exe /nologo /c /Gd /Zl /O1 /GX `
+  /DOTWIN_ENABLE_ABANDONED_WAGON_EVENT_20260602_WIP=1 `
+  /Foa\abandoned_wagon_20260604_noevent_focused\abandoned_wagon_event_20260602_wip.obj `
+  src\otwin\_recovery\trail\abandoned_wagon_event_20260602_wip.cpp
+
+C:\msdev\bin\link.exe /nologo /DLL /NOENTRY /INCREMENTAL:NO /OPT:NOREF `
+  /DEBUG /FORCE:UNRESOLVED `
+  /MAP:a\abandoned_wagon_20260604_noevent_focused\abandoned-wagon-focused.map `
+  /OUT:a\abandoned_wagon_20260604_noevent_focused\abandoned-wagon-focused.dll `
+  a\abandoned_wagon_20260604_noevent_focused\abandoned_wagon_event_20260602_wip.obj
+```
+
+The same focused compile/link command was repeated with output directories
+`a\abandoned_wagon_20260604_zeroed_focused` and
+`a\abandoned_wagon_20260604_zeroed_register_focused` after adding the zeroed
+probe and then adding the `register` hint.
+
+Diff commands:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File tools\otmatch\diff-symbol-bytes.ps1 `
+  -OriginalPath "Sample\Oregon Trail CD\OTWIN32\Oregon32.exe" `
+  -OriginalRva 0x00016e40 -Size 0x176 `
+  -CandidatePath a\abandoned_wagon_20260604_zeroed_register_focused\abandoned-wagon-focused.dll `
+  -CandidateMapPath a\abandoned_wagon_20260604_zeroed_register_focused\abandoned-wagon-focused.map `
+  -CandidateSymbol "?OtRunAbandonedWagonEventBranchMergedNoEventAliasZeroed_20260604_Wip@TrailEventRunner_00416e40_20260602@@QAEXXZ" `
+  -DumpHex
+```
+
+Results:
+
+- Existing branch-merged probe rebuilt from the focused object:
+  `102/374`, candidate RVA `0x00001500`.
+- No-event-alias probe:
+  `103/374`, candidate RVA `0x000019b0`.
+- No-event-alias zeroed probe:
+  `100/374`, candidate RVA `0x00001b40`.
+- No-event-alias zeroed plus `register`:
+  `100/374`, candidate RVA `0x00001b40`.
+
+The lower raw residual for the zeroed probe is from focused-link address byte
+coincidence, not a source-shape closure. The non-maskable residual is still
+the same register-allocation blocker:
+
+```text
+0x2e, 0x2f, 0x3c, 0x40, 0x47, 0x6b, 0x89, 0xa7,
+0xc7, 0xe5, 0xef, 0xf6, 0x106, 0x15d
+```
+
+Representative original:
+
+```asm
+8b f8              mov edi,eax
+be 00 00 00 00     mov esi,0
+85 ff              test edi,edi
+8b cf              mov ecx,edi
+8b f0              mov esi,eax
+66 89 46 xx        mov [esi+xx],ax
+8b ce              mov ecx,esi
+56                 push esi
+```
+
+Representative 2026-06-04 zeroed candidate:
+
+```asm
+8b f0              mov esi,eax
+bf 00 00 00 00     mov edi,0
+85 f6              test esi,esi
+8b ce              mov ecx,esi
+8b f8              mov edi,eax
+66 89 47 xx        mov [edi+xx],ax
+8b cf              mov ecx,edi
+57                 push edi
+```
+
+Focused-link address/mask interpretation is otherwise unchanged from the
+2026-06-02 branch-merged analysis:
+
+- `0x005`, `0x017`, `0x16e`: focused-link `__except_list` artifact bytes.
+- `0x0c-0x0f`: EH handler pointer.
+- Direct call operands for `operator new`, the adjustment-list constructor,
+  `OtRandomBelow`, event helpers, and delete.
+- Global/static/IAT operands for the found-items text, formatted-count global,
+  runtime text state, journey state, dialog globals, message buffer, and
+  `SendMessageA`.
+
+The row is still not byte-identical and not mask-only-valid because the hard
+bytes above encode real opcode/ModRM/register choices. No manifest, backlog,
+product, or generated files were edited.
+
+Verification notes:
+
+- Default-disabled single-file compile passed:
+  `a\abandoned_wagon_20260604_disabled_compile\abandoned_wagon_event_20260602_wip.disabled.obj`.
+- A default-disabled full build to `a\abandoned_wagon_20260604_baseline`
+  compiled the tree but failed before link with PowerShell/native invocation
+  error `The filename or extension is too long` while calling `link.exe` from
+  the full `C:\Users\mmc99\source\repos\OTWINRe` path.
