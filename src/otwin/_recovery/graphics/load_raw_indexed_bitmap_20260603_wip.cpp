@@ -149,6 +149,34 @@ struct RawIndexedBitmapLoad_00410490_20260603Wip {
             const void* bitmap_resource_id);
 
     RawIndexedBitmapLoad_00410490_20260603Wip*
+        OtLoadRawIndexedBitmapArgSideEffectAlloc_00410490_Wip(
+            void* module,
+            int width,
+            int height,
+            const void* bitmap_resource_id);
+
+    RawIndexedBitmapLoad_00410490_20260603Wip*
+        OtLoadRawIndexedBitmapOrderedAllocFreeLocal_00410490_Wip(
+            void* module,
+            int width,
+            int height,
+            const void* bitmap_resource_id);
+
+    RawIndexedBitmapLoad_00410490_20260603Wip*
+        OtLoadRawIndexedBitmapInitialVolatileFreeLocal_00410490_Wip(
+            void* module,
+            int width,
+            int height,
+            const void* bitmap_resource_id);
+
+    RawIndexedBitmapLoad_00410490_20260603Wip*
+        OtLoadRawIndexedBitmapVolatileHandleDirectFree_00410490_Wip(
+            void* module,
+            int width,
+            int height,
+            const void* bitmap_resource_id);
+
+    RawIndexedBitmapLoad_00410490_20260603Wip*
         OtLoadRawIndexedBitmapScheduleReference_00410490_Wip(
             void* module,
             int width,
@@ -874,6 +902,218 @@ RawIndexedBitmapLoad_00410490_20260603Wip::
         resource_handle = bitmap->indexed_pixels_handle;
         ((volatile RawIndexedBitmapLoad_00410490_20260603Wip*)bitmap)->indexed_pixels =
             (unsigned char*)owned_pixels;
+        PTR_FreeResource_00410490_20260603((void*)resource_handle);
+        bitmap->indexed_pixels_handle = owned_pixels_handle;
+    }
+
+    return bitmap;
+}
+
+RawIndexedBitmapLoad_00410490_20260603Wip*
+RawIndexedBitmapLoad_00410490_20260603Wip::
+    OtLoadRawIndexedBitmapArgSideEffectAlloc_00410490_Wip(
+        void* module,
+        int width,
+        int height,
+        const void* bitmap_resource_id)
+{
+    register RawIndexedBitmapLoad_00410490_20260603Wip* bitmap = this;
+    register void* resource_info;
+    unsigned long owned_pixels_handle;
+    unsigned long resource_handle;
+    unsigned long resource_bytes;
+    void* owned_pixels;
+    register SizeofResourceFn_00410490_20260603 sizeof_resource;
+    register FreeResourceFn_00410490_20260603 free_resource;
+
+    bitmap->height = height;
+    bitmap->width = width;
+
+    bitmap->bitmap_info_handle =
+        PTR_GlobalAlloc_00410490_20260603(
+            (bitmap->indexed_pixels_handle = 0,
+             bitmap->bitmap_info = 0,
+             bitmap->indexed_pixels = 0,
+             0),
+            (bitmap->last_x = 0,
+             bitmap->last_y = 0,
+             bitmap->bitmap_info_handle = 0,
+             0x228));
+    bitmap->bitmap_info = PTR_GlobalLock_00410490_20260603(bitmap->bitmap_info_handle);
+
+    if (bitmap_resource_id != 0) {
+        resource_info =
+            PTR_FindResourceA_00410490_20260603(module, bitmap_resource_id, (const void*)0x0a);
+        bitmap->indexed_pixels_handle =
+            (unsigned long)PTR_LoadResource_00410490_20260603(module, resource_info);
+        bitmap->indexed_pixels =
+            (unsigned char*)PTR_LockResource_00410490_20260603(
+                (void*)bitmap->indexed_pixels_handle);
+        sizeof_resource = PTR_SizeofResource_00410490_20260603;
+        resource_bytes = (*sizeof_resource)(module, resource_info);
+        owned_pixels_handle = PTR_GlobalAlloc_00410490_20260603(0, resource_bytes);
+        owned_pixels = PTR_GlobalLock_00410490_20260603(owned_pixels_handle);
+        memcpy(owned_pixels, bitmap->indexed_pixels, resource_bytes);
+        resource_handle = bitmap->indexed_pixels_handle;
+        free_resource = PTR_FreeResource_00410490_20260603;
+        bitmap->indexed_pixels = (unsigned char*)owned_pixels;
+        (*free_resource)((void*)resource_handle);
+        bitmap->indexed_pixels_handle = owned_pixels_handle;
+    }
+
+    return bitmap;
+}
+
+RawIndexedBitmapLoad_00410490_20260603Wip*
+RawIndexedBitmapLoad_00410490_20260603Wip::
+    OtLoadRawIndexedBitmapOrderedAllocFreeLocal_00410490_Wip(
+        void* module,
+        int width,
+        int height,
+        const void* bitmap_resource_id)
+{
+    register RawIndexedBitmapLoad_00410490_20260603Wip* bitmap = this;
+    register void* resource_info;
+    unsigned long owned_pixels_handle;
+    unsigned long resource_handle;
+    unsigned long resource_bytes;
+    void* owned_pixels;
+    register SizeofResourceFn_00410490_20260603 sizeof_resource;
+    register FreeResourceFn_00410490_20260603 free_resource;
+
+    bitmap->height = height;
+    bitmap->width = width;
+    bitmap->last_x = 0;
+    bitmap->last_y = 0;
+    bitmap->bitmap_info_handle = 0;
+
+    bitmap->bitmap_info_handle =
+        PTR_GlobalAlloc_00410490_20260603(
+            (bitmap->indexed_pixels_handle = 0,
+             bitmap->bitmap_info = 0,
+             bitmap->indexed_pixels = 0,
+             0),
+            0x228);
+    bitmap->bitmap_info = PTR_GlobalLock_00410490_20260603(bitmap->bitmap_info_handle);
+
+    if (bitmap_resource_id != 0) {
+        resource_info =
+            PTR_FindResourceA_00410490_20260603(module, bitmap_resource_id, (const void*)0x0a);
+        bitmap->indexed_pixels_handle =
+            (unsigned long)PTR_LoadResource_00410490_20260603(module, resource_info);
+        bitmap->indexed_pixels =
+            (unsigned char*)PTR_LockResource_00410490_20260603(
+                (void*)bitmap->indexed_pixels_handle);
+        sizeof_resource = PTR_SizeofResource_00410490_20260603;
+        resource_bytes = (*sizeof_resource)(module, resource_info);
+        owned_pixels_handle = PTR_GlobalAlloc_00410490_20260603(0, resource_bytes);
+        owned_pixels = PTR_GlobalLock_00410490_20260603(owned_pixels_handle);
+        memcpy(owned_pixels, bitmap->indexed_pixels, resource_bytes);
+        resource_handle = bitmap->indexed_pixels_handle;
+        free_resource = PTR_FreeResource_00410490_20260603;
+        bitmap->indexed_pixels = (unsigned char*)owned_pixels;
+        (*free_resource)((void*)resource_handle);
+        bitmap->indexed_pixels_handle = owned_pixels_handle;
+    }
+
+    return bitmap;
+}
+
+RawIndexedBitmapLoad_00410490_20260603Wip*
+RawIndexedBitmapLoad_00410490_20260603Wip::
+    OtLoadRawIndexedBitmapInitialVolatileFreeLocal_00410490_Wip(
+        void* module,
+        int width,
+        int height,
+        const void* bitmap_resource_id)
+{
+    register RawIndexedBitmapLoad_00410490_20260603Wip* bitmap = this;
+    register void* resource_info;
+    unsigned long owned_pixels_handle;
+    unsigned long resource_handle;
+    unsigned long resource_bytes;
+    void* owned_pixels;
+    register SizeofResourceFn_00410490_20260603 sizeof_resource;
+    register FreeResourceFn_00410490_20260603 free_resource;
+
+    bitmap->height = height;
+    bitmap->width = width;
+    ((volatile RawIndexedBitmapLoad_00410490_20260603Wip*)bitmap)->last_x = 0;
+    ((volatile RawIndexedBitmapLoad_00410490_20260603Wip*)bitmap)->last_y = 0;
+    ((volatile RawIndexedBitmapLoad_00410490_20260603Wip*)bitmap)->bitmap_info_handle = 0;
+    ((volatile RawIndexedBitmapLoad_00410490_20260603Wip*)bitmap)->indexed_pixels_handle = 0;
+    ((volatile RawIndexedBitmapLoad_00410490_20260603Wip*)bitmap)->bitmap_info = 0;
+    ((volatile RawIndexedBitmapLoad_00410490_20260603Wip*)bitmap)->indexed_pixels = 0;
+
+    bitmap->bitmap_info_handle = PTR_GlobalAlloc_00410490_20260603(0, 0x228);
+    bitmap->bitmap_info = PTR_GlobalLock_00410490_20260603(bitmap->bitmap_info_handle);
+
+    if (bitmap_resource_id != 0) {
+        resource_info =
+            PTR_FindResourceA_00410490_20260603(module, bitmap_resource_id, (const void*)0x0a);
+        bitmap->indexed_pixels_handle =
+            (unsigned long)PTR_LoadResource_00410490_20260603(module, resource_info);
+        bitmap->indexed_pixels =
+            (unsigned char*)PTR_LockResource_00410490_20260603(
+                (void*)bitmap->indexed_pixels_handle);
+        sizeof_resource = PTR_SizeofResource_00410490_20260603;
+        resource_bytes = (*sizeof_resource)(module, resource_info);
+        owned_pixels_handle = PTR_GlobalAlloc_00410490_20260603(0, resource_bytes);
+        owned_pixels = PTR_GlobalLock_00410490_20260603(owned_pixels_handle);
+        memcpy(owned_pixels, bitmap->indexed_pixels, resource_bytes);
+        resource_handle = bitmap->indexed_pixels_handle;
+        free_resource = PTR_FreeResource_00410490_20260603;
+        bitmap->indexed_pixels = (unsigned char*)owned_pixels;
+        (*free_resource)((void*)resource_handle);
+        bitmap->indexed_pixels_handle = owned_pixels_handle;
+    }
+
+    return bitmap;
+}
+
+RawIndexedBitmapLoad_00410490_20260603Wip*
+RawIndexedBitmapLoad_00410490_20260603Wip::
+    OtLoadRawIndexedBitmapVolatileHandleDirectFree_00410490_Wip(
+        void* module,
+        int width,
+        int height,
+        const void* bitmap_resource_id)
+{
+    register RawIndexedBitmapLoad_00410490_20260603Wip* bitmap = this;
+    register void* resource_info;
+    unsigned long owned_pixels_handle;
+    volatile unsigned long resource_handle;
+    unsigned long resource_bytes;
+    void* owned_pixels;
+    register SizeofResourceFn_00410490_20260603 sizeof_resource;
+
+    bitmap->height = height;
+    bitmap->width = width;
+    bitmap->last_x = 0;
+    bitmap->last_y = 0;
+    bitmap->bitmap_info_handle = 0;
+    bitmap->indexed_pixels_handle = 0;
+    bitmap->bitmap_info = 0;
+    bitmap->indexed_pixels = 0;
+
+    bitmap->bitmap_info_handle = PTR_GlobalAlloc_00410490_20260603(0, 0x228);
+    bitmap->bitmap_info = PTR_GlobalLock_00410490_20260603(bitmap->bitmap_info_handle);
+
+    if (bitmap_resource_id != 0) {
+        resource_info =
+            PTR_FindResourceA_00410490_20260603(module, bitmap_resource_id, (const void*)0x0a);
+        bitmap->indexed_pixels_handle =
+            (unsigned long)PTR_LoadResource_00410490_20260603(module, resource_info);
+        bitmap->indexed_pixels =
+            (unsigned char*)PTR_LockResource_00410490_20260603(
+                (void*)bitmap->indexed_pixels_handle);
+        sizeof_resource = PTR_SizeofResource_00410490_20260603;
+        resource_bytes = (*sizeof_resource)(module, resource_info);
+        owned_pixels_handle = PTR_GlobalAlloc_00410490_20260603(0, resource_bytes);
+        owned_pixels = PTR_GlobalLock_00410490_20260603(owned_pixels_handle);
+        memcpy(owned_pixels, bitmap->indexed_pixels, resource_bytes);
+        resource_handle = bitmap->indexed_pixels_handle;
+        bitmap->indexed_pixels = (unsigned char*)owned_pixels;
         PTR_FreeResource_00410490_20260603((void*)resource_handle);
         bitmap->indexed_pixels_handle = owned_pixels_handle;
     }

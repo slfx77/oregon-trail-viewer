@@ -251,3 +251,105 @@ Mask legality and caveats:
 Promotable: no. The new attempt-2 lane now ties the prior cross-TU best at
 `64/170`, but no byte-identical or mask-only-valid semantic candidate was
 found in this pass.
+
+## 2026-06-04 continuation
+
+Build/output directories used:
+
+- Full baseline attempt with absolute `O:\a\move_ctrl_20260604_baseline\vc40`
+  failed before compile because `build-match-candidates.ps1` joins
+  `-OutputDirectory` to the repo root and cannot accept an absolute drive path.
+- Full baseline attempt with repo-relative
+  `a\move_ctrl_20260604_baseline\vc40` compiled objects but failed to launch
+  the linker from the long `C:\Users\...` path:
+  `Program 'link.exe' failed to run: The filename or extension is too long`.
+- Full baseline attempt from short subst path `R:\` into
+  `a\move_ctrl_20260604_baseline_subst\vc40` compiled objects but hit the
+  current shared full-link blocker:
+  `LINK : fatal error LNK1141: failure during build of exports file`.
+- Focused unchanged attempt-2 revalidation: `a\move_ctrl_20260604_probe0`.
+- New focused probe batches: `a\move_ctrl_20260604_variants1`,
+  `a\move_ctrl_20260604_variants2`, and
+  `a\move_ctrl_20260604_variants3`.
+- Default-disabled single-TU compile check:
+  `a\move_ctrl_20260604_disabled_compile`.
+
+Build method:
+
+- Focused probe DLLs compile only
+  `src/otwin/_recovery/app/move_control_to_dialog_coords_20260603_attempt2_wip.cpp`
+  with VC4 flags `/nologo /c /Gd /Zl /O1` and
+  `/DOT_MOVE_CONTROL_20260603_ATTEMPT2_ENABLE_PROBES=1`, then link that object
+  as a minimal `/DLL /NOENTRY` image for `diff-symbol-bytes.ps1`.
+- The normal disabled compile omitted the probe macro and produced a 132-byte
+  inert object, preserving default-disabled behavior.
+
+Revalidated references:
+
+- `_OtMoveControlToDialogCoordsPlainChildFirstAliasOn_20260603_Wip`:
+  `64/170` in `a\move_ctrl_20260604_variants3`, candidate RVA `0x000017c0`.
+- `_OtMoveControlToDialogCoordsVolatileChildAliasOn_20260603_Wip`:
+  `67/170` in `a\move_ctrl_20260604_variants3`, candidate RVA `0x000010b0`.
+
+New measured probes in `a\move_ctrl_20260604_variants3`:
+
+- `_OtMoveControlToDialogCoordsPrecomputedPointsAliasOn_20260604_Wip`:
+  `64/170`, candidate RVA `0x000020c0`.
+- `_OtMoveControlToDialogCoordsCallAssignAliasOn_20260604_Wip`: `85/170`.
+- `_OtMoveControlToDialogCoordsCallAssignLateArgsAliasOn_20260604_Wip`:
+  `85/170`.
+- `_OtMoveControlToDialogCoordsRegisterChildPlainAliasOn_20260604_Wip`:
+  `85/170`.
+- `_OtMoveControlToDialogCoordsRegisterRightBottomAliasOn_20260604_Wip`:
+  `88/170`.
+- `_OtMoveControlToDialogCoordsBottomRightDeclAliasOn_20260604_Wip`:
+  `100/170`.
+- `_OtMoveControlToDialogCoordsBottomFirstLoadAliasOn_20260604_Wip`:
+  `102/170`.
+- `_OtMoveControlToDialogCoordsDirectScreenAliasOn_20260604_Wip`: `119/170`.
+- `_OtMoveControlToDialogCoordsPlainSizeFromArgsAliasOn_20260604_Wip`:
+  `138/170`.
+- `_OtMoveControlToDialogCoordsRegisterChildSizeFromArgsAliasOn_20260604_Wip`:
+  `143/170`.
+- `_OtMoveControlToDialogCoordsRegisterChildSizeTempsAliasOn_20260604_Wip`:
+  `145/170`.
+
+Best new 2026-06-04 probe:
+
+- Symbol: `_OtMoveControlToDialogCoordsPrecomputedPointsAliasOn_20260604_Wip`.
+- Artifact dir: `a\move_ctrl_20260604_variants3`.
+- Candidate image: `a\move_ctrl_20260604_variants3\move-control-attempt2.dll`.
+- Candidate map: `a\move_ctrl_20260604_variants3\move-control-attempt2.map`.
+- Candidate RVA: `0x000020c0`.
+- Raw diff count: `64/170`.
+- Raw diff offsets:
+  `0xe, 0xf, 0x10, 0x11, 0x1d, 0x1e, 0x1f, 0x20, 0x21, 0x22, 0x23, 0x24, 0x25, 0x3d, 0x3e, 0x3f, 0x40, 0x41, 0x42, 0x43, 0x44, 0x45, 0x46, 0x47, 0x48, 0x49, 0x4a, 0x50, 0x53, 0x58, 0x5a, 0x5c, 0x5e, 0x5f, 0x60, 0x61, 0x62, 0x66, 0x67, 0x68, 0x6a, 0x6b, 0x6c, 0x6e, 0x70, 0x71, 0x72, 0x7e, 0x82, 0x85, 0x88, 0x89, 0x8a, 0x8b, 0x8c, 0x8d, 0x8e, 0x8f, 0x90, 0x91, 0x9e, 0x9f, 0xa0, 0xa1`.
+
+Mask legality:
+
+- Legal mask candidates remain unchanged:
+  `0x0e-0x11` (`IsWindow` pointer operand),
+  `0x3d-0x40` (`GetWindowRect` pointer/call operand), and
+  `0x9e-0xa1` (`SetWindowPos` pointer/call operand).
+- Applying only those legal address ranges still leaves `52` non-maskable
+  differing bytes.
+
+2026-06-04 findings:
+
+- `PrecomputedPointsAliasOn` ties the best `64/170` result, but VC4 folds the
+  precomputed point locals back into the same `ScreenToClient` schedule, so it
+  does not improve the non-maskable `0x41-0x4a` drift.
+- `register child_id` and call-assignment probes recover more of the original
+  arithmetic schedule, but they lengthen the function and shift the shared
+  epilogue target from the original `0xa2` shape to `0xa6`, regressing to
+  `85/170`.
+- `DirectScreenAliasOn` forces LEA-before-call shape for the screen points, but
+  emits direct global pointer calls instead of caching `ScreenToClient` in
+  `ebp`; that regresses to `119/170`.
+- Non-volatile `cx/cy` size expressions and width/height temps do not help;
+  VC4 rewrites the tail and regresses to `138/170` or worse.
+
+Promotable: no. No byte-identical or mask-only-valid semantic candidate was
+found. The best 2026-06-04 probe only ties the previous `64/170` residual, and
+the hard blockers remain real instruction-order/register-schedule differences,
+not maskable address operands.

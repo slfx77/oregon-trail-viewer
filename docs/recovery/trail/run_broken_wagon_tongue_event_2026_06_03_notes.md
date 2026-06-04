@@ -112,3 +112,92 @@ No byte-closed or mask-valid body was found. The best retained source-only WIP
 is ProbeB at `38/113` raw residual, a substantial improvement over the prior
 `58/113` tongue source-only floor, but the remaining bytes are not legal
 relocation/import/direct-call masks.
+
+## 2026-06-04 follow-up
+
+Scope remained limited to:
+
+- `src/otwin/_recovery/trail/run_broken_wagon_tongue_event_20260603_wip.cpp`
+- `docs/recovery/trail/run_broken_wagon_tongue_event_2026_06_03_notes.md`
+
+No manifest, backlog, exact scaffold, generated file, product TU, or sibling
+WIP lane was edited.
+
+Fresh default-disabled baseline:
+
+- Build artifact: `a\tongue_20260604_default\otwin-match-candidates.dll`
+- Built from `O:\` after `subst O: C:\Users\mmc99\source\repos\OTWINRe`
+  because launching the build from the long `C:\...` path hit the Windows
+  `link.exe` command-line length limit.
+- Default-disabled map has no
+  `TrailEventRunner_RunBrokenWagonTongue_20260603` symbols.
+- Full manifest summary:
+  `Function match failures: 156/856`.
+- Current manifest symbol:
+  `?OtRunBrokenWagonTongueEventAlt1_00417350_RealCpp@TrailEventRunner_00417350@@QAEXXZ`
+  at candidate RVA `0x000546b0`, residual `101/113`.
+
+Fresh enabled retained-probe scan:
+
+- Build artifact: `a\tongue_20260604_run_base\otwin-match-candidates.dll`
+- Enabled with
+  `/DOTWIN_ENABLE_RUN_BROKEN_WAGON_TONGUE_EVENT_20260603_WIP`.
+
+| Probe | Candidate RVA | Raw residual |
+| --- | ---: | ---: |
+| ProbeA | `0x0005fed0` | `59/113` |
+| ProbeB | `0x0005ff40` | `38/113` |
+| ProbeC | `0x0005ffc0` | `59/113` |
+| ProbeD | `0x00060030` | `59/113` |
+| ProbeE | `0x000600a0` | `59/113` |
+| ProbeF | `0x00060110` | `59/113` |
+| ProbeG | `0x00060180` | `62/113` |
+| ProbeH | `0x000601f0` | `90/113` |
+| ProbeI | `0x00060260` | `103/113` |
+| ProbeJ | `0x000602e0` | `38/113` |
+| ProbeK | `0x00060360` | `59/113` |
+| ProbeL | `0x000603d0` | `59/113` |
+
+Final retained-source verification:
+
+- Build artifact: `a\tongue_20260604_final_enabled\otwin-match-candidates.dll`
+- ProbeB:
+  `?OtRunBrokenWagonTongueEventProbeB_20260603@TrailEventRunner_RunBrokenWagonTongue_20260603@@QAEXXZ`,
+  candidate RVA `0x0005ff40`, residual `38/113`.
+- ProbeJ:
+  `?OtRunBrokenWagonTongueEventProbeJ_20260603@TrailEventRunner_RunBrokenWagonTongue_20260603@@QAEXXZ`,
+  candidate RVA `0x000602e0`, residual `38/113`.
+- Both tied probes have the same raw diff offsets:
+  `0x02, 0x03, 0x04, 0x05, 0x0c, 0x0d, 0x0e, 0x0f, 0x18, 0x19, 0x1a, 0x1b, 0x20, 0x21, 0x22, 0x23, 0x26, 0x27, 0x28, 0x29, 0x2a, 0x2b, 0x2c, 0x2d, 0x30, 0x35, 0x38, 0x39, 0x3a, 0x40, 0x41, 0x42, 0x43, 0x44, 0x46, 0x4a, 0x64, 0x69`.
+
+2026-06-04 discarded source probes:
+
+- Temporary ProbeM-ProbeP artifact:
+  `a\tongue_20260604_probe_m_to_p\otwin-match-candidates.dll`.
+  ProbeM `103/113`, ProbeN `103/113`, ProbeO `101/113`, ProbeP `103/113`.
+  This batch also perturbed retained ProbeB to `57/113` and ProbeJ to
+  `103/113`, so the source was not retained.
+- Temporary ProbeQ-ProbeR artifact:
+  `a\tongue_20260604_probe_q_r\otwin-match-candidates.dll`.
+  ProbeQ `103/113`, ProbeR `103/113`; retained ProbeB stayed at `38/113`.
+  This batch was also removed.
+- One transient ProbeB shape in `a\tongue_20260604_probe_m_to_p` did reload
+  `g_journeyState` into `edx` and compute `&route_stop_flags` in `edi`, but it
+  flipped the route/mask registers to `mov cx,[edi]`, `mov si,cx`,
+  `and si,8`, which worsened the residual. ProbeQ/ProbeR attempted to preserve
+  the `edx`/`edi` tail while forcing route flags back into `si`; both degraded
+  to `103/113`.
+
+Hard blockers remain unchanged:
+
+- `0x30` and `0x35`: original `mov ax,[ecx+0a2h]` / `push eax`; retained
+  ProbeB/ProbeJ emit `mov dx,[ecx+0a2h]` / `push edx`.
+- `0x40`, `0x46`, `0x4a`, `0x64`, and `0x69`: retained ProbeB/ProbeJ still
+  swap the tail journey pointer and route-stop pointer registers relative to
+  the original (`edi`/`edx` instead of `edx`/`edi`).
+
+Conclusion for this pass:
+
+No byte-identical or mask-only-valid semantic candidate was found. The best
+documented retained candidate remains ProbeB, with ProbeJ as an equivalent tied
+shape, both at `38/113` raw residual in the fresh 2026-06-04 enabled artifact.

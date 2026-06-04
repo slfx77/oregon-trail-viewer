@@ -249,3 +249,97 @@ Conclusion:
 No byte-close or mask-valid semantic body found. Best residual remains
 `39/112` raw on `ProbeB`; after legal masks, the blocker is still real
 instruction/register allocation, not relocation noise.
+
+## Worker pass - 2026-06-04
+
+Scope:
+
+- Stayed on `OtRunBrokenWagonWheelEvent` only.
+- Edited only
+  `src/otwin/_recovery/trail/run_broken_wagon_wheel_event_20260603_wip.cpp`
+  and this notes file.
+- Did not edit manifest, backlog, exact scaffold, product source, or generated
+  files.
+- Built from `O:\` because the same build from the long `C:\Users\...` path
+  still fails at link with `The filename or extension is too long`.
+
+Baseline/default-disabled verification:
+
+- Default-disabled build before edits:
+  `a\wheel_20260604_base_o\otwin-match-candidates.dll`.
+- Default-disabled full manifest summary was the existing dirty workspace
+  state: `156/856` failures, including `OtRunBrokenWagonWheelEvent`.
+- Manifest-row candidate
+  `?OtRunBrokenWagonWheelEventAlt12_004173d0_RealCpp@TrailEventRunner_004173d0@@QAEXXZ`
+  remained `103/112` raw residual at candidate RVA `0x00055250`.
+- Retained adjacent Alt candidate
+  `?OtRunBrokenWagonWheelEventAlt23_004173d0_RealCpp@TrailEventRunner_004173d0@@QAEXXZ`
+  remained `39/112` raw residual at candidate RVA `0x00055780`.
+
+Enabled WIP probe verification:
+
+- Enabled build:
+  `a\wheel_20260604_guard_enabled\otwin-match-candidates.dll`
+  with `/DOTWIN_ENABLE_RUN_BROKEN_WAGON_WHEEL_EVENT_20260603_WIP=1`.
+- Best raw residual:
+  `?OtRunBrokenWagonWheelEventProbeN_20260603@TrailEventRunner_BrokenWagonWheelTail_20260603@@QAEXXZ`,
+  candidate RVA `0x00060810`, `38/112` raw residual.
+- `ProbeN` is not a better semantic/code-shape candidate than `ProbeB`; the
+  one-byte raw improvement is a coincidental direct-call displacement byte.
+  Disassembly is otherwise the same hard-miss shape as `ProbeB`.
+- Stable clearer reference:
+  `?OtRunBrokenWagonWheelEventProbeB_20260603@TrailEventRunner_BrokenWagonWheel_20260603@@QAEXXZ`,
+  candidate RVA `0x0005ff40`, `39/112` raw residual.
+- Confirmed the June 4 extra symbols (`ProbeY`, `ProbeAA`, etc.) are absent
+  from the normal enabled map unless the second macro below is enabled.
+
+June 4 extra probes:
+
+- Added a second default-disabled guard:
+  `/DOTWIN_ENABLE_RUN_BROKEN_WAGON_WHEEL_EVENT_20260604_EXTRA_WIP=1`.
+- Extra probes `ProbeY` through `ProbeAF` are retained behind that guard to
+  document the stopped source-shape attempts without perturbing normal 20260603
+  WIP probe layout.
+- Measured in `a\wheel_20260604_probe2` before adding the second guard:
+
+| Probe | Candidate RVA | Raw residual | Notes |
+| --- | ---: | ---: | --- |
+| `ProbeY` | `0x000607f0` | `45/112` | Cast-to-int supply expression sign-extends and moves the source load before `push 2`. |
+| `ProbeZ` | `0x00060860` | `103/112` | Non-register event form destroys the useful direct `LoadStringA` schedule. |
+| `ProbeAA` | `0x000608e0` | `39/112` | Ties `ProbeB`; same `DX/EDX` supply and `ECX/SI` tail hard miss. |
+| `ProbeAB` | `0x00060950` | `103/112` | `+ 0` supply coercion destroys the useful shape. |
+| `ProbeAC` | `0x000609d0` | `42/112` | Tail tweak does not reach target tail registers. |
+| `ProbeAD` | `0x00060a40` | `103/112` | Spare-local ordering regresses the direct-call shape. |
+| `ProbeAE` | `0x00060ac0` | `103/112` | Register spare-local ordering regresses the direct-call shape. |
+| `ProbeAF` | `0x00060b40` | `55/112` | Char-pointer tail gets the `CX` mask family but wrong pointer/value registers and longer tail. |
+
+Final default-disabled guardrail:
+
+- Final default-disabled build:
+  `a\wheel_20260604_final_disabled\otwin-match-candidates.dll`.
+- Final default-disabled full manifest summary remained `156/856` failures,
+  including `OtRunBrokenWagonWheelEvent`.
+- Final default-disabled `Alt12` residual remained `103/112`; `Alt23`
+  remained `39/112`.
+
+Hard blocker:
+
+- Legal masks are still only the relocation/IAT/direct-call/data-address
+  ranges previously listed.
+- After those legal masks, the remaining bytes are real instruction/register
+  allocation:
+  - target `mov ax,[ecx+9eh]` / `push eax`; useful probes emit
+    `mov dx,[ecx+9eh]` / `push edx`;
+  - target `ESI=&route_stop_flags`, `DX=route_stop_flags`, `CX=spare_mask`;
+    useful probes emit `ECX=&route_stop_flags`, `DX=route_stop_flags`,
+    `SI=spare_mask`.
+- Source forms that reach `AX/EAX` for the resolver argument still schedule the
+  `g_journeyState` load before `push 2` and/or regress the tail, so they are
+  not mask-only-valid.
+
+Conclusion:
+
+No byte-identical or mask-only-valid semantic body found. Best raw residual for
+the guarded WIP build is `38/112` on `ProbeN`, but the promotable assessment is
+unchanged from `ProbeB`: the remaining non-maskable drift is real VC4 allocator
+shape, not relocation noise.

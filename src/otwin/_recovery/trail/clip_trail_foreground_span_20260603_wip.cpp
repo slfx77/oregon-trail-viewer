@@ -149,6 +149,102 @@ struct TrailForegroundSpan_20260603_065d0 {
         void* dc,
         unsigned int clip_start,
         unsigned int clip_end);
+    void OtClipTrailForegroundSpanAlt55_004065d0_RealCpp(
+        void* dc,
+        unsigned int clip_start,
+        unsigned int clip_end);
+    void OtClipTrailForegroundSpanAlt56_004065d0_RealCpp(
+        void* dc,
+        unsigned int clip_start,
+        unsigned int clip_end);
+    void OtClipTrailForegroundSpanAlt57_004065d0_RealCpp(
+        void* dc,
+        unsigned int clip_start,
+        unsigned int clip_end);
+    void OtClipTrailForegroundSpanAlt58_004065d0_RealCpp(
+        void* dc,
+        unsigned int clip_start,
+        unsigned int clip_end);
+    void OtClipTrailForegroundSpanAlt59_004065d0_RealCpp(
+        void* dc,
+        unsigned int clip_start,
+        unsigned int clip_end);
+    void OtClipTrailForegroundSpanAlt60_004065d0_RealCpp(
+        void* dc,
+        unsigned int clip_start,
+        unsigned int clip_end);
+    void OtClipTrailForegroundSpanAlt61_004065d0_RealCpp(
+        void* dc,
+        unsigned int clip_start,
+        unsigned int clip_end);
+    void OtClipTrailForegroundSpanAlt62_004065d0_RealCpp(
+        void* dc,
+        unsigned int clip_start,
+        unsigned int clip_end);
+    void OtClipTrailForegroundSpanAlt63_004065d0_RealCpp(
+        void* dc,
+        unsigned int clip_start,
+        unsigned int clip_end);
+    void OtClipTrailForegroundSpanAlt64_004065d0_RealCpp(
+        void* dc,
+        unsigned int clip_start,
+        unsigned int clip_end);
+    void OtClipTrailForegroundSpanAlt65_004065d0_RealCpp(
+        void* dc,
+        unsigned int clip_start,
+        unsigned int clip_end);
+    void OtClipTrailForegroundSpanAlt66_004065d0_RealCpp(
+        void* dc,
+        unsigned int clip_start,
+        unsigned int clip_end);
+    void OtClipTrailForegroundSpanAlt67_004065d0_RealCpp(
+        void* dc,
+        unsigned int clip_start,
+        unsigned int clip_end);
+    void OtClipTrailForegroundSpanAlt68_004065d0_RealCpp(
+        void* dc,
+        unsigned int clip_start,
+        unsigned int clip_end);
+    void OtClipTrailForegroundSpanAlt69_004065d0_RealCpp(
+        void* dc,
+        unsigned int clip_start,
+        unsigned int clip_end);
+    void OtClipTrailForegroundSpanAlt70_004065d0_RealCpp(
+        void* dc,
+        unsigned int clip_start,
+        unsigned int clip_end);
+    void OtClipTrailForegroundSpanAlt71_004065d0_RealCpp(
+        void* dc,
+        unsigned int clip_start,
+        unsigned int clip_end);
+    void OtClipTrailForegroundSpanAlt72_004065d0_RealCpp(
+        void* dc,
+        unsigned int clip_start,
+        unsigned int clip_end);
+    void OtClipTrailForegroundSpanAlt73_004065d0_RealCpp(
+        void* dc,
+        unsigned int clip_start,
+        unsigned int clip_end);
+    void OtClipTrailForegroundSpanAlt74_004065d0_RealCpp(
+        void* dc,
+        unsigned int clip_start,
+        unsigned int clip_end);
+    void OtClipTrailForegroundSpanAlt75_004065d0_RealCpp(
+        void* dc,
+        unsigned int clip_start,
+        unsigned int clip_end);
+    void OtClipTrailForegroundSpanAlt76_004065d0_RealCpp(
+        void* dc,
+        unsigned int clip_start,
+        unsigned int clip_end);
+    void OtClipTrailForegroundSpanAlt77_004065d0_RealCpp(
+        void* dc,
+        unsigned int clip_start,
+        unsigned int clip_end);
+    void OtClipTrailForegroundSpanAlt78_004065d0_RealCpp(
+        void* dc,
+        unsigned int clip_start,
+        unsigned int clip_end);
 };
 #pragma pack(pop)
 
@@ -1662,6 +1758,1380 @@ void TrailForegroundSpan_20260603_065d0::
         foreground_strip.OtBlitWrappedPositionedBitmapDependency_20260603_065d0(
             dc,
             route_probe,
+            0);
+        clipped_span_width = static_cast<short>(original_width);
+    }
+}
+
+void TrailForegroundSpan_20260603_065d0::
+    OtClipTrailForegroundSpanAlt55_004065d0_RealCpp(
+        void* dc,
+        unsigned int clip_start,
+        unsigned int clip_end)
+{
+    OtAdvanceTrailViewportStripScrollDependency_20260603_065d0(
+        clip_start,
+        clip_end);
+
+    int route_probe = route_strip_clip_x;
+    int foreground_probe = foreground_clip_x;
+    if (route_probe - foreground_probe < 0) {
+        void* brush;
+        Rect_20260603_065d0 fill_rect;
+        int fill_right;
+
+        clipped_span_start = static_cast<short>(foreground_probe);
+        foreground_strip.OtBlitWrappedPositionedBitmapDependency_20260603_065d0(
+            dc,
+            0,
+            0);
+        brush = OtCreateTrailGroundBrushDependency_20260603_065d0(dc);
+        fill_rect = foreground_fill_rect;
+        fill_right = foreground_clip_x;
+        fill_rect.left = route_strip_clip_x;
+        fill_rect.right = fill_right;
+        PTR_FillRect_20260603_065d0(dc, &fill_rect, brush);
+        PTR_DeleteObject_20260603_065d0(brush);
+        return;
+    }
+
+    short clipped_width = clipped_span_width;
+    if (route_probe < foreground_probe + clipped_width) {
+        int original_width = clipped_width;
+        clipped_width =
+            static_cast<short>(
+                clipped_width -
+                static_cast<short>(route_probe));
+        clipped_width =
+            static_cast<short>(
+                clipped_width +
+                static_cast<short>(foreground_probe));
+        clipped_span_start = static_cast<short>(route_probe);
+        route_probe = original_width;
+        int clipped_width_int = clipped_width;
+        clipped_span_width = clipped_width;
+        route_probe -= clipped_width_int;
+        foreground_strip.OtBlitWrappedPositionedBitmapDependency_20260603_065d0(
+            dc,
+            route_probe,
+            0);
+        clipped_span_width = static_cast<short>(original_width);
+    }
+}
+
+void TrailForegroundSpan_20260603_065d0::
+    OtClipTrailForegroundSpanAlt56_004065d0_RealCpp(
+        void* dc,
+        unsigned int clip_start,
+        unsigned int clip_end)
+{
+    OtAdvanceTrailViewportStripScrollDependency_20260603_065d0(
+        clip_start,
+        clip_end);
+
+    int route_probe = route_strip_clip_x;
+    int foreground_probe = foreground_clip_x;
+    if (foreground_probe - route_probe > 0) {
+        void* brush;
+        Rect_20260603_065d0 fill_rect;
+        int fill_right;
+
+        clipped_span_start = static_cast<short>(foreground_probe);
+        foreground_strip.OtBlitWrappedPositionedBitmapDependency_20260603_065d0(
+            dc,
+            0,
+            0);
+        brush = OtCreateTrailGroundBrushDependency_20260603_065d0(dc);
+        fill_rect = foreground_fill_rect;
+        fill_right = foreground_clip_x;
+        fill_rect.left = route_strip_clip_x;
+        fill_rect.right = fill_right;
+        PTR_FillRect_20260603_065d0(dc, &fill_rect, brush);
+        PTR_DeleteObject_20260603_065d0(brush);
+        return;
+    }
+
+    short clipped_width = clipped_span_width;
+    if (route_probe < foreground_probe + clipped_width) {
+        int original_width = clipped_width;
+        clipped_width =
+            static_cast<short>(
+                clipped_width -
+                static_cast<short>(route_probe));
+        clipped_width =
+            static_cast<short>(
+                clipped_width +
+                static_cast<short>(foreground_probe));
+        clipped_span_start = static_cast<short>(route_probe);
+        route_probe = original_width;
+        int clipped_width_int = clipped_width;
+        clipped_span_width = clipped_width;
+        route_probe -= clipped_width_int;
+        foreground_strip.OtBlitWrappedPositionedBitmapDependency_20260603_065d0(
+            dc,
+            route_probe,
+            0);
+        clipped_span_width = static_cast<short>(original_width);
+    }
+}
+
+void TrailForegroundSpan_20260603_065d0::
+    OtClipTrailForegroundSpanAlt57_004065d0_RealCpp(
+        void* dc,
+        unsigned int clip_start,
+        unsigned int clip_end)
+{
+    OtAdvanceTrailViewportStripScrollDependency_20260603_065d0(
+        clip_start,
+        clip_end);
+
+    int route_probe = route_strip_clip_x;
+    int foreground_probe = foreground_clip_x;
+    if ((route_probe >= foreground_probe) == 0) {
+        void* brush;
+        Rect_20260603_065d0 fill_rect;
+        int fill_right;
+
+        clipped_span_start = static_cast<short>(foreground_probe);
+        foreground_strip.OtBlitWrappedPositionedBitmapDependency_20260603_065d0(
+            dc,
+            0,
+            0);
+        brush = OtCreateTrailGroundBrushDependency_20260603_065d0(dc);
+        fill_rect = foreground_fill_rect;
+        fill_right = foreground_clip_x;
+        fill_rect.left = route_strip_clip_x;
+        fill_rect.right = fill_right;
+        PTR_FillRect_20260603_065d0(dc, &fill_rect, brush);
+        PTR_DeleteObject_20260603_065d0(brush);
+        return;
+    }
+
+    short clipped_width = clipped_span_width;
+    if (route_probe < foreground_probe + clipped_width) {
+        int original_width = clipped_width;
+        clipped_width =
+            static_cast<short>(
+                clipped_width -
+                static_cast<short>(route_probe));
+        clipped_width =
+            static_cast<short>(
+                clipped_width +
+                static_cast<short>(foreground_probe));
+        clipped_span_start = static_cast<short>(route_probe);
+        route_probe = original_width;
+        int clipped_width_int = clipped_width;
+        clipped_span_width = clipped_width;
+        route_probe -= clipped_width_int;
+        foreground_strip.OtBlitWrappedPositionedBitmapDependency_20260603_065d0(
+            dc,
+            route_probe,
+            0);
+        clipped_span_width = static_cast<short>(original_width);
+    }
+}
+
+void TrailForegroundSpan_20260603_065d0::
+    OtClipTrailForegroundSpanAlt58_004065d0_RealCpp(
+        void* dc,
+        unsigned int clip_start,
+        unsigned int clip_end)
+{
+    OtAdvanceTrailViewportStripScrollDependency_20260603_065d0(
+        clip_start,
+        clip_end);
+
+    register int route_probe = route_strip_clip_x;
+    register int foreground_probe = foreground_clip_x;
+    if (route_probe < foreground_probe) {
+        void* brush;
+        Rect_20260603_065d0 fill_rect;
+        int fill_right;
+
+        clipped_span_start = static_cast<short>(foreground_probe);
+        foreground_strip.OtBlitWrappedPositionedBitmapDependency_20260603_065d0(
+            dc,
+            0,
+            0);
+        brush = OtCreateTrailGroundBrushDependency_20260603_065d0(dc);
+        fill_rect = foreground_fill_rect;
+        fill_right = foreground_clip_x;
+        fill_rect.left = route_strip_clip_x;
+        fill_rect.right = fill_right;
+        PTR_FillRect_20260603_065d0(dc, &fill_rect, brush);
+        PTR_DeleteObject_20260603_065d0(brush);
+        return;
+    }
+
+    short clipped_width = clipped_span_width;
+    if (route_probe < foreground_probe + clipped_width) {
+        int original_width = clipped_width;
+        clipped_width =
+            static_cast<short>(
+                clipped_width -
+                static_cast<short>(route_probe));
+        clipped_width =
+            static_cast<short>(
+                clipped_width +
+                static_cast<short>(foreground_probe));
+        clipped_span_start = static_cast<short>(route_probe);
+        route_probe = original_width;
+        int clipped_width_int = clipped_width;
+        clipped_span_width = clipped_width;
+        route_probe -= clipped_width_int;
+        foreground_strip.OtBlitWrappedPositionedBitmapDependency_20260603_065d0(
+            dc,
+            route_probe,
+            0);
+        clipped_span_width = static_cast<short>(original_width);
+    }
+}
+
+void TrailForegroundSpan_20260603_065d0::
+    OtClipTrailForegroundSpanAlt59_004065d0_RealCpp(
+        void* dc,
+        unsigned int clip_start,
+        unsigned int clip_end)
+{
+    OtAdvanceTrailViewportStripScrollDependency_20260603_065d0(
+        clip_start,
+        clip_end);
+
+    int route_probe;
+    int foreground_probe;
+    route_probe = route_strip_clip_x;
+    foreground_probe = foreground_clip_x;
+    if (route_probe < foreground_probe) {
+        void* brush;
+        Rect_20260603_065d0 fill_rect;
+        int fill_right;
+
+        clipped_span_start = static_cast<short>(foreground_probe);
+        foreground_strip.OtBlitWrappedPositionedBitmapDependency_20260603_065d0(
+            dc,
+            0,
+            0);
+        brush = OtCreateTrailGroundBrushDependency_20260603_065d0(dc);
+        fill_rect = foreground_fill_rect;
+        fill_right = foreground_clip_x;
+        fill_rect.left = route_strip_clip_x;
+        fill_rect.right = fill_right;
+        PTR_FillRect_20260603_065d0(dc, &fill_rect, brush);
+        PTR_DeleteObject_20260603_065d0(brush);
+        return;
+    }
+
+    short clipped_width = clipped_span_width;
+    if (route_probe < foreground_probe + clipped_width) {
+        int original_width = clipped_width;
+        clipped_width =
+            static_cast<short>(
+                clipped_width -
+                static_cast<short>(route_probe));
+        clipped_width =
+            static_cast<short>(
+                clipped_width +
+                static_cast<short>(foreground_probe));
+        clipped_span_start = static_cast<short>(route_probe);
+        route_probe = original_width;
+        int clipped_width_int = clipped_width;
+        clipped_span_width = clipped_width;
+        route_probe -= clipped_width_int;
+        foreground_strip.OtBlitWrappedPositionedBitmapDependency_20260603_065d0(
+            dc,
+            route_probe,
+            0);
+        clipped_span_width = static_cast<short>(original_width);
+    }
+}
+
+void TrailForegroundSpan_20260603_065d0::
+    OtClipTrailForegroundSpanAlt60_004065d0_RealCpp(
+        void* dc,
+        unsigned int clip_start,
+        unsigned int clip_end)
+{
+    OtAdvanceTrailViewportStripScrollDependency_20260603_065d0(
+        clip_start,
+        clip_end);
+
+    int route_probe = route_strip_clip_x;
+    int foreground_probe = foreground_clip_x;
+    if (route_probe >= foreground_probe) {
+        short clipped_width = clipped_span_width;
+        if (route_probe < foreground_probe + clipped_width) {
+            int original_width = clipped_width;
+            clipped_width =
+                static_cast<short>(
+                    clipped_width -
+                    static_cast<short>(route_probe));
+            clipped_width =
+                static_cast<short>(
+                    clipped_width +
+                    static_cast<short>(foreground_probe));
+            clipped_span_start = static_cast<short>(route_probe);
+            route_probe = original_width;
+            int clipped_width_int = clipped_width;
+            clipped_span_width = clipped_width;
+            route_probe -= clipped_width_int;
+            foreground_strip.OtBlitWrappedPositionedBitmapDependency_20260603_065d0(
+                dc,
+                route_probe,
+                0);
+            clipped_span_width = static_cast<short>(original_width);
+        }
+    } else {
+        void* brush;
+        Rect_20260603_065d0 fill_rect;
+        int fill_right;
+
+        clipped_span_start = static_cast<short>(foreground_probe);
+        foreground_strip.OtBlitWrappedPositionedBitmapDependency_20260603_065d0(
+            dc,
+            0,
+            0);
+        brush = OtCreateTrailGroundBrushDependency_20260603_065d0(dc);
+        fill_rect = foreground_fill_rect;
+        fill_right = foreground_clip_x;
+        fill_rect.left = route_strip_clip_x;
+        fill_rect.right = fill_right;
+        PTR_FillRect_20260603_065d0(dc, &fill_rect, brush);
+        PTR_DeleteObject_20260603_065d0(brush);
+    }
+}
+
+void TrailForegroundSpan_20260603_065d0::
+    OtClipTrailForegroundSpanAlt61_004065d0_RealCpp(
+        void* dc,
+        unsigned int clip_start,
+        unsigned int clip_end)
+{
+    OtAdvanceTrailViewportStripScrollDependency_20260603_065d0(
+        clip_start,
+        clip_end);
+
+    int route_probe = route_strip_clip_x;
+    int foreground_probe = foreground_clip_x;
+    if (route_probe < foreground_probe) {
+        void* brush;
+        Rect_20260603_065d0 fill_rect;
+        int fill_right;
+
+        clipped_span_start = static_cast<short>(foreground_probe);
+        foreground_strip.OtBlitWrappedPositionedBitmapDependency_20260603_065d0(
+            dc,
+            0,
+            0);
+        brush = OtCreateTrailGroundBrushDependency_20260603_065d0(dc);
+        fill_rect = foreground_fill_rect;
+        fill_right = foreground_clip_x;
+        fill_rect.left = route_strip_clip_x;
+        fill_rect.right = fill_right;
+        PTR_FillRect_20260603_065d0(dc, &fill_rect, brush);
+        PTR_DeleteObject_20260603_065d0(brush);
+        return;
+    }
+
+    short clipped_width = clipped_span_width;
+    if (route_probe < foreground_probe + clipped_width) {
+        int original_width = clipped_width;
+        int source_x;
+        int clipped_width_int;
+
+        clipped_width =
+            static_cast<short>(
+                clipped_width -
+                static_cast<short>(route_probe));
+        clipped_width =
+            static_cast<short>(
+                clipped_width +
+                static_cast<short>(foreground_probe));
+        source_x =
+            (clipped_span_start = static_cast<short>(route_probe),
+             original_width);
+        clipped_width_int = clipped_width;
+        clipped_span_width = clipped_width;
+        source_x -= clipped_width_int;
+        foreground_strip.OtBlitWrappedPositionedBitmapDependency_20260603_065d0(
+            dc,
+            source_x,
+            0);
+        clipped_span_width = static_cast<short>(original_width);
+    }
+}
+
+void TrailForegroundSpan_20260603_065d0::
+    OtClipTrailForegroundSpanAlt62_004065d0_RealCpp(
+        void* dc,
+        unsigned int clip_start,
+        unsigned int clip_end)
+{
+    OtAdvanceTrailViewportStripScrollDependency_20260603_065d0(
+        clip_start,
+        clip_end);
+
+    int route_probe = route_strip_clip_x;
+    int foreground_probe = foreground_clip_x;
+    if (route_probe < foreground_probe) {
+        void* brush;
+        Rect_20260603_065d0 fill_rect;
+        int fill_right;
+
+        clipped_span_start = static_cast<short>(foreground_probe);
+        foreground_strip.OtBlitWrappedPositionedBitmapDependency_20260603_065d0(
+            dc,
+            0,
+            0);
+        brush = OtCreateTrailGroundBrushDependency_20260603_065d0(dc);
+        fill_rect = foreground_fill_rect;
+        fill_right = foreground_clip_x;
+        fill_rect.left = route_strip_clip_x;
+        fill_rect.right = fill_right;
+        PTR_FillRect_20260603_065d0(dc, &fill_rect, brush);
+        PTR_DeleteObject_20260603_065d0(brush);
+        return;
+    }
+
+    short clipped_width = clipped_span_width;
+    if (route_probe < foreground_probe + clipped_width) {
+        int original_width = clipped_width;
+        int source_x;
+
+        clipped_width =
+            static_cast<short>(
+                clipped_width -
+                static_cast<short>(route_probe));
+        clipped_width =
+            static_cast<short>(
+                clipped_width +
+                static_cast<short>(foreground_probe));
+        source_x =
+            (clipped_span_start = static_cast<short>(route_probe),
+             original_width);
+        clipped_span_width = clipped_width;
+        source_x -= static_cast<int>(clipped_width);
+        foreground_strip.OtBlitWrappedPositionedBitmapDependency_20260603_065d0(
+            dc,
+            source_x,
+            0);
+        clipped_span_width = static_cast<short>(original_width);
+    }
+}
+
+void TrailForegroundSpan_20260603_065d0::
+    OtClipTrailForegroundSpanAlt63_004065d0_RealCpp(
+        void* dc,
+        unsigned int clip_start,
+        unsigned int clip_end)
+{
+    OtAdvanceTrailViewportStripScrollDependency_20260603_065d0(
+        clip_start,
+        clip_end);
+
+    int route_probe = route_strip_clip_x;
+    int foreground_probe = foreground_clip_x;
+    if ((route_probe >= foreground_probe) == 0) {
+        void* brush;
+        Rect_20260603_065d0 fill_rect;
+        int fill_right;
+
+        clipped_span_start = static_cast<short>(foreground_probe);
+        foreground_strip.OtBlitWrappedPositionedBitmapDependency_20260603_065d0(
+            dc,
+            0,
+            0);
+        brush = OtCreateTrailGroundBrushDependency_20260603_065d0(dc);
+        fill_rect = foreground_fill_rect;
+        fill_right = foreground_clip_x;
+        fill_rect.left = route_strip_clip_x;
+        fill_rect.right = fill_right;
+        PTR_FillRect_20260603_065d0(dc, &fill_rect, brush);
+        PTR_DeleteObject_20260603_065d0(brush);
+        return;
+    }
+
+    short clipped_width = clipped_span_width;
+    if (route_probe < foreground_probe + clipped_width) {
+        int original_width = clipped_width;
+        int source_x;
+        int clipped_width_int;
+
+        clipped_width =
+            static_cast<short>(
+                clipped_width -
+                static_cast<short>(route_probe));
+        clipped_width =
+            static_cast<short>(
+                clipped_width +
+                static_cast<short>(foreground_probe));
+        clipped_span_start = static_cast<short>(route_probe);
+        source_x = original_width;
+        clipped_width_int = clipped_width;
+        clipped_span_width = clipped_width;
+        source_x -= clipped_width_int;
+        foreground_strip.OtBlitWrappedPositionedBitmapDependency_20260603_065d0(
+            dc,
+            source_x,
+            0);
+        clipped_span_width = static_cast<short>(original_width);
+    }
+}
+
+void TrailForegroundSpan_20260603_065d0::
+    OtClipTrailForegroundSpanAlt64_004065d0_RealCpp(
+        void* dc,
+        unsigned int clip_start,
+        unsigned int clip_end)
+{
+    OtAdvanceTrailViewportStripScrollDependency_20260603_065d0(
+        clip_start,
+        clip_end);
+
+    int route_probe = route_strip_clip_x;
+    int foreground_probe = foreground_clip_x;
+    if ((route_probe >= foreground_probe) == 0) {
+        void* brush;
+        Rect_20260603_065d0 fill_rect;
+        int fill_right;
+
+        clipped_span_start = static_cast<short>(foreground_probe);
+        foreground_strip.OtBlitWrappedPositionedBitmapDependency_20260603_065d0(
+            dc,
+            0,
+            0);
+        brush = OtCreateTrailGroundBrushDependency_20260603_065d0(dc);
+        fill_rect = foreground_fill_rect;
+        fill_right = foreground_clip_x;
+        fill_rect.left = route_strip_clip_x;
+        fill_rect.right = fill_right;
+        PTR_FillRect_20260603_065d0(dc, &fill_rect, brush);
+        PTR_DeleteObject_20260603_065d0(brush);
+        return;
+    }
+
+    short clipped_width = clipped_span_width;
+    if (route_probe < clipped_width + foreground_probe) {
+        int original_width = clipped_width;
+        int source_x;
+        int clipped_width_int;
+
+        clipped_width =
+            static_cast<short>(
+                clipped_width -
+                static_cast<short>(route_probe));
+        clipped_width =
+            static_cast<short>(
+                clipped_width +
+                static_cast<short>(foreground_probe));
+        clipped_span_start = static_cast<short>(route_probe);
+        source_x = original_width;
+        clipped_width_int = clipped_width;
+        clipped_span_width = clipped_width;
+        source_x -= clipped_width_int;
+        foreground_strip.OtBlitWrappedPositionedBitmapDependency_20260603_065d0(
+            dc,
+            source_x,
+            0);
+        clipped_span_width = static_cast<short>(original_width);
+    }
+}
+
+void TrailForegroundSpan_20260603_065d0::
+    OtClipTrailForegroundSpanAlt65_004065d0_RealCpp(
+        void* dc,
+        unsigned int clip_start,
+        unsigned int clip_end)
+{
+    OtAdvanceTrailViewportStripScrollDependency_20260603_065d0(
+        clip_start,
+        clip_end);
+
+    int route_probe = route_strip_clip_x;
+    int foreground_probe = foreground_clip_x;
+    if ((route_probe >= foreground_probe) == 0) {
+        void* brush;
+        Rect_20260603_065d0 fill_rect;
+        int fill_right;
+
+        clipped_span_start = static_cast<short>(foreground_probe);
+        foreground_strip.OtBlitWrappedPositionedBitmapDependency_20260603_065d0(
+            dc,
+            0,
+            0);
+        brush = OtCreateTrailGroundBrushDependency_20260603_065d0(dc);
+        fill_rect = foreground_fill_rect;
+        fill_right = foreground_clip_x;
+        fill_rect.left = route_strip_clip_x;
+        fill_rect.right = fill_right;
+        PTR_FillRect_20260603_065d0(dc, &fill_rect, brush);
+        PTR_DeleteObject_20260603_065d0(brush);
+        return;
+    }
+
+    short clipped_width = clipped_span_width;
+    if (foreground_probe + clipped_width > route_probe) {
+        int original_width = clipped_width;
+        int source_x;
+        int clipped_width_int;
+
+        clipped_width =
+            static_cast<short>(
+                clipped_width -
+                static_cast<short>(route_probe));
+        clipped_width =
+            static_cast<short>(
+                clipped_width +
+                static_cast<short>(foreground_probe));
+        clipped_span_start = static_cast<short>(route_probe);
+        source_x = original_width;
+        clipped_width_int = clipped_width;
+        clipped_span_width = clipped_width;
+        source_x -= clipped_width_int;
+        foreground_strip.OtBlitWrappedPositionedBitmapDependency_20260603_065d0(
+            dc,
+            source_x,
+            0);
+        clipped_span_width = static_cast<short>(original_width);
+    }
+}
+
+void TrailForegroundSpan_20260603_065d0::
+    OtClipTrailForegroundSpanAlt66_004065d0_RealCpp(
+        void* dc,
+        unsigned int clip_start,
+        unsigned int clip_end)
+{
+    OtAdvanceTrailViewportStripScrollDependency_20260603_065d0(
+        clip_start,
+        clip_end);
+
+    int route_probe = route_strip_clip_x;
+    int foreground_probe = foreground_clip_x;
+    if ((route_probe >= foreground_probe) == 0) {
+        void* brush;
+        Rect_20260603_065d0 fill_rect;
+        int fill_right;
+
+        clipped_span_start = static_cast<short>(foreground_probe);
+        foreground_strip.OtBlitWrappedPositionedBitmapDependency_20260603_065d0(
+            dc,
+            0,
+            0);
+        brush = OtCreateTrailGroundBrushDependency_20260603_065d0(dc);
+        fill_rect = foreground_fill_rect;
+        fill_right = foreground_clip_x;
+        fill_rect.left = route_strip_clip_x;
+        fill_rect.right = fill_right;
+        PTR_FillRect_20260603_065d0(dc, &fill_rect, brush);
+        PTR_DeleteObject_20260603_065d0(brush);
+        return;
+    }
+
+    short clipped_width = clipped_span_width;
+    if (route_probe < foreground_probe + clipped_width) {
+        int original_width = clipped_width;
+        int source_x;
+        int clipped_width_int;
+
+        clipped_width =
+            static_cast<short>(
+                clipped_width -
+                static_cast<short>(route_probe));
+        clipped_width =
+            static_cast<short>(
+                clipped_width +
+                static_cast<short>(foreground_probe));
+        source_x =
+            (clipped_span_start = static_cast<short>(route_probe),
+             original_width);
+        clipped_width_int = clipped_width;
+        clipped_span_width = clipped_width;
+        source_x -= clipped_width_int;
+        foreground_strip.OtBlitWrappedPositionedBitmapDependency_20260603_065d0(
+            dc,
+            source_x,
+            0);
+        clipped_span_width = static_cast<short>(original_width);
+    }
+}
+
+void TrailForegroundSpan_20260603_065d0::
+    OtClipTrailForegroundSpanAlt67_004065d0_RealCpp(
+        void* dc,
+        unsigned int clip_start,
+        unsigned int clip_end)
+{
+    OtAdvanceTrailViewportStripScrollDependency_20260603_065d0(
+        clip_start,
+        clip_end);
+
+    int route_probe = route_strip_clip_x;
+    int foreground_probe = foreground_clip_x;
+    if ((route_probe >= foreground_probe) == 0) {
+        void* brush;
+        Rect_20260603_065d0 fill_rect;
+        int fill_right;
+
+        clipped_span_start = static_cast<short>(foreground_probe);
+        foreground_strip.OtBlitWrappedPositionedBitmapDependency_20260603_065d0(
+            dc,
+            0,
+            0);
+        brush = OtCreateTrailGroundBrushDependency_20260603_065d0(dc);
+        fill_rect = foreground_fill_rect;
+        fill_right = foreground_clip_x;
+        fill_rect.left = route_strip_clip_x;
+        fill_rect.right = fill_right;
+        PTR_FillRect_20260603_065d0(dc, &fill_rect, brush);
+        PTR_DeleteObject_20260603_065d0(brush);
+        return;
+    }
+
+    short clipped_width = clipped_span_width;
+    if (route_probe < foreground_probe + clipped_width) {
+        int original_width = clipped_width;
+        int source_x;
+
+        clipped_width =
+            static_cast<short>(
+                clipped_width -
+                static_cast<short>(route_probe));
+        clipped_width =
+            static_cast<short>(
+                clipped_width +
+                static_cast<short>(foreground_probe));
+        source_x =
+            (clipped_span_start = static_cast<short>(route_probe),
+             original_width);
+        clipped_span_width = clipped_width;
+        source_x -= static_cast<int>(clipped_width);
+        foreground_strip.OtBlitWrappedPositionedBitmapDependency_20260603_065d0(
+            dc,
+            source_x,
+            0);
+        clipped_span_width = static_cast<short>(original_width);
+    }
+}
+
+void TrailForegroundSpan_20260603_065d0::
+    OtClipTrailForegroundSpanAlt68_004065d0_RealCpp(
+        void* dc,
+        unsigned int clip_start,
+        unsigned int clip_end)
+{
+    OtAdvanceTrailViewportStripScrollDependency_20260603_065d0(
+        clip_start,
+        clip_end);
+
+    int route_probe = route_strip_clip_x;
+    int foreground_probe = foreground_clip_x;
+    if ((route_probe >= foreground_probe) == 0) {
+        void* brush;
+        Rect_20260603_065d0 fill_rect;
+        int fill_right;
+
+        clipped_span_start = static_cast<short>(foreground_probe);
+        foreground_strip.OtBlitWrappedPositionedBitmapDependency_20260603_065d0(
+            dc,
+            0,
+            0);
+        brush = OtCreateTrailGroundBrushDependency_20260603_065d0(dc);
+        fill_rect = foreground_fill_rect;
+        fill_right = foreground_clip_x;
+        fill_rect.left = route_strip_clip_x;
+        fill_rect.right = fill_right;
+        PTR_FillRect_20260603_065d0(dc, &fill_rect, brush);
+        PTR_DeleteObject_20260603_065d0(brush);
+        return;
+    }
+
+    short clipped_width = clipped_span_width;
+    if (foreground_probe + clipped_width > route_probe) {
+        int original_width = clipped_width;
+        int clipped_width_int;
+        int source_x;
+
+        clipped_width =
+            static_cast<short>(
+                clipped_width -
+                static_cast<short>(route_probe));
+        clipped_width =
+            static_cast<short>(
+                clipped_width +
+                static_cast<short>(foreground_probe));
+        clipped_span_start = static_cast<short>(route_probe);
+        source_x = original_width;
+        clipped_width_int = clipped_width;
+        clipped_span_width = clipped_width;
+        source_x -= clipped_width_int;
+        foreground_strip.OtBlitWrappedPositionedBitmapDependency_20260603_065d0(
+            dc,
+            source_x,
+            0);
+        clipped_span_width = static_cast<short>(original_width);
+    }
+}
+
+void TrailForegroundSpan_20260603_065d0::
+    OtClipTrailForegroundSpanAlt69_004065d0_RealCpp(
+        void* dc,
+        unsigned int clip_start,
+        unsigned int clip_end)
+{
+    OtAdvanceTrailViewportStripScrollDependency_20260603_065d0(
+        clip_start,
+        clip_end);
+
+    int route_probe = route_strip_clip_x;
+    int foreground_probe = foreground_clip_x;
+    if ((route_probe >= foreground_probe) == 0) {
+        void* brush;
+        Rect_20260603_065d0 fill_rect;
+        int fill_right;
+
+        clipped_span_start = static_cast<short>(foreground_probe);
+        foreground_strip.OtBlitWrappedPositionedBitmapDependency_20260603_065d0(
+            dc,
+            0,
+            0);
+        brush = OtCreateTrailGroundBrushDependency_20260603_065d0(dc);
+        fill_rect = foreground_fill_rect;
+        fill_right = foreground_clip_x;
+        fill_rect.left = route_strip_clip_x;
+        fill_rect.right = fill_right;
+        PTR_FillRect_20260603_065d0(dc, &fill_rect, brush);
+        PTR_DeleteObject_20260603_065d0(brush);
+        return;
+    }
+
+    short clipped_width = clipped_span_width;
+    if (foreground_probe + clipped_width > route_probe) {
+        int original_width = clipped_width;
+        register int source_x;
+        int clipped_width_int;
+
+        clipped_width =
+            static_cast<short>(
+                clipped_width -
+                static_cast<short>(route_probe));
+        clipped_width =
+            static_cast<short>(
+                clipped_width +
+                static_cast<short>(foreground_probe));
+        clipped_span_start = static_cast<short>(route_probe);
+        source_x = original_width;
+        clipped_width_int = clipped_width;
+        clipped_span_width = clipped_width;
+        source_x -= clipped_width_int;
+        foreground_strip.OtBlitWrappedPositionedBitmapDependency_20260603_065d0(
+            dc,
+            source_x,
+            0);
+        clipped_span_width = static_cast<short>(original_width);
+    }
+}
+
+void TrailForegroundSpan_20260603_065d0::
+    OtClipTrailForegroundSpanAlt70_004065d0_RealCpp(
+        void* dc,
+        unsigned int clip_start,
+        unsigned int clip_end)
+{
+    OtAdvanceTrailViewportStripScrollDependency_20260603_065d0(
+        clip_start,
+        clip_end);
+
+    int route_probe = route_strip_clip_x;
+    int foreground_probe = foreground_clip_x;
+    if ((route_probe >= foreground_probe) == 0) {
+        void* brush;
+        Rect_20260603_065d0 fill_rect;
+        int fill_right;
+
+        clipped_span_start = static_cast<short>(foreground_probe);
+        foreground_strip.OtBlitWrappedPositionedBitmapDependency_20260603_065d0(
+            dc,
+            0,
+            0);
+        brush = OtCreateTrailGroundBrushDependency_20260603_065d0(dc);
+        fill_rect = foreground_fill_rect;
+        fill_right = foreground_clip_x;
+        fill_rect.left = route_strip_clip_x;
+        fill_rect.right = fill_right;
+        PTR_FillRect_20260603_065d0(dc, &fill_rect, brush);
+        PTR_DeleteObject_20260603_065d0(brush);
+        return;
+    }
+
+    short clipped_width = clipped_span_width;
+    if (foreground_probe + clipped_width > route_probe) {
+        int original_width = clipped_width;
+        int source_x;
+        register int clipped_width_int;
+
+        clipped_width =
+            static_cast<short>(
+                clipped_width -
+                static_cast<short>(route_probe));
+        clipped_width =
+            static_cast<short>(
+                clipped_width +
+                static_cast<short>(foreground_probe));
+        clipped_span_start = static_cast<short>(route_probe);
+        source_x = original_width;
+        clipped_width_int = clipped_width;
+        clipped_span_width = clipped_width;
+        source_x -= clipped_width_int;
+        foreground_strip.OtBlitWrappedPositionedBitmapDependency_20260603_065d0(
+            dc,
+            source_x,
+            0);
+        clipped_span_width = static_cast<short>(original_width);
+    }
+}
+
+void TrailForegroundSpan_20260603_065d0::
+    OtClipTrailForegroundSpanAlt71_004065d0_RealCpp(
+        void* dc,
+        unsigned int clip_start,
+        unsigned int clip_end)
+{
+    OtAdvanceTrailViewportStripScrollDependency_20260603_065d0(
+        clip_start,
+        clip_end);
+
+    int route_probe = route_strip_clip_x;
+    int foreground_probe = foreground_clip_x;
+    if ((route_probe >= foreground_probe) == 0) {
+        void* brush;
+        Rect_20260603_065d0 fill_rect;
+        int fill_right;
+
+        clipped_span_start = static_cast<short>(foreground_probe);
+        foreground_strip.OtBlitWrappedPositionedBitmapDependency_20260603_065d0(
+            dc,
+            0,
+            0);
+        brush = OtCreateTrailGroundBrushDependency_20260603_065d0(dc);
+        fill_rect = foreground_fill_rect;
+        fill_right = foreground_clip_x;
+        fill_rect.left = route_strip_clip_x;
+        fill_rect.right = fill_right;
+        PTR_FillRect_20260603_065d0(dc, &fill_rect, brush);
+        PTR_DeleteObject_20260603_065d0(brush);
+        return;
+    }
+
+    short clipped_width = clipped_span_width;
+    if (foreground_probe + clipped_width > route_probe) {
+        int original_width = clipped_width;
+        register int source_x;
+        register int clipped_width_int;
+
+        clipped_width =
+            static_cast<short>(
+                clipped_width -
+                static_cast<short>(route_probe));
+        clipped_width =
+            static_cast<short>(
+                clipped_width +
+                static_cast<short>(foreground_probe));
+        clipped_span_start = static_cast<short>(route_probe);
+        source_x = original_width;
+        clipped_width_int = clipped_width;
+        clipped_span_width = clipped_width;
+        source_x -= clipped_width_int;
+        foreground_strip.OtBlitWrappedPositionedBitmapDependency_20260603_065d0(
+            dc,
+            source_x,
+            0);
+        clipped_span_width = static_cast<short>(original_width);
+    }
+}
+
+void TrailForegroundSpan_20260603_065d0::
+    OtClipTrailForegroundSpanAlt72_004065d0_RealCpp(
+        void* dc,
+        unsigned int clip_start,
+        unsigned int clip_end)
+{
+    OtAdvanceTrailViewportStripScrollDependency_20260603_065d0(
+        clip_start,
+        clip_end);
+
+    int route_probe = route_strip_clip_x;
+    int foreground_probe = foreground_clip_x;
+    if ((route_probe >= foreground_probe) == 0) {
+        void* brush;
+        Rect_20260603_065d0 fill_rect;
+        int fill_right;
+
+        clipped_span_start = static_cast<short>(foreground_probe);
+        foreground_strip.OtBlitWrappedPositionedBitmapDependency_20260603_065d0(
+            dc,
+            0,
+            0);
+        brush = OtCreateTrailGroundBrushDependency_20260603_065d0(dc);
+        fill_rect = foreground_fill_rect;
+        fill_right = foreground_clip_x;
+        fill_rect.left = route_strip_clip_x;
+        fill_rect.right = fill_right;
+        PTR_FillRect_20260603_065d0(dc, &fill_rect, brush);
+        PTR_DeleteObject_20260603_065d0(brush);
+        return;
+    }
+
+    short clipped_width = clipped_span_width;
+    if (foreground_probe + clipped_width > route_probe) {
+        int original_width = clipped_width;
+
+        clipped_width =
+            static_cast<short>(
+                clipped_width -
+                static_cast<short>(route_probe));
+        clipped_width =
+            static_cast<short>(
+                clipped_width +
+                static_cast<short>(foreground_probe));
+        clipped_span_start = static_cast<short>(route_probe);
+        clipped_span_width = clipped_width;
+        foreground_strip.OtBlitWrappedPositionedBitmapDependency_20260603_065d0(
+            dc,
+            original_width - static_cast<int>(clipped_width),
+            0);
+        clipped_span_width = static_cast<short>(original_width);
+    }
+}
+
+void TrailForegroundSpan_20260603_065d0::
+    OtClipTrailForegroundSpanAlt73_004065d0_RealCpp(
+        void* dc,
+        unsigned int clip_start,
+        unsigned int clip_end)
+{
+    OtAdvanceTrailViewportStripScrollDependency_20260603_065d0(
+        clip_start,
+        clip_end);
+
+    int route_probe = route_strip_clip_x;
+    int foreground_probe = foreground_clip_x;
+    if ((route_probe >= foreground_probe) == 0) {
+        void* brush;
+        Rect_20260603_065d0 fill_rect;
+        int fill_right;
+
+        clipped_span_start = static_cast<short>(foreground_probe);
+        foreground_strip.OtBlitWrappedPositionedBitmapDependency_20260603_065d0(
+            dc,
+            0,
+            0);
+        brush = OtCreateTrailGroundBrushDependency_20260603_065d0(dc);
+        fill_rect = foreground_fill_rect;
+        fill_right = foreground_clip_x;
+        fill_rect.left = route_strip_clip_x;
+        fill_rect.right = fill_right;
+        PTR_FillRect_20260603_065d0(dc, &fill_rect, brush);
+        PTR_DeleteObject_20260603_065d0(brush);
+        return;
+    }
+
+    short clipped_width = clipped_span_width;
+    if (route_probe < foreground_probe + clipped_width) {
+        int original_width = clipped_width;
+
+        clipped_width =
+            static_cast<short>(
+                clipped_width -
+                static_cast<short>(route_probe));
+        clipped_width =
+            static_cast<short>(
+                clipped_width +
+                static_cast<short>(foreground_probe));
+        clipped_span_start = static_cast<short>(route_probe);
+        clipped_span_width = clipped_width;
+        foreground_strip.OtBlitWrappedPositionedBitmapDependency_20260603_065d0(
+            dc,
+            original_width - static_cast<int>(clipped_width),
+            0);
+        clipped_span_width = static_cast<short>(original_width);
+    }
+}
+
+void TrailForegroundSpan_20260603_065d0::
+    OtClipTrailForegroundSpanAlt74_004065d0_RealCpp(
+        void* dc,
+        unsigned int clip_start,
+        unsigned int clip_end)
+{
+    OtAdvanceTrailViewportStripScrollDependency_20260603_065d0(
+        clip_start,
+        clip_end);
+
+    int route_probe = route_strip_clip_x;
+    int foreground_probe = foreground_clip_x;
+    if ((route_probe >= foreground_probe) == 0) {
+        void* brush;
+        Rect_20260603_065d0 fill_rect;
+        int fill_right;
+
+        clipped_span_start = static_cast<short>(foreground_probe);
+        foreground_strip.OtBlitWrappedPositionedBitmapDependency_20260603_065d0(
+            dc,
+            0,
+            0);
+        brush = OtCreateTrailGroundBrushDependency_20260603_065d0(dc);
+        fill_rect = foreground_fill_rect;
+        fill_right = foreground_clip_x;
+        fill_rect.left = route_strip_clip_x;
+        fill_rect.right = fill_right;
+        PTR_FillRect_20260603_065d0(dc, &fill_rect, brush);
+        PTR_DeleteObject_20260603_065d0(brush);
+        return;
+    }
+
+    short clipped_width = clipped_span_width;
+    if (foreground_probe + clipped_width > route_probe) {
+        int original_width = clipped_width;
+        int width_for_call;
+
+        clipped_width =
+            static_cast<short>(
+                clipped_width -
+                static_cast<short>(route_probe));
+        clipped_width =
+            static_cast<short>(
+                clipped_width +
+                static_cast<short>(foreground_probe));
+        clipped_span_start = static_cast<short>(route_probe);
+        clipped_span_width = clipped_width;
+        width_for_call = clipped_width;
+        foreground_strip.OtBlitWrappedPositionedBitmapDependency_20260603_065d0(
+            dc,
+            original_width - width_for_call,
+            0);
+        clipped_span_width = static_cast<short>(original_width);
+    }
+}
+
+void TrailForegroundSpan_20260603_065d0::
+    OtClipTrailForegroundSpanAlt75_004065d0_RealCpp(
+        void* dc,
+        unsigned int clip_start,
+        unsigned int clip_end)
+{
+    OtAdvanceTrailViewportStripScrollDependency_20260603_065d0(
+        clip_start,
+        clip_end);
+
+    int route_probe = route_strip_clip_x;
+    int foreground_probe = foreground_clip_x;
+    if ((route_probe >= foreground_probe) == 0) {
+        void* brush;
+        Rect_20260603_065d0 fill_rect;
+        int fill_right;
+
+        clipped_span_start = static_cast<short>(foreground_probe);
+        foreground_strip.OtBlitWrappedPositionedBitmapDependency_20260603_065d0(
+            dc,
+            0,
+            0);
+        brush = OtCreateTrailGroundBrushDependency_20260603_065d0(dc);
+        fill_rect = foreground_fill_rect;
+        fill_right = foreground_clip_x;
+        fill_rect.left = route_strip_clip_x;
+        fill_rect.right = fill_right;
+        PTR_FillRect_20260603_065d0(dc, &fill_rect, brush);
+        PTR_DeleteObject_20260603_065d0(brush);
+        return;
+    }
+
+    short clipped_width = clipped_span_width;
+    if (route_probe < foreground_probe + clipped_width) {
+        int original_width = clipped_width;
+        int width_for_call;
+
+        clipped_width =
+            static_cast<short>(
+                clipped_width -
+                static_cast<short>(route_probe));
+        clipped_width =
+            static_cast<short>(
+                clipped_width +
+                static_cast<short>(foreground_probe));
+        clipped_span_start = static_cast<short>(route_probe);
+        clipped_span_width = clipped_width;
+        width_for_call = clipped_width;
+        foreground_strip.OtBlitWrappedPositionedBitmapDependency_20260603_065d0(
+            dc,
+            original_width - width_for_call,
+            0);
+        clipped_span_width = static_cast<short>(original_width);
+    }
+}
+
+void TrailForegroundSpan_20260603_065d0::
+    OtClipTrailForegroundSpanAlt76_004065d0_RealCpp(
+        void* dc,
+        unsigned int clip_start,
+        unsigned int clip_end)
+{
+    OtAdvanceTrailViewportStripScrollDependency_20260603_065d0(
+        clip_start,
+        clip_end);
+
+    int route_probe = route_strip_clip_x;
+    int foreground_probe = foreground_clip_x;
+    if ((route_probe >= foreground_probe) == 0) {
+        void* brush;
+        Rect_20260603_065d0 fill_rect;
+        int fill_right;
+
+        clipped_span_start = static_cast<short>(foreground_probe);
+        foreground_strip.OtBlitWrappedPositionedBitmapDependency_20260603_065d0(
+            dc,
+            0,
+            0);
+        brush = OtCreateTrailGroundBrushDependency_20260603_065d0(dc);
+        fill_rect = foreground_fill_rect;
+        fill_right = foreground_clip_x;
+        fill_rect.left = route_strip_clip_x;
+        fill_rect.right = fill_right;
+        PTR_FillRect_20260603_065d0(dc, &fill_rect, brush);
+        PTR_DeleteObject_20260603_065d0(brush);
+        return;
+    }
+
+    short clipped_width = clipped_span_width;
+    if (foreground_probe + clipped_width > route_probe) {
+        int original_width = clipped_width;
+        int source_x;
+
+        clipped_width =
+            static_cast<short>(
+                clipped_width -
+                static_cast<short>(route_probe));
+        clipped_width =
+            static_cast<short>(
+                clipped_width +
+                static_cast<short>(foreground_probe));
+        clipped_span_start = static_cast<short>(route_probe);
+        clipped_span_width = clipped_width;
+        source_x = original_width - static_cast<int>(clipped_width);
+        foreground_strip.OtBlitWrappedPositionedBitmapDependency_20260603_065d0(
+            dc,
+            source_x,
+            0);
+        clipped_span_width = static_cast<short>(original_width);
+    }
+}
+
+void TrailForegroundSpan_20260603_065d0::
+    OtClipTrailForegroundSpanAlt77_004065d0_RealCpp(
+        void* dc,
+        unsigned int clip_start,
+        unsigned int clip_end)
+{
+    OtAdvanceTrailViewportStripScrollDependency_20260603_065d0(
+        clip_start,
+        clip_end);
+
+    int route_probe = route_strip_clip_x;
+    int foreground_probe = foreground_clip_x;
+    if ((route_probe >= foreground_probe) == 0) {
+        void* brush;
+        Rect_20260603_065d0 fill_rect;
+        int fill_right;
+
+        clipped_span_start = static_cast<short>(foreground_probe);
+        foreground_strip.OtBlitWrappedPositionedBitmapDependency_20260603_065d0(
+            dc,
+            0,
+            0);
+        brush = OtCreateTrailGroundBrushDependency_20260603_065d0(dc);
+        fill_rect = foreground_fill_rect;
+        fill_right = foreground_clip_x;
+        fill_rect.left = route_strip_clip_x;
+        fill_rect.right = fill_right;
+        PTR_FillRect_20260603_065d0(dc, &fill_rect, brush);
+        PTR_DeleteObject_20260603_065d0(brush);
+        return;
+    }
+
+    short clipped_width = clipped_span_width;
+    if (foreground_probe + clipped_width > route_probe) {
+        int original_width = clipped_width;
+        int source_x;
+
+        clipped_width =
+            static_cast<short>(
+                clipped_width -
+                static_cast<short>(route_probe));
+        clipped_width =
+            static_cast<short>(
+                clipped_width +
+                static_cast<short>(foreground_probe));
+        clipped_span_start = static_cast<short>(route_probe);
+        source_x = original_width - static_cast<int>(clipped_width);
+        clipped_span_width = clipped_width;
+        foreground_strip.OtBlitWrappedPositionedBitmapDependency_20260603_065d0(
+            dc,
+            source_x,
+            0);
+        clipped_span_width = static_cast<short>(original_width);
+    }
+}
+
+void TrailForegroundSpan_20260603_065d0::
+    OtClipTrailForegroundSpanAlt78_004065d0_RealCpp(
+        void* dc,
+        unsigned int clip_start,
+        unsigned int clip_end)
+{
+    OtAdvanceTrailViewportStripScrollDependency_20260603_065d0(
+        clip_start,
+        clip_end);
+
+    int route_probe = route_strip_clip_x;
+    int foreground_probe = foreground_clip_x;
+    if ((route_probe >= foreground_probe) == 0) {
+        void* brush;
+        Rect_20260603_065d0 fill_rect;
+        int fill_right;
+
+        clipped_span_start = static_cast<short>(foreground_probe);
+        foreground_strip.OtBlitWrappedPositionedBitmapDependency_20260603_065d0(
+            dc,
+            0,
+            0);
+        brush = OtCreateTrailGroundBrushDependency_20260603_065d0(dc);
+        fill_rect = foreground_fill_rect;
+        fill_right = foreground_clip_x;
+        fill_rect.left = route_strip_clip_x;
+        fill_rect.right = fill_right;
+        PTR_FillRect_20260603_065d0(dc, &fill_rect, brush);
+        PTR_DeleteObject_20260603_065d0(brush);
+        return;
+    }
+
+    short clipped_width = clipped_span_width;
+    if (foreground_probe + clipped_width > route_probe) {
+        int original_width = clipped_width;
+        register int source_x;
+
+        clipped_width =
+            static_cast<short>(
+                clipped_width -
+                static_cast<short>(route_probe));
+        clipped_width =
+            static_cast<short>(
+                clipped_width +
+                static_cast<short>(foreground_probe));
+        clipped_span_start = static_cast<short>(route_probe);
+        clipped_span_width = clipped_width;
+        source_x = original_width - static_cast<int>(clipped_width);
+        foreground_strip.OtBlitWrappedPositionedBitmapDependency_20260603_065d0(
+            dc,
+            source_x,
             0);
         clipped_span_width = static_cast<short>(original_width);
     }

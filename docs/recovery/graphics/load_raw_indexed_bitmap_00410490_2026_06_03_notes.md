@@ -438,3 +438,172 @@ Current source-only blockers:
 - The best source-only tail lowers the raw count but replaces the original
   memory-indirect `FreeResource` call with a register-callee call and still
   pushes the old handle before storing the owned pixel pointer.
+
+## 2026-06-04 pass
+
+Fresh disabled baseline build:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File tools\otmatch\build-match-candidates.ps1 `
+  -Toolchain LegacyMsvc -VcToolsRoot C:\msdev `
+  -OutputDirectory a\raw_bitmap_20260604_baseline `
+  -DefaultOptimization /Od -SemanticOptimization /O1
+```
+
+The full manifest summary for this shared WIP tree reports `156/856` failures.
+This is broader WIP baseline noise, not a new lane-specific regression. The
+target lane measured:
+
+```text
+?OtLoadRawIndexedBitmap_00410490_Semantic@RawIndexedBitmapLoad_00410490@@QAEPAU1@PAXHHPBX@Z
+  artifact: a\raw_bitmap_20260604_baseline
+  candidate RVA: 0x0003ec20
+  raw diff: 113/191
+
+_OtLoadRawIndexedBitmap_00010490_Exact_RealCpp
+  artifact: a\raw_bitmap_20260604_baseline
+  candidate RVA: 0x00015fb7
+  raw diff: 0/191
+```
+
+Opt-in WIP build before new probes:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File tools\otmatch\build-match-candidates.ps1 `
+  -Toolchain LegacyMsvc -VcToolsRoot C:\msdev `
+  -OutputDirectory a\raw_bitmap_20260604_current_wip `
+  -DefaultOptimization /Od -SemanticOptimization /O1 `
+  -ExtraCompileFlags /DOTWIN_ENABLE_LOAD_RAW_INDEXED_BITMAP_20260603_WIP
+```
+
+Fresh residuals matched the 2026-06-03 characterization:
+
+```text
+VolatileSizeof               119/191
+StoreAfterFree               113/191
+CalleeCommaAlloc             159/191
+SizeofAssignCall             113/191
+IntegerSizeof                113/191
+TailComma                    113/191
+SizeofVolatileLocal          118/191
+SizeofPointerSlot            113/191
+FreeLocal                    100/191
+FreeLocalHandleFirst          93/191
+FreeLocalStoreFirst           94/191
+FreeLocalVolatileStore        99/191
+FreeLocalComma                93/191
+TailVolatile                 113/191
+ScheduleReference             36/191
+```
+
+Added four more source-only probes to
+`src/otwin/_recovery/graphics/load_raw_indexed_bitmap_20260603_wip.cpp`:
+
+```text
+?OtLoadRawIndexedBitmapArgSideEffectAlloc_00410490_Wip@RawIndexedBitmapLoad_00410490_20260603Wip@@QAEPAU1@PAXHHPBX@Z
+?OtLoadRawIndexedBitmapOrderedAllocFreeLocal_00410490_Wip@RawIndexedBitmapLoad_00410490_20260603Wip@@QAEPAU1@PAXHHPBX@Z
+?OtLoadRawIndexedBitmapInitialVolatileFreeLocal_00410490_Wip@RawIndexedBitmapLoad_00410490_20260603Wip@@QAEPAU1@PAXHHPBX@Z
+?OtLoadRawIndexedBitmapVolatileHandleDirectFree_00410490_Wip@RawIndexedBitmapLoad_00410490_20260603Wip@@QAEPAU1@PAXHHPBX@Z
+```
+
+Measured in:
+
+```text
+a\raw_bitmap_20260604_probe1
+```
+
+Results:
+
+```text
+FreeLocalHandleFirst             0x0003f3b0   93/191
+FreeLocalComma                   0x0003f5f0   93/191
+ArgSideEffectAlloc               0x0003f770   93/191
+OrderedAllocFreeLocal            0x0003f830   93/191
+InitialVolatileFreeLocal         0x0003f8f0   99/191
+VolatileHandleDirectFree         0x0003f9b0  116/191
+ScheduleReference                0x0003fa80   36/191
+```
+
+Probe outcomes:
+
+- `ArgSideEffectAlloc`: moved several first-allocation zero stores into
+  `GlobalAlloc` argument comma expressions while keeping the best
+  `FreeLocalHandleFirst` tail. VC4 optimized it back to the same schedule as
+  `FreeLocalHandleFirst`: `push 228h; push esi`, then all six zero stores.
+  Residual tied best source-only at `93/191`.
+- `OrderedAllocFreeLocal`: split the early zero block so only the
+  `indexed_pixels_handle`, `bitmap_info`, and `indexed_pixels` clears were in
+  the first call argument. This also collapsed to the same `93/191` codegen.
+- `InitialVolatileFreeLocal`: used volatile-qualified initial zero stores with
+  the current best free-local tail. It regressed to `99/191`; the volatile
+  stores still did not produce the original store/push/store interleave.
+- `VolatileHandleDirectFree`: used a volatile old-resource handle local with
+  the direct memory-indirect `FreeResource` call form. It regressed to
+  `116/191` due to stack spill/reload noise and did not recover the original
+  tail order.
+
+The tied best source-only probes still have the same non-maskable shape as
+`FreeLocalHandleFirst`:
+
+```text
+0x19: push 228h; push esi before the zero stores
+0x71: call dword ptr [PTR_SizeofResource], not mov ebp, [PTR_SizeofResource]; call ebp
+0xa1: mov edx, [PTR_FreeResource]; push ecx; mov [ebx+4], eax; call edx
+```
+
+Original at the tail remains:
+
+```text
+mov ecx, dword ptr [ebx]
+mov dword ptr [ebx+4], eax
+push ecx
+call dword ptr [0043D46C]
+```
+
+Backend flag pass against `ArgSideEffectAlloc`:
+
+```text
+a\raw_bitmap_20260604_d2noforder   /d2noforder   93/191
+a\raw_bitmap_20260604_d2nojsched   /d2nojsched   93/191
+a\raw_bitmap_20260604_d2nofpeep    /d2nofpeep    93/191
+a\raw_bitmap_20260604_d2nocombine  /d2nocombine  93/191
+a\raw_bitmap_20260604_d2norecy     /d2norecy     93/191
+a\raw_bitmap_20260604_d2norisc     /d2norisc     93/191
+a\raw_bitmap_20260604_d2nosched    /d2nosched    93/191
+```
+
+No tested C2 backend flag moved the best source-only residual.
+
+Reverified mask-only schedule reference in `a\raw_bitmap_20260604_probe1`:
+
+```text
+?OtLoadRawIndexedBitmapScheduleReference_00410490_Wip@RawIndexedBitmapLoad_00410490_20260603Wip@@QAEPAU1@PAXHHPBX@Z
+  candidate RVA: 0x0003fa80
+  raw diff: 36/191
+```
+
+Diff offsets:
+
+```text
+0x32-0x35 0x3c-0x3f 0x55-0x58 0x5f-0x62 0x68-0x6b
+0x73-0x76 0x7f-0x82 0x8a-0x8d 0xa9-0xac
+```
+
+Decimal mask ranges:
+
+```text
+50-53 60-63 85-88 95-98 104-107 115-118 127-130 138-141 169-172
+```
+
+These are still only recovery-slot pointer operands for first `GlobalAlloc`,
+first `GlobalLock`, `FindResourceA`, `LoadResource`, `LockResource`,
+`SizeofResource`, second `GlobalAlloc`, second `GlobalLock`, and
+`FreeResource`. No opcode, register, stack displacement, branch, or
+instruction-length bytes are included.
+
+Conclusion for this pass: no byte-identical or mask-only-valid readable
+semantic C++ candidate was found. The only mask-only-valid candidate remains
+the naked schedule reference, which is useful for documenting the exact
+instruction schedule but is not a readable semantic promotion target.

@@ -204,3 +204,130 @@ Remaining blockers:
   but all fill-first shapes in this pass either keep `ECX` as source-x or swap
   route/foreground roles earlier. These are opcode/register/schedule bytes and
   cannot be legally masked.
+
+## Continuation Pass - 2026-06-04
+
+Scope:
+- Added more default-disabled probes `Alt55`-`Alt72` in
+  `src/otwin/_recovery/trail/clip_trail_foreground_span_20260603_wip.cpp`.
+- Built and measured from `O:\` in dedicated artifact directories:
+  `O:\a\clip_span_20260604_baseline`,
+  `O:\a\clip_span_20260604_probe1`,
+  `O:\a\clip_span_20260604_probe2`, and
+  `O:\a\clip_span_20260604_probe3`.
+- Build command shape:
+  `powershell -NoProfile -ExecutionPolicy Bypass -File tools\otmatch\build-match-candidates.ps1 -Toolchain LegacyMsvc -VcToolsRoot C:\msdev -OutputDirectory a\<dir> -DefaultOptimization /Od -SemanticOptimization /O1 -ExtraCompileFlags /DOTWIN_ENABLE_CLIP_TRAIL_FOREGROUND_SPAN_20260603_PROBES`.
+- Diffs used `tools\otmatch\diff-symbol-bytes.ps1` and selected
+  `tools\otmatch\diff-symbol-disasm.ps1` runs against original RVA `0x65d0`,
+  size `0xec`.
+- Full manifest summary on `O:\a\clip_span_20260604_baseline` reported
+  `158/856` failures, consistent with the current WIP-heavy baseline; this
+  lane remains one of those failures.
+
+Baseline measurements:
+- Manifest symbol
+  `?OtClipTrailForegroundSpanAlt4_004065d0_RealCpp@TrailForegroundSpan_000065d0@@QAEXPAXII@Z`
+  in `O:\a\clip_span_20260604_baseline`: `108/236`.
+- Previous best family:
+  `Alt35` in `O:\a\clip_span_20260604_baseline`: `29/236`.
+  It keeps the fill-first layout but still has first-compare, second `lea`,
+  and source-x accumulator drift.
+
+New probe outcomes:
+- `Alt55`: `203/236`; arithmetic-difference predicate caused a layout
+  collapse.
+- `Alt56`: `198/236`; reversed arithmetic-difference predicate also
+  collapsed layout.
+- `Alt57`: `29/236`; `(route_probe >= foreground_probe) == 0` fixes the
+  first predicate to original `cmp eax, ecx; jge`, but still leaves second
+  `lea` and source-x schedule drift.
+- `Alt58`: `31/236`; `register` route/foreground locals regressed.
+- `Alt59`: `26/236` raw, but after legal operand masks still has 13 hard
+  bytes because it swaps early route/foreground roles.
+- `Alt60`: `190/236`; second-block-first structured layout regressed.
+- `Alt61` and `Alt62`: `31/236`; comma-expression source-x attempts did not
+  improve allocator choice.
+- `Alt63`: `31/236`; combining `Alt57` first predicate with explicit
+  source-x locals lost the first-compare fix.
+- `Alt64`: `28/236`; no hard improvement over the prior best.
+- `Alt65`: `28/236`; matches both original first predicate
+  `cmp eax, ecx; jge` and original second predicate `lea edx,[ecx+edi]`,
+  but keeps the old source-x schedule drift.
+- `Alt66` and `Alt67`: `31/236`; comma-expression variants regressed.
+- `Alt68`: `28/236`; reverse declaration order preserved `Alt65` hard shape
+  but did not fix source-x.
+- `Alt69`: `28/236`; `register source_x` regressed first predicate and
+  second `lea`.
+- `Alt70`: `31/236`; `register clipped_width_int` regressed.
+- `Alt71`: `30/236`; dual register hints regressed.
+- `Alt72`: best raw candidate at `19/236`; inline source-x expression fixes
+  the original second-block source-x schedule, but regresses the first
+  compare orientation and second `lea` operand order.
+
+Best raw candidate after this pass:
+- Symbol:
+  `?OtClipTrailForegroundSpanAlt72_004065d0_RealCpp@TrailForegroundSpan_20260603_065d0@@QAEXPAXII@Z`
+- Artifact dir: `O:\a\clip_span_20260604_probe3`
+- Candidate RVA: `0x00058c30`
+- Raw residual: `19/236`
+- Raw diff offsets:
+  `0x13 0x14 0x24 0x25 0x3e 0x3f 0x46 0x47 0x89 0x8a 0x8b 0x8c 0x90 0x91 0x92 0x93 0xa9 0xd8 0xd9`
+
+Legal mask ranges remain unchanged:
+- Decimal `19-22` (`0x13-0x16`): direct call operand for
+  `OtAdvanceTrailViewportStripScrollDependency`.
+- Decimal `62-65` (`0x3e-0x41`): direct call operand for first
+  `OtBlitWrappedPositionedBitmapDependency`.
+- Decimal `70-73` (`0x46-0x49`): direct call operand for
+  `OtCreateTrailGroundBrushDependency`.
+- Decimal `137-140` (`0x89-0x8c`): IAT/global pointer operand for `FillRect`.
+- Decimal `144-147` (`0x90-0x93`): IAT/global pointer operand for
+  `DeleteObject`.
+- Decimal `216-219` (`0xd8-0xdb`): direct call operand for second
+  `OtBlitWrappedPositionedBitmapDependency`.
+
+Remaining non-maskable drift for `Alt72` after legal masks:
+- Offsets: `0x24 0x25 0xa9`.
+- `0x24-0x25`: original emits `cmp eax, ecx; jge`; `Alt72` emits the
+  equivalent `cmp ecx, eax; jle`.
+- `0xa9`: original encodes the second-bound address as `lea edx,[ecx+edi]`;
+  `Alt72` encodes the equivalent `lea edx,[edi+ecx]`.
+- These are opcode/register/ModRM instruction-shape bytes, not relocation,
+  IAT, direct-call, or global-data operands, so `Alt72` is not mask-only
+  valid.
+
+Promotability:
+- Not promotable. `Alt72` is the best raw candidate and closes the old
+  source-x schedule blocker, but it leaves three non-maskable hard bytes.
+- `Alt65` is the best comparison point for a future pass: it has the first
+  compare and second `lea` correct, but misses the source-x accumulator
+  schedule. `Alt72` has the source-x schedule correct, but loses those two
+  predicate/encoding wins. The remaining blocker is coupling all three VC4
+  allocator decisions in one fill-first layout.
+
+## Main-Agent Hybrid Probe - 2026-06-04
+
+Scope:
+- Added default-disabled probes `Alt73`-`Alt78` to test direct hybrids between
+  `Alt65` and `Alt72`.
+- Built from `O:\` with
+  `-ExtraCompileFlags /DOTWIN_ENABLE_CLIP_TRAIL_FOREGROUND_SPAN_20260603_PROBES`
+  into `O:\a\clip_span_20260604_main_probe1` and
+  `O:\a\clip_span_20260604_main_probe2`.
+
+Outcomes:
+- `Alt73`: `19/236`; ties `Alt72` and keeps the same hard drift at
+  `0x24 0x25 0xa9`.
+- `Alt74`: `51/236`; local-width call argument regressed the second-block
+  schedule.
+- `Alt75`: `53/236`; route-first second predicate plus local-width argument
+  regressed the second-block schedule.
+- `Alt76`: `30/236`; late source-x local preserved neither the `Alt72`
+  source-x schedule nor a full `Alt65` hard shape.
+- `Alt77`: `64/236`; computing source-x before storing `clipped_span_width`
+  caused broad tail drift.
+- `Alt78`: `31/236`; `register source_x` did not improve allocation.
+
+Result:
+- No new promotable candidate. `Alt72` remains the best raw candidate, and
+  `Alt65` remains the best comparison point for the hard compare/`lea` shape.
