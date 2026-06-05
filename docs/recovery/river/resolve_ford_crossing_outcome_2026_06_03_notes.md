@@ -2,6 +2,8 @@
 
 Date: 2026-06-03
 
+Continuation: 2026-06-04
+
 ## Dossier
 
 - Manifest row: `OtResolveFordCrossingOutcome_0000f270`, `Oregon32.exe`, VA
@@ -154,3 +156,96 @@ ordering remain non-maskable.
 - Re-run the full candidate build after the shared `LNK1141` condition is
   cleared, then use `diff-symbol-disasm.ps1` against the candidate DLL before
   considering any masks.
+
+## 2026-06-04 Continuation
+
+Owned WIP source changed:
+
+- `src/otwin/_recovery/river/resolve_ford_crossing_outcome_20260603_wip.cpp`
+  now declares the ford/float globals as `extern "C"` instead of private static
+  recovery globals. When the WIP macro is enabled in a full candidate build,
+  these bind to the existing definitions from the river close-trial TU instead
+  of producing private zero-address globals.
+- Added a macro-gated context sibling,
+  `_OtResolveFloatCrossingOutcome_0000f4b0_20260604_ContextWip`, in the same
+  owned WIP TU. This preserves the two-function TU context that makes VC4 keep
+  the ford result id in `esi` and the adjustment-list pointer in `ebx`.
+- The normal default path remains disabled by
+  `OTWIN_ENABLE_RESOLVE_FORD_CROSSING_OUTCOME_20260603_WIP=0`.
+
+Object probe command that compiled successfully from `O:\`:
+
+```powershell
+C:\msdev\bin\cl.exe /nologo /c /Gd /Zl /O1 /GX `
+  /D OTWIN_ENABLE_RESOLVE_FORD_CROSSING_OUTCOME_20260603_WIP=1 `
+  /FoO:\a\ford_outcome_20260604_worker\final_obj\resolve_ford_crossing_outcome_20260603_wip.obj `
+  O:\src\otwin\_recovery\river\resolve_ford_crossing_outcome_20260603_wip.cpp
+```
+
+Final object artifact:
+
+- `O:\a\ford_outcome_20260604_worker\final_obj\resolve_ford_crossing_outcome_20260603_wip.obj`
+
+The final object restores the close-trial register roles:
+
+- `esi` holds the result message id.
+- `ebx` holds the constructed adjustment-list pointer.
+- The prolog/EH shape matches the original/close trial pattern when compiled
+  with `/GX`.
+
+Remaining non-maskable blocker:
+
+- Original relative offsets `0x00d8`-`0x00e1`:
+  `idiv eax,edi`; `imul cx,di`; `add ax,cx`; then `push ebx`.
+- Final owned WIP object relative offsets `0x00d8`-`0x00df`:
+  `push ebx`; `idiv eax,edi`; `imul cx,di`; `add ax,cx`.
+
+This is real instruction-scheduling drift in the party-casualty call setup and
+is not maskable.
+
+Source/C2 levers tested on 2026-06-04 without closing the blocker:
+
+- Explicit `probability = risk_score; probability -= 25;` before the
+  party-casualty call.
+- A `loss_adjustments` local assigned after risk recomputation.
+- A VC4 right-to-left argument-evaluation comma expression that recomputed
+  `risk_score` in the second argument.
+- A dependency-preserving zero offset on the adjustment pointer:
+  `entries + (risk_score - risk_score)`.
+- One-object backend flag probes: `/d2norecy` and `/d2nojmp`. Both changed
+  scheduling elsewhere but did not produce the original ford call setup.
+  `/d2noftol`, `/d2noepilog`, `/d2noeh`, and `/d2noalloca` were rejected by
+  this VC4 toolchain.
+
+Linked build status:
+
+- Macro-enabled full probe:
+  `O:\a\ford_outcome_20260604_worker\probe8_full`.
+- Default-disabled probe:
+  `O:\a\ford_outcome_20260604_worker\default_disabled`.
+- Both compiled through the source set but failed at `link.exe` launch with:
+  `The filename or extension is too long`.
+- Earlier malformed macro-flag probe
+  `O:\a\ford_outcome_20260604_worker\probe1` reproduced the current tree's
+  `LINK : fatal error LNK1141: failure during build of exports file`.
+
+Because no linked DLL/map was produced for the new owned WIP symbol,
+`diff-symbol-bytes.ps1` could not produce a map-backed residual for
+`_OtResolveFordCrossingOutcome_0000f270_20260603_Wip`. The existing close-trial
+linked symbol remains the best residual measurement available in this tree:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File tools\otmatch\diff-symbol-bytes.ps1 `
+  -OriginalPath O:\a\ford_outcome_20260604_worker\tools\Oregon32.exe `
+  -OriginalRva 0x0000f270 -Size 0x21b `
+  -CandidatePath O:\a\river_overlay_20260604_worker\f\otwin-match-candidates.dll `
+  -CandidateMapPath O:\a\river_overlay_20260604_worker\f\otwin-match-candidates.map `
+  -CandidateSymbol _OtResolveFordCrossingOutcomeGx_0000f270_RealCpp
+```
+
+Measured result: raw `113/539` bytes differ. Most differences are legal
+relocation/address fields listed above, but the party-casualty `push ebx`
+scheduling drift remains a product-promotion blocker.
+
+No mask-valid candidate was found in this pass.

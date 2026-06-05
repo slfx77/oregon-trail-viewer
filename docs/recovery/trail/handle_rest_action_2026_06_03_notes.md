@@ -217,6 +217,118 @@ The new tied shapes are not mask-valid:
 No 2026-06-04 candidate reduces the true hard-byte residual below `89/411`, and
 no new masks are proposed.
 
+## 2026-06-04 Worker Pass: rest_action_20260604_worker
+
+Owned scratch artifacts:
+
+```text
+a/rest_action_20260604_worker/one.cpp
+a/rest_action_20260604_worker/build_one.ps1
+a/rest_action_20260604_worker/diff_one.ps1
+a/rest_action_20260604_worker/sweep_shapes.ps1
+a/rest_action_20260604_worker/sweep_flags.ps1
+```
+
+The fresh focused harness reproduced the prior best candidate:
+
+```text
+Artifact DLL: a/rest_action_20260604_worker/s25v1/s25v1.dll
+Artifact MAP: a/rest_action_20260604_worker/s25v1/s25v1.map
+Artifact OBJ: a/rest_action_20260604_worker/s25v1/s25v1.obj
+Candidate symbol:
+?OtHandleRestAction_20260603@TrailDialogState_0042b7e0_20260603@@QAEXPAX@Z
+Candidate RVA: 0x00001000
+Raw residual: 89/411
+```
+
+Default-disabled verification:
+
+```text
+C:\msdev\bin\cl.exe /nologo /c /Gd /Zl /O1
+  /Foa\rest_action_20260604_worker\disabled\handle_rest_action_20260603_wip.obj
+  src\otwin\_recovery\trail\handle_rest_action_20260603_wip.cpp
+
+Result: succeeded with OTWIN_ENABLE_HANDLE_REST_ACTION_20260603_WIP left at 0.
+```
+
+New default-disabled source probes added:
+
+- `OTWIN_HANDLE_REST_DELAY_SHAPE_20260603` cases `54` through `65`.
+- `OTWIN_HANDLE_REST_VOLATILE_DELAY_FIELD_20260603`, default `0`, for a
+  focused volatile `delay_days` member probe.
+
+Shape `54` through `65` sweep with
+`OTWIN_HANDLE_REST_VOLATILE_JOURNEY_GLOBAL_20260603=1`:
+
+```text
+shape 54: 305/411
+shape 55: 305/411
+shape 56: 305/411
+shape 57: 305/411
+shape 58: 305/411
+shape 59: 305/411
+shape 60: 305/411
+shape 61: 305/411
+shape 62: 305/411
+shape 63: 305/411
+shape 64: 305/411
+shape 65: 322/411
+```
+
+Same selected shapes with the journey global non-volatile:
+
+```text
+shape 25: 331/411
+shape 48: 331/411
+shape 51: 332/411
+shape 54-57: 305/411
+shape 58-64: 321/411
+shape 65: 330/411
+```
+
+Scratch-only backend flag sweep on the tied best source shapes:
+
+```text
+shape 25: /d2noimmreg, /d2noforder, /d2nocombine, /d2nofpeep,
+          /d2nojsched, /d2nojmp, /d2cost0, /d2cost1, and /d2sched0
+          all stayed 89/411.
+shape 25: /d2norecy and /d2norisc regressed to 340/411;
+          /d2sched1 regressed to 171/411.
+
+shape 51: the same no-op flags stayed 89/411.
+shape 51: /d2norecy and /d2norisc regressed to 348/411;
+          /d2sched1 regressed to 172/411.
+```
+
+Volatile `delay_days` field probes:
+
+```text
+shape 25 + volatile delay field: 89/411
+shape 51 + volatile delay field: 89/411
+shape 34 + volatile delay field: 305/411
+shape 54 + volatile delay field: 305/411
+```
+
+Disassembly observations:
+
+- `shape 25` remains the best aligned direct-member family, but uses
+  `ECX` for `g_journeyState` and `EAX/AX` for the rest-day count.
+- `shape 51` ties `89/411`, but uses `movsx ecx, word ptr [esp+10h]` and
+  still adds with `CX`.
+- `shape 54` proves the Ghidra-literal integer-pointer family still picks
+  `CX` for the count while preserving direct `[eax+94h]`/`[eax+5Ah]`
+  operands.
+- `shape 14` remains the useful diagnostic `DX` family:
+  `mov dx,[esp+10h]`, `mov eax,[g_journeyState]`, then `inc dx`, but it
+  materializes `&journey->delay_days` with `lea ecx,[eax+94h]` and emits
+  `add word ptr [ecx],dx`. That extra `lea` shifts the remainder and is not
+  maskable.
+
+No byte-identical or mask-valid semantic candidate was found in this pass.
+No masks are proposed; the remaining hard bytes are opcode/register/schedule
+differences in the delay update block, not relocation/IAT/direct-call/address
+operands.
+
 ## Mask Assessment
 
 No masks are proposed.

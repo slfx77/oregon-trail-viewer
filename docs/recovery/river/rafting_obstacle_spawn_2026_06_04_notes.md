@@ -9,28 +9,61 @@
 - Owned WIP source: `src/otwin/_recovery/river/rafting_obstacle_spawn_wip.cpp`
 
 The manifest still points at the root WIP scaffold. The focused river source
-contains C++ shape probes `Alt1` through `Alt5`; `Alt5` remains the best pure
-C++ candidate in this file.
+contains C++ shape probes `Alt1` through `Alt8`; `Alt8` is now the best raw
+pure C++ residual, while `Alt5` remains the cleaner right-edge baseline.
 
 ## Best Pure C++ Candidate
 
 - Symbol:
-  `?OtRaftingObstacleSpawnAlt5_004267b0@RaftingObstacleState_004267b0@@QAEXPAXH@Z`
-- Current no-probe focused diff: `102 / 208`
+  `?OtRaftingObstacleSpawnAlt8_004267b0@RaftingObstacleState_004267b0@@QAEXPAXH@Z`
+- Current full-artifact raw diff: `94 / 208`
+- Candidate RVA in `a\rafting_obstacle_spawn_20260604_worker\full_alt6\otwin-match-candidates.dll`:
+  `0x00041560`
+- Candidate object:
+  `a\rafting_obstacle_spawn_20260604_worker\full_alt6\src_otwin__recovery_river_rafting_obstacle_spawn_wip.obj`
 - The root manifest symbol currently measures `205 / 208` in this workspace.
 
 Hard blockers for pure C++ closure:
 
-- The first negative-target left-move block still allocates `eax/cx` where the
-  original uses `ecx/ax`:
+- `Alt8` fixes the first negative-target left-move block to the original
+  `ecx/ax` schedule:
   `mov ecx,[esi+7c]; mov ax,[ecx+28]; add ecx,28`.
 - The second left-move check wants a fresh obstacle reload and `edi` sign
   extension:
   `mov eax,[esi+7c]; mov cx,[eax+28]; add eax,28; movsx edi,cx`.
   VC4 keeps optimizing the C++ forms toward reuse of the right-edge block's
   registers instead.
-- That missing reload leaves the tail about twelve bytes short, so the redraw
-  calls and epilogue slide even when earlier control flow is close.
+- `Alt8` pays for the first-block win by regressing the right-edge block's
+  register allocation (`edi/bx` instead of `ebx/di`). `Alt7` keeps the pointer
+  in `ebx` but still swaps the `di/ecx` pair. `Alt5` keeps the right-edge block
+  closest but misses the first-left and second-left reload schedules.
+- The missing second-left reload leaves the tail short, so the redraw calls and
+  epilogue slide even when earlier control flow is close.
+
+## 2026-06-04 Continuation
+
+Retained probes added to
+`src\otwin\_recovery\river\rafting_obstacle_spawn_wip.cpp`:
+
+- `OtRaftingObstacleSpawnAlt6_004267b0`: direct left-field probe, retained
+  because the TU allocator state is sensitive to its presence; raw diff
+  `170 / 208`.
+- `OtRaftingObstacleSpawnAlt7_004267b0`: pointer-slot left blocks; raw diff
+  `95 / 208`.
+- `OtRaftingObstacleSpawnAlt8_004267b0`: pointer-slot first left block plus
+  volatile second-left read; raw diff `94 / 208`.
+
+Additional probes tried and pruned from the WIP TU after measurement:
+
+- scoped first-left temporaries, fresh non-volatile second-left slot, scoped
+  second-left signed accumulator, shared `register short`, explicit signed
+  accumulator with `register short`, and separated first/right `short`
+  temporaries.
+- Best pruned result was `102 / 208`; none beat retained `Alt8`.
+
+No byte-identical or mask-valid semantic candidate was found. The remaining
+diffs include instruction-shape and register-allocation differences, so no
+legal mask ranges are proposed for `Alt7` or `Alt8`.
 
 Exploratory C++ probes on 2026-06-04 did not beat `Alt5`:
 
@@ -149,6 +182,28 @@ Default no-probe checks in the current workspace:
 - Existing local `Alt5` focused diff: `102 / 208`.
 - Current manifest symbol `_OtRaftingObstacleSpawn_000267b0_Wip`: `205 / 208`.
 
+Continuation full-artifact checks from
+`a\rafting_obstacle_spawn_20260604_worker\full_alt6`:
+
+- The normal build script compiled the source set but hit VC4/Powershell link
+  command length at the main candidate link. The already compiled objects were
+  linked from inside the output directory with a relative response file:
+  `link.exe @link-main-rel.rsp`.
+- LCMT and DLLCRT anchor candidates were manually compiled/linked into the same
+  output directory.
+- Full manifest summary with `-SummaryOnly -AllowMismatches`:
+  `match: 450`, `mismatch: 406`.
+- Manifest-selected root symbol:
+  `_OtRaftingObstacleSpawn_000267b0_Wip`, candidate RVA `0x0004788f`,
+  raw diff `205 / 208`.
+- Best retained pure C++ probe:
+  `?OtRaftingObstacleSpawnAlt8_004267b0@RaftingObstacleState_004267b0@@QAEXPAXH@Z`,
+  candidate RVA `0x00041560`, raw diff `94 / 208`.
+- Nearby retained probes:
+  `Alt7` candidate RVA `0x00041490`, raw diff `95 / 208`;
+  `Alt6` candidate RVA `0x000413c0`, raw diff `170 / 208`;
+  `Alt5` candidate RVA `0x000412f0`, raw diff `109 / 208` in this TU shape.
+
 Scratch dirs touched for this row:
 
 - `a\rs_hm`: successful final enabled hybrid artifact
@@ -156,6 +211,8 @@ Scratch dirs touched for this row:
   but failed legacy export generation
 - `a\raftspawn_codex_20260604_hybrid_member_final`: member-shaped probe build
   hit legacy command-line length due to the longer scratch path
+- `a\rafting_obstacle_spawn_20260604_worker`: current continuation scratch,
+  including focused one-TU artifacts and the full `full_alt6` artifact
 
 ## Main-agent integration check
 

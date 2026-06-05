@@ -486,3 +486,180 @@ focused-source shape is
 but it only ties the existing minimal-link best and leaves the same real
 instruction order, branch displacement, zero-register, and store-source
 blockers.
+
+## 2026-06-04 Worker Continuation
+
+Scope guard:
+
+- Owned source edits stayed in
+  `src/otwin/_recovery/hunt/paint_init_hunt_dialog_20260603_wip.cpp`.
+- Scratch artifacts were written under
+  `a\paint_init_hunt_20260604_worker`.
+- The opt-in guard remains inert in default builds: compiling the WIP TU
+  without `OTWIN_ENABLE_PAINT_INIT_HUNT_DIALOG_20260603_WIP` produced
+  `a\paint_init_hunt_20260604_worker\default_guard\paintinit_default.obj`,
+  114 bytes.
+- Existing manifest-selected baseline was checked against
+  `artifacts\otmatch\vc40`: `_OtPaintInitHuntDialogAlt4_004155b0_80pct@4`
+  still measures `221 / 241`.
+
+Focused scratch method:
+
+- Compiled the owned WIP TU with VC4 `/O1 /GX` and the opt-in macro.
+- Linked focused DLLs with local stubs for globals, allocation/free helpers,
+  `_except_list`, `__CxxFrameHandler`, `_CxxThrowException`, and
+  `_EH_prolog`.
+- These focused DLLs are ranking artifacts only. Address/IAT/global/direct
+  call operands differ from a full candidate image, and full-link raw counts
+  are still represented by the prior `Alt18` note.
+
+New retained default-disabled probes:
+
+```text
+_OtPaintInitHuntDialogAlt27_004155b0_20260604_VolatileFieldStore
+  Artifact: a\paint_init_hunt_20260604_worker\min1
+  Candidate RVA: 0x000024c0
+  Raw diff: 77 / 241
+  Result: folds to the Alt18/Alt22 schedule.
+
+_OtPaintInitHuntDialogAlt28_004155b0_20260604_ReferenceSlot
+  Artifact: a\paint_init_hunt_20260604_worker\min1
+  Candidate RVA: 0x000025d0
+  Raw diff: 206 / 241
+  Result: regresses stack layout and stores through an extra slot local.
+
+_OtPaintInitHuntDialogAlt29_004155b0_20260604_LoadedStoreExpr
+  Artifact: a\paint_init_hunt_20260604_worker\min1
+  Candidate RVA: 0x000026e0
+  Raw diff: 76 / 241
+  Result: ties the prior focused best; no instruction-shape improvement.
+
+_OtPaintInitHuntDialogAlt30_004155b0_20260604_FieldReloadAfterStore
+  Artifact: a\paint_init_hunt_20260604_worker\min1
+  Candidate RVA: 0x000027f0
+  Raw diff: 77 / 241
+  Result: folds to the Alt18/Alt22 schedule.
+
+_OtPaintInitHuntDialogAlt31_004155b0_20260604_BarrierFieldCall
+  Artifact: a\paint_init_hunt_20260604_worker\min3
+  Candidate RVA: 0x00002910
+  Raw diff: 74 / 241
+  Result: best new focused raw count, but not mask-valid.
+
+_OtPaintInitHuntDialogAlt32_004155b0_20260604_BarrierLocalCall
+  Artifact: a\paint_init_hunt_20260604_worker\min3
+  Candidate RVA: 0x00002a20
+  Raw diff: 75 / 241
+  Result: same barrier-family schedule with a resource-id field-load swap.
+
+_OtPaintInitHuntDialogAlt33_004155b0_20260604_PlacementNew
+  Artifact: a\paint_init_hunt_20260604_worker\min3
+  Candidate RVA: 0x00002b30
+  Raw diff: 227 / 241
+  Result: rejected; placement construction loses the original C++ EH prologue.
+```
+
+`Alt31_BarrierFieldCall` is the only new shape that moved the hard tail. It
+changes the post-load block from the prior candidate:
+
+```text
+push 0x1e
+mov ecx,eax
+mov [ebp-4],-1
+push 0x14
+mov [esi+0x178],eax
+```
+
+to:
+
+```text
+mov [ebp-4],-1
+mov [esi+0x178],eax
+push 0x1e
+mov ecx,eax
+push 0x14
+```
+
+The original remains:
+
+```text
+mov ecx,eax
+mov [ebp-4],-1
+push 0x1e
+mov [esi+0x178],ecx
+push 0x14
+```
+
+`Alt31` focused diff offsets:
+
+```text
+0x2, 0x3, 0x5,
+0xc, 0xd, 0xe, 0xf,
+0x14, 0x15, 0x17,
+0x26, 0x27, 0x28, 0x29,
+0x36, 0x37, 0x38, 0x39,
+0x3f, 0x40, 0x41, 0x42,
+0x47, 0x48, 0x49, 0x4a,
+0x4e, 0x4f, 0x50, 0x51,
+0x60,
+0x65, 0x66, 0x67,
+0x6f, 0x70, 0x71,
+0x79, 0x7a, 0x7b,
+0x80, 0x81, 0x82,
+0x8a,
+0x93, 0x94, 0x95, 0x96,
+0xac, 0xad,
+0xb0, 0xb1, 0xb2, 0xb3, 0xb4,
+0xb7, 0xb8, 0xb9, 0xba, 0xbb, 0xbc, 0xbd, 0xbe, 0xbf, 0xc0,
+0xc5, 0xc6,
+0xdd, 0xde, 0xdf, 0xe0,
+0xe7, 0xe8, 0xea
+```
+
+Focused scratch-only relocation-like ranges:
+
+```text
+2-5     _except_list/FS operand artifact from the focused stub DLL only
+20-23   _except_list/FS operand artifact from the focused stub DLL only
+231-234 _except_list/FS operand artifact from the focused stub DLL only
+```
+
+Usual legal full-link operand ranges, decimal:
+
+```text
+12-15    EH handler address pushed by the C++ EH prologue
+38-41    USER32 GetWindowLongA IAT operand
+54-57    USER32 BeginPaint IAT operand
+63-66    DAT_004390bc global palette operand
+71-74    GDI32 SelectPalette IAT operand
+78-81    GDI32 RealizePalette IAT operand
+95-98    direct call operand: raw bitmap free helper
+101-104  direct call operand: object free/delete helper
+111-114  direct call operand: object allocation/operator new helper
+147-150  DAT_004390ac application module/global operand
+172-175  direct call operand: raw bitmap load helper
+197-200  direct call operand: raw bitmap blit helper
+221-224  USER32 EndPaint IAT operand
+```
+
+After removing scratch-only and legal operand bytes, `Alt31` still has
+non-maskable instruction-shape drift at decimal offsets:
+
+```text
+121, 122, 123,
+128, 129, 130,
+138,
+176, 177, 178, 179, 180,
+183, 184, 185, 186, 187, 188, 189, 190, 191, 192
+```
+
+Conclusion: no byte-identical or mask-only-valid candidate was found in this
+continuation. The best retained full-link candidate remains the prior
+`_OtPaintInitHuntDialogAlt18_004155b0_20260603_GlobalNewFieldCall`
+(`65 / 241` in the historical `a\pihd4` artifact, not present here). The best
+new focused raw-count probe is
+`_OtPaintInitHuntDialogAlt31_004155b0_20260604_BarrierFieldCall`
+at `74 / 241` in
+`a\paint_init_hunt_20260604_worker\min3`, but it is blocked by real
+instruction ordering, zero-register choice, branch displacement, and
+store-source differences. Do not promote or mask it.

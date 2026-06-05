@@ -499,3 +499,97 @@ Default-disabled verification:
 Promotable: no. No byte-identical or mask-only-valid semantic candidate was
 found in this pass. Best measured result is now `53/170`, but the remaining
 `41` bytes after legal masks are hard codegen differences.
+
+## 2026-06-04 move-coords worker continuation
+
+Scope stayed limited to:
+
+- `src/otwin/_recovery/app/move_control_to_dialog_coords_20260603_attempt2_wip.cpp`
+- `docs/recovery/app/move_control_to_dialog_coords_2026_06_03_attempt2_notes.md`
+
+Scratch/artifacts:
+
+- `O:\a\move_coords_20260604_worker\probe0`: unchanged focused revalidation.
+- `O:\a\move_coords_20260604_worker\probe1`: new focused probe DLL batch.
+- `O:\a\move_coords_20260604_worker\mode_od`,
+  `O:\a\move_coords_20260604_worker\mode_o1_no_alias`, and
+  `O:\a\move_coords_20260604_worker\mode_o2`: diagnostic compiler-mode probes.
+- `O:\a\move_coords_20260604_worker\disabled_compile`: default-disabled
+  single-TU compile check.
+
+Focused build method:
+
+```text
+C:\msdev\bin\cl.exe /nologo /c /Gd /Zl /O1 /DOT_MOVE_CONTROL_20260603_ATTEMPT2_ENABLE_PROBES=1 /Fo<obj> src\otwin\_recovery\app\move_control_to_dialog_coords_20260603_attempt2_wip.cpp
+C:\msdev\bin\link.exe /nologo /DLL /NOENTRY /INCREMENTAL:NO /OPT:NOREF /DEBUG /MAP:<map> /OUT:<dll> <obj>
+```
+
+New probes measured in final artifact
+`O:\a\move_coords_20260604_worker\probe1`:
+
+- `_OtMoveControlToDialogCoordsTailVolatileRectChildLoadFirstAliasOn_20260604_Wip`:
+  `56/170`, candidate RVA `0x00003060`.
+- `_OtMoveControlToDialogCoordsTailVolatileRectRegisterChildLoadFirstAliasOn_20260604_Wip`:
+  `56/170`, candidate RVA `0x00003110`.
+- `_OtMoveControlToDialogCoordsTailVolatileRectVolatilePointAliasOn_20260604_Wip`:
+  `128/170`, candidate RVA `0x000031c0`.
+- `_OtMoveControlToDialogCoordsTailVolatileRectNoPointAliasOn_20260604_Wip`:
+  `53/170`, candidate RVA `0x00003290`.
+- `_OtMoveControlToDialogCoordsTailVolatileRectAllVolatileStoresAliasOn_20260604_Wip`:
+  `137/170`, candidate RVA `0x00003340`.
+
+Revalidated best symbol in `probe1`:
+
+```text
+_OtMoveControlToDialogCoordsTailVolatileRectRegisterArgsAliasOn_20260604_Wip
+artifact: O:\a\move_coords_20260604_worker\probe1
+candidate image: O:\a\move_coords_20260604_worker\probe1\move-control-attempt2.dll
+candidate map: O:\a\move_coords_20260604_worker\probe1\move-control-attempt2.map
+candidate object: O:\a\move_coords_20260604_worker\probe1\move_control_to_dialog_coords_20260603_attempt2_wip.obj
+candidate RVA: 0x00002c40
+raw residual: 53/170
+```
+
+Raw diff offsets for the best symbol:
+
+```text
+0xe, 0xf, 0x10, 0x11, 0x1d, 0x1e, 0x1f, 0x20, 0x21, 0x22, 0x23, 0x24, 0x25, 0x3d, 0x3e, 0x3f, 0x40, 0x41, 0x42, 0x43, 0x44, 0x45, 0x46, 0x47, 0x48, 0x49, 0x4a, 0x50, 0x53, 0x5c, 0x5e, 0x5f, 0x60, 0x62, 0x63, 0x64, 0x66, 0x67, 0x68, 0x6a, 0x6b, 0x6c, 0x6e, 0x73, 0x74, 0x75, 0x76, 0x77, 0x78, 0x9e, 0x9f, 0xa0, 0xa1
+```
+
+Legal mask ranges remain unchanged:
+
+```text
+0x0e-0x11  IsWindow pointer operand
+0x3d-0x40  GetWindowRect pointer/call operand
+0x9e-0xa1  SetWindowPos pointer/call operand
+```
+
+Applying those three legal address ranges leaves `41` non-maskable differing
+bytes.
+
+Findings:
+
+- The child-load-first variants forced the `control_id` stack load before the
+  `GetDlgItem` pointer load, but VC4 again assigned `control_id` to `ebx` and
+  the function pointer to `edi`; this regressed the reusable `GetDlgItem`
+  call register from the original `ebx` shape and measured `56/170`.
+- The no-point variant compiled to the same best residual pattern as
+  `TailVolatileRectRegisterArgsAliasOn`, so removing the explicit point local
+  does not affect the `ScreenToClient` load-before-LEA blocker.
+- The volatile-point and all-volatile-store probes add real stack traffic and
+  are not viable.
+- Diagnostic compiler-mode probes did not expose a useful promotion path:
+  `/Od` measured `165/170`; `/O1 /Ow-` and `/O2` both tied the `53/170` best
+  on the current symbol. The manifest semantic mode remains `/O1`.
+
+Default-disabled verification:
+
+- `C:\msdev\bin\cl.exe /nologo /c /Gd /Zl /O1 /Fo...` without
+  `OT_MOVE_CONTROL_20260603_ATTEMPT2_ENABLE_PROBES=1` produced a 132-byte
+  object in `O:\a\move_coords_20260604_worker\disabled_compile`.
+
+Promotable: no. No byte-identical or mask-only-valid semantic candidate was
+found in this pass. The best candidate remains
+`_OtMoveControlToDialogCoordsTailVolatileRectRegisterArgsAliasOn_20260604_Wip`
+at `53/170`; the remaining non-maskable bytes are still real register and
+instruction scheduling differences, not address operands.

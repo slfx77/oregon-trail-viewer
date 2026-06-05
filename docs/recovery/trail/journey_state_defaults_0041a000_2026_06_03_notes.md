@@ -263,3 +263,89 @@ remaining pending scalar stores in source order. The target needs the
 `food_from_plants`, `last_random_event`, and `route_event` stores to stay before
 the `lea`, but no source-only barrier tested so far delays the `lea` without
 also changing register allocation or emitting extra code.
+
+## 2026-06-04 mask-closed candidate
+
+Continued from the existing `44/251` `Alt2` plateau. A scratch-only permutation
+scan under `a\journey_state_defaults_20260604_worker\scan*` found that direct
+`last_random_event = 0` assignment plus source order `FELTDR` for the final six
+tail clears gives the target VC4 schedule. The retained WIP source also keeps
+the otherwise-unused `int* random_event_slot = &last_random_event;` local from
+`Alt2`; without that local, this reduced probe's route-loop locals swap
+`ESI`/`EDI` roles again.
+
+```cpp
+food_from_plants = 0;
+route_event = 0;
+location_state = 0;
+travel_state = 0;
+trade_state = 0;
+last_random_event = 0;
+```
+
+VC4 schedules that source order as the original byte order:
+
+```asm
+mov [esi+0xa0], dx
+mov [esi+0xa8], edx
+mov [esi+0x9e], dx
+lea ecx, [esi+0x116]
+mov [esi+0x9c], dx
+mov eax, 5
+mov [esi+0x9a], dx
+mov [esi+0x96], dx
+```
+
+Retained default-disabled WIP symbol:
+
+```text
+?OtJourneyInitStateDefaultsMaskClosedFELTDR_0041a000@JourneyStateDefaults_0041a000_20260525@@QAEXXZ
+```
+
+Focused validation artifact:
+
+```text
+Object: a\journey_state_defaults_20260604_worker\maskclosed_wip\trail_small.obj
+DLL:    a\journey_state_defaults_20260604_worker\maskclosed_wip\one-force.dll
+MAP:    a\journey_state_defaults_20260604_worker\maskclosed_wip\one-force.map
+```
+
+Focused diff:
+
+```text
+Original RVA:  0x0001a000
+Candidate RVA: 0x000015f0
+Size:          251 bytes
+Differences:   18 / 251
+All diff offsets: 0xcf, 0xd0, 0xd1, 0xd2, 0xd6, 0xd7, 0xd8, 0xd9,
+0xe0, 0xe1, 0xf1, 0xf2, 0xf3, 0xf4, 0xf6, 0xf7, 0xf8, 0xf9
+```
+
+Legal mask ranges, decimal, for a future manifest promotion:
+
+```text
+207-210  g_firstTrailRoute_00437008 absolute address operand
+214-217  g_lastTrailRoute_0043700c absolute address operand
+224-227  direct-call rel32 operand for OtResetRouteSegmentProgressCdecl_00418c90
+241-244  g_trailStatusDirty_0043b89c absolute address operand
+246-249  g_trailDailyStateDirty_0043b70c absolute address operand
+```
+
+Only bytes inside those address/call operands differ. The instruction shape,
+register allocation, branch layout, loop bodies, and scalar-clear order match
+the original disassembly.
+
+Build notes:
+
+- The retained WIP candidate is under
+  `OTWIN_ENABLE_JOURNEY_DEFAULTS_0041A000_PROBES`; default-disabled compile
+  succeeded at
+  `a\journey_state_defaults_20260604_worker\default_disabled\trail_small.obj`.
+- The focused DLL is linked with `/FORCE:UNRESOLVED` because sibling functions
+  in the shared WIP TU reference globals/imports outside this one-object link.
+  This is suitable for single-symbol byte/disasm validation, not full-manifest
+  acceptance.
+- Per task scope, manifest/backlog/build scripts/product source were not edited.
+  Promotion still needs the manifest row moved from `_OtJourneyInitStateDefaults_0001a000_Wip`
+  to the retained symbol above, with the decimal masks listed here, followed by
+  a full candidate build and manifest match in a clean integration pass.

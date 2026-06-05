@@ -357,6 +357,122 @@ Mask status:
 
 Result: not byte-closed and not mask-valid.
 
+## 2026-06-04 worker owned-TU continuation
+
+Scope constraints:
+
+- Continued only `OtRunPartyRecoveryEvent`, `Oregon32.exe` RVA `0x000165f0`,
+  size `0x8b`.
+- Edited only
+  `src/otwin/_recovery/trail/run_party_recovery_event_20260603_wip.cpp`
+  and this notes file.
+- No manifest, backlog, product source, exact/generated source, or build
+  script edits were made.
+
+Build setup:
+
+- Work was run from `O:\`.
+- Scratch directory: `a\party_recovery_20260604_worker`.
+- Full candidate build command:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\otmatch\build-match-candidates.ps1 -Toolchain LegacyMsvc -VcToolsRoot C:\msdev -OutputDirectory a\party_recovery_20260604_worker\baseline -DefaultOptimization /Od -SemanticOptimization /O1
+```
+
+Result: the shared dirty worktree compiled through the source list but failed
+at final VC4 link with `LINK : fatal error LNK1141: failure during build of
+exports file`. Focused `/FORCE:UNRESOLVED` comparison DLLs were used for
+instruction-shape validation only.
+
+Default-disabled verification:
+
+```powershell
+C:\msdev\bin\cl.exe /nologo /c /Gd /Zl /O1 /Fo"a\party_recovery_20260604_worker\default_disabled_compile\run_party_recovery_event_20260603_wip.obj" src\otwin\_recovery\trail\run_party_recovery_event_20260603_wip.cpp
+```
+
+Result: compile succeeded; the owned TU still emits an empty object unless a
+probe macro is explicitly enabled.
+
+Focused active WIP comparison in this setup:
+
+| Symbol | Artifact | Focused raw diff | Shape |
+| --- | --- | ---: | --- |
+| `@OtRunPartyRecoveryEvent_000165f0_SemanticCandidate@4` | `a\party_recovery_20260604_worker\focused_active\focused_active.dll` | `106/139` | Existing cached selected-slot pointer in `EBP`. |
+
+New default-disabled probes added to the owned 20260603 WIP TU:
+
+| Symbol | Artifact | Focused raw diff | Result |
+| --- | --- | ---: | --- |
+| `?OtRunPartyRecoveryEventSelfAssignIndex_20260604_Wip@TrailEventRunner_004165f0_20260603@@QAEXXZ` | `a\party_recovery_20260604_worker\probe_batch1\probe_batch1.dll` | `107/139` | Scaled flag operands retained, but `EBP=1` and `EBX/ECX=index`. |
+| `?OtRunPartyRecoveryEventSelfAssignRegisterOne_20260604_Wip@TrailEventRunner_004165f0_20260603@@QAEXXZ` | `a\party_recovery_20260604_worker\probe_batch1\probe_batch1.dll` | `107/139` | Same swapped `EBP=1`, `EBX/ECX=index` shape. |
+| `?OtRunPartyRecoveryEventSlotFirstRegisterOne_20260604_Wip@TrailEventRunner_004165f0_20260603@@QAEXXZ` | `a\party_recovery_20260604_worker\probe_batch1\probe_batch1.dll` | `106/139` | Same swapped-register scaled shape. |
+| `?OtRunPartyRecoveryEventRegisterOneRaw_20260604_Wip@TrailEventRunner_004165f0_20260603@@QAEXXZ` | `a\party_recovery_20260604_worker\probe_batch1\probe_batch1.dll` | `107/139` | Raw offsets did not improve register roles. |
+| `?OtRunPartyRecoveryEventRegisterOneReloadSlot_20260604_Wip@TrailEventRunner_004165f0_20260603@@QAEXXZ` | `a\party_recovery_20260604_worker\probe_batch1\probe_batch1.dll` | `105/139` | Best raw count, but reverted to cached selected-slot pointer. |
+| `?OtRunPartyRecoveryEventSelfAssignRegisterSlot_20260604_Wip@TrailEventRunner_004165f0_20260603@@QAEXXZ` | `a\party_recovery_20260604_worker\probe_batch2\probe_batch2.dll` | `107/139` | No closure movement. |
+| `?OtRunPartyRecoveryEventSelfAssignRegisterIndex_20260604_Wip@TrailEventRunner_004165f0_20260603@@QAEXXZ` | `a\party_recovery_20260604_worker\probe_batch2\probe_batch2.dll` | `107/139` | No closure movement. |
+| `?OtRunPartyRecoveryEventSelfAssignOuterIndex_20260604_Wip@TrailEventRunner_004165f0_20260603@@QAEXXZ` | `a\party_recovery_20260604_worker\probe_batch2\probe_batch2.dll` | `106/139` | Same swapped-register scaled shape. |
+| `?OtRunPartyRecoveryEventSelfAssignRegisterSlotIndex_20260604_Wip@TrailEventRunner_004165f0_20260603@@QAEXXZ` | `a\party_recovery_20260604_worker\probe_batch2\probe_batch2.dll` | `107/139` | No closure movement. |
+| `@OtRunPartyRecoveryEventStandaloneSelfAssign_20260604_Wip@4` | `a\party_recovery_20260604_worker\probe_batch3\probe_batch3.dll` | `107/139` | Standalone `__fastcall` surface did not improve roles. |
+| `@OtRunPartyRecoveryEventStandaloneSelfAssignOne_20260604_Wip@4` | `a\party_recovery_20260604_worker\probe_batch3\probe_batch3.dll` | `114/139` | Regressed. |
+| `@OtRunPartyRecoveryEventStandaloneIntSelfAssign_20260604_Wip@4` | `a\party_recovery_20260604_worker\probe_batch3\probe_batch3.dll` | `106/139` | Same swapped-register scaled shape. |
+| `@OtRunPartyRecoveryEventStandaloneIntSelfAssignOne_20260604_Wip@4` | `a\party_recovery_20260604_worker\probe_batch3\probe_batch3.dll` | `114/139` | Regressed. |
+
+Best raw-count symbol in this pass:
+
+```text
+?OtRunPartyRecoveryEventRegisterOneReloadSlot_20260604_Wip@TrailEventRunner_004165f0_20260603@@QAEXXZ
+artifact: a\party_recovery_20260604_worker\probe_batch1\probe_batch1.dll
+map:      a\party_recovery_20260604_worker\probe_batch1\probe_batch1.map
+raw residual: 105/139
+```
+
+This is not real closure movement. Its loop body is the old cached-slot form:
+
+```asm
+movsx eax,di
+lea   ebp,[esi+eax*4+2a]
+cmp   [ebp],ebx
+...
+mov   [ebp],0
+```
+
+The best diagnostic shape remains the self-assignment family, but it keeps the
+register roles swapped:
+
+```asm
+mov   ebp,1
+movsx ebx,di
+cmp   [esi+ebx*4+2a],ebp
+...
+movsx ecx,bx
+mov   [esi+ecx*4+2a],0
+cmp   [esi+6],bp
+```
+
+Original still requires:
+
+```asm
+mov   ebx,1
+movsx ebp,di
+cmp   [esi+ebp*4+2a],ebx
+...
+mov   [esi+ebp*4+2a],0
+cmp   [esi+6],bx
+```
+
+Mask status:
+
+- No mask ranges are proposed.
+- The residual is not limited to relocation, IAT, direct-call, or global
+  address operands.
+- Non-maskable opcode/register encodings, branch displacement, the extra
+  post-format index reload in the scaled variants, and function-length drift
+  remain.
+
+Result: no byte-identical or mask-valid candidate found. Product promotion
+caveat: even the best raw-count artifact is a focused forced-link probe, not a
+full-manifest-valid candidate and not suitable for product promotion.
+
 ## 2026-06-04 standalone-int continuation
 
 Scope stayed limited to

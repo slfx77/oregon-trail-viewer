@@ -405,3 +405,92 @@ Current hard-byte blockers:
 - Branch-free source expressions still either delete the gate or emit byte-test
   code. Source forms that force the exact word compare still make VC4 keep a
   real branch/payload before the overlay update body.
+
+2026-06-04 Alt124-Alt135 worker continuation:
+- Owned WIP changed:
+  `src/otwin/_recovery/river/update_river_crossing_overlay_20260603_wip.cpp`.
+  Added default-disabled probes `Alt124`-`Alt135`; the probe macro remains
+  `OTWIN_ENABLE_UPDATE_RIVER_CROSSING_OVERLAY_20260603_PROBES 0`.
+- Probe focus:
+  - empty `if/else` and branch-to-common-label forms after the volatile word
+    gate read,
+  - volatile stack-slot read/write payload variants,
+  - duplicate first layer update in both branch arms,
+  - `#pragma optimize("g", on)` / `#pragma optimize("a", off)` variants of
+    the prior volatile-word-store class.
+- Default-disabled compile check:
+  `C:\msdev\bin\cl.exe /nologo /c /Gd /Zl /O1
+  /FoO:\a\river_overlay_20260604_worker\alt124_135_default_disabled\update_river_crossing_overlay_20260603_wip.obj
+  O:\src\otwin\_recovery\river\update_river_crossing_overlay_20260603_wip.cpp`
+  succeeded.
+- Enabled standalone artifacts:
+  - `O:\a\river_overlay_20260604_worker\alt124_135\update_river_crossing_overlay_20260603_wip.dll`
+  - `O:\a\river_overlay_20260604_worker\alt124_135\update_river_crossing_overlay_20260603_wip.map`
+  - `O:\a\river_overlay_20260604_worker\alt124_135\update_river_crossing_overlay_20260603_wip.obj`
+- Enabled standalone build shape:
+  `C:\msdev\bin\cl.exe /nologo /c /Gd /Zl /O1
+  /DOTWIN_ENABLE_UPDATE_RIVER_CROSSING_OVERLAY_20260603_PROBES=1
+  /FoO:\a\river_overlay_20260604_worker\alt124_135\update_river_crossing_overlay_20260603_wip.obj
+  O:\src\otwin\_recovery\river\update_river_crossing_overlay_20260603_wip.cpp`
+  followed by
+  `C:\msdev\bin\link.exe /nologo /DLL /NOENTRY /INCREMENTAL:NO /DEBUG
+  /OUT:O:\a\river_overlay_20260604_worker\alt124_135\update_river_crossing_overlay_20260603_wip.dll
+  /MAP:O:\a\river_overlay_20260604_worker\alt124_135\update_river_crossing_overlay_20260603_wip.map
+  O:\a\river_overlay_20260604_worker\alt124_135\update_river_crossing_overlay_20260603_wip.obj`.
+- Full disabled candidate build:
+  - Absolute `-OutputDirectory O:\a\river_overlay_20260604_worker\full_disabled_alt124_135`
+    was rejected by the build script with `The given path's format is not
+    supported`.
+  - Relative `a\river_overlay_20260604_worker\full_disabled_alt124_135`
+    reached link but failed with the old-linker command line/path limit:
+    `Program 'link.exe' failed to run: The filename or extension is too long`.
+  - Short relative retry `a\river_overlay_20260604_worker\f` succeeded and
+    produced:
+    - `O:\a\river_overlay_20260604_worker\f\otwin-match-candidates.dll`
+    - `O:\a\river_overlay_20260604_worker\f\otwin-match-candidates.map`
+    - `O:\a\river_overlay_20260604_worker\f\otwin-match-candidates-lcmt.dll`
+    - `O:\a\river_overlay_20260604_worker\f\otwin-match-candidates-lcmt.map`
+    - `O:\a\river_overlay_20260604_worker\f\otwin-match-candidates-dllcrt.dll`
+    - `O:\a\river_overlay_20260604_worker\f\otwin-match-candidates-dllcrt.map`
+- Full manifest summary against the disabled full build reported
+  `151/856` failures, including `OtUpdateRiverCrossingOverlay`. The checkout
+  already contained unrelated dirty WIP rows, so this is not a clean promotion
+  gate for this function.
+
+Additional standalone residual table:
+
+| Symbol | Artifact | Raw diff | Notes |
+| --- | --- | ---: | --- |
+| `?Alt124@RcoState603@@QAEXPAX0@Z` | `O:\a\river_overlay_20260604_worker\alt124_135` | `113/114` | Empty `if/else` with no payload regressed to the branch-free byte-test class. |
+| `?Alt125@RcoState603@@QAEXPAX0@Z` | `O:\a\river_overlay_20260604_worker\alt124_135` | `90/114` | Stack-slot self-assignment kept a stack slot but used byte-test code and shifted `mov esi,ecx`. |
+| `?Alt126@RcoState603@@QAEXPAX0@Z` | `O:\a\river_overlay_20260604_worker\alt124_135` | `113/114` | Both arms branch to the same label; VC4 deleted useful gate shape. |
+| `?Alt127@RcoState603@@QAEXPAX0@Z` | `O:\a\river_overlay_20260604_worker\alt124_135` | `91/114` | Common-label plus stack-slot payload remained non-maskable. |
+| `?Alt128@RcoState603@@QAEXPAX0@Z` | `O:\a\river_overlay_20260604_worker\alt124_135` | `93/114` | Else-only stack-slot self-assignment did not improve the exact-compare class. |
+| `?Alt129@RcoState603@@QAEXPAX0@Z` | `O:\a\river_overlay_20260604_worker\alt124_135` | `93/114` | Inverted else-only stack-slot self-assignment tied `Alt128`. |
+| `?Alt130@RcoState603@@QAEXPAX0@Z` | `O:\a\river_overlay_20260604_worker\alt124_135` | `94/114` | Both-arm stack-slot reads worsened. |
+| `?Alt131@RcoState603@@QAEXPAX0@Z` | `O:\a\river_overlay_20260604_worker\alt124_135` | `93/114` | Inverted both-arm stack-slot reads remained non-maskable. |
+| `?Alt132@RcoState603@@QAEXPAX0@Z` | `O:\a\river_overlay_20260604_worker\alt124_135` | `112/114` | Duplicating the first layer update in both arms badly changed the update schedule. |
+| `?Alt133@RcoState603@@QAEXPAX0@Z` | `O:\a\river_overlay_20260604_worker\alt124_135` | `113/114` | `#pragma optimize("g", on)` did not make the empty-if gate keep the word compare. |
+| `?Alt134@RcoState603@@QAEXPAX0@Z` | `O:\a\river_overlay_20260604_worker\alt124_135` | `87/114` | Ties the best raw class; exact prologue/body schedule with hard `jne` plus volatile word store. |
+| `?Alt135@RcoState603@@QAEXPAX0@Z` | `O:\a\river_overlay_20260604_worker\alt124_135` | `87/114` | `#pragma optimize("g", on)` plus `#pragma optimize("a", off)` ties the best raw class. |
+
+`Alt134`/`Alt135` disassembly finding:
+- `Alt134` and `Alt135` match the original from function start through `mov esi,ecx`,
+  except for the global operand bytes at offsets `0x04-0x07`.
+- They then emit the same non-maskable payload as the prior best class:
+  `75 07; 66 c7 44 24 0e 00 00`
+  (`jne` around a volatile word stack store).
+- After that inserted block, the layer updates, owner load, render-call setup,
+  restores, local-stack release, and `ret 8` follow the original schedule but
+  are shifted by the inserted bytes.
+
+Updated best status:
+- Best raw standalone remains `87/114`, tied by the previous
+  `Alt96`/`Alt100` class and new `?Alt134@RcoState603@@QAEXPAX0@Z` /
+  `?Alt135@RcoState603@@QAEXPAX0@Z`.
+- No byte-identical candidate found.
+- No mask-only-valid candidate found. The only defensible masks remain the
+  global load operand (`0x04-0x07`) and direct-call rel32 operands after stream
+  alignment, but the current best class still has real inserted branch/store
+  bytes at `0x12` and shifted call sites, so masking would hide actual
+  instruction-stream differences.

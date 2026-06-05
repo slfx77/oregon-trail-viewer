@@ -11,6 +11,10 @@
 #define OTWIN_ENABLE_RESTORE_TRAIL_VIEW_AFTER_RIVER_CROSSING_20260603_WIP 0
 #endif
 
+#ifndef OTWIN_RESTORE_TRAIL_VIEW_MENU_TAIL_20260604_VARIANT
+#define OTWIN_RESTORE_TRAIL_VIEW_MENU_TAIL_20260604_VARIANT 0
+#endif
+
 #if OTWIN_ENABLE_RESTORE_TRAIL_VIEW_AFTER_RIVER_CROSSING_20260603_WIP
 
 extern "C" void* DAT_004390bc;
@@ -164,11 +168,43 @@ void TrailRestoreViewState_0042c180_20260603::
 
     ReleaseDC(owner, dc);
 
+#if OTWIN_RESTORE_TRAIL_VIEW_MENU_TAIL_20260604_VARIANT == 1
+    register GetMenuFn_0042c180_20260603 get_menu;
+    register GetParentFn_0042c180_20260603 get_parent;
+
+    EnableMenuItem(
+        (get_menu = GetMenu)((get_parent = GetParent)(owner)),
+        0,
+        0x400);
+    EnableMenuItem(get_menu(get_parent(owner)), 1, 0x400);
+    EnableMenuItem(get_menu(get_parent(owner)), 2, 0x400);
+    EnableMenuItem(get_menu(get_parent(owner)), 3, 0x400);
+    DrawMenuBar(get_parent(owner));
+#elif OTWIN_RESTORE_TRAIL_VIEW_MENU_TAIL_20260604_VARIANT == 2
+    register EnableMenuItemFn_0042c180_20260603 enable_menu_item =
+        EnableMenuItem;
+
+    enable_menu_item(GetMenu(GetParent(owner)), 0, 0x400);
+    enable_menu_item(GetMenu(GetParent(owner)), 1, 0x400);
+    enable_menu_item(GetMenu(GetParent(owner)), 2, 0x400);
+    enable_menu_item(GetMenu(GetParent(owner)), 3, 0x400);
+    DrawMenuBar(GetParent(owner));
+#elif OTWIN_RESTORE_TRAIL_VIEW_MENU_TAIL_20260604_VARIANT == 3
+    register GetMenuFn_0042c180_20260603 get_menu = GetMenu;
+    register GetParentFn_0042c180_20260603 get_parent = GetParent;
+
+    EnableMenuItem(get_menu(get_parent(owner)), 0, 0x400);
+    EnableMenuItem(get_menu(get_parent(owner)), 1, 0x400);
+    EnableMenuItem(get_menu(get_parent(owner)), 2, 0x400);
+    EnableMenuItem(get_menu(get_parent(owner)), 3, 0x400);
+    DrawMenuBar(get_parent(owner));
+#else
     EnableMenuItem(GetMenu(GetParent(owner)), 0, 0x400);
     EnableMenuItem(GetMenu(GetParent(owner)), 1, 0x400);
     EnableMenuItem(GetMenu(GetParent(owner)), 2, 0x400);
     EnableMenuItem(GetMenu(GetParent(owner)), 3, 0x400);
     DrawMenuBar(GetParent(owner));
+#endif
 }
 
 extern "C" void __cdecl OtProbeRestoreTrailViewMenuTailDirect_20260603(

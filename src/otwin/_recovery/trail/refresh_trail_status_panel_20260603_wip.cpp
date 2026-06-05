@@ -92,6 +92,10 @@ struct TrailStatusPanelState_0042d5d0_20260603 {
     void OtRefreshTrailStatusPanelWip1_20260603(HWND_0042d5d0 owner);
     void OtRefreshTrailStatusPanelWip2_20260603(HWND_0042d5d0 owner);
     void OtRefreshTrailStatusPanelWip3_20260603(HWND_0042d5d0 owner);
+    void OtRefreshTrailStatusPanelWip4_20260604(HWND_0042d5d0 owner);
+    void OtRefreshTrailStatusPanelWip5_20260604(HWND_0042d5d0 owner);
+    void OtRefreshTrailStatusPanelWip6_20260604(HWND_0042d5d0 owner);
+    void OtRefreshTrailStatusPanelWip7_20260604(HWND_0042d5d0 owner);
 };
 #pragma pack(pop)
 
@@ -520,6 +524,447 @@ void TrailStatusPanelState_0042d5d0_20260603::
 
 #undef OTWIN_REFRESH_STATUS_UPDATE
 #undef OTWIN_REFRESH_STATUS_COMPARE_LEFT_RIGHT
+
+#pragma intrinsic(strcmp)
+
+void TrailStatusPanelState_0042d5d0_20260603::
+    OtRefreshTrailStatusPanelWip4_20260604(HWND_0042d5d0 owner)
+{
+    char desired_text[40];
+    char current_text[40];
+    int miles;
+    HDC_0042d5d0 dc;
+
+    strncpy(desired_text, g_journeyState_0042d5d0_20260603->location_name, 0x27);
+    GetWindowTextA(GetDlgItem(owner, 0x1069), current_text, 0x27);
+    if (strcmp(desired_text, current_text) != 0) {
+        SetWindowTextA(GetDlgItem(owner, 0x1069), g_journeyState_0042d5d0_20260603->location_name);
+    }
+
+    dc = GetDC(owner);
+    SelectPalette(dc, g_trailPalette_0042d5d0_20260603, 0);
+    RealizePalette(dc);
+    this->OtDrawTrailConditionGaugeDependency_20260603(dc);
+    this->OtDrawTrailSuppliesGaugeDependency_20260603(dc);
+    ReleaseDC(owner, dc);
+
+    ClearStatusText_0042d5d0(desired_text);
+    strcpy(desired_text, g_trailStatusPrefix_0042d5d0_20260603);
+    LoadStringA(
+        g_appInstance_0042d5d0_20260603,
+        g_activeRouteDescriptor_0042d5d0_20260603->route_id * 0x10 + 0xdb,
+        desired_text + 3,
+        0x23);
+    strcat(desired_text, g_trailStatusSuffix_0042d5d0_20260603);
+    GetWindowTextA(GetDlgItem(owner, 0x106c), current_text, 0x27);
+    if (strcmp(current_text, desired_text) != 0) {
+        SetWindowTextA(GetDlgItem(owner, 0x106c), desired_text);
+    }
+
+    ClearStatusText_0042d5d0(desired_text);
+    miles = g_journeyState_0042d5d0_20260603->miles_to_next_landmark;
+    if (miles < 0) {
+        miles = 0;
+    }
+    _itoa(miles, desired_text, 10);
+    GetWindowTextA(GetDlgItem(owner, 0x106d), current_text, 0x27);
+    if (strcmp(current_text, desired_text) != 0) {
+        SetWindowTextA(GetDlgItem(owner, 0x106d), desired_text);
+    }
+
+    ClearStatusText_0042d5d0(desired_text);
+    _itoa(g_journeyState_0042d5d0_20260603->month_count, desired_text, 10);
+    GetWindowTextA(GetDlgItem(owner, 0x106f), current_text, 0x27);
+    if (strcmp(current_text, desired_text) != 0) {
+        SetWindowTextA(GetDlgItem(owner, 0x106f), desired_text);
+    }
+
+    ClearStatusText_0042d5d0(desired_text);
+    _itoa(
+        g_journeyState_0042d5d0_20260603->oxen_count +
+            g_journeyState_0042d5d0_20260603->spare_parts_count,
+        desired_text,
+        10);
+    GetWindowTextA(GetDlgItem(owner, 0x1071), current_text, 0x27);
+    if (strcmp(current_text, desired_text) != 0) {
+        SetWindowTextA(GetDlgItem(owner, 0x1071), desired_text);
+    }
+
+    ClearStatusText_0042d5d0(desired_text);
+    LoadStringA(
+        g_resourceInstance_0042d5d0_20260603,
+        g_journeyState_0042d5d0_20260603->weather_index / 0x23 + 0xb0,
+        desired_text,
+        0x27);
+    GetWindowTextA(GetDlgItem(owner, 0x1073), current_text, 0x27);
+    if (strcmp(current_text, desired_text) != 0) {
+        SetWindowTextA(GetDlgItem(owner, 0x1073), desired_text);
+    }
+
+    ClearStatusText_0042d5d0(desired_text);
+    LoadStringA(
+        g_resourceInstance_0042d5d0_20260603,
+        g_journeyState_0042d5d0_20260603->occupation_id + 0x50,
+        desired_text,
+        0x27);
+    GetWindowTextA(GetDlgItem(owner, 0x1075), current_text, 0x27);
+    if (strcmp(current_text, desired_text) != 0) {
+        SetWindowTextA(GetDlgItem(owner, 0x1075), desired_text);
+    }
+
+    ClearStatusText_0042d5d0(desired_text);
+    LoadStringA(
+        g_resourceInstance_0042d5d0_20260603,
+        g_journeyState_0042d5d0_20260603->condition_id + 0x60,
+        desired_text,
+        0x27);
+    GetWindowTextA(GetDlgItem(owner, 0x1077), current_text, 0x27);
+    if (strcmp(current_text, desired_text) != 0) {
+        SetWindowTextA(GetDlgItem(owner, 0x1077), desired_text);
+    }
+
+    ClearStatusText_0042d5d0(desired_text);
+    LoadStringA(
+        g_resourceInstance_0042d5d0_20260603,
+        OtResolveTrailConditionStringId_20260603(),
+        desired_text,
+        0x27);
+    GetWindowTextA(GetDlgItem(owner, 0x1079), current_text, 0x27);
+    if (strcmp(current_text, desired_text) != 0) {
+        SetWindowTextA(GetDlgItem(owner, 0x1079), desired_text);
+    }
+
+    SetWindowTextA(
+        GetDlgItem(owner, 0x107b),
+        ResolveTrailMotionText_0042d5d0(this));
+
+    if (IsWindow(g_trailStatusNotifyWindow_0042d5d0_20260603) != 0) {
+        PostMessageA(g_trailStatusNotifyWindow_0042d5d0_20260603, 0x47e, 0, 0);
+    }
+}
+
+#define OTWIN_REFRESH_STATUS_UPDATE_STRCMP(control_id, desired_arg, current_arg) \
+    GetWindowTextA(GetDlgItem(owner, control_id), current_arg, 0x27); \
+    compare_result = strcmp(current_arg, desired_arg); \
+    if (compare_result != 0) { \
+        SetWindowTextA(GetDlgItem(owner, control_id), desired_arg); \
+    }
+
+void TrailStatusPanelState_0042d5d0_20260603::
+    OtRefreshTrailStatusPanelWip5_20260604(HWND_0042d5d0 owner)
+{
+    char desired_text[40];
+    char current_text[40];
+    int compare_result;
+    int miles;
+    HDC_0042d5d0 dc;
+
+    strncpy(desired_text, g_journeyState_0042d5d0_20260603->location_name, 0x27);
+    GetWindowTextA(GetDlgItem(owner, 0x1069), current_text, 0x27);
+    compare_result = strcmp(desired_text, current_text);
+    if (compare_result != 0) {
+        SetWindowTextA(GetDlgItem(owner, 0x1069), g_journeyState_0042d5d0_20260603->location_name);
+    }
+
+    dc = GetDC(owner);
+    SelectPalette(dc, g_trailPalette_0042d5d0_20260603, 0);
+    RealizePalette(dc);
+    this->OtDrawTrailConditionGaugeDependency_20260603(dc);
+    this->OtDrawTrailSuppliesGaugeDependency_20260603(dc);
+    ReleaseDC(owner, dc);
+
+    ClearStatusText_0042d5d0(desired_text);
+    strcpy(desired_text, g_trailStatusPrefix_0042d5d0_20260603);
+    LoadStringA(
+        g_appInstance_0042d5d0_20260603,
+        g_activeRouteDescriptor_0042d5d0_20260603->route_id * 0x10 + 0xdb,
+        desired_text + 3,
+        0x23);
+    strcat(desired_text, g_trailStatusSuffix_0042d5d0_20260603);
+    OTWIN_REFRESH_STATUS_UPDATE_STRCMP(0x106c, desired_text, current_text);
+
+    ClearStatusText_0042d5d0(desired_text);
+    miles = g_journeyState_0042d5d0_20260603->miles_to_next_landmark;
+    if (miles < 0) {
+        miles = 0;
+    }
+    _itoa(miles, desired_text, 10);
+    OTWIN_REFRESH_STATUS_UPDATE_STRCMP(0x106d, desired_text, current_text);
+
+    ClearStatusText_0042d5d0(desired_text);
+    _itoa(g_journeyState_0042d5d0_20260603->month_count, desired_text, 10);
+    OTWIN_REFRESH_STATUS_UPDATE_STRCMP(0x106f, desired_text, current_text);
+
+    ClearStatusText_0042d5d0(desired_text);
+    _itoa(
+        g_journeyState_0042d5d0_20260603->oxen_count +
+            g_journeyState_0042d5d0_20260603->spare_parts_count,
+        desired_text,
+        10);
+    OTWIN_REFRESH_STATUS_UPDATE_STRCMP(0x1071, desired_text, current_text);
+
+    ClearStatusText_0042d5d0(desired_text);
+    LoadStringA(
+        g_resourceInstance_0042d5d0_20260603,
+        g_journeyState_0042d5d0_20260603->weather_index / 0x23 + 0xb0,
+        desired_text,
+        0x27);
+    OTWIN_REFRESH_STATUS_UPDATE_STRCMP(0x1073, desired_text, current_text);
+
+    ClearStatusText_0042d5d0(desired_text);
+    LoadStringA(
+        g_resourceInstance_0042d5d0_20260603,
+        g_journeyState_0042d5d0_20260603->occupation_id + 0x50,
+        desired_text,
+        0x27);
+    OTWIN_REFRESH_STATUS_UPDATE_STRCMP(0x1075, desired_text, current_text);
+
+    ClearStatusText_0042d5d0(desired_text);
+    LoadStringA(
+        g_resourceInstance_0042d5d0_20260603,
+        g_journeyState_0042d5d0_20260603->condition_id + 0x60,
+        desired_text,
+        0x27);
+    OTWIN_REFRESH_STATUS_UPDATE_STRCMP(0x1077, desired_text, current_text);
+
+    ClearStatusText_0042d5d0(desired_text);
+    LoadStringA(
+        g_resourceInstance_0042d5d0_20260603,
+        OtResolveTrailConditionStringId_20260603(),
+        desired_text,
+        0x27);
+    OTWIN_REFRESH_STATUS_UPDATE_STRCMP(0x1079, desired_text, current_text);
+
+    SetWindowTextA(
+        GetDlgItem(owner, 0x107b),
+        ResolveTrailMotionText_0042d5d0(this));
+
+    if (IsWindow(g_trailStatusNotifyWindow_0042d5d0_20260603) != 0) {
+        PostMessageA(g_trailStatusNotifyWindow_0042d5d0_20260603, 0x47e, 0, 0);
+    }
+}
+
+#undef OTWIN_REFRESH_STATUS_UPDATE_STRCMP
+
+#define OTWIN_REFRESH_STATUS_UPDATE_STRCMP_TEMP(control_id, desired_arg) \
+    text_pointer = current_text; \
+    control = GetDlgItem(owner, control_id); \
+    GetWindowTextA(control, text_pointer, 0x27); \
+    compare_result = strcmp(current_text, desired_arg); \
+    if (compare_result != 0) { \
+        text_pointer = desired_arg; \
+        control = GetDlgItem(owner, control_id); \
+        SetWindowTextA(control, text_pointer); \
+    }
+
+void TrailStatusPanelState_0042d5d0_20260603::
+    OtRefreshTrailStatusPanelWip6_20260604(HWND_0042d5d0 owner)
+{
+    char desired_text[40];
+    char current_text[40];
+    HWND_0042d5d0 control;
+    char* text_pointer;
+    int compare_result;
+    int miles;
+    HDC_0042d5d0 dc;
+
+    strncpy(desired_text, g_journeyState_0042d5d0_20260603->location_name, 0x27);
+    text_pointer = current_text;
+    control = GetDlgItem(owner, 0x1069);
+    GetWindowTextA(control, text_pointer, 0x27);
+    text_pointer = desired_text;
+    compare_result = strcmp(text_pointer, current_text);
+    if (compare_result != 0) {
+        text_pointer = g_journeyState_0042d5d0_20260603->location_name;
+        control = GetDlgItem(owner, 0x1069);
+        SetWindowTextA(control, text_pointer);
+    }
+
+    dc = GetDC(owner);
+    SelectPalette(dc, g_trailPalette_0042d5d0_20260603, 0);
+    RealizePalette(dc);
+    this->OtDrawTrailConditionGaugeDependency_20260603(dc);
+    this->OtDrawTrailSuppliesGaugeDependency_20260603(dc);
+    ReleaseDC(owner, dc);
+
+    ClearStatusText_0042d5d0(desired_text);
+    strcpy(desired_text, g_trailStatusPrefix_0042d5d0_20260603);
+    LoadStringA(
+        g_appInstance_0042d5d0_20260603,
+        g_activeRouteDescriptor_0042d5d0_20260603->route_id * 0x10 + 0xdb,
+        desired_text + 3,
+        0x23);
+    strcat(desired_text, g_trailStatusSuffix_0042d5d0_20260603);
+    OTWIN_REFRESH_STATUS_UPDATE_STRCMP_TEMP(0x106c, desired_text);
+
+    ClearStatusText_0042d5d0(desired_text);
+    miles = g_journeyState_0042d5d0_20260603->miles_to_next_landmark;
+    if (miles < 0) {
+        miles = 0;
+    }
+    _itoa(miles, desired_text, 10);
+    OTWIN_REFRESH_STATUS_UPDATE_STRCMP_TEMP(0x106d, desired_text);
+
+    ClearStatusText_0042d5d0(desired_text);
+    _itoa(g_journeyState_0042d5d0_20260603->month_count, desired_text, 10);
+    OTWIN_REFRESH_STATUS_UPDATE_STRCMP_TEMP(0x106f, desired_text);
+
+    ClearStatusText_0042d5d0(desired_text);
+    _itoa(
+        g_journeyState_0042d5d0_20260603->oxen_count +
+            g_journeyState_0042d5d0_20260603->spare_parts_count,
+        desired_text,
+        10);
+    OTWIN_REFRESH_STATUS_UPDATE_STRCMP_TEMP(0x1071, desired_text);
+
+    ClearStatusText_0042d5d0(desired_text);
+    LoadStringA(
+        g_resourceInstance_0042d5d0_20260603,
+        g_journeyState_0042d5d0_20260603->weather_index / 0x23 + 0xb0,
+        desired_text,
+        0x27);
+    OTWIN_REFRESH_STATUS_UPDATE_STRCMP_TEMP(0x1073, desired_text);
+
+    ClearStatusText_0042d5d0(desired_text);
+    LoadStringA(
+        g_resourceInstance_0042d5d0_20260603,
+        g_journeyState_0042d5d0_20260603->occupation_id + 0x50,
+        desired_text,
+        0x27);
+    OTWIN_REFRESH_STATUS_UPDATE_STRCMP_TEMP(0x1075, desired_text);
+
+    ClearStatusText_0042d5d0(desired_text);
+    LoadStringA(
+        g_resourceInstance_0042d5d0_20260603,
+        g_journeyState_0042d5d0_20260603->condition_id + 0x60,
+        desired_text,
+        0x27);
+    OTWIN_REFRESH_STATUS_UPDATE_STRCMP_TEMP(0x1077, desired_text);
+
+    ClearStatusText_0042d5d0(desired_text);
+    LoadStringA(
+        g_resourceInstance_0042d5d0_20260603,
+        OtResolveTrailConditionStringId_20260603(),
+        desired_text,
+        0x27);
+    OTWIN_REFRESH_STATUS_UPDATE_STRCMP_TEMP(0x1079, desired_text);
+
+    text_pointer = (char*)ResolveTrailMotionText_0042d5d0(this);
+    control = GetDlgItem(owner, 0x107b);
+    SetWindowTextA(control, text_pointer);
+
+    if (IsWindow(g_trailStatusNotifyWindow_0042d5d0_20260603) != 0) {
+        PostMessageA(g_trailStatusNotifyWindow_0042d5d0_20260603, 0x47e, 0, 0);
+    }
+}
+
+#undef OTWIN_REFRESH_STATUS_UPDATE_STRCMP_TEMP
+
+#define OTWIN_REFRESH_STATUS_UPDATE_STRCMP_OWNER(control_id, desired_arg, current_arg) \
+    GetWindowTextA(GetDlgItem(owner_window, control_id), current_arg, 0x27); \
+    compare_result = strcmp(current_arg, desired_arg); \
+    if (compare_result != 0) { \
+        SetWindowTextA(GetDlgItem(owner_window, control_id), desired_arg); \
+    }
+
+void TrailStatusPanelState_0042d5d0_20260603::
+    OtRefreshTrailStatusPanelWip7_20260604(HWND_0042d5d0 owner)
+{
+    char desired_text[40];
+    char current_text[40];
+    register HWND_0042d5d0 owner_window = owner;
+    int compare_result;
+    int miles;
+    HDC_0042d5d0 dc;
+
+    strncpy(desired_text, g_journeyState_0042d5d0_20260603->location_name, 0x27);
+    GetWindowTextA(GetDlgItem(owner_window, 0x1069), current_text, 0x27);
+    compare_result = strcmp(desired_text, current_text);
+    if (compare_result != 0) {
+        SetWindowTextA(
+            GetDlgItem(owner_window, 0x1069),
+            g_journeyState_0042d5d0_20260603->location_name);
+    }
+
+    dc = GetDC(owner_window);
+    SelectPalette(dc, g_trailPalette_0042d5d0_20260603, 0);
+    RealizePalette(dc);
+    this->OtDrawTrailConditionGaugeDependency_20260603(dc);
+    this->OtDrawTrailSuppliesGaugeDependency_20260603(dc);
+    ReleaseDC(owner_window, dc);
+
+    ClearStatusText_0042d5d0(desired_text);
+    strcpy(desired_text, g_trailStatusPrefix_0042d5d0_20260603);
+    LoadStringA(
+        g_appInstance_0042d5d0_20260603,
+        g_activeRouteDescriptor_0042d5d0_20260603->route_id * 0x10 + 0xdb,
+        desired_text + 3,
+        0x23);
+    strcat(desired_text, g_trailStatusSuffix_0042d5d0_20260603);
+    OTWIN_REFRESH_STATUS_UPDATE_STRCMP_OWNER(0x106c, desired_text, current_text);
+
+    ClearStatusText_0042d5d0(desired_text);
+    miles = g_journeyState_0042d5d0_20260603->miles_to_next_landmark;
+    if (miles < 0) {
+        miles = 0;
+    }
+    _itoa(miles, desired_text, 10);
+    OTWIN_REFRESH_STATUS_UPDATE_STRCMP_OWNER(0x106d, desired_text, current_text);
+
+    ClearStatusText_0042d5d0(desired_text);
+    _itoa(g_journeyState_0042d5d0_20260603->month_count, desired_text, 10);
+    OTWIN_REFRESH_STATUS_UPDATE_STRCMP_OWNER(0x106f, desired_text, current_text);
+
+    ClearStatusText_0042d5d0(desired_text);
+    _itoa(
+        g_journeyState_0042d5d0_20260603->oxen_count +
+            g_journeyState_0042d5d0_20260603->spare_parts_count,
+        desired_text,
+        10);
+    OTWIN_REFRESH_STATUS_UPDATE_STRCMP_OWNER(0x1071, desired_text, current_text);
+
+    ClearStatusText_0042d5d0(desired_text);
+    LoadStringA(
+        g_resourceInstance_0042d5d0_20260603,
+        g_journeyState_0042d5d0_20260603->weather_index / 0x23 + 0xb0,
+        desired_text,
+        0x27);
+    OTWIN_REFRESH_STATUS_UPDATE_STRCMP_OWNER(0x1073, desired_text, current_text);
+
+    ClearStatusText_0042d5d0(desired_text);
+    LoadStringA(
+        g_resourceInstance_0042d5d0_20260603,
+        g_journeyState_0042d5d0_20260603->occupation_id + 0x50,
+        desired_text,
+        0x27);
+    OTWIN_REFRESH_STATUS_UPDATE_STRCMP_OWNER(0x1075, desired_text, current_text);
+
+    ClearStatusText_0042d5d0(desired_text);
+    LoadStringA(
+        g_resourceInstance_0042d5d0_20260603,
+        g_journeyState_0042d5d0_20260603->condition_id + 0x60,
+        desired_text,
+        0x27);
+    OTWIN_REFRESH_STATUS_UPDATE_STRCMP_OWNER(0x1077, desired_text, current_text);
+
+    ClearStatusText_0042d5d0(desired_text);
+    LoadStringA(
+        g_resourceInstance_0042d5d0_20260603,
+        OtResolveTrailConditionStringId_20260603(),
+        desired_text,
+        0x27);
+    OTWIN_REFRESH_STATUS_UPDATE_STRCMP_OWNER(0x1079, desired_text, current_text);
+
+    SetWindowTextA(
+        GetDlgItem(owner_window, 0x107b),
+        ResolveTrailMotionText_0042d5d0(this));
+
+    if (IsWindow(g_trailStatusNotifyWindow_0042d5d0_20260603) != 0) {
+        PostMessageA(g_trailStatusNotifyWindow_0042d5d0_20260603, 0x47e, 0, 0);
+    }
+}
+
+#undef OTWIN_REFRESH_STATUS_UPDATE_STRCMP_OWNER
 
 #pragma optimize("", on)
 

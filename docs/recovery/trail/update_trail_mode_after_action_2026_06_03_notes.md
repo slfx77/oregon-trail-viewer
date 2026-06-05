@@ -468,3 +468,157 @@ That source was removed and is not present in the WIP TU.
 Best measured candidate remains the normal
 `?OtUpdateTrailModeAfterAction_20260603_RealCpp@TrailModeState_0042a790_20260603@@QAEHPAX@Z`
 at `74/262`, not promotable.
+
+## 2026-06-04 Next Worker
+
+Worked only in the owned isolated TU and this notes file. Scratch artifacts
+were written under `O:\a\update_mode_20260604_next_worker`.
+
+Baseline/default probe-off rebuild from `O:\`:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File tools\otmatch\build-match-candidates.ps1 `
+  -Toolchain LegacyMsvc -VcToolsRoot C:\msdev `
+  -OutputDirectory a\update_mode_20260604_next_worker `
+  -DefaultOptimization /Od -SemanticOptimization /O1 `
+  -ExtraCompileFlags /DOTWIN_ENABLE_UPDATE_TRAIL_MODE_AFTER_ACTION_20260603_WIP=1
+```
+
+Focused diff of
+`?OtUpdateTrailModeAfterAction_20260603_RealCpp@TrailModeState_0042a790_20260603@@QAEHPAX@Z`
+remained `74/262`, candidate RVA `0x0006b0e0`. The two hard bytes were
+unchanged:
+
+```text
+0x69: original 74 78, candidate 74 13
+0xbf: original 74 bd, candidate 74 c6
+```
+
+Added default-disabled source probes:
+
+```text
+OTWIN_UPDATE_TRAIL_MODE_AFTER_ACTION_20260603_THREAD_LABELS_PROBE
+OTWIN_UPDATE_TRAIL_MODE_AFTER_ACTION_20260603_ELSE_LABELS_PROBE
+OTWIN_UPDATE_TRAIL_MODE_AFTER_ACTION_20260603_SPLIT_OVERLAY_PROBE
+OTWIN_UPDATE_TRAIL_MODE_AFTER_ACTION_20260603_MIXED_VOLATILE_PROBE
+OTWIN_UPDATE_TRAIL_MODE_AFTER_ACTION_20260603_MIXED_ALIAS_PROBE
+OTWIN_UPDATE_TRAIL_MODE_AFTER_ACTION_20260603_VOLATILE_TEST_PROBE
+OTWIN_UPDATE_TRAIL_MODE_AFTER_ACTION_20260603_ALIAS_TEST_PROBE
+OTWIN_UPDATE_TRAIL_MODE_AFTER_ACTION_20260603_OR_ZERO_TEST_PROBE
+```
+
+Object-only screening without backend flags:
+
+```text
+normal probe-off                  same 0x68 -> 0000007d, 0xbe -> 00000086
+THREAD_LABELS_PROBE               regressed block order, 0x68 -> 000000a7
+ELSE_LABELS_PROBE                 0x68 -> 00000086, 0xbe -> 00000086
+SPLIT_OVERLAY_PROBE               regressed block order and tail layout
+MIXED_VOLATILE_PROBE              0x68 -> 00000086, 0xbe -> 00000086
+MIXED_ALIAS_PROBE                 0x68 -> 00000086, 0xbe -> 00000086
+VOLATILE_TEST_PROBE               0x68 -> 00000086, 0xbe -> 00000086
+ALIAS_TEST_PROBE                  0x68 -> 00000086, 0xbe -> 00000086
+OR_ZERO_TEST_PROBE                0x68 -> 00000086, 0xbe -> 00000086
+```
+
+No pure source-only probe improved the prior hard branch displacement bytes.
+
+Diagnostic object-only `/d2nojmp` on the normal source fixed the two prior hard
+bytes, but changed the overlay zero branch at `0xe9` from the original
+`74 9b` to `74 92`. Combining `/d2nojmp` with probes that have an explicit
+resume label fixed all three branch targets in object form. The linked
+measurement below used `MIXED_VOLATILE_PROBE`.
+
+Mask-valid focused candidate build:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -Command "& { `
+  .\tools\otmatch\build-match-candidates.ps1 `
+    -Toolchain LegacyMsvc -VcToolsRoot C:\msdev `
+    -OutputDirectory a\update_mode_20260604_next_worker `
+    -DefaultOptimization /Od -SemanticOptimization /O1 `
+    -ExtraCompileFlags @(
+      '/DOTWIN_ENABLE_UPDATE_TRAIL_MODE_AFTER_ACTION_20260603_WIP=1',
+      '/DOTWIN_UPDATE_TRAIL_MODE_AFTER_ACTION_20260603_MIXED_VOLATILE_PROBE=1',
+      '/d2nojmp') }"
+```
+
+Artifact:
+
+```text
+O:\a\update_mode_20260604_next_worker\otwin-match-candidates.dll
+O:\a\update_mode_20260604_next_worker\otwin-match-candidates.map
+```
+
+Focused diff:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File tools\otmatch\diff-symbol-bytes.ps1 `
+  -OriginalPath "Sample\Oregon Trail CD\OTWIN32\Oregon32.exe" `
+  -OriginalRva 0x0002a790 -Size 0x106 `
+  -CandidatePath a\update_mode_20260604_next_worker\otwin-match-candidates.dll `
+  -CandidateMapPath a\update_mode_20260604_next_worker\otwin-match-candidates.map `
+  -CandidateSymbol "?OtUpdateTrailModeAfterAction_20260603_RealCpp@TrailModeState_0042a790_20260603@@QAEHPAX@Z" `
+  -DumpHex
+```
+
+Result: `72/262` raw residual, candidate RVA `0x0006b0e0`.
+
+All remaining differing bytes are in legal relocation/direct-call operand
+ranges:
+
+```text
+5-8      abs32 operand for g_riverTravelMode_0042a790
+13-16    abs32 operand for g_midiEnabled_0042a790
+1b-1e    rel32 direct call to OtCloseWaveAudioDeviceDependency_20260603
+21-24    abs32 operand for g_runtimeFeatureFlag_0042a790
+29-2c    rel32 direct call to OtCloseMidiAudioDeviceDependency_20260603
+2f-32    abs32 operand for g_runtimeFeatureFlag_0042a790
+37-3a    rel32 direct call to OtCloseMidiAudioDeviceDependency_20260603
+3e-41    rel32 direct call to OtRecomputeTrailTravelMetricsDependency_20260603
+4f-52    rel32 direct call to OtComputeTrailProgressRangeDependency_20260603
+5b-5e    rel32 direct call to OtValidateTrailContinueRequestDependency_20260603
+61-64    abs32 operand for g_riverTravelMode_0042a790
+6b-6e    abs32 operand for g_journeyState
+79-7c    rel32 direct call to OtResetTrailActionStateDependency_20260603
+7f-82    abs32 operand for g_riverTravelMode_0042a790
+9f-a2    rel32 direct call to OtResumeTrailTravelViewDependency_20260603
+a8-ab    rel32 direct call to OtRefreshTrailStatusPanelDependency_20260603
+b9-bc    abs32 operand for g_riverTravelMode_0042a790
+c1-c4    abs32 operand for g_currentTrailStop_0042a790
+cd-d0    abs32 operand for g_journeyState
+dc-df    rel32 direct call to OtRunRiverCrossingDecisionFlowDependency_20260603
+e4-e7    abs32 operand for g_riverTravelMode_0042a790
+ef-f2    rel32 direct call to OtResolveActiveTrailOverlayDependency_20260603
+```
+
+Justification: every remaining diff range is either a 32-bit relocated
+absolute data operand or a 32-bit direct-call displacement. No opcode,
+register, stack-layout, condition-code, or branch-displacement byte remains
+different in the measured `/d2nojmp` + `MIXED_VOLATILE_PROBE` artifact.
+
+No manifest, backlog, product source, exact scaffold, generated scaffold, or
+build-script edit was made. Promotion would need an owner to decide whether a
+per-file `/d2nojmp` lever is acceptable for this isolated recovery TU and then
+serialize the manifest/mask update outside this worker lane.
+
+## Product promotion 2026-06-04
+
+Promoted the `/d2nojmp` plus mixed volatile recheck shape into
+`src/otwin/trail/update_trail_mode_after_action_20260604.cpp`. The product TU
+keeps only the closed semantic control flow and omits the default-disabled probe
+macros and inline-ASM experiments from the recovery file.
+
+Product diff against `a\update_mode_promote_probe1`:
+
+```text
+Symbol: ?OtUpdateTrailModeAfterAction_20260603_RealCpp@TrailModeState_0042a790_20260603@@QAEHPAX@Z
+Raw residual: 72/262
+Manifest mask ranges (decimal): 5-8 19-22 27-30 33-36 41-44 47-50 55-58 62-65 79-82 91-94 97-100 107-110 121-124 127-130 159-162 168-171 185-188 193-196 205-208 220-223 228-231 239-242
+```
+
+All masked bytes are global data operands or direct helper-call displacements.
+The formerly hard branch spans at `0x69` and `0xbf` match with the isolated
+per-file `/d2nojmp` build-script rule.

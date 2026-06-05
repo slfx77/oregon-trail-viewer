@@ -7,7 +7,7 @@ Current denominator (after the tenth WIP semantic scaffold-drain redirect
 and the 2026-05-26 no-ASM WIP closes):
 
 - Total functions: `787` (EXE) + `69` (DLL) = `856`
-- Active manifest byte-match baseline: **`704/856`**. The 152 failures are
+- Active manifest byte-match baseline: **`706/856`**. The 150 failures are
   deliberate recovery-source replacements for `_emit` scaffolds and are the
   current reshape queue, not accidental regressions.
 - Last full byte-perfect manifest verification before the WIP redirect:
@@ -19,7 +19,34 @@ and the 2026-05-26 no-ASM WIP closes):
   domain names, subsystem headers, and byte closure. Buildable recovery WIP
   candidates do not count as product semantic until they move out of
   `src/otwin/_recovery/`.
-- Latest WIP manifest verification: `704/856` on 2026-06-04 after
+- Latest WIP manifest verification: `706/856` on 2026-06-04 after
+  promoting `FUN_0042bea0_0002bea0` as trail action dialog case C from readable
+  product-tree source in
+  `src/otwin/trail/trail_action_dialog_case_c_20260604.cpp`. The promoted
+  shape preserves the command-id dispatch for `0x0fd2..0x0fe1`, selecting each
+  trail action control's inactive/default positioned-bitmap state and blitting
+  it at `(0, 0)`. Masks cover only the switch jump-table address operand and
+  the direct `OtBlitWrappedPositionedBitmap` call displacements. The
+  layout-sensitive blank-symbol candidate RVAs were re-anchored to the current
+  VC4 link; representative hardcoded rows include `write_char` at `0x00074620`
+  and `OtMfcSehUnwindFunclet_00422080` at `0x0006bd20`. Full
+  `match-functions.ps1 -SummaryOnly -AllowMismatches` against
+  `a\case_c_product_probe1` reports the remaining `150` failures as WIP
+  semantic conversions. Previous WIP verification: `705/856` on 2026-06-04 after
+  promoting `OtUpdateTrailModeAfterAction_0002a790` from readable product-tree
+  source in `src/otwin/trail/update_trail_mode_after_action_20260604.cpp`.
+  The promoted shape preserves the post-action audio cleanup, trail travel
+  metric/progress recompute, continue-state validation, river crossing reset or
+  decision-flow dispatch, active-overlay resolution, travel-view resume gate,
+  and status-panel refresh. The isolated product TU uses a per-file `/d2nojmp`
+  backend lever to keep the original branch span shape; masks cover only
+  trail-mode/journey/stop globals and direct helper-call displacements. The
+  layout-sensitive `write_char` and
+  `OtMfcSehUnwindFunclet_00422080` hardcoded candidate RVAs were re-anchored
+  to the current VC4 link at `0x00074210` and `0x0006b910`. Full
+  `match-functions.ps1 -SummaryOnly -AllowMismatches` against
+  `a\update_mode_promote_probe1` reports the remaining `151` failures as WIP
+  semantic conversions. Previous WIP verification: `704/856` on 2026-06-04 after
   promoting `OtHandleDropSuppliesAction_0002b0b0` from readable product-tree
   source in `src/otwin/trail/handle_drop_supplies_action_20260604.cpp`. The
   promoted shape preserves the drop-supplies dialog result handoff, diary

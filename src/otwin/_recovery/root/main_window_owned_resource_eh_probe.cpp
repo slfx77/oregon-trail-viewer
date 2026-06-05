@@ -29,6 +29,8 @@ extern "C" void __fastcall OtFreePositionedBitmap_RealCpp(
     MainWindowPositionedBitmap_00404730* bitmap);
 extern "C" void __cdecl OtShutdownJourneyRuntime_RealCpp();
 
+void __cdecl operator delete(void* block);
+
 extern "C" void* (__stdcall *PTR_LoadCursorA_00404730)(void* instance, unsigned int cursor_id) = 0;
 extern "C" void* (__stdcall *PTR_SetCursor_00404730)(void* cursor) = 0;
 extern "C" int (__stdcall *PTR_DeletePaletteObject_00404730)(void* object) = 0;
@@ -56,6 +58,7 @@ struct MainWindowOwnedResourceDtorCandidate_00404730 {
     unsigned int overlay_timer;
     int should_start_overlay_timer;
 };
+
 #pragma pack(pop)
 
 MainWindowOwnedResource_00404730::MainWindowOwnedResource_00404730()
@@ -105,7 +108,7 @@ MainWindowOwnedResourceDtorCandidate_00404730::
     overlay = active_overlay;
     if (overlay != 0) {
         overlay->~MainWindowPositionedBitmap_00404730();
-        delete overlay;
+        operator delete(overlay);
     }
 
     OtShutdownJourneyRuntime_RealCpp();

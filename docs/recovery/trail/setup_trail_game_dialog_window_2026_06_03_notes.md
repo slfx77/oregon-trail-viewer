@@ -357,3 +357,172 @@ Non-maskable blockers:
   allocation-tail behavior seen in other VC4 recovery lanes.
 
 No byte-identical or mask-only-valid readable C++ close was found in this pass.
+
+## 2026-06-04 Worker Continuation
+
+Scope guard:
+
+- Initial `git status --short --branch` showed many unrelated dirty files in
+  the shared tree. The setup-dialog WIP TU and this note were not dirty before
+  this pass.
+- Owned edits were limited to
+  `src/otwin/_recovery/trail/setup_trail_game_dialog_window_20260603_wip.cpp`
+  and this note.
+- Scratch was kept under
+  `a\setup_trail_game_window_20260604_worker\...`.
+
+To satisfy both the scratch restriction and VC4's link command-line limit, this
+pass used a junction-based scratch repo view:
+
+- Physical scratch root:
+  `O:\a\setup_trail_game_window_20260604_worker\repo`
+- Junctions under that root: `src -> O:\src`, `tools -> O:\tools`,
+  `Sample -> O:\Sample`
+- Short drive: `S:` via `subst S: O:\a\setup_trail_game_window_20260604_worker\repo`
+
+The first direct build to
+`O:\a\setup_trail_game_window_20260604_worker\b0` reproduced the known linker
+failure:
+
+`Program 'link.exe' failed to run: The filename or extension is too long`
+
+The short-drive default-disabled baseline build completed:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\otmatch\build-match-candidates.ps1 `
+  -Toolchain LegacyMsvc -VcToolsRoot C:\msdev `
+  -OutputDirectory b0 `
+  -DefaultOptimization /Od -SemanticOptimization /O1
+```
+
+Baseline full manifest summary from `S:\b0` was `705/856` matched and
+`151/856` mismatched in the dirty shared tree. The manifest-selected setup row
+remained `_OtSetupTrailGameDialogWindow_0002ee60_Wip` at candidate RVA
+`0x0004ea40` with raw residual `289/296`.
+
+### Focused Tail Probes
+
+The retained WIP source was extended under the existing default-disabled
+`OTWIN_ENABLE_SETUP_TRAIL_GAME_DIALOG_WINDOW_20260603_WIP` gate. No manifest,
+backlog, generated exact source, product TU, or build-script edits were made.
+
+Small source probes tried to make VC4 materialize the constructed state through
+the original `ecx` tail:
+
+- `OtSetupTrailGameDialogWindowWidthSlotLateHeightZeroInitState_20260604_Wip`
+- `OtSetupTrailGameDialogWindowWidthSlotLateHeightIntResult_20260604_Wip`
+- `OtSetupTrailGameDialogWindowWidthSlotLateHeightZeroIntResult_20260604_Wip`
+- `OtSetupTrailGameDialogWindowWidthSlotLateHeightGlobalStoreExpr_20260604_Wip`
+
+`OtInitTrailGameDialog_0002c2e0_Wip` was also changed to a `void` prototype in
+the guarded WIP TU, matching the ignored-return use. This did not change the
+post-init cleanup shape.
+
+A placement-new/manual-allocation probe was attempted, but VC4 rejected the
+standard global placement-new form (`new` did not resolve with two parameters,
+and the matching placement delete form was rejected), so that unbuildable probe
+was removed before final verification.
+
+Final focused `/GX` build:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -Command `
+  "& tools\otmatch\build-match-candidates.ps1 -Toolchain LegacyMsvc -VcToolsRoot C:\msdev -OutputDirectory b3 -DefaultOptimization /Od -SemanticOptimization /O1 -ExtraCompileFlags @('/DOTWIN_ENABLE_SETUP_TRAIL_GAME_DIALOG_WINDOW_20260603_WIP=1','/GX')"
+```
+
+Focused artifact paths:
+
+- DLL: `S:\b3\otwin-match-candidates.dll`
+- Map: `S:\b3\otwin-match-candidates.map`
+- Object: `S:\b3\src_otwin__recovery_trail_setup_trail_game_dialog_window_20260603_wip.obj`
+
+Physical paths are under:
+`O:\a\setup_trail_game_window_20260604_worker\repo\b3\...`.
+
+Final focused residuals from `b3`:
+
+| Symbol | Candidate RVA | Raw residual |
+| --- | ---: | ---: |
+| `_OtSetupTrailGameDialogWindowWidthSlotLateHeightRegisterControlPost_20260604_Wip` | `0x00061680` | `107/296` |
+| `_OtSetupTrailGameDialogWindowWidthSlotLateHeightPlainState_20260604_Wip` | `0x000617c0` | `107/296` |
+| `_OtSetupTrailGameDialogWindowWidthSlotLateHeightPlainInitState_20260604_Wip` | `0x00061b80` | `107/296` |
+| `_OtSetupTrailGameDialogWindowWidthSlotLateHeightZeroInitState_20260604_Wip` | `0x00061cc0` | `107/296` |
+| `_OtSetupTrailGameDialogWindowWidthSlotLateHeightIntResult_20260604_Wip` | `0x00061e00` | `107/296` |
+| `_OtSetupTrailGameDialogWindowWidthSlotLateHeightZeroIntResult_20260604_Wip` | `0x00061f40` | `107/296` |
+| `_OtSetupTrailGameDialogWindowWidthSlotLateHeightGlobalStoreExpr_20260604_Wip` | `0x00062080` | `107/296` |
+
+The apparent `105/296`, `106/296`, and `107/296` variation across nearby
+builds is address-byte coincidence as the WIP symbol layout shifts. The
+instruction shape is unchanged: the prefix through both child-control loops is
+aligned, and the non-maskable drift starts in the C++ `new` tail.
+
+Raw diff command for the final representative candidate:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\otmatch\diff-symbol-bytes.ps1 `
+  -OriginalPath "Sample\Oregon Trail CD\OTWIN32\Oregon32.exe" `
+  -OriginalRva 0x0002ee60 -Size 0x128 `
+  -CandidatePath b3\otwin-match-candidates.dll `
+  -CandidateMapPath b3\otwin-match-candidates.map `
+  -CandidateSymbol _OtSetupTrailGameDialogWindowWidthSlotLateHeightPlainState_20260604_Wip `
+  -DumpHex
+```
+
+Backend flag diagnostics against
+`_OtSetupTrailGameDialogWindowWidthSlotLateHeightPlainState_20260604_Wip`:
+
+| Flags | Artifact | Raw residual |
+| --- | --- | ---: |
+| `/GX` | `b3` | `107/296` |
+| `/GX /d2norecy` | `c1` | `109/296` |
+| `/GX /d2norisc` | `c2` | `109/296` |
+| `/GX /d2noimmreg` | `c3` | `107/296` |
+| `/GX /d2noforder` | `c4` | `107/296` |
+| `/GX /d2sched1` | `c5` | `160/296` |
+
+### Final Mask Review
+
+Not promotable. No byte-identical or mask-only-valid semantic candidate was
+found.
+
+Address operands that are legal mask ranges in isolation in the aligned prefix:
+
+- `12-15`: VC4 EH handler address operand.
+- `40-43`: `GetParent` IAT operand.
+- `47-50`: first `GetClientRect` IAT operand.
+- `53-56`: `GetDialogBaseUnits` IAT operand.
+- `119-122`: `SetWindowPos` IAT operand.
+- `130-133`: second `GetClientRect` IAT operand.
+- `143-146`: first `OtScaleDialogChildFromDialogUnits` direct-call operand.
+- `172-175`: second `OtScaleDialogChildFromDialogUnits` direct-call operand.
+- `193-196`: allocation/operator-new direct-call operand.
+- `224-227`: constructor direct-call operand in isolation, but it is inside
+  the non-maskable tail drift.
+
+Non-maskable blockers remain:
+
+- Original after allocation:
+  `mov edi,eax; mov ecx,0; mov [ebp-4],0; test edi,edi`.
+- VC4 WIP after allocation:
+  `mov [ebp-4],0; mov edi,eax; mov eax,0; test edi,edi`.
+- Original null branch is `je +0x09` because it has `mov ecx,eax` after the
+  constructor call; WIP remains `je +0x07`.
+- Original stores/tests the constructed state through `ecx`:
+  `mov [global],ecx; test ecx,ecx`. WIP stores/tests through `eax`:
+  `mov [global],eax; test eax,eax`.
+- Original successful init tail calls `OtInitTrailGameDialog` and jumps
+  directly to the epilogue; WIP still emits `add esp,8` before the jump.
+
+Final default-disabled verification:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\otmatch\build-match-candidates.ps1 `
+  -Toolchain LegacyMsvc -VcToolsRoot C:\msdev `
+  -OutputDirectory bf `
+  -DefaultOptimization /Od -SemanticOptimization /O1
+```
+
+Full manifest summary from `S:\bf` was `703/856` matched and `153/856`
+mismatched in the dirty shared tree. The setup row remained the
+manifest-selected `_OtSetupTrailGameDialogWindow_0002ee60_Wip` at candidate
+RVA `0x0004f180` with raw residual `289/296`.

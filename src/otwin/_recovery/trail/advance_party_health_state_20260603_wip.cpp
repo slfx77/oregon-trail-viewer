@@ -14,7 +14,7 @@
 
 extern "C" short __fastcall OtCountLivingPartyMembers_RealCpp(const void* party);
 extern "C" void __cdecl OtQueuePartyRecoveryEventForMember_RealCpp(
-    unsigned int member_index);
+    short member_index);
 extern "C" void __cdecl OtTriggerTrailEventById_RealCpp(short event_id);
 
 #pragma pack(push, 1)
@@ -75,9 +75,9 @@ OtAdvancePartyHealthState_20260603_Wip()
 
     member_index = 0;
     sick_count = 0;
-    pace_pressure = 0;
-    weather_pressure = 0;
-    food_pressure = 0;
+    pace_pressure = sick_count;
+    weather_pressure = sick_count;
+    food_pressure = sick_count;
 
     do {
         member_base = (char*)journey + member_index * sizeof(short);
@@ -179,15 +179,21 @@ void JourneyHealthState_00419d40_20260603::
 OtAdvancePartyHealthStateIndexed_20260603_Wip()
 {
     register JourneyHealthState_00419d40_20260603* journey = this;
-    register short member_index = 0;
-    register short sick_count = 0;
-    short weather_pressure = 0;
-    short pace_pressure = 0;
-    short food_pressure = 0;
+    register short member_index;
+    register short sick_count;
+    short weather_pressure;
+    short pace_pressure;
+    short food_pressure;
     short food_total;
     short ration_pressure;
     short weather;
     short condition;
+
+    member_index = 0;
+    sick_count = 0;
+    pace_pressure = sick_count;
+    weather_pressure = sick_count;
+    food_pressure = sick_count;
 
     do {
         if (journey->member_state[member_index] != 0 &&

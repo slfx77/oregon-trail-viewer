@@ -265,3 +265,131 @@ No semantic closure found. Wip3 is still the best full-function shape, but it
 is not promotable because the route-flag test remains non-maskable. The WIP TU
 stays default-disabled and contains only source-shape probes/variants; no naked
 asm or hybrid closure was introduced.
+
+## 2026-06-04 worker lane continuation
+
+Scope honored:
+
+- Edited only `src/otwin/_recovery/trail/advance_trail_animation_state_20260603_wip.cpp`
+  and this note.
+- Scratch/build outputs used only `a\advance_anim_20260604_worker`.
+- No manifest, backlog, product, generated, or exact files were edited.
+- No `_emit`, naked asm, or hybrid closure was introduced.
+
+Focused enabled build:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\otmatch\build-match-candidates.ps1 `
+  -Toolchain LegacyMsvc -VcToolsRoot C:\msdev `
+  -OutputDirectory a\advance_anim_20260604_worker\p2 `
+  -DefaultOptimization /Od -SemanticOptimization /O1 `
+  -ExtraCompileFlags /DOTWIN_ENABLE_ADVANCE_TRAIL_ANIMATION_STATE_20260603_WIP=1
+```
+
+Default-disabled guardrail:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\otmatch\build-match-candidates.ps1 `
+  -Toolchain LegacyMsvc -VcToolsRoot C:\msdev `
+  -OutputDirectory a\advance_anim_20260604_worker\d0 `
+  -DefaultOptimization /Od -SemanticOptimization /O1
+```
+
+The default build passed. Diffing the manifest-selected
+`_OtAdvanceTrailAnimationState_0002d490_Wip` in that build produced candidate
+RVA `0x0004e9e0` and raw diff `308 / 320`, confirming this TU still remains
+inactive unless the WIP enable macro is supplied.
+
+New default-disabled probes retained in the WIP TU:
+
+- `OtRouteFlagWordLowByteBranchProbe11_20260604_2d490`: low-byte local after a
+  word route flag load.
+- `OtRouteFlagWordLowByteBranchProbe12_20260604_2d490`: address-of-local
+  low-byte test.
+- `OtRouteFlagWordLowByteBranchProbe13_20260604_2d490` through
+  `OtRouteFlagWordLowByteBranchProbe16_20260604_2d490`: inline helper,
+  negated helper, double-not, and reversed set/clear forms.
+
+Probe results:
+
+- Probes 11, 13, 14, 15, and 16 all folded to
+  `test byte ptr [ecx+5Ah],30h`, not the target word load.
+- Probe 12 forced a word load, but only by spilling:
+  `66 8b 40 5a; 66 89 44 24 02; f6 44 24 02 30`. The stack spill/test is not
+  useful for the full function.
+
+Final measured candidates in `a\advance_anim_20260604_worker\p2`:
+
+```text
+Wip1:  RVA 0x00053460, raw diff 169 / 320
+Wip2:  RVA 0x000535a0, raw diff 168 / 320
+Wip3:  RVA 0x000536e0, raw diff 162 / 320
+Wip4:  RVA 0x00053830, raw diff 168 / 320
+Wip5:  RVA 0x00053970, raw diff 169 / 320
+Wip6:  RVA 0x00053ab0, raw diff 169 / 320
+Wip7:  RVA 0x00053bf0, raw diff 166 / 320
+Wip8:  RVA 0x00053d40, raw diff 169 / 320
+Wip9:  RVA 0x00053e80, raw diff 169 / 320
+Wip10: RVA 0x00053fc0, raw diff 167 / 320
+Wip11: RVA 0x00054100, raw diff 166 / 320
+Wip12: RVA 0x00054240, raw diff 169 / 320
+Wip13: RVA 0x00054380, raw diff 175 / 320
+Wip14: RVA 0x000544c0, raw diff 169 / 320
+Wip15: RVA 0x00054600, raw diff 168 / 320
+Wip16: RVA 0x0005473e, raw diff 278 / 320
+```
+
+Best candidate remains:
+
+- Symbol:
+  `?OtAdvanceTrailAnimationStateWip3_20260603_RealCpp@TrailAnimationState_0002d490_20260603@@QAEXPAX@Z`
+- Artifact dir: `a\advance_anim_20260604_worker\p2`
+- Candidate RVA: `0x000536e0`
+- Raw diff: `162 / 320`
+
+Legal mask ranges before the structural blocker are unchanged:
+
+- `0x08-0x0b`: direct call displacement to `OtRecomputeTrailTravelMetrics`
+- `0x19-0x1c`: direct call displacement to `OtComputeTrailProgressRange`
+- `0x1f-0x22`: abs32 global `g_trailProgressStopPending`
+- `0x51-0x54`: direct call displacement to `OtCheckForTrailStopTransition`
+- `0x5d-0x60`: abs32 global `g_trailProgressStopPending`
+- `0x75-0x78`: abs32 global `g_journeyState`
+- `0x8f-0x92`: abs32 global `g_activeRouteDescriptor`
+- `0x9d-0xa0`: direct call displacement to `OtHandleTrailSceneStop`
+- `0xb0-0xb3`: direct call displacement to `OtAdvanceRiverCrossingState`
+- `0xb7-0xba`: abs32 global `g_journeyState`
+
+These ranges are address/import/direct-call operands and are legal only after
+the instruction stream is otherwise aligned.
+
+Remaining Wip3 hard blocker:
+
+```text
+Original 0xbb-0xc0: 66 8b 40 5a a8 30
+Candidate 0xbb-0xca: 66 8b 40 5a 66 8b c8 66 81 e1 cf ff 66 3b c8
+```
+
+This is still `mov ax, word ptr [eax+5Ah]; test al,30h` versus a longer
+word-copy/mask/compare sequence. It shifts the branch targets at `0x98`,
+`0xa2`, and `0xb5` and the full tail, so no mask-valid closure exists.
+
+New full-function variants:
+
+- Wip13 tried address-of-local low-byte source in the full function. VC4
+  optimized it back to `test byte ptr [eax+5Ah],30h`, raw diff `175 / 320`.
+- Wip14 tried an inline helper taking `unsigned char`. VC4 folded it to
+  `test byte ptr [eax+5Ah],30h`, raw diff `169 / 320`.
+- Wip15 tried an explicit low-byte local and double-negated set test. VC4
+  folded it to `test byte ptr [eax+5Ah],30h`, raw diff `168 / 320`.
+- Wip16 wrapped the Wip1 route shape in `#pragma optimize("t", off)`. It still
+  emitted the memory-byte test and also introduced broad frame/scheduling drift,
+  raw diff `278 / 320`.
+
+Conclusion for this worker pass:
+
+No byte-identical or legal-mask-only candidate was found. Wip3 remains the best
+semantic shape at `162 / 320`, but the route-stop flag source still cannot be
+made to emit the original `mov ax,[journey+5Ah]; test al,30h` without either
+folding to the shorter memory-byte test or expanding into a non-maskable
+word/mask/compare sequence.

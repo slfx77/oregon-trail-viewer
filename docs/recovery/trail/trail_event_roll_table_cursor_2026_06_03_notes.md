@@ -259,3 +259,74 @@ semantics, but VC4 cannot emit the inherited `ESI`/`EDI`/`EBP`/`FS` state at
 the public symbol boundary. Closing this without naked/raw-byte assembly likely
 requires compiling a larger `OtInitTrailEventTable` context and anchoring a
 subrange, or keeping the current manifest row on the broad WIP/exact scaffold.
+
+## 2026-06-04 whole-initializer probe
+
+Added a new default-disabled source-shape probe in
+`src/otwin/_recovery/trail/trail_event_roll_table_cursor_20260603_wip.cpp`:
+`_OtInitTrailEventTable_00018230_FullCtorProbe`.
+
+The probe models the whole trail-event-table constructor sequence with
+`new DerivedTrailEvent` expressions so VC4 naturally numbers the late EH states
+as `0x1d..0x21`. Build used the scratch repo view
+`U:\r => O:\a\trail_event_roll_cursor_20260604_worker\r`:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -Command "& {
+  U:\r\tools\otmatch\build-match-candidates.ps1
+  -Toolchain LegacyMsvc -VcToolsRoot C:\msdev -OutputDirectory f1
+  -DefaultOptimization /Od -SemanticOptimization /O1
+  -ExtraCompileFlags @('/DOTWIN_ENABLE_TRAIL_EVENT_ROLL_TABLE_CURSOR_20260603_WIP=1','/GX')
+}"
+```
+
+Artifacts (`U:\r` maps to
+`O:\a\trail_event_roll_cursor_20260604_worker\r`):
+
+- DLL: `O:\a\trail_event_roll_cursor_20260604_worker\r\f1\otwin-match-candidates.dll`
+- map: `O:\a\trail_event_roll_cursor_20260604_worker\r\f1\otwin-match-candidates.map`
+- object: `O:\a\trail_event_roll_cursor_20260604_worker\r\f1\src_otwin__recovery_trail_trail_event_roll_table_cursor_20260603_wip.obj`
+
+Full-symbol comparison against `OtInitTrailEventTable_00018230` is still not
+close: `1751 / 1853` raw differences. The full function probe uses shorter
+large-object zeroing (`mov [reg+disp],reg`) where the original uses
+`lea reg,[obj+0x2a]` followed by `[reg+disp]` stores, so the target tail begins
+at candidate `symbol + 0x739`, four bytes before the original split boundary
+`0x73d`.
+
+Internal target-window comparison:
+
+- Original: `Oregon32.exe` RVA `0x0001896d`, size `0x112`.
+- Candidate: `_OtInitTrailEventTable_00018230_FullCtorProbe + 0x739`,
+  candidate RVA `0x00062269`.
+- Raw diff: `64 / 274`.
+
+All remaining internal-window differences are full operands for absolute
+vtable/table stores or direct calls. No instruction-shape byte differs after
+masking these full operand ranges. Legal mask ranges, decimal offsets within
+the `0x112` target row:
+
+`2-5 16-19 21-24 54-57 62-65 76-79 81-84 114-117 122-125 136-139 141-144 174-177 182-185 196-199 201-204 234-237 242-245 255-258`
+
+Promotion caveat: this is not yet a manifest-ready replacement for
+`FUN_0041896d_0001896d`, because the mask-valid bytes are an internal window of
+the whole-initializer probe rather than a public symbol entry. Promoting it
+would require manifest/tool support for anchoring the row at
+`_OtInitTrailEventTable_00018230_FullCtorProbe + 0x739`, plus product-source
+versions of the dummy vtable globals and descriptor-load calls. The current
+manifest row should stay on `_OtTrailEventRollTableCursor_0001896d_Wip` until
+that subrange-anchoring problem is solved.
+
+Post-edit default-disabled verification:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File U:\r\tools\otmatch\build-match-candidates.ps1 `
+  -Toolchain LegacyMsvc -VcToolsRoot C:\msdev -OutputDirectory d1 `
+  -DefaultOptimization /Od -SemanticOptimization /O1
+```
+
+The default-disabled build succeeded. The active manifest symbol still measured
+`267 / 274` raw differences against `U:\r\d1\otwin-match-candidates.dll` and
+`U:\r\d1\otwin-match-candidates.map`. The shared dirty checkout's full summary
+at that point reported `397 / 856` failures, so this run should not be treated
+as a clean manifest-progress measurement.

@@ -47,10 +47,10 @@ struct FordCrossingAdjustmentList_20260603 {
 #pragma pack(pop)
 
 extern "C" FordFloatJourneyState_0040f270* g_journeyState;
-static FordFloatRouteState_0040f270* g_fordFloatRouteState_0040f270 = 0;
-static short g_fordFloatDifficultyScale_0040f270 = 0;
-static short g_fordFloatTroubleFlag_0040f270 = 0;
-static short g_fordFloatSceneMode_0040f270 = 0;
+extern "C" FordFloatRouteState_0040f270* g_fordFloatRouteState_0040f270;
+extern "C" short g_fordFloatDifficultyScale_0040f270;
+extern "C" short g_fordFloatTroubleFlag_0040f270;
+extern "C" short g_fordFloatSceneMode_0040f270;
 
 FordCrossingAdjustmentList_20260603::FordCrossingAdjustmentList_20260603()
 {
@@ -135,6 +135,55 @@ extern "C" short __cdecl OtResolveFordCrossingOutcome_0000f270_20260603_Wip()
             }
             break;
         }
+        }
+    }
+
+    delete adjustment_list;
+    return static_cast<short>(result_text_id);
+}
+
+extern "C" short __cdecl OtResolveFloatCrossingOutcome_0000f4b0_20260604_ContextWip()
+{
+    int result_text_id = 0x408;
+    short chance;
+    short crossing_factor;
+    FordCrossingAdjustmentList_20260603* adjustment_list;
+    short* adjustments;
+    short risk_score;
+    int probability;
+
+    crossing_factor = static_cast<short>(
+        g_journeyState->river_depth / 100 +
+        g_fordFloatRouteState_0040f270->ferry_factor);
+    chance = static_cast<short>(
+        (crossing_factor * 5) / g_fordFloatDifficultyScale_0040f270);
+    g_fordFloatSceneMode_0040f270 = 4;
+    adjustment_list = new FordCrossingAdjustmentList_20260603;
+    adjustments = adjustment_list->entries;
+
+    risk_score = static_cast<short>(
+        g_journeyState->river_depth * 2 / 10 +
+        g_fordFloatRouteState_0040f270->weather_factor * 10);
+    if (risk_score >= 25 && OtRandomBelow_RealCpp(100) < chance) {
+        risk_score = static_cast<short>(
+            g_journeyState->river_depth * 2 / 10 +
+            g_fordFloatRouteState_0040f270->weather_factor * 10);
+        probability = ((risk_score * 2) - 60) /
+            (g_fordFloatDifficultyScale_0040f270 * 3);
+        OtRollRiverCrossingPartyCasualties_0040f1e0_RealCpp(
+            static_cast<short>(probability),
+            adjustments);
+
+        crossing_factor = static_cast<short>(
+            g_journeyState->river_depth / 100 +
+            g_fordFloatRouteState_0040f270->ferry_factor);
+        probability = ((crossing_factor * 5) + 2) /
+            g_fordFloatDifficultyScale_0040f270;
+        if (OtResolveRiverCrossingLossAdjustmentList_0000f000_Exact_RealCpp(
+                static_cast<short>(probability),
+                adjustments) != 0) {
+            g_fordFloatSceneMode_0040f270 = 5;
+            result_text_id = 0x409;
         }
     }
 

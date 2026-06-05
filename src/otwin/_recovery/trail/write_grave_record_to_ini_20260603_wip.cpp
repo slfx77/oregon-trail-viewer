@@ -132,8 +132,8 @@ void GraveRecord_004120b0_20260603::
     char section[12];
     short last_landmark_value;
     short landmark_count;
-    char* epitaph_destination;
     register WritePrivateProfileStringAFn_004120b0_20260603 write_ini;
+    register char* epitaph_destination;
     WsprintfAFn_004120b0_20260603 format_text;
 
     zone = DAT_0043a094->zone;

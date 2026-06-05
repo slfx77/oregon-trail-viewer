@@ -484,3 +484,154 @@ Main-agent product promotion check, 2026-06-04:
 - The product file and build hook were removed. Keep the focused
   `BranchMergedNoEventAliasZeroed` result as WIP evidence only until the
   full-candidate link path can verify the same hard bytes.
+
+## Continuation, 2026-06-04 Codex
+
+No source probes were added in this pass. The existing WIP TU remains
+default-disabled through `OTWIN_ENABLE_ABANDONED_WAGON_EVENT_20260602_WIP`.
+
+Builds were run from `O:\` with VC4:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File O:\tools\otmatch\build-match-candidates.ps1 `
+  -Toolchain LegacyMsvc -VcToolsRoot C:\msdev `
+  -OutputDirectory a\abwcf_disabled `
+  -DefaultOptimization /Od -SemanticOptimization /O1
+```
+
+Default-disabled full build succeeded:
+
+```text
+O:\a\abwcf_disabled\otwin-match-candidates.dll
+O:\a\abwcf_disabled\otwin-match-candidates.map
+```
+
+The current dirty repo baseline still has unrelated manifest failures:
+`397/856`. `OtRunAbandonedWagonEvent_00016e40` still fails there because the
+manifest remains pointed at `_OtRunAbandonedWagonEvent_00016e40_Wip`, not at
+the readable WIP symbol below.
+
+The enabled full-candidate build needs the `-ExtraCompileFlags` array passed
+through `powershell -Command`; the earlier nested `-File ... -ExtraCompileFlags
+@('/GX', ...)` invocation produced a tiny disabled WIP object. The successful
+enabled build was:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -Command `
+  "& O:\tools\otmatch\build-match-candidates.ps1 `
+    -Toolchain LegacyMsvc -VcToolsRoot C:\msdev `
+    -OutputDirectory a\abwcf_enabled_gx2 `
+    -DefaultOptimization /Od -SemanticOptimization /O1 `
+    -ExtraCompileFlags @('/GX', `
+      '/DOTWIN_ENABLE_ABANDONED_WAGON_EVENT_20260602_WIP=1')"
+```
+
+Normal full-candidate artifact:
+
+```text
+O:\a\abwcf_enabled_gx2\otwin-match-candidates.dll
+O:\a\abwcf_enabled_gx2\otwin-match-candidates.map
+O:\a\abwcf_enabled_gx2\src_otwin__recovery_trail_abandoned_wagon_event_20260602_wip.obj
+```
+
+Best full-linked symbol:
+
+```text
+?OtRunAbandonedWagonEventBranchMergedNoEventAliasZeroed_20260604_Wip@TrailEventRunner_00416e40_20260602@@QAEXXZ
+```
+
+Diff command:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File O:\tools\otmatch\diff-symbol-bytes.ps1 `
+  -OriginalPath "O:\Sample\Oregon Trail CD\OTWIN32\Oregon32.exe" `
+  -OriginalRva 0x00016e40 -Size 0x176 `
+  -CandidatePath O:\a\abwcf_enabled_gx2\otwin-match-candidates.dll `
+  -CandidateMapPath O:\a\abwcf_enabled_gx2\otwin-match-candidates.map `
+  -CandidateSymbol "?OtRunAbandonedWagonEventBranchMergedNoEventAliasZeroed_20260604_Wip@TrailEventRunner_00416e40_20260602@@QAEXXZ" `
+  -DumpHex
+```
+
+Result:
+
+- Candidate RVA: `0x00050b30`.
+- Raw residual: `91/374`.
+- Hard-byte blockers: none.
+- All diff offsets are covered by legal mask ranges.
+
+Decimal mask ranges for this full-linked artifact:
+
+```text
+12-15 35-38 66-69 82-85 96-99 112-115 126-129 142-145
+156-159 172-175 186-189 204-207 218-221 234-237 241-244
+248-251 257-260 264-267 270-273 287-290 292-295 298-301
+303-306 320-323 332-335 345-348 351-354
+```
+
+Mask rationale:
+
+- `12-15`: VC4 EH handler pointer.
+- `35-38`, `66-69`: `operator new` and adjustment-list constructor/clear
+  direct-call operands.
+- `82-85`, `96-99`, `112-115`, `126-129`, `142-145`, `156-159`,
+  `172-175`, `186-189`, `204-207`, `218-221`: `OtRandomBelow` direct-call
+  operands for the gated salvage rolls.
+- `234-237`, `241-244`, `248-251`, `264-267`, `292-295`, `303-306`,
+  `351-354`: direct-call operands for event helper calls and `operator delete`.
+- `257-260`, `270-273`, `287-290`, `298-301`, `320-323`, `332-335`,
+  `345-348`: static text, formatted-count global, runtime text state,
+  journey-state global, dialog/message globals, and `SendMessageA` IAT/data
+  operands.
+
+The paired disassembly confirms the previously blocking allocator/list register
+roles now match the original in the normal full-linked object:
+
+```asm
+8b f8              mov edi,eax
+be 00 00 00 00     mov esi,0
+85 ff              test edi,edi
+8b cf              mov ecx,edi
+8b f0              mov esi,eax
+66 89 46 xx        mov [esi+xx],ax
+8b ce              mov ecx,esi
+56                 push esi
+```
+
+Other full-linked probe residuals from the same enabled artifact:
+
+- `?OtRunAbandonedWagonEventGlobalNew_20260602_Wip@TrailEventRunner_00416e40_20260602@@QAEXXZ`: `178/374`, candidate RVA `0x00050040`.
+- `?OtRunAbandonedWagonEventLocalNew_20260602_Wip@TrailEventRunner_00416e40_20260602@@QAEXXZ`: `180/374`, candidate RVA `0x000501d0`.
+- `?OtRunAbandonedWagonEventRegisterList_20260602_Wip@TrailEventRunner_00416e40_20260602@@QAEXXZ`: `178/374`, candidate RVA `0x00050360`.
+- `?OtRunAbandonedWagonEventBranchMerged_20260602_Wip@TrailEventRunner_00416e40_20260602@@QAEXXZ`: `106/374`, candidate RVA `0x000504f0`.
+- `?OtRunAbandonedWagonEventBranchMergedRegisterList_20260603_Wip@TrailEventRunner_00416e40_20260602@@QAEXXZ`: `105/374`, candidate RVA `0x00050680`.
+- `?OtRunAbandonedWagonEventBranchMergedZeroedRegister_20260603_Wip@TrailEventRunner_00416e40_20260602@@QAEXXZ`: `106/374`, candidate RVA `0x00050810`.
+- `?OtRunAbandonedWagonEventBranchMergedNoEventAlias_20260604_Wip@TrailEventRunner_00416e40_20260602@@QAEXXZ`: `105/374`, candidate RVA `0x000509a0`.
+- `?OtRunAbandonedWagonEventDirectHasZeroed_20260604_Wip@TrailEventRunner_00416e40_20260602@@QAEXXZ`: `95/374`, candidate RVA `0x00050cc0`.
+- `?OtRunAbandonedWagonEventEntriesAlias_20260604_Wip@TrailEventRunner_00416e40_20260602@@QAEXXZ`: `106/374`, candidate RVA `0x00050e50`.
+- `?OtRunAbandonedWagonEventInlineCtorZeroed_20260604_Wip@TrailEventRunner_00416e40_20260602@@QAEXXZ`: `108/374`, candidate RVA `0x00050fe0`.
+
+Focused validation was also reproduced:
+
+```text
+O:\a\abandoned_20260604_codex_focus1\abandoned-wagon-focused.dll
+O:\a\abandoned_20260604_codex_focus1\abandoned-wagon-focused.map
+```
+
+For the same best symbol, the focused artifact remains `86/374` raw with no
+hard-byte blockers. The normal full-linked `91/374` result above is the
+preferred promotion evidence because it comes from `build-match-candidates.ps1`
+and resolves normal candidate DLL addresses. No manifest, backlog, product,
+generated, build-script, or unrelated WIP files were edited.
+
+Main-agent resume check, 2026-06-04:
+
+- A second product-tree probe copied the WIP sibling-context method names into
+  `src/otwin/trail/abandoned_wagon_event_20260604.cpp` and used a temporary
+  per-file `/GX` hook.
+- Built from the short `O:\` path, the target symbol linked but diffed at
+  `341/374`, so the product context still does not preserve the focused WIP's
+  hard-byte shape.
+- The temporary product file and build hook were removed again. The
+  `BranchMergedNoEventAliasZeroed` candidate remains WIP-only evidence.

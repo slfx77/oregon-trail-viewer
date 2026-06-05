@@ -258,3 +258,104 @@ imports keep the original `push 400h` / load schedule but color `GetParent`
 and `GetMenu` as `edi`/`ebx`; the readable `GetParentFn` local colors them as
 `ebx`/`edi` but moves the `GetParent` load before `push 400h`. Neither the
 register byte drift nor the load/push inversion is legally maskable.
+
+## 2026-06-04 Worker Continuation
+
+Reproduced the retained source from `O:\` before later unrelated worktree
+changes entered the build:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File tools\otmatch\build-match-candidates.ps1 `
+  -Toolchain LegacyMsvc -VcToolsRoot C:\msdev `
+  -OutputDirectory a\restore_view_20260604_worker\v0 `
+  -DefaultOptimization /Od -SemanticOptimization /O1 `
+  -ExtraCompileFlags @(
+    "/DOTWIN_ENABLE_RESTORE_TRAIL_VIEW_AFTER_RIVER_CROSSING_20260603_WIP=1",
+    "/DOTWIN_RESTORE_TRAIL_VIEW_MENU_TAIL_20260604_VARIANT=0")
+```
+
+Diff command:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File tools\otmatch\diff-symbol-bytes.ps1 `
+  -OriginalPath "Sample\Oregon Trail CD\OTWIN32\Oregon32.exe" `
+  -OriginalRva 0x0002c180 -Size 0x157 `
+  -CandidatePath a\restore_view_20260604_worker\v0\otwin-match-candidates.dll `
+  -CandidateMapPath a\restore_view_20260604_worker\v0\otwin-match-candidates.map `
+  -CandidateSymbol "?OtRestoreTrailViewAfterRiverCrossing_20260603_RealCpp@TrailRestoreViewState_0042c180_20260603@@QAEXPAX@Z" `
+  -DumpHex
+```
+
+Best retained result remains `95/343` raw residual.
+
+Best retained symbol:
+`?OtRestoreTrailViewAfterRiverCrossing_20260603_RealCpp@TrailRestoreViewState_0042c180_20260603@@QAEXPAX@Z`
+
+Best retained artifact:
+`a\restore_view_20260604_worker\v0\otwin-match-candidates.dll`
+
+The default source path is still variant `0` and compiles to the same retained
+menu tail:
+
+```text
+push 400h
+mov edi,[GetParent]
+push 0
+push esi
+call edi
+push eax
+mov ebx,[GetMenu]
+call ebx
+push eax
+mov ebp,[EnableMenuItem]
+call ebp
+```
+
+Additional default-disabled full-method probes retained in the WIP TU:
+
+- Variant `1`: explicit assignment-in-call `get_menu`/`get_parent`. This gives
+  the original call registers (`GetParent` in `ebx`, `GetMenu` in `edi`,
+  `EnableMenuItem` in `ebp`) but hoists both `GetMenu` and `GetParent` loads
+  before `push 400h`.
+- Variant `2`: explicit `enable_menu_item` local. This delays `GetParent` into
+  `ebx` after the flags push, but hoists `EnableMenuItem` into `edi`, assigns
+  `GetMenu` to `ebp`, and leaves the call order/register roles rotated.
+- Variant `3`: initialized `get_menu` then `get_parent`. This matches variant
+  `1` at the object level: correct registers, wrong pre-push load schedule.
+
+Object-only probes discarded after inspection:
+
+- Single function-pointer locals for only `GetParent` or `GetMenu`; VC4 folded
+  them back to the retained direct-import tail.
+- Three explicit function-pointer locals in several declaration orders; the
+  closest variants got the original registers but loaded all imports before
+  the first `push 400h`.
+- Ghidra-literal `flags`, `item`, `parent_window`, and `menu` locals; these
+  moved `GetParent`/`GetMenu` before the `MF_GRAYED` and item pushes.
+- `volatile` function-pointer locals; these introduced stack temporaries and
+  changed function length.
+- Removing `register` from `state`, `owner`, or `crossing`, and adding it to
+  `dc`; these were byte-neutral for the tail register allocation.
+- Backend/optimization spikes on the isolated TU: `/d2norecy`, `/d2norisc`,
+  `/d2noforder`, `/d2nosched`, `/d2nocombine`, `/d2nofpeep`, `/d2noimmreg`,
+  `/Oa`, `/Og-`, `/Os`, `/Ot`, `/Ox`, `/O2`, and `/Oy-`. None produced a
+  byte-identical or mask-only-valid tail; `/Og-` and `/Oy-` changed broader
+  function shape and were discarded.
+
+No mask-valid candidate was found. The mask-eligible ranges above remain
+valid only after the menu-tail instruction bytes close. Current non-maskable
+tail blockers remain the register/schedule bytes at `0xf7`, `0x100`, `0x103`,
+`0x109`, `0x11c`, `0x11f`, `0x12c`, `0x12f`, `0x13c`, `0x13f`, and `0x145`
+for the retained direct-import tail. The alternate variants trade those for
+non-maskable import-load hoists before `push 400h` or rotated
+`GetMenu`/`EnableMenuItem` call registers.
+
+After the successful `v0` build, later full candidate builds in this worktree
+were blocked by concurrent changes outside this lane: the build picked up new
+river trade-offer-list sources and failed with an unresolved
+`_OtConstructRiverTradeDialogStateDependency_004277b0_20260604` symbol, and
+one retry hit LINK `LNK1141`. Those files were not edited in this lane; object
+diagnostics for this WIP TU still compile from `O:\` under the assigned scratch
+directory.

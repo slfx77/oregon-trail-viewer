@@ -149,3 +149,67 @@ Discarded worse probes:
   store produced `307/412`.
 - `TailCompareFirst`: trying to preserve the original tail store/compare order
   produced `161/412`.
+
+## 2026-06-04 Worker Pass
+
+Baseline:
+
+- A full match-candidate build was attempted into
+  `a/advance_weather_20260604_worker/baseline_vc40`, but the current dirty
+  source set compiled far enough for VC4 `link.exe` to fail with
+  `The filename or extension is too long`. No shared `artifacts` output was
+  written.
+- Focused guarded mini-builds were used instead, with only the weather WIP TU
+  and local scratch stubs linked.
+
+Best focused artifact:
+
+- Scratch artifact DLL/map/object:
+  `a/advance_weather_20260604_worker/m2/weather-mini.dll`,
+  `a/advance_weather_20260604_worker/m2/weather-mini.map`,
+  `a/advance_weather_20260604_worker/m2/aws.obj`.
+- Final diff/disasm:
+  `a/advance_weather_20260604_worker/m2/river_slot_offset_reg_final_diff.txt`,
+  `a/advance_weather_20260604_worker/m2/river_slot_offset_reg_final_disasm.txt`.
+- Symbol:
+  `?OtAdvanceWeatherState_000199a0_20260603_RiverSlotOffsetReg@JourneyWeatherState_000199a0@@QAEXXZ`
+- Candidate RVA: `0x00002ec0`
+- Raw residual: `82/412`
+- Raw diff offsets:
+  `0x11, 0x12, 0x13, 0x14, 0x1c, 0x1d, 0x1e, 0x1f, 0x42, 0x43, 0x44, 0x45, 0x5d, 0x65, 0x66, 0x67, 0x68, 0x6a, 0x6d, 0x70, 0x71, 0x72, 0x73, 0x76, 0x80, 0x86, 0x87, 0x88, 0x89, 0x8a, 0x8b, 0x8c, 0x8d, 0x8e, 0x8f, 0x90, 0x91, 0x92, 0x93, 0x94, 0x95, 0x96, 0x97, 0x98, 0x99, 0x9a, 0x9c, 0x9f, 0xa6, 0xa7, 0xa8, 0xa9, 0xae, 0xbe, 0xcb, 0xcc, 0xcd, 0xce, 0xe8, 0xe9, 0xea, 0xeb, 0x109, 0x10a, 0x10b, 0x10c, 0x13b, 0x13c, 0x13d, 0x13e, 0x13f, 0x140, 0x141, 0x142, 0x15f, 0x160, 0x161, 0x162, 0x163, 0x164, 0x165, 0x166`
+
+Legal mask-only ranges in decimal remain limited to relocation or direct-call
+operands whose surrounding instruction shape already matches:
+
+- `17..20`: `g_currentTrailStop_004199a0` data pointer operand.
+- `28..31`, `66..69`, `112..115`, `166..169`, `203..206`,
+  `232..235`: direct-call rel32 operands to `OtRandomBelow_RealCpp`.
+- `101..104`: `g_weatherTable_004199a0` data pointer operand.
+- `265..268`: switch jump-table absolute address operand.
+
+This is not mask-closed. The `RiverSlotOffsetReg` shape improves the storm-roll
+branch orientation compared with `RiverSlotAccum`, but the remaining
+non-maskable blockers are still instruction/register shape differences:
+
+- Weather-table setup still uses `ebp` for the season table offset and `bx` for
+  base severity, while the original uses `ebx` for the offset and `bp` for base
+  severity.
+- The severity-store/storm-chance block still stores `weather_severity` and
+  pushes `1000` before the original's hunt-region reload/table reload schedule.
+- The tail still has the two store-order blocks at `0x13b..0x142` and
+  `0x15f..0x166`: the original loads `river_route_state` before storing
+  `storm_distance_penalty`, then compares `weather_severity` before storing the
+  new river accumulator.
+
+Scratch-only probes were tried and not retained in the WIP TU because they did
+not improve the match and can perturb sibling function codegen:
+
+- `StormChanceRegister`: adding `register` to `storm_chance` tied at `83/412`
+  and did not recover the original `ebx`/`bp` role split.
+- `TailSeverityTemp`: preloading `weather_severity` before storing
+  `river_route_state` regressed to `131/412`.
+- `StormRegTailSeverity`: combining the storm register hint with the severity
+  preload regressed to `130/412`.
+
+No byte-identical or mask-valid semantic candidate was found, and no manifest,
+backlog, product-source, generated-exact, or build-script edits were made.

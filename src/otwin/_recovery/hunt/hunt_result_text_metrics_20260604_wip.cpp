@@ -583,6 +583,514 @@ close_secondary:
     return 0;
 }
 
+extern "C" int __stdcall
+OtHuntResultDialogProc_00002d50_20260604_HuntAlt9(
+    void* dialog,
+    unsigned int message,
+    unsigned int wParam,
+    long lParam)
+{
+    OtRect_00002d50_20260604 dialog_rect;
+    OtRect_00002d50_20260604 desktop_rect;
+    register int desktop_center_x;
+    register int desktop_center_y;
+    register unsigned int command;
+    register int control_id;
+
+    switch (message) {
+    case 0x110:
+        GetWindowRect(dialog, &dialog_rect);
+        GetWindowRect(GetDesktopWindow(), &desktop_rect);
+
+        desktop_center_x =
+            desktop_rect.left + ((desktop_rect.right - desktop_rect.left) / 2);
+        desktop_center_y =
+            desktop_rect.top + ((desktop_rect.bottom - desktop_rect.top) / 2);
+
+        SetWindowPos(
+            dialog,
+            0,
+            desktop_center_x -
+                ((dialog_rect.right - dialog_rect.left) / 2),
+            desktop_center_y -
+                ((dialog_rect.bottom - dialog_rect.top) / 2),
+            dialog_rect.right - dialog_rect.left,
+            dialog_rect.bottom - dialog_rect.top,
+            4);
+        SetFocus(GetDlgItem(dialog, 0x134));
+        return 0;
+
+    case 0x111:
+        command = wParam;
+        control_id = (unsigned short)command;
+        if (control_id != 0x12d) {
+            if (control_id < 0x134) {
+                goto reject_command;
+            }
+            if (control_id <= 0x135) {
+                goto close_secondary;
+            }
+reject_command:
+            return 0;
+        }
+        EndDialog(dialog, command);
+        return 1;
+
+close_secondary:
+        EndDialog(dialog, command);
+        return 1;
+
+    case 0x136:
+    case 0x138:
+        return (int)GetStockObject(0);
+    }
+
+    return 0;
+}
+
+extern "C" int __stdcall
+OtHuntResultDialogProc_00002d50_20260604_HuntAlt10(
+    void* dialog,
+    unsigned int message,
+    unsigned int wParam,
+    long lParam)
+{
+    OtRect_00002d50_20260604 dialog_rect;
+    OtRect_00002d50_20260604 desktop_rect;
+    register int desktop_center_x;
+    register int desktop_center_y;
+    register unsigned int command;
+    int control_id;
+
+    switch (message) {
+    case 0x110:
+        GetWindowRect(dialog, &dialog_rect);
+        GetWindowRect(GetDesktopWindow(), &desktop_rect);
+
+        desktop_center_x =
+            desktop_rect.left + ((desktop_rect.right - desktop_rect.left) / 2);
+        desktop_center_y =
+            desktop_rect.top + ((desktop_rect.bottom - desktop_rect.top) / 2);
+
+        SetWindowPos(
+            dialog,
+            0,
+            desktop_center_x -
+                ((dialog_rect.right - dialog_rect.left) / 2),
+            desktop_center_y -
+                ((dialog_rect.bottom - dialog_rect.top) / 2),
+            dialog_rect.right - dialog_rect.left,
+            dialog_rect.bottom - dialog_rect.top,
+            4);
+        SetFocus(GetDlgItem(dialog, 0x134));
+        return 0;
+
+    case 0x111:
+        command = wParam;
+        control_id = (unsigned short)command;
+        if (control_id == 0x12d) {
+            goto close_primary;
+        }
+        if (control_id < 0x134) {
+            goto reject_command;
+        }
+        if (control_id > 0x135) {
+            goto reject_command;
+        }
+        goto close_secondary;
+
+reject_command:
+        return 0;
+
+close_primary:
+        EndDialog(dialog, command);
+        return 1;
+
+close_secondary:
+        EndDialog(dialog, command);
+        return 1;
+
+    case 0x136:
+    case 0x138:
+        return (int)GetStockObject(0);
+    }
+
+    return 0;
+}
+
+extern "C" int __stdcall
+OtHuntResultDialogProc_00002d50_20260604_HuntAlt11(
+    void* dialog,
+    unsigned int message,
+    unsigned int wParam,
+    long lParam)
+{
+    OtRect_00002d50_20260604 dialog_rect;
+    OtRect_00002d50_20260604 desktop_rect;
+    register int desktop_center_x;
+    register int desktop_center_y;
+    register unsigned int command;
+    int control_id;
+
+    switch (message) {
+    case 0x110:
+        GetWindowRect(dialog, &dialog_rect);
+        GetWindowRect(GetDesktopWindow(), &desktop_rect);
+
+        desktop_center_x =
+            desktop_rect.left + ((desktop_rect.right - desktop_rect.left) / 2);
+        desktop_center_y =
+            desktop_rect.top + ((desktop_rect.bottom - desktop_rect.top) / 2);
+
+        SetWindowPos(
+            dialog,
+            0,
+            desktop_center_x -
+                ((dialog_rect.right - dialog_rect.left) / 2),
+            desktop_center_y -
+                ((dialog_rect.bottom - dialog_rect.top) / 2),
+            dialog_rect.right - dialog_rect.left,
+            dialog_rect.bottom - dialog_rect.top,
+            4);
+        SetFocus(GetDlgItem(dialog, 0x134));
+        return 0;
+
+    case 0x111:
+        command = wParam;
+        control_id = (unsigned short)command;
+        if (control_id == 0x12d) {
+            goto close_primary;
+        }
+        if (control_id < 0x134) {
+            goto reject_command;
+        }
+        if (control_id <= 0x135) {
+            goto close_secondary;
+        }
+
+reject_command:
+        return 0;
+
+close_primary:
+        EndDialog(dialog, command);
+        return 1;
+
+close_secondary:
+        EndDialog(dialog, command);
+        return 1;
+
+    case 0x136:
+    case 0x138:
+        return (int)GetStockObject(0);
+    }
+
+    return 0;
+}
+
+extern "C" int __stdcall
+OtHuntResultDialogProc_00002d50_20260604_HuntAlt12(
+    void* dialog,
+    unsigned int message,
+    unsigned int wParam,
+    long lParam)
+{
+    OtRect_00002d50_20260604 dialog_rect;
+    OtRect_00002d50_20260604 desktop_rect;
+    register int desktop_center_x;
+    register int desktop_center_y;
+    register unsigned int command;
+    int control_id;
+
+    switch (message) {
+    case 0x110:
+        GetWindowRect(dialog, &dialog_rect);
+        GetWindowRect(GetDesktopWindow(), &desktop_rect);
+
+        desktop_center_x =
+            desktop_rect.left + ((desktop_rect.right - desktop_rect.left) / 2);
+        desktop_center_y =
+            desktop_rect.top + ((desktop_rect.bottom - desktop_rect.top) / 2);
+
+        SetWindowPos(
+            dialog,
+            0,
+            desktop_center_x -
+                ((dialog_rect.right - dialog_rect.left) / 2),
+            desktop_center_y -
+                ((dialog_rect.bottom - dialog_rect.top) / 2),
+            dialog_rect.right - dialog_rect.left,
+            dialog_rect.bottom - dialog_rect.top,
+            4);
+        SetFocus(GetDlgItem(dialog, 0x134));
+        return 0;
+
+    case 0x111:
+        command = wParam;
+        control_id = (unsigned short)command;
+        if (control_id != 0x12d) {
+            if (control_id < 0x134) {
+                goto reject_command;
+            }
+            if (control_id > 0x135) {
+                goto reject_command;
+            }
+            EndDialog(dialog, command);
+            return 1;
+reject_command:
+            return 0;
+        }
+        EndDialog(dialog, command);
+        return 1;
+
+    case 0x136:
+    case 0x138:
+        return (int)GetStockObject(0);
+    }
+
+    return 0;
+}
+
+extern "C" int __stdcall
+OtHuntResultDialogProc_00002d50_20260604_HuntAlt13(
+    void* dialog,
+    unsigned int message,
+    unsigned int wParam,
+    long lParam)
+{
+    OtRect_00002d50_20260604 dialog_rect;
+    OtRect_00002d50_20260604 desktop_rect;
+    register int desktop_center_x;
+    register int desktop_center_y;
+    register unsigned int command;
+
+    switch (message) {
+    case 0x110:
+        GetWindowRect(dialog, &dialog_rect);
+        GetWindowRect(GetDesktopWindow(), &desktop_rect);
+
+        desktop_center_x =
+            desktop_rect.left + ((desktop_rect.right - desktop_rect.left) / 2);
+        desktop_center_y =
+            desktop_rect.top + ((desktop_rect.bottom - desktop_rect.top) / 2);
+
+        SetWindowPos(
+            dialog,
+            0,
+            desktop_center_x -
+                ((dialog_rect.right - dialog_rect.left) / 2),
+            desktop_center_y -
+                ((dialog_rect.bottom - dialog_rect.top) / 2),
+            dialog_rect.right - dialog_rect.left,
+            dialog_rect.bottom - dialog_rect.top,
+            4);
+        SetFocus(GetDlgItem(dialog, 0x134));
+        return 0;
+
+    case 0x111:
+        command = wParam;
+        switch ((unsigned short)command) {
+        case 0x12d:
+            EndDialog(dialog, command);
+            return 1;
+
+        case 0x134:
+        case 0x135:
+            EndDialog(dialog, command);
+            return 1;
+        }
+        return 0;
+
+    case 0x136:
+    case 0x138:
+        return (int)GetStockObject(0);
+    }
+
+    return 0;
+}
+
+// Mask-clean source-shape candidate as of 2026-06-04.
+extern "C" int __stdcall
+OtHuntResultDialogProc_00002d50_20260604_HuntAlt14(
+    void* dialog,
+    unsigned int message,
+    unsigned int wParam,
+    long lParam)
+{
+    OtRect_00002d50_20260604 dialog_rect;
+    OtRect_00002d50_20260604 desktop_rect;
+    register int desktop_center_x;
+    register int desktop_center_y;
+    register unsigned int command;
+    int control_id;
+
+    switch (message) {
+    case 0x110:
+        GetWindowRect(dialog, &dialog_rect);
+        GetWindowRect(GetDesktopWindow(), &desktop_rect);
+
+        desktop_center_x =
+            desktop_rect.left + ((desktop_rect.right - desktop_rect.left) / 2);
+        desktop_center_y =
+            desktop_rect.top + ((desktop_rect.bottom - desktop_rect.top) / 2);
+
+        SetWindowPos(
+            dialog,
+            0,
+            desktop_center_x -
+                ((dialog_rect.right - dialog_rect.left) / 2),
+            desktop_center_y -
+                ((dialog_rect.bottom - dialog_rect.top) / 2),
+            dialog_rect.right - dialog_rect.left,
+            dialog_rect.bottom - dialog_rect.top,
+            4);
+        SetFocus(GetDlgItem(dialog, 0x134));
+        return 0;
+
+    case 0x111:
+        command = wParam;
+        control_id = (unsigned short)command;
+        switch (control_id) {
+        case 0x12d:
+            EndDialog(dialog, command);
+            return 1;
+
+        case 0x134:
+        case 0x135:
+            EndDialog(dialog, command);
+            return 1;
+        }
+        return 0;
+
+    case 0x136:
+    case 0x138:
+        return (int)GetStockObject(0);
+    }
+
+    return 0;
+}
+
+extern "C" int __stdcall
+OtHuntResultDialogProc_00002d50_20260604_HuntAlt15(
+    void* dialog,
+    unsigned int message,
+    unsigned int wParam,
+    long lParam)
+{
+    OtRect_00002d50_20260604 dialog_rect;
+    OtRect_00002d50_20260604 desktop_rect;
+    register int desktop_center_x;
+    register int desktop_center_y;
+    register unsigned int command;
+    int control_id;
+
+    switch (message) {
+    case 0x110:
+        GetWindowRect(dialog, &dialog_rect);
+        GetWindowRect(GetDesktopWindow(), &desktop_rect);
+
+        desktop_center_x =
+            desktop_rect.left + ((desktop_rect.right - desktop_rect.left) / 2);
+        desktop_center_y =
+            desktop_rect.top + ((desktop_rect.bottom - desktop_rect.top) / 2);
+
+        SetWindowPos(
+            dialog,
+            0,
+            desktop_center_x -
+                ((dialog_rect.right - dialog_rect.left) / 2),
+            desktop_center_y -
+                ((dialog_rect.bottom - dialog_rect.top) / 2),
+            dialog_rect.right - dialog_rect.left,
+            dialog_rect.bottom - dialog_rect.top,
+            4);
+        SetFocus(GetDlgItem(dialog, 0x134));
+        return 0;
+
+    case 0x111:
+        command = wParam;
+        control_id = (unsigned short)command;
+        if (control_id != 0x12d) {
+            if (control_id >= 0x134 && control_id <= 0x135) {
+                EndDialog(dialog, command);
+                return 1;
+            }
+            return 0;
+        }
+        EndDialog(dialog, command);
+        return 1;
+
+    case 0x136:
+    case 0x138:
+        return (int)GetStockObject(0);
+    }
+
+    return 0;
+}
+
+extern "C" int __stdcall
+OtHuntResultDialogProc_00002d50_20260604_HuntAlt16(
+    void* dialog,
+    unsigned int message,
+    unsigned int wParam,
+    long lParam)
+{
+    OtRect_00002d50_20260604 dialog_rect;
+    OtRect_00002d50_20260604 desktop_rect;
+    register int desktop_center_x;
+    register int desktop_center_y;
+    register unsigned int command;
+    int control_id;
+
+    switch (message) {
+    case 0x110:
+        GetWindowRect(dialog, &dialog_rect);
+        GetWindowRect(GetDesktopWindow(), &desktop_rect);
+
+        desktop_center_x =
+            desktop_rect.left + ((desktop_rect.right - desktop_rect.left) / 2);
+        desktop_center_y =
+            desktop_rect.top + ((desktop_rect.bottom - desktop_rect.top) / 2);
+
+        SetWindowPos(
+            dialog,
+            0,
+            desktop_center_x -
+                ((dialog_rect.right - dialog_rect.left) / 2),
+            desktop_center_y -
+                ((dialog_rect.bottom - dialog_rect.top) / 2),
+            dialog_rect.right - dialog_rect.left,
+            dialog_rect.bottom - dialog_rect.top,
+            4);
+        SetFocus(GetDlgItem(dialog, 0x134));
+        return 0;
+
+    case 0x111:
+        command = wParam;
+        control_id = (unsigned short)command;
+        if (control_id != 0x12d) {
+            if (control_id < 0x134 || control_id > 0x135) {
+                goto reject_command;
+            }
+            goto close_secondary;
+        }
+        EndDialog(dialog, command);
+        return 1;
+
+reject_command:
+        return 0;
+
+close_secondary:
+        EndDialog(dialog, command);
+        return 1;
+
+    case 0x136:
+    case 0x138:
+        return (int)GetStockObject(0);
+    }
+
+    return 0;
+}
+
 #pragma optimize("", on)
 
 #endif

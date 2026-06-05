@@ -353,3 +353,106 @@ the resource-type push, or emit `push 4B0h` first while using `eax`/`ecx`
 reloads. Neither shape can be repaired by legal masks because the remaining
 bytes are opcode/register/instruction-order differences, not relocation,
 IAT, EH-handler, global-address, or direct-call operands.
+
+## Continuation: 2026-06-04 nested-call and alias probes
+
+Scope remained limited to
+`src/otwin/_recovery/trail/initialize_journey_runtime_20260603b_wip.cpp`
+and scratch under `a\initialize_journey_runtime_20260604_worker`.
+No manifest, backlog, product, exact/generated, or build-script files were
+edited.
+
+Baseline/focused build notes:
+
+- A guarded build from `O:\` to
+  `a\initialize_journey_runtime_20260604_worker\base` compiled the object set,
+  but the build script's direct `link.exe` launch failed with
+  "The filename or extension is too long".
+- A filename-only response-file relink from that object directory reached
+  VC4 `link.exe`, but failed with the existing
+  `src_otwin__exact_generated_coverage_bulk_scaffold.obj : error : Internal
+  error during Pass1` issue. This pass therefore used object disassembly plus
+  forced minimal links as diagnostic-only local-shape evidence, not promotion
+  evidence.
+- The WIP object was compiled with `/O1 /GX
+  /DOTWIN_ENABLE_INITIALIZE_JOURNEY_RUNTIME_20260603B_WIP=1`.
+- The default-disabled WIP still compiles:
+
+```powershell
+cl.exe /nologo /c /Gd /Zl /O1 `
+  /FoO:\a\initialize_journey_runtime_20260604_worker\disabled\disabled.obj `
+  O:\src\otwin\_recovery\trail\initialize_journey_runtime_20260603b_wip.cpp
+```
+
+New source-only variants added behind the existing default-disabled guard:
+
+```text
+_OtInitializeJourneyRuntime_0001a120_20260604_NestedGlobals
+_OtInitializeJourneyRuntime_0001a120_20260604_NestedRegisterOuter
+_OtInitializeJourneyRuntime_0001a120_20260604_NestedRegisterBoth
+_OtInitializeJourneyRuntime_0001a120_20260604_PointerAliasNested
+_OtInitializeJourneyRuntime_0001a120_20260604_RegisterPointerAliasNested
+_OtInitializeJourneyRuntime_0001a120_20260604_PointerAliasSplit
+_OtInitializeJourneyRuntime_0001a120_20260604_SizeModeNestedGlobals
+_OtInitializeJourneyRuntime_0001a120_20260604_SizeModeNestedRegisterOuter
+_OtInitializeJourneyRuntime_0001a120_20260604_SizeModeNestedRegisterBoth
+```
+
+Diagnostic forced-link artifacts:
+
+- `a\initialize_journey_runtime_20260604_worker\nested1\min.dll`
+- `a\initialize_journey_runtime_20260604_worker\nested1\min.map`
+- `a\initialize_journey_runtime_20260604_worker\nested1\object-disasm.txt`
+- `a\initialize_journey_runtime_20260604_worker\nested2\min.dll`
+- `a\initialize_journey_runtime_20260604_worker\nested2\min.map`
+- `a\initialize_journey_runtime_20260604_worker\nested2\object-disasm.txt`
+- `a\initialize_journey_runtime_20260604_worker\alias1\min.dll`
+- `a\initialize_journey_runtime_20260604_worker\alias1\min.map`
+- `a\initialize_journey_runtime_20260604_worker\alias1\object-disasm.txt`
+
+Forced-link raw byte counts are diagnostic only because `/FORCE:UNRESOLVED`
+leaves global/IAT operands unresolved:
+
+```text
+_OtInitializeJourneyRuntime_0001a120_20260604_NestedGlobals: 158/302, RVA 0x00002960
+_OtInitializeJourneyRuntime_0001a120_20260604_NestedRegisterOuter: 104/302, RVA 0x00002ab0
+_OtInitializeJourneyRuntime_0001a120_20260604_NestedRegisterBoth: 104/302, RVA 0x00002c00
+_OtInitializeJourneyRuntime_0001a120_20260604_PointerAliasNested: 156/302, RVA 0x00002d50
+_OtInitializeJourneyRuntime_0001a120_20260604_RegisterPointerAliasNested: 156/302, RVA 0x00002eb0
+_OtInitializeJourneyRuntime_0001a120_20260604_PointerAliasSplit: 155/302, RVA 0x00003010
+_OtInitializeJourneyRuntime_0001a120_20260604_SizeModeNestedGlobals: 289/302, RVA 0x00002fb1
+_OtInitializeJourneyRuntime_0001a120_20260604_SizeModeNestedRegisterOuter: 283/302, RVA 0x000030e9
+_OtInitializeJourneyRuntime_0001a120_20260604_SizeModeNestedRegisterBoth: 283/302, RVA 0x0000321d
+```
+
+Object-disassembly findings:
+
+- `NestedGlobals`, `PointerAliasNested`,
+  `RegisterPointerAliasNested`, and `PointerAliasSplit` still match the
+  direct-global family:
+
+  ```text
+  000000BC: 68 B0 04 00 00  push 4B0h
+  000000C1: A1 ...           mov eax,[g_resourceModule]
+  ...
+  000000D3: 8B 0D ...        mov ecx,[g_resourceModule]
+  ```
+
+- `NestedRegisterOuter` and `NestedRegisterBoth` fold to the existing
+  preserved-`esi` family:
+
+  ```text
+  000000BC: 8B 35 ...        mov esi,[g_resourceModule]
+  000000C2: 68 B0 04 00 00  push 4B0h
+  ```
+
+- The size-mode nested variants are not close. The direct nested size-mode
+  path uses `push 4B0h` first but either pushes/reloads the module from memory
+  or uses `eax`, while the register size-mode paths still load `esi` before
+  the resource-type push and also shift the function body shorter.
+
+Conclusion remains not promotable. No byte-identical or mask-only-valid
+semantic candidate was found. The only remaining differences that matter in
+the closest family are still instruction-order/register-shape bytes, so there
+are no new legal masks to apply beyond the previously documented
+relocation/IAT/direct-call/address operand ranges.

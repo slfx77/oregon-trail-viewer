@@ -92,7 +92,6 @@ void MainWindowCreator_004035b0_20260603::
     MainWindowLocals_004035b0_20260603 locals;
     register int frame_height;
     register int frame_width;
-    GetSystemMetricsFn_004035b0 get_metric;
     int window_height;
 
     if (g_mainWindowClassRegistered_004035b0_20260603 == 0 &&
@@ -101,8 +100,8 @@ void MainWindowCreator_004035b0_20260603::
         g_mainWindowClassRegistered_004035b0_20260603 = 1;
     }
 
-    get_metric = GetSystemMetrics;
-    frame_width = get_metric(5);
+    frame_width = ((GetSystemMetricsFn_004035b0)GetSystemMetrics)(5);
+    GetSystemMetricsFn_004035b0 get_metric = GetSystemMetrics;
     frame_height = get_metric(6);
     locals.version_info.size = sizeof(locals.version_info);
     GetVersionExA(&locals.version_info);
@@ -118,10 +117,10 @@ void MainWindowCreator_004035b0_20260603::
     window_height = locals.total_chrome_height + frame_height * 2 + 0x1b8;
     locals.rect.x = 0;
     locals.rect.y = 0;
-    locals.rect.height = window_height;
 
     FUN_00401110_00001110_Exact_RealCpp(
-        g_mainWindowIniSection_004035b0_20260603,
+        (locals.rect.height = window_height,
+         g_mainWindowIniSection_004035b0_20260603),
         &locals.rect);
 
     state->window = CreateWindowExA(
@@ -131,7 +130,7 @@ void MainWindowCreator_004035b0_20260603::
         0x00ca0000ul,
         locals.rect.x,
         locals.rect.y,
-        locals.rect.width,
+        frame_width,
         window_height,
         0,
         0,

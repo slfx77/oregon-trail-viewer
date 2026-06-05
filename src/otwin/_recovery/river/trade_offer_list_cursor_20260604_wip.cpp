@@ -80,8 +80,7 @@ extern "C" __declspec(dllimport) void __stdcall PostQuitMessage(int exit_code);
 extern "C" __declspec(dllimport) int __stdcall ShowCursor(int show_count);
 
 extern "C" void* __cdecl OtAllocateNewBlock_RealCpp(unsigned int bytes);
-extern "C" int __fastcall OtConstructRiverTradeDialogState_00026270_Wip(
-    RiverTradeDialogState_004277b0_20260604* state);
+extern "C" int __cdecl FUN_00426270_00026270_Exact_RealCpp();
 
 extern "C" HPALETTE_004277b0_20260604 DAT_004390bc;
 extern "C" const char g_tradeCursorAllocFailText_004277b0_20260604[] =
@@ -103,7 +102,7 @@ void* __cdecl RiverTradeDialogState_004277b0_20260604::operator new(
 RiverTradeDialogState_004277b0_20260604::
     RiverTradeDialogState_004277b0_20260604()
 {
-    OtConstructRiverTradeDialogState_00026270_Wip(this);
+    FUN_00426270_00026270_Exact_RealCpp();
 }
 
 extern "C" void __cdecl OtTradeOfferListCursor_000277b0_20260604_SetupDialog(

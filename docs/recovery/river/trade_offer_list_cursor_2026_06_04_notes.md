@@ -19,6 +19,7 @@ Scope guard:
   product TUs.
 - Scratch/build output prefix used for this lane:
   `a\tradecursor_codex_20260604_*`.
+  `a\trade_cursor_20260604_worker\*` for the worker full-image retry.
 - Semantic probes only; no naked asm or hybrid `_emit` closure.
 
 ## Baseline Dossier
@@ -50,12 +51,12 @@ Observed exact-byte behavior from
 - VC4 `/GX` C++ EH prologue.
 - Locals contain two `RECT`-shaped 16-byte slots at `[ebp-1c]` and `[ebp-10]`.
 - Calls:
-  - `GetWindowRect(dialog, &window_rect)`.
+  - `GetParent(dialog)`, then `GetClientRect(parent, &client_rect)`.
+  - `GetDialogBaseUnits()` twice.
+  - `SetWindowPos(dialog, 0, left + 10, top + 10, width - 20,
+    height - 20, 4)`.
   - `GetClientRect(dialog, &client_rect)`.
-  - `ClientToScreen(dialog, &client_rect.left)`.
-  - `ClientToScreen(dialog, &client_rect.right)`.
-  - `Rectangle(dc, left + 10, top + 10, width - 20, height - 20)`.
-  - `new 0x8c`, then optional constructor call at `0x004261e0`.
+  - `new 0x8c`, then optional constructor call at `0x00426270`.
   - failure path with message text `0x0043a0f4` and caption `0x0043a120`.
 - State object layout facts from nearby dialog code:
   - `+0x5c`: dialog DC, released on `WM_DESTROY`.
@@ -65,11 +66,11 @@ Observed exact-byte behavior from
 Original instruction schedule summary:
 
 ```text
-GetWindowRect(dialog, &window_rect)
+GetClientRect(GetParent(dialog), &client_rect)
+GetDialogBaseUnits()
+GetDialogBaseUnits()
+SetWindowPos(dialog, 0, left + 10, top + 10, width - 20, height - 20, 4)
 GetClientRect(dialog, &client_rect)
-ClientToScreen(dialog, &client_rect.left)
-ClientToScreen(dialog, &client_rect.right)
-Rectangle(dc, adjusted client frame)
 operator new(0x8c)
 state = eax
 EH state = 0
@@ -228,3 +229,90 @@ The final retained WIP is useful because it expresses the recovered semantics:
   state with `SetWindowLongA(dialog, 8, state)`.
 
 No manifest/backlog/root scaffold/generated/product-source edits were made.
+
+## 2026-06-04 Worker Full-Image Retry
+
+The earlier full-link path-pressure blocker was avoided by building from `O:\`
+with a short output path:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -Command `
+  "& { & 'tools\otmatch\build-match-candidates.ps1' `
+  -Toolchain LegacyMsvc -VcToolsRoot 'C:\msdev' `
+  -OutputDirectory 'a\trade_cursor_20260604_worker\f2' `
+  -DefaultOptimization '/Od' -SemanticOptimization '/O1' `
+  -ExtraCompileFlags @('/GX','/DOTWIN_ENABLE_TRADE_OFFER_LIST_CURSOR_20260604_WIP=1') }"
+```
+
+Full candidate image:
+
+```text
+O:\a\trade_cursor_20260604_worker\f2\otwin-match-candidates.dll
+O:\a\trade_cursor_20260604_worker\f2\otwin-match-candidates.map
+```
+
+The WIP constructor wrapper now calls the existing full-image exact symbol
+`_FUN_00426270_00026270_Exact_RealCpp`, making the opt-in semantic probe
+linkable without editing exact, manifest, backlog, generated, or product
+source files. The retained probe remains default-disabled behind
+`OTWIN_ENABLE_TRADE_OFFER_LIST_CURSOR_20260604_WIP`.
+
+Best full-image symbol:
+
+```text
+_OtTradeOfferListCursor_000277b0_20260604_SetupDialog
+```
+
+Raw full-image diff:
+
+```text
+Original RVA:  0x000277b0
+Candidate RVA: 0x0004cda0
+Size:          291 bytes
+Differences:   70 / 291
+```
+
+Scratch transcripts:
+
+```text
+a\trade_cursor_20260604_worker\f2_setupdialog.diff-bytes.txt
+a\trade_cursor_20260604_worker\f2_setupdialog.diff-disasm.txt
+a\trade_cursor_20260604_worker\f2_one_row_mask_manifest.csv
+a\trade_cursor_20260604_worker\f2_one_row_mask_match.txt
+```
+
+Legal mask ranges for the full-image candidate:
+
+```text
+0x0c-0x0f   VC4 C++ EH handler address operand.
+0x28-0x2b   GetParent import-pointer operand.
+0x2f-0x32   GetClientRect import-pointer load operand.
+0x37-0x3a   GetDialogBaseUnits import-pointer load operand.
+0x68-0x6b   SetWindowPos import-pointer operand.
+0x79-0x7c   Direct operator-new call displacement.
+0x98-0x9b   Direct constructor-wrapper call displacement; only two bytes differ
+            raw, but the full rel32 operand is the legal mask unit.
+0xac-0xaf   Empty caption string/data address operand.
+0xb1-0xb4   Allocation-failure message string/data address operand.
+0xb8-0xbb   GetParent import-pointer operand.
+0xbf-0xc2   MessageBoxA import-pointer operand.
+0xc7-0xca   PostQuitMessage import-pointer operand.
+0xe4-0xe7   ShowCursor import-pointer operand.
+0xeb-0xee   GetDC import-pointer operand.
+0xf4-0xf7   DAT_004390bc palette global address operand.
+0xff-0x102  SelectPalette import-pointer operand.
+0x109-0x10c RealizePalette import-pointer operand.
+0x11d-0x120 SetWindowLongA import-pointer operand.
+```
+
+All unmasked instruction bytes now match in the full candidate image. A
+scratch one-row manifest using the symbol and mask ranges above passed the
+repo matcher:
+
+```text
+All function ranges matched: 1/1
+  match: 1
+```
+
+Promotion is intentionally not performed in this lane because ownership
+excludes real manifest/backlog/scaffold/product edits.

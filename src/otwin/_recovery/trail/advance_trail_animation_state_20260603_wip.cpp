@@ -55,6 +55,10 @@ struct TrailAnimationState_0002d490_20260603 {
     void OtAdvanceTrailAnimationStateWip10_20260603_RealCpp(void* owner_window);
     void OtAdvanceTrailAnimationStateWip11_20260603_RealCpp(void* owner_window);
     void OtAdvanceTrailAnimationStateWip12_20260603_RealCpp(void* owner_window);
+    void OtAdvanceTrailAnimationStateWip13_20260604_RealCpp(void* owner_window);
+    void OtAdvanceTrailAnimationStateWip14_20260604_RealCpp(void* owner_window);
+    void OtAdvanceTrailAnimationStateWip15_20260604_RealCpp(void* owner_window);
+    void OtAdvanceTrailAnimationStateWip16_20260604_RealCpp(void* owner_window);
 };
 
 struct TrailProgressMeterDependency_0002d490_20260603 {
@@ -343,6 +347,91 @@ extern "C" int __cdecl OtRouteFlagWordLowByteBranchProbe10_20260604_2d490()
     if (((unsigned char)(route_flags = g_journeyState->route_stop_flags) &
          0x30) == 0) {
         result = 1;
+    }
+
+    return result;
+}
+
+static __inline int OtRouteFlagLowByteClear_20260604_2d490(
+    unsigned char route_flags_low)
+{
+    return (route_flags_low & 0x30) == 0;
+}
+
+static __inline int OtRouteFlagLowByteSet_20260604_2d490(
+    unsigned char route_flags_low)
+{
+    return (route_flags_low & 0x30) != 0;
+}
+
+extern "C" int __cdecl OtRouteFlagWordLowByteBranchProbe11_20260604_2d490()
+{
+    register unsigned short route_flags = g_journeyState->route_stop_flags;
+    register unsigned char route_flags_low = (unsigned char)route_flags;
+    int result = 0;
+
+    if ((route_flags_low & 0x30) != 0) {
+        result = 1;
+    }
+
+    return result;
+}
+
+extern "C" int __cdecl OtRouteFlagWordLowByteBranchProbe12_20260604_2d490()
+{
+    unsigned short route_flags = g_journeyState->route_stop_flags;
+    int result = 0;
+
+    if ((*(unsigned char*)&route_flags & 0x30) != 0) {
+        result = 1;
+    }
+
+    return result;
+}
+
+extern "C" int __cdecl OtRouteFlagWordLowByteBranchProbe13_20260604_2d490()
+{
+    register unsigned short route_flags = g_journeyState->route_stop_flags;
+    int result = 0;
+
+    if (OtRouteFlagLowByteSet_20260604_2d490((unsigned char)route_flags)) {
+        result = 1;
+    }
+
+    return result;
+}
+
+extern "C" int __cdecl OtRouteFlagWordLowByteBranchProbe14_20260604_2d490()
+{
+    register unsigned short route_flags = g_journeyState->route_stop_flags;
+    int result = 0;
+
+    if (!OtRouteFlagLowByteClear_20260604_2d490((unsigned char)route_flags)) {
+        result = 1;
+    }
+
+    return result;
+}
+
+extern "C" int __cdecl OtRouteFlagWordLowByteBranchProbe15_20260604_2d490()
+{
+    register unsigned short route_flags = g_journeyState->route_stop_flags;
+    int result = 0;
+
+    if (!!((unsigned char)route_flags & 0x30)) {
+        result = 1;
+    }
+
+    return result;
+}
+
+extern "C" int __cdecl OtRouteFlagWordLowByteBranchProbe16_20260604_2d490()
+{
+    register unsigned short route_flags = g_journeyState->route_stop_flags;
+    int result = 1;
+
+    if (OtRouteFlagLowByteSet_20260604_2d490((unsigned char)route_flags)) {
+        result = 0;
     }
 
     return result;
@@ -1173,6 +1262,286 @@ void TrailAnimationState_0002d490_20260603::
                 progress_percent);
     }
 }
+
+void TrailAnimationState_0002d490_20260603::
+    OtAdvanceTrailAnimationStateWip13_20260604_RealCpp(void* owner_window)
+{
+    int stop_state;
+    unsigned int progress_percent;
+    register TrailAnimationState_0002d490_20260603* state = this;
+    register void* owner = owner_window;
+
+    OtRecomputeTrailTravelMetricsDependency_20260603_2d490(state);
+    state->OtComputeTrailProgressRangeDependency_20260603_2d490(
+        &stop_state,
+        &progress_percent);
+
+    if (g_trailProgressStopPending == 0 &&
+        state->river_crossing_mode != 2 &&
+        state->river_crossing_mode != 1 &&
+        state->travelled_distance < state->total_distance) {
+        state->OtCheckForTrailStopTransitionDependency_20260603_2d490(
+            owner,
+            &stop_state);
+    }
+
+    if (g_trailProgressStopPending == 0 ||
+        state->river_crossing_mode == 2 ||
+        state->river_crossing_mode == 1 ||
+        g_journeyState->route_stop_flags != 0 ||
+        state->total_distance <= state->travelled_distance) {
+        if (state->river_crossing_mode == 2) {
+            state->OtAdvanceRiverCrossingStateDependency_20260603_2d490(owner);
+        } else {
+            unsigned short route_flags = g_journeyState->route_stop_flags;
+            if ((*(unsigned char*)&route_flags & 0x30) == 0) {
+                if (state->overlay_phase < 2) {
+                    state->OtAdvanceTrailOverlayStartPhaseDependency_20260603_2d490(
+                        owner);
+                } else {
+                    state->OtAdvanceTrailOverlayCompletionPhaseDependency_20260603_2d490(
+                        owner);
+                }
+            } else {
+                state->OtAdvanceTrailFlaggedTransitionPhaseDependency_20260603_2d490(
+                    owner);
+            }
+        }
+    } else if (*g_activeRouteDescriptor != 0x11) {
+        state->OtHandleTrailSceneStopDependency_20260603_2d490(owner);
+    }
+
+    if (OtCanAdvanceTrailAnimationDependency_20260603_2d490(state) != 0) {
+        unsigned int travelled = state->travelled_distance + 1;
+        state->travelled_distance = travelled;
+        if (state->total_distance <= travelled) {
+            state->OtRefreshTrailStatusPanelDependency_20260603_2d490(owner);
+        }
+    }
+
+    ++state->elapsed_ticks;
+
+    if (OtCanAdvanceTrailAnimationDependency_20260603_2d490(state) != 0 &&
+        state->progress_meter_step > 0) {
+        static_cast<TrailProgressMeterDependency_0002d490_20260603*>(
+            state->progress_meter)
+            ->OtAdvanceTrailProgressMeterDependency_20260603_2d490(
+                owner,
+                progress_percent);
+    }
+}
+
+void TrailAnimationState_0002d490_20260603::
+    OtAdvanceTrailAnimationStateWip14_20260604_RealCpp(void* owner_window)
+{
+    int stop_state;
+    unsigned int progress_percent;
+    register TrailAnimationState_0002d490_20260603* state = this;
+    register void* owner = owner_window;
+
+    OtRecomputeTrailTravelMetricsDependency_20260603_2d490(state);
+    state->OtComputeTrailProgressRangeDependency_20260603_2d490(
+        &stop_state,
+        &progress_percent);
+
+    if (g_trailProgressStopPending == 0 &&
+        state->river_crossing_mode != 2 &&
+        state->river_crossing_mode != 1 &&
+        state->travelled_distance < state->total_distance) {
+        state->OtCheckForTrailStopTransitionDependency_20260603_2d490(
+            owner,
+            &stop_state);
+    }
+
+    if (g_trailProgressStopPending == 0 ||
+        state->river_crossing_mode == 2 ||
+        state->river_crossing_mode == 1 ||
+        g_journeyState->route_stop_flags != 0 ||
+        state->total_distance <= state->travelled_distance) {
+        if (state->river_crossing_mode == 2) {
+            state->OtAdvanceRiverCrossingStateDependency_20260603_2d490(owner);
+        } else {
+            register unsigned short route_flags =
+                g_journeyState->route_stop_flags;
+            if (OtRouteFlagLowByteClear_20260604_2d490(
+                    (unsigned char)route_flags)) {
+                if (state->overlay_phase < 2) {
+                    state->OtAdvanceTrailOverlayStartPhaseDependency_20260603_2d490(
+                        owner);
+                } else {
+                    state->OtAdvanceTrailOverlayCompletionPhaseDependency_20260603_2d490(
+                        owner);
+                }
+            } else {
+                state->OtAdvanceTrailFlaggedTransitionPhaseDependency_20260603_2d490(
+                    owner);
+            }
+        }
+    } else if (*g_activeRouteDescriptor != 0x11) {
+        state->OtHandleTrailSceneStopDependency_20260603_2d490(owner);
+    }
+
+    if (OtCanAdvanceTrailAnimationDependency_20260603_2d490(state) != 0) {
+        unsigned int travelled = state->travelled_distance + 1;
+        state->travelled_distance = travelled;
+        if (state->total_distance <= travelled) {
+            state->OtRefreshTrailStatusPanelDependency_20260603_2d490(owner);
+        }
+    }
+
+    ++state->elapsed_ticks;
+
+    if (OtCanAdvanceTrailAnimationDependency_20260603_2d490(state) != 0 &&
+        state->progress_meter_step > 0) {
+        static_cast<TrailProgressMeterDependency_0002d490_20260603*>(
+            state->progress_meter)
+            ->OtAdvanceTrailProgressMeterDependency_20260603_2d490(
+                owner,
+                progress_percent);
+    }
+}
+
+void TrailAnimationState_0002d490_20260603::
+    OtAdvanceTrailAnimationStateWip15_20260604_RealCpp(void* owner_window)
+{
+    int stop_state;
+    unsigned int progress_percent;
+    register TrailAnimationState_0002d490_20260603* state = this;
+    register void* owner = owner_window;
+
+    OtRecomputeTrailTravelMetricsDependency_20260603_2d490(state);
+    state->OtComputeTrailProgressRangeDependency_20260603_2d490(
+        &stop_state,
+        &progress_percent);
+
+    if (g_trailProgressStopPending == 0 &&
+        state->river_crossing_mode != 2 &&
+        state->river_crossing_mode != 1 &&
+        state->travelled_distance < state->total_distance) {
+        state->OtCheckForTrailStopTransitionDependency_20260603_2d490(
+            owner,
+            &stop_state);
+    }
+
+    if (g_trailProgressStopPending == 0 ||
+        state->river_crossing_mode == 2 ||
+        state->river_crossing_mode == 1 ||
+        g_journeyState->route_stop_flags != 0 ||
+        state->total_distance <= state->travelled_distance) {
+        if (state->river_crossing_mode == 2) {
+            state->OtAdvanceRiverCrossingStateDependency_20260603_2d490(owner);
+        } else {
+            register unsigned short route_flags =
+                g_journeyState->route_stop_flags;
+            register unsigned char route_flags_low =
+                (unsigned char)route_flags;
+            if (!((route_flags_low & 0x30) != 0)) {
+                if (state->overlay_phase < 2) {
+                    state->OtAdvanceTrailOverlayStartPhaseDependency_20260603_2d490(
+                        owner);
+                } else {
+                    state->OtAdvanceTrailOverlayCompletionPhaseDependency_20260603_2d490(
+                        owner);
+                }
+            } else {
+                state->OtAdvanceTrailFlaggedTransitionPhaseDependency_20260603_2d490(
+                    owner);
+            }
+        }
+    } else if (*g_activeRouteDescriptor != 0x11) {
+        state->OtHandleTrailSceneStopDependency_20260603_2d490(owner);
+    }
+
+    if (OtCanAdvanceTrailAnimationDependency_20260603_2d490(state) != 0) {
+        unsigned int travelled = state->travelled_distance + 1;
+        state->travelled_distance = travelled;
+        if (state->total_distance <= travelled) {
+            state->OtRefreshTrailStatusPanelDependency_20260603_2d490(owner);
+        }
+    }
+
+    ++state->elapsed_ticks;
+
+    if (OtCanAdvanceTrailAnimationDependency_20260603_2d490(state) != 0 &&
+        state->progress_meter_step > 0) {
+        static_cast<TrailProgressMeterDependency_0002d490_20260603*>(
+            state->progress_meter)
+            ->OtAdvanceTrailProgressMeterDependency_20260603_2d490(
+                owner,
+                progress_percent);
+    }
+}
+
+#pragma optimize("t", off)
+void TrailAnimationState_0002d490_20260603::
+    OtAdvanceTrailAnimationStateWip16_20260604_RealCpp(void* owner_window)
+{
+    int stop_state;
+    unsigned int progress_percent;
+    register TrailAnimationState_0002d490_20260603* state = this;
+    register void* owner = owner_window;
+
+    OtRecomputeTrailTravelMetricsDependency_20260603_2d490(state);
+    state->OtComputeTrailProgressRangeDependency_20260603_2d490(
+        &stop_state,
+        &progress_percent);
+
+    if (g_trailProgressStopPending == 0 &&
+        state->river_crossing_mode != 2 &&
+        state->river_crossing_mode != 1 &&
+        state->travelled_distance < state->total_distance) {
+        state->OtCheckForTrailStopTransitionDependency_20260603_2d490(
+            owner,
+            &stop_state);
+    }
+
+    if (g_trailProgressStopPending == 0 ||
+        state->river_crossing_mode == 2 ||
+        state->river_crossing_mode == 1 ||
+        g_journeyState->route_stop_flags != 0 ||
+        state->total_distance <= state->travelled_distance) {
+        if (state->river_crossing_mode == 2) {
+            state->OtAdvanceRiverCrossingStateDependency_20260603_2d490(owner);
+        } else {
+            register unsigned short route_flags =
+                *(unsigned short*)((char*)g_journeyState + 0x5a);
+            if (((unsigned char)route_flags & 0x30) == 0) {
+                if (state->overlay_phase < 2) {
+                    state->OtAdvanceTrailOverlayStartPhaseDependency_20260603_2d490(
+                        owner);
+                } else {
+                    state->OtAdvanceTrailOverlayCompletionPhaseDependency_20260603_2d490(
+                        owner);
+                }
+            } else {
+                state->OtAdvanceTrailFlaggedTransitionPhaseDependency_20260603_2d490(
+                    owner);
+            }
+        }
+    } else if (*g_activeRouteDescriptor != 0x11) {
+        state->OtHandleTrailSceneStopDependency_20260603_2d490(owner);
+    }
+
+    if (OtCanAdvanceTrailAnimationDependency_20260603_2d490(state) != 0) {
+        unsigned int travelled = state->travelled_distance + 1;
+        state->travelled_distance = travelled;
+        if (state->total_distance <= travelled) {
+            state->OtRefreshTrailStatusPanelDependency_20260603_2d490(owner);
+        }
+    }
+
+    ++state->elapsed_ticks;
+
+    if (OtCanAdvanceTrailAnimationDependency_20260603_2d490(state) != 0 &&
+        state->progress_meter_step > 0) {
+        static_cast<TrailProgressMeterDependency_0002d490_20260603*>(
+            state->progress_meter)
+            ->OtAdvanceTrailProgressMeterDependency_20260603_2d490(
+                owner,
+                progress_percent);
+    }
+}
+#pragma optimize("t", on)
 
 #pragma optimize("", on)
 

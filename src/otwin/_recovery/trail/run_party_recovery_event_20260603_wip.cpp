@@ -12,7 +12,20 @@
     defined(OTWIN_ENABLE_RUN_PARTY_RECOVERY_20260603_REGISTER_INDEX) || \
     defined(OTWIN_ENABLE_RUN_PARTY_RECOVERY_20260603_RECOMPUTE_CLEAR) || \
     defined(OTWIN_ENABLE_RUN_PARTY_RECOVERY_20260603_DIRECT_VOLATILE) || \
-    defined(OTWIN_ENABLE_RUN_PARTY_RECOVERY_20260603_DIRECT_VOLATILE_ONE)
+    defined(OTWIN_ENABLE_RUN_PARTY_RECOVERY_20260603_DIRECT_VOLATILE_ONE) || \
+    defined(OTWIN_ENABLE_RUN_PARTY_RECOVERY_20260604_SELF_ASSIGN_INDEX) || \
+    defined(OTWIN_ENABLE_RUN_PARTY_RECOVERY_20260604_SELF_ASSIGN_REGISTER_ONE) || \
+    defined(OTWIN_ENABLE_RUN_PARTY_RECOVERY_20260604_SLOT_FIRST_REGISTER_ONE) || \
+    defined(OTWIN_ENABLE_RUN_PARTY_RECOVERY_20260604_REGISTER_ONE_RAW) || \
+    defined(OTWIN_ENABLE_RUN_PARTY_RECOVERY_20260604_REGISTER_ONE_RELOAD_SLOT) || \
+    defined(OTWIN_ENABLE_RUN_PARTY_RECOVERY_20260604_SELF_ASSIGN_REGISTER_SLOT) || \
+    defined(OTWIN_ENABLE_RUN_PARTY_RECOVERY_20260604_SELF_ASSIGN_REGISTER_INDEX) || \
+    defined(OTWIN_ENABLE_RUN_PARTY_RECOVERY_20260604_SELF_ASSIGN_OUTER_INDEX) || \
+    defined(OTWIN_ENABLE_RUN_PARTY_RECOVERY_20260604_SELF_ASSIGN_REGISTER_SLOT_INDEX) || \
+    defined(OTWIN_ENABLE_RUN_PARTY_RECOVERY_20260604_STANDALONE_SELF_ASSIGN) || \
+    defined(OTWIN_ENABLE_RUN_PARTY_RECOVERY_20260604_STANDALONE_SELF_ASSIGN_ONE) || \
+    defined(OTWIN_ENABLE_RUN_PARTY_RECOVERY_20260604_STANDALONE_INT_SELF_ASSIGN) || \
+    defined(OTWIN_ENABLE_RUN_PARTY_RECOVERY_20260604_STANDALONE_INT_SELF_ASSIGN_ONE)
 
 #if !defined(_MSC_VER) || !defined(_M_IX86)
 #error "This match-candidate file must be compiled with 32-bit MSVC."
@@ -54,6 +67,15 @@ struct TrailEventRunner_004165f0_20260603 {
     void OtRunPartyRecoveryEventRecomputeClear_20260603_Wip();
     void OtRunPartyRecoveryEventDirectVolatile_20260603_Wip();
     void OtRunPartyRecoveryEventDirectVolatileOne_20260603_Wip();
+    void OtRunPartyRecoveryEventSelfAssignIndex_20260604_Wip();
+    void OtRunPartyRecoveryEventSelfAssignRegisterOne_20260604_Wip();
+    void OtRunPartyRecoveryEventSlotFirstRegisterOne_20260604_Wip();
+    void OtRunPartyRecoveryEventRegisterOneRaw_20260604_Wip();
+    void OtRunPartyRecoveryEventRegisterOneReloadSlot_20260604_Wip();
+    void OtRunPartyRecoveryEventSelfAssignRegisterSlot_20260604_Wip();
+    void OtRunPartyRecoveryEventSelfAssignRegisterIndex_20260604_Wip();
+    void OtRunPartyRecoveryEventSelfAssignOuterIndex_20260604_Wip();
+    void OtRunPartyRecoveryEventSelfAssignRegisterSlotIndex_20260604_Wip();
 };
 
 struct TrailEventRunnerOpaque_004165f0_20260603 {
@@ -439,6 +461,450 @@ void TrailEventRunner_004165f0_20260603::
                     g_trailEventDialogWindow,
                     0x477,
                     static_cast<unsigned short>(message_count),
+                    reinterpret_cast<long>(g_trailEventMessageBuffer));
+            }
+        }
+        ++member_slot;
+    } while (member_slot < 5);
+}
+#endif
+
+#if defined(OTWIN_ENABLE_RUN_PARTY_RECOVERY_20260604_SELF_ASSIGN_INDEX)
+// Carries forward the best fresh-file diagnostic: force a post-format
+// sign-extension by assigning the index back to itself before clearing.
+void TrailEventRunner_004165f0_20260603::
+    OtRunPartyRecoveryEventSelfAssignIndex_20260604_Wip()
+{
+    short member_slot = 0;
+
+    OtPrimeActiveTrailEventContextDependency_004165f0();
+    do {
+        int member_index = member_slot;
+        if (party_member_event_pending[member_index] == 1) {
+            g_trailEventRuntimeState.first_argument =
+                &g_journeyState->party_member_names[member_index][0];
+            g_trailEventRuntimeState.
+                OtFormatGameMessageTextDependency_004165f0(0x2c8);
+            member_index = static_cast<short>(member_index);
+            party_member_event_pending[member_index] = 0;
+
+            if (OtCountLivingPartyMembers_RealCpp(g_journeyState) > 0 ||
+                message_count == 1) {
+                PTR_SendMessageA_0040feb0(
+                    g_trailEventDialogWindow,
+                    0x477,
+                    static_cast<unsigned short>(message_count),
+                    reinterpret_cast<long>(g_trailEventMessageBuffer));
+            }
+        }
+        ++member_slot;
+    } while (member_slot < 5);
+}
+#endif
+
+#if defined(OTWIN_ENABLE_RUN_PARTY_RECOVERY_20260604_SELF_ASSIGN_REGISTER_ONE)
+// Tests whether exposing the constant one while retaining the self-assignment
+// keeps the original EBX=1 role without losing scaled flag accesses.
+void TrailEventRunner_004165f0_20260603::
+    OtRunPartyRecoveryEventSelfAssignRegisterOne_20260604_Wip()
+{
+    short member_slot = 0;
+    register int one = 1;
+
+    OtPrimeActiveTrailEventContextDependency_004165f0();
+    do {
+        int member_index = member_slot;
+        if (party_member_event_pending[member_index] == one) {
+            g_trailEventRuntimeState.first_argument =
+                &g_journeyState->party_member_names[member_index][0];
+            g_trailEventRuntimeState.
+                OtFormatGameMessageTextDependency_004165f0(0x2c8);
+            member_index = static_cast<short>(member_index);
+            party_member_event_pending[member_index] = 0;
+
+            if (OtCountLivingPartyMembers_RealCpp(g_journeyState) > 0 ||
+                message_count == one) {
+                PTR_SendMessageA_0040feb0(
+                    g_trailEventDialogWindow,
+                    0x477,
+                    static_cast<unsigned short>(message_count),
+                    reinterpret_cast<long>(g_trailEventMessageBuffer));
+            }
+        }
+        ++member_slot;
+    } while (member_slot < 5);
+}
+#endif
+
+#if defined(OTWIN_ENABLE_RUN_PARTY_RECOVERY_20260604_SLOT_FIRST_REGISTER_ONE)
+// Gives the loop slot a source-visible declaration before the constant one,
+// then uses the self-assignment shape that produced scaled memory operands.
+void TrailEventRunner_004165f0_20260603::
+    OtRunPartyRecoveryEventSlotFirstRegisterOne_20260604_Wip()
+{
+    short member_slot;
+    register int one;
+
+    member_slot = 0;
+    one = 1;
+    OtPrimeActiveTrailEventContextDependency_004165f0();
+    do {
+        int member_index = member_slot;
+        if (party_member_event_pending[member_index] == one) {
+            g_trailEventRuntimeState.first_argument =
+                &g_journeyState->party_member_names[member_index][0];
+            g_trailEventRuntimeState.
+                OtFormatGameMessageTextDependency_004165f0(0x2c8);
+            member_index = static_cast<short>(member_index);
+            party_member_event_pending[member_index] = 0;
+
+            if (OtCountLivingPartyMembers_RealCpp(g_journeyState) > 0 ||
+                message_count == one) {
+                PTR_SendMessageA_0040feb0(
+                    g_trailEventDialogWindow,
+                    0x477,
+                    static_cast<unsigned short>(message_count),
+                    reinterpret_cast<long>(g_trailEventMessageBuffer));
+            }
+        }
+        ++member_slot;
+    } while (member_slot < 5);
+}
+#endif
+
+#if defined(OTWIN_ENABLE_RUN_PARTY_RECOVERY_20260604_REGISTER_ONE_RAW)
+// Uses raw offset expressions with a source-visible one register, checking
+// whether hiding the array type changes EBX/EBP assignment.
+void TrailEventRunner_004165f0_20260603::
+    OtRunPartyRecoveryEventRegisterOneRaw_20260604_Wip()
+{
+    short member_slot = 0;
+    register int one = 1;
+
+    OtPrimeActiveTrailEventContextDependency_004165f0();
+    do {
+        int member_index = member_slot;
+        if (OT_PARTY_RECOVERY_PENDING_20260603(this, member_index) == one) {
+            g_trailEventRuntimeState.first_argument =
+                reinterpret_cast<char*>(g_journeyState) +
+                member_index * 0x0f + 0xc0;
+            g_trailEventRuntimeState.
+                OtFormatGameMessageTextDependency_004165f0(0x2c8);
+            member_index = static_cast<short>(member_index);
+            OT_PARTY_RECOVERY_PENDING_20260603(this, member_index) = 0;
+
+            if (OtCountLivingPartyMembers_RealCpp(g_journeyState) > 0 ||
+                message_count == one) {
+                PTR_SendMessageA_0040feb0(
+                    g_trailEventDialogWindow,
+                    0x477,
+                    static_cast<unsigned short>(message_count),
+                    reinterpret_cast<long>(g_trailEventMessageBuffer));
+            }
+        }
+        ++member_slot;
+    } while (member_slot < 5);
+}
+#endif
+
+#if defined(OTWIN_ENABLE_RUN_PARTY_RECOVERY_20260604_REGISTER_ONE_RELOAD_SLOT)
+// Reloads the index from the loop slot after formatting. This is a narrower
+// test than the existing ReloadIndexClear probe because the constant one is
+// source-visible and the clear still uses the typed array.
+void TrailEventRunner_004165f0_20260603::
+    OtRunPartyRecoveryEventRegisterOneReloadSlot_20260604_Wip()
+{
+    short member_slot = 0;
+    register int one = 1;
+
+    OtPrimeActiveTrailEventContextDependency_004165f0();
+    do {
+        int member_index = member_slot;
+        if (party_member_event_pending[member_index] == one) {
+            g_trailEventRuntimeState.first_argument =
+                &g_journeyState->party_member_names[member_index][0];
+            g_trailEventRuntimeState.
+                OtFormatGameMessageTextDependency_004165f0(0x2c8);
+            member_index = member_slot;
+            party_member_event_pending[member_index] = 0;
+
+            if (OtCountLivingPartyMembers_RealCpp(g_journeyState) > 0 ||
+                message_count == one) {
+                PTR_SendMessageA_0040feb0(
+                    g_trailEventDialogWindow,
+                    0x477,
+                    static_cast<unsigned short>(message_count),
+                    reinterpret_cast<long>(g_trailEventMessageBuffer));
+            }
+        }
+        ++member_slot;
+    } while (member_slot < 5);
+}
+#endif
+
+#if defined(OTWIN_ENABLE_RUN_PARTY_RECOVERY_20260604_SELF_ASSIGN_REGISTER_SLOT)
+// Biases the short loop counter toward a register while preserving the
+// self-assignment shape that avoids selected-slot pointer caching.
+void TrailEventRunner_004165f0_20260603::
+    OtRunPartyRecoveryEventSelfAssignRegisterSlot_20260604_Wip()
+{
+    register short member_slot = 0;
+
+    OtPrimeActiveTrailEventContextDependency_004165f0();
+    do {
+        int member_index = member_slot;
+        if (party_member_event_pending[member_index] == 1) {
+            g_trailEventRuntimeState.first_argument =
+                &g_journeyState->party_member_names[member_index][0];
+            g_trailEventRuntimeState.
+                OtFormatGameMessageTextDependency_004165f0(0x2c8);
+            member_index = static_cast<short>(member_index);
+            party_member_event_pending[member_index] = 0;
+
+            if (OtCountLivingPartyMembers_RealCpp(g_journeyState) > 0 ||
+                message_count == 1) {
+                PTR_SendMessageA_0040feb0(
+                    g_trailEventDialogWindow,
+                    0x477,
+                    static_cast<unsigned short>(message_count),
+                    reinterpret_cast<long>(g_trailEventMessageBuffer));
+            }
+        }
+        ++member_slot;
+    } while (member_slot < 5);
+}
+#endif
+
+#if defined(OTWIN_ENABLE_RUN_PARTY_RECOVERY_20260604_SELF_ASSIGN_REGISTER_INDEX)
+// Gives the sign-extended member index an explicit register declaration.
+void TrailEventRunner_004165f0_20260603::
+    OtRunPartyRecoveryEventSelfAssignRegisterIndex_20260604_Wip()
+{
+    short member_slot = 0;
+    register int member_index;
+
+    OtPrimeActiveTrailEventContextDependency_004165f0();
+    do {
+        member_index = member_slot;
+        if (party_member_event_pending[member_index] == 1) {
+            g_trailEventRuntimeState.first_argument =
+                &g_journeyState->party_member_names[member_index][0];
+            g_trailEventRuntimeState.
+                OtFormatGameMessageTextDependency_004165f0(0x2c8);
+            member_index = static_cast<short>(member_index);
+            party_member_event_pending[member_index] = 0;
+
+            if (OtCountLivingPartyMembers_RealCpp(g_journeyState) > 0 ||
+                message_count == 1) {
+                PTR_SendMessageA_0040feb0(
+                    g_trailEventDialogWindow,
+                    0x477,
+                    static_cast<unsigned short>(message_count),
+                    reinterpret_cast<long>(g_trailEventMessageBuffer));
+            }
+        }
+        ++member_slot;
+    } while (member_slot < 5);
+}
+#endif
+
+#if defined(OTWIN_ENABLE_RUN_PARTY_RECOVERY_20260604_SELF_ASSIGN_OUTER_INDEX)
+// Keeps the index local outside the loop body without a register keyword.
+void TrailEventRunner_004165f0_20260603::
+    OtRunPartyRecoveryEventSelfAssignOuterIndex_20260604_Wip()
+{
+    short member_slot = 0;
+    int member_index;
+
+    OtPrimeActiveTrailEventContextDependency_004165f0();
+    do {
+        member_index = member_slot;
+        if (party_member_event_pending[member_index] == 1) {
+            g_trailEventRuntimeState.first_argument =
+                &g_journeyState->party_member_names[member_index][0];
+            g_trailEventRuntimeState.
+                OtFormatGameMessageTextDependency_004165f0(0x2c8);
+            member_index = static_cast<short>(member_index);
+            party_member_event_pending[member_index] = 0;
+
+            if (OtCountLivingPartyMembers_RealCpp(g_journeyState) > 0 ||
+                message_count == 1) {
+                PTR_SendMessageA_0040feb0(
+                    g_trailEventDialogWindow,
+                    0x477,
+                    static_cast<unsigned short>(message_count),
+                    reinterpret_cast<long>(g_trailEventMessageBuffer));
+            }
+        }
+        ++member_slot;
+    } while (member_slot < 5);
+}
+#endif
+
+#if defined(OTWIN_ENABLE_RUN_PARTY_RECOVERY_20260604_SELF_ASSIGN_REGISTER_SLOT_INDEX)
+// Combines register pressure on the loop slot and the sign-extended index.
+void TrailEventRunner_004165f0_20260603::
+    OtRunPartyRecoveryEventSelfAssignRegisterSlotIndex_20260604_Wip()
+{
+    register short member_slot = 0;
+    register int member_index;
+
+    OtPrimeActiveTrailEventContextDependency_004165f0();
+    do {
+        member_index = member_slot;
+        if (party_member_event_pending[member_index] == 1) {
+            g_trailEventRuntimeState.first_argument =
+                &g_journeyState->party_member_names[member_index][0];
+            g_trailEventRuntimeState.
+                OtFormatGameMessageTextDependency_004165f0(0x2c8);
+            member_index = static_cast<short>(member_index);
+            party_member_event_pending[member_index] = 0;
+
+            if (OtCountLivingPartyMembers_RealCpp(g_journeyState) > 0 ||
+                message_count == 1) {
+                PTR_SendMessageA_0040feb0(
+                    g_trailEventDialogWindow,
+                    0x477,
+                    static_cast<unsigned short>(message_count),
+                    reinterpret_cast<long>(g_trailEventMessageBuffer));
+            }
+        }
+        ++member_slot;
+    } while (member_slot < 5);
+}
+#endif
+
+#if defined(OTWIN_ENABLE_RUN_PARTY_RECOVERY_20260604_STANDALONE_SELF_ASSIGN)
+extern "C" void __fastcall
+OtRunPartyRecoveryEventStandaloneSelfAssign_20260604_Wip(
+    TrailEventRunner_004165f0_20260603* event)
+{
+    short member_slot = 0;
+
+    event->OtPrimeActiveTrailEventContextDependency_004165f0();
+    do {
+        int member_index = member_slot;
+        if (event->party_member_event_pending[member_index] == 1) {
+            g_trailEventRuntimeState.first_argument =
+                &g_journeyState->party_member_names[member_index][0];
+            g_trailEventRuntimeState.
+                OtFormatGameMessageTextDependency_004165f0(0x2c8);
+            member_index = static_cast<short>(member_index);
+            event->party_member_event_pending[member_index] = 0;
+
+            if (OtCountLivingPartyMembers_RealCpp(g_journeyState) > 0 ||
+                event->message_count == 1) {
+                PTR_SendMessageA_0040feb0(
+                    g_trailEventDialogWindow,
+                    0x477,
+                    static_cast<unsigned short>(event->message_count),
+                    reinterpret_cast<long>(g_trailEventMessageBuffer));
+            }
+        }
+        ++member_slot;
+    } while (member_slot < 5);
+}
+#endif
+
+#if defined(OTWIN_ENABLE_RUN_PARTY_RECOVERY_20260604_STANDALONE_SELF_ASSIGN_ONE)
+extern "C" void __fastcall
+OtRunPartyRecoveryEventStandaloneSelfAssignOne_20260604_Wip(
+    TrailEventRunner_004165f0_20260603* event)
+{
+    short member_slot = 0;
+    register int one = 1;
+
+    event->OtPrimeActiveTrailEventContextDependency_004165f0();
+    do {
+        int member_index = member_slot;
+        if (event->party_member_event_pending[member_index] == one) {
+            g_trailEventRuntimeState.first_argument =
+                &g_journeyState->party_member_names[member_index][0];
+            g_trailEventRuntimeState.
+                OtFormatGameMessageTextDependency_004165f0(0x2c8);
+            member_index = static_cast<short>(member_index);
+            event->party_member_event_pending[member_index] = 0;
+
+            if (OtCountLivingPartyMembers_RealCpp(g_journeyState) > 0 ||
+                event->message_count == one) {
+                PTR_SendMessageA_0040feb0(
+                    g_trailEventDialogWindow,
+                    0x477,
+                    static_cast<unsigned short>(event->message_count),
+                    reinterpret_cast<long>(g_trailEventMessageBuffer));
+            }
+        }
+        ++member_slot;
+    } while (member_slot < 5);
+}
+#endif
+
+#if defined(OTWIN_ENABLE_RUN_PARTY_RECOVERY_20260604_STANDALONE_INT_SELF_ASSIGN)
+extern "C" void __fastcall
+OtRunPartyRecoveryEventStandaloneIntSelfAssign_20260604_Wip(int event_address)
+{
+    short member_slot = 0;
+
+    reinterpret_cast<TrailEventRunner_004165f0_20260603*>(event_address)->
+        OtPrimeActiveTrailEventContextDependency_004165f0();
+    do {
+        int member_index = member_slot;
+        if (*reinterpret_cast<int*>(
+                event_address + 0x2a + member_index * 4) == 1) {
+            g_trailEventRuntimeState.first_argument =
+                reinterpret_cast<char*>(g_journeyState) +
+                member_index * 0x0f + 0xc0;
+            g_trailEventRuntimeState.
+                OtFormatGameMessageTextDependency_004165f0(0x2c8);
+            member_index = static_cast<short>(member_index);
+            *reinterpret_cast<int*>(
+                event_address + 0x2a + member_index * 4) = 0;
+
+            if (OtCountLivingPartyMembers_RealCpp(g_journeyState) > 0 ||
+                *reinterpret_cast<short*>(event_address + 6) == 1) {
+                PTR_SendMessageA_0040feb0(
+                    g_trailEventDialogWindow,
+                    0x477,
+                    static_cast<unsigned short>(
+                        *reinterpret_cast<short*>(event_address + 6)),
+                    reinterpret_cast<long>(g_trailEventMessageBuffer));
+            }
+        }
+        ++member_slot;
+    } while (member_slot < 5);
+}
+#endif
+
+#if defined(OTWIN_ENABLE_RUN_PARTY_RECOVERY_20260604_STANDALONE_INT_SELF_ASSIGN_ONE)
+extern "C" void __fastcall
+OtRunPartyRecoveryEventStandaloneIntSelfAssignOne_20260604_Wip(
+    int event_address)
+{
+    short member_slot = 0;
+    register int one = 1;
+
+    reinterpret_cast<TrailEventRunner_004165f0_20260603*>(event_address)->
+        OtPrimeActiveTrailEventContextDependency_004165f0();
+    do {
+        int member_index = member_slot;
+        if (*reinterpret_cast<int*>(
+                event_address + 0x2a + member_index * 4) == one) {
+            g_trailEventRuntimeState.first_argument =
+                reinterpret_cast<char*>(g_journeyState) +
+                member_index * 0x0f + 0xc0;
+            g_trailEventRuntimeState.
+                OtFormatGameMessageTextDependency_004165f0(0x2c8);
+            member_index = static_cast<short>(member_index);
+            *reinterpret_cast<int*>(
+                event_address + 0x2a + member_index * 4) = 0;
+
+            if (OtCountLivingPartyMembers_RealCpp(g_journeyState) > 0 ||
+                *reinterpret_cast<short*>(event_address + 6) == one) {
+                PTR_SendMessageA_0040feb0(
+                    g_trailEventDialogWindow,
+                    0x477,
+                    static_cast<unsigned short>(
+                        *reinterpret_cast<short*>(event_address + 6)),
                     reinterpret_cast<long>(g_trailEventMessageBuffer));
             }
         }

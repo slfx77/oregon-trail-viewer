@@ -263,3 +263,91 @@ masks. The other raw focused differences are still dominated by artificial
 single-object DLL address, IAT, direct-call, jump-table, EH-handler, and SEH
 slot bytes, but without a successful real candidate link they cannot be
 audited as a mask-only residual.
+
+## 2026-06-04 Continuation Probe
+
+New scratch root for this pass:
+`a\theft_event_20260604_worker`.
+
+Reproduced the current focused baseline from `O:\`:
+
+```powershell
+C:\msdev\bin\cl.exe /nologo /c /Gd /Zl /O1 /GX /FAs /DOTWIN_ENABLE_RUN_THEFT_EVENT_20260603_WIP=1 /Foa\theft_event_20260604_worker\base\run_theft_event_20260603_wip.obj /Faa\theft_event_20260604_worker\base\run_theft_event_20260603_wip.asm src\otwin\_recovery\trail\run_theft_event_20260603_wip.cpp
+
+C:\msdev\bin\link.exe /nologo /DLL /NOENTRY /INCREMENTAL:NO /OPT:NOREF /DEBUG /FORCE:UNRESOLVED /MAP:a\theft_event_20260604_worker\base\run_theft_event_20260603_wip.map /PDB:a\theft_event_20260604_worker\base\run_theft_event_20260603_wip.pdb /OUT:a\theft_event_20260604_worker\base\run_theft_event_20260603_wip.dll a\theft_event_20260604_worker\base\run_theft_event_20260603_wip.obj
+
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\otmatch\diff-symbol-bytes.ps1 -OriginalPath "Sample\Oregon Trail CD\OTWIN32\Oregon32.exe" -OriginalRva 0x00017de0 -Size 0x235 -CandidatePath a\theft_event_20260604_worker\base\run_theft_event_20260603_wip.dll -CandidateMapPath a\theft_event_20260604_worker\base\run_theft_event_20260603_wip.map -CandidateSymbol "?OtRunTheftEventLateSlot_20260604_Wip@TrailEventRunner_00417de0_20260603@@QAEXXZ" -DumpHex
+```
+
+Baseline result: `129/565` raw residual for
+`?OtRunTheftEventLateSlot_20260604_Wip@TrailEventRunner_00417de0_20260603@@QAEXXZ`.
+
+Scratch helper added:
+`a\theft_event_20260604_worker\Measure-TheftProbe.ps1`.
+
+Additional focused variants compiled and linked as single-object forced DLLs.
+None moved the `129/565` residual or the case-0 opcode-order blocker:
+
+| Probe | Source lever | Raw residual |
+|---|---|---:|
+| `p13_indexed_lhs_zero` | scoped journey pointer plus `adjustments->entries[item_slot = 0]` | `129/565` |
+| `p14_register_journey` | scoped `register` journey pointer before `item_slot = 0` | `129/565` |
+| `p15_oxen_field_pointer` | address-taken `oxen_count` field pointer | `129/565` |
+| `p16_journey_reference` | C++ reference alias for `*g_journeyState` | `129/565` |
+| `p17_oxen_int_temp` | explicit `int oxen_count` temporary before `item_slot = 0` | `129/565` |
+| `p18_case0_amount_temp` | Ghidra-like case-0 amount temporary before the store | `129/565` |
+| `p19_volatile_pointer_load` | narrow volatile-read cast for the first `g_journeyState` pointer load | `129/565` |
+
+Representative unchanged case-0 focused ASM:
+
+```asm
+; original at 0x00417e4b
+mov eax, [00439d58h]
+xor edi, edi
+movsx ecx, word ptr [eax+96h]
+
+; current focused candidate and probes above
+xor edi, edi
+mov eax, DWORD PTR _g_journeyState
+movsx ecx, WORD PTR [eax+150]
+```
+
+No source change was retained from this pass. The best measured symbol remains
+`?OtRunTheftEventLateSlot_20260604_Wip@TrailEventRunner_00417de0_20260603@@QAEXXZ`
+from `a\theft_event_20260604_worker\base`, raw residual `129/565`. This is not
+byte-identical and not mask-valid: the case-0 instruction-order difference is
+an instruction-shape mismatch, not a relocation/IAT/direct-call/address operand.
+
+Full workspace build notes from this pass:
+
+- `a\theft_event_20260604_worker\full_disabled` failed before link launch with
+  `The filename or extension is too long`; the long output leaf made the
+  expanded object list exceed the process-create limit.
+- Retrying with the short output leaf `a\theft_event_20260604_worker\f`
+  completed the default-disabled candidate build.
+- Full manifest match against `a\theft_event_20260604_worker\f` reported
+  `151/856` failures in the already-dirty workspace, including
+  `OtRunTheftEvent_00017de0`.
+- Direct full-image diff of the manifest-owned
+  `_OtRunTheftEvent_00017de0_Wip` from
+  `a\theft_event_20260604_worker\f\otwin-match-candidates.dll` was `557/565`.
+
+The enabled semantic WIP was also audited in a real linked candidate image with
+the required `/GX` flag:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -Command "& { & 'tools\otmatch\build-match-candidates.ps1' -Toolchain LegacyMsvc -VcToolsRoot 'C:\msdev' -OutputDirectory 'a\theft_event_20260604_worker\e2' -DefaultOptimization '/Od' -SemanticOptimization '/O1' -ExtraCompileFlags @('/DOTWIN_ENABLE_RUN_THEFT_EVENT_20260603_WIP=1','/GX') }"
+
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\otmatch\diff-symbol-bytes.ps1 -OriginalPath "Sample\Oregon Trail CD\OTWIN32\Oregon32.exe" -OriginalRva 0x00017de0 -Size 0x235 -CandidatePath a\theft_event_20260604_worker\e2\otwin-match-candidates.dll -CandidateMapPath a\theft_event_20260604_worker\e2\otwin-match-candidates.map -CandidateSymbol "?OtRunTheftEventLateSlot_20260604_Wip@TrailEventRunner_00417de0_20260603@@QAEXXZ" -DumpHex
+```
+
+Real linked `/GX` artifact:
+`a\theft_event_20260604_worker\e2\otwin-match-candidates.dll`
+with map `a\theft_event_20260604_worker\e2\otwin-match-candidates.map`.
+
+Real linked `/GX` residual for
+`?OtRunTheftEventLateSlot_20260604_Wip@TrailEventRunner_00417de0_20260603@@QAEXXZ`:
+`132/565`. This remains non-mask-valid. The extra raw diffs versus the
+single-object forced DLL are still dominated by legal operand classes, but the
+case-0 opcode-order swap at the first `g_journeyState` load remains an
+instruction-shape mismatch.

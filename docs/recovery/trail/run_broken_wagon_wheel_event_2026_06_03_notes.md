@@ -582,3 +582,113 @@ powershell -NoProfile -ExecutionPolicy Bypass -Command "& { .\tools\otmatch\buil
 - Final enabled WIP best symbols:
   `ProbeG` at candidate RVA `0x00060610`, `ProbeAA` at
   `0x00060d10`, and `ProbeAL` at `0x00061210`; each is `38/112`.
+
+## 2026-06-04 continuation - broken_wheel_20260604_worker
+
+Scope stayed limited to:
+
+- `src/otwin/_recovery/trail/run_broken_wagon_wheel_event_20260603_wip.cpp`
+- `docs/recovery/trail/run_broken_wagon_wheel_event_2026_06_03_notes.md`
+
+No manifest, backlog, product source, exact scaffold, generated file, build
+script, or sibling WIP lane was edited.
+
+Source changes:
+
+- Added a default-disabled guard:
+  `/DOTWIN_ENABLE_RUN_BROKEN_WAGON_WHEEL_EVENT_20260604_WORKER_WIP=1`.
+- Added worker probes `ProbeBA` through `ProbeBH` behind that guard.
+- Added an explicit `#pragma optimize("a", on)` before the worker guard; the
+  existing tail probes already restored the same pragma state afterward.
+
+Fresh builds from `O:\`:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\otmatch\build-match-candidates.ps1 -Toolchain LegacyMsvc -VcToolsRoot C:\msdev -OutputDirectory a\broken_wheel_20260604_worker\b -DefaultOptimization /Od -SemanticOptimization /O1
+powershell -NoProfile -ExecutionPolicy Bypass -Command "& { .\tools\otmatch\build-match-candidates.ps1 -Toolchain LegacyMsvc -VcToolsRoot C:\msdev -OutputDirectory a\broken_wheel_20260604_worker\e0 -DefaultOptimization /Od -SemanticOptimization /O1 -ExtraCompileFlags @('/DOTWIN_ENABLE_RUN_BROKEN_WAGON_WHEEL_EVENT_20260603_WIP=1','/DOTWIN_ENABLE_RUN_BROKEN_WAGON_WHEEL_EVENT_20260604_EXTRA_WIP=1') }"
+powershell -NoProfile -ExecutionPolicy Bypass -Command "& { .\tools\otmatch\build-match-candidates.ps1 -Toolchain LegacyMsvc -VcToolsRoot C:\msdev -OutputDirectory a\broken_wheel_20260604_worker\p3 -DefaultOptimization /Od -SemanticOptimization /O1 -ExtraCompileFlags @('/DOTWIN_ENABLE_RUN_BROKEN_WAGON_WHEEL_EVENT_20260603_WIP=1','/DOTWIN_ENABLE_RUN_BROKEN_WAGON_WHEEL_EVENT_20260604_WORKER_WIP=1') }"
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\otmatch\build-match-candidates.ps1 -Toolchain LegacyMsvc -VcToolsRoot C:\msdev -OutputDirectory a\broken_wheel_20260604_worker\f -DefaultOptimization /Od -SemanticOptimization /O1
+powershell -NoProfile -ExecutionPolicy Bypass -Command "& { .\tools\otmatch\build-match-candidates.ps1 -Toolchain LegacyMsvc -VcToolsRoot C:\msdev -OutputDirectory a\broken_wheel_20260604_worker\g -DefaultOptimization /Od -SemanticOptimization /O1 -ExtraCompileFlags /DOTWIN_ENABLE_RUN_BROKEN_WAGON_WHEEL_EVENT_20260603_WIP=1 }"
+```
+
+Default-disabled guardrail:
+
+- Artifact:
+  `a\broken_wheel_20260604_worker\f\otwin-match-candidates.dll`.
+- The map contains no `TrailEventRunner_BrokenWagonWheel_20260603`,
+  `ProbeBA`, or `ProbeBH` symbols.
+- Full manifest summary in the shared WIP tree:
+  `Function match failures: 151/856`, including
+  `OtRunBrokenWagonWheelEvent`.
+- Manifest-row `Alt12`: candidate RVA `0x000553c0`, `103/112` raw.
+- Retained adjacent `Alt23`: candidate RVA `0x000558f0`, `39/112` raw.
+
+Worker probe results:
+
+| Probe | Artifact | Candidate RVA | Raw residual | Notes |
+| --- | --- | ---: | ---: | --- |
+| `ProbeBA` | `a\broken_wheel_20260604_worker\p3` | `0x00060f90` | `39/112` | Ties the old hard-miss family. |
+| `ProbeBE` | `a\broken_wheel_20260604_worker\p3` | `0x00061180` | `39/112` | Ties the old hard-miss family. |
+| `ProbeBG` | `a\broken_wheel_20260604_worker\p3` | `0x00061270` | `39/112` | Ties the old hard-miss family. |
+| `ProbeBB` | `a\broken_wheel_20260604_worker\p3` | `0x00061000` | `103/112` | Regressed. |
+| `ProbeBC` | `a\broken_wheel_20260604_worker\p3` | `0x00061080` | `55/112` | Regressed. |
+| `ProbeBD` | `a\broken_wheel_20260604_worker\p3` | `0x00061100` | `103/112` | Regressed. |
+| `ProbeBF` | `a\broken_wheel_20260604_worker\p3` | `0x000611f0` | `103/112` | Regressed. |
+| `ProbeBH` | `a\broken_wheel_20260604_worker\p3` | `0x000612e0` | `103/112` | Regressed. |
+
+The worker guard perturbs sibling WIP probe codegen when enabled, so the
+normal retained evidence should continue to use the plain `20260603_WIP`
+artifact below.
+
+Plain `20260603_WIP` final measurement:
+
+- Artifact:
+  `a\broken_wheel_20260604_worker\g\otwin-match-candidates.dll`.
+- Representative best symbol:
+  `?OtRunBrokenWagonWheelEventProbeB_20260603@TrailEventRunner_BrokenWagonWheel_20260603@@QAEXXZ`.
+- Candidate RVA: `0x00060800`.
+- Raw residual: `38/112`.
+- Other tied `38/112` symbols in this artifact include `ProbeC`, `ProbeE`,
+  `ProbeG`, `ProbeM`, `ProbeN`, and `ProbeO`.
+
+Raw diff offsets for `ProbeB` in `a\broken_wheel_20260604_worker\g`:
+
+`0x03, 0x04, 0x05, 0x0c, 0x0d, 0x0e, 0x0f, 0x18, 0x19, 0x1a, 0x1b, 0x20, 0x21, 0x22, 0x23, 0x26, 0x27, 0x28, 0x29, 0x2a, 0x2b, 0x2c, 0x2d, 0x30, 0x35, 0x38, 0x39, 0x3a, 0x41, 0x42, 0x43, 0x44, 0x46, 0x4a, 0x4d, 0x50, 0x5b, 0x63`.
+
+Legal mask ranges if the hard bytes close:
+
+- Decimal `2-5`: `g_appInstance` absolute address operand. In the measured
+  `ProbeB` layout, byte `0x02` happens to match.
+- Decimal `12-15`: `g_trailEventTempText` immediate address.
+- Decimal `24-27`: `LoadStringA` IAT operand.
+- Decimal `32-35`: source `g_journeyState` absolute address operand.
+- Decimal `38-45`: `g_trailEventTextArgument` store address plus
+  `g_trailEventTempText` immediate value.
+- Decimal `56-59`: direct call displacement to
+  `OtResolveBrokenSupplyEventDependency_RealCpp`; in this layout bytes
+  `0x39-0x3a` differ while bytes `0x38` and `0x3b` happen to match.
+- Decimal `65-68`: tail `g_journeyState` absolute address operand.
+
+Remaining non-maskable bytes for `ProbeB`:
+
+- `0x30`: target `mov ax,[ecx+9eh]`; candidate emits
+  `mov dx,[ecx+9eh]`.
+- `0x35`: target `push eax`; candidate emits `push edx`.
+- `0x46`: target `lea esi,[edi+5ah]`; candidate emits
+  `lea ecx,[edi+5ah]`.
+- `0x4a`: target reads flags from `[esi]`; candidate reads from `[ecx]`.
+- `0x4d`: target copies `dx` into `cx`; candidate copies `dx` into `si`.
+- `0x50`: target masks `cx`; candidate masks `si`.
+- `0x5b`: target tests `cx`; candidate tests `si`.
+- `0x63`: target stores flags through `[esi]`; candidate stores through
+  `[ecx]`.
+
+Conclusion:
+
+No byte-identical or mask-valid semantic candidate was found. The best
+plain-guard source remains `38/112` raw only because two relocation/direct-call
+bytes happen to match in this layout; the non-maskable allocator split is still
+real codegen drift: target wants `AX/EAX` for the resolver argument and
+`EDI=journey`, `ESI=&route_stop_flags`, `DX=route_stop_flags`, `CX=spare_mask`
+for the tail, while the useful source family emits `DX/EDX` for the resolver
+argument and `ECX/SI` for the tail pointer/mask.

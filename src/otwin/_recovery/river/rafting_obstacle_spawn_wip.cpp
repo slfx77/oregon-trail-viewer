@@ -40,6 +40,9 @@ struct RaftingObstacleState_004267b0 {
     void OtRaftingObstacleSpawnAlt3_004267b0(void* dc, int target_x);
     void OtRaftingObstacleSpawnAlt4_004267b0(void* dc, int target_x);
     void OtRaftingObstacleSpawnAlt5_004267b0(void* dc, int target_x);
+    void OtRaftingObstacleSpawnAlt6_004267b0(void* dc, int target_x);
+    void OtRaftingObstacleSpawnAlt7_004267b0(void* dc, int target_x);
+    void OtRaftingObstacleSpawnAlt8_004267b0(void* dc, int target_x);
 };
 
 struct RaftingCollisionSprite_00426ed0 {
@@ -355,6 +358,201 @@ void RaftingObstacleState_004267b0::
         x = *x_position;
         if ((int)x > target_x && x > 20) {
             *x_position = (short)(x - 5);
+            obstacle->movement_state = 2;
+            goto redraw_obstacle;
+        }
+    }
+
+hold_position:
+    obstacle->movement_state = 1;
+
+redraw_obstacle:
+    obstacle_collision_result = OtResolveRaftObstacleCollisionDependency_004267b0(dc);
+    OtRenderRaftSpriteRowDependency_004267b0(dc, 0);
+}
+
+// Alt5 control flow with direct sprite-field writes in the leftward blocks.
+void RaftingObstacleState_004267b0::
+    OtRaftingObstacleSpawnAlt6_004267b0(void* dc, int target_x)
+{
+    unsigned long now;
+    unsigned long elapsed;
+    RaftingObstacleSprite_004267b0* timer;
+    RaftingObstacleSprite_004267b0* left_sprite;
+    short x;
+    int signed_x;
+    int right_edge;
+
+    now = timeGetTime();
+    timer = obstacle;
+    elapsed = now - timer->last_update_time;
+    if (elapsed < timer->update_interval) {
+        return;
+    }
+
+    timer->last_update_time = now;
+    if (target_x < 0) {
+        left_sprite = obstacle;
+        x = left_sprite->x;
+        if (x > 20) {
+            x = (short)(x - 5);
+            left_sprite->x = x;
+            obstacle->movement_state = 2;
+            goto redraw_obstacle;
+        }
+        if (target_x < 0) {
+            goto hold_position;
+        }
+    }
+
+    timer = obstacle;
+    x = timer->x;
+    right_edge = (int)x + (int)(unsigned short)timer->width;
+    if (target_x > right_edge && right_edge < 420) {
+        timer->x = (short)(x + 5);
+        obstacle->movement_state = 0;
+        goto redraw_obstacle;
+    }
+
+    if (target_x >= 0) {
+        left_sprite = obstacle;
+        x = left_sprite->x;
+        signed_x = x;
+        if (signed_x > target_x && x > 20) {
+            left_sprite->x = (short)(x - 5);
+            obstacle->movement_state = 2;
+            goto redraw_obstacle;
+        }
+    }
+
+hold_position:
+    obstacle->movement_state = 1;
+
+redraw_obstacle:
+    obstacle_collision_result = OtResolveRaftObstacleCollisionDependency_004267b0(dc);
+    OtRenderRaftSpriteRowDependency_004267b0(dc, 0);
+}
+
+// Pointer-slot version of Alt5, keeping the x storage address live separately
+// from the sprite pointer to probe the original add-reg,28 schedule.
+void RaftingObstacleState_004267b0::
+    OtRaftingObstacleSpawnAlt7_004267b0(void* dc, int target_x)
+{
+    unsigned long now;
+    unsigned long elapsed;
+    RaftingObstacleSprite_004267b0* timer;
+    RaftingObstacleSprite_004267b0* left_sprite;
+    short* x_slot;
+    short x;
+    int signed_x;
+    int right_edge;
+
+    now = timeGetTime();
+    timer = obstacle;
+    elapsed = now - timer->last_update_time;
+    if (elapsed < timer->update_interval) {
+        return;
+    }
+
+    timer->last_update_time = now;
+    if (target_x < 0) {
+        left_sprite = obstacle;
+        x_slot = &left_sprite->x;
+        x = *x_slot;
+        if (x > 20) {
+            x = (short)(x - 5);
+            *x_slot = x;
+            obstacle->movement_state = 2;
+            goto redraw_obstacle;
+        }
+        if (target_x < 0) {
+            goto hold_position;
+        }
+    }
+
+    timer = obstacle;
+    x = timer->x;
+    right_edge = (int)x + (int)(unsigned short)timer->width;
+    if (target_x > right_edge && right_edge < 420) {
+        timer->x = (short)(x + 5);
+        obstacle->movement_state = 0;
+        goto redraw_obstacle;
+    }
+
+    if (target_x >= 0) {
+        left_sprite = obstacle;
+        x_slot = &left_sprite->x;
+        x = *x_slot;
+        signed_x = x;
+        if (signed_x > target_x && x > 20) {
+            *x_slot = (short)(x - 5);
+            obstacle->movement_state = 2;
+            goto redraw_obstacle;
+        }
+    }
+
+hold_position:
+    obstacle->movement_state = 1;
+
+redraw_obstacle:
+    obstacle_collision_result = OtResolveRaftObstacleCollisionDependency_004267b0(dc);
+    OtRenderRaftSpriteRowDependency_004267b0(dc, 0);
+}
+
+// Forces the second leftward block through a volatile sprite read while keeping
+// the first block in the pointer-slot form that is closest to the original.
+void RaftingObstacleState_004267b0::
+    OtRaftingObstacleSpawnAlt8_004267b0(void* dc, int target_x)
+{
+    unsigned long now;
+    unsigned long elapsed;
+    RaftingObstacleSprite_004267b0* timer;
+    RaftingObstacleSprite_004267b0* left_sprite;
+    volatile RaftingObstacleSprite_004267b0* volatile_sprite;
+    short* x_slot;
+    short x;
+    register int signed_x;
+    int right_edge;
+
+    now = timeGetTime();
+    timer = obstacle;
+    elapsed = now - timer->last_update_time;
+    if (elapsed < timer->update_interval) {
+        return;
+    }
+
+    timer->last_update_time = now;
+    if (target_x < 0) {
+        left_sprite = obstacle;
+        x_slot = &left_sprite->x;
+        x = *x_slot;
+        if (x > 20) {
+            x = (short)(x - 5);
+            *x_slot = x;
+            obstacle->movement_state = 2;
+            goto redraw_obstacle;
+        }
+        if (target_x < 0) {
+            goto hold_position;
+        }
+    }
+
+    timer = obstacle;
+    x = timer->x;
+    right_edge = (int)x + (int)(unsigned short)timer->width;
+    if (target_x > right_edge && right_edge < 420) {
+        timer->x = (short)(x + 5);
+        obstacle->movement_state = 0;
+        goto redraw_obstacle;
+    }
+
+    if (target_x >= 0) {
+        volatile_sprite = obstacle;
+        x = volatile_sprite->x;
+        signed_x = x;
+        if (signed_x > target_x && x > 20) {
+            left_sprite = (RaftingObstacleSprite_004267b0*)volatile_sprite;
+            left_sprite->x = (short)(x - 5);
             obstacle->movement_state = 2;
             goto redraw_obstacle;
         }

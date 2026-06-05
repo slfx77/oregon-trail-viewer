@@ -352,3 +352,102 @@ Current blocker:
   it fixed `EDX` for the tail journey/final store but moved the route-stop
   pointer/value to `ESI/DI`. No source shape found in this pass combined
   `AX/EAX` resolver argument setup with `EDX/EDI/SI/CX` tail allocation.
+
+## 2026-06-04 worker continuation
+
+Scope remained limited to:
+
+- `src/otwin/_recovery/trail/run_broken_wagon_tongue_event_20260603_wip.cpp`
+- `docs/recovery/trail/run_broken_wagon_tongue_event_2026_06_03_notes.md`
+
+No manifest, backlog, exact scaffold, generated file, product TU, or sibling
+WIP lane was edited. Temporary ProbeM-ProbeR source shapes were added only
+inside the owned WIP TU and removed before handoff because none improved the
+retained ProbeB/ProbeJ floor.
+
+Build path note:
+
+- A direct build to
+  `a\broken_tongue_20260604_worker\base_enabled` failed at link launch with
+  `The filename or extension is too long`.
+- To keep physical artifacts under the requested worker tree while avoiding
+  VC4 link command-line limits, short junctions were used:
+  `a\btg0 -> a\broken_tongue_20260604_worker\b0`,
+  `a\btg1 -> a\broken_tongue_20260604_worker\b1_worker_probes`,
+  `a\btg2 -> a\broken_tongue_20260604_worker\b2_final_enabled`, and
+  `a\btg3 -> a\broken_tongue_20260604_worker\b3_default_disabled`.
+
+Fresh enabled baseline:
+
+- Artifact: `a\broken_tongue_20260604_worker\b0\otwin-match-candidates.dll`
+  (`a\btg0` during the build).
+- Built from `O:\` with
+  `/DOTWIN_ENABLE_RUN_BROKEN_WAGON_TONGUE_EVENT_20260603_WIP=1`.
+- ProbeB:
+  `?OtRunBrokenWagonTongueEventProbeB_20260603@TrailEventRunner_RunBrokenWagonTongue_20260603@@QAEXXZ`,
+  candidate RVA `0x000606e0`, residual `38/113`.
+
+Discarded worker probes:
+
+- Artifact: `a\broken_tongue_20260604_worker\b1_worker_probes\otwin-match-candidates.dll`
+  (`a\btg1` during the build).
+- Temporary ProbeM-ProbeR tried `register short` supply locals and
+  `int`/byte-pointer tail-address forms to combine the target
+  `AX/EAX` resolver argument with the target `EDX/EDI` tail.
+- Results: ProbeM `103/113`, ProbeN `103/113`, ProbeO `103/113`,
+  ProbeP `59/113`, ProbeQ `103/113`, ProbeR `103/113`.
+- ProbeB remained `38/113` in the same artifact. No temporary source shape
+  closed either hard register-allocation blocker.
+
+Final retained-source verification:
+
+- Artifact: `a\broken_tongue_20260604_worker\b2_final_enabled\otwin-match-candidates.dll`
+  (`a\btg2` during the build).
+- ProbeB:
+  `?OtRunBrokenWagonTongueEventProbeB_20260603@TrailEventRunner_RunBrokenWagonTongue_20260603@@QAEXXZ`,
+  candidate RVA `0x000606e0`, residual `38/113`.
+- ProbeJ:
+  `?OtRunBrokenWagonTongueEventProbeJ_20260603@TrailEventRunner_RunBrokenWagonTongue_20260603@@QAEXXZ`,
+  candidate RVA `0x00060a80`, residual `38/113`.
+- ProbeB/ProbeJ raw diff offsets:
+  `0x02, 0x03, 0x04, 0x05, 0x0c, 0x0d, 0x0e, 0x0f, 0x18, 0x19, 0x1a, 0x1b, 0x20, 0x21, 0x22, 0x23, 0x26, 0x27, 0x28, 0x29, 0x2a, 0x2b, 0x2c, 0x2d, 0x30, 0x35, 0x38, 0x39, 0x3a, 0x40, 0x41, 0x42, 0x43, 0x44, 0x46, 0x4a, 0x64, 0x69`.
+
+Maskable ranges still match the prior analysis:
+
+- `0x02-0x05`: `g_appInstance` absolute address operand.
+- `0x0c-0x0f`: `g_trailEventTempText` immediate address.
+- `0x18-0x1b`: `LoadStringA` IAT operand.
+- `0x20-0x23`: source `g_journeyState` absolute address operand.
+- `0x26-0x2d`: `g_trailEventTextArgument` store address plus
+  `g_trailEventTempText` immediate value.
+- `0x38-0x3b`: direct-call displacement to
+  `OtResolveBrokenSupplyEventDependency_RealCpp`; only `0x38-0x3a` differ in
+  the final layout because one displacement byte happens to match.
+- `0x41-0x44`: tail `g_journeyState` absolute address operand. Offset `0x40`
+  remains non-maskable because it is the opcode/ModR/M register selection.
+
+Hard blockers remain:
+
+- `0x30` and `0x35`: retained ProbeB/ProbeJ emit
+  `mov dx,[ecx+0a2h]` / `push edx`; original emits
+  `mov ax,[ecx+0a2h]` / `push eax`.
+- `0x40`, `0x46`, `0x4a`, `0x64`, and `0x69`: retained ProbeB/ProbeJ still
+  swap the tail journey pointer and route-stop pointer registers relative to
+  the original (`EDI/EDX` instead of original `EDX/EDI`).
+
+Default-disabled verification:
+
+- Artifact: `a\broken_tongue_20260604_worker\b3_default_disabled\otwin-match-candidates.dll`
+  (`a\btg3` during the build).
+- The default-disabled map has no
+  `TrailEventRunner_RunBrokenWagonTongue_20260603` probe symbols.
+- Full manifest summary on the current dirty workspace default-disabled build:
+  `Function match failures: 158/856`, including the existing
+  `OtRunBrokenWagonTongueEvent` WIP row.
+
+Conclusion:
+
+No byte-identical or mask-only-valid semantic candidate was found. The best
+retained candidate remains ProbeB, with ProbeJ as an equivalent tied shape, at
+`38/113` raw residual. The remaining differences are real instruction/register
+selection mismatches, not legal relocation, IAT, or direct-call operand bytes.

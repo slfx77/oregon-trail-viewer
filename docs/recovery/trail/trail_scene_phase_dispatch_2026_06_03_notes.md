@@ -1072,3 +1072,253 @@ Verification:
   expected baseline `155/856` failures.
 
 Promotable: no.
+
+## 2026-06-04 Phase Dispatch Worker Continuation
+
+Write scope:
+
+- `src/otwin/_recovery/trail/trail_scene_phase_dispatch_20260603_wip.cpp`
+- `docs/recovery/trail/trail_scene_phase_dispatch_2026_06_03_notes.md`
+- Scratch under `a/phase_dispatch_20260604_worker`
+
+No manifest, backlog, product source, exact scaffold, generated scaffold, or
+build-script edits were made.
+
+Short scratch-root setup:
+
+```powershell
+cmd /c subst S: "C:\Users\mmc99\source\repos\OTWINRe\a\phase_dispatch_20260604_worker"
+New-Item -ItemType Junction -Path S:\src -Target O:\src
+New-Item -ItemType Junction -Path S:\tools -Target O:\tools
+New-Item -ItemType Junction -Path S:\docs -Target O:\docs
+New-Item -ItemType Junction -Path S:\Sample -Target O:\Sample
+```
+
+An initial long-path build to
+`a\phase_dispatch_20260604_worker\base` failed at link with `LNK1141`, matching
+the known VC4/export path-length behavior. Building from `S:\` succeeded.
+
+Baseline main-probe build:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File S:\tools\otmatch\build-match-candidates.ps1 `
+  -Toolchain LegacyMsvc -VcToolsRoot C:\msdev `
+  -OutputDirectory b0 `
+  -DefaultOptimization /Od -SemanticOptimization /O1 `
+  -ExtraCompileFlags /DOTWIN_ENABLE_TRAIL_SCENE_PHASE_DISPATCH_20260603_PROBES=1
+
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File S:\docs\recovery\scan-wip-alt-candidates.ps1 `
+  -BuildDirectories b0 `
+  -OutputCsv b0\trail-dispatch-scan.csv `
+  -ObjectPattern 'trail_scene_phase_dispatch_20260603' `
+  -MaxDiff 140
+```
+
+This inherited baseline matched the prior notes: best raw family `25/119`, best
+typed/product-shape family `27/119` to `28/119` depending on coincidental call
+operand bytes in the link.
+
+Important command note: invoking `build-match-candidates.ps1` through
+`powershell -File` accepted only the first `-ExtraCompileFlags` value in this
+environment. The worker-gated builds below were run by invoking the script
+directly from PowerShell with an array argument.
+
+Added retained default-disabled worker probes `Alt205`-`Alt214` behind
+`OTWIN_ENABLE_TRAIL_SCENE_PHASE_DISPATCH_20260604_WORKER_PROBES`.
+
+Probe intent:
+
+- `Alt205`/`Alt206`: clear the dispatch flag, then set the result from
+  `g_trailScenePhaseDispatchFlag_00419200 + 1`, typed and raw-slot forms.
+- `Alt207`/`Alt208`: clear the dispatch flag, then set the result from a
+  comparison against the just-cleared global, typed and raw-slot forms.
+- `Alt209`/`Alt210`: local `short` store-result temporary plus one, typed and
+  raw-slot forms.
+- `Alt211`/`Alt212`: result mark depends on selected-callback non-nullness,
+  typed and raw-slot forms.
+- `Alt213`/`Alt214`: result mark depends on comparing the selected callback
+  back to the slot, typed and raw-slot forms.
+
+Build and scan:
+
+```powershell
+& S:\tools\otmatch\build-match-candidates.ps1 `
+  -Toolchain LegacyMsvc -VcToolsRoot C:\msdev `
+  -OutputDirectory b2 `
+  -DefaultOptimization /Od -SemanticOptimization /O1 `
+  -ExtraCompileFlags @(
+      '/DOTWIN_ENABLE_TRAIL_SCENE_PHASE_DISPATCH_20260603_PROBES=1',
+      '/DOTWIN_ENABLE_TRAIL_SCENE_PHASE_DISPATCH_20260604_WORKER_PROBES=1')
+
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File S:\docs\recovery\scan-wip-alt-candidates.ps1 `
+  -BuildDirectories b2 `
+  -OutputCsv b2\trail-dispatch-scan.csv `
+  -ObjectPattern 'trail_scene_phase_dispatch_20260603' `
+  -MaxDiff 140
+```
+
+New-probe results:
+
+```text
+Alt205  27/119  size 119
+Alt206  24/119  size 119
+Alt207  27/119  size 119
+Alt208  24/119  size 119
+Alt209  27/119  size 119
+Alt210  24/119  size 119
+Alt211  54/119  size 120
+Alt212  67/119  size 120
+Alt213  55/119  size 126
+Alt214  60/119  size 125
+```
+
+`Alt206`, `Alt208`, and `Alt210` are new raw-count ties with the raw family.
+The lower `24/119` count is a link-address coincidence: one byte of the legal
+gate-call rel32 operand matches in this build. Representative final diff for
+`_OtDispatchTrailScenePhaseCallbacksAlt206_00419200_RealCpp`:
+
+```text
+Differences: 24 / 119
+All diff offsets:
+0x11 0x12 0x13 0x14 0x1b 0x1c 0x1d 0x1e
+0x39 0x3a 0x3b 0x42 0x43 0x44 0x45
+0x4c 0x4d 0x4e 0x4f 0x50 0x51 0x52 0x53 0x54
+```
+
+Representative `Alt206` dispatch block:
+
+```asm
+66 89 1D xx xx xx xx  mov word ptr ds:[dispatch_flag],bx
+8B 4D 00              mov ecx,dword ptr [ebp+0]
+BF 01 00 00 00        mov edi,1
+8B 01                 mov eax,dword ptr [ecx]
+FF 50 04              call dword ptr [eax+4]
+```
+
+This is not mask-valid: the flag store is scheduled before the selected
+callback reload, so `0x4c-0x54` remains instruction-order drift.
+
+`Alt205`, `Alt207`, and `Alt209` remained on the typed plateau:
+
+```asm
+8B 4D 00              mov ecx,dword ptr [ebp+0]
+BF 01 00 00 00        mov edi,1
+66 89 1D xx xx xx xx  mov word ptr ds:[dispatch_flag],bx
+8B 01                 mov eax,dword ptr [ecx]
+FF 50 04              call dword ptr [eax+4]
+```
+
+This is also not mask-valid: `mov edi,1` is still before the dispatch-flag
+store.
+
+Added retained default-disabled worker probes `Alt215`-`Alt222`.
+
+Probe intent:
+
+- `Alt215`/`Alt216`: clear the flag through
+  `(short)(any_dispatched - any_dispatched)`, then set the result, typed and
+  raw-slot forms.
+- `Alt217`/`Alt218`: clear through
+  `(short)(any_dispatched ^ any_dispatched)`, typed and raw-slot forms.
+- `Alt219`/`Alt220`: reverse the source statements so the result assignment
+  precedes the flag clear, typed and raw-slot forms.
+- `Alt221`/`Alt222`: use `any_dispatched |= 1` after the clear, typed and
+  raw-slot forms.
+
+Final build and scan:
+
+```powershell
+& S:\tools\otmatch\build-match-candidates.ps1 `
+  -Toolchain LegacyMsvc -VcToolsRoot C:\msdev `
+  -OutputDirectory b3 `
+  -DefaultOptimization /Od -SemanticOptimization /O1 `
+  -ExtraCompileFlags @(
+      '/DOTWIN_ENABLE_TRAIL_SCENE_PHASE_DISPATCH_20260603_PROBES=1',
+      '/DOTWIN_ENABLE_TRAIL_SCENE_PHASE_DISPATCH_20260604_WORKER_PROBES=1')
+
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File S:\docs\recovery\scan-wip-alt-candidates.ps1 `
+  -BuildDirectories b3 `
+  -OutputCsv b3\trail-dispatch-scan.csv `
+  -ObjectPattern 'trail_scene_phase_dispatch_20260603' `
+  -MaxDiff 140
+```
+
+New-probe results:
+
+```text
+Alt215  27/119  size 119
+Alt216  24/119  size 119
+Alt217  27/119  size 119
+Alt218  24/119  size 119
+Alt219  27/119  size 119
+Alt220  24/119  size 119
+Alt221  58/119  size 117
+Alt222  60/119  size 117
+```
+
+Representative final raw symbol:
+`_OtDispatchTrailScenePhaseCallbacksAlt216_00419200_RealCpp`, `24/119`,
+size `119`. Its dispatch block is still the raw-family order:
+
+```asm
+66 89 1D xx xx xx xx  mov word ptr ds:[dispatch_flag],bx
+8B 4D 00              mov ecx,dword ptr [ebp+0]
+BF 01 00 00 00        mov edi,1
+8B 01                 mov eax,dword ptr [ecx]
+FF 50 04              call dword ptr [eax+4]
+```
+
+Representative final typed symbol:
+`_OtDispatchTrailScenePhaseCallbacksAlt215_00419200_RealCpp`, `27/119`,
+size `119`. Its dispatch block is still the typed plateau:
+
+```asm
+8B 4D 00              mov ecx,dword ptr [ebp+0]
+BF 01 00 00 00        mov edi,1
+66 89 1D xx xx xx xx  mov word ptr ds:[dispatch_flag],bx
+8B 01                 mov eax,dword ptr [ecx]
+FF 50 04              call dword ptr [eax+4]
+```
+
+Final artifacts:
+
+- `a/phase_dispatch_20260604_worker/b3/otwin-match-candidates.dll`
+- `a/phase_dispatch_20260604_worker/b3/otwin-match-candidates.map`
+- `a/phase_dispatch_20260604_worker/b3/src_otwin__recovery_trail_trail_scene_phase_dispatch_20260603_wip.obj`
+- `a/phase_dispatch_20260604_worker/b3/trail-dispatch-scan.csv`
+- `a/phase_dispatch_20260604_worker/b3/Alt216.bytes.txt`
+- `a/phase_dispatch_20260604_worker/b3/Alt216.disasm.txt`
+- `a/phase_dispatch_20260604_worker/b3/Alt215.bytes.txt`
+- `a/phase_dispatch_20260604_worker/b3/Alt215.disasm.txt`
+
+Default-disabled verification:
+
+```powershell
+C:\msdev\bin\cl.exe /nologo /c /Gd /Zl /O1 `
+  /FoS:\q\trail_scene_phase_dispatch_20260603_wip.default2.obj `
+  S:\src\otwin\_recovery\trail\trail_scene_phase_dispatch_20260603_wip.cpp
+```
+
+The default object remains a tiny gate-disabled object, so these probes do not
+affect normal candidate builds unless both probe defines are enabled.
+
+Mask legality remains unchanged:
+
+- Legal decimal range `17-20`: owner-window global store operand.
+- Legal decimal range `27-30`: callback-array global displacement.
+- Legal decimal range `57-60`: gate-dependency direct-call rel32. In the final
+  `b3` link, `0x3c` happens to match for several raw probes, but the legal
+  mask concept remains the full four-byte operand.
+- Legal decimal range `66-69`: runtime-state global load operand.
+- Not legal decimal range `76-84` (`0x4c-0x54`) for `Alt216` and the raw
+  family, because the dispatch-flag store is before the selected-callback
+  reload.
+- Not legal decimal range `79-90` (`0x4f-0x5a`) for `Alt215` and the typed
+  family, because `mov edi,1` is still before the dispatch-flag store.
+
+Promotable: no. No candidate in this pass is byte-identical or mask-valid
+without masking instruction-shape bytes.

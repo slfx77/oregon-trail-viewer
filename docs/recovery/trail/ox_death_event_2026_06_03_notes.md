@@ -312,3 +312,58 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\otmatch\match-function
   -CandidateDllcrtMapPath a\oxdeath_20260604_agent2\after\otwin-match-candidates-dllcrt.map `
   -SummaryOnly
 ```
+
+2026-06-04 worker continuation:
+
+- Scope stayed in the owned WIP/notes files. Scratch/build output was written
+  under `a\ox_death_20260604_worker` from the short `O:\` repo root.
+- Baseline/default build:
+  `a\ox_death_20260604_worker\base`, active manifest symbol
+  `?OtRunOxDeathEvent_000164f0_SemanticCandidate@TrailEventRunner_004164f0@@QAEXXZ`
+  at candidate RVA `0x0005c110`, raw `79/202`. Full summary in the shared WIP
+  tree was `151/856` failures.
+- Added five default-disabled probes to
+  `src/otwin/_recovery/trail/ox_death_event_20260603_wip.cpp`:
+  `WORKER_STATE_BEFORE_COUNT`, `WORKER_FLAG_BEFORE_COUNT`,
+  `WORKER_INLINE_FLAG`, `WORKER_SEEDED_AFTER_RELOAD`, and
+  `WORKER_GHIDRA_REGISTER`.
+- A first default-disabled build to
+  `a\ox_death_20260604_worker\after_edit_default` hit the known VC4/link
+  command-length limit. Retrying with the shorter child path
+  `a\ox_death_20260604_worker\d` succeeded. The probe TU object remained
+  114 bytes when no macro was enabled; active diff remained raw `79/202`; full
+  summary remained `151/856` failures.
+- Full linked probe results:
+
+| Probe macro | Symbol suffix | Artifact dir | Full raw diff |
+|---|---:|---|---:|
+| `OTWIN_ENABLE_OX_DEATH_20260604_WORKER_STATE_BEFORE_COUNT` | `WorkerStateBeforeCount` | `a\ox_death_20260604_worker\s1` | `166/202` |
+| `OTWIN_ENABLE_OX_DEATH_20260604_WORKER_FLAG_BEFORE_COUNT` | `WorkerFlagBeforeCount` | `a\ox_death_20260604_worker\s2` | `162/202` |
+| `OTWIN_ENABLE_OX_DEATH_20260604_WORKER_INLINE_FLAG` | `WorkerInlineFlag` | `a\ox_death_20260604_worker\s3` | `161/202` |
+| `OTWIN_ENABLE_OX_DEATH_20260604_WORKER_SEEDED_AFTER_RELOAD` | `WorkerSeededAfterReload` | `a\ox_death_20260604_worker\s4` | `191/202` |
+| `OTWIN_ENABLE_OX_DEATH_20260604_WORKER_GHIDRA_REGISTER` | `WorkerGhidraRegister` | `a\ox_death_20260604_worker\s5` | `185/202` |
+
+- The least-bad new probe was
+  `?OtRunOxDeathEvent_20260604_WorkerInlineFlag@TrailEventRunner_004164f0_20260603@@QAEXXZ`
+  at candidate RVA `0x0005c110`, raw `161/202`. It removed the active
+  candidate's extra first `test` by letting the `and di,1` flags feed the
+  first branch, but it still kept the active bad central allocation:
+  `ebp` count pointer, `eax` state base, `ecx` flags pointer, `bx` count,
+  `dx` flags word, and `di` mask. It also shortened the function to `0xc7`
+  bytes, so the tail no longer lines up.
+- `WorkerFlagBeforeCount` got two early journey reloads but assigned them to
+  `ebx` and `edx`, used `ebp` as the flags pointer, `di` as the count, `ax`
+  as the flags word, and `cx` as the mask. That is a real instruction-shape
+  regression from the active `80pct` candidate, not an operand-mask issue.
+- `WorkerSeededAfterReload` did force mask materialization through `ax`, but
+  VC4 spilled the seeded local to the stack, emitted `sub esp,4`, and grew the
+  function to `0xda` bytes. It is not useful for promotion.
+- Legal mask-only ranges for the active `80pct` shape remain only the
+  address/call/data operands: decimal `7-10`, `17-20`, `22-25`, `27-30`,
+  `42-45`, `126-129`, `146-149`, `151-154`, `168-171`, `180-183`, and
+  `193-196`. The central block still has opcode/register/schedule drift, so
+  the active residual is not legal-mask-only.
+- Current endpoint: no byte-identical or mask-only-valid semantic candidate
+  was found in this pass. The best retained candidate remains the active
+  `80pct` symbol at raw `79/202`; all new default-disabled probes are negative
+  source-shape evidence.

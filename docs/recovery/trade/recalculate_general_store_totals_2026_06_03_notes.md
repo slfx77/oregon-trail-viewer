@@ -279,3 +279,154 @@ Conclusion for 2026-06-04: no semantic closure. The best readable source shape
 remains `68/332` raw with `48` legal relocation/IAT/address bytes and `20`
 non-maskable instruction-schedule/register bytes. No naked-asm or hybrid
 closure was added.
+
+## 2026-06-04 Worker Continuation
+
+Scope remained limited to the owned WIP/notes files plus scratch under
+`a\store_totals_20260604_worker`. The WIP TU was not changed in this pass
+because no new source-shape probe improved on the retained `68/332` plateau.
+
+Full-image baseline status:
+
+- Long-path build from `C:\Users\mmc99\source\repos\OTWINRe` to
+  `a\store_totals_20260604_worker\base` reached link and failed with
+  `The filename or extension is too long`.
+- A temporary short `T:\` subst drive to the repo avoided the command-length
+  failure, but the current dirty whole-image link still failed with
+  `LINK : fatal error LNK1141: failure during build of exports file`.
+- No manifest, build script, generated scaffold, backlog, or product source
+  edits were made to address that unrelated whole-image link state.
+
+Scratch focused-link harness:
+
+- Stub: `a\store_totals_20260604_worker\probe_link_stubs.cpp`
+  defines only `DAT_0043a094` for isolated linking.
+- Current WIP probe artifact:
+  `a\store_totals_20260604_worker\probe0\store_totals_probe.dll`
+- Current WIP probe map:
+  `a\store_totals_20260604_worker\probe0\store_totals_probe.map`
+- Current WIP probe object:
+  `a\store_totals_20260604_worker\probe0\recalculate_general_store_totals_20260603_wip.obj`
+
+Focused-link results for retained WIP symbols:
+
+```text
+_OtRecalculateGeneralStoreTotals_00009560_20260603_RegisterDivisorWip      68/332
+_OtRecalculateGeneralStoreTotals_00009560_20260603_PlainDivisorWip         68/332
+_OtRecalculateGeneralStoreTotals_00009560_20260603_LateIndexWip            79/332
+_OtRecalculateGeneralStoreTotals_00009560_20260603_CharClearWip           195/332
+_OtRecalculateGeneralStoreTotals_00009560_20260603_TextWordsWip            68/332
+_OtRecalculateGeneralStoreTotals_00009560_20260603_InlineClearWip          68/332
+_OtRecalculateGeneralStoreTotals_00009560_20260603_InlineClearDivisorWip   68/332
+_OtRecalculateGeneralStoreTotals_00009560_20260603_ScratchPointerWip       68/332
+_OtRecalculateGeneralStoreTotals_00009560_20260603_ClearBeforeIncrementWip 68/332
+_OtRecalculateGeneralStoreTotals_00009560_20260603_VolatileClearWip        68/332
+_OtRecalculateGeneralStoreTotals_00009560_20260604_MoneyBaseTextWip        68/332
+_OtRecalculateGeneralStoreTotals_00009560_20260604_TextIntPointerWip       68/332
+_OtRecalculateGeneralStoreTotals_00009560_20260604_VoidTextPointerWip      68/332
+_OtRecalculateGeneralStoreTotals_00009560_20260604_CommaClearWip           68/332
+_OtRecalculateGeneralStoreTotals_00009560_20260603_DefaultOptWip          321/332
+_OtRecalculateGeneralStoreTotals_00009560_20260603_SizeOptWip             321/332
+```
+
+The previously unrecorded retained
+`_OtRecalculateGeneralStoreTotals_00009560_20260603_ClearBeforeIncrementWip`
+also lands on the same hard offsets as `RegisterDivisorWip`.
+
+Scratch-only source probes:
+
+```text
+a\store_totals_20260604_worker\probe1:
+_OtRecalculateGeneralStoreTotals_00009560_20260604_PlainTextWordsProbe    68/332
+_OtRecalculateGeneralStoreTotals_00009560_20260604_VolatileScratchProbe   68/332
+_OtRecalculateGeneralStoreTotals_00009560_20260604_WvsprintfCommaProbe    99/332
+_OtRecalculateGeneralStoreTotals_00009560_20260604_EndLocalProbe          68/332
+
+a\store_totals_20260604_worker\probe2:
+_OtRecalculateGeneralStoreTotals_00009560_20260604_ClearOnlyPointerProbe  68/332
+
+a\store_totals_20260604_worker\probe3:
+_OtRecalculateGeneralStoreTotals_00009560_20260604_SeparateLocalsProbe    68/332
+```
+
+The plateau scratch probes were disassembled at the hard sites and still emit:
+
+```asm
+0000008D: 83 C3 04           add ebx,4
+00000090: 47                 inc edi
+00000091: B9 64 00 00 00     mov ecx,64h
+00000096: C7 44 24 1C ...    mov dword ptr [esp+1Ch],0
+0000009E: C7 44 24 20 ...    mov dword ptr [esp+20h],0
+000000A6: C6 44 24 24 00     mov byte ptr [esp+24h],0
+000000EC: 8D 4C 24 48        lea ecx,[esp+48h]
+000000F4: 3B D9              cmp ebx,ecx
+```
+
+The original still requires:
+
+```asm
+004095ED: 8D 44 24 1C        lea eax,[esp+1Ch]
+004095F1: B9 64 00 00 00     mov ecx,64h
+004095F6: 83 C3 04           add ebx,4
+004095F9: 47                 inc edi
+004095FA: C7 00 ...          mov dword ptr [eax],0
+00409600: C7 40 04 ...       mov dword ptr [eax+4],0
+00409607: C6 40 08 00        mov byte ptr [eax+8],0
+0040964C: 8D 44 24 48        lea eax,[esp+48h]
+00409654: 3B D8              cmp ebx,eax
+```
+
+Targeted one-object compiler flag checks against
+`_OtRecalculateGeneralStoreTotals_00009560_20260603_RegisterDivisorWip`:
+
+```text
+/O2        68/332
+/O1 /Oa   268/332
+/O1 /Ow   268/332
+/O1 /Oy-  315/332
+/O1 /Ob1   68/332
+```
+
+Best current candidate remains:
+
+- Symbol: `_OtRecalculateGeneralStoreTotals_00009560_20260603_RegisterDivisorWip`
+- Scratch artifact: `a\store_totals_20260604_worker\probe0\store_totals_probe.dll`
+- Scratch map: `a\store_totals_20260604_worker\probe0\store_totals_probe.map`
+- Scratch object:
+  `a\store_totals_20260604_worker\probe0\recalculate_general_store_totals_20260603_wip.obj`
+- Focused-link candidate RVA: `0x00001000`
+- Raw residual: `68/332`
+- Mask-eligible residual: `48` bytes
+- Non-maskable residual: `20` bytes
+
+Legal mask ranges in decimal for the best shape:
+
+```text
+50-53    GetDlgItemInt IAT operand
+71-74    GetDlgItemInt IAT operand
+106-109  general-store price-table global displacement
+112-115  active route/store descriptor global displacement
+199-202  currency format string address
+206-209  wvsprintfA IAT operand
+225-228  GetDlgItem IAT operand
+232-235  SetWindowTextA IAT operand
+289-292  currency format string address
+296-299  wvsprintfA IAT operand
+313-316  GetDlgItem IAT operand
+320-323  SetWindowTextA IAT operand
+```
+
+Non-maskable residual bytes in decimal:
+
+```text
+141-144  missing original lea eax,[esp+1Ch]
+150-154  source-shaped candidate reaches the direct stack clear here
+158-162  direct [esp+20h] clear instead of [eax+4]
+166-169  direct [esp+24h] clear instead of [eax+8]
+237      loop-end address uses ecx instead of eax
+245      loop compare uses ecx instead of eax
+```
+
+Conclusion: no byte-identical or mask-valid semantic candidate was found.
+Masking the remaining `20` bytes would hide instruction-shape/register drift,
+so the row is not promotable from this pass.

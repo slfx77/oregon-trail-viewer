@@ -23,7 +23,7 @@ extern "C" char g_slaughterOxQuantityText_00416680_20260603[1] = {0};
 extern "C" const char g_countAndUnitFormat_00416680_20260603[] = "";
 extern "C" const char g_countOnlyFormat_00416680_20260603[] = "";
 
-extern "C" LoadStringAFn_00416680_20260603
+extern "C" const LoadStringAFn_00416680_20260603
     PTR_LoadStringA_00416680_20260603 = 0;
 extern "C" int (__cdecl *PTR_wsprintfA_00416680_20260603)(
     char* buffer,
@@ -73,10 +73,7 @@ void TrailEventRunner_00416680_20260603::
     event->OtPrimeActiveTrailEventContextDependency_20260603();
     if (event->no_food_followup_pending != 0 &&
         *(short*)(g_journeyState_00416680_20260603 + 0x9c) == 0) {
-        register LoadStringAFn_00416680_20260603 load_string =
-            PTR_LoadStringA_00416680_20260603;
-
-        load_string(
+        PTR_LoadStringA_00416680_20260603(
             g_appInstance_00416680_20260603,
             (*(short*)(g_journeyState_00416680_20260603 + 0x96) > 1) + 0x384,
             ox_unit_text,

@@ -169,6 +169,9 @@ struct JourneyStateDefaults_0041a000_20260525 {
     void OtJourneyInitStateDefaultsOrderedAlt2_0041a000();
     void OtJourneyInitStateDefaultsOrderedAlt3_0041a000();
     void OtJourneyInitStateDefaultsOrderedAlt4_0041a000();
+#if defined(OTWIN_ENABLE_JOURNEY_DEFAULTS_0041A000_PROBES)
+    void OtJourneyInitStateDefaultsMaskClosedFELTDR_0041a000();
+#endif
 };
 
 struct TrailEventJourneyState_20260525 {
@@ -530,6 +533,62 @@ void JourneyStateDefaults_0041a000_20260525::
     g_trailStatusDirty_0043b89c = 0;
     g_trailDailyStateDirty_0043b70c = 0;
 }
+
+#if defined(OTWIN_ENABLE_JOURNEY_DEFAULTS_0041A000_PROBES)
+void JourneyStateDefaults_0041a000_20260525::
+    OtJourneyInitStateDefaultsMaskClosedFELTDR_0041a000()
+{
+    int* random_event_slot = &last_random_event;
+
+    trail_action = 0;
+    river_state = 0;
+    daily_health = 0;
+    daily_rations = 0;
+    daily_pace = 0;
+    trail_screen_state = 0;
+    party_pending_tail = 0;
+    event_delay = 0;
+    weather = 0;
+    health = 0;
+    rations = 0;
+    food_from_hunting = 0;
+    daily_distance = 0;
+    supplies_state = 0;
+    current_zone = 0;
+    event_cooldown = 0;
+    event_value_b = 0;
+    event_value_a = 0;
+    food_from_plants = 0;
+    route_event = 0;
+    location_state = 0;
+    travel_state = 0;
+    trade_state = 0;
+    last_random_event = 0;
+
+    for (int party_slot = 0; party_slot < 5; ++party_slot) {
+        party_pending[party_slot] = 0;
+        party_status[party_slot] = 0;
+    }
+
+    for (int route_slot = 0; route_slot < 10; ++route_slot) {
+        route_flags[route_slot] = 0;
+    }
+
+    oxen_state = 0;
+
+    int last_route;
+    int route;
+    route = g_firstTrailRoute_00437008;
+    last_route = g_lastTrailRoute_0043700c;
+    while (route <= last_route) {
+        OtResetRouteSegmentProgressCdecl_00418c90(route);
+        ++route;
+    }
+
+    g_trailStatusDirty_0043b89c = 0;
+    g_trailDailyStateDirty_0043b70c = 0;
+}
+#endif
 
 void TrailEventRunner_00416b90_20260525::OtRunWildFruitEvent_00416b90_20260525()
 {

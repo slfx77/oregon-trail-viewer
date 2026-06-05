@@ -1889,6 +1889,81 @@ after_initial_message:
     return supply_count;
 }
 
+extern "C" short __cdecl OtResolveBrokenSupplyEvent_00017190_20260604_AF_Wip(
+    TrailEventDialogState_00417190_20260604* dialog,
+    short supply_count,
+    unsigned short shortage_flag)
+{
+    register int event_address = (int)dialog;
+    register short* message_count;
+    register int result_text_id = 3;
+    short repair_probability;
+
+    ((TrailEventDialogState_00417190_20260604*)event_address)->
+        OtPrimeActiveTrailEventContextDependency_20260604();
+    g_trailEventRuntimeState.OtFormatGameMessageTextDependency_20260604(0x306);
+    g_trailEventChoice_00417190 = -1;
+
+    if (g_journeyState->OtCountLivingPartyMembersDependency_20260604() > 0) {
+        goto show_initial_message;
+    }
+    message_count =
+        &((TrailEventDialogState_00417190_20260604*)event_address)->
+            message_count;
+    if (*message_count != 1) {
+        goto after_initial_message;
+    }
+
+show_initial_message:
+    message_count =
+        &((TrailEventDialogState_00417190_20260604*)event_address)->
+            message_count;
+    PTR_SendMessageA_0040feb0(
+        g_trailEventDialogWindow,
+        0x477,
+        (unsigned short)*message_count,
+        (long)g_trailEventMessageBuffer);
+
+after_initial_message:
+    repair_probability = 0;
+    if (g_trailEventChoice_00417190 == 6 ||
+        g_trailEventChoice_00417190 == 1) {
+        ((TrailEventDialogState_00417190_20260604*)event_address)->
+            OtAddTrailDelayDaysDependency_20260604(1);
+        result_text_id = 0;
+        if (g_journeyState->river_crossing_type == 1 ||
+            (repair_probability = 50,
+             g_journeyState->river_crossing_type == 2)) {
+            repair_probability = 75;
+        }
+    }
+
+    if (OtRandomBelow_RealCpp(100) < repair_probability) {
+        supply_count = supply_count;
+        result_text_id = 0x303;
+    } else if (supply_count != 0) {
+        --supply_count;
+        result_text_id += 0x304;
+    } else {
+        result_text_id += 0x305;
+        g_journeyState->route_stop_flags =
+            (unsigned short)(g_journeyState->route_stop_flags | shortage_flag);
+    }
+
+    g_trailEventRuntimeState.OtFormatGameMessageTextDependency_20260604(
+        result_text_id);
+    if (g_journeyState->OtCountLivingPartyMembersDependency_20260604() > 0 ||
+        *message_count == 1) {
+        PTR_SendMessageA_0040feb0(
+            g_trailEventDialogWindow,
+            0x477,
+            (unsigned short)*message_count,
+            (long)g_trailEventMessageBuffer);
+    }
+
+    return supply_count;
+}
+
 void TrailEventDialogState_00417190_20260604::
     OtPrimeActiveTrailEventContextDependency_20260604()
 {

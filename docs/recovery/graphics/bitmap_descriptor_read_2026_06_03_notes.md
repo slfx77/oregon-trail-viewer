@@ -209,3 +209,104 @@ reloads page index into `eax` and app instance into `esi` before `not ecx`,
 then pushes suffix/resource/module. Source shapes that force earlier
 resource-id or module evaluation lose the matched suffix-scan/tail schedule and
 worsen to `123 / 196` or more. This is not a one-iteration readable close.
+
+## 2026-06-04 continuation
+
+Scope stayed limited to the owned graphics WIP TU, this notes file, and scratch
+under `a\bitmap_descriptor_read_20260604_worker`. The manifest, backlog,
+product source, generated exact files, and build scripts were not edited.
+
+`O:` is mapped to the repo root. The long physical scratch output path
+`a\bitmap_descriptor_read_20260604_worker\base` hit the VC4 `link.exe`
+command-line length limit. The same physical scratch directory has 8.3 short
+name `a\BITMAP~1`, and short outputs under that path link successfully.
+
+Default baseline before local probes:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File tools\otmatch\build-match-candidates.ps1 `
+  -Toolchain LegacyMsvc -VcToolsRoot C:\msdev `
+  -OutputDirectory a\BITMAP~1\b `
+  -DefaultOptimization /Od -SemanticOptimization /O1
+```
+
+Full manifest summary for `a\BITMAP~1\b` in the shared dirty worktree:
+`match: 703`, `mismatch: 153`. AD80 still resolves to
+`_OtBitmapDescriptorRead_0000ad80_Wip` from
+`src_otwin__recovery_root_scaffold_drain_to_0_wip.obj` and remains
+`193 / 196`.
+
+Enabled graphics WIP build from the restored source:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File tools\otmatch\build-match-candidates.ps1 `
+  -Toolchain LegacyMsvc -VcToolsRoot C:\msdev `
+  -OutputDirectory a\BITMAP~1\e4 `
+  -DefaultOptimization /Od -SemanticOptimization /O1 `
+  -ExtraCompileFlags /DOTWIN_ENABLE_BITMAP_DESCRIPTOR_READ_20260603_WIP=1
+```
+
+Final enabled artifact:
+
+- DLL: `O:\a\BITMAP~1\e4\otwin-match-candidates.dll`
+- Map: `O:\a\BITMAP~1\e4\otwin-match-candidates.map`
+- Object: `O:\a\BITMAP~1\e4\src_otwin__recovery_graphics_bitmap_descriptor_read_20260603_wip.obj`
+
+Current-source residuals in `a\BITMAP~1\e4`:
+
+| Symbol | Raw residual |
+| --- | ---: |
+| `_OtBitmapDescriptorRead_0000ad80_Wip` | `193 / 196` |
+| `_OtGuidebookDialogTextRefresh_0040ad80_BdrWipA` | `70 / 196` |
+| `_OtGuidebookDialogTextRefresh_0040ad80_BdrWipB` | `183 / 196` |
+| `_OtGuidebookDialogTextRefresh_0040ad80_BdrWipC` | `123 / 196` |
+| `_OtGuidebookDialogTextRefresh_0040ad80_BdrHybrid` | `48 / 196` |
+
+Map locations in `a\BITMAP~1\e4`:
+
+- `_OtGuidebookDialogTextRefresh_0040ad80_BdrWipA`:
+  `0001:0003cda0`, VA `1003dda0`, object
+  `src_otwin__recovery_graphics_bitmap_descriptor_read_20260603_wip.obj`
+- `_OtGuidebookDialogTextRefresh_0040ad80_BdrHybrid`:
+  `0001:0003d010`, VA `1003e010`, object
+  `src_otwin__recovery_graphics_bitmap_descriptor_read_20260603_wip.obj`
+- `_OtBitmapDescriptorRead_0000ad80_Wip`:
+  `0001:0004cc4e`, VA `1004dc4e`, object
+  `src_otwin__recovery_root_scaffold_drain_to_0_wip.obj`
+
+Transient probes were tried for register hints, volatile global reloads,
+same-TU app-instance globals, default/size pragma mode, and
+`#pragma optimize("g", off)`. They were pruned back out of the WIP TU because
+none beat the readable `70 / 196` floor and adding disabled probe source made
+the already-dirty full-manifest baseline more unstable. Probe artifact results:
+
+| Artifact | Probe symbols | Raw residuals |
+| --- | --- | --- |
+| `a\BITMAP~1\e1` | D/E | `70 / 196`, `70 / 196` |
+| `a\BITMAP~1\e1` | F/G | `191 / 196`, `191 / 196` |
+| `a\BITMAP~1\e1` | H | `182 / 196` |
+| `a\BITMAP~1\e2` | I | `70 / 196` |
+| `a\BITMAP~1\e3` | J | `193 / 196` |
+
+The existing hybrid oracle remains the only mask-valid close. Its residual is
+still only relocation/IAT/data operand bytes, with the same legal decimal mask
+ranges:
+
+```text
+4-7 20-23 28-31 36-39 58-61 111-114 117-120 137-140 152-155 162-165 175-178 185-188
+```
+
+No opcode, register, branch, stack-layout, or instruction-shape bytes are
+included in those ranges. The hybrid remains a naked assembly/function-pointer
+oracle, not a readable semantic promotion candidate. Product promotion still
+requires solving the two instruction-order drifts in readable source or making
+an explicit policy decision to accept the hybrid plus masks. The manifest still
+points at the root drain-to-0 WIP symbol.
+
+After the transient probes were removed, the target WIP TU had no source diff.
+Later default builds in this shared dirty worktree (`a\BITMAP~1\c` and
+`a\BITMAP~1\r2`) summarized at `match: 459`, `mismatch: 397`; because the AD80
+WIP source diff was empty at that point, treat that as shared-baseline/layout
+instability outside this function rather than AD80 source progress.

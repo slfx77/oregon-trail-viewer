@@ -114,3 +114,77 @@ address mask. The readable source uses the expected semantic order, but VC4
 keeps hoisting the member store ahead of the `SetWindowLongA` index/HWND
 argument setup. The exact scaffold should remain the accepted row until this
 ordering is solved.
+
+## 2026-06-04 Continuation
+
+Build context:
+
+- Worktree already had unrelated dirty recovery/manifest/build-script edits;
+  treated as baseline and did not touch them.
+- Focused build from `O:\` with
+  `-OutputDirectory a\init_journal_20260604_worker\b1` and
+  `-ExtraCompileFlags /DOTWIN_ENABLE_INIT_TRAIL_JOURNAL_WINDOW_20260603_WIP=1`.
+- Candidate symbol:
+  `?OtInitTrailJournalWindow_20260603_Wip@TrailJournalWindow_0040fc00_20260603@@QAEPAU1@PAX0PBD@Z`.
+- Candidate artifact:
+  `O:\a\init_journal_20260604_worker\b1\otwin-match-candidates.dll`.
+- Candidate map:
+  `O:\a\init_journal_20260604_worker\b1\otwin-match-candidates.map`.
+- Diff log:
+  `O:\a\init_journal_20260604_worker\b1\diff-disasm.log`.
+
+Source changes kept:
+
+- `g_trailJournalPreviousWndProc_0040fc00` is now declared, not defined, in the
+  isolated WIP TU. `src\otwin\trail\trail_journal_edit_wndproc_20260603.cpp`
+  now owns that global, and defining it again caused a focused WIP build
+  `LNK2005`.
+- The subclass install now uses a scoped `subclass_window` local in the
+  first `SetWindowLongA` argument. VC4 emits no extra stack local, aligns the
+  `this->edit_window_proc` store at the original offset `0x188`, and improves
+  the raw residual.
+
+Probe results:
+
+| Probe | Tail result | Raw diff |
+| --- | --- | --- |
+| This-turn baseline after global declaration fix | Store still at candidate offset `0x184`, before `push -4` | `137 / 429` |
+| Existing/local `subclass_window` comma expression | `mov ecx,[esi]`; `push -4`; store; `push ecx`; call | `134 / 429` |
+| Arithmetic dependency expression | Optimized back to baseline | not full-built |
+| Side effect in second argument | Optimized back to baseline | not full-built |
+| Volatile member-store expression | Optimized back to baseline | not full-built |
+| Assignment as third argument | Optimized back to baseline | not full-built |
+| Store after `SetWindowLongA` source order | Store stayed after the call | not full-built |
+| Plain separate store before call | Optimized back to baseline | not full-built |
+
+Current blocker:
+
+The remaining non-maskable tail drift is smaller but still real instruction
+schedule drift:
+
+```asm
+; original at target offsets 0x184..0x187
+push        0FCh
+mov         ecx,dword ptr [esi]
+
+; current candidate at offsets 0x184..0x187
+mov         ecx,dword ptr [esi]
+push        0FCh
+```
+
+The following member store, `push ecx`, and `SetWindowLongA` call are aligned
+again:
+
+```asm
+mov         dword ptr [esi+8],<OtTrailJournalEditWndProc_0040f870>
+push        ecx
+call        dword ptr ds:[SetWindowLongA]
+```
+
+Do not mask the `0x184..0x187` drift; it is instruction order, not an
+address/relocation operand. The remaining address-like differences include
+IAT/global/string/direct-call operands and the subclass-proc immediate, but no
+mask set is legal until this push/load swap is solved.
+
+No byte-identical or mask-valid semantic candidate was found on 2026-06-04.
+The WIP guard remains default-disabled and the manifest row was not changed.

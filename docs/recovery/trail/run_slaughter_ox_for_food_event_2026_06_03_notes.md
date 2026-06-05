@@ -358,3 +358,90 @@ Endpoint:
   `a\slaughter_ox_20260604_worker\disabledcheck`.
 - The source file was returned to the prior best readable candidate; keep the
   WIP default-disabled and leave the exact scaffold/manifest row unchanged.
+
+## 2026-06-04 Codex Continuation
+
+Scope:
+
+- Owned source changed only in
+  `src/otwin/_recovery/trail/run_slaughter_ox_for_food_event_20260603_wip.cpp`.
+- Notes updated here; scratch/build outputs stayed under
+  `a\slaughter_ox_20260604_worker`.
+- No manifest, backlog, product source, exact scaffold, generated source, or
+  build-script edits.
+
+Accepted WIP source-shape change:
+
+- Changed the unique `PTR_LoadStringA_00416680_20260603` slot to
+  `const LoadStringAFn_00416680_20260603` and called it directly, matching the
+  accepted no-grass event pattern.
+- This fixes the prompt `LoadStringA` instruction schedule from the prior hard
+  mismatch: the candidate now emits `lea`/`push 0x1d`/`push buffer`, reloads
+  journey for the ox-count test, then loads the function pointer into `ecx`
+  immediately before pushing the string id and app instance and emitting
+  `call ecx`.
+
+Focused final-check commands:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File a\slaughter_ox_20260604_worker\run_probe.ps1 `
+  -SourcePath src\otwin\_recovery\trail\run_slaughter_ox_for_food_event_20260603_wip.cpp `
+  -OutDir a\slaughter_ox_20260604_worker\codex_run2_final_enabled
+
+C:\msdev\bin\cl.exe /nologo /c /Gd /Zl /O1 `
+  /Foa\slaughter_ox_20260604_worker\codex_run2_disabledcheck\run_slaughter_ox_for_food_event_20260603_wip.obj `
+  src\otwin\_recovery\trail\run_slaughter_ox_for_food_event_20260603_wip.cpp
+```
+
+Focused final result:
+
+- Candidate symbol:
+  `?OtRunSlaughterOxForFoodEvent_20260603_Wip@TrailEventRunner_00416680_20260603@@QAEXXZ`
+- Candidate DLL/map/object:
+  `a\slaughter_ox_20260604_worker\codex_run2_final_enabled\probe.dll`,
+  `a\slaughter_ox_20260604_worker\codex_run2_final_enabled\probe.map`,
+  `a\slaughter_ox_20260604_worker\codex_run2_final_enabled\probe.obj`.
+- Candidate RVA: `0x00001000`.
+- Raw residual improved from the remeasured baseline `340/542` to `319/542`.
+- Candidate body length remains `0x21a`; original size remains `0x21e`.
+- Default-disabled compile passed in
+  `a\slaughter_ox_20260604_worker\codex_run2_disabledcheck`.
+
+Rejected probes in this continuation:
+
+- `codex_run2_probe_top_registers`: moving food-block register declarations to
+  function scope was a byte no-op at `319/542`.
+- `codex_run2_probe_struct_journey`: typed journey-state fields worsened to
+  `323/542`.
+- `codex_run2_probe_opt_a`: `#pragma optimize("a", on)` worsened to `469/542`.
+- Command-line `/Og`, `/Op`, and `/Oy` stayed at `319/542`; `/Oy-` worsened to
+  `414/542`.
+- `codex_run2_probe_food_int_primary`: making the random-food text integer the
+  primary local worsened to `329/542`.
+- `codex_run2_probe_food_journey_first`,
+  `codex_run2_probe_register_short`,
+  `codex_run2_probe_food_cap_text_split`, and
+  `codex_run2_probe_register_ox_ptr` were byte no-ops at `319/542`.
+- `codex_run2_probe_ghidra_food_ox` worsened to `331/542`.
+- `codex_run2_probe_ghidra_ox_only` worsened to `330/542`.
+- `codex_run2_probe_oxdeath_macro` repeated the volatile journey-read expansion
+  failure and worsened to `390/542`.
+
+Current blocker state:
+
+- No byte-identical or mask-valid candidate was found.
+- No legal mask ranges are proposed. Address/IAT/direct-call operands in the
+  focused forced-unresolved DLL are maskable in principle, but the remaining
+  differences include instruction-shape, register-allocation, branch-displacement,
+  and body-length mismatches.
+- The first remaining hard mismatch is the food-cap block near original offset
+  `0x117`: original uses `ebx` for the recovered-food text value, reloads
+  journey into `edi`, spills `ebx` to `[esp+0x10]`, uses `dx` for food component
+  `+0xa4`, and accumulates in `ecx`; the candidate still uses `ecx`/`edx`,
+  spills `ecx`, and reloads journey for the store.
+- The ox-decrement block remains alias-coalesced compared with the original
+  `ebp`/`ebx` reload schedule and `edx`/`cx`/`ax` flag mask sequence.
+  Attempts to force the original reload pattern grew or worsened the body.
+- Keep the WIP default-disabled and leave the exact scaffold/manifest row
+  unchanged.

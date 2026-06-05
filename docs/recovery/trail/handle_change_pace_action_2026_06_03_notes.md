@@ -299,3 +299,124 @@ rg "HandleChangePaceAction_20260603" `
 ```
 
 Result: symbol absent.
+
+## 2026-06-04 Second Worker Pass
+
+Artifact directory: `a/pace_action_20260604_worker`.
+
+Fresh enabled short-path build from `O:\`:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File tools\otmatch\build-match-candidates.ps1 `
+  -Toolchain LegacyMsvc -VcToolsRoot C:\msdev `
+  -OutputDirectory a\pace_action_20260604_worker\b0 `
+  -DefaultOptimization /Od -SemanticOptimization /O1 `
+  -ExtraCompileFlags /DOTWIN_ENABLE_HANDLE_CHANGE_PACE_ACTION_20260603_WIP=1
+```
+
+Focused diff:
+
+```text
+Symbol: ?OtHandleChangePaceAction_20260603@TrailDialogState_0042b3d0_20260603@@QAEXPAX@Z
+Candidate RVA: 0x0005aec0
+Raw residual: 110/572
+Reports:
+  a/pace_action_20260604_worker/b0-diff-bytes.txt
+  a/pace_action_20260604_worker/b0-diff-disasm.txt
+```
+
+The residual still reduces to legal address/call/string operand drift plus the
+same hard branch window:
+
+```text
+original:  0000015c: 66 39 44 24 10  cmp word ptr [esp+10h],ax
+original:  00000161: 7d 07           jge +0x07
+candidate: 0000015c: 66 3b 44 24 10  cmp ax,word ptr [esp+10h]
+candidate: 00000161: 7e 07           jle +0x07
+```
+
+Object-only source-shape runner:
+
+```text
+a/pace_action_20260604_worker/run_object_branch_variants.ps1
+a/pace_action_20260604_worker/object_variants/object-branch-variant-summary.csv
+```
+
+Pure C++ variants tried in this pass:
+
+```text
+old_pointer_lt, old_reference_lt, explicit_short_casts,
+journey_pointer_alias, snapshot_inside_test, one_based_threshold,
+decl_swap_cpp_baseline
+```
+
+All pure C++ variants either kept the baseline register-first compare
+`cmp ax,[esp+10h]; jle`, shifted the window earlier, or expanded the comparison
+into `movsx`/integer arithmetic. None produced the original memory-first
+compare with the original stack layout.
+
+Inline-asm boundary probes tried:
+
+```text
+asm_flag_shared_append, asm_direction_append,
+asm_direction_append_manual, asm_manual_anchor_change_compare,
+asm_manual_volatile_old, asm_manual_stack_anchor,
+decl_swap_asm_symbolic, decl_swap_asm_manual
+```
+
+The manual asm probes prove the target local instruction sequence can be
+spelled:
+
+```text
+66 39 44 24 10  cmp word ptr [esp+10h],ax
+7d 07           jge +0x07
+```
+
+However, every asm probe that emitted that sequence also changed surrounding
+semantics or layout: either VC4 stopped loading the current pace into `ax` for
+the preceding test, kept the old pace in `si`, swapped the old/selected stack
+slots, or shifted the direction block by one or more bytes. Those are
+instruction-shape/stack-layout problems, not legal mask material, so no asm
+variant was retained.
+
+C2 object-only flag sweep:
+
+```text
+a/pace_action_20260604_worker/run_c2_object_flags.ps1
+a/pace_action_20260604_worker/c2_object_flags/c2-object-flag-summary.csv
+```
+
+Additional flags tried:
+
+```text
+/d2nojmp /d2nofreg /d2noforder /d2nofpeep /d2nojsched
+/d2noblend /d2nocombine /d2noalign /d2forcerisc /d2unroll
+/d2p6gj /d2QI0f /d2QIfdiv
+norecy+noimmreg+nofpeep
+norecy+noimmreg+noforder
+norecy+noimmreg+nofreg
+all_no_core
+```
+
+`/d2QI0f` and `/d2QIfdiv` failed compile. The other flags either preserved the
+baseline hard branch or shifted the same register-first compare earlier; none
+produced `cmp [old],ax; jge`.
+
+Default-disabled verification:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File tools\otmatch\build-match-candidates.ps1 `
+  -Toolchain LegacyMsvc -VcToolsRoot C:\msdev `
+  -OutputDirectory a\pace_action_20260604_worker\bd0 `
+  -DefaultOptimization /Od -SemanticOptimization /O1
+
+rg "HandleChangePaceAction_20260603" `
+  a\pace_action_20260604_worker\bd0\otwin-match-candidates.map
+```
+
+Result: symbol absent.
+
+No byte-identical or mask-only-valid candidate was found in this pass. The
+owned WIP TU remains unchanged and default-disabled.

@@ -168,3 +168,119 @@ exact inline `strcmp` lowering without forcing out-of-line mismatch exits, then
 work on register allocation for the cached `GetDlgItem` pointer (`ebp` in the
 original; `edi` in `Wip3`) and DC lifetime register (`esi` in the original;
 `ebp` in `Wip3`).
+
+## 2026-06-04 Continuation
+
+Scratch/artifacts for this pass are under:
+
+```text
+a\refresh_status_20260604_worker
+```
+
+Two full candidate builds from `O:\` were attempted with the requested WIP
+define and short output paths:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File tools\otmatch\build-match-candidates.ps1 `
+  -Toolchain LegacyMsvc -VcToolsRoot C:\msdev `
+  -OutputDirectory a\refresh_status_20260604_worker\b0 `
+  -DefaultOptimization /Od -SemanticOptimization /O1 `
+  -ExtraCompileFlags /DOTWIN_ENABLE_REFRESH_TRAIL_STATUS_PANEL_20260603_WIP=1
+
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File tools\otmatch\build-match-candidates.ps1 `
+  -Toolchain LegacyMsvc -VcToolsRoot C:\msdev `
+  -OutputDirectory a\refresh_status_20260604_worker\b1 `
+  -DefaultOptimization /Od -SemanticOptimization /O1 `
+  -ExtraCompileFlags /DOTWIN_ENABLE_REFRESH_TRAIL_STATUS_PANEL_20260603_WIP=1
+```
+
+Both builds compiled the target TU but failed during the final candidate DLL
+link with:
+
+```text
+LINK : fatal error LNK1141: failure during build of exports file
+```
+
+Because no `otwin-match-candidates.dll` or map was produced, no new raw
+full-function residual could be measured for the 2026-06-04 probes. Focused
+single-TU VC4 object compiles were used only to inspect compare/register shape:
+
+```powershell
+& C:\msdev\bin\cl.exe /nologo /c /Gd /Zl /O1 `
+  /DOTWIN_ENABLE_REFRESH_TRAIL_STATUS_PANEL_20260603_WIP=1 `
+  /Foa\refresh_status_20260604_worker\<probe>.obj `
+  O:\src\otwin\_recovery\trail\refresh_trail_status_panel_20260603_wip.cpp
+```
+
+Probes added, all still default-disabled behind
+`OTWIN_ENABLE_REFRESH_TRAIL_STATUS_PANEL_20260603_WIP`:
+
+```text
+?OtRefreshTrailStatusPanelWip4_20260604@TrailStatusPanelState_0042d5d0_20260603@@QAEXPAX@Z
+  Object/disasm: a\refresh_status_20260604_worker\w4.obj,
+                 a\refresh_status_20260604_worker\w4_disasm.txt
+  Result: VC4 intrinsic strcmp gives the compact original-style compare tail:
+          short mismatch jumps, or al,al, xor eax,eax; jmp, and
+          sbb eax,eax; sbb eax,0ffh.
+  Blocker: register allocation regresses before the compare. Owner is edi,
+           cached GetDlgItem is esi, and GetWindowTextA is loaded/called via
+           ebx. Original needs owner ebx, cached GetDlgItem ebp, and direct
+           GetWindowTextA IAT call.
+
+?OtRefreshTrailStatusPanelWip5_20260604@TrailStatusPanelState_0042d5d0_20260603@@QAEXPAX@Z
+  Object/disasm: a\refresh_status_20260604_worker\w5.obj,
+                 a\refresh_status_20260604_worker\w5_disasm.txt
+  Result: explicit compare_result local does not restore Wip3's surrounding
+          pressure when strcmp is intrinsic.
+  Blocker: owner is esi, cached GetDlgItem is edi, and GetWindowTextA is still
+           loaded/called via ebx.
+
+?OtRefreshTrailStatusPanelWip6_20260604@TrailStatusPanelState_0042d5d0_20260603@@QAEXPAX@Z
+  Object/disasm: a\refresh_status_20260604_worker\w6.obj,
+                 a\refresh_status_20260604_worker\w6_disasm.txt
+  Result: Ghidra-style temporaries restore owner ebx and keep the compact
+          intrinsic compare tail.
+  Blocker: splitting the nested GetWindowTextA(GetDlgItem(...)) call changes
+           the original argument schedule. The candidate calls GetDlgItem
+           before pushing GetWindowTextA's buffer/count args, caches
+           GetWindowTextA in edi, keeps GetDlgItem in esi, and compares through
+           ecx/al instead of original eax/cl.
+
+?OtRefreshTrailStatusPanelWip7_20260604@TrailStatusPanelState_0042d5d0_20260603@@QAEXPAX@Z
+  Object/disasm: a\refresh_status_20260604_worker\w7.obj,
+                 a\refresh_status_20260604_worker\w7_disasm.txt
+  Result: register owner alias plus nested call shape keeps the compact
+          intrinsic compare body.
+  Blocker: allocation falls back to the Wip4 family: owner edi, cached
+           GetDlgItem esi, GetWindowTextA ebx.
+```
+
+The original first compare block remains:
+
+```text
+8d 44 24 14     lea eax,[esp+14h]
+8d 54 24 3c     lea edx,[esp+3ch]
+8a 08           mov cl,[eax]
+3a 0a           cmp cl,[edx]
+75 1a           jne mismatch
+0a c9           or cl,cl
+...
+33 c0           xor eax,eax
+eb 05           jmp test_result
+1b c0           sbb eax,eax
+83 d8 ff        sbb eax,0ffh
+85 c0           test eax,eax
+```
+
+The 2026-06-04 intrinsic probes prove the compact `strcmp` lowering is
+reachable without hand-written compare code, but every source shape tried loses
+at least one non-maskable property around it: owner/import register assignment,
+direct-vs-indirect IAT call form, pointer/character register choice, or
+argument schedule.
+
+No mask-valid candidate was found. Legal masks remain limited to future
+absolute data/IAT operands and direct-call rel32 operands after instruction
+shape closes; none of the current opcode/register/control-flow/schedule
+differences are maskable.

@@ -87,7 +87,7 @@ extern "C" int g_trailJournalTextLength_0040fc00 = 0;
 extern "C" HGLOBAL_0040fc00 g_trailJournalTextHandle_0040fc00 = 0;
 extern "C" int g_trailJournalTextHeight_0040fc00 = 0;
 extern "C" void* g_trailJournalFont_0040fc00 = 0;
-extern "C" LONG_0040fc00 g_trailJournalPreviousWndProc_0040fc00 = 0;
+extern "C" LONG_0040fc00 g_trailJournalPreviousWndProc_0040fc00;
 
 extern "C" const char g_trailJournalEditClass_0040fc00[] = "EDIT";
 extern "C" const char g_trailJournalLoadErrorText_0040fc00[] =
@@ -227,11 +227,17 @@ TrailJournalWindow_0040fc00_20260603::
 
         g_trailJournalPreviousWndProc_0040fc00 =
             GetWindowLongA(journal->edit_control, -4);
-        SetWindowLongA(
-            (journal->edit_window_proc = (LONG_0040fc00)OtTrailJournalEditWndProc_0040f870,
-             journal->edit_control),
-            -4,
-            (LONG_0040fc00)OtTrailJournalEditWndProc_0040f870);
+        {
+            HWND_0040fc00 subclass_window;
+
+            SetWindowLongA(
+                (subclass_window = journal->edit_control,
+                 journal->edit_window_proc =
+                     (LONG_0040fc00)OtTrailJournalEditWndProc_0040f870,
+                 subclass_window),
+                -4,
+                (LONG_0040fc00)OtTrailJournalEditWndProc_0040f870);
+        }
 
         journal->OtRestoreTrailJournalCaretDependency_0040fc00();
     }

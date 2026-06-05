@@ -382,3 +382,99 @@ residual is not mask-only legal: after relocation, IAT, absolute-data, and
 direct-call masks, the remaining bytes are still real instruction/register
 drift at the resolver supply push and the tail register allocation. No
 byte-identical or mask-only-valid semantic candidate was found in this pass.
+
+## 2026-06-04 worker continuation
+
+Scope stayed limited to the owned axle WIP TU and this notes file. The
+manifest, backlog, exact scaffolds, generated files, product TUs, build
+scripts, and sibling recovery lanes were not edited. Builds were run from
+`O:\` into `a\broken_axle_20260604_worker\...`.
+
+Added a fourth disabled probe guard:
+
+```text
+OTWIN_ENABLE_RUN_BROKEN_WAGON_AXLE_EVENT_20260604_WORKER_WIP
+```
+
+The guard contains `ProbeAR` through `ProbeAX`, nested behind the existing
+20260603 WIP guard. These probes tried to keep ProbeE's good argument order
+while varying the tail lifetimes around `g_journeyState`, `route_stop_flags`,
+and the pre-call supply local.
+
+Baseline/default-disabled verification:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\otmatch\build-match-candidates.ps1 -Toolchain LegacyMsvc -VcToolsRoot C:\msdev -OutputDirectory a\broken_axle_20260604_worker\d2 -DefaultOptimization /Od -SemanticOptimization /O1
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\otmatch\diff-symbol-bytes.ps1 -OriginalPath "Sample\Oregon Trail CD\OTWIN32\Oregon32.exe" -OriginalRva 0x000172d0 -Size 0x71 -CandidatePath a\broken_axle_20260604_worker\d2\otwin-match-candidates.dll -CandidateMapPath a\broken_axle_20260604_worker\d2\otwin-match-candidates.map -CandidateSymbol "?OtRunBrokenWagonAxleEventAlt1_004172d0_RealCpp@TrailEventRunner_004172d0@@QAEXXZ" -DumpHex
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\otmatch\match-functions.ps1 -ManifestPath tools\otmatch\functions.vc40-real-cpp.csv -OriginalPath "Sample\Oregon Trail CD\OTWIN32\Oregon32.exe" -OriginalDllPath "Sample\Oregon Trail CD\OTWIN32\OREGON32.DLL" -CandidatePath a\broken_axle_20260604_worker\d2\otwin-match-candidates.dll -CandidateMapPath a\broken_axle_20260604_worker\d2\otwin-match-candidates.map -CandidateLcmtPath a\broken_axle_20260604_worker\d2\otwin-match-candidates-lcmt.dll -CandidateLcmtMapPath a\broken_axle_20260604_worker\d2\otwin-match-candidates-lcmt.map -CandidateDllcrtPath a\broken_axle_20260604_worker\d2\otwin-match-candidates-dllcrt.dll -CandidateDllcrtMapPath a\broken_axle_20260604_worker\d2\otwin-match-candidates-dllcrt.map -SummaryOnly -AllowMismatches
+```
+
+Results:
+
+- Manifest symbol:
+  `?OtRunBrokenWagonAxleEventAlt1_004172d0_RealCpp@TrailEventRunner_004172d0@@QAEXXZ`
+- Default-disabled artifact:
+  `a\broken_axle_20260604_worker\d2\otwin-match-candidates.dll`
+- Candidate RVA: `0x00053d00`
+- Raw residual: `101/113`
+- Full manifest summary in this shared WIP tree: `705` match, `151`
+  mismatch. `OtRunBrokenWagonAxleEvent` remains one of the expected WIP
+  mismatches.
+
+Stable retained-probe verification after adding the disabled worker guard:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\otmatch\build-match-candidates.ps1 -Toolchain LegacyMsvc -VcToolsRoot C:\msdev -OutputDirectory a\broken_axle_20260604_worker\b2 -DefaultOptimization /Od -SemanticOptimization /O1 -ExtraCompileFlags /DOTWIN_ENABLE_RUN_BROKEN_WAGON_AXLE_EVENT_20260603_WIP=1
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\otmatch\diff-symbol-bytes.ps1 -OriginalPath "Sample\Oregon Trail CD\OTWIN32\Oregon32.exe" -OriginalRva 0x000172d0 -Size 0x71 -CandidatePath a\broken_axle_20260604_worker\b2\otwin-match-candidates.dll -CandidateMapPath a\broken_axle_20260604_worker\b2\otwin-match-candidates.map -CandidateSymbol "?OtRunBrokenWagonAxleEventProbeE_20260603@TrailEventRunner_BrokenWagonAxle_20260603@@QAEXXZ" -DumpHex
+```
+
+Result:
+
+- Best retained symbol:
+  `?OtRunBrokenWagonAxleEventProbeE_20260603@TrailEventRunner_BrokenWagonAxle_20260603@@QAEXXZ`
+- Artifact:
+  `a\broken_axle_20260604_worker\b2\otwin-match-candidates.dll`
+- Candidate RVA: `0x00060830`
+- Raw residual: `41/113`
+- Raw diff offsets:
+  `0x02, 0x03, 0x04, 0x05, 0x0c, 0x0d, 0x0e, 0x0f, 0x18, 0x19, 0x1a, 0x1b, 0x20, 0x21, 0x22, 0x23, 0x26, 0x27, 0x28, 0x29, 0x2a, 0x2b, 0x2c, 0x2d, 0x30, 0x35, 0x38, 0x39, 0x3a, 0x40, 0x41, 0x42, 0x43, 0x44, 0x46, 0x4a, 0x4d, 0x50, 0x5b, 0x64, 0x69`.
+
+Worker-probe build command:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -Command "& { .\tools\otmatch\build-match-candidates.ps1 -Toolchain LegacyMsvc -VcToolsRoot C:\msdev -OutputDirectory a\broken_axle_20260604_worker\p -DefaultOptimization /Od -SemanticOptimization /O1 -ExtraCompileFlags @('/DOTWIN_ENABLE_RUN_BROKEN_WAGON_AXLE_EVENT_20260603_WIP=1','/DOTWIN_ENABLE_RUN_BROKEN_WAGON_AXLE_EVENT_20260604_WORKER_WIP=1') }"
+```
+
+Worker-probe scan from `a\broken_axle_20260604_worker\p`:
+
+| Probe | Candidate RVA | Raw residual |
+| --- | ---: | ---: |
+| ProbeE | `0x00060850` | `103/113` |
+| ProbeAR | `0x00060c20` | `103/113` |
+| ProbeAS | `0x00060ca0` | `103/113` |
+| ProbeAT | `0x00060d20` | `103/113` |
+| ProbeAU | `0x00060da0` | `103/113` |
+| ProbeAV | `0x00060e20` | `103/113` |
+| ProbeAW | `0x00060ea0` | `103/113` |
+| ProbeAX | `0x00060f20` | `103/113` |
+
+Enabling the worker guard perturbs the whole lane into the bad `103/113`
+layout. With the guard disabled, ProbeE remains stable at `41/113`, so the
+new guard is retained only as a default-disabled negative probe batch.
+
+One enabled WIP rebuild to
+`a\broken_axle_20260604_worker\base_wip` failed with
+`LINK : fatal error LNK1141: failure during build of exports file`; the same
+command succeeded when rerun to the shorter
+`a\broken_axle_20260604_worker\b` and `b2` paths.
+
+No byte-identical or mask-only-valid semantic candidate was found. Legal mask
+ranges remain the ProbeE ranges already listed above, and the remaining raw
+residual is not mask-only legal. The hard blockers are unchanged:
+
+- The original wants `mov ax,[ecx+0a0h]` followed by `push eax`; the stable
+  semantic body still emits `mov dx,[ecx+0a0h]` followed by `push edx`.
+- The original tail wants `ECX=g_journeyState`, `EDI=&route_stop_flags`,
+  `SI=route_stop_flags`, and `DX=spare_mask`; the stable semantic body still
+  emits `EDI=g_journeyState`, `EDX=&route_stop_flags`, `SI=route_stop_flags`,
+  and `CX=spare_mask`.

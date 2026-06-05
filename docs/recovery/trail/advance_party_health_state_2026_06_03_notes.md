@@ -170,3 +170,71 @@ No legal mask ranges are proposed. The next blocker is finding a source shape
 or accepted per-function compiler lever that keeps the `/d2nosched` loop-base
 improvement while recovering the original prologue/register allocation and the
 later call-cleanup and pressure-sum schedules.
+
+## 2026-06-04 Continuation C
+
+Workspace baseline was still dirty outside this lane, with other workers adding
+or changing unrelated WIP files during this pass. Work stayed confined to:
+
+- `src/otwin/_recovery/trail/advance_party_health_state_20260603_wip.cpp`
+- `docs/recovery/trail/advance_party_health_state_2026_06_03_notes.md`
+
+Builds were run from the short `O:\` repo root with the LegacyMsvc VC4
+toolchain. The resolved compiler/linker were `C:\msdev\bin\cl.exe` and
+`C:\msdev\bin\link.exe`.
+
+Verification:
+
+- Baseline build to `a\ah4base` succeeded. Manifest-routed
+  `_OtAdvancePartyHealthState_00019d40_Wip` remained raw `470/530`.
+- Dirty workspace manifest summary on that baseline reported `397/856`
+  failures, so it was not usable as a promotion signal.
+- Macro-enabled default build before edits (`a\ah4e`) reproduced prior source
+  candidates: offset-oriented raw `456/530`, indexed raw `465/530`.
+- Macro-enabled `/d2nosched` build before edits (`a\ah4d2ns`) reproduced the
+  prior offset-oriented improvement at raw `103/530`.
+- Correcting this WIP TU's recovery-event helper prototype from `unsigned int`
+  to `short` matched the real product definition and fixed the recovery-call
+  argument register shape. With default scheduling in `a\ah4short`, the
+  offset-oriented symbol improved to raw `58/530` and the indexed symbol became
+  best at raw `46/530`.
+- A local initialization-order probe changed the indexed function to initialize
+  member/sick counters and pressure locals like the offset-oriented form. Final
+  build `a\ah4final` confirmed the best symbol:
+  `?OtAdvancePartyHealthStateIndexed_20260603_Wip@JourneyHealthState_00419d40_20260603@@QAEXXZ`
+  at raw `44/530`.
+- `/d2nosched` after the prototype fix was no longer best: offset-oriented raw
+  `100/530`, indexed raw `88/530`.
+- Explicit final-sum accumulation worsened the indexed candidate to raw
+  `61/530`; that probe was removed. A food-pressure accumulator and
+  register-living-member split did not move the residual; those probes were
+  removed.
+
+Final best artifact:
+
+- `a\ah4final`
+
+Final best raw diff:
+
+- `44/530`
+
+No mask ranges are proposed. The remaining residual is not mask-valid because
+it still contains opcode/register/scheduling differences:
+
+- Prologue/local initialization: original zeroes `BX`, pushes `EBP`, zeroes
+  `EDI`, then zeroes stack pressure locals from `DI`; candidate zeroes `DI`,
+  pushes `EBP`, zeroes full `EBX`, then zeroes locals from `BX`.
+- Shortage-pressure block: original uses `BX` as the running pressure result,
+  loads `shortage_health_penalty` into `BP` before the second
+  `OtCountLivingPartyMembers_RealCpp` call, moves the result to `CX`, divides
+  `BP / CX`, and stores `BX` to food pressure. Candidate still loads the
+  shortage penalty into `BX`, puts literal pressure `5` in `CX` after the call,
+  moves the living-member result to `BP`, divides through `BP`, and stores
+  `CX`.
+- Final condition sum: candidate still adds pace pressure before weather
+  pressure, while the original adds food pressure, weather pressure, pace
+  pressure, then sick count.
+
+The diff also contains expected helper-call rel32 displacement bytes, but those
+would only be legal to mask after the hard instruction-shape differences above
+are closed.

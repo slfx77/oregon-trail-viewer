@@ -171,3 +171,82 @@ These are not legal mask candidates; they are real opcode/order/stack-slot
 differences. The next likely coaxing path is a local-store scheduling lever
 that preserves the `add [esp+10], eax; mov [esp+1c], ebx; mov eax,[esp+10];
 lea ebp,[eax+edi*2+0x1b8]` sequence before the `FUN_00401110` call.
+
+## 2026-06-04 Follow-up
+
+Retained source changes in
+`src/otwin/_recovery/graphics/palette_brush_refresh_20260603_wip.cpp`:
+
+- The first metric call now uses a one-off cast call:
+  `((GetSystemMetricsFn_004035b0)GetSystemMetrics)(5)`, then declares the
+  cached `get_metric` local for the remaining calls. This moves the first
+  metric sequence to the original instruction shape:
+  `push 5; mov ebp, [GetSystemMetrics]; call ebp`.
+- The `CreateWindowExA` width argument remains `frame_width` instead of
+  `locals.rect.width`, preserving the width-live final push train.
+- The placement-helper call keeps the rect-height assignment in the first
+  argument expression. This did not improve bytes by itself, but it documents
+  the intended `push &rect; store height; push section` scheduling target.
+
+Verification was done in a scratch-only isolated harness because the current
+dirty repo-wide `build-match-candidates.ps1` link still fails with
+`link.exe`: filename or extension too long.
+
+Scratch artifacts:
+
+- Stub TU: `a\palette_brush_refresh_20260604_worker\harness\palette_stubs.cpp`.
+- Best retained DLL:
+  `a\palette_brush_refresh_20260604_worker\best_retained\palette.dll`.
+- Best retained map:
+  `a\palette_brush_refresh_20260604_worker\best_retained\palette.map`.
+- Best retained object:
+  `a\palette_brush_refresh_20260604_worker\best_retained\palette.obj`.
+- Candidate symbol:
+  `?OtCreateMainWindow_004035b0_20260603_Wip@MainWindowCreator_004035b0_20260603@@QAEXXZ`.
+- Candidate RVA in the isolated DLL: `0x00001000`.
+- Raw isolated residual: `88/244`.
+
+Best retained byte diff:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\otmatch\diff-symbol-bytes.ps1 -OriginalPath "Sample\Oregon Trail CD\OTWIN32\Oregon32.exe" -OriginalRva 0x000035b0 -Size 0x000000f4 -CandidatePath a\palette_brush_refresh_20260604_worker\best_retained\palette.dll -CandidateMapPath a\palette_brush_refresh_20260604_worker\best_retained\palette.map -CandidateSymbol "?OtCreateMainWindow_004035b0_20260603_Wip@MainWindowCreator_004035b0_20260603@@QAEXXZ" -DumpHex
+```
+
+Probe results not retained:
+
+- Default retained body before this pass: isolated `124/244`.
+- Width-live only: isolated `92/244`.
+- Width-live plus cast first metric call: isolated `88/244`; retained.
+- Empty asm barriers around rect setup: `125/244`; changed allocation and
+  final call shape.
+- Volatile rect-field stores: `167/244`; changed stack/register allocation.
+- Late `get_metric` declaration with a materialized `5` value: `92/244`;
+  did not move the IAT load.
+- Volatile read of `total_chrome_height`, explicit `chrome_total` local,
+  reassociated height arithmetic, shift form, and `(frame_height + 0xdc) * 2`:
+  all remained `88/244`.
+- Height-before-zero rect source order: `90/244`.
+- Volatile placement-helper rect parameter: `88/244`; no codegen effect.
+- Saved-rect pointer alias: `92/244`.
+- `#pragma optimize("t", off)`: `233/244`; broad regression.
+
+Remaining blocker after the retained improvement:
+
+- The first `GetSystemMetrics(5)` schedule is now structurally aligned; only
+  its IAT operand bytes differ in the isolated artifact.
+- The hard non-maskable drift is now concentrated in the rect-prep block at
+  `0x78` through `0xa7`. The original emits:
+  `add [esp+10], eax; mov [esp+1c], ebx; mov eax, [esp+10];
+  lea ebp, [eax+edi*2+0x1b8]; xor edi, edi; lea eax, [esp+14];
+  mov [esp+14], edi; mov [esp+18], edi; push eax; mov [esp+24], ebp;
+  push section; call`.
+- The retained candidate still emits:
+  `lea ebp, [edi*2+0x1b8]; add [esp+10], eax; add ebp, [esp+10];
+  xor edi, edi; lea eax, [esp+14]; mov [esp+1c], ebx;
+  mov [esp+14], edi; push eax; mov [esp+1c], edi; push section;
+  mov [esp+28], ebp; call`.
+
+No mask ranges are proposed for this candidate. Several residual byte groups
+are legal address/IAT/direct-call operands in the isolated harness, but the
+rect-prep block still contains opcode/order/stack-slot differences that cannot
+be masked.

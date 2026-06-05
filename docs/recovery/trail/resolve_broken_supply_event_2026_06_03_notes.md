@@ -523,3 +523,179 @@ is still the coupled VC4 allocator/scheduler choice: source forms that preserve
 the original branch/call structure keep the dialog pointer in `EBP`, repair
 probability in `BX`, and delay-call setup as `xor edi; push 1; mov ecx,ebp`
 instead of the original `EBX`/`BP` split and `push; mov; xor` schedule.
+
+## 2026-06-04 Worker Continuation
+
+Scope stayed limited to:
+
+- `src/otwin/_recovery/trail/resolve_broken_supply_event_20260603_wip.cpp`
+- `docs/recovery/trail/resolve_broken_supply_event_2026_06_03_notes.md`
+- `a\resolve_broken_supply_20260604_worker\...`
+
+The direct build into the requested long scratch path:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\otmatch\build-match-candidates.ps1 -Toolchain LegacyMsvc -VcToolsRoot C:\msdev -OutputDirectory a\resolve_broken_supply_20260604_worker\b0 -DefaultOptimization /Od -SemanticOptimization /O1
+```
+
+failed at link with `The filename or extension is too long`. To keep writes
+inside the requested scratch root while shortening paths seen by VC4, this pass
+used `T:` mapped to `O:\a\resolve_broken_supply_20260604_worker`, then created a
+scratch-only mini repo view at `T:\r` with junctions to `src`, `tools`, and
+`Sample`. Artifact directories below therefore physically live under:
+
+`O:\a\resolve_broken_supply_20260604_worker\r\...`
+
+Default-disabled baseline from `T:\r\o0`:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\otmatch\build-match-candidates.ps1 -Toolchain LegacyMsvc -VcToolsRoot C:\msdev -OutputDirectory o0 -DefaultOptimization /Od -SemanticOptimization /O1
+```
+
+- `_OtResolveBrokenSupplyEvent_00017190_Wip`: `292/307`, candidate RVA
+  `0x000674b0`.
+- Map contained no `OtResolveBrokenSupplyEvent_00017190_20260602`,
+  `20260603`, or `20260604` guarded probe symbols.
+- Shared dirty-tree full summary: `151/856` failures.
+
+Existing retained 20260604 probes were rebuilt from `T:\r\o4base`:
+
+| Probe | Candidate RVA | Raw residual |
+| --- | ---: | ---: |
+| `_OtResolveBrokenSupplyEvent_00017190_20260604_P_Wip` | `0x000604a0` | `98/307` |
+| `_OtResolveBrokenSupplyEvent_00017190_20260604_Q_Wip` | `0x000605e0` | `98/307` |
+| `_OtResolveBrokenSupplyEvent_00017190_20260604_R_Wip` | `0x00060720` | `98/307` |
+| `_OtResolveBrokenSupplyEvent_00017190_20260604_S_Wip` | `0x00060860` | `297/307` |
+| `_OtResolveBrokenSupplyEvent_00017190_20260604_T_Wip` | `0x000609a0` | `280/307` |
+| `_OtResolveBrokenSupplyEvent_00017190_20260604_U_Wip` | `0x00060ae0` | `111/307` |
+| `_OtResolveBrokenSupplyEvent_00017190_20260604_V_Wip` | `0x00060c20` | `103/307` |
+| `_OtResolveBrokenSupplyEvent_00017190_20260604_W_Wip` | `0x00060d60` | `103/307` |
+| `_OtResolveBrokenSupplyEvent_00017190_20260604_X_Wip` | `0x00060ea0` | `98/307` |
+
+New transient probes:
+
+| Probe | Artifact | Raw residual | Result |
+| --- | --- | ---: | --- |
+| `AC` | `T:\r\o4ac` | `301/307` | Volatile probability forced memory traffic and destroyed the useful layout. |
+| `AD` | `T:\r\o4ac` | `103/307` | Typed event pointer plus non-register probability did not move dialog out of `EBP`. |
+| `AE` | `T:\r\o4ac` | `98/307` | Split crossing-type lifetime tied the old floor only. |
+| `AG` | `T:\r\o4ag` | `98/307` | AF-style schedule with typed event pointer still used `EBP` for dialog. |
+| `AH` | `T:\r\o4ag` | `98/307` | AF-style schedule with `int` parameter still used `EBP` for dialog. |
+| `AI` | `T:\r\o4ag` | `93/307` | Tied AF in that layout; no register improvement over AF. |
+| `AJ` | `T:\r\o4ag` | `107/307` | `char*` event-byte form regressed. |
+
+Only `AF` was retained in the WIP TU. Its source moves `result_text_id = 0`
+after the one-day delay call. That local is not visible to the callee, so the
+ordinary behavior is unchanged, but promotion would need this sequencing caveat
+called out.
+
+Final retained enabled build:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\otmatch\build-match-candidates.ps1 -Toolchain LegacyMsvc -VcToolsRoot C:\msdev -OutputDirectory o4final -DefaultOptimization /Od -SemanticOptimization /O1 -ExtraCompileFlags /DOTWIN_ENABLE_RESOLVE_BROKEN_SUPPLY_EVENT_20260604_WIP=1
+```
+
+Final retained candidate:
+
+```text
+symbol: _OtResolveBrokenSupplyEvent_00017190_20260604_AF_Wip
+artifact DLL: O:\a\resolve_broken_supply_20260604_worker\r\o4final\otwin-match-candidates.dll
+artifact map: O:\a\resolve_broken_supply_20260604_worker\r\o4final\otwin-match-candidates.map
+artifact object: O:\a\resolve_broken_supply_20260604_worker\r\o4final\src_otwin__recovery_trail_resolve_broken_supply_event_20260603_wip.obj
+candidate RVA: 0x00061720
+raw residual: 93/307
+```
+
+`AF` fixes the delay-call setup schedule from the prior candidate's:
+
+```text
+xor edi,edi; push 1; mov ecx,ebp
+```
+
+to:
+
+```text
+push 1; mov ecx,ebp; xor edi,edi
+```
+
+The original still has `mov ecx,ebx`, so the remaining delay-site hard byte is
+only the `EBP` versus `EBX` ModRM byte.
+
+Final `AF` raw diff offsets:
+
+```text
+0x2, 0x3, 0x4, 0x5, 0x6, 0x7, 0xe, 0x10, 0x11, 0x12,
+0x13, 0x1a, 0x1b, 0x1c, 0x1d, 0x1f, 0x20, 0x26, 0x27,
+0x28, 0x29, 0x2e, 0x2f, 0x30, 0x31, 0x33, 0x34, 0x3d,
+0x46, 0x49, 0x4a, 0x4b, 0x4c, 0x51, 0x52, 0x53, 0x54,
+0x61, 0x62, 0x63, 0x64, 0x67, 0x6b, 0x6c, 0x6d, 0x6e,
+0x75, 0x76, 0x77, 0x78, 0x7f, 0x83, 0x84, 0x85, 0x86,
+0x88, 0x89, 0x8a, 0x8b, 0x9a, 0xa4, 0xaa, 0xab, 0xac,
+0xb0, 0xe5, 0xe6, 0xe7, 0xe8, 0xef, 0xf0, 0xf1, 0xf2,
+0xf4, 0xf5, 0xfa, 0xfb, 0xfc, 0xfd, 0xff, 0x100, 0x10f,
+0x110, 0x111, 0x112, 0x11a, 0x11b, 0x11c, 0x11d, 0x127,
+0x128, 0x129, 0x12a
+```
+
+Using the existing legal mask ranges, final `AF` splits into `79`
+address/call-operand bytes and `14` non-maskable instruction bytes. The
+non-maskable offsets are:
+
+```text
+0x2, 0x3, 0x4, 0x5, 0x6, 0x7, 0xe, 0x3d, 0x46, 0x67,
+0x7f, 0x9a, 0xa4, 0xb0
+```
+
+Decimal non-maskable offsets:
+
+```text
+2, 3, 4, 5, 6, 7, 14, 61, 70, 103, 127, 154, 164, 176
+```
+
+Legal mask-candidate ranges, in decimal, remain operand-only ranges:
+
+```text
+16-19, 26-29, 31-34, 38-41, 46-49, 51-54, 73-76,
+81-84, 97-100, 107-110, 117-120, 131-134, 136-139,
+170-173, 229-232, 239-242, 244-247, 250-253, 255-258,
+271-274, 282-285, 295-298
+```
+
+These are still not sufficient for promotion because the remaining hard bytes
+are instruction/register shape:
+
+```text
+candidate: mov ebp,dword ptr [esp+14h]
+target:    mov ebx,dword ptr [esp+0Ch]
+
+candidate: lea esi,dword ptr [ebp+6]
+target:    lea esi,dword ptr [ebx+6]
+
+candidate: xor bx,bx / mov bx,32h / mov bx,4Bh / movsx ecx,bx
+target:    xor bp,bp / mov bp,32h / mov bp,4Bh / movsx ecx,bp
+
+candidate: push 1; mov ecx,ebp; xor edi,edi
+target:    push 1; mov ecx,ebx; xor edi,edi
+```
+
+Final default-disabled guardrail:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\otmatch\build-match-candidates.ps1 -Toolchain LegacyMsvc -VcToolsRoot C:\msdev -OutputDirectory o4def -DefaultOptimization /Od -SemanticOptimization /O1
+```
+
+- Default-disabled map contains no `OtResolveBrokenSupplyEvent_00017190_20260604_A`
+  probe symbols.
+- Manifest row symbol `_OtResolveBrokenSupplyEvent_00017190_Wip` remains
+  `292/307`, candidate RVA `0x00067cc0`.
+- Shared dirty-tree full summary: `153/856` failures, including
+  `OtResolveBrokenSupplyEvent_00017190`.
+
+Conclusion:
+
+No byte-identical or legal-mask-only candidate was found. The retained
+`_OtResolveBrokenSupplyEvent_00017190_20260604_AF_Wip` improves the readable
+source floor from the prior hard residual count of `19` to `14` by matching the
+delay-call schedule, but it is still blocked by VC4 assigning the dialog pointer
+to `EBP` and repair probability to `BX` instead of the original `EBX`/`BP`
+split.

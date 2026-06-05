@@ -843,6 +843,722 @@ OtRunApplicationMessagePump_00002ed0_20260604_HuntAlt25()
     return message.wParam;
 }
 
+extern "C" unsigned int __cdecl
+OtRunApplicationMessagePump_00002ed0_20260604_HuntAlt26()
+{
+    OtMsg_00402ed0_20260603 message;
+    register OtGetMessageProc_00402ed0_20260603 get_message;
+    register OtIsDialogMessageProc_00402ed0_20260603 dispatch_to_dialog;
+    register OtTranslateMessageProc_00402ed0_20260603 translate_message;
+    register OtIsWindowProc_00402ed0_20260603 is_window;
+
+    if ((get_message = GetMessageA)(&message, 0, 0, 0) != 0) {
+        dispatch_to_dialog = IsDialogMessageA;
+        translate_message = TranslateMessage;
+        is_window = IsWindow;
+
+        do {
+            if (TranslateAcceleratorA(message.hwnd, DAT_004390b4, &message) == 0) {
+                if ((!is_window(DAT_004390c8) ||
+                     !dispatch_to_dialog(DAT_004390c8, &message)) &&
+                    (!is_window(DAT_004390cc) ||
+                     !dispatch_to_dialog(DAT_004390cc, &message)) &&
+                    (!is_window(DAT_004390d0) ||
+                     !dispatch_to_dialog(DAT_004390d0, &message))) {
+                    translate_message(&message);
+                    DispatchMessageA(&message);
+                }
+            }
+        } while (get_message(&message, 0, 0, 0) != 0);
+    }
+
+    return message.wParam;
+}
+
+extern "C" unsigned int __cdecl
+OtRunApplicationMessagePump_00002ed0_20260604_HuntAlt27()
+{
+    OtMsg_00402ed0_20260603 message;
+    register OtIsDialogMessageProc_00402ed0_20260603 dispatch_to_dialog;
+    register OtTranslateMessageProc_00402ed0_20260603 translate_message;
+    register OtIsWindowProc_00402ed0_20260603 is_window;
+    register OtGetMessageProc_00402ed0_20260603 get_message;
+
+    if ((get_message = GetMessageA)(&message, 0, 0, 0) != 0) {
+        dispatch_to_dialog = IsDialogMessageA;
+        translate_message = TranslateMessage;
+        is_window = IsWindow;
+
+        do {
+            if (TranslateAcceleratorA(message.hwnd, DAT_004390b4, &message) == 0) {
+                if ((!is_window(DAT_004390c8) ||
+                     !dispatch_to_dialog(DAT_004390c8, &message)) &&
+                    (!is_window(DAT_004390cc) ||
+                     !dispatch_to_dialog(DAT_004390cc, &message)) &&
+                    (!is_window(DAT_004390d0) ||
+                     !dispatch_to_dialog(DAT_004390d0, &message))) {
+                    translate_message(&message);
+                    DispatchMessageA(&message);
+                }
+            }
+        } while (get_message(&message, 0, 0, 0) != 0);
+    }
+
+    return message.wParam;
+}
+
+extern "C" unsigned int __cdecl
+OtRunApplicationMessagePump_00002ed0_20260604_HuntAlt28()
+{
+    OtMsg_00402ed0_20260603 message;
+    register OtTranslateMessageProc_00402ed0_20260603 translate_message;
+    register OtIsWindowProc_00402ed0_20260603 is_window;
+    register OtIsDialogMessageProc_00402ed0_20260603 dispatch_to_dialog;
+    register OtGetMessageProc_00402ed0_20260603 get_message;
+
+    if ((get_message = GetMessageA)(&message, 0, 0, 0) != 0) {
+        dispatch_to_dialog = IsDialogMessageA;
+        translate_message = TranslateMessage;
+        is_window = IsWindow;
+
+        do {
+            if (TranslateAcceleratorA(message.hwnd, DAT_004390b4, &message) == 0) {
+                if ((!is_window(DAT_004390c8) ||
+                     !dispatch_to_dialog(DAT_004390c8, &message)) &&
+                    (!is_window(DAT_004390cc) ||
+                     !dispatch_to_dialog(DAT_004390cc, &message)) &&
+                    (!is_window(DAT_004390d0) ||
+                     !dispatch_to_dialog(DAT_004390d0, &message))) {
+                    translate_message(&message);
+                    DispatchMessageA(&message);
+                }
+            }
+        } while (get_message(&message, 0, 0, 0) != 0);
+    }
+
+    return message.wParam;
+}
+
+extern "C" unsigned int __cdecl
+OtRunApplicationMessagePump_00002ed0_20260604_HuntAlt29()
+{
+    OtMsg_00402ed0_20260603 message;
+    register OtIsWindowProc_00402ed0_20260603 is_window;
+    register OtTranslateMessageProc_00402ed0_20260603 translate_message;
+    register OtIsDialogMessageProc_00402ed0_20260603 dispatch_to_dialog;
+    register OtGetMessageProc_00402ed0_20260603 get_message;
+
+    if ((get_message = GetMessageA)(&message, 0, 0, 0) != 0) {
+        dispatch_to_dialog = IsDialogMessageA;
+        translate_message = TranslateMessage;
+        is_window = IsWindow;
+
+        do {
+            if (TranslateAcceleratorA(message.hwnd, DAT_004390b4, &message) == 0) {
+                if ((!is_window(DAT_004390c8) ||
+                     !dispatch_to_dialog(DAT_004390c8, &message)) &&
+                    (!is_window(DAT_004390cc) ||
+                     !dispatch_to_dialog(DAT_004390cc, &message)) &&
+                    (!is_window(DAT_004390d0) ||
+                     !dispatch_to_dialog(DAT_004390d0, &message))) {
+                    translate_message(&message);
+                    DispatchMessageA(&message);
+                }
+            }
+        } while (get_message(&message, 0, 0, 0) != 0);
+    }
+
+    return message.wParam;
+}
+
+extern "C" unsigned int __cdecl
+OtRunApplicationMessagePump_00002ed0_20260604_HuntAlt30()
+{
+    OtMsg_00402ed0_20260603 message;
+
+    if (GetMessageA(&message, 0, 0, 0) != 0) {
+        register OtTranslateMessageProc_00402ed0_20260603 translate_message;
+        register OtIsWindowProc_00402ed0_20260603 is_window;
+        register OtIsDialogMessageProc_00402ed0_20260603 dispatch_to_dialog;
+
+        dispatch_to_dialog = IsDialogMessageA;
+        translate_message = TranslateMessage;
+        is_window = IsWindow;
+
+        do {
+            if (TranslateAcceleratorA(message.hwnd, DAT_004390b4, &message) == 0) {
+                if ((!is_window(DAT_004390c8) ||
+                     !dispatch_to_dialog(DAT_004390c8, &message)) &&
+                    (!is_window(DAT_004390cc) ||
+                     !dispatch_to_dialog(DAT_004390cc, &message)) &&
+                    (!is_window(DAT_004390d0) ||
+                     !dispatch_to_dialog(DAT_004390d0, &message))) {
+                    translate_message(&message);
+                    DispatchMessageA(&message);
+                }
+            }
+        } while (GetMessageA(&message, 0, 0, 0) != 0);
+    }
+
+    return message.wParam;
+}
+
+extern "C" unsigned int __cdecl
+OtRunApplicationMessagePump_00002ed0_20260604_HuntAlt31()
+{
+    OtMsg_00402ed0_20260603 message;
+
+    if (GetMessageA(&message, 0, 0, 0) != 0) {
+        register OtIsDialogMessageProc_00402ed0_20260603 dispatch_to_dialog;
+        register OtTranslateMessageProc_00402ed0_20260603 translate_message;
+        register OtIsWindowProc_00402ed0_20260603 is_window;
+
+        dispatch_to_dialog = IsDialogMessageA;
+        translate_message = TranslateMessage;
+        is_window = IsWindow;
+
+        do {
+            if (TranslateAcceleratorA(message.hwnd, DAT_004390b4, &message) == 0) {
+                if ((!is_window(DAT_004390c8) ||
+                     !dispatch_to_dialog(DAT_004390c8, &message)) &&
+                    (!is_window(DAT_004390cc) ||
+                     !dispatch_to_dialog(DAT_004390cc, &message)) &&
+                    (!is_window(DAT_004390d0) ||
+                     !dispatch_to_dialog(DAT_004390d0, &message))) {
+                    translate_message(&message);
+                    DispatchMessageA(&message);
+                }
+            }
+        } while (GetMessageA(&message, 0, 0, 0) != 0);
+    }
+
+    return message.wParam;
+}
+
+extern "C" unsigned int __cdecl
+OtRunApplicationMessagePump_00002ed0_20260604_HuntAlt32()
+{
+    OtMsg_00402ed0_20260603 message;
+
+    if (GetMessageA(&message, 0, 0, 0) != 0) {
+        register OtIsWindowProc_00402ed0_20260603 is_window;
+        register OtIsDialogMessageProc_00402ed0_20260603 dispatch_to_dialog;
+        register OtTranslateMessageProc_00402ed0_20260603 translate_message;
+
+        dispatch_to_dialog = IsDialogMessageA;
+        translate_message = TranslateMessage;
+        is_window = IsWindow;
+
+        do {
+            if (TranslateAcceleratorA(message.hwnd, DAT_004390b4, &message) == 0) {
+                if ((!is_window(DAT_004390c8) ||
+                     !dispatch_to_dialog(DAT_004390c8, &message)) &&
+                    (!is_window(DAT_004390cc) ||
+                     !dispatch_to_dialog(DAT_004390cc, &message)) &&
+                    (!is_window(DAT_004390d0) ||
+                     !dispatch_to_dialog(DAT_004390d0, &message))) {
+                    translate_message(&message);
+                    DispatchMessageA(&message);
+                }
+            }
+        } while (GetMessageA(&message, 0, 0, 0) != 0);
+    }
+
+    return message.wParam;
+}
+
+extern "C" unsigned int __cdecl
+OtRunApplicationMessagePump_00002ed0_20260604_HuntAlt33()
+{
+    OtMsg_00402ed0_20260603 message;
+
+    if (GetMessageA(&message, 0, 0, 0) != 0) {
+        register OtTranslateMessageProc_00402ed0_20260603 translate_message;
+        register OtIsDialogMessageProc_00402ed0_20260603 dispatch_to_dialog;
+        register OtIsWindowProc_00402ed0_20260603 is_window;
+
+        dispatch_to_dialog = IsDialogMessageA;
+        translate_message = TranslateMessage;
+        is_window = IsWindow;
+
+        do {
+            if (TranslateAcceleratorA(message.hwnd, DAT_004390b4, &message) == 0) {
+                if ((!is_window(DAT_004390c8) ||
+                     !dispatch_to_dialog(DAT_004390c8, &message)) &&
+                    (!is_window(DAT_004390cc) ||
+                     !dispatch_to_dialog(DAT_004390cc, &message)) &&
+                    (!is_window(DAT_004390d0) ||
+                     !dispatch_to_dialog(DAT_004390d0, &message))) {
+                    translate_message(&message);
+                    DispatchMessageA(&message);
+                }
+            }
+        } while (GetMessageA(&message, 0, 0, 0) != 0);
+    }
+
+    return message.wParam;
+}
+
+extern "C" unsigned int __cdecl
+OtRunApplicationMessagePump_00002ed0_20260604_HuntAlt34()
+{
+    OtMsg_00402ed0_20260603 message;
+
+    if (GetMessageA(&message, 0, 0, 0) != 0) {
+        void* accelerator;
+        register OtIsDialogMessageProc_00402ed0_20260603 dispatch_to_dialog;
+        register OtTranslateMessageProc_00402ed0_20260603 translate_message;
+        register OtIsWindowProc_00402ed0_20260603 is_window;
+
+        dispatch_to_dialog = IsDialogMessageA;
+        accelerator = DAT_004390b4;
+        translate_message = TranslateMessage;
+        is_window = IsWindow;
+
+        do {
+            if (TranslateAcceleratorA(message.hwnd, accelerator, &message) == 0) {
+                if ((!is_window(DAT_004390c8) ||
+                     !dispatch_to_dialog(DAT_004390c8, &message)) &&
+                    (!is_window(DAT_004390cc) ||
+                     !dispatch_to_dialog(DAT_004390cc, &message)) &&
+                    (!is_window(DAT_004390d0) ||
+                     !dispatch_to_dialog(DAT_004390d0, &message))) {
+                    translate_message(&message);
+                    DispatchMessageA(&message);
+                }
+            }
+        } while (GetMessageA(&message, 0, 0, 0) != 0);
+    }
+
+    return message.wParam;
+}
+
+extern "C" unsigned int __cdecl
+OtRunApplicationMessagePump_00002ed0_20260604_HuntAlt35()
+{
+    OtMsg_00402ed0_20260603 message;
+
+    if (GetMessageA(&message, 0, 0, 0) != 0) {
+        register void* accelerator;
+        register OtIsDialogMessageProc_00402ed0_20260603 dispatch_to_dialog;
+        register OtTranslateMessageProc_00402ed0_20260603 translate_message;
+        register OtIsWindowProc_00402ed0_20260603 is_window;
+
+        dispatch_to_dialog = IsDialogMessageA;
+        accelerator = DAT_004390b4;
+        translate_message = TranslateMessage;
+        is_window = IsWindow;
+
+        do {
+            if (TranslateAcceleratorA(message.hwnd, accelerator, &message) == 0) {
+                if ((!is_window(DAT_004390c8) ||
+                     !dispatch_to_dialog(DAT_004390c8, &message)) &&
+                    (!is_window(DAT_004390cc) ||
+                     !dispatch_to_dialog(DAT_004390cc, &message)) &&
+                    (!is_window(DAT_004390d0) ||
+                     !dispatch_to_dialog(DAT_004390d0, &message))) {
+                    translate_message(&message);
+                    DispatchMessageA(&message);
+                }
+            }
+        } while (GetMessageA(&message, 0, 0, 0) != 0);
+    }
+
+    return message.wParam;
+}
+
+extern "C" unsigned int __cdecl
+OtRunApplicationMessagePump_00002ed0_20260604_HuntAlt36()
+{
+    OtMsg_00402ed0_20260603 message;
+
+    if (GetMessageA(&message, 0, 0, 0) != 0) {
+        void* accelerator;
+        register OtIsDialogMessageProc_00402ed0_20260603 dispatch_to_dialog;
+        register OtTranslateMessageProc_00402ed0_20260603 translate_message;
+        register OtIsWindowProc_00402ed0_20260603 is_window;
+
+        dispatch_to_dialog = IsDialogMessageA;
+        accelerator = DAT_004390b4;
+        translate_message = TranslateMessage;
+        is_window = IsWindow;
+
+        do {
+            if (TranslateAcceleratorA(message.hwnd, DAT_004390b4, &message) == 0) {
+                if ((!is_window(DAT_004390c8) ||
+                     !dispatch_to_dialog(DAT_004390c8, &message)) &&
+                    (!is_window(DAT_004390cc) ||
+                     !dispatch_to_dialog(DAT_004390cc, &message)) &&
+                    (!is_window(DAT_004390d0) ||
+                     !dispatch_to_dialog(DAT_004390d0, &message))) {
+                    translate_message(&message);
+                    DispatchMessageA(&message);
+                }
+            }
+        } while (GetMessageA(&message, 0, 0, 0) != 0);
+    }
+
+    return message.wParam;
+}
+
+extern "C" unsigned int __cdecl
+OtRunApplicationMessagePump_00002ed0_20260604_HuntAlt37()
+{
+    OtMsg_00402ed0_20260603 message;
+
+    if (GetMessageA(&message, 0, 0, 0) != 0) {
+        register OtIsDialogMessageProc_00402ed0_20260603 dispatch_to_dialog;
+        register OtTranslateMessageProc_00402ed0_20260603 translate_message;
+        register OtIsWindowProc_00402ed0_20260603 is_window;
+
+        dispatch_to_dialog = IsDialogMessageA;
+        is_window = IsWindow;
+        translate_message = TranslateMessage;
+
+        do {
+            if (TranslateAcceleratorA(message.hwnd, DAT_004390b4, &message) == 0) {
+                if ((!is_window(DAT_004390c8) ||
+                     !dispatch_to_dialog(DAT_004390c8, &message)) &&
+                    (!is_window(DAT_004390cc) ||
+                     !dispatch_to_dialog(DAT_004390cc, &message)) &&
+                    (!is_window(DAT_004390d0) ||
+                     !dispatch_to_dialog(DAT_004390d0, &message))) {
+                    translate_message(&message);
+                    DispatchMessageA(&message);
+                }
+            }
+        } while (GetMessageA(&message, 0, 0, 0) != 0);
+    }
+
+    return message.wParam;
+}
+
+extern "C" unsigned int __cdecl
+OtRunApplicationMessagePump_00002ed0_20260604_HuntAlt38()
+{
+    OtMsg_00402ed0_20260603 message;
+
+    if (GetMessageA(&message, 0, 0, 0) != 0) {
+        register OtIsDialogMessageProc_00402ed0_20260603 dispatch_to_dialog;
+        register OtTranslateMessageProc_00402ed0_20260603 translate_message;
+        register OtIsWindowProc_00402ed0_20260603 is_window;
+
+        translate_message = TranslateMessage;
+        dispatch_to_dialog = IsDialogMessageA;
+        is_window = IsWindow;
+
+        do {
+            if (TranslateAcceleratorA(message.hwnd, DAT_004390b4, &message) == 0) {
+                if ((!is_window(DAT_004390c8) ||
+                     !dispatch_to_dialog(DAT_004390c8, &message)) &&
+                    (!is_window(DAT_004390cc) ||
+                     !dispatch_to_dialog(DAT_004390cc, &message)) &&
+                    (!is_window(DAT_004390d0) ||
+                     !dispatch_to_dialog(DAT_004390d0, &message))) {
+                    translate_message(&message);
+                    DispatchMessageA(&message);
+                }
+            }
+        } while (GetMessageA(&message, 0, 0, 0) != 0);
+    }
+
+    return message.wParam;
+}
+
+extern "C" unsigned int __cdecl
+OtRunApplicationMessagePump_00002ed0_20260604_HuntAlt39()
+{
+    OtMsg_00402ed0_20260603 message;
+
+    if (GetMessageA(&message, 0, 0, 0) != 0) {
+        register OtIsDialogMessageProc_00402ed0_20260603 dispatch_to_dialog;
+        register OtTranslateMessageProc_00402ed0_20260603 translate_message;
+        register OtIsWindowProc_00402ed0_20260603 is_window;
+
+        is_window = IsWindow;
+        dispatch_to_dialog = IsDialogMessageA;
+        translate_message = TranslateMessage;
+
+        do {
+            if (TranslateAcceleratorA(message.hwnd, DAT_004390b4, &message) == 0) {
+                if ((!is_window(DAT_004390c8) ||
+                     !dispatch_to_dialog(DAT_004390c8, &message)) &&
+                    (!is_window(DAT_004390cc) ||
+                     !dispatch_to_dialog(DAT_004390cc, &message)) &&
+                    (!is_window(DAT_004390d0) ||
+                     !dispatch_to_dialog(DAT_004390d0, &message))) {
+                    translate_message(&message);
+                    DispatchMessageA(&message);
+                }
+            }
+        } while (GetMessageA(&message, 0, 0, 0) != 0);
+    }
+
+    return message.wParam;
+}
+
+extern "C" unsigned int __cdecl
+OtRunApplicationMessagePump_00002ed0_20260604_HuntAlt40()
+{
+    OtMsg_00402ed0_20260603 message;
+
+    if (GetMessageA(&message, 0, 0, 0) != 0) {
+        register OtIsDialogMessageProc_00402ed0_20260603 dispatch_to_dialog;
+        register OtTranslateMessageProc_00402ed0_20260603 translate_message;
+        register OtIsWindowProc_00402ed0_20260603 is_window;
+
+        translate_message = TranslateMessage;
+        is_window = IsWindow;
+        dispatch_to_dialog = IsDialogMessageA;
+
+        do {
+            if (TranslateAcceleratorA(message.hwnd, DAT_004390b4, &message) == 0) {
+                if ((!is_window(DAT_004390c8) ||
+                     !dispatch_to_dialog(DAT_004390c8, &message)) &&
+                    (!is_window(DAT_004390cc) ||
+                     !dispatch_to_dialog(DAT_004390cc, &message)) &&
+                    (!is_window(DAT_004390d0) ||
+                     !dispatch_to_dialog(DAT_004390d0, &message))) {
+                    translate_message(&message);
+                    DispatchMessageA(&message);
+                }
+            }
+        } while (GetMessageA(&message, 0, 0, 0) != 0);
+    }
+
+    return message.wParam;
+}
+
+extern "C" unsigned int __cdecl
+OtRunApplicationMessagePump_00002ed0_20260604_HuntAlt41()
+{
+    OtMsg_00402ed0_20260603 message;
+
+    if (GetMessageA(&message, 0, 0, 0) != 0) {
+        register OtIsDialogMessageProc_00402ed0_20260603 dispatch_to_dialog;
+        register OtTranslateMessageProc_00402ed0_20260603 translate_message;
+        register OtIsWindowProc_00402ed0_20260603 is_window;
+
+        is_window = IsWindow;
+        translate_message = TranslateMessage;
+        dispatch_to_dialog = IsDialogMessageA;
+
+        do {
+            if (TranslateAcceleratorA(message.hwnd, DAT_004390b4, &message) == 0) {
+                if ((!is_window(DAT_004390c8) ||
+                     !dispatch_to_dialog(DAT_004390c8, &message)) &&
+                    (!is_window(DAT_004390cc) ||
+                     !dispatch_to_dialog(DAT_004390cc, &message)) &&
+                    (!is_window(DAT_004390d0) ||
+                     !dispatch_to_dialog(DAT_004390d0, &message))) {
+                    translate_message(&message);
+                    DispatchMessageA(&message);
+                }
+            }
+        } while (GetMessageA(&message, 0, 0, 0) != 0);
+    }
+
+    return message.wParam;
+}
+
+extern "C" unsigned int __cdecl
+OtRunApplicationMessagePump_00002ed0_20260604_HuntAlt42()
+{
+    OtMsg_00402ed0_20260603 message;
+
+    if (GetMessageA(&message, 0, 0, 0) != 0) {
+        register OtIsDialogMessageProc_00402ed0_20260603 dispatch_to_dialog;
+
+        dispatch_to_dialog = IsDialogMessageA;
+
+        do {
+            register OtTranslateMessageProc_00402ed0_20260603 translate_message;
+            register OtIsWindowProc_00402ed0_20260603 is_window;
+
+            translate_message = TranslateMessage;
+            is_window = IsWindow;
+
+            if (TranslateAcceleratorA(message.hwnd, DAT_004390b4, &message) == 0) {
+                if ((!is_window(DAT_004390c8) ||
+                     !dispatch_to_dialog(DAT_004390c8, &message)) &&
+                    (!is_window(DAT_004390cc) ||
+                     !dispatch_to_dialog(DAT_004390cc, &message)) &&
+                    (!is_window(DAT_004390d0) ||
+                     !dispatch_to_dialog(DAT_004390d0, &message))) {
+                    translate_message(&message);
+                    DispatchMessageA(&message);
+                }
+            }
+        } while (GetMessageA(&message, 0, 0, 0) != 0);
+    }
+
+    return message.wParam;
+}
+
+extern "C" unsigned int __cdecl
+OtRunApplicationMessagePump_00002ed0_20260604_HuntAlt43()
+{
+    OtMsg_00402ed0_20260603 message;
+
+    if (GetMessageA(&message, 0, 0, 0) != 0) {
+        register OtIsDialogMessageProc_00402ed0_20260603 dispatch_to_dialog;
+
+        dispatch_to_dialog = IsDialogMessageA;
+
+        do {
+            if (TranslateAcceleratorA(message.hwnd, DAT_004390b4, &message) == 0) {
+                register OtTranslateMessageProc_00402ed0_20260603 translate_message;
+                register OtIsWindowProc_00402ed0_20260603 is_window;
+
+                translate_message = TranslateMessage;
+                is_window = IsWindow;
+
+                if ((!is_window(DAT_004390c8) ||
+                     !dispatch_to_dialog(DAT_004390c8, &message)) &&
+                    (!is_window(DAT_004390cc) ||
+                     !dispatch_to_dialog(DAT_004390cc, &message)) &&
+                    (!is_window(DAT_004390d0) ||
+                     !dispatch_to_dialog(DAT_004390d0, &message))) {
+                    translate_message(&message);
+                    DispatchMessageA(&message);
+                }
+            }
+        } while (GetMessageA(&message, 0, 0, 0) != 0);
+    }
+
+    return message.wParam;
+}
+
+extern "C" unsigned int __cdecl
+OtRunApplicationMessagePump_00002ed0_20260604_HuntAlt44()
+{
+    OtMsg_00402ed0_20260603 message;
+
+    if (GetMessageA(&message, 0, 0, 0) != 0) {
+        register OtIsDialogMessageProc_00402ed0_20260603 dispatch_to_dialog;
+        register OtIsWindowProc_00402ed0_20260603 is_window;
+
+        dispatch_to_dialog = IsDialogMessageA;
+        is_window = IsWindow;
+
+        do {
+            if (TranslateAcceleratorA(message.hwnd, DAT_004390b4, &message) == 0) {
+                register OtTranslateMessageProc_00402ed0_20260603 translate_message;
+
+                translate_message = TranslateMessage;
+
+                if ((!is_window(DAT_004390c8) ||
+                     !dispatch_to_dialog(DAT_004390c8, &message)) &&
+                    (!is_window(DAT_004390cc) ||
+                     !dispatch_to_dialog(DAT_004390cc, &message)) &&
+                    (!is_window(DAT_004390d0) ||
+                     !dispatch_to_dialog(DAT_004390d0, &message))) {
+                    translate_message(&message);
+                    DispatchMessageA(&message);
+                }
+            }
+        } while (GetMessageA(&message, 0, 0, 0) != 0);
+    }
+
+    return message.wParam;
+}
+
+extern "C" unsigned int __cdecl
+OtRunApplicationMessagePump_00002ed0_20260604_HuntAlt45()
+{
+    OtMsg_00402ed0_20260603 message;
+
+    if (GetMessageA(&message, 0, 0, 0) != 0) {
+        OtIsDialogMessageProc_00402ed0_20260603 dispatch_to_dialog;
+        OtTranslateMessageProc_00402ed0_20260603 translate_message;
+        OtIsWindowProc_00402ed0_20260603 is_window;
+
+        dispatch_to_dialog = IsDialogMessageA;
+        translate_message = TranslateMessage;
+        is_window = IsWindow;
+
+        do {
+            if (TranslateAcceleratorA(message.hwnd, DAT_004390b4, &message) == 0) {
+                if ((!is_window(DAT_004390c8) ||
+                     !dispatch_to_dialog(DAT_004390c8, &message)) &&
+                    (!is_window(DAT_004390cc) ||
+                     !dispatch_to_dialog(DAT_004390cc, &message)) &&
+                    (!is_window(DAT_004390d0) ||
+                     !dispatch_to_dialog(DAT_004390d0, &message))) {
+                    translate_message(&message);
+                    DispatchMessageA(&message);
+                }
+            }
+        } while (GetMessageA(&message, 0, 0, 0) != 0);
+    }
+
+    return message.wParam;
+}
+
+extern "C" unsigned int __cdecl
+OtRunApplicationMessagePump_00002ed0_20260604_HuntAlt46()
+{
+    OtMsg_00402ed0_20260603 message;
+
+    if (GetMessageA(&message, 0, 0, 0) != 0) {
+        register OtIsDialogMessageProc_00402ed0_20260603 dispatch_to_dialog;
+        OtTranslateMessageProc_00402ed0_20260603 translate_message;
+        OtIsWindowProc_00402ed0_20260603 is_window;
+
+        dispatch_to_dialog = IsDialogMessageA;
+        translate_message = TranslateMessage;
+        is_window = IsWindow;
+
+        do {
+            if (TranslateAcceleratorA(message.hwnd, DAT_004390b4, &message) == 0) {
+                if ((!is_window(DAT_004390c8) ||
+                     !dispatch_to_dialog(DAT_004390c8, &message)) &&
+                    (!is_window(DAT_004390cc) ||
+                     !dispatch_to_dialog(DAT_004390cc, &message)) &&
+                    (!is_window(DAT_004390d0) ||
+                     !dispatch_to_dialog(DAT_004390d0, &message))) {
+                    translate_message(&message);
+                    DispatchMessageA(&message);
+                }
+            }
+        } while (GetMessageA(&message, 0, 0, 0) != 0);
+    }
+
+    return message.wParam;
+}
+
+extern "C" unsigned int __cdecl
+OtRunApplicationMessagePump_00002ed0_20260604_HuntAlt47()
+{
+    OtMsg_00402ed0_20260603 message;
+
+    if (GetMessageA(&message, 0, 0, 0) != 0) {
+        OtIsDialogMessageProc_00402ed0_20260603 dispatch_to_dialog;
+        register OtTranslateMessageProc_00402ed0_20260603 translate_message;
+        register OtIsWindowProc_00402ed0_20260603 is_window;
+
+        dispatch_to_dialog = IsDialogMessageA;
+        translate_message = TranslateMessage;
+        is_window = IsWindow;
+
+        do {
+            if (TranslateAcceleratorA(message.hwnd, DAT_004390b4, &message) == 0) {
+                if ((!is_window(DAT_004390c8) ||
+                     !dispatch_to_dialog(DAT_004390c8, &message)) &&
+                    (!is_window(DAT_004390cc) ||
+                     !dispatch_to_dialog(DAT_004390cc, &message)) &&
+                    (!is_window(DAT_004390d0) ||
+                     !dispatch_to_dialog(DAT_004390d0, &message))) {
+                    translate_message(&message);
+                    DispatchMessageA(&message);
+                }
+            }
+        } while (GetMessageA(&message, 0, 0, 0) != 0);
+    }
+
+    return message.wParam;
+}
+
 #pragma optimize("", on)
 
 extern "C" unsigned int __cdecl
