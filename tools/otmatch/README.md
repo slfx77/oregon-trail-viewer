@@ -78,6 +78,26 @@ powershell -ExecutionPolicy Bypass -File tools\otmatch\match-functions.ps1 `
 `functions.vc40-real-cpp.csv` for accepted matches produced by the Visual C++
 4.0-era toolchain.
 
+Generate a `reccmp` sidecar report for the VC4 candidate after the normal
+candidate build:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File tools\otmatch\run-reccmp-report.ps1 `
+  -ReccmpPath C:\path\to\reccmp-reccmp.exe
+```
+
+The helper reads `functions.vc40-real-cpp.csv`, emits temporary
+`SYNTHETIC ... symbol` annotations for manifest rows whose candidate symbols
+exist in the VC4 `.map`, and writes `otmatch-reccmp-report.html`,
+`otmatch-reccmp-report.json`, and a selection CSV under
+`artifacts\otmatch\vc40\reccmp\`. `reccmp` is optional analysis tooling; keep
+`match-functions.ps1` as the authoritative byte-match result. The JSON report
+uses `reccmp`'s compact `--json-diet` mode by default because the HTML carries
+the per-function diffs; pass `-FullJson` when a machine-readable full diff is
+needed. Use `-OnlyWip` or `-Limit <n>` to produce a smaller diagnostic report
+while iterating.
+
 The legacy mode intentionally uses older-compatible compiler flags and omits
 modern-only switches such as `/GS-` and `/arch:IA32`. Use
 `-DefaultOptimization`, `-SemanticOptimization`, `-ExtraCompileFlags`, and

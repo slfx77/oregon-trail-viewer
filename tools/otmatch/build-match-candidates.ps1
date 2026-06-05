@@ -108,6 +108,21 @@ function Resolve-CommandPath {
     return $command.Source
 }
 
+function Invoke-LinkInWorkingDirectory {
+    param(
+        [string]$LinkPath,
+        [string[]]$Arguments,
+        [string]$WorkingDirectory
+    )
+
+    Push-Location $WorkingDirectory
+    try {
+        & $LinkPath @Arguments
+    } finally {
+        Pop-Location
+    }
+}
+
 function Initialize-ModernVsToolchain {
     if (-not (Test-Path -LiteralPath $DevShell -PathType Leaf)) {
         throw "Visual Studio developer shell was not found at '$DevShell'. Override -DevShell or use -Toolchain LegacyMsvc."
@@ -391,6 +406,9 @@ foreach ($sourceRecord in $sourceRecords) {
     if ($sourceFile.Name -eq "wagon_fire_event_20260604.cpp") {
         $compileArgs += "/GX"
     }
+    if ($sourceFile.Name -eq "update_trail_mode_after_action_20260604.cpp") {
+        $compileArgs += "/d2nojmp"
+    }
     if ($sourceFile.Name -eq "scaffold_drain_to_50_wip.cpp") {
         $compileArgs += "/Oy-"
     }
@@ -407,12 +425,15 @@ foreach ($sourceRecord in $sourceRecords) {
 $linkArgs = @()
 $linkArgs += $toolchainConfig.LinkFlags
 $linkArgs += $ExtraLinkFlags
-$linkArgs += "/MAP:$mapPath"
-$linkArgs += "/PDB:$($dllPath -replace '\.dll$', '.pdb')"
-$linkArgs += "/OUT:$dllPath"
-$linkArgs += $objectPaths
+$linkArgs += "/MAP:$(Split-Path -Leaf $mapPath)"
+$linkArgs += "/PDB:$((Split-Path -Leaf $dllPath) -replace '\.dll$', '.pdb')"
+$linkArgs += "/OUT:$(Split-Path -Leaf $dllPath)"
+$linkArgs += ($objectPaths | ForEach-Object { Split-Path -Leaf $_ })
 
-& $toolchainConfig.Link @linkArgs
+Invoke-LinkInWorkingDirectory `
+    -LinkPath $toolchainConfig.Link `
+    -Arguments $linkArgs `
+    -WorkingDirectory $outputPath
 if ($LASTEXITCODE -ne 0) {
     exit $LASTEXITCODE
 }
@@ -442,12 +463,15 @@ if ($LASTEXITCODE -ne 0) {
 $lcmtLinkArgs = @()
 $lcmtLinkArgs += $toolchainConfig.LinkFlags
 $lcmtLinkArgs += $ExtraLinkFlags
-$lcmtLinkArgs += "/MAP:$lcmtMapPath"
-$lcmtLinkArgs += "/PDB:$($lcmtDllPath -replace '\.dll$', '.pdb')"
-$lcmtLinkArgs += "/OUT:$lcmtDllPath"
-$lcmtLinkArgs += $lcmtObjectPath
+$lcmtLinkArgs += "/MAP:$(Split-Path -Leaf $lcmtMapPath)"
+$lcmtLinkArgs += "/PDB:$((Split-Path -Leaf $lcmtDllPath) -replace '\.dll$', '.pdb')"
+$lcmtLinkArgs += "/OUT:$(Split-Path -Leaf $lcmtDllPath)"
+$lcmtLinkArgs += (Split-Path -Leaf $lcmtObjectPath)
 
-& $toolchainConfig.Link @lcmtLinkArgs
+Invoke-LinkInWorkingDirectory `
+    -LinkPath $toolchainConfig.Link `
+    -Arguments $lcmtLinkArgs `
+    -WorkingDirectory $outputPath
 if ($LASTEXITCODE -ne 0) {
     exit $LASTEXITCODE
 }
@@ -478,12 +502,15 @@ if ($LASTEXITCODE -ne 0) {
 $dllcrtLinkArgs = @()
 $dllcrtLinkArgs += $toolchainConfig.LinkFlags
 $dllcrtLinkArgs += $ExtraLinkFlags
-$dllcrtLinkArgs += "/MAP:$dllcrtMapPath"
-$dllcrtLinkArgs += "/PDB:$($dllcrtDllPath -replace '\.dll$', '.pdb')"
-$dllcrtLinkArgs += "/OUT:$dllcrtDllPath"
-$dllcrtLinkArgs += $dllcrtObjectPath
+$dllcrtLinkArgs += "/MAP:$(Split-Path -Leaf $dllcrtMapPath)"
+$dllcrtLinkArgs += "/PDB:$((Split-Path -Leaf $dllcrtDllPath) -replace '\.dll$', '.pdb')"
+$dllcrtLinkArgs += "/OUT:$(Split-Path -Leaf $dllcrtDllPath)"
+$dllcrtLinkArgs += (Split-Path -Leaf $dllcrtObjectPath)
 
-& $toolchainConfig.Link @dllcrtLinkArgs
+Invoke-LinkInWorkingDirectory `
+    -LinkPath $toolchainConfig.Link `
+    -Arguments $dllcrtLinkArgs `
+    -WorkingDirectory $outputPath
 if ($LASTEXITCODE -ne 0) {
     exit $LASTEXITCODE
 }
