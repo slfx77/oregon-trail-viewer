@@ -19,7 +19,12 @@ and the 2026-05-26 no-ASM WIP closes):
   domain names, subsystem headers, and byte closure. Buildable recovery WIP
   candidates do not count as product semantic until they move out of
   `src/otwin/_recovery/`.
-- Latest WIP manifest verification: `706/856` on 2026-06-04 after
+- Latest WIP manifest verification: `706/856` on 2026-06-05 after
+  refreshing `artifacts\otmatch\vc40`, running the WIP reccmp sidecar, and
+  re-anchoring seven layout-sensitive blank-symbol MFC EH rows to the current
+  VC4 link. The remaining `150` failures are deliberate WIP semantic
+  conversions.
+- Previous WIP manifest verification: `706/856` on 2026-06-04 after
   promoting `FUN_0042bea0_0002bea0` as trail action dialog case C from readable
   product-tree source in
   `src/otwin/trail/trail_action_dialog_case_c_20260604.cpp`. The promoted
