@@ -66,18 +66,34 @@ function Read-RvaBytes($Image, [uint64]$Rva, [int]$Count) {
 }
 
 function Resolve-MapSymbolRva([string]$MapPath, [string]$Symbol) {
+    $symbolExpression = $Symbol.Trim()
+    if ($symbolExpression -notmatch '^(?<symbol>.+?)(?:\s*\+\s*(?<offset>0x[0-9a-fA-F]+|[0-9]+))?$') {
+        throw "Invalid candidate symbol expression: $Symbol"
+    }
+
+    $baseSymbol = $Matches["symbol"].Trim()
+    $offset = [uint64]0
+    if ($Matches.ContainsKey("offset") -and -not [string]::IsNullOrWhiteSpace($Matches["offset"])) {
+        $offsetText = $Matches["offset"]
+        if ($offsetText.StartsWith("0x", [System.StringComparison]::OrdinalIgnoreCase)) {
+            $offset = [uint64]::Parse($offsetText.Substring(2), [System.Globalization.NumberStyles]::HexNumber)
+        } else {
+            $offset = [uint64]::Parse($offsetText, [System.Globalization.NumberStyles]::Integer)
+        }
+    }
+
     $lines = Get-Content $MapPath
     foreach ($line in $lines) {
         if ($line -match '^\s*\d+:[0-9a-fA-F]+\s+(\S+)\s+([0-9a-fA-F]+)') {
             $sym = $matches[1]
-            if ($sym -eq $Symbol) {
+            if ($sym -eq $baseSymbol) {
                 $va = [uint64]::Parse($matches[2], [System.Globalization.NumberStyles]::HexNumber)
                 # Candidate image base is 0x10000000 by default for /DLL builds
-                return ($va - [uint64]0x10000000)
+                return ($va - [uint64]0x10000000 + $offset)
             }
         }
     }
-    throw "Symbol not found in map: $Symbol"
+    throw "Symbol not found in map: $baseSymbol"
 }
 
 $origImg = Get-PeImage $OriginalPath

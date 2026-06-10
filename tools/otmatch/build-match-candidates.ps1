@@ -391,6 +391,9 @@ foreach ($sourceRecord in $sourceRecords) {
     if ($sourceFile.Name -eq "destroy_hunt_dialog_state_20260602_wip.cpp") {
         $compileArgs += "/GX"
     }
+    if ($sourceFile.Name -eq "setup_init_hunt_dialog_20260605_wip.cpp") {
+        $compileArgs += "/GX"
+    }
     if ($sourceFile.Name -eq "init_landmark_display_20260603b_wip.cpp") {
         $compileArgs += "/GX"
     }
@@ -404,6 +407,22 @@ foreach ($sourceRecord in $sourceRecords) {
         $compileArgs += "/GX"
     }
     if ($sourceFile.Name -eq "wagon_fire_event_20260604.cpp") {
+        $compileArgs += "/GX"
+    }
+    if ($sourceFile.Name -eq "abandoned_wagon_event_20260602_wip.cpp") {
+        $compileArgs += "/GX"
+        $compileArgs += "/DOTWIN_ENABLE_ABANDONED_WAGON_EVENT_20260602_WIP=1"
+    }
+    if ($sourceFile.Name -eq "trail_event_roll_table_cursor_20260605.cpp") {
+        $compileArgs += "/GX"
+    }
+    if ($sourceFile.Name -eq "trade_offer_list_cursor_20260605.cpp") {
+        $compileArgs += "/GX"
+    }
+    if ($sourceFile.Name -eq "welcome_loss_event_setup_20260605.cpp") {
+        $compileArgs += "/GX"
+    }
+    if ($sourceFile.Name -eq "run_theft_event_20260605.cpp") {
         $compileArgs += "/GX"
     }
     if ($sourceFile.Name -eq "update_trail_mode_after_action_20260604.cpp") {

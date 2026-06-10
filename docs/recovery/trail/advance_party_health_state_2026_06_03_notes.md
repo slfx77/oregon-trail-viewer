@@ -238,3 +238,29 @@ it still contains opcode/register/scheduling differences:
 The diff also contains expected helper-call rel32 displacement bytes, but those
 would only be legal to mask after the hard instruction-shape differences above
 are closed.
+
+## 2026-06-05 Reccmp Follow-Up
+
+Reccmp ranked this row high among the remaining WIPs (`matching ~= 0.67`), so
+the 2026-06-04 `44/530` indexed floor was revalidated in
+`a\health_20260605_p1`:
+
+- `?OtAdvancePartyHealthStateIndexed_20260603_Wip@JourneyHealthState_00419d40_20260603@@QAEXXZ`
+  reproduced raw `44 / 530`.
+
+Two transient guarded variants were tested and then pruned back out of the WIP
+TU because neither improved the floor:
+
+- `IndexedOrder2`: swapped local declaration order and used explicit
+  condition-sum statements. It tied raw `44 / 530`.
+- `IndexedOrder3`: additionally reversed the source order of the
+  weather/pace additions and swapped the shortage-pressure register
+  declarations. It also tied raw `44 / 530`.
+
+The remaining non-maskable blocks are unchanged: prologue zeroing still emits
+`xor di,di; push ebp; xor ebx,ebx` and stores stack pressure locals from `BX`
+instead of the original `xor bx,bx; push ebp; xor edi,edi` with `DI` stores;
+the shortage-pressure divide still keeps the penalty in `BX` and the pressure
+constant in `CX` instead of original `BX` pressure plus `BP` penalty; the
+weather/pace final-sum stack-slot order remains scheduler-driven. The rel32
+call differences are legal mask candidates only after those hard bytes close.

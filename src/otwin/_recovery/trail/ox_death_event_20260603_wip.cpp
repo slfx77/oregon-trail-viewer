@@ -35,7 +35,12 @@
     defined(OTWIN_ENABLE_OX_DEATH_20260604_WORKER_FLAG_BEFORE_COUNT) || \
     defined(OTWIN_ENABLE_OX_DEATH_20260604_WORKER_INLINE_FLAG) || \
     defined(OTWIN_ENABLE_OX_DEATH_20260604_WORKER_SEEDED_AFTER_RELOAD) || \
-    defined(OTWIN_ENABLE_OX_DEATH_20260604_WORKER_GHIDRA_REGISTER)
+    defined(OTWIN_ENABLE_OX_DEATH_20260604_WORKER_GHIDRA_REGISTER) || \
+    defined(OTWIN_ENABLE_OX_DEATH_20260605_INT_STATE_POINTERS) || \
+    defined(OTWIN_ENABLE_OX_DEATH_20260605_INT_STATE_MASK_COPY) || \
+    defined(OTWIN_ENABLE_OX_DEATH_20260605_INT_STATE_ORIGINAL_COUNT) || \
+    defined(OTWIN_ENABLE_OX_DEATH_20260605_PLAIN_INT_STATE_POINTERS) || \
+    defined(OTWIN_ENABLE_OX_DEATH_20260605_LATE_INT_STATE)
 
 #if !defined(_MSC_VER) || !defined(_M_IX86)
 #error "This match-candidate file must be compiled with 32-bit MSVC."
@@ -103,6 +108,11 @@ struct TrailEventRunner_004164f0_20260603 {
     void OtRunOxDeathEvent_20260604_WorkerInlineFlag();
     void OtRunOxDeathEvent_20260604_WorkerSeededAfterReload();
     void OtRunOxDeathEvent_20260604_WorkerGhidraRegister();
+    void OtRunOxDeathEvent_20260605_IntStatePointers();
+    void OtRunOxDeathEvent_20260605_IntStateMaskCopy();
+    void OtRunOxDeathEvent_20260605_IntStateOriginalCount();
+    void OtRunOxDeathEvent_20260605_PlainIntStatePointers();
+    void OtRunOxDeathEvent_20260605_LateIntState();
 };
 #pragma pack(pop)
 
@@ -1822,6 +1832,271 @@ void TrailEventRunner_004164f0_20260603::
         if (sick_state->ox_sick != 0) {
             sick_state->ox_sick = 0;
             oxen_remaining = static_cast<short>(original_ox_count - 2);
+        }
+    }
+
+    *oxen_count = oxen_remaining;
+    if (g_journeyState->oxen_count == 0) {
+        *reinterpret_cast<unsigned char*>(&g_journeyState->route_stop_flags) =
+            static_cast<unsigned char>(
+                *reinterpret_cast<unsigned char*>(
+                    &g_journeyState->route_stop_flags) | 1);
+    }
+
+    if (OtCountLivingPartyMembers_RealCpp(g_journeyState) > 0 ||
+        event->message_count == 1) {
+        PTR_SendMessageA_0040feb0(
+            g_trailEventDialogWindow,
+            0x477,
+            static_cast<unsigned short>(event->message_count),
+            reinterpret_cast<long>(g_trailEventMessageBuffer));
+    }
+}
+#endif
+
+#if defined(OTWIN_ENABLE_OX_DEATH_20260605_INT_STATE_POINTERS)
+void TrailEventRunner_004164f0_20260603::
+    OtRunOxDeathEvent_20260605_IntStatePointers()
+{
+    TrailEventRunner_004164f0_20260603* event = this;
+
+    event->OtPrimeActiveTrailEventContextDependency_20260603();
+    g_trailEventRuntimeState.OtSetTrailEventTextDependency_20260603(0x2e5);
+    g_journeyState->ox_sick = 0;
+
+    register short* oxen_count =
+        reinterpret_cast<short*>(
+            reinterpret_cast<char*>(OT_READ_JOURNEY_STATE_20260603) + 0x96);
+    register int sick_state =
+        reinterpret_cast<int>(OT_READ_JOURNEY_STATE_20260603);
+    short oxen_remaining = *oxen_count;
+    --oxen_remaining;
+    register short* stop_flags =
+        reinterpret_cast<short*>(reinterpret_cast<char*>(sick_state) + 0x5a);
+    short route_stop_flags = *stop_flags;
+    short no_oxen_flag = static_cast<short>(route_stop_flags & 1);
+
+    if (no_oxen_flag != 0 && oxen_remaining > 0) {
+        if (no_oxen_flag != 0) {
+            *stop_flags = static_cast<short>(route_stop_flags ^ 1);
+        }
+        if (*reinterpret_cast<short*>(
+                reinterpret_cast<char*>(sick_state) + 0x98) != 0) {
+            *reinterpret_cast<short*>(
+                reinterpret_cast<char*>(sick_state) + 0x98) = 0;
+            --oxen_remaining;
+        }
+    }
+
+    *oxen_count = oxen_remaining;
+    if (g_journeyState->oxen_count == 0) {
+        *reinterpret_cast<unsigned char*>(&g_journeyState->route_stop_flags) =
+            static_cast<unsigned char>(
+                *reinterpret_cast<unsigned char*>(
+                    &g_journeyState->route_stop_flags) | 1);
+    }
+
+    if (OtCountLivingPartyMembers_RealCpp(g_journeyState) > 0 ||
+        event->message_count == 1) {
+        PTR_SendMessageA_0040feb0(
+            g_trailEventDialogWindow,
+            0x477,
+            static_cast<unsigned short>(event->message_count),
+            reinterpret_cast<long>(g_trailEventMessageBuffer));
+    }
+}
+#endif
+
+#if defined(OTWIN_ENABLE_OX_DEATH_20260605_INT_STATE_MASK_COPY)
+void TrailEventRunner_004164f0_20260603::
+    OtRunOxDeathEvent_20260605_IntStateMaskCopy()
+{
+    TrailEventRunner_004164f0_20260603* event = this;
+
+    event->OtPrimeActiveTrailEventContextDependency_20260603();
+    g_trailEventRuntimeState.OtSetTrailEventTextDependency_20260603(0x2e5);
+    g_journeyState->ox_sick = 0;
+
+    register short* oxen_count =
+        reinterpret_cast<short*>(
+            reinterpret_cast<char*>(OT_READ_JOURNEY_STATE_20260603) + 0x96);
+    register int sick_state =
+        reinterpret_cast<int>(OT_READ_JOURNEY_STATE_20260603);
+    short oxen_remaining = *oxen_count;
+    --oxen_remaining;
+    register short* stop_flags =
+        reinterpret_cast<short*>(reinterpret_cast<char*>(sick_state) + 0x5a);
+    short route_stop_flags = *stop_flags;
+    short no_oxen_flag = route_stop_flags;
+    no_oxen_flag = static_cast<short>(no_oxen_flag & 1);
+
+    if (no_oxen_flag != 0 && oxen_remaining > 0) {
+        if (no_oxen_flag != 0) {
+            *stop_flags = static_cast<short>(route_stop_flags ^ 1);
+        }
+        if (*reinterpret_cast<short*>(
+                reinterpret_cast<char*>(sick_state) + 0x98) != 0) {
+            *reinterpret_cast<short*>(
+                reinterpret_cast<char*>(sick_state) + 0x98) = 0;
+            --oxen_remaining;
+        }
+    }
+
+    *oxen_count = oxen_remaining;
+    if (g_journeyState->oxen_count == 0) {
+        *reinterpret_cast<unsigned char*>(&g_journeyState->route_stop_flags) =
+            static_cast<unsigned char>(
+                *reinterpret_cast<unsigned char*>(
+                    &g_journeyState->route_stop_flags) | 1);
+    }
+
+    if (OtCountLivingPartyMembers_RealCpp(g_journeyState) > 0 ||
+        event->message_count == 1) {
+        PTR_SendMessageA_0040feb0(
+            g_trailEventDialogWindow,
+            0x477,
+            static_cast<unsigned short>(event->message_count),
+            reinterpret_cast<long>(g_trailEventMessageBuffer));
+    }
+}
+#endif
+
+#if defined(OTWIN_ENABLE_OX_DEATH_20260605_INT_STATE_ORIGINAL_COUNT)
+void TrailEventRunner_004164f0_20260603::
+    OtRunOxDeathEvent_20260605_IntStateOriginalCount()
+{
+    TrailEventRunner_004164f0_20260603* event = this;
+
+    event->OtPrimeActiveTrailEventContextDependency_20260603();
+    g_trailEventRuntimeState.OtSetTrailEventTextDependency_20260603(0x2e5);
+    g_journeyState->ox_sick = 0;
+
+    register short* oxen_count =
+        reinterpret_cast<short*>(
+            reinterpret_cast<char*>(OT_READ_JOURNEY_STATE_20260603) + 0x96);
+    register int sick_state =
+        reinterpret_cast<int>(OT_READ_JOURNEY_STATE_20260603);
+    short original_ox_count = *oxen_count;
+    short oxen_remaining = static_cast<short>(original_ox_count - 1);
+    register short* stop_flags =
+        reinterpret_cast<short*>(reinterpret_cast<char*>(sick_state) + 0x5a);
+    short route_stop_flags = *stop_flags;
+    short no_oxen_flag = static_cast<short>(route_stop_flags & 1);
+
+    if (no_oxen_flag != 0 && oxen_remaining > 0) {
+        if (no_oxen_flag != 0) {
+            *stop_flags = static_cast<short>(route_stop_flags ^ 1);
+        }
+        if (*reinterpret_cast<short*>(
+                reinterpret_cast<char*>(sick_state) + 0x98) != 0) {
+            *reinterpret_cast<short*>(
+                reinterpret_cast<char*>(sick_state) + 0x98) = 0;
+            oxen_remaining = static_cast<short>(original_ox_count - 2);
+        }
+    }
+
+    *oxen_count = oxen_remaining;
+    if (g_journeyState->oxen_count == 0) {
+        *reinterpret_cast<unsigned char*>(&g_journeyState->route_stop_flags) =
+            static_cast<unsigned char>(
+                *reinterpret_cast<unsigned char*>(
+                    &g_journeyState->route_stop_flags) | 1);
+    }
+
+    if (OtCountLivingPartyMembers_RealCpp(g_journeyState) > 0 ||
+        event->message_count == 1) {
+        PTR_SendMessageA_0040feb0(
+            g_trailEventDialogWindow,
+            0x477,
+            static_cast<unsigned short>(event->message_count),
+            reinterpret_cast<long>(g_trailEventMessageBuffer));
+    }
+}
+#endif
+
+#if defined(OTWIN_ENABLE_OX_DEATH_20260605_PLAIN_INT_STATE_POINTERS)
+void TrailEventRunner_004164f0_20260603::
+    OtRunOxDeathEvent_20260605_PlainIntStatePointers()
+{
+    TrailEventRunner_004164f0_20260603* event = this;
+
+    event->OtPrimeActiveTrailEventContextDependency_20260603();
+    g_trailEventRuntimeState.OtSetTrailEventTextDependency_20260603(0x2e5);
+    g_journeyState->ox_sick = 0;
+
+    register short* oxen_count =
+        reinterpret_cast<short*>(
+            reinterpret_cast<char*>(OT_READ_JOURNEY_STATE_20260603) + 0x96);
+    int sick_state = reinterpret_cast<int>(OT_READ_JOURNEY_STATE_20260603);
+    short oxen_remaining = *oxen_count;
+    --oxen_remaining;
+    register short* stop_flags =
+        reinterpret_cast<short*>(reinterpret_cast<char*>(sick_state) + 0x5a);
+    short route_stop_flags = *stop_flags;
+    short no_oxen_flag = static_cast<short>(route_stop_flags & 1);
+
+    if (no_oxen_flag != 0 && oxen_remaining > 0) {
+        if (no_oxen_flag != 0) {
+            *stop_flags = static_cast<short>(route_stop_flags ^ 1);
+        }
+        if (*reinterpret_cast<short*>(
+                reinterpret_cast<char*>(sick_state) + 0x98) != 0) {
+            *reinterpret_cast<short*>(
+                reinterpret_cast<char*>(sick_state) + 0x98) = 0;
+            --oxen_remaining;
+        }
+    }
+
+    *oxen_count = oxen_remaining;
+    if (g_journeyState->oxen_count == 0) {
+        *reinterpret_cast<unsigned char*>(&g_journeyState->route_stop_flags) =
+            static_cast<unsigned char>(
+                *reinterpret_cast<unsigned char*>(
+                    &g_journeyState->route_stop_flags) | 1);
+    }
+
+    if (OtCountLivingPartyMembers_RealCpp(g_journeyState) > 0 ||
+        event->message_count == 1) {
+        PTR_SendMessageA_0040feb0(
+            g_trailEventDialogWindow,
+            0x477,
+            static_cast<unsigned short>(event->message_count),
+            reinterpret_cast<long>(g_trailEventMessageBuffer));
+    }
+}
+#endif
+
+#if defined(OTWIN_ENABLE_OX_DEATH_20260605_LATE_INT_STATE)
+void TrailEventRunner_004164f0_20260603::
+    OtRunOxDeathEvent_20260605_LateIntState()
+{
+    TrailEventRunner_004164f0_20260603* event = this;
+
+    event->OtPrimeActiveTrailEventContextDependency_20260603();
+    g_trailEventRuntimeState.OtSetTrailEventTextDependency_20260603(0x2e5);
+    g_journeyState->ox_sick = 0;
+
+    register short* oxen_count =
+        reinterpret_cast<short*>(
+            reinterpret_cast<char*>(OT_READ_JOURNEY_STATE_20260603) + 0x96);
+    short oxen_remaining = *oxen_count;
+    register int sick_state =
+        reinterpret_cast<int>(OT_READ_JOURNEY_STATE_20260603);
+    --oxen_remaining;
+    register short* stop_flags =
+        reinterpret_cast<short*>(reinterpret_cast<char*>(sick_state) + 0x5a);
+    short route_stop_flags = *stop_flags;
+    short no_oxen_flag = static_cast<short>(route_stop_flags & 1);
+
+    if (no_oxen_flag != 0 && oxen_remaining > 0) {
+        if (no_oxen_flag != 0) {
+            *stop_flags = static_cast<short>(route_stop_flags ^ 1);
+        }
+        if (*reinterpret_cast<short*>(
+                reinterpret_cast<char*>(sick_state) + 0x98) != 0) {
+            *reinterpret_cast<short*>(
+                reinterpret_cast<char*>(sick_state) + 0x98) = 0;
+            --oxen_remaining;
         }
     }
 

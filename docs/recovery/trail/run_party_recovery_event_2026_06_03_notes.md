@@ -646,3 +646,122 @@ C:\msdev\bin\cl.exe /nologo /c /Gd /Zl /O1 /Fo"a\party_recovery_20260604_agent\d
 ```
 
 Result: not byte-closed and not mask-valid.
+
+## 2026-06-05 reccmp WIP report continuation
+
+Scope constraints:
+
+- Continued only `OtRunPartyRecoveryEvent`, `Oregon32.exe` RVA `0x000165f0`,
+  size `0x8b`.
+- Kept write scope to the party-recovery WIP/notes area. Transient
+  `20260605` source probes were removed after they proved redundant or
+  regressive, so no new probe code is retained from this pass.
+- No manifest, backlog, build script, exact/generated scaffold, or product
+  source edits were made.
+
+Report baseline:
+
+```text
+symbol:   @OtRunPartyRecoveryEvent_000165f0_SemanticCandidate@4
+recomp:   0x1005f8c0
+match:    0.611764705882353
+source:   artifacts\otmatch\vc40\reccmp-wip\otmatch-reccmp-report.json
+```
+
+Full candidate diff against
+`artifacts\otmatch\vc40\otwin-match-candidates.dll`:
+
+```text
+@OtRunPartyRecoveryEvent_000165f0_SemanticCandidate@4
+raw residual: 113/139
+```
+
+The product-shaped method
+`?OtRunPartyRecoveryEvent_RealCpp@TrailEventRunner_00416c50@@QAEXXZ` measured
+the same `113/139` full-candidate residual and same cached-slot loop shape, so
+no product-source promotion was useful.
+
+Focused active WIP comparison:
+
+```text
+artifact: artifacts\otmatch\party-recovery-20260605\baseline\baseline.dll
+symbol:   @OtRunPartyRecoveryEvent_000165f0_SemanticCandidate@4
+raw residual: 106/139
+shape:    cached selected pending-slot address in EBP
+```
+
+The lower focused count is link-layout/relocation noise from the isolated
+forced-link comparison. It does not change the hard loop mismatch.
+
+Transient `20260605` probes checked and discarded:
+
+| Symbol suffix | Focused raw diff | Result |
+| --- | ---: | --- |
+| `PreNarrowIndex_20260605_Wip` | `106/139` | Same cached-slot shape. |
+| `ClearIndexCopy_20260605_Wip` | `106/139` | Same cached-slot shape. |
+| `SelfAssignIntNoop_20260605_Wip` | `105/139` | False raw-count improvement; disassembly remained cached-slot. |
+| `DirectVolatileScaled_20260605_Wip` | `106/139` | Same cached-slot shape. |
+| `DirectVolatileSelfAssign_20260605_Wip` | `113/139` | Regressed. |
+| `TwoIndexSelfAssign_20260605_Wip` | `107/139` | Redundant swapped-register scaled shape. |
+| `CompareOneOnly_20260605_Wip` | `107/139` | Redundant swapped-register scaled shape. |
+| `MessageOneOnly_20260605_Wip` | `106/139` | Redundant with retained 20260604 self-assign family. |
+
+The best retained diagnostic symbol remains:
+
+```text
+?OtRunPartyRecoveryEventSelfAssignIndex_20260604_Wip@TrailEventRunner_004165f0_fresh@@QAEXXZ
+focused raw residual: 106/139
+```
+
+It keeps scaled pending-flag operands but still has the wrong register roles:
+
+```asm
+; original
+mov   ebx,1
+movsx ebp,di
+cmp   [esi+ebp*4+2a],ebx
+...
+mov   [esi+ebp*4+2a],0
+cmp   [esi+6],bx
+
+; retained diagnostic family
+mov   ebp,1
+movsx ebx,di
+cmp   [esi+ebx*4+2a],ebp
+...
+movsx ecx,bx
+mov   [esi+ecx*4+2a],0
+cmp   [esi+6],bp
+```
+
+`/O1 /Og-` was also checked for the active WIP and regressed to `131/139`
+with stack-frame code.
+
+Mask status:
+
+- No legal masks are proposed.
+- The residual is not confined to relocation, IAT, direct-call, or global
+  address operands.
+- Non-maskable opcode/register encodings, instruction-shape drift, branch
+  displacement drift, an extra post-format index reload in the scaled
+  diagnostic family, and function-length drift remain.
+
+Verification commands used in this pass:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\otmatch\diff-symbol-bytes.ps1 -OriginalPath "Sample\Oregon Trail CD\OTWIN32\Oregon32.exe" -OriginalRva 0x165f0 -Size 0x8b -CandidatePath artifacts\otmatch\vc40\otwin-match-candidates.dll -CandidateMapPath artifacts\otmatch\vc40\otwin-match-candidates.map -CandidateSymbol "@OtRunPartyRecoveryEvent_000165f0_SemanticCandidate@4" -DumpHex
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\otmatch\diff-symbol-disasm.ps1 -OriginalPath "Sample\Oregon Trail CD\OTWIN32\Oregon32.exe" -OriginalRva 0x165f0 -Size 0x8b -CandidatePath artifacts\otmatch\vc40\otwin-match-candidates.dll -CandidateMapPath artifacts\otmatch\vc40\otwin-match-candidates.map -CandidateSymbol "@OtRunPartyRecoveryEvent_000165f0_SemanticCandidate@4"
+
+C:\msdev\bin\cl.exe /nologo /c /Gd /Zl /O1 /Fo"artifacts\otmatch\party-recovery-20260605\baseline\party_recovery_event_wip.obj" src\otwin\_recovery\trail\party_recovery_event_wip.cpp
+C:\msdev\bin\link.exe /nologo /DLL /NOENTRY /INCREMENTAL:NO /OPT:NOREF /DEBUG /FORCE:UNRESOLVED /MAP:"artifacts\otmatch\party-recovery-20260605\baseline\baseline.map" /PDB:"artifacts\otmatch\party-recovery-20260605\baseline\baseline.pdb" /OUT:"artifacts\otmatch\party-recovery-20260605\baseline\baseline.dll" "artifacts\otmatch\party-recovery-20260605\baseline\party_recovery_event_wip.obj"
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\otmatch\diff-symbol-disasm.ps1 -OriginalPath "Sample\Oregon Trail CD\OTWIN32\Oregon32.exe" -OriginalRva 0x165f0 -Size 0x8b -CandidatePath artifacts\otmatch\party-recovery-20260605\baseline\baseline.dll -CandidateMapPath artifacts\otmatch\party-recovery-20260605\baseline\baseline.map -CandidateSymbol "@OtRunPartyRecoveryEvent_000165f0_SemanticCandidate@4"
+
+C:\msdev\bin\cl.exe /nologo /c /Gd /Zl /O1 /DOTWIN_ENABLE_RUN_PARTY_RECOVERY_FRESH_PRE_NARROW_INDEX /DOTWIN_ENABLE_RUN_PARTY_RECOVERY_FRESH_CLEAR_INDEX_COPY /DOTWIN_ENABLE_RUN_PARTY_RECOVERY_FRESH_SELF_ASSIGN_INT_NOOP /DOTWIN_ENABLE_RUN_PARTY_RECOVERY_FRESH_DIRECT_VOLATILE_SCALED /DOTWIN_ENABLE_RUN_PARTY_RECOVERY_FRESH_DIRECT_VOLATILE_SELF_ASSIGN /Fo"artifacts\otmatch\party-recovery-20260605\probe-batch1\fresh.obj" src\otwin\_recovery\trail\run_party_recovery_event_fresh_20260603_wip.cpp
+C:\msdev\bin\cl.exe /nologo /c /Gd /Zl /O1 /DOTWIN_ENABLE_RUN_PARTY_RECOVERY_FRESH_TWO_INDEX_SELF_ASSIGN /DOTWIN_ENABLE_RUN_PARTY_RECOVERY_FRESH_COMPARE_ONE_ONLY /DOTWIN_ENABLE_RUN_PARTY_RECOVERY_FRESH_MESSAGE_ONE_ONLY /Fo"artifacts\otmatch\party-recovery-20260605\probe-batch2\fresh.obj" src\otwin\_recovery\trail\run_party_recovery_event_fresh_20260603_wip.cpp
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\otmatch\diff-symbol-disasm.ps1 -OriginalPath "Sample\Oregon Trail CD\OTWIN32\Oregon32.exe" -OriginalRva 0x165f0 -Size 0x8b -CandidatePath artifacts\otmatch\party-recovery-20260605\probe-batch2\probe-batch2.dll -CandidateMapPath artifacts\otmatch\party-recovery-20260605\probe-batch2\probe-batch2.map -CandidateSymbol "?OtRunPartyRecoveryEventMessageOneOnly_20260605_Wip@TrailEventRunner_004165f0_fresh@@QAEXXZ"
+
+C:\msdev\bin\cl.exe /nologo /c /Gd /Zl /O1 /Og- /Fo"artifacts\otmatch\party-recovery-20260605\active-ogminus\party_recovery_event_wip.obj" src\otwin\_recovery\trail\party_recovery_event_wip.cpp
+C:\msdev\bin\cl.exe /nologo /c /Gd /Zl /O1 /Fo"artifacts\otmatch\party-recovery-20260605\default-disabled\fresh-default.obj" src\otwin\_recovery\trail\run_party_recovery_event_fresh_20260603_wip.cpp
+```
+
+Result: not byte-closed and not mask-valid.

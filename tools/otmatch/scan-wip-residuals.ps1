@@ -7,7 +7,8 @@ param(
     [string]$OutputDirectory = "artifacts\otmatch\vc40",
     [int]$Top = 40,
     [string]$NotesPattern = "WIP semantic conversion*",
-    [switch]$IncludeOffsets
+    [switch]$IncludeOffsets,
+    [switch]$ApplyMasks
 )
 
 $ErrorActionPreference = "Stop"
@@ -46,6 +47,21 @@ function Convert-HexNumber([string]$Value) {
     }
 
     return [uint64]::Parse($text, [System.Globalization.NumberStyles]::HexNumber)
+}
+
+function Convert-MaskNumber([string]$Value) {
+    if ([string]::IsNullOrWhiteSpace($Value)) {
+        return [uint64]0
+    }
+
+    $text = $Value.Trim()
+    if ($text.StartsWith("0x", [System.StringComparison]::OrdinalIgnoreCase)) {
+        return [uint64]::Parse(
+            $text.Substring(2),
+            [System.Globalization.NumberStyles]::HexNumber)
+    }
+
+    return [uint64]::Parse($text, [System.Globalization.NumberStyles]::Integer)
 }
 
 function Get-PeImage([string]$Path) {
@@ -105,6 +121,25 @@ function Get-MapSymbols([string]$MapPath, [uint64]$ImageBase) {
     return $symbols
 }
 
+function Resolve-MapSymbolExpression([string]$Expression, $MapSymbols) {
+    $text = $Expression.Trim()
+    if ($text -notmatch '^(?<symbol>.+?)(?:\s*\+\s*(?<offset>0x[0-9A-Fa-f]+|[0-9]+))?$') {
+        throw "Invalid candidate_symbol expression '$Expression'"
+    }
+
+    $baseSymbol = $Matches["symbol"].Trim()
+    $offset = [uint64]0
+    if ($Matches.ContainsKey("offset") -and -not [string]::IsNullOrWhiteSpace($Matches["offset"])) {
+        $offset = Convert-MaskNumber $Matches["offset"]
+    }
+
+    if (-not $MapSymbols.ContainsKey($baseSymbol)) {
+        throw "Symbol not found in map: $baseSymbol"
+    }
+
+    return [uint64]$MapSymbols[$baseSymbol] + $offset
+}
+
 function Resolve-CandidateRva($Row, $MapSymbols, [uint64]$CandidateImageBase) {
     if (-not [string]::IsNullOrWhiteSpace($Row.candidate_rva)) {
         return Convert-HexNumber $Row.candidate_rva
@@ -115,11 +150,7 @@ function Resolve-CandidateRva($Row, $MapSymbols, [uint64]$CandidateImageBase) {
     }
 
     if (-not [string]::IsNullOrWhiteSpace($Row.candidate_symbol)) {
-        if (-not $MapSymbols.ContainsKey($Row.candidate_symbol)) {
-            throw "Symbol not found in map: $($Row.candidate_symbol)"
-        }
-
-        return [uint64]$MapSymbols[$Row.candidate_symbol]
+        return Resolve-MapSymbolExpression $Row.candidate_symbol $MapSymbols
     }
 
     return Convert-HexNumber $Row.original_rva
@@ -144,6 +175,42 @@ function Get-ResidualClass([int]$DiffCount, [int]$Size) {
     if ($DiffCount -le 128) { return "small" }
     if (($DiffCount / [double]$Size) -le 0.25) { return "sparse" }
     return "broad"
+}
+
+function Read-Mask([string]$MaskText, [int]$Size) {
+    $mask = New-Object bool[] $Size
+    if ([string]::IsNullOrWhiteSpace($MaskText)) {
+        return $mask
+    }
+
+    foreach ($rawPart in ($MaskText -split '[;, ]+')) {
+        if ([string]::IsNullOrWhiteSpace($rawPart)) {
+            continue
+        }
+
+        $part = $rawPart.Trim()
+        if ($part -match '^(.+)-(.+)$') {
+            $start = [int](Convert-MaskNumber $Matches[1])
+            $end = [int](Convert-MaskNumber $Matches[2])
+        } else {
+            $start = [int](Convert-MaskNumber $part)
+            $end = $start
+        }
+
+        if ($end -lt $start) {
+            throw "Mask range '$part' ends before it starts."
+        }
+
+        if ($end -ge $Size) {
+            throw "Mask range '$part' is outside the function range."
+        }
+
+        for ($offset = $start; $offset -le $end; $offset++) {
+            $mask[$offset] = $true
+        }
+    }
+
+    return $mask
 }
 
 function Get-PriorityScore([string]$Name, [int]$DiffCount, [int]$Size) {
@@ -190,7 +257,12 @@ foreach ($row in $rows) {
         $originalBytes = Read-RvaBytes $originalImage $originalRva $size
         $candidateBytes = Read-RvaBytes $candidateImage $candidateRva $size
 
+        $mask = Read-Mask $row.mask $size
         for ($i = 0; $i -lt $size; $i++) {
+            if ($ApplyMasks -and $mask[$i]) {
+                continue
+            }
+
             if ($originalBytes[$i] -ne $candidateBytes[$i]) {
                 $diffOffsets += $i
             }

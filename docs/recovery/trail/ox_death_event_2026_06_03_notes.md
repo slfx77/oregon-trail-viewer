@@ -367,3 +367,58 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\otmatch\match-function
   was found in this pass. The best retained candidate remains the active
   `80pct` symbol at raw `79/202`; all new default-disabled probes are negative
   source-shape evidence.
+
+2026-06-05 Codex continuation:
+
+- Scope stayed in
+  `src/otwin/_recovery/trail/ox_death_event_20260603_wip.cpp` and this note.
+  Existing unrelated dirty files were left alone.
+- Used the current reccmp WIP report at
+  `artifacts/otmatch/vc40/reccmp-wip`: the ox-death row is
+  `0x4164f0`,
+  `?OtRunOxDeathEvent_000164f0_SemanticCandidate@TrailEventRunner_004164f0@@QAEXXZ`,
+  similarity `0.517857142857143` (`51.79%`), recomp `0x1005c350`.
+- Fresh default-disabled baseline from the short `O:\` repo root:
+  `a\oxd250605\b`, active manifest symbol at candidate RVA `0x0005c350`,
+  raw `79/202`. Full summary at that point was `150/856` failures in the
+  shared WIP tree.
+- Added five default-disabled probes:
+  `OTWIN_ENABLE_OX_DEATH_20260605_INT_STATE_POINTERS`,
+  `OTWIN_ENABLE_OX_DEATH_20260605_INT_STATE_MASK_COPY`,
+  `OTWIN_ENABLE_OX_DEATH_20260605_INT_STATE_ORIGINAL_COUNT`,
+  `OTWIN_ENABLE_OX_DEATH_20260605_PLAIN_INT_STATE_POINTERS`, and
+  `OTWIN_ENABLE_OX_DEATH_20260605_LATE_INT_STATE`.
+- The new probes test whether the active `ebp` count-pointer shape can be
+  combined with Ghidra's `int iVar2` sick-state handle. That combination did
+  not close: introducing the int state handle recovers `dx` in some shapes but
+  makes the count pointer fall back to `eax`; preserving later state ordering
+  leaves the accumulator in `cx`.
+
+| Probe macro | Symbol suffix | Full raw diff | Central allocator result |
+|---|---:|---:|---|
+| existing `OTWIN_ENABLE_OX_DEATH_20260604_COUNT_PTR_THEN_GHIDRA` | `CountPtrThenGhidra` | `159/202` | `ebp` count pointer, `cx` count, `eax/edx` state/flags pointer, `di` flags, `bx` mask |
+| existing `OTWIN_ENABLE_OX_DEATH_20260604_DECOMP_RELOADS` | `DecompReloads` | `167/202` | `edi` sick-state base, but count pointer in `edx`, count in `cx`, extra reloads/growth |
+| `OTWIN_ENABLE_OX_DEATH_20260605_INT_STATE_POINTERS` | `IntStatePointers` | `166/202` | count in `dx`, but count pointer in `eax`, state in `ecx`, flags pointer in `edi`, flags in `bx`, mask in `bp` |
+| `OTWIN_ENABLE_OX_DEATH_20260605_INT_STATE_MASK_COPY` | `IntStateMaskCopy` | `166/202` | byte diff matched `IntStatePointers`; the parallel disasm wrapper hit a temp-file copy collision after emitting the byte diff |
+| `OTWIN_ENABLE_OX_DEATH_20260605_INT_STATE_ORIGINAL_COUNT` | `IntStateOriginalCount` | `193/202` | stack-spilled `this`, used `esi` for remaining count, and grew the body |
+| `OTWIN_ENABLE_OX_DEATH_20260605_PLAIN_INT_STATE_POINTERS` | `PlainIntStatePointers` | `166/202` | same central shape as `IntStatePointers`: `dx` count but `eax` count pointer |
+| `OTWIN_ENABLE_OX_DEATH_20260605_LATE_INT_STATE` | `LateIntState` | `167/202` | count pointer in `eax`, count in `cx`, state in `edx`, flags pointer in `edi`, flags in `bx`, mask in `bp` |
+
+- Post-edit default-disabled build at `a\oxd250605\after` left the active
+  manifest symbol at candidate RVA `0x0005c470`, raw `79/202`, with the same
+  diff offsets:
+  `0x7 0x8 0x11 0x12 0x13 0x14 0x16 0x17 0x18 0x19 0x1b 0x1c 0x1d 0x1e 0x2a 0x2b 0x2c 0x2d 0x2e 0x2f 0x30 0x31 0x32 0x34 0x35 0x36 0x3b 0x3c 0x3d 0x3e 0x3f 0x40 0x41 0x42 0x43 0x44 0x45 0x46 0x47 0x48 0x4a 0x4c 0x4d 0x4e 0x4f 0x50 0x51 0x56 0x5b 0x5f 0x63 0x66 0x70 0x78 0x7b 0x7e 0x7f 0x80 0x81 0x92 0x93 0x94 0x95 0x97 0x98 0x99 0x9a 0xa8 0xa9 0xaa 0xab 0xb4 0xb5 0xb6 0xb7 0xc1 0xc2 0xc3 0xc4`.
+- Post-edit full summary was `159/856` failures after unrelated concurrent WIP
+  changes appeared in the tree, including
+  `src/otwin/_recovery/trail/clip_trail_foreground_span_20260605.cpp`.
+  The ox-death active raw diff itself stayed unchanged.
+- Legal mask-only ranges remain only the address/call/data operands:
+  `0x07-0x0a`, `0x11-0x14`, `0x16-0x19`, `0x1b-0x1e`,
+  `0x2a-0x2d`, `0x7e-0x81`, `0x92-0x95`, `0x97-0x9a`,
+  `0xa8-0xab`, `0xb4-0xb7`, and `0xc1-0xc4`. The central update block still
+  has real opcode/register/schedule drift, so the residual is not
+  legal-mask-only.
+- Current endpoint: no byte-identical or mask-only-valid candidate was found.
+  Best retained symbol remains the active
+  `?OtRunOxDeathEvent_000164f0_SemanticCandidate@TrailEventRunner_004164f0@@QAEXXZ`
+  at raw `79/202`.

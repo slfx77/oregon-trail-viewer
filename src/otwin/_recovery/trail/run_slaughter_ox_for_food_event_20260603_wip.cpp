@@ -36,7 +36,7 @@ extern "C" unsigned long (__stdcall *PTR_SendMessageA_00416680_20260603)(
     long lparam) = 0;
 
 extern "C" short __fastcall OtCountLivingPartyMembers_RealCpp(const void* party);
-extern "C" int __cdecl OtRandomBelow_RealCpp(int upper_bound);
+extern "C" short __cdecl OtRandomBelow_RealCpp(int upper_bound);
 
 #pragma pack(push, 1)
 struct TrailEventTextState_00416680_20260603 {

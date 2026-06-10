@@ -163,6 +163,17 @@ function Read-MsvcMapSymbols {
     return $symbols
 }
 
+function Get-CandidateSymbolBase {
+    param([string]$Expression)
+
+    $text = $Expression.Trim()
+    if ($text -match '^(?<symbol>.+?)(?:\s*\+\s*(?:0x[0-9A-Fa-f]+|[0-9]+))?$') {
+        return $Matches["symbol"].Trim()
+    }
+
+    return $text
+}
+
 $manifestFullPath = Resolve-RepoPath -Path $ManifestPath -Description "manifest"
 $originalFullPath = Resolve-RepoPath -Path $OriginalPath -Description "original binary"
 $candidateFullPath = Resolve-RepoPath -Path $CandidatePath -Description "candidate binary"
@@ -200,6 +211,7 @@ foreach ($row in $rows) {
     $rowProgram = Get-CsvField $row "program"
     $rowCandidateDllKey = Get-CsvField $row "candidate_dll"
     $candidateSymbol = Get-CsvField $row "candidate_symbol"
+    $candidateSymbolBase = Get-CandidateSymbolBase $candidateSymbol
     $originalVaText = Get-CsvField $row "original_va"
     $notes = Get-CsvField $row "notes"
 
@@ -212,7 +224,7 @@ foreach ($row in $rows) {
         $reason = "no_candidate_symbol"
     } elseif ([string]::IsNullOrWhiteSpace($originalVaText)) {
         $reason = "no_original_va"
-    } elseif ($null -ne $mapSymbols -and -not $mapSymbols.ContainsKey($candidateSymbol)) {
+    } elseif ($null -ne $mapSymbols -and -not $mapSymbols.ContainsKey($candidateSymbolBase)) {
         $reason = "symbol_not_in_map"
     } elseif (-not [string]::IsNullOrWhiteSpace($NamePattern) -and $rowName -notmatch $NamePattern) {
         $reason = "name_filter"

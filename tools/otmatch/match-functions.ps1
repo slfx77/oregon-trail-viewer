@@ -229,6 +229,25 @@ function Read-MsvcMapSymbols([string]$Path, [uint64]$CandidateImageBase) {
     return $symbols
 }
 
+function Resolve-CandidateSymbolRva([string]$Expression, $CandidateSymbols) {
+    $text = $Expression.Trim()
+    if ($text -notmatch '^(?<symbol>.+?)(?:\s*\+\s*(?<offset>0x[0-9A-Fa-f]+|[0-9]+))?$') {
+        throw "Invalid candidate_symbol expression '$Expression'."
+    }
+
+    $baseSymbol = $Matches["symbol"].Trim()
+    $offset = [uint64]0
+    if ($Matches.ContainsKey("offset") -and -not [string]::IsNullOrWhiteSpace($Matches["offset"])) {
+        $offset = Parse-Number $Matches["offset"] "candidate_symbol.offset"
+    }
+
+    if (-not $CandidateSymbols.ContainsKey($baseSymbol)) {
+        throw "candidate_symbol '$baseSymbol' was not found in the candidate map."
+    }
+
+    return [uint64]$CandidateSymbols[$baseSymbol] + $offset
+}
+
 function Resolve-CandidateRva($Row, $OriginalRva, $CandidateImage, $CandidateSymbols) {
     $candidateRvaText = Get-CsvField $Row "candidate_rva"
     if (-not [string]::IsNullOrWhiteSpace($candidateRvaText)) {
@@ -243,11 +262,7 @@ function Resolve-CandidateRva($Row, $OriginalRva, $CandidateImage, $CandidateSym
 
     $candidateSymbol = (Get-CsvField $Row "candidate_symbol").Trim()
     if (-not [string]::IsNullOrWhiteSpace($candidateSymbol)) {
-        if (-not $CandidateSymbols.ContainsKey($candidateSymbol)) {
-            throw "candidate_symbol '$candidateSymbol' was not found in the candidate map."
-        }
-
-        return [uint64]$CandidateSymbols[$candidateSymbol]
+        return Resolve-CandidateSymbolRva $candidateSymbol $CandidateSymbols
     }
 
     return $OriginalRva

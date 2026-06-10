@@ -80,9 +80,11 @@ extern "C" short __cdecl OtResolveFordCrossingOutcomeGx_0000f270_RealCpp()
             risk_score = static_cast<short>(
                 g_journeyState->river_depth * 2 / 10 +
                 g_fordFloatRouteState_0040f270->weather_factor * 10);
+            probability = risk_score;
+            probability -= 25;
+            probability /= g_fordFloatDifficultyScale_0040f270;
             OtRollRiverCrossingPartyCasualties_0040f1e0_RealCpp(
-                static_cast<short>((risk_score - 25) /
-                                   g_fordFloatDifficultyScale_0040f270),
+                static_cast<short>(probability),
                 adjustment_list->entries);
             risk_score = static_cast<short>(
                 g_journeyState->river_depth * 2 / 10 +

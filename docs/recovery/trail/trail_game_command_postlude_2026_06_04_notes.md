@@ -96,3 +96,43 @@ No byte-identical or legal-mask-only semantic candidate was found in this pass. 
 ```
 
 at `24 / 232` in `a\TRAIL_~1\final`. The remaining blocker is still the mutually exclusive source-shape choice between the original cached `call edi` form and the original `wsprintfA` argument/register schedule.
+
+## 2026-06-05 Reccmp Continuation
+
+Current command-latch baseline artifact:
+
+```text
+a\command_latch_product_promote_probe1
+```
+
+The broad alternate scan still finds the shared cluster symbol
+`?InsertRankedScoreTrailMicro9@TrailGameScoreList_0042fc30@@QAEHHH@Z` at
+`25 / 232` in the current artifact. Its remaining hard tail is unchanged:
+the candidate loads `PTR_wsprintfA_0042fc30` into `edi` before reloading the
+primary score, and reloads the secondary score through `eax` instead of the
+original `ecx`.
+
+One retained opt-in probe was added to
+`src/otwin/_recovery/trail/trail_game_command_postlude_20260603_wip.cpp`:
+
+```text
+?InsertRankedScoreVolatileParamReloadProbe@TrailGameScoreListPostlude_0042fc30@@QAEHHH@Z
+```
+
+Build:
+
+```text
+a\postlude_2fc30_20260605_local_vparam
+```
+
+Focused diff:
+
+```text
+26 / 232
+```
+
+The volatile parameter reads did not produce a mask-valid finish. They kept the
+cached `call edi` form and did not fix the pointer-load-before-primary-load
+schedule; they also introduced a new non-maskable compare/branch shape at
+`0x69-0x6a` (`cmp ebp,edx` / `jge` instead of original `cmp edx,ebp` / `jle`).
+No manifest mask is proposed.

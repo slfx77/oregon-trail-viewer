@@ -43,6 +43,13 @@ struct RaftingObstacleState_004267b0 {
     void OtRaftingObstacleSpawnAlt6_004267b0(void* dc, int target_x);
     void OtRaftingObstacleSpawnAlt7_004267b0(void* dc, int target_x);
     void OtRaftingObstacleSpawnAlt8_004267b0(void* dc, int target_x);
+    void OtRaftingObstacleSpawnAlt9_20260605(void* dc, int target_x);
+#if defined(OTWIN_ENABLE_RAFTING_OBSTACLE_SPAWN_20260605_ALT19_PROBE)
+    void OtRaftingObstacleSpawnAlt19_20260605(void* dc, int target_x);
+#endif
+#if defined(OTWIN_ENABLE_RAFTING_OBSTACLE_SPAWN_20260605_ALT23_PROBE)
+    void OtRaftingObstacleSpawnAlt23_20260605(void* dc, int target_x);
+#endif
 };
 
 struct RaftingCollisionSprite_00426ed0 {
@@ -565,6 +572,232 @@ redraw_obstacle:
     obstacle_collision_result = OtResolveRaftObstacleCollisionDependency_004267b0(dc);
     OtRenderRaftSpriteRowDependency_004267b0(dc, 0);
 }
+
+// 2026-06-05 source-only probe: keep Alt8's exact first-left block, then
+// isolate the right-move locals and force a fresh obstacle reload for the
+// second-left block.
+void RaftingObstacleState_004267b0::
+    OtRaftingObstacleSpawnAlt9_20260605(void* dc, int target_x)
+{
+    unsigned long now;
+    unsigned long elapsed;
+    RaftingObstacleSprite_004267b0* timer;
+    RaftingObstacleSprite_004267b0* left_sprite;
+    volatile RaftingObstacleSprite_004267b0* volatile_sprite;
+    RaftingObstacleSprite_004267b0* volatile* obstacle_slot;
+    short* x_slot;
+    short x;
+    register int signed_x;
+    int right_edge;
+
+    now = timeGetTime();
+    timer = obstacle;
+    elapsed = now - timer->last_update_time;
+    if (elapsed < timer->update_interval) {
+        return;
+    }
+
+    timer->last_update_time = now;
+    if (target_x < 0) {
+        left_sprite = obstacle;
+        x_slot = &left_sprite->x;
+        x = *x_slot;
+        if (x > 20) {
+            x = (short)(x - 5);
+            *x_slot = x;
+            obstacle->movement_state = 2;
+            goto redraw_obstacle;
+        }
+        if (target_x < 0) {
+            goto hold_position;
+        }
+    }
+
+    {
+        register RaftingObstacleSprite_004267b0* right_sprite;
+        register short right_x;
+
+        right_sprite = obstacle;
+        right_x = right_sprite->x;
+        right_edge = (int)right_x + (int)(unsigned short)right_sprite->width;
+        if (target_x > right_edge && right_edge < 420) {
+            right_x = (short)(right_x + 5);
+            right_sprite->x = right_x;
+            obstacle->movement_state = 0;
+            goto redraw_obstacle;
+        }
+    }
+
+    if (target_x >= 0) {
+        obstacle_slot =
+            (RaftingObstacleSprite_004267b0* volatile*)((char*)this + 0x7c);
+        volatile_sprite = *obstacle_slot;
+        x_slot = (short*)&volatile_sprite->x;
+        x = *x_slot;
+        signed_x = x;
+        if (signed_x > target_x && x > 20) {
+            *x_slot = (short)(x - 5);
+            obstacle->movement_state = 2;
+            goto redraw_obstacle;
+        }
+    }
+
+hold_position:
+    obstacle->movement_state = 1;
+
+redraw_obstacle:
+    obstacle_collision_result = OtResolveRaftObstacleCollisionDependency_004267b0(dc);
+    OtRenderRaftSpriteRowDependency_004267b0(dc, 0);
+}
+
+#if defined(OTWIN_ENABLE_RAFTING_OBSTACLE_SPAWN_20260605_ALT19_PROBE)
+// Probe: split first-left and second-left short locals. First-left keeps
+// the exact ecx/ax allocation; second-left gets a later short local so VC4
+// can choose the original eax/cx shape again.
+void RaftingObstacleState_004267b0::
+    OtRaftingObstacleSpawnAlt19_20260605(void* dc, int target_x)
+{
+    short first_x;
+    unsigned long* timer_fields;
+    unsigned long now;
+    volatile RaftingObstacleSprite_004267b0* volatile_sprite;
+    RaftingObstacleSprite_004267b0* volatile* obstacle_slot;
+    short* x_slot;
+    short second_x;
+    register int signed_x;
+    int right_edge;
+
+    now = timeGetTime();
+    timer_fields = *(unsigned long**)((char*)this + 0x7c);
+    if (now - timer_fields[0] < timer_fields[1]) {
+        return;
+    }
+
+    timer_fields[0] = now;
+    if (target_x < 0) {
+        first_x = *(short*)(*(int*)((char*)this + 0x7c) + 0x28);
+        if (20 < first_x) {
+            *(short*)(*(int*)((char*)this + 0x7c) + 0x28) =
+                (short)(first_x - 5);
+            *(short*)(*(int*)((char*)this + 0x7c) + 0x0c) = 2;
+            goto redraw_obstacle;
+        }
+        if (target_x < 0) {
+            goto hold_position;
+        }
+    }
+
+    {
+        register short right_x;
+        register RaftingObstacleSprite_004267b0* right_sprite;
+
+        right_sprite = obstacle;
+        right_x = right_sprite->x;
+        right_edge = (int)right_x + (int)(unsigned short)right_sprite->width;
+        if (right_edge < target_x && right_edge < 420) {
+            right_x = (short)(right_x + 5);
+            right_sprite->x = right_x;
+            obstacle->movement_state = 0;
+            goto redraw_obstacle;
+        }
+    }
+
+    if (target_x >= 0) {
+        obstacle_slot =
+            (RaftingObstacleSprite_004267b0* volatile*)((char*)this + 0x7c);
+        volatile_sprite = *obstacle_slot;
+        x_slot = (short*)&volatile_sprite->x;
+        second_x = *x_slot;
+        signed_x = second_x;
+        if (signed_x > target_x && second_x > 20) {
+            *x_slot = (short)(second_x - 5);
+            obstacle->movement_state = 2;
+            goto redraw_obstacle;
+        }
+    }
+
+hold_position:
+    obstacle->movement_state = 1;
+
+redraw_obstacle:
+    obstacle_collision_result = OtResolveRaftObstacleCollisionDependency_004267b0(dc);
+    OtRenderRaftSpriteRowDependency_004267b0(dc, 0);
+}
+#endif
+
+#if defined(OTWIN_ENABLE_RAFTING_OBSTACLE_SPAWN_20260605_ALT23_PROBE)
+// Probe: Alt19 with only the rightward compare spelled as target_x > right_edge
+// to try to preserve the original cmp edx,eax / jle skip orientation.
+void RaftingObstacleState_004267b0::
+    OtRaftingObstacleSpawnAlt23_20260605(void* dc, int target_x)
+{
+    short first_x;
+    unsigned long* timer_fields;
+    unsigned long now;
+    volatile RaftingObstacleSprite_004267b0* volatile_sprite;
+    RaftingObstacleSprite_004267b0* volatile* obstacle_slot;
+    short* x_slot;
+    short second_x;
+    register int signed_x;
+    int right_edge;
+
+    now = timeGetTime();
+    timer_fields = *(unsigned long**)((char*)this + 0x7c);
+    if (now - timer_fields[0] < timer_fields[1]) {
+        return;
+    }
+
+    timer_fields[0] = now;
+    if (target_x < 0) {
+        first_x = *(short*)(*(int*)((char*)this + 0x7c) + 0x28);
+        if (20 < first_x) {
+            *(short*)(*(int*)((char*)this + 0x7c) + 0x28) =
+                (short)(first_x - 5);
+            *(short*)(*(int*)((char*)this + 0x7c) + 0x0c) = 2;
+            goto redraw_obstacle;
+        }
+        if (target_x < 0) {
+            goto hold_position;
+        }
+    }
+
+    {
+        register short right_x;
+        register RaftingObstacleSprite_004267b0* right_sprite;
+
+        right_sprite = obstacle;
+        right_x = right_sprite->x;
+        right_edge = (int)right_x + (int)(unsigned short)right_sprite->width;
+        if (target_x > right_edge && right_edge < 420) {
+            right_x = (short)(right_x + 5);
+            right_sprite->x = right_x;
+            obstacle->movement_state = 0;
+            goto redraw_obstacle;
+        }
+    }
+
+    if (target_x >= 0) {
+        obstacle_slot =
+            (RaftingObstacleSprite_004267b0* volatile*)((char*)this + 0x7c);
+        volatile_sprite = *obstacle_slot;
+        x_slot = (short*)&volatile_sprite->x;
+        second_x = *x_slot;
+        signed_x = second_x;
+        if (signed_x > target_x && second_x > 20) {
+            *x_slot = (short)(second_x - 5);
+            obstacle->movement_state = 2;
+            goto redraw_obstacle;
+        }
+    }
+
+hold_position:
+    obstacle->movement_state = 1;
+
+redraw_obstacle:
+    obstacle_collision_result = OtResolveRaftObstacleCollisionDependency_004267b0(dc);
+    OtRenderRaftSpriteRowDependency_004267b0(dc, 0);
+}
+#endif
 
 int RaftingCollisionState_00426ed0::
     OtResolveRaftObstacleCollisionAlt1_00426ed0(void* dc)

@@ -169,9 +169,7 @@ struct JourneyStateDefaults_0041a000_20260525 {
     void OtJourneyInitStateDefaultsOrderedAlt2_0041a000();
     void OtJourneyInitStateDefaultsOrderedAlt3_0041a000();
     void OtJourneyInitStateDefaultsOrderedAlt4_0041a000();
-#if defined(OTWIN_ENABLE_JOURNEY_DEFAULTS_0041A000_PROBES)
     void OtJourneyInitStateDefaultsMaskClosedFELTDR_0041a000();
-#endif
 };
 
 struct TrailEventJourneyState_20260525 {
@@ -534,7 +532,6 @@ void JourneyStateDefaults_0041a000_20260525::
     g_trailDailyStateDirty_0043b70c = 0;
 }
 
-#if defined(OTWIN_ENABLE_JOURNEY_DEFAULTS_0041A000_PROBES)
 void JourneyStateDefaults_0041a000_20260525::
     OtJourneyInitStateDefaultsMaskClosedFELTDR_0041a000()
 {
@@ -588,7 +585,6 @@ void JourneyStateDefaults_0041a000_20260525::
     g_trailStatusDirty_0043b89c = 0;
     g_trailDailyStateDirty_0043b70c = 0;
 }
-#endif
 
 void TrailEventRunner_00416b90_20260525::OtRunWildFruitEvent_00416b90_20260525()
 {

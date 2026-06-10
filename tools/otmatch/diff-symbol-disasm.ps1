@@ -65,21 +65,38 @@ function Get-PeImageInfo([string]$Path) {
 }
 
 function Resolve-MapSymbol([string]$MapPath, [string]$Symbol) {
+    $symbolExpression = $Symbol.Trim()
+    if ($symbolExpression -notmatch '^(?<symbol>.+?)(?:\s*\+\s*(?<offset>0x[0-9a-fA-F]+|[0-9]+))?$') {
+        throw "Invalid candidate symbol expression: $Symbol"
+    }
+
+    $baseSymbol = $Matches["symbol"].Trim()
+    $offset = [uint64]0
+    if ($Matches.ContainsKey("offset") -and -not [string]::IsNullOrWhiteSpace($Matches["offset"])) {
+        $offsetText = $Matches["offset"]
+        if ($offsetText.StartsWith("0x", [System.StringComparison]::OrdinalIgnoreCase)) {
+            $offset = [uint64]::Parse($offsetText.Substring(2), [System.Globalization.NumberStyles]::HexNumber)
+        } else {
+            $offset = [uint64]::Parse($offsetText, [System.Globalization.NumberStyles]::Integer)
+        }
+    }
+
     $resolved = (Resolve-Path -LiteralPath $MapPath).Path
     foreach ($line in Get-Content -LiteralPath $resolved) {
         if ($line -match '^\s*\d+:[0-9a-fA-F]+\s+(\S+)\s+([0-9a-fA-F]+)\s+\S+\s+(.+?)\s*$') {
-            if ($matches[1] -eq $Symbol) {
+            if ($matches[1] -eq $baseSymbol) {
                 $va = [uint64]::Parse($matches[2], [System.Globalization.NumberStyles]::HexNumber)
                 return [pscustomobject]@{
                     Symbol = $matches[1]
-                    Va     = $va
+                    Va     = $va + $offset
+                    SymbolOffset = $offset
                     Object = $matches[3].Trim()
                 }
             }
         }
     }
 
-    throw "Symbol not found in map: $Symbol"
+    throw "Symbol not found in map: $baseSymbol"
 }
 
 function Resolve-CandidateObjectPath($MapInfo, [string]$MapPath, [string]$ExplicitPath, [string]$ObjectDirectory) {
@@ -234,7 +251,7 @@ Write-Host ""
 Write-Host "== Candidate object disassembly =="
 if ($null -ne $candidateObject) {
     $objectLines = Invoke-DumpbinDisasm $candidateObject $DumpbinPath
-    Write-ObjectSymbolDisassembly $objectLines $CandidateSymbol
+    Write-ObjectSymbolDisassembly $objectLines $mapInfo.Symbol
 } else {
     Write-Host "  <candidate object not found; falling back to candidate PE disassembly>"
     $candidateLines = Invoke-DumpbinDisasm $CandidatePath $DumpbinPath

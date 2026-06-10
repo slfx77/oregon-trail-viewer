@@ -9,6 +9,7 @@
 
 #pragma intrinsic(strcpy)
 #pragma intrinsic(strcat)
+#pragma intrinsic(strlen)
 
 extern "C" OtMciSendCommandProc PTR_mciSendCommandA_0040ccf0_45pct = 0;
 
@@ -598,9 +599,9 @@ extern "C" void __cdecl OtPlayMidiAudio_0000ced0_RealCpp(int play_mode)
 extern "C" void __cdecl OtOpenWaveAudioFile_0000d110_RealCpp(void* owner, char* logical_name)
 {
     register void* owner_window = owner;
-    register OtSetCursorProc_0040cd60 set_cursor;
+    register char* audio_root;
     unsigned int open_error;
-    unsigned int play_error;
+    unsigned int clip_length;
     char clip_name[20];
     char path[100];
 
@@ -609,11 +610,10 @@ extern "C" void __cdecl OtOpenWaveAudioFile_0000d110_RealCpp(void* owner, char* 
     }
 
     g_audioBusy_0040cd60 = 1;
-    set_cursor = SetCursor;
-    set_cursor(LoadCursorA(0, (const char*)0x7f02));
+    SetCursor(LoadCursorA(0, (const char*)0x7f02));
 
     strcpy(clip_name, logical_name);
-    clip_name[strlen(logical_name) - 4] = '\0';
+    clip_length = strlen(logical_name);
 
     g_wavePlaybackActive_0040d110 = 0;
     g_waveStatusParams_0040d110.callback = owner_window;
@@ -621,40 +621,38 @@ extern "C" void __cdecl OtOpenWaveAudioFile_0000d110_RealCpp(void* owner, char* 
     g_waveStatusParams_0040d110.item = 7;
     if (mciSendCommandA(
             g_waveOpenParams_0040d110.device_id,
-            0x0814,
+            (clip_name[clip_length - 4] = '\0', 0x0814),
             0x0100,
             &g_waveStatusParams_0040d110) == 0 ||
         g_waveStatusParams_0040d110.result == 1) {
         OtCloseWaveAudioDevice_0040d0a0_RealCpp();
     }
 
+    audio_root = g_midiAudioRoot_0040cd60;
     g_waveCloseParams_0040d110.callback = owner_window;
     g_wavePlayParams_0040d110.callback = owner_window;
-    g_waveAudioOwnerWindow_0040d110 = owner_window;
     g_waveOpenParams_0040d110.callback = owner_window;
     g_waveOpenParams_0040d110.device_type = 0x20a;
 
-    strcpy(path, g_midiAudioRoot_0040cd60);
+    strcpy(path, audio_root);
     strcat(path, clip_name);
     strcat(path, g_waveStereoSuffix_0040d110);
 
     g_waveOpenParams_0040d110.element_name = path;
-    open_error = mciSendCommandA(0, 0x0803, 0x3202, &g_waveOpenParams_0040d110);
+    open_error = mciSendCommandA(
+        0,
+        0x0803,
+        0x3202,
+        &g_waveOpenParams_0040d110);
     if (open_error == 0) {
         g_wavePlayParams_0040d110.from = 0;
         g_wavePlayParams_0040d110.to = 0;
-        play_error = mciSendCommandA(
+        open_error = mciSendCommandA(
             g_waveOpenParams_0040d110.device_id,
             0x0806,
             0x0e,
             &g_wavePlayParams_0040d110);
         g_wavePlayParams_0040d110.to = 0xffffffff;
-        if (play_error == 0) {
-            open_error = 0;
-            g_waveAudioDisabled_0040d110 = 0;
-        } else {
-            open_error = play_error;
-        }
     }
 
     if (open_error != 0) {
@@ -668,13 +666,15 @@ extern "C" void __cdecl OtOpenWaveAudioFile_0000d110_RealCpp(void* owner, char* 
             0x0803,
             0x3202,
             &g_waveOpenParams_0040d110);
-        if (open_error != 0) {
-            g_waveAudioDisabled_0040d110 = 1;
-        } else {
-            g_waveAudioDisabled_0040d110 = 0;
-        }
     }
 
+    if (open_error == 0) {
+        g_waveAudioDisabled_0040d110 = 0;
+        goto wave_open_done;
+    }
+    g_waveAudioDisabled_0040d110 = 1;
+
+wave_open_done:
     if (open_error == 0x0108) {
         MessageBoxA(
             owner_window,
@@ -684,7 +684,31 @@ extern "C" void __cdecl OtOpenWaveAudioFile_0000d110_RealCpp(void* owner, char* 
     }
 
     g_audioBusy_0040cd60 = 0;
-    set_cursor(LoadCursorA(0, (const char*)0x7f00));
+    SetCursor(LoadCursorA(0, (const char*)0x7f00));
+}
+
+// Preserve downstream link layout for hardcoded exact-thunk RVAs after the
+// recovered open-wave body shortened this object by 16 bytes.
+extern "C" __declspec(naked) void __cdecl OtOpenWaveAudioFileLayoutPad_20260605()
+{
+    __asm {
+        ret
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+        _emit 0x90
+    }
 }
 
 extern "C" void __cdecl OtStopMidiAudioDirectImport_0040d010_RealCpp()

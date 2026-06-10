@@ -7,7 +7,7 @@ Current denominator (after the tenth WIP semantic scaffold-drain redirect
 and the 2026-05-26 no-ASM WIP closes):
 
 - Total functions: `787` (EXE) + `69` (DLL) = `856`
-- Active manifest byte-match baseline: **`706/856`**. The 150 failures are
+- Active manifest byte-match baseline: **`728/856`**. The 128 failures are
   deliberate recovery-source replacements for `_emit` scaffolds and are the
   current reshape queue, not accidental regressions.
 - Last full byte-perfect manifest verification before the WIP redirect:
@@ -19,7 +19,133 @@ and the 2026-05-26 no-ASM WIP closes):
   domain names, subsystem headers, and byte closure. Buildable recovery WIP
   candidates do not count as product semantic until they move out of
   `src/otwin/_recovery/`.
-- Latest WIP manifest verification: `706/856` on 2026-06-05 after
+- Latest WIP manifest verification: `728/856` on 2026-06-05 after promoting
+  `FUN_00404950_00004950` from the reccmp-guided product-tree source in
+  `src/otwin/app/main_window_command_latch_20260605.cpp`. The promoted shape
+  opens `product.pf`, handles open/read/identification failure dialogs, and
+  draws the licensed-to prefix and licensed name on the main-window DC. The
+  closing source detail was using direct WinAPI imports for `FatalAppExitA`,
+  `SetBkMode`, and `TextOutA`, which restored the original VC4 call scheduling.
+  Masks cover only static string/data operands, CRT direct-call displacements,
+  and WinAPI import operands. Adding this shim shifted the brittle CRT
+  `write_char` helper window, so that hardcoded manifest candidate RVA was
+  re-anchored to `0x0007dae0`. Full
+  `match-functions.ps1 -SummaryOnly -AllowMismatches` against
+  `a\command_latch_product_promote_probe1` reports the remaining `128`
+  failures as WIP semantic conversions.
+- Previous WIP manifest verification: `727/856` on 2026-06-05 after promoting
+  `OtRunTheftEvent_00017de0` from the reccmp-guided readable product-tree
+  source in `src/otwin/trail/run_theft_event_20260605.cpp`. The promoted shape
+  preserves the compiler-managed adjustment-list allocation and cleanup, stolen
+  item selection, fallback cash-loss path, event message formatting, living
+  party/message-count gate, and dialog message dispatch. The closing source
+  detail was writing the case-0 stolen oxen amount through a slot pointer before
+  assigning the logical slot id, which restored the original journey-state load
+  and zero-slot register order. The product shim compiles with `/GX` and places
+  the semantic candidate in `.otsem`, leaving existing hardcoded `.text` RVA
+  anchors stable. Masks cover only VC4 EH metadata, the switch jump-table
+  operand, global/data operands, USER32 import/function-pointer operands, and
+  direct/member-call displacements. Full
+  `match-functions.ps1 -SummaryOnly -AllowMismatches` against
+  `a\run_theft_product_promote_probe1` reports the remaining `129` failures as
+  WIP semantic conversions.
+- Previous WIP manifest verification: `726/856` on 2026-06-05 after promoting
+  `FUN_00404b30_00004b30` as the menu command range dispatcher from readable
+  source surfaced through `src/otwin/app/menu_command_range_dispatch_20260605.cpp`.
+  The promoted shape dispatches commands `0x64` through `0x69` for close
+  confirmation, load/save/export, active-dialog refresh notifications, and
+  state-transition teardown. The closing source detail was preserving the
+  direct `IsWindow(g_activeScreenDialogWindow)` calls so VC4 caches the import
+  after loading the active-dialog global. The product shim places the semantic
+  candidate in `.otsem`, leaving existing hardcoded `.text` RVA anchors stable.
+  Masks cover only the jump-table operand, static/global operands, USER32 IAT
+  operands, and direct helper-call displacements. Full
+  `match-functions.ps1 -SummaryOnly -AllowMismatches` against
+  `a\menu_command_range_product_promote_probe2` reports the remaining `130`
+  failures as WIP semantic conversions. Current diagnostics:
+  `artifacts\otmatch\vc40\wip-residuals-current-20260605-menu-command-range`
+  and `artifacts\otmatch\vc40\reccmp-wip-current-20260605-menu-command-range`.
+- Previous WIP manifest verification: `725/856` on 2026-06-05 after promoting
+  `OtOpenWaveAudioFile_0000d110` from readable product-tree source in
+  `src/otwin/audio/audio_device_management.cpp`. The promoted shape preserves
+  the wave-disabled guard, busy cursor, clip stem truncation, existing-device
+  status/close path, stereo probe/play command, mono fallback open, disabled
+  flag update, and out-of-memory message path. The closing source detail was
+  spelling the final status update as a success-first branch to restore the
+  original branch orientation. A 16-byte local layout pad keeps downstream
+  hardcoded exact-thunk RVAs stable. Masks cover only global/static address
+  operands, USER32/WINMM IAT operands, and direct helper-call displacements.
+  Full `match-functions.ps1 -SummaryOnly -AllowMismatches` against
+  `a\open_wave_product_promote_probe2` reports the remaining `131` failures as
+  WIP semantic conversions.
+- Previous WIP manifest verification: `724/856` on 2026-06-05 after promoting
+  `OtAdvanceTrailAnimationState_0002d490` from readable product-tree source in
+  `src/otwin/trail/advance_trail_animation_state_20260605.cpp`. The promoted
+  shape preserves the trail travel metric recompute, progress-range
+  calculation, stop/river/overlay phase dispatch, status-panel refresh,
+  elapsed-tick increment, and progress-meter update. The closing source detail
+  was spelling the route-stop low-byte `0x30` test as two independent bit
+  checks so VC4 kept the original word load plus `test al,30h` shape. Masks
+  cover only direct-call displacements and absolute global/data operands. The
+  layout-sensitive `write_char` and `OtMfcSehUnwindFunclet_00422080`
+  hardcoded candidate RVAs were re-anchored to `0x0007da90` and `0x00075130`.
+  Full `match-functions.ps1 -SummaryOnly -AllowMismatches` against
+  `a\advance_trail_animation_promote_probe1` reports the remaining `132`
+  failures as WIP semantic conversions.
+- Previous WIP manifest verification: `723/856` on 2026-06-05 after promoting
+  `FUN_00416120_00016120` as the welcome loss event setup from readable
+  product-tree source in
+  `src/otwin/trail/welcome_loss_event_setup_20260605.cpp`. The promoted shape
+  preserves the initial party/supply loss rolls, one-member versus multi-member
+  loss branch, adjustment-list apply/format flow, selected trail message
+  formatting, destructor cleanup, and shared message-buffer return. Masks cover
+  only VC4 EH metadata, global/IAT operands, and direct-call displacements. The
+  layout-sensitive `write_char` and `OtMfcSehUnwindFunclet_00422080`
+  hardcoded candidate RVAs were re-anchored to `0x0007d860` and `0x00074f00`.
+  Full `match-functions.ps1 -SummaryOnly -AllowMismatches` against
+  `a\welcome_loss_promote_probe1` reports the remaining `133` failures as WIP
+  semantic conversions.
+- Previous WIP manifest verification: `722/856` on 2026-06-05 after promoting
+  `FUN_0040c880_0000c880` as the save-game path dialog/write helper from
+  readable product-tree source in
+  `src/otwin/app/save_game_path_dialog_helper_20260605.cpp`. The promoted
+  shape preserves the 0x378-byte save-dialog frame, `OPENFILENAMEA` setup,
+  previous save-title copy, disk-free check, optional extension append, save
+  header write, edit/global text payload write, close-handle/result schedule,
+  and INI game-directory refresh. Masks cover only static string/global
+  operands, imported API operands, and direct helper-call displacements. The
+  layout-sensitive `write_char` and `OtMfcSehUnwindFunclet_00422080`
+  hardcoded candidate RVAs were re-anchored to `0x0007d560` and `0x00074c00`.
+  Full `match-functions.ps1 -SummaryOnly -AllowMismatches` against
+  `a\c880_20260605_promoted2` reports the remaining `134` failures as WIP
+  semantic conversions.
+- Previous WIP manifest verification: `721/856` on 2026-06-05 after promoting
+  `FUN_00426880_00026880` as the rafting obstacle advance step from readable
+  product-tree source in
+  `src/otwin/river/rafting_obstacle_advance_20260605.cpp`. The promoted shape
+  preserves the 60-entry local x-coordinate table, obstacle tick gating, y/x
+  coordinate update, sprite-region extraction/compositing/blit sequence, and
+  frame-completion return value. The closing source detail was using a normal
+  source-order local initializer rather than hand-writing the Ghidra optimized
+  store order, which made VC4 reproduce the original grouped table-store
+  schedule. Masks cover only the `timeGetTime` import operand and three direct
+  sprite-helper call displacements. The layout-sensitive `write_char` and
+  `OtMfcSehUnwindFunclet_00422080` hardcoded candidate RVAs were re-anchored to
+  `0x0007d2c0` and `0x00074960`. Full
+  `match-functions.ps1 -SummaryOnly -AllowMismatches` against
+  `a\raft26880_product_probe1` reports the remaining `135` failures as WIP
+  semantic conversions.
+- Previous WIP manifest verification: `716/856` on 2026-06-05 after promoting
+  `FUN_00401110_00001110` as the startup persisted-window bounds parser from
+  readable product-tree source in
+  `src/otwin/app/startup_command_line_normalize_20260605.cpp`. The promoted
+  shape preserves the INI profile read, default/empty-rect rejection, nested
+  space-tokenized coordinate parsing, desktop-rectangle bounds check, and
+  original inline `strcmp`/`strlen` tests. Masks cover only global/string
+  addresses, USER32/KERNEL32 IAT operands, and direct CRT call displacements.
+  Full `match-functions.ps1 -SummaryOnly -AllowMismatches` reports the
+  remaining `140` failures as deliberate WIP semantic conversions.
+- Previous WIP manifest verification: `706/856` on 2026-06-05 after
   refreshing `artifacts\otmatch\vc40`, running the WIP reccmp sidecar, and
   re-anchoring seven layout-sensitive blank-symbol MFC EH rows to the current
   VC4 link. The remaining `150` failures are deliberate WIP semantic
