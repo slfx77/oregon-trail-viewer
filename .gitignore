@@ -1,6 +1,7 @@
 build/
 out/
 artifacts/
+/a/
 .vs/
 .idea/
 .vscode/
@@ -16,6 +17,12 @@ obj/
 *.idb
 *.ipch
 *.pch
+*.exe
+*.dll
+*.lib
+*.exp
+*.map
+*.res
 *.log
 *.suo
 *.VC.db
