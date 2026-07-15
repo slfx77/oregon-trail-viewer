@@ -3,6 +3,7 @@ param(
     [string]$DllPath = "Sample\Oregon Trail CD\OTWIN32\OREGON32.DLL",
     [string]$OutputRoot = "resources\otwin32",
     [string]$BuildDirectory = "build",
+    [switch]$PreserveResourceOrder,
     [switch]$SkipBuild
 )
 
@@ -78,7 +79,11 @@ foreach ($job in $jobs) {
     & $dumperFullPath $job.Source --emit-rc $rcPath
     if ($LASTEXITCODE -ne 0) { throw "--emit-rc failed for $($job.Source) (exit $LASTEXITCODE)." }
 
-    & $dumperFullPath $job.Source --emit-res $resPath
+    $emitResArguments = @($job.Source, "--emit-res", $resPath)
+    if ($PreserveResourceOrder.IsPresent) {
+        $emitResArguments += "--preserve-resource-order"
+    }
+    & $dumperFullPath @emitResArguments
     if ($LASTEXITCODE -ne 0) { throw "--emit-res failed for $($job.Source) (exit $LASTEXITCODE)." }
 }
 

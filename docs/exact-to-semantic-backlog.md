@@ -3,33 +3,45 @@
 This backlog tracks the accepted VC4 byte-matched rows that still rely on
 low-level exact C++ promotions instead of readable semantic C++.
 
-Current denominator (after the tenth WIP semantic scaffold-drain redirect
-and the 2026-05-26 no-ASM WIP closes):
+Current denominator (after the 2026-07-14 verification and provenance audit):
 
 - Total functions: `787` (EXE) + `69` (DLL) = `856`
-- Active manifest byte-match baseline: **`728/856`**. The 128 failures are
-  deliberate recovery-source replacements for `_emit` scaffolds and are the
+- Active manifest byte-match baseline: **`721/856`**. The 135 failures are
+  deliberate pure-C++ recovery candidates and are the
   current reshape queue, not accidental regressions.
 - Last full byte-perfect manifest verification before the WIP redirect:
   `856/856` on 2026-05-21.
-- EXE function coverage: `787/787` (100.00%); instruction coverage: `61483/61483` (100.00%)
-- DLL function coverage: `69/69` (100.00%); instruction coverage: `2753/2753` (100.00%)
-- Strict no-ASM matching rows: **`715/856`**. The active 728-match baseline
-  still includes 13 symbol-selected ASM-backed rows (11 in `_exact`, 2 in
-  `_recovery`). The default candidate build also links legacy unselected ASM
-  for layout, so 728/856 must not be reported as pure-C++ completion.
+- Inventory denominators: EXE `787` functions / `61,483` instructions; DLL
+  `69` functions / `2,753` instructions.
+- Provisional policy-compliant masked coverage is **`25,859/64,236`
+  instructions (40.26%)**.
+  The 721 passing rows select 530 C++ and 191 original-toolchain library
+  implementations; no ASM row receives credit.
+- Excluding all 96 partial mask-evidence rows gives a conservative
+  mask-shape-audited lower bound of `625` functions,
+  `18,612/64,236` instructions (28.97%), and `57,767/206,819` body bytes
+  (27.93%). The 45% checkpoint requires another 3,048 verified instructions.
+- The strict pure-C++/no-ASM EXE graph currently fails to link with 75
+  unresolved dependencies. Its opt-in non-runnable diagnostic is only about
+  21.32% positionally equal to the original. The DLL product-WIP links and is
+  99.990933% positionally equal, but is resource-dominated.
 - Product semantic rows now require product-tree source: no ASM, readable
   domain names, subsystem headers, and byte closure. Buildable recovery WIP
   candidates do not count as product semantic until they move out of
   `src/otwin/_recovery/`.
-- 2026-07-14 audit: rebuilt with VC4 `CL 10.00.5270` and reproduced
-  **`728/856`**, with exactly the documented 128 WIP failures. Source-hygiene
-  inspection found 1,102 ASM functions in the default build: 1,098 legacy
-  `_exact` functions, one product-tier layout pad, and three recovery hybrids.
-  Only 13 are directly manifest-selected, but the rest remain link/layout debt.
-  The pure-C++ June 10 leaderboard probe battery was also compiled and measured;
-  none of its 12 allocator variants removed the two hard ModRM residual bytes.
-- Latest WIP manifest verification: `728/856` on 2026-06-05 after promoting
+- 2026-07-14 audit: rebuilt with VC4 `CL 10.00.5270`, redirected every
+  explicitly ASM-selected row to pure C++, and added fail-closed status/kind
+  metadata. A follow-up provenance check found two nominal C++ rows whose raw
+  candidate RVAs actually landed inside a naked `_emit` scaffold; both are now
+  unmasked WIPs. Historical ASM remains source/link-layout cleanup debt and is
+  excluded from the strict product graph.
+
+## Historical session log
+
+All dated counts below describe the named session and are retained as recovery
+provenance. They do not supersede the current 2026-07-14 baseline above.
+
+- Historical 2026-06-05 WIP verification: `728/856` after promoting
   `FUN_00404950_00004950` from the reccmp-guided product-tree source in
   `src/otwin/app/main_window_command_latch_20260605.cpp`. The promoted shape
   opens `product.pf`, handles open/read/identification failure dialogs, and
@@ -748,16 +760,17 @@ keeps those byte targets buildable.
 
 ## Completed Micro-Batches
 
-- **Positioned-bitmap odd-slot EH close (2026-05-22):** promoted the two
+- **Positioned-bitmap odd-slot EH close (2026-05-22; invalidated 2026-07-14):** promoted the two
   remaining `[ebp-4Ch]` positioned-bitmap cleanup rows from dummy WIP scaffold
   symbols to compiler-generated VC4 `/GX` cleanup funclets emitted from the
   readable positioned-bitmap owner source. `OtFreePositionedBitmapEhThunk_00429d35`
   now points at candidate RVA `0x0002ab32` with mask `7-10`, freeing the member
   at offset `0x28`; `OtFreePositionedBitmapEhThunk_00429d40` now points at
   candidate RVA `0x0002ab3d` with mask `4-7`, freeing the owner slot itself.
-  Both masks cover only generated tail-jump rel32 operands. Current WIP
-  manifest verification is `644/856 = 75.23%`; the current 5% interval has
-  closed `2/11` rows.
+  Both masks were believed to cover only generated tail-jump rel32 operands.
+  The later source-provenance audit proved that both raw RVAs were inside
+  `coverage_bulk_scaffold.cpp`, not compiler-generated semantic funclets.
+  They now point to pure-C++ WIP symbols with no mask and receive no credit.
 - **WIP no-ASM close continuation (2026-05-22):** promoted
   `OtFormatTrailOverlayCaption` `0x0002fe90` from the inline-ASM-barrier WIP
   candidate to a plain C++ direct-import body in
@@ -1010,8 +1023,8 @@ keeps those byte targets buildable.
 - `OtPopulatePartyStatsDialogList` `0x00019830` (2026-05-18): promoted via `src/otwin/trail/populate_party_stats_dialog_list.cpp` as a semantic party-stat dialog name loader. The closure uses a 21-entry local used-name table, unique random string-id selection, `LoadStringA`, and `strncpy` into five fixed 15-byte member-name slots before restoring the default first member name. Mask `34-37 49-52 74-77 123-126 141-144 147-150` covers only `LoadStringA`, `OtRandomBelow`, `g_resourceModule`, `strncpy`, and default-name relocations/call displacements.
 - `OtRiver_DialogInvokeWithDeviceContext` `0x0000fb70` (2026-05-18): promoted in `src/otwin/river/river_dialog_device_context.cpp` as a semantic river dialog confirmation/focus helper. The closing source detail was using direct imported `GetParent`, `IsWindowVisible`, `SendMessageA`, `MessageBoxA`, and `SetFocus` calls so VC4 cached the same imports in `ebx`/`edi` while keeping `this` in `esi`. Mask `10-13 19-22 46-49 54-57 59-62 64-67 85-88 101-104 106-109 128-131` covers only USER32 import pointers, string globals, and the direct `OtRiver_BlitDialogClientArea` call displacement.
 - `OtFinalizeRiverCrossingChoice` `0x0000f760` (2026-05-18): promoted via `src/otwin/_recovery/river/finalize_river_crossing_choice_wip.cpp` as a pure semantic C++ river-crossing choice finalizer. The closing detail was the comma-expression prompt-pointer helper, which preserved the original `eax` choice load, `edx = choice + 0x385`, switch dispatch, optional event-text refresh, and final prompt/follow-up pointer stores. Mask `3-6 18-21 24-27 46-49 53-56 60-63 73-76 78-81 84-91 94-101 104-107` covers only global address operands and direct helper-call displacements. This supersedes the earlier F4 classification for this row.
-- `OtChooseRandomLivingPartyMemberSlot` `0x000195f0` (2026-05-18): promoted in `src/otwin/_recovery/trail/choose_random_member_slot_wip.cpp` as a semantic-hybrid living-party member chooser. The closing detail was replacing the full-body naked-asm oracle with regular VC4 C++ plus an empty asm scheduling barrier at entry, preserving the original local setup order, scan loop, dead-member comparison, and random slot lookup. Mask `93-96` covers only the final direct `OtRandomBelow_RealCpp` call displacement.
-- `OtInitRiverSpriteLayerFromResource` `0x00028d70` (2026-05-15; quarantined 2026-05-24): moved to `src/otwin/_recovery/river/river_sprite_layer_resource.cpp` as a recovery-only semantic-hybrid river sprite-layer initializer. The closing detail was extending the inline-asm anchor to the full tail store-order cluster after the `width` assignment, which restored the original `field_1c` / `source_y` / `clip_x` / `clip_y` load-store schedule while keeping the resource lookup and setup logic readable in C++. Mask `15-18 23-26 46-49 133-135` covers only the `FindResourceA` / `LoadResource` / `LockResource` IAT bytes and the final direct `OtResetSpriteBlitterBitmapInfo` call displacement.
+- `OtChooseRandomLivingPartyMemberSlot` `0x000195f0` (pure-C++ closure 2026-07-14): the selected `Alt27NoAsm` body in `src/otwin/_recovery/trail/choose_random_member_slot_wip.cpp` preserves the local setup, scan loop, dead-member comparison, and random-slot lookup without the former scheduling barrier. Mask `93-96` covers only the final direct `OtRandomBelow_RealCpp` call displacement.
+- `OtInitRiverSpriteLayerFromResource` `0x00028d70` (pure-C++ closure 2026-07-14): the selected body in `src/otwin/_recovery/river/river_sprite_layer_resource.cpp` uses a volatile `clip_y` source and local volatile pointer to reproduce VC4's tail store order without inline ASM. Mask `15-18 23-26 46-49 133-135` covers only the three resource API operands and the final direct reset-helper displacement.
 - `OtRenderTrailTravelOverlay` `0x000066c0` (2026-05-14): promoted in `src/otwin/trail/render_trail_travel_overlay.cpp`. The closing source detail was reusing the `dc` parameter directly at each call site instead of pinning a function-scope `device_context` local, which restored the original `ebp = dc`, `ebx = clip_end`, and `edi = clip_start` register roles through the clip/palette tail. Mask `21-24 28-31 74-77 99-102 112-115 127-130 133-136 149-152` covers only the 6 direct helper-call displacements plus the `g_journeyState` and `g_trailPaletteAnimationEnabled` absolute globals.
 - `OtPrimeActiveTrailEventContext` `0x000163c0` (2026-05-14; pure C++ rewrite 2026-05-22): promoted in `src/otwin/_recovery/app/prime_active_trail_event_context_wip.cpp` as a semantic C++ match. The closing source detail is the `Alt9` blend of the two prior no-ASM shapes: keep the journey-state weather and route pointers as separate reads with `/Oa` disabled, store `field_24` through a 16-bit temp, and keep `message_count` as an unsigned int for the final `+0x258` tail. Mask `3-6 15-18 26-29 31-34 42-45 48-51 86-89 95-98 106-109 118-125 128-135 142-145` covers only absolute global destination bytes, the 2 `g_journeyState` absolute loads, and the prompt/followup pointer immediates.
 - `OtRollRiverCrossingPartyCasualties` `0x0000f1e0` (2026-05-14): promoted in `src/otwin/river/river_party_casualties.cpp`. The closing source detail was rewriting the second scan loop from a bottom-tested `while (scan_index < 13)` form to an explicit top-tested `while (1) { if (scan_index >= 13) break; ... }`, which restored the original `cmp cx,0Dh` / `jge` gate before the loop body. Mask `25-28 73-76 117-120` covers only the 2 direct `OtRandomBelow_RealCpp` call displacements and the `g_journeyState` absolute load.
@@ -1151,11 +1164,13 @@ decisions for the sibling functions, regressing their byte match. Either:
 For now, partial WIP is documented in this backlog and not held in source
 when sibling regressions occur.
 
-## Cleanup phase plan (post-100%-binary-match)
+## Historical cleanup plan from the scaffold-backed checkpoint
 
-With 856/856 byte match in place, the cleanup phase converts the 201 bulk
-naked-asm scaffolds (and the existing 329 exact-row scaffolds) back to
-semantic C++ — each function compiles byte-identical to its scaffold target.
+At the May 2026 scaffold-backed `856/856` checkpoint, this plan converted the
+201 bulk naked-asm scaffolds (and the existing 329 exact-row scaffolds) back to
+semantic C++. It is retained for its ordering notes, but `856/856` is no longer
+the active manifest result; the current fail-closed baseline is 721 pass and
+135 explicit WIP.
 
 Workflow per function:
 1. Open the scaffold body in `coverage_bulk_scaffold.cpp` — it has the
@@ -1163,13 +1178,17 @@ Workflow per function:
 2. Read the Ghidra decomp (`tools/ghidra/otwin32/output/*.c`) for semantic
    intent.
 3. Place the rewritten function in the appropriate subsystem source file.
-4. Update the manifest row's `candidate_symbol` to point at the new
-   semantic function.
+4. Update the manifest row's `candidate_symbol` to point at the new semantic
+   function. Use `expected_status=wip` with no mask until it closes; never
+   select an ASM oracle to preserve an exact count.
 5. Build, diff against the original RVA. Use `diff-symbol-disasm.ps1` when
    byte offsets need instruction context, then iterate until byte-match is
    achieved.
-6. Delete the scaffold from `coverage_bulk_scaffold.cpp`.
-7. Verify `match-functions.ps1 -SummaryOnly` still reports 856/856.
+6. Delete the scaffold once no selected row or product-layout dependency needs
+   it.
+7. Regenerate schema-v2 matcher results. Verify the active expected split,
+   zero regressions/errors, and the mask-audited progress report; do not use
+   the historical `856/856` scaffold count as the acceptance gate.
 
 **TU-effect caveat:** when adding a partial-match function to a TU that
 contains matching functions, expect VC4 to potentially regress sibling

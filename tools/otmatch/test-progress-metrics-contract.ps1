@@ -1,0 +1,253 @@
+[CmdletBinding()]
+param()
+
+$ErrorActionPreference = "Stop"
+Set-StrictMode -Version Latest
+
+$matcherPath = (Resolve-Path (Join-Path $PSScriptRoot "match-functions.ps1")).Path
+$metricsReporterPath = (Resolve-Path (Join-Path $PSScriptRoot "report-progress-metrics.ps1")).Path
+$shellPath = (Get-Process -Id $PID).Path
+$fixturePath = $shellPath
+$workPath = Join-Path ([System.IO.Path]::GetTempPath()) ("otmatch-metrics-contract-" + [guid]::NewGuid().ToString("N"))
+[void][System.IO.Directory]::CreateDirectory($workPath)
+
+function Invoke-MetricsCase {
+    param(
+        [string]$Name,
+        [string]$ManifestPath,
+        [string]$ResultsPath,
+        [string]$MetricsPath,
+        [string]$MaskAuditPath,
+        [int]$ExpectedExitCode,
+        [string]$ExpectedOutput
+    )
+
+    $previousErrorActionPreference = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    try {
+        $output = & $shellPath -NoProfile -ExecutionPolicy Bypass `
+            -File $metricsReporterPath `
+            -ManifestPath $ManifestPath `
+            -VerifierResultsPath $ResultsPath `
+            -MaskAuditResultsPath $MaskAuditPath `
+            -FunctionMetricsPath $MetricsPath 2>&1
+        $exitCode = $LASTEXITCODE
+    }
+    finally {
+        $ErrorActionPreference = $previousErrorActionPreference
+    }
+    $outputText = $output -join [Environment]::NewLine
+    if ($exitCode -ne $ExpectedExitCode) {
+        throw ("{0}: expected exit {1}, got {2}. Output: {3}" -f
+            $Name, $ExpectedExitCode, $exitCode, $outputText)
+    }
+    if ($outputText -notmatch [regex]::Escape($ExpectedOutput)) {
+        throw ("{0}: output did not contain '{1}'. Output: {2}" -f
+            $Name, $ExpectedOutput, $outputText)
+    }
+
+    Write-Host ("PASS {0}: exit={1}" -f $Name, $exitCode)
+}
+
+function Export-MutatedResults {
+    param(
+        [string]$SourcePath,
+        [string]$DestinationPath,
+        [scriptblock]$Mutation
+    )
+
+    $rows = @(Import-Csv -LiteralPath $SourcePath)
+    & $Mutation $rows
+    $rows | Export-Csv -LiteralPath $DestinationPath -NoTypeInformation -Encoding UTF8
+}
+
+try {
+    $candidatePath = Join-Path $workPath "candidate.exe"
+    $mapPath = Join-Path $workPath "candidate.map"
+    $manifestPath = Join-Path $workPath "manifest.csv"
+    $resultsPath = Join-Path $workPath "results.csv"
+    $metricsPath = Join-Path $workPath "metrics.csv"
+    $maskAuditPath = Join-Path $workPath "mask-audit.csv"
+    [System.IO.File]::Copy($fixturePath, $candidatePath)
+    [System.IO.File]::WriteAllText($mapPath, "self-contained candidate map fixture")
+
+    @(
+        [pscustomobject][ordered]@{
+            name = "masked_probe"
+            program = "Oregon32.exe"
+            original_va = ""
+            original_rva = "0x00000002"
+            size = "0x00000002"
+            candidate_va = ""
+            candidate_rva = "0x00000002"
+            candidate_symbol = ""
+            candidate_dll = ""
+            candidate_object = ""
+            expected_status = "match"
+            implementation_kind = "cpp"
+            mask = "0"
+            notes = "Metrics contract masked probe."
+        }
+        [pscustomobject][ordered]@{
+            name = "maskless_probe"
+            program = "Oregon32.exe"
+            original_va = ""
+            original_rva = "0x00000004"
+            size = "0x00000001"
+            candidate_va = ""
+            candidate_rva = "0x00000004"
+            candidate_symbol = ""
+            candidate_dll = ""
+            candidate_object = ""
+            expected_status = "match"
+            implementation_kind = "cpp"
+            mask = ""
+            notes = "Metrics contract raw probe."
+        }
+    ) | Export-Csv -LiteralPath $manifestPath -NoTypeInformation -Encoding UTF8
+
+    @(
+        [pscustomobject][ordered]@{
+            program = "Oregon32.exe"
+            name = "FUN_00000002"
+            original_va = "0x00000002"
+            original_rva = "0x00000002"
+            size = "0x00000002"
+            instruction_count = "2"
+            body_bytes = "2"
+            block = ".text"
+            notes = ""
+        }
+        [pscustomobject][ordered]@{
+            program = "Oregon32.exe"
+            name = "FUN_00000004"
+            original_va = "0x00000004"
+            original_rva = "0x00000004"
+            size = "0x00000001"
+            instruction_count = "1"
+            body_bytes = "1"
+            block = ".text"
+            notes = ""
+        }
+    ) | Export-Csv -LiteralPath $metricsPath -NoTypeInformation -Encoding UTF8
+
+    @(
+        [pscustomobject][ordered]@{
+            name = "masked_probe"
+            program = "Oregon32.exe"
+            original_rva = "0x00000002"
+            function_size = "2"
+            expected_status = "match"
+            implementation_kind = "cpp"
+            mask = "0"
+            range_start = "0"
+            range_end = "0"
+            range_length = "1"
+            classification = "full_known_address_operand"
+            issue = ""
+            validated_bytes = "1"
+            partial_known_bytes = "0"
+            unexplained_bytes = "0"
+            operand_count = "1"
+            operand_kinds = "highlow"
+            operand_ranges = "0-0:highlow"
+            full_function_mask = "False"
+            notes = "Synthetic original-image shape result."
+        }
+    ) | Export-Csv -LiteralPath $maskAuditPath -NoTypeInformation -Encoding UTF8
+
+    $matcherOutput = & $shellPath -NoProfile -ExecutionPolicy Bypass `
+        -File $matcherPath `
+        -ManifestPath $manifestPath `
+        -OriginalPath $fixturePath `
+        -CandidatePath $candidatePath `
+        -CandidateMapPath $mapPath `
+        -ResultsCsvPath $resultsPath `
+        -SummaryOnly 2>&1
+    if ($LASTEXITCODE -ne 0) {
+        throw "Fixture matcher failed: $($matcherOutput -join [Environment]::NewLine)"
+    }
+
+    Invoke-MetricsCase -Name "fresh-contract" `
+        -ManifestPath $manifestPath -ResultsPath $resultsPath `
+        -MetricsPath $metricsPath -MaskAuditPath $maskAuditPath `
+        -ExpectedExitCode 0 -ExpectedOutput "candidate target identity is not validated"
+
+    $casePath = Join-Path $workPath "stale-manifest-results.csv"
+    Export-MutatedResults $resultsPath $casePath { param($rows) $rows[0].manifest_sha256 = ("0" * 64) }
+    Invoke-MetricsCase -Name "stale-manifest-hash" `
+        -ManifestPath $manifestPath -ResultsPath $casePath `
+        -MetricsPath $metricsPath -MaskAuditPath $maskAuditPath `
+        -ExpectedExitCode 1 -ExpectedOutput "manifest SHA-256 changed"
+
+    $casePath = Join-Path $workPath "changed-mask-results.csv"
+    Export-MutatedResults $resultsPath $casePath { param($rows) $rows[0].mask = "1" }
+    Invoke-MetricsCase -Name "exact-mask-metadata" `
+        -ManifestPath $manifestPath -ResultsPath $casePath `
+        -MetricsPath $metricsPath -MaskAuditPath $maskAuditPath `
+        -ExpectedExitCode 1 -ExpectedOutput "mask text does not exactly match"
+
+    $casePath = Join-Path $workPath "changed-locator-results.csv"
+    Export-MutatedResults $resultsPath $casePath { param($rows) $rows[0].candidate_locator = "2" }
+    Invoke-MetricsCase -Name "exact-locator-metadata" `
+        -ManifestPath $manifestPath -ResultsPath $casePath `
+        -MetricsPath $metricsPath -MaskAuditPath $maskAuditPath `
+        -ExpectedExitCode 1 -ExpectedOutput "candidate_locator does not exactly match"
+
+    $casePath = Join-Path $workPath "impossible-raw-results.csv"
+    Export-MutatedResults $resultsPath $casePath { param($rows) $rows[1].raw_match = "False" }
+    Invoke-MetricsCase -Name "impossible-maskless-match" `
+        -ManifestPath $manifestPath -ResultsPath $casePath `
+        -MetricsPath $metricsPath -MaskAuditPath $maskAuditPath `
+        -ExpectedExitCode 1 -ExpectedOutput "impossible maskless match"
+
+    $oversizedMetricsPath = Join-Path $workPath "oversized-metrics.csv"
+    $oversizedMetrics = @(Import-Csv -LiteralPath $metricsPath)
+    $oversizedMetrics[1].size = "2"
+    $oversizedMetrics[1].body_bytes = "2"
+    $oversizedMetrics | Export-Csv -LiteralPath $oversizedMetricsPath -NoTypeInformation -Encoding UTF8
+    Invoke-MetricsCase -Name "whole-function-range-guard" `
+        -ManifestPath $manifestPath -ResultsPath $resultsPath `
+        -MetricsPath $oversizedMetricsPath -MaskAuditPath $maskAuditPath `
+        -ExpectedExitCode 1 -ExpectedOutput "whole-function coverage cannot be credited"
+
+    $changedAuditPath = Join-Path $workPath "changed-mask-audit.csv"
+    $changedAudit = @(Import-Csv -LiteralPath $maskAuditPath)
+    $changedAudit[0].mask = "1"
+    $changedAudit | Export-Csv -LiteralPath $changedAuditPath -NoTypeInformation -Encoding UTF8
+    Invoke-MetricsCase -Name "exact-audit-mask" `
+        -ManifestPath $manifestPath -ResultsPath $resultsPath `
+        -MetricsPath $metricsPath -MaskAuditPath $changedAuditPath `
+        -ExpectedExitCode 1 -ExpectedOutput "Mask-audit mask does not exactly match"
+
+    $changedAuditPath = Join-Path $workPath "changed-classification-audit.csv"
+    $changedAudit = @(Import-Csv -LiteralPath $maskAuditPath)
+    $changedAudit[0].classification = "partial_known_operand"
+    $changedAudit | Export-Csv -LiteralPath $changedAuditPath -NoTypeInformation -Encoding UTF8
+    Invoke-MetricsCase -Name "audit-classification-consistency" `
+        -ManifestPath $manifestPath -ResultsPath $resultsPath `
+        -MetricsPath $metricsPath -MaskAuditPath $changedAuditPath `
+        -ExpectedExitCode 1 -ExpectedOutput "classification 'partial_known_operand' is inconsistent"
+
+    [System.IO.File]::WriteAllText($mapPath, "changed candidate map fixture")
+    Invoke-MetricsCase -Name "stale-candidate-map" `
+        -ManifestPath $manifestPath -ResultsPath $resultsPath `
+        -MetricsPath $metricsPath -MaskAuditPath $maskAuditPath `
+        -ExpectedExitCode 1 -ExpectedOutput "candidate map SHA-256 changed"
+    [System.IO.File]::WriteAllText($mapPath, "self-contained candidate map fixture")
+
+    $candidateBytes = [System.IO.File]::ReadAllBytes($candidatePath)
+    $candidateBytes[$candidateBytes.Length - 1] = $candidateBytes[$candidateBytes.Length - 1] -bxor 1
+    [System.IO.File]::WriteAllBytes($candidatePath, $candidateBytes)
+    Invoke-MetricsCase -Name "stale-candidate-image" `
+        -ManifestPath $manifestPath -ResultsPath $resultsPath `
+        -MetricsPath $metricsPath -MaskAuditPath $maskAuditPath `
+        -ExpectedExitCode 1 -ExpectedOutput "candidate PE SHA-256 changed"
+
+    Write-Host "Progress metrics verification contract: PASS"
+}
+finally {
+    if (Test-Path -LiteralPath $workPath -PathType Container) {
+        Remove-Item -LiteralPath $workPath -Recurse -Force
+    }
+}

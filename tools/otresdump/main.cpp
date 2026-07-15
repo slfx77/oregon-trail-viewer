@@ -72,6 +72,7 @@ struct Options {
     std::filesystem::path output_directory;
     std::filesystem::path rc_output_path;
     std::filesystem::path res_output_path;
+    bool preserve_resource_order = false;
     std::uint16_t palette_id = kDefaultPaletteId;
     std::uint16_t descriptor_start = 0;
     std::uint16_t descriptor_end = 0;
@@ -101,7 +102,7 @@ void PrintUsage() {
         << "  otresdump <exe> --out-dir <dir> --descriptor-range <start> <end>\n"
         << "  otresdump <exe> --dump-all-raw <dir>\n"
         << "  otresdump <exe> --emit-rc <out.rc>\n"
-        << "  otresdump <exe> --emit-res <out.res>\n\n"
+        << "  otresdump <exe> --emit-res <out.res> [--preserve-resource-order]\n\n"
         << "Modes:\n"
         << "  --descriptor-range <a> <b>   Decode positioned-bitmap descriptors in [a,b]\n"
         << "                               and emit a CSV plus one indexed BMP per entry.\n"
@@ -113,8 +114,12 @@ void PrintUsage() {
         << "                               rc.exe -- standard typed resources don't\n"
         << "                               raw-passthrough).\n"
         << "  --emit-res <out.res>         Emit a Microsoft .res file directly with raw\n"
-        << "                               payload bytes for every resource. Feed to\n"
-        << "                               link.exe; canonical byte-identical re-embed.\n\n"
+        << "                               payload bytes for every readable resource. Feed\n"
+        << "                               to link.exe for canonical payload-preserving\n"
+        << "                               re-embedding.\n"
+        << "  --preserve-resource-order   With --emit-res, write entries in original PE\n"
+        << "                               payload-address order instead of canonical\n"
+        << "                               type/name/language order.\n\n"
         << "Options for --descriptor-range:\n"
         << "  --out-dir <dir>              Output directory for CSV and BMP files\n"
         << "  --palette-module <path>      Module to load the palette resource from\n"
@@ -378,6 +383,11 @@ Options ParseOptions(int argc, char** argv) {
             continue;
         }
 
+        if (argument == "--preserve-resource-order") {
+            options.preserve_resource_order = true;
+            continue;
+        }
+
         if (!options.executable_path.empty()) {
             throw std::runtime_error("only one executable path may be provided");
         }
@@ -391,7 +401,7 @@ Options ParseOptions(int argc, char** argv) {
 
     if (!mode_set) {
         throw std::runtime_error(
-            "missing mode flag (--descriptor-range or --dump-all-raw)");
+            "missing mode flag (--descriptor-range, --dump-all-raw, --emit-rc, or --emit-res)");
     }
 
     if (options.mode == Mode::DescriptorRange) {
@@ -407,6 +417,11 @@ Options ParseOptions(int argc, char** argv) {
         if (options.palette_module_path.empty()) {
             options.palette_module_path = options.executable_path;
         }
+    }
+
+    if (options.preserve_resource_order && options.mode != Mode::EmitRes) {
+        throw std::runtime_error(
+            "--preserve-resource-order is only valid with --emit-res");
     }
 
     return options;
@@ -437,7 +452,8 @@ int main(int argc, char** argv) {
 
         if (options.mode == Mode::EmitRes) {
             otresdump::RunEmitResMode(options.executable_path,
-                                      options.res_output_path);
+                                      options.res_output_path,
+                                      options.preserve_resource_order);
             return 0;
         }
 

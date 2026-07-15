@@ -25,6 +25,7 @@ struct RiverCrossingView_00427f00_43pct {
 };
 #pragma pack(pop)
 
+#pragma optimize("a", on)
 #pragma optimize("s", off)
 #pragma optimize("t", on)
 
@@ -81,4 +82,3 @@ void RiverCrossingView_00427f00_43pct::OtShowRiverCrossingViewAlt2_00427f00_43pc
     view->base_bitmap->OtBlitRawIndexedBitmapDependency_00427f00_43pct(draw_dc, 0x3b, 1);
     view->OtUpdateRiverCrossingOverlayDependency_00427f00_43pct(draw_dc, overlay_owner);
 }
-

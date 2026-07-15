@@ -2,7 +2,8 @@ param(
     [string]$ExePath = "Sample\Oregon Trail CD\OTWIN32\Oregon32.exe",
     [string]$DllPath = "Sample\Oregon Trail CD\OTWIN32\OREGON32.DLL",
     [string]$BuildDirectory = "build",
-    [string]$WorkDirectory = "build\verify-roundtrip"
+    [string]$WorkDirectory = "build\verify-roundtrip",
+    [switch]$PreserveResourceOrder
 )
 
 $ErrorActionPreference = "Stop"
@@ -47,7 +48,11 @@ function Compare-ResourceTrees {
     if ($LASTEXITCODE -ne 0) { throw "dump-all-raw (original) failed" }
 
     Write-Host "Emitting .res from original"
-    & $dumperPath $originalFull --emit-res $resPath | Out-Null
+    $emitResArguments = @($originalFull, "--emit-res", $resPath)
+    if ($PreserveResourceOrder.IsPresent) {
+        $emitResArguments += "--preserve-resource-order"
+    }
+    & $dumperPath @emitResArguments | Out-Null
     if ($LASTEXITCODE -ne 0) { throw "emit-res failed" }
 
     Write-Host "Linking minimal DLL from .res"
@@ -111,7 +116,7 @@ function Compare-ResourceTrees {
 
     if ($missingInRoundtrip.Count -eq 0 -and $extraInRoundtrip.Count -eq 0 -and $hashMismatches.Count -eq 0) {
         Write-Host ""
-        Write-Host "  RESULT: Byte-identical re-embed verified." -ForegroundColor Green
+        Write-Host "  RESULT: Extracted resource identities and payload bytes round-trip exactly." -ForegroundColor Green
     } else {
         Write-Host ""
         Write-Host "  RESULT: Differences detected." -ForegroundColor Yellow

@@ -40,18 +40,24 @@ int RunDumpAllRawMode(const std::filesystem::path& executable_path,
 int RunEmitRcMode(const std::filesystem::path& executable_path,
                   const std::filesystem::path& rc_output_path);
 
-// Emits a Microsoft .res file at `res_output_path` containing every resource
-// entry from `executable_path` with its raw payload bytes verbatim. The .res
-// can be fed directly to link.exe (or cvtres.exe) without going through
+// Emits a Microsoft .res file at `res_output_path` containing every readable
+// resource entry from `executable_path` with its payload bytes verbatim. Entries
+// enumerated by Windows but rejected by FindResourceExW are reported and skipped.
+// The .res can be fed directly to link.exe (or cvtres.exe) without going through
 // rc.exe, so standard typed resources (BITMAP, ICON, DIALOG, MENU, STRING,
 // VERSION, ...) are preserved exactly as they appear in the original PE.
 //
-// This is the canonical re-embed path for byte-identical matching. The
-// --emit-rc skeleton is a human-readable companion artifact only.
+// This is the canonical re-embed path for byte-identical payload matching.
+// Set `preserve_resource_order` to write .res records in ascending order of
+// their original mapped PE payload addresses. VC4 link.exe uses that input
+// order for the resource payload area, which is needed to reproduce the raw
+// .rsrc layout rather than only the resource identities and payload hashes.
+// The --emit-rc skeleton is a human-readable companion artifact only.
 //
 // Returns the number of resource entries written. Throws on I/O or PE-load
 // failure.
 int RunEmitResMode(const std::filesystem::path& executable_path,
-                   const std::filesystem::path& res_output_path);
+                   const std::filesystem::path& res_output_path,
+                   bool preserve_resource_order = false);
 
 }  // namespace otresdump

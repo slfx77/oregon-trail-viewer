@@ -79,6 +79,7 @@ struct ResourceEntry {
     ResourceId type;
     ResourceId name;
     WORD language = 0;
+    std::uintptr_t data_address = 0;
 };
 
 struct EnumerationContext {
@@ -191,6 +192,21 @@ std::vector<std::uint8_t> ReadResourceBytes(HMODULE module, const ResourceEntry&
     }
     const auto* begin = static_cast<const std::uint8_t*>(locked);
     return std::vector<std::uint8_t>(begin, begin + size);
+}
+
+std::uintptr_t FindResourceDataAddress(HMODULE module, const ResourceEntry& entry) {
+    const wchar_t* type_param = entry.type.is_numeric
+        ? reinterpret_cast<const wchar_t*>(static_cast<std::uintptr_t>(entry.type.numeric))
+        : entry.type.name.c_str();
+    const wchar_t* name_param = entry.name.is_numeric
+        ? reinterpret_cast<const wchar_t*>(static_cast<std::uintptr_t>(entry.name.numeric))
+        : entry.name.name.c_str();
+
+    const HRSRC info = FindResourceExW(module, type_param, name_param, entry.language);
+    if (info == nullptr) return 0;
+    const HGLOBAL handle = LoadResource(module, info);
+    if (handle == nullptr) return 0;
+    return reinterpret_cast<std::uintptr_t>(LockResource(handle));
 }
 
 // Canonical lowercase folder names for the standard RT_* set. Matches the
@@ -328,14 +344,17 @@ void WriteFile(const std::filesystem::path& path,
 }
 
 // Loads `executable_path` as a data-only image-resource module, enumerates and
-// sorts every resource entry, and returns both. Caller owns the HMODULE and
-// must FreeLibrary it.
+// sorts every resource entry, and returns both. The default ordering is stable
+// type/name/language order. The opt-in ordering follows the original mapped
+// payload addresses so a .res consumer sees the same leaf sequence as the
+// source link. Caller owns the HMODULE and must FreeLibrary it.
 struct LoadedModule {
     HMODULE handle = nullptr;
     std::vector<ResourceEntry> entries;
 };
 
-LoadedModule LoadAndEnumerate(const std::filesystem::path& executable_path) {
+LoadedModule LoadAndEnumerate(const std::filesystem::path& executable_path,
+                              bool preserve_resource_order = false) {
     std::error_code error;
     if (!std::filesystem::exists(executable_path, error) || error) {
         throw std::runtime_error("executable path does not exist");
@@ -353,14 +372,26 @@ LoadedModule LoadAndEnumerate(const std::filesystem::path& executable_path) {
     loaded.handle = module;
     loaded.entries = EnumerateResources(module);
 
+    if (preserve_resource_order) {
+        for (auto& entry : loaded.entries) {
+            entry.data_address = FindResourceDataAddress(module, entry);
+        }
+    }
+
     std::sort(loaded.entries.begin(), loaded.entries.end(),
-              [](const ResourceEntry& a, const ResourceEntry& b) {
+              [preserve_resource_order](const ResourceEntry& a,
+                                        const ResourceEntry& b) {
         const auto rank = [](const ResourceId& id) {
             return std::tuple<int, std::uint16_t, std::wstring>(
                 id.is_numeric ? 0 : 1,
                 id.is_numeric ? id.numeric : std::uint16_t{0},
                 id.is_numeric ? std::wstring{} : id.name);
         };
+        if (preserve_resource_order && a.data_address != b.data_address) {
+            if (a.data_address == 0) return false;
+            if (b.data_address == 0) return true;
+            return a.data_address < b.data_address;
+        }
         if (rank(a.type) != rank(b.type)) return rank(a.type) < rank(b.type);
         if (rank(a.name) != rank(b.name)) return rank(a.name) < rank(b.name);
         return a.language < b.language;
@@ -609,8 +640,10 @@ int RunEmitRcMode(const std::filesystem::path& executable_path,
 }
 
 int RunEmitResMode(const std::filesystem::path& executable_path,
-                   const std::filesystem::path& res_output_path) {
-    LoadedModule loaded = LoadAndEnumerate(executable_path);
+                   const std::filesystem::path& res_output_path,
+                   bool preserve_resource_order) {
+    LoadedModule loaded = LoadAndEnumerate(executable_path,
+                                           preserve_resource_order);
 
     int written = 0;
     int failed = 0;
@@ -685,7 +718,11 @@ int RunEmitResMode(const std::filesystem::path& executable_path,
                   << " entries that failed to read\n";
     }
     std::cout << "Wrote " << written << " resource entries to "
-              << res_output_path.generic_string() << '\n';
+              << res_output_path.generic_string();
+    if (preserve_resource_order) {
+        std::cout << " in original payload-address order";
+    }
+    std::cout << '\n';
     return written;
 }
 

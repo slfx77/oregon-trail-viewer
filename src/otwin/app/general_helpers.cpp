@@ -71,7 +71,6 @@ struct DisplayCapabilityState_00403480 {
     void* window;
 
     void OtProbeIndexedDisplayCapability_00403480_RealCpp();
-    void OtProbeIndexedDisplayCapabilityNoAsm_00403480_RealCpp();
     void OtProbeIndexedDisplayCapabilityDirect_00403480_RealCpp();
     void OtProbeIndexedDisplayCapabilityDirectRegisterDc_00403480_RealCpp();
 };
@@ -141,24 +140,6 @@ extern "C" void __cdecl OtShowFormattedRuntimeError_00401430_RealCpp(
         descriptor->third,
         descriptor->fourth);
     PTR_MessageBoxA_00401430(owner, g_runtimeErrorMessageText, formatted, g_runtimeErrorMessageBoxFlags);
-}
-
-void DisplayCapabilityState_00403480::
-    OtProbeIndexedDisplayCapabilityNoAsm_00403480_RealCpp()
-{
-    register DisplayCapabilityState_00403480* state = this;
-    register int (__stdcall *get_device_caps)(void*, int);
-
-    g_usesIndexedColorDisplay = 1;
-
-    void* dc = PTR_GetDC_00403480(state->window);
-    int bits_per_pixel = (get_device_caps = PTR_GetDeviceCaps_00403480)(dc, 0x0c);
-    if (bits_per_pixel != 8 ||
-        (get_device_caps(dc, 0x26) & 0x100) == 0) {
-        g_usesIndexedColorDisplay = 0;
-    }
-
-    PTR_ReleaseDC_00403480(state->window, dc);
 }
 
 void DisplayCapabilityState_00403480::

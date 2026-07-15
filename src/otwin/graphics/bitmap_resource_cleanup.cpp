@@ -11,6 +11,11 @@
 extern "C" int (__stdcall *PTR_GlobalUnlock_0040b760_42pct)(unsigned long handle) = 0;
 extern "C" int (__stdcall *PTR_GlobalFree_0040b760_42pct)(unsigned long handle) = 0;
 
+extern "C" __declspec(dllimport) int __stdcall GlobalUnlock(void* handle);
+extern "C" __declspec(dllimport) void* __stdcall GlobalFree(void* handle);
+
+#pragma comment(lib, "kernel32.lib")
+
 #pragma pack(push, 1)
 struct PositionedBitmapFree_0040b760_42pct {
     unsigned long bitmap_info_handle;
@@ -20,6 +25,7 @@ struct PositionedBitmapFree_0040b760_42pct {
     void OtFreePositionedBitmapAlt2_0040b760_42pct();
     void OtFreePositionedBitmapAlt3_0040b760_42pct();
     void OtFreePositionedBitmapAlt4_0040b760_42pct();
+    void OtFreePositionedBitmapAlt5_0040b760_42pct();
 };
 
 struct RawIndexedBitmapFree_00410550_42pct {
@@ -31,6 +37,7 @@ struct RawIndexedBitmapFree_00410550_42pct {
     void OtFreeRawIndexedBitmapAlt2_00410550_42pct();
     void OtFreeRawIndexedBitmapAlt3_00410550_42pct();
     void OtFreeRawIndexedBitmapAlt4_00410550_42pct();
+    void OtFreeRawIndexedBitmapAlt5_00410550_42pct();
 };
 #pragma pack(pop)
 
@@ -293,3 +300,35 @@ void RawIndexedBitmapFree_00410550_42pct::OtFreeRawIndexedBitmapAlt4_00410550_42
     }
 }
 
+/**
+ * Direct-import source shape matching the original compiler's cached IAT
+ * targets for the two repeated GlobalUnlock/GlobalFree call pairs.
+ */
+void PositionedBitmapFree_0040b760_42pct::OtFreePositionedBitmapAlt5_0040b760_42pct()
+{
+    if (bitmap_info_handle != 0) {
+        GlobalUnlock((void*)bitmap_info_handle);
+        GlobalFree((void*)bitmap_info_handle);
+    }
+
+    if (indexed_pixels_handle != 0) {
+        GlobalUnlock((void*)indexed_pixels_handle);
+        GlobalFree((void*)indexed_pixels_handle);
+    }
+}
+
+/**
+ * Direct-import counterpart for the raw bitmap's reversed handle layout.
+ */
+void RawIndexedBitmapFree_00410550_42pct::OtFreeRawIndexedBitmapAlt5_00410550_42pct()
+{
+    if (bitmap_info_handle != 0) {
+        GlobalUnlock((void*)bitmap_info_handle);
+        GlobalFree((void*)bitmap_info_handle);
+    }
+
+    if (indexed_pixels_handle != 0) {
+        GlobalUnlock((void*)indexed_pixels_handle);
+        GlobalFree((void*)indexed_pixels_handle);
+    }
+}

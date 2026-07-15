@@ -9,9 +9,17 @@ matching contract is explicit and can grow one function at a time.
 CSV columns:
 
 - `name`: working function name shown in reports.
+- `program`: original image (`Oregon32.exe` or `OREGON32.DLL`).
 - `original_va` or `original_rva`: original function start.
 - `size`: byte count to compare.
 - `candidate_va`, `candidate_rva`, or `candidate_symbol`: rebuilt function start.
+- `candidate_dll`: comparison fixture (`libc`, `lcmt`, or `dllcrt`).
+- `candidate_object`: optional case-insensitive `Lib:Object` qualifier for an
+  ambiguous map symbol. Ambiguous unqualified symbols are verifier errors.
+- `expected_status`: `match` for accepted rows or `wip` for an intentional
+  semantic-recovery mismatch.
+- `implementation_kind`: `cpp`, `asm`, or `toolchain-lib`. Policy progress
+  counts C++ and original-toolchain library code, never ASM.
 - `mask`: optional byte offsets/ranges to ignore, separated by spaces, commas, or semicolons.
 - `notes`: free-form context.
 
@@ -22,6 +30,10 @@ have the original layout.
 `candidate_symbol` requires an MSVC `.map` file supplied with
 `-CandidateMapPath`; the map's `Rva+Base` column is used to resolve the rebuilt
 symbol to an RVA.
+
+Masks may cover relocation, IAT, or direct-call address operands only. A mask
+covering an entire function is always a verifier error, even with
+`-AllowMismatches`.
 
 ## Usage
 
@@ -70,13 +82,135 @@ candidate:
 powershell -ExecutionPolicy Bypass -File tools\otmatch\match-functions.ps1 `
   -ManifestPath tools\otmatch\functions.vc40-real-cpp.csv `
   -OriginalPath "Sample\Oregon Trail CD\OTWIN32\Oregon32.exe" `
+  -OriginalDllPath "Sample\Oregon Trail CD\OTWIN32\OREGON32.DLL" `
   -CandidatePath artifacts\otmatch\vc40\otwin-match-candidates.dll `
-  -CandidateMapPath artifacts\otmatch\vc40\otwin-match-candidates.map
+  -CandidateMapPath artifacts\otmatch\vc40\otwin-match-candidates.map `
+  -CandidateLcmtPath artifacts\otmatch\vc40\otwin-match-candidates-lcmt.dll `
+  -CandidateLcmtMapPath artifacts\otmatch\vc40\otwin-match-candidates-lcmt.map `
+  -CandidateDllcrtPath artifacts\otmatch\vc40\otwin-match-candidates-dllcrt.dll `
+  -CandidateDllcrtMapPath artifacts\otmatch\vc40\otwin-match-candidates-dllcrt.map `
+  -ResultsCsvPath artifacts\otmatch\vc40\function-match-results.csv `
+  -SummaryOnly
 ```
+
+The results CSV is the machine-readable source of truth. Expected-WIP
+mismatches are reported as `allowed_wip`; an expected-WIP row that closes is
+`promotion_ready`. Errors and unexpected regressions fail the normal command.
+`-AllowMismatches` remains only for legacy exploratory manifests and never
+suppresses verifier errors.
+
+Metadata-aware results use schema version 2. Every row records the SHA-256 of
+the manifest, original PE, selected candidate PE, and candidate map, plus the
+exact manifest locator/mask metadata used for the comparison. Re-run the
+matcher after rebuilding a fixture or editing the manifest. The progress
+reporter hashes the files currently on disk and rejects stale or inconsistent
+results.
+
+Run the self-contained matcher contract regression suite (it uses the current
+PowerShell PE as a disposable fixture and needs no game assets):
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File tools\otmatch\test-verification-contract.ps1
+```
+
+Audit every manifest mask against the original PE relocation table and direct
+`rel32` control-transfer operands:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File tools\otmatch\audit-function-masks.ps1 `
+  -ManifestPath tools\otmatch\functions.vc40-real-cpp.csv `
+  -OriginalPath "Sample\Oregon Trail CD\OTWIN32\Oregon32.exe" `
+  -OriginalDllPath "Sample\Oregon Trail CD\OTWIN32\OREGON32.DLL" `
+  -ResultsCsvPath artifacts\otmatch\vc40\mask-audit.csv
+```
+
+HIGHLOW entries are authoritative evidence that the original field is a loader
+relocation. Direct-call and branch evidence is a conservative byte-pattern
+scan, not an instruction decoder, so partial ranges remain review debt and
+opcode-looking data can produce false positives. The audit currently examines
+the original image only; it does not prove that the candidate operand targets
+the same import, function, or data object. The CSV preserves these limits.
+`-RequireValidated` turns any partial or unexplained range into a failing shape
+check. Full-function masks are rejected by both the matcher and this audit.
 
 `functions.real-cpp.csv` remains the modern-MSVC focused manifest. Use
 `functions.vc40-real-cpp.csv` for accepted matches produced by the Visual C++
 4.0-era toolchain.
+
+## Product-WIP images and whole-PE comparison
+
+The function candidate DLL proves individual code shapes, but it is not the
+game executable. The VC4 product-WIP targets distinguish a linkable DLL from
+the still-incomplete pure-C++ EXE graph, and can emit an explicitly unsafe EXE
+diagnostic for static comparison. Their `.res` inputs must live outside the
+repository or under an ignored path:
+
+```powershell
+# Regenerate ignored resource inputs in original physical payload order.
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File tools\otresdump\dump-otwin32.ps1 -PreserveResourceOrder
+
+# Minimal OREGON32.DLL product target.
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File tools\otmatch\build-vc4-products.ps1 `
+  -Target Oregon32Dll -VcToolsRoot C:\MSDEV
+
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File tools\otmatch\compare-pe-images.ps1 `
+  -OriginalPath "Sample\Oregon Trail CD\OTWIN32\OREGON32.DLL" `
+  -CandidatePath artifacts\otmatch\vc4-products\OREGON32-DLL-product-wip.dll `
+  -ResultsJsonPath artifacts\otmatch\vc4-products\oregon32-dll-pe.json `
+  -ResultsCsvPath artifacts\otmatch\vc4-products\oregon32-dll-pe.csv
+
+# Strict no-ASM EXE graph check from fresh VC4 candidate objects.
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File tools\otmatch\build-vc4-products.ps1 `
+  -Target Oregon32Exe -VcToolsRoot C:\MSDEV `
+  -CandidateObjectDirectory artifacts\otmatch\vc40
+
+# Optional PE for whole-image diagnostics while dependencies remain missing.
+# This output is intentionally non-runnable.
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File tools\otmatch\build-vc4-products.ps1 `
+  -Target Oregon32Exe -VcToolsRoot C:\MSDEV `
+  -CandidateObjectDirectory artifacts\otmatch\vc40 `
+  -AllowUnresolvedDiagnostic
+```
+
+The EXE target deliberately uses a synthetic `WinMain` and retains recovery
+probes, but excludes every `_exact` translation unit and every source containing
+`__asm`, `_asm`, or `_emit` tokens. The strict default refuses to produce an
+image while pure-C++ dependencies remain unresolved and removes partial linker
+outputs. `-AllowUnresolvedDiagnostic` passes `/FORCE:UNRESOLVED` and writes a
+separately named `Oregon32-EXE-unresolved-diagnostic.exe`; that file is useful
+only for static PE comparison and must never be run or treated as a product.
+The script also checks that in-repo resources and output directories are
+ignored and rejects stale candidate objects.
+
+Measure an emitted image—headers, ordered sections, raw bytes, hashes, and
+ordered imports—and write stable machine-readable results:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File tools\otmatch\compare-pe-images.ps1 `
+  -OriginalPath "Sample\Oregon Trail CD\OTWIN32\Oregon32.exe" `
+  -CandidatePath artifacts\otmatch\vc4-products\Oregon32-EXE-unresolved-diagnostic.exe `
+  -ResultsJsonPath artifacts\otmatch\vc4-products\oregon32-exe-pe.json `
+  -ResultsCsvPath artifacts\otmatch\vc4-products\oregon32-exe-pe.csv
+```
+
+The report includes whole-file and per-section matching-byte percentages.
+Differences are informational by default while recovery is in progress;
+`-RequireExact` makes any whole-file difference fail the command.
+
+Current checkpoint outcomes are deliberately asymmetric. The DLL product-WIP
+links and has 23,599,012/23,601,152 matching whole-file positions
+(99.990933%), though it is resource-dominated and is not a recovered-source
+completion claim. The strict pure-C++/no-ASM EXE graph fails with 75 unresolved
+dependencies and leaves no executable. Its opt-in diagnostic is non-runnable
+and only about 21.32% positionally equal to the original whole file.
 
 Generate a `reccmp` sidecar report for the VC4 candidate after the normal
 candidate build:
@@ -218,15 +352,30 @@ for smoke tests or when the final variant build is intentionally disposable.
 ## Progress Metrics
 
 After exporting function metrics from Ghidra, report current coverage by
-function count and instruction count:
+function, instruction, and body-byte count. The report requires the matcher
+results CSV and mask-audit CSV and never treats manifest membership as proof of
+a match. Generate both files after the current build/manifest changes before
+running this command:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File tools\ghidra\otwin32\run_function_metrics.ps1
-powershell -ExecutionPolicy Bypass -File tools\otmatch\report-progress-metrics.ps1
+powershell -ExecutionPolicy Bypass -File tools\otmatch\report-progress-metrics.ps1 `
+  -VerifierResultsPath artifacts\otmatch\vc40\function-match-results.csv `
+  -MaskAuditResultsPath artifacts\otmatch\vc40\mask-audit.csv
 ```
 
-The reporter uses `functions.vc40-real-cpp.csv` as the accepted match manifest
-and joins it to the per-binary function metrics CSVs.
+The primary five-point cadence uses provisional policy-compliant masked
+instruction coverage. The report also shows a mask-shape-audited lower bound,
+raw matches, ASM debt, mask debt, program splits, and the next three five-point
+thresholds. It validates schema-v2 hashes against the current manifest,
+originals, candidates, and maps, and checks that mask-audit metadata exactly
+covers the current manifest masks. Only whole-PE exact comparison is the final
+identity gate.
+
+The generated mask-audit and Ghidra metric CSVs are not yet independently
+hash-bound to their source images or generator revisions. Regenerate them for
+every checkpoint; their content and joins are validated, but their provenance
+binding remains explicit hardening debt.
 
 Self-check the original binary against itself:
 
@@ -247,4 +396,6 @@ powershell -ExecutionPolicy Bypass -File tools\otmatch\match-functions.ps1 `
   -CandidateMapPath build\bin\Oregon32.map
 ```
 
-The script exits non-zero on mismatches unless `-AllowMismatches` is passed.
+For metadata-aware manifests, the script exits nonzero on verifier errors or
+unexpected regressions. Declared WIP mismatches do not require
+`-AllowMismatches`.

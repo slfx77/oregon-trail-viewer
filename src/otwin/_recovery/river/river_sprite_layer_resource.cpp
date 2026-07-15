@@ -54,7 +54,7 @@ extern "C" int __stdcall OtInitRiverSpriteLayerFromResource_00428d70_RealCpp(
     volatile int width,
     volatile int height,
     volatile int clip_x,
-    int clip_y,
+    volatile int clip_y,
     volatile int source_y,
     volatile int field_1c)
 {
@@ -79,9 +79,9 @@ extern "C" int __stdcall OtInitRiverSpriteLayerFromResource_00428d70_RealCpp(
     layer->width = (short)width;
     layer->field_1c = (short)field_1c;
     layer->source_y = (short)source_y;
-    register int clip_x_value = clip_x;
-    register int clip_y_value =
-        (layer->clip_x = (short)clip_x_value, clip_y);
+    layer->clip_x = (short)clip_x;
+    register volatile int* clip_y_slot = &clip_y;
+    register int clip_y_value = *clip_y_slot;
     layer->active_state = 1;
     layer->mode_or_frame = 0x17;
     layer->clip_y = (short)clip_y_value;

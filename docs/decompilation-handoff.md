@@ -13,15 +13,26 @@ current tree structure.
   no-ASM policy makes them cleanup debt rather than an accepted fallback.
 - The otmatch pipeline (`tools/otmatch/`) is the authoritative compile for
   recovered code. CMake only builds the host-side tools.
-- Verified 2026-07-14 active score: **728/856** functions byte-match the
-  original candidates. The other 128 rows are deliberate readable recovery
-  WIPs, not accidental regressions. Thirteen matching rows still select legacy
-  ASM-backed functions, so the strict no-ASM count is currently 715/856.
+- Verified 2026-07-14 active score: **721/856** functions byte-match the
+  original candidates. The other 135 rows are deliberate readable recovery
+  WIPs, not accidental regressions. No manifest row selects ASM. The primary
+  provisional masked score is **25,859/64,236 instructions (40.26%)**;
+  function count is a queue metric because the remaining functions are much
+  larger. Excluding all partially substantiated mask rows gives the current
+  **18,612/64,236 instruction (28.97%) mask-shape-audited lower bound**.
 - The last scaffold-backed byte-perfect checkpoint was **856/856** on
   2026-05-21. That number describes byte coverage, not completed semantic C++.
+- The strict pure-C++/no-ASM EXE graph does not link: 75 dependencies remain
+  unresolved. The opt-in `/FORCE:UNRESOLVED` image is non-runnable and only
+  about 21.32% positionally equal to the original whole file.
+- The DLL product-WIP does link. Its whole-file positional agreement is
+  23,599,012/23,601,152 bytes (99.990933%), but that resource-dominated result
+  is not a recovered-source completion claim.
 - Resources are extracted via `tools/otresdump/dump-otwin32.ps1` into
   `resources/otwin32/` (gitignored). Round-trip via `--emit-res` + `link.exe`
-  is byte-identical for all 421 + 521 PE resource entries.
+  is byte-identical for all 421 readable EXE entries and all 521 DLL entries.
+  The original EXE also enumerates the known unreadable `#LINE` phantom noted
+  below, so only the whole-PE comparator can establish complete `.rsrc` identity.
 
 ## Layout reference
 
@@ -55,9 +66,10 @@ resources/otwin32/          gitignored; regenerate via dump-otwin32.ps1
 Per [reverse-engineering-plan.md](reverse-engineering-plan.md), keep matching
 and modernization separate. This handoff is about the matching track.
 
-- **Matching track** — every change must compile under VC4 32-bit and byte-match
-  the original. Ugly is OK if it's correct. No API substitutions, no quality-
-  of-life fixes.
+- **Matching track** — every candidate must compile under VC4 32-bit. Promote
+  `expected_status=match` only after byte closure; keep non-closing semantic
+  work as explicit pure-C++ `wip`. No API substitutions or quality-of-life
+  behavior changes.
 - **Modernization track** — not started. Layer on top once the matching baseline
   is broader.
 
@@ -90,11 +102,14 @@ and modernization separate. This handoff is about the matching track.
 5. **Add a manifest row** to
    [tools/otmatch/functions.vc40-real-cpp.csv](../tools/otmatch/functions.vc40-real-cpp.csv):
    ```
-   "OtFooBar","0xVA","0xRVA","0xSIZE","","","_OtFooBar_RealCpp","mask-ranges","notes"
+   "OtFooBar","Oregon32.exe","0xVA","0xRVA","0xSIZE","","","_OtFooBar_RealCpp","","","match","cpp","mask-ranges","notes"
    ```
-   The `mask-ranges` column lists byte offsets to ignore in the comparison
-   (typically relocation displacements: IAT pointers, internal call rel32s,
-   data global addresses).
+   Set `expected_status` to `match` only when the verifier closes the row; use
+   `wip` for an intentional semantic mismatch. Set `implementation_kind` to
+   `cpp` or `toolchain-lib`; `asm` is recorded only to expose policy debt and
+   receives no progress credit. The `mask` column lists validated
+   address-bearing operands only (relocations, IAT pointers, or direct control
+   transfers); full-function masks are rejected.
 
 6. **Build + verify** (see [Build cheat sheet](#build-cheat-sheet)).
 
@@ -111,12 +126,12 @@ semantic rewrites, not physical moves.
 3. If the new bytes match the original (modulo the manifest mask), delete the
    function body from `_exact/<sub>/` and keep only the readable form. Update
    the manifest row's `candidate_symbol` if needed.
-4. If the new bytes don't match because of VC4 codegen choices the modern
-   toolchain can't reproduce (register allocator, instruction scheduling,
-   peephole branch shape), document the blocker in
-   [docs/exact-to-semantic-backlog.md](exact-to-semantic-backlog.md) and
-   leave the readable rewrite as a `_notes.cpp` companion. The ugly form
-   stays in `_exact/`.
+4. If the new bytes do not match because of VC4 codegen choices, keep the
+   compilable pure-C++ body under `_recovery/`, set the row to
+   `expected_status=wip`, remove its mask, and document the residual in
+   [docs/exact-to-semantic-backlog.md](exact-to-semantic-backlog.md). A legacy
+   `_exact` oracle may remain unselected while it is useful, but it receives no
+   progress credit and must never replace the semantic WIP in the manifest.
 
 ### Investigating a mismatch
 
@@ -139,9 +154,12 @@ Common diff signatures:
 - **Register choice** (`mov eax, ...` vs `mov ecx, ...`): VC4 register allocator
   differs from modern. Often unfixable without source nudges; may need to
   stay in `_exact/` per [feedback memory](../.claude/projects/c--Users-mmc99-source-repos-OTWINRe/memory/feedback_vc4_register_allocator_blocker.md).
-- **Single-byte rel32 displacement diff at a `call` site**: callee moved in the
-  candidate DLL. Update the manifest mask to cover those 4 bytes.
-- **IAT pointer diffs**: not a real mismatch — add the IAT bytes to the mask.
+- **A diff inside a rel32 displacement at a `call` site**: the callee may have
+  moved in the candidate DLL. Prove the four-byte operand boundary before
+  adding a mask, then review the mask-audit result.
+- **IAT pointer diffs**: normalize only the four-byte address operand, then
+  confirm it is supported by relocation/control-transfer evidence. The current
+  shape audit does not yet prove candidate target identity.
 
 ## Build cheat sheet
 
@@ -167,14 +185,40 @@ powershell -NoProfile -ExecutionPolicy Bypass `
   -File tools\otmatch\match-functions.ps1 `
   -ManifestPath tools\otmatch\functions.vc40-real-cpp.csv `
   -OriginalPath "Sample\Oregon Trail CD\OTWIN32\Oregon32.exe" `
+  -OriginalDllPath "Sample\Oregon Trail CD\OTWIN32\OREGON32.DLL" `
   -CandidatePath artifacts\otmatch\vc40\otwin-match-candidates.dll `
   -CandidateMapPath artifacts\otmatch\vc40\otwin-match-candidates.map `
-  -SummaryOnly -AllowMismatches
+  -CandidateLcmtPath artifacts\otmatch\vc40\otwin-match-candidates-lcmt.dll `
+  -CandidateLcmtMapPath artifacts\otmatch\vc40\otwin-match-candidates-lcmt.map `
+  -CandidateDllcrtPath artifacts\otmatch\vc40\otwin-match-candidates-dllcrt.dll `
+  -CandidateDllcrtMapPath artifacts\otmatch\vc40\otwin-match-candidates-dllcrt.map `
+  -ResultsCsvPath artifacts\otmatch\vc40\function-match-results.csv `
+  -SummaryOnly
+
+# Audit the current manifest masks against both original images
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File tools\otmatch\audit-function-masks.ps1 `
+  -ManifestPath tools\otmatch\functions.vc40-real-cpp.csv `
+  -OriginalPath "Sample\Oregon Trail CD\OTWIN32\Oregon32.exe" `
+  -OriginalDllPath "Sample\Oregon Trail CD\OTWIN32\OREGON32.DLL" `
+  -ResultsCsvPath artifacts\otmatch\vc40\mask-audit.csv
+
+# Report policy-compliant instruction coverage from those exact results
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File tools\otmatch\report-progress-metrics.ps1 `
+  -VerifierResultsPath artifacts\otmatch\vc40\function-match-results.csv `
+  -MaskAuditResultsPath artifacts\otmatch\vc40\mask-audit.csv
 
 # Re-extract resources (rarely needed; output gitignored)
 powershell -NoProfile -ExecutionPolicy Bypass `
   -File tools\otresdump\dump-otwin32.ps1
 ```
+
+`match-functions.ps1` writes schema-v2 results containing SHA-256 hashes of
+the manifest, original PEs, candidate PEs, and maps. Always run build, match,
+mask audit, then metrics in that order. The metrics command rejects a changed
+manifest, rebuilt fixture/map, missing row, or metadata mismatch instead of
+reporting stale progress.
 
 ## Open follow-ups
 

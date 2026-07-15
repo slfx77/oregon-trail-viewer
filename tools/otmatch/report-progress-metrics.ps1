@@ -1,6 +1,11 @@
 param(
     [string]$ManifestPath = "tools\otmatch\functions.vc40-real-cpp.csv",
 
+    [Alias("ResultsPath", "MatchResultsPath", "ResultsCsvPath")]
+    [string]$VerifierResultsPath = "artifacts\otmatch\vc40\function-match-results.csv",
+
+    [string]$MaskAuditResultsPath = "artifacts\otmatch\vc40\mask-audit.csv",
+
     [string[]]$FunctionMetricsPath = @(
         "tools\ghidra\otwin32\output\function_metrics_oregon32_exe.csv",
         "tools\ghidra\otwin32\output\function_metrics_oregon32_dll.csv"
@@ -20,6 +25,17 @@ function Get-CsvField($Row, [string]$Name) {
     }
 
     return [string]$property.Value
+}
+
+function Resolve-CsvColumn($ExampleRow, [string]$Purpose, [string[]]$Aliases) {
+    foreach ($alias in $Aliases) {
+        if ($null -ne $ExampleRow.PSObject.Properties[$alias]) {
+            return $alias
+        }
+    }
+
+    throw ("Verifier results are missing the {0} column. Accepted names: {1}." -f
+        $Purpose, ($Aliases -join ", "))
 }
 
 function Parse-Number([string]$Value, [string]$FieldName, [bool]$AllowEmpty = $false) {
@@ -45,6 +61,62 @@ function Parse-Number([string]$Value, [string]$FieldName, [bool]$AllowEmpty = $f
         [System.Globalization.CultureInfo]::InvariantCulture)
 }
 
+function Parse-Boolean([string]$Value, [string]$FieldName) {
+    switch ($Value.Trim().ToLowerInvariant()) {
+        "true" { return $true }
+        "1" { return $true }
+        "yes" { return $true }
+        "match" { return $true }
+        "false" { return $false }
+        "0" { return $false }
+        "no" { return $false }
+        "mismatch" { return $false }
+        default { throw "Invalid Boolean value '$Value' in '$FieldName'." }
+    }
+}
+
+function Get-FileSha256Hex([string]$Path) {
+    $resolvedPath = (Resolve-Path -LiteralPath $Path).Path
+    $stream = [System.IO.File]::OpenRead($resolvedPath)
+    $sha = [System.Security.Cryptography.SHA256]::Create()
+    try {
+        return (($sha.ComputeHash($stream) | ForEach-Object { $_.ToString("x2") }) -join "")
+    }
+    finally {
+        $sha.Dispose()
+        $stream.Dispose()
+    }
+}
+
+function Format-OtHex([uint64]$Value) {
+    return ("0x{0:x8}" -f $Value)
+}
+
+function Normalize-ActualStatus([string]$Value) {
+    switch ($Value.Trim().ToLowerInvariant()) {
+        "match" { return "match" }
+        "matched" { return "match" }
+        "pass" { return "match" }
+        "mismatch" { return "mismatch" }
+        "different" { return "mismatch" }
+        "failed" { return "mismatch" }
+        "error" { return "error" }
+        default { throw "Unknown verifier actual status '$Value'." }
+    }
+}
+
+function Normalize-ImplementationKind([string]$Value) {
+    $kind = $Value.Trim().ToLowerInvariant()
+    switch ($kind) {
+        "cpp" { return "cpp" }
+        "asm" { return "asm" }
+        "toolchain-lib" { return "toolchain-lib" }
+        default {
+            throw ("Unknown implementation_kind '{0}'. Expected cpp, asm, or toolchain-lib." -f $Value)
+        }
+    }
+}
+
 function Format-Percent([uint64]$Part, [uint64]$Whole) {
     if ($Whole -eq 0) {
         return "0.00%"
@@ -54,7 +126,219 @@ function Format-Percent([uint64]$Part, [uint64]$Whole) {
 }
 
 function New-MetricKey([string]$Program, [uint64]$Rva) {
-    return ("{0}|0x{1:x}" -f $Program.ToLowerInvariant(), $Rva)
+    return ("{0}|0x{1:x}" -f $Program.Trim().ToLowerInvariant(), $Rva)
+}
+
+function Get-ProgramImageBase([string]$Program) {
+    if ($Program -ieq "OREGON32.DLL") {
+        return [uint64]0x10000000
+    }
+
+    return [uint64]0x400000
+}
+
+function Get-ManifestRva($Row, [string]$Program) {
+    $rvaText = Get-CsvField $Row "original_rva"
+    if (-not [string]::IsNullOrWhiteSpace($rvaText)) {
+        return Parse-Number $rvaText "manifest.original_rva"
+    }
+
+    $va = Parse-Number (Get-CsvField $Row "original_va") "manifest.original_va"
+    $imageBase = Get-ProgramImageBase $Program
+    if ($va -lt $imageBase) {
+        throw ("Manifest original_va 0x{0:x} is below the image base for {1}." -f $va, $Program)
+    }
+
+    return $va - $imageBase
+}
+
+function Get-ManifestLocator($Row, [uint64]$OriginalRva) {
+    $candidateRva = (Get-CsvField $Row "candidate_rva").Trim()
+    if (-not [string]::IsNullOrWhiteSpace($candidateRva)) {
+        return [pscustomobject]@{
+            Kind = "candidate_rva"
+            Locator = $candidateRva
+            Symbol = ""
+            ObjectQualifier = ""
+        }
+    }
+
+    $candidateVa = (Get-CsvField $Row "candidate_va").Trim()
+    if (-not [string]::IsNullOrWhiteSpace($candidateVa)) {
+        return [pscustomobject]@{
+            Kind = "candidate_va"
+            Locator = $candidateVa
+            Symbol = ""
+            ObjectQualifier = ""
+        }
+    }
+
+    $candidateSymbol = (Get-CsvField $Row "candidate_symbol").Trim()
+    if (-not [string]::IsNullOrWhiteSpace($candidateSymbol)) {
+        return [pscustomobject]@{
+            Kind = "candidate_symbol"
+            Locator = $candidateSymbol
+            Symbol = $candidateSymbol
+            ObjectQualifier = (Get-CsvField $Row "candidate_object").Trim()
+        }
+    }
+
+    return [pscustomobject]@{
+        Kind = "original_rva"
+        Locator = Format-OtHex $OriginalRva
+        Symbol = ""
+        ObjectQualifier = ""
+    }
+}
+
+function Read-Mask([string]$MaskText, [uint64]$Size, [string]$RowName) {
+    if ($Size -gt [uint64][int]::MaxValue) {
+        throw "Function '$RowName' is too large to measure its mask."
+    }
+
+    $masked = New-Object bool[] ([int]$Size)
+    if ([string]::IsNullOrWhiteSpace($MaskText)) {
+        return $masked
+    }
+
+    foreach ($rawPart in ($MaskText -split '[;, ]+')) {
+        if ([string]::IsNullOrWhiteSpace($rawPart)) {
+            continue
+        }
+
+        $part = $rawPart.Trim()
+        if ($part -match '^(.+)-(.+)$') {
+            $start = Parse-Number $Matches[1] "manifest.mask.start"
+            $end = Parse-Number $Matches[2] "manifest.mask.end"
+        }
+        else {
+            $start = Parse-Number $part "manifest.mask.offset"
+            $end = $start
+        }
+
+        if ($end -lt $start) {
+            throw "Mask range '$part' for '$RowName' ends before it starts."
+        }
+        if ($end -ge $Size) {
+            throw "Mask range '$part' for '$RowName' is outside its $Size-byte range."
+        }
+
+        for ($offset = [int]$start; $offset -le [int]$end; $offset++) {
+            $masked[$offset] = $true
+        }
+    }
+
+    return $masked
+}
+
+function Measure-MaskBytes([string]$MaskText, [uint64]$Size, [string]$RowName) {
+    $mask = Read-Mask $MaskText $Size $RowName
+    $count = [uint64]0
+    foreach ($value in $mask) {
+        if ($value) {
+            $count++
+        }
+    }
+
+    return $count
+}
+
+function New-CoverageSummary(
+    [string]$Program,
+    [object[]]$MetricRows,
+    $JoinedByKey,
+    [bool]$Strict,
+    [bool]$MaskShapeAudited = $false) {
+    $matchedFunctions = [uint64]0
+    $matchedInstructions = [uint64]0
+    $matchedBodyBytes = [uint64]0
+    $totalInstructions = [uint64]0
+    $totalBodyBytes = [uint64]0
+
+    foreach ($metric in $MetricRows) {
+        $instructions = Parse-Number (Get-CsvField $metric "instruction_count") "metrics.instruction_count"
+        $bodyBytes = Parse-Number (Get-CsvField $metric "body_bytes") "metrics.body_bytes"
+        $totalInstructions += $instructions
+        $totalBodyBytes += $bodyBytes
+
+        $rva = Parse-Number (Get-CsvField $metric "original_rva") "metrics.original_rva"
+        $key = New-MetricKey $Program $rva
+        if (-not $JoinedByKey.ContainsKey($key)) {
+            continue
+        }
+
+        $joined = $JoinedByKey[$key]
+        $covered = if ($MaskShapeAudited) {
+            [bool]$joined.MaskShapeAuditedMatch
+        }
+        elseif ($Strict) {
+            [bool]$joined.StrictMatch
+        }
+        else {
+            [bool]$joined.MaskedMatch
+        }
+        if ($covered) {
+            $matchedFunctions++
+            $matchedInstructions += $instructions
+            $matchedBodyBytes += $bodyBytes
+        }
+    }
+
+    return [pscustomobject]@{
+        program = $Program
+        matched_functions = $matchedFunctions
+        total_functions = [uint64]$MetricRows.Count
+        function_pct = Format-Percent $matchedFunctions ([uint64]$MetricRows.Count)
+        matched_instructions = $matchedInstructions
+        total_instructions = $totalInstructions
+        instruction_pct = Format-Percent $matchedInstructions $totalInstructions
+        matched_body_bytes = $matchedBodyBytes
+        total_body_bytes = $totalBodyBytes
+        body_byte_pct = Format-Percent $matchedBodyBytes $totalBodyBytes
+    }
+}
+
+function New-OverallCoverageSummary([object[]]$Rows) {
+    $matchedFunctions = [uint64]0
+    $totalFunctions = [uint64]0
+    $matchedInstructions = [uint64]0
+    $totalInstructions = [uint64]0
+    $matchedBodyBytes = [uint64]0
+    $totalBodyBytes = [uint64]0
+    foreach ($row in $Rows) {
+        $matchedFunctions += [uint64]$row.matched_functions
+        $totalFunctions += [uint64]$row.total_functions
+        $matchedInstructions += [uint64]$row.matched_instructions
+        $totalInstructions += [uint64]$row.total_instructions
+        $matchedBodyBytes += [uint64]$row.matched_body_bytes
+        $totalBodyBytes += [uint64]$row.total_body_bytes
+    }
+
+    return [pscustomobject]@{
+        program = "Combined"
+        matched_functions = $matchedFunctions
+        total_functions = $totalFunctions
+        function_pct = Format-Percent $matchedFunctions $totalFunctions
+        matched_instructions = $matchedInstructions
+        total_instructions = $totalInstructions
+        instruction_pct = Format-Percent $matchedInstructions $totalInstructions
+        matched_body_bytes = $matchedBodyBytes
+        total_body_bytes = $totalBodyBytes
+        body_byte_pct = Format-Percent $matchedBodyBytes $totalBodyBytes
+    }
+}
+
+if (-not (Test-Path -LiteralPath $ManifestPath -PathType Leaf)) {
+    throw "Manifest file not found: $ManifestPath"
+}
+if (-not (Test-Path -LiteralPath $VerifierResultsPath -PathType Leaf)) {
+    throw ("Verifier results file not found: {0}. Run match-functions.ps1 with " +
+        "-ResultsCsvPath {0}; progress is never inferred from manifest membership.") -f $VerifierResultsPath
+}
+if (-not (Test-Path -LiteralPath $MaskAuditResultsPath -PathType Leaf)) {
+    throw ("Mask-audit results file not found: {0}. Run audit-function-masks.ps1 with " +
+        "-ResultsCsvPath {0}; the mask-shape-audited lower bound requires current audit evidence.") -f
+        $MaskAuditResultsPath
 }
 
 $metrics = @()
@@ -65,117 +349,620 @@ foreach ($path in $FunctionMetricsPath) {
 
     $metrics += @(Import-Csv (Resolve-Path -LiteralPath $path).Path)
 }
-
 if (-not $IncludeNonText) {
     $metrics = @($metrics | Where-Object {
         [string]::IsNullOrWhiteSpace((Get-CsvField $_ "block")) -or
             (Get-CsvField $_ "block") -ieq ".text"
     })
 }
+if ($metrics.Count -eq 0) {
+    throw "The selected function metrics files contain no rows."
+}
 
 $metricsByKey = @{}
 foreach ($row in $metrics) {
-    $program = Get-CsvField $row "program"
+    $program = (Get-CsvField $row "program").Trim()
+    if ([string]::IsNullOrWhiteSpace($program)) {
+        throw "A function metrics row is missing its program."
+    }
     $rva = Parse-Number (Get-CsvField $row "original_rva") "metrics.original_rva"
     $key = New-MetricKey $program $rva
-    if (-not $metricsByKey.ContainsKey($key)) {
-        $metricsByKey[$key] = $row
-    }
-}
-
-$manifest = @(Import-Csv (Resolve-Path -LiteralPath $ManifestPath).Path)
-$matchedKeys = @{}
-$missingRows = New-Object System.Collections.Generic.List[string]
-
-foreach ($row in $manifest) {
-    $rowProgram = (Get-CsvField $row "program").Trim()
-    if ([string]::IsNullOrWhiteSpace($rowProgram)) {
-        $rowProgram = $ManifestProgram
-    }
-
-    # PE image base differs between Oregon32.exe (0x400000) and OREGON32.DLL
-    # (0x10000000), so original_va must be relativized against the matching
-    # base when only the VA was provided.
-    $imageBase = if ($rowProgram -ieq "OREGON32.DLL") { [uint64]0x10000000 } else { [uint64]0x400000 }
-
-    $rvaText = Get-CsvField $row "original_rva"
-    if ([string]::IsNullOrWhiteSpace($rvaText)) {
-        $vaText = Get-CsvField $row "original_va"
-        if ([string]::IsNullOrWhiteSpace($vaText)) {
-            $missingRows.Add((Get-CsvField $row "name"))
-            continue
-        }
-
-        $rva = (Parse-Number $vaText "manifest.original_va") - $imageBase
-    }
-    else {
-        $rva = Parse-Number $rvaText "manifest.original_rva"
-    }
-
-    $key = New-MetricKey $rowProgram $rva
     if ($metricsByKey.ContainsKey($key)) {
-        $matchedKeys[$key] = $true
+        throw ("Duplicate function metrics row for {0} RVA 0x{1:x}." -f $program, $rva)
     }
-    else {
-        $missingRows.Add((Get-CsvField $row "name"))
+    $metricsByKey[$key] = $row
+}
+
+$resolvedManifestPath = (Resolve-Path -LiteralPath $ManifestPath).Path
+$manifestSha256 = Get-FileSha256Hex $resolvedManifestPath
+$manifest = @(Import-Csv -LiteralPath $resolvedManifestPath)
+if ($manifest.Count -eq 0) {
+    throw "Manifest has no function rows: $ManifestPath"
+}
+
+$manifestByKey = @{}
+foreach ($row in $manifest) {
+    $program = (Get-CsvField $row "program").Trim()
+    if ([string]::IsNullOrWhiteSpace($program)) {
+        $program = $ManifestProgram
+    }
+    $rva = Get-ManifestRva $row $program
+    $key = New-MetricKey $program $rva
+    if ($manifestByKey.ContainsKey($key)) {
+        throw ("Duplicate manifest row for {0} RVA 0x{1:x}." -f $program, $rva)
+    }
+    if (-not $metricsByKey.ContainsKey($key)) {
+        throw ("Manifest row '{0}' ({1} RVA 0x{2:x}) is missing from function metrics." -f
+            (Get-CsvField $row "name"), $program, $rva)
+    }
+    $manifestByKey[$key] = $row
+}
+
+$maskProvenanceRows = @(Import-Csv (Resolve-Path -LiteralPath $MaskAuditResultsPath).Path)
+if ($maskProvenanceRows.Count -eq 0) {
+    throw "Mask-audit results contain no rows: $MaskAuditResultsPath"
+}
+$requiredMaskAuditColumns = @(
+    "name", "program", "original_rva", "function_size", "expected_status",
+    "implementation_kind", "mask", "range_start", "range_end", "range_length",
+    "classification", "validated_bytes", "partial_known_bytes", "unexplained_bytes",
+    "full_function_mask"
+)
+foreach ($column in $requiredMaskAuditColumns) {
+    if ($null -eq $maskProvenanceRows[0].PSObject.Properties[$column]) {
+        throw "Mask-audit results are missing required column '$column'."
     }
 }
 
-$programRows = $metrics |
-    Group-Object { Get-CsvField $_ "program" } |
-    Sort-Object Name |
-    ForEach-Object {
-        $program = $_.Name
-        $totalFunctions = [uint64]$_.Group.Count
-        $totalInstructions = [uint64]0
-        foreach ($row in $_.Group) {
-            $totalInstructions += [uint64](Parse-Number (Get-CsvField $row "instruction_count") "metrics.instruction_count")
+$maskAuditGroups = @{}
+foreach ($auditRow in $maskProvenanceRows) {
+    $program = (Get-CsvField $auditRow "program").Trim()
+    if ([string]::IsNullOrWhiteSpace($program)) {
+        $program = $ManifestProgram
+    }
+    $rva = Parse-Number (Get-CsvField $auditRow "original_rva") "mask_audit.original_rva"
+    $key = New-MetricKey $program $rva
+    if (-not $manifestByKey.ContainsKey($key)) {
+        throw ("Mask-audit row '{0}' ({1} RVA 0x{2:x}) has no manifest row." -f
+            (Get-CsvField $auditRow "name"), $program, $rva)
+    }
+    if (-not $maskAuditGroups.ContainsKey($key)) {
+        $maskAuditGroups[$key] = @()
+    }
+    $maskAuditGroups[$key] = @($maskAuditGroups[$key]) + $auditRow
+}
+
+$maskAuditCleanByKey = @{}
+foreach ($key in $manifestByKey.Keys) {
+    $manifestRow = $manifestByKey[$key]
+    $manifestName = (Get-CsvField $manifestRow "name").Trim()
+    $manifestProgram = (Get-CsvField $manifestRow "program").Trim()
+    if ([string]::IsNullOrWhiteSpace($manifestProgram)) {
+        $manifestProgram = $ManifestProgram
+    }
+    $manifestSize = Parse-Number (Get-CsvField $manifestRow "size") "manifest.size"
+    $manifestMaskText = (Get-CsvField $manifestRow "mask").Trim()
+    $manifestMask = Read-Mask $manifestMaskText $manifestSize $manifestName
+    $auditGroup = @()
+    if ($maskAuditGroups.ContainsKey($key)) {
+        $auditGroup = @($maskAuditGroups[$key])
+    }
+
+    $manifestMaskedByteCount = [uint64]0
+    foreach ($isMasked in $manifestMask) {
+        if ($isMasked) {
+            $manifestMaskedByteCount++
+        }
+    }
+    if ($manifestMaskedByteCount -eq 0) {
+        if ($auditGroup.Count -ne 0) {
+            throw "Mask-audit results contain ranges for maskless manifest row '$manifestName'."
+        }
+        $maskAuditCleanByKey[$key] = $true
+        continue
+    }
+    if ($auditGroup.Count -eq 0) {
+        throw "Mask-audit results are missing masked manifest row '$manifestName'."
+    }
+
+    $auditedMask = New-Object bool[] ([int]$manifestSize)
+    $rowIsClean = $true
+    foreach ($auditRow in $auditGroup) {
+        $auditName = (Get-CsvField $auditRow "name").Trim()
+        if ($auditName -cne $manifestName) {
+            throw "Mask-audit name '$auditName' does not match manifest name '$manifestName' at $key."
+        }
+        $auditProgram = (Get-CsvField $auditRow "program").Trim()
+        if ($auditProgram -cne $manifestProgram) {
+            throw "Mask-audit program '$auditProgram' does not match manifest program '$manifestProgram' for '$manifestName'."
+        }
+        $auditSize = Parse-Number (Get-CsvField $auditRow "function_size") "mask_audit.function_size"
+        if ($auditSize -ne $manifestSize) {
+            throw "Mask-audit function_size $auditSize does not match manifest size $manifestSize for '$manifestName'."
+        }
+        $auditMaskText = (Get-CsvField $auditRow "mask").Trim()
+        if ($auditMaskText -cne $manifestMaskText) {
+            throw "Mask-audit mask does not exactly match the manifest mask for '$manifestName'."
+        }
+        if ((Get-CsvField $auditRow "expected_status").Trim() -cne
+            (Get-CsvField $manifestRow "expected_status").Trim()) {
+            throw "Mask-audit expected_status does not match the manifest for '$manifestName'."
+        }
+        if ((Get-CsvField $auditRow "implementation_kind").Trim() -cne
+            (Get-CsvField $manifestRow "implementation_kind").Trim()) {
+            throw "Mask-audit implementation_kind does not match the manifest for '$manifestName'."
         }
 
-        $matchedFunctions = [uint64]0
-        $matchedInstructions = [uint64]0
-        foreach ($row in $_.Group) {
-            $rva = Parse-Number (Get-CsvField $row "original_rva") "metrics.original_rva"
-            $key = New-MetricKey $program $rva
-            if ($matchedKeys.ContainsKey($key)) {
-                $matchedFunctions++
-                $matchedInstructions += [uint64](Parse-Number (Get-CsvField $row "instruction_count") "metrics.instruction_count")
+        $rangeStart = Parse-Number (Get-CsvField $auditRow "range_start") "mask_audit.range_start"
+        $rangeEnd = Parse-Number (Get-CsvField $auditRow "range_end") "mask_audit.range_end"
+        $rangeLength = Parse-Number (Get-CsvField $auditRow "range_length") "mask_audit.range_length"
+        if ($rangeEnd -lt $rangeStart -or $rangeEnd -ge $manifestSize -or
+            $rangeLength -ne ($rangeEnd - $rangeStart + 1)) {
+            throw "Mask-audit range $rangeStart-$rangeEnd is invalid for '$manifestName'."
+        }
+        for ($offset = [int]$rangeStart; $offset -le [int]$rangeEnd; $offset++) {
+            if ($auditedMask[$offset]) {
+                throw "Mask-audit ranges overlap at offset $offset for '$manifestName'."
             }
+            $auditedMask[$offset] = $true
         }
 
-        [pscustomobject]@{
-            program = $program
-            matched_funcs = $matchedFunctions
-            total_funcs = $totalFunctions
-            func_pct = Format-Percent $matchedFunctions $totalFunctions
-            matched_instr = $matchedInstructions
-            total_instr = $totalInstructions
-            instr_pct = Format-Percent $matchedInstructions $totalInstructions
+        $validatedBytes = Parse-Number (Get-CsvField $auditRow "validated_bytes") "mask_audit.validated_bytes"
+        $partialBytes = Parse-Number (Get-CsvField $auditRow "partial_known_bytes") "mask_audit.partial_known_bytes"
+        $unexplainedBytes = Parse-Number (Get-CsvField $auditRow "unexplained_bytes") "mask_audit.unexplained_bytes"
+        if (($validatedBytes + $partialBytes + $unexplainedBytes) -ne $rangeLength) {
+            throw "Mask-audit byte classifications do not sum to range_length for '$manifestName'."
+        }
+
+        $classification = (Get-CsvField $auditRow "classification").Trim()
+        if ($classification -notin @("full_known_address_operand", "partial_known_operand", "unexplained")) {
+            throw "Unknown mask-audit classification '$classification' for '$manifestName'."
+        }
+        $fullFunctionMask = Parse-Boolean (Get-CsvField $auditRow "full_function_mask") "mask_audit.full_function_mask"
+        $expectedFullFunctionMask = $manifestMaskedByteCount -eq $manifestSize
+        if ($fullFunctionMask -ne $expectedFullFunctionMask) {
+            throw "Mask-audit full_function_mask is inconsistent with the manifest mask for '$manifestName'."
+        }
+        $expectedClassification = if ($fullFunctionMask) {
+            "unexplained"
+        }
+        elseif ($validatedBytes -eq $rangeLength) {
+            "full_known_address_operand"
+        }
+        elseif (($validatedBytes + $partialBytes) -gt 0) {
+            "partial_known_operand"
+        }
+        else {
+            "unexplained"
+        }
+        if ($classification -cne $expectedClassification) {
+            throw ("Mask-audit classification '{0}' is inconsistent with its byte counts; expected '{1}' for '{2}'." -f
+                $classification, $expectedClassification, $manifestName)
+        }
+        if ($classification -ne "full_known_address_operand" -or $fullFunctionMask) {
+            $rowIsClean = $false
         }
     }
 
-$totalFunctionsAll = [uint64]0
-$matchedFunctionsAll = [uint64]0
-$totalInstructionsAll = [uint64]0
-$matchedInstructionsAll = [uint64]0
-foreach ($row in $programRows) {
-    $totalFunctionsAll += [uint64]$row.total_funcs
-    $matchedFunctionsAll += [uint64]$row.matched_funcs
-    $totalInstructionsAll += [uint64]$row.total_instr
-    $matchedInstructionsAll += [uint64]$row.matched_instr
+    for ($offset = 0; $offset -lt $manifestMask.Length; $offset++) {
+        if ($manifestMask[$offset] -ne $auditedMask[$offset]) {
+            throw "Mask-audit ranges do not exactly cover the manifest mask for '$manifestName'."
+        }
+    }
+    $maskAuditCleanByKey[$key] = $rowIsClean
+}
+
+$verifierResults = @(Import-Csv (Resolve-Path -LiteralPath $VerifierResultsPath).Path)
+if ($verifierResults.Count -eq 0) {
+    throw "Verifier results contain no rows: $VerifierResultsPath"
+}
+
+$exampleResult = $verifierResults[0]
+$resultColumns = @{
+    SchemaVersion = Resolve-CsvColumn $exampleResult "result schema version" @("result_schema_version")
+    ManifestSha256 = Resolve-CsvColumn $exampleResult "manifest SHA-256" @("manifest_sha256")
+    Status = Resolve-CsvColumn $exampleResult "actual status" @("actual_status", "status", "match_status", "result")
+    ExpectedStatus = Resolve-CsvColumn $exampleResult "expected status" @("expected_status")
+    Name = Resolve-CsvColumn $exampleResult "function name" @("name", "function_name", "symbol")
+    Program = Resolve-CsvColumn $exampleResult "program" @("program", "target_program", "image")
+    Rva = Resolve-CsvColumn $exampleResult "original RVA" @("original_rva", "rva")
+    OriginalPath = Resolve-CsvColumn $exampleResult "original PE path" @("original_path")
+    OriginalSha256 = Resolve-CsvColumn $exampleResult "original PE SHA-256" @("original_file_sha256")
+    Size = Resolve-CsvColumn $exampleResult "function size" @("size", "function_size", "range_size")
+    ImplementationKind = Resolve-CsvColumn $exampleResult "implementation kind" @("implementation_kind", "implementation", "source_kind", "code_kind")
+    CandidateDll = Resolve-CsvColumn $exampleResult "candidate DLL selector" @("candidate_dll")
+    CandidatePath = Resolve-CsvColumn $exampleResult "candidate PE path" @("candidate_path")
+    CandidateSha256 = Resolve-CsvColumn $exampleResult "candidate PE SHA-256" @("candidate_file_sha256")
+    CandidateMapPath = Resolve-CsvColumn $exampleResult "candidate map path" @("candidate_map_path")
+    CandidateMapSha256 = Resolve-CsvColumn $exampleResult "candidate map SHA-256" @("candidate_map_sha256")
+    CandidateLocatorKind = Resolve-CsvColumn $exampleResult "candidate locator kind" @("candidate_locator_kind")
+    CandidateLocator = Resolve-CsvColumn $exampleResult "candidate locator" @("candidate_locator")
+    CandidateSymbol = Resolve-CsvColumn $exampleResult "candidate symbol" @("candidate_symbol")
+    CandidateObjectQualifier = Resolve-CsvColumn $exampleResult "candidate object qualifier" @("candidate_object_qualifier")
+    Mask = Resolve-CsvColumn $exampleResult "mask text" @("mask")
+    MaskBytes = Resolve-CsvColumn $exampleResult "masked-byte count" @("mask_bytes", "masked_bytes")
+    ComparedBytes = Resolve-CsvColumn $exampleResult "compared-byte count" @("compared_bytes", "evidence_bytes")
+    RawMatch = Resolve-CsvColumn $exampleResult "raw-match state" @("raw_match", "is_raw_match")
+}
+
+$fileHashCache = @{}
+function Assert-CurrentFileHash(
+    [string]$Path,
+    [string]$ExpectedSha256,
+    [string]$Description,
+    [bool]$AllowEmpty) {
+    $trimmedPath = $Path.Trim()
+    $trimmedHash = $ExpectedSha256.Trim().ToLowerInvariant()
+    if ([string]::IsNullOrWhiteSpace($trimmedPath)) {
+        if (-not $AllowEmpty -or -not [string]::IsNullOrWhiteSpace($trimmedHash)) {
+            throw "$Description path/hash metadata is incomplete."
+        }
+        return
+    }
+    if ([string]::IsNullOrWhiteSpace($trimmedHash)) {
+        throw "$Description SHA-256 metadata is missing for '$trimmedPath'."
+    }
+    if (-not (Test-Path -LiteralPath $trimmedPath -PathType Leaf)) {
+        throw "$Description file no longer exists: $trimmedPath"
+    }
+
+    $resolvedPath = (Resolve-Path -LiteralPath $trimmedPath).Path
+    if (-not $fileHashCache.ContainsKey($resolvedPath)) {
+        $fileHashCache[$resolvedPath] = Get-FileSha256Hex $resolvedPath
+    }
+    $actualHash = [string]$fileHashCache[$resolvedPath]
+    if ($actualHash -cne $trimmedHash) {
+        throw ("Stale verifier results: {0} SHA-256 changed for '{1}' (recorded {2}, current {3})." -f
+            $Description, $resolvedPath, $trimmedHash, $actualHash)
+    }
+}
+
+$resultsByKey = @{}
+foreach ($result in $verifierResults) {
+    $schemaVersion = Parse-Number (Get-CsvField $result $resultColumns.SchemaVersion) "verifier.result_schema_version"
+    if ($schemaVersion -ne 2) {
+        throw "Unsupported verifier result_schema_version '$schemaVersion'; expected 2."
+    }
+    $resultManifestSha256 = (Get-CsvField $result $resultColumns.ManifestSha256).Trim().ToLowerInvariant()
+    if ($resultManifestSha256 -cne $manifestSha256) {
+        throw ("Stale verifier results: manifest SHA-256 changed (recorded {0}, current {1})." -f
+            $resultManifestSha256, $manifestSha256)
+    }
+    Assert-CurrentFileHash `
+        (Get-CsvField $result $resultColumns.OriginalPath) `
+        (Get-CsvField $result $resultColumns.OriginalSha256) `
+        "original PE" `
+        $false
+    Assert-CurrentFileHash `
+        (Get-CsvField $result $resultColumns.CandidatePath) `
+        (Get-CsvField $result $resultColumns.CandidateSha256) `
+        "candidate PE" `
+        $false
+    Assert-CurrentFileHash `
+        (Get-CsvField $result $resultColumns.CandidateMapPath) `
+        (Get-CsvField $result $resultColumns.CandidateMapSha256) `
+        "candidate map" `
+        $true
+
+    $program = (Get-CsvField $result $resultColumns.Program).Trim()
+    if ([string]::IsNullOrWhiteSpace($program)) {
+        $program = $ManifestProgram
+    }
+    $rva = Parse-Number (Get-CsvField $result $resultColumns.Rva) "verifier.original_rva"
+    $key = New-MetricKey $program $rva
+    if ($resultsByKey.ContainsKey($key)) {
+        throw ("Duplicate verifier result for {0} RVA 0x{1:x}." -f $program, $rva)
+    }
+    if (-not $manifestByKey.ContainsKey($key)) {
+        throw ("Verifier result '{0}' ({1} RVA 0x{2:x}) has no manifest row." -f
+            (Get-CsvField $result $resultColumns.Name), $program, $rva)
+    }
+    $resultsByKey[$key] = $result
+}
+
+if ($resultsByKey.Count -ne $manifestByKey.Count) {
+    $missing = @($manifestByKey.Keys | Where-Object { -not $resultsByKey.ContainsKey($_) })
+    if ($missing.Count -gt 0) {
+        $examples = @($missing | Select-Object -First 5 | ForEach-Object {
+            Get-CsvField $manifestByKey[$_] "name"
+        })
+        throw ("Verifier results are missing {0} of {1} manifest rows. Examples: {2}." -f
+            $missing.Count, $manifestByKey.Count, ($examples -join ", "))
+    }
+
+    throw ("Verifier result count {0} does not equal manifest row count {1}." -f
+        $resultsByKey.Count, $manifestByKey.Count)
+}
+
+$joinedByKey = @{}
+foreach ($key in $manifestByKey.Keys) {
+    if (-not $resultsByKey.ContainsKey($key)) {
+        throw "Verifier results are missing manifest key '$key'."
+    }
+
+    $manifestRow = $manifestByKey[$key]
+    $result = $resultsByKey[$key]
+    $manifestName = (Get-CsvField $manifestRow "name").Trim()
+    $manifestRowProgram = (Get-CsvField $manifestRow "program").Trim()
+    if ([string]::IsNullOrWhiteSpace($manifestRowProgram)) {
+        $manifestRowProgram = $ManifestProgram
+    }
+    $resultName = (Get-CsvField $result $resultColumns.Name).Trim()
+    if ($resultName -cne $manifestName) {
+        throw ("Verifier result name '{0}' does not match manifest name '{1}' at {2}." -f
+            $resultName, $manifestName, $key)
+    }
+
+    $manifestSize = Parse-Number (Get-CsvField $manifestRow "size") "manifest.size"
+    $resultSize = Parse-Number (Get-CsvField $result $resultColumns.Size) "verifier.size"
+    if ($resultSize -ne $manifestSize) {
+        throw ("Verifier size {0} does not match manifest size {1} for '{2}'." -f
+            $resultSize, $manifestSize, $manifestName)
+    }
+
+    $metricRow = $metricsByKey[$key]
+    $metricRangeSize = Parse-Number (Get-CsvField $metricRow "size") "metrics.size"
+    $metricBodyBytes = Parse-Number (Get-CsvField $metricRow "body_bytes") "metrics.body_bytes"
+    $requiredMetricBytes = [uint64][System.Math]::Max(
+        [double]$metricRangeSize,
+        [double]$metricBodyBytes)
+    if ($manifestSize -lt $requiredMetricBytes) {
+        throw ("Manifest range {0} is smaller than the function-metrics range/body requirement {1} for '{2}'; whole-function coverage cannot be credited." -f
+            $manifestSize, $requiredMetricBytes, $manifestName)
+    }
+
+    $manifestMaskText = (Get-CsvField $manifestRow "mask").Trim()
+    $resultMaskText = (Get-CsvField $result $resultColumns.Mask).Trim()
+    if ($resultMaskText -cne $manifestMaskText) {
+        throw "Verifier mask text does not exactly match the manifest mask for '$manifestName'."
+    }
+    $manifestMaskBytes = Measure-MaskBytes $manifestMaskText $manifestSize $manifestName
+    $resultMaskBytes = Parse-Number (Get-CsvField $result $resultColumns.MaskBytes) "verifier.mask_bytes"
+    $resultComparedBytes = Parse-Number (Get-CsvField $result $resultColumns.ComparedBytes) "verifier.compared_bytes"
+    if ($resultMaskBytes -ne $manifestMaskBytes) {
+        throw ("Verifier mask_bytes {0} does not match the manifest's {1} masked bytes for '{2}'." -f
+            $resultMaskBytes, $manifestMaskBytes, $manifestName)
+    }
+    if ($resultComparedBytes -ne ($manifestSize - $manifestMaskBytes)) {
+        throw ("Verifier compared_bytes {0} does not equal size minus mask_bytes ({1}) for '{2}'." -f
+            $resultComparedBytes, ($manifestSize - $manifestMaskBytes), $manifestName)
+    }
+
+    $manifestExpectedStatus = (Get-CsvField $manifestRow "expected_status").Trim().ToLowerInvariant()
+    $resultExpectedStatus = (Get-CsvField $result $resultColumns.ExpectedStatus).Trim().ToLowerInvariant()
+    if ($resultExpectedStatus -cne $manifestExpectedStatus) {
+        throw ("Verifier expected_status '{0}' does not match manifest value '{1}' for '{2}'." -f
+            $resultExpectedStatus, $manifestExpectedStatus, $manifestName)
+    }
+
+    $manifestCandidateDll = (Get-CsvField $manifestRow "candidate_dll").Trim().ToLowerInvariant()
+    $resultCandidateDll = (Get-CsvField $result $resultColumns.CandidateDll).Trim().ToLowerInvariant()
+    if ($resultCandidateDll -cne $manifestCandidateDll) {
+        throw ("Verifier candidate_dll '{0}' does not match manifest value '{1}' for '{2}'." -f
+            $resultCandidateDll, $manifestCandidateDll, $manifestName)
+    }
+    $originalRva = Get-ManifestRva $manifestRow $manifestRowProgram
+    $manifestLocator = Get-ManifestLocator $manifestRow $originalRva
+    $resultLocatorKind = (Get-CsvField $result $resultColumns.CandidateLocatorKind).Trim()
+    $resultLocator = (Get-CsvField $result $resultColumns.CandidateLocator).Trim()
+    $resultCandidateSymbol = (Get-CsvField $result $resultColumns.CandidateSymbol).Trim()
+    $resultObjectQualifier = (Get-CsvField $result $resultColumns.CandidateObjectQualifier).Trim()
+    if ($resultLocatorKind -cne [string]$manifestLocator.Kind) {
+        throw "Verifier candidate_locator_kind does not match the manifest locator for '$manifestName'."
+    }
+    if ($resultLocator -cne [string]$manifestLocator.Locator) {
+        throw "Verifier candidate_locator does not exactly match the manifest locator for '$manifestName'."
+    }
+    if ($resultCandidateSymbol -cne [string]$manifestLocator.Symbol) {
+        throw "Verifier candidate_symbol does not exactly match the manifest for '$manifestName'."
+    }
+    if ($resultObjectQualifier -cne [string]$manifestLocator.ObjectQualifier) {
+        throw "Verifier candidate_object_qualifier does not exactly match the manifest for '$manifestName'."
+    }
+
+    $actualStatus = Normalize-ActualStatus (Get-CsvField $result $resultColumns.Status)
+    $implementationKind = Normalize-ImplementationKind (Get-CsvField $result $resultColumns.ImplementationKind)
+    $manifestImplementationKind = Normalize-ImplementationKind (
+        Get-CsvField $manifestRow "implementation_kind")
+    if ($implementationKind -cne $manifestImplementationKind) {
+        throw ("Verifier implementation_kind '{0}' does not match manifest value '{1}' for '{2}'." -f
+            $implementationKind, $manifestImplementationKind, $manifestName)
+    }
+    $rawMatch = Parse-Boolean (Get-CsvField $result $resultColumns.RawMatch) "verifier.raw_match"
+    $maskedMatch = $actualStatus -eq "match"
+    if ($rawMatch -and $actualStatus -eq "mismatch") {
+        throw "Verifier reports raw_match=true but actual_status='mismatch' for '$manifestName'."
+    }
+    if ($actualStatus -eq "match" -and $manifestMaskBytes -eq 0 -and -not $rawMatch) {
+        throw "Verifier reports an impossible maskless match with raw_match=false for '$manifestName'."
+    }
+
+    $policyCompliant = $implementationKind -eq "cpp" -or $implementationKind -eq "toolchain-lib"
+    $evidenceBearing = $resultComparedBytes -gt 0
+    $strictMatch = $maskedMatch -and $policyCompliant -and $evidenceBearing
+    $maskShapeAudited = [bool]$maskAuditCleanByKey[$key]
+    $maskShapeAuditedMatch = $strictMatch -and $maskShapeAudited
+
+    $joinedByKey[$key] = [pscustomobject]@{
+        Name = $manifestName
+        Program = $manifestRowProgram
+        MaskedMatch = $maskedMatch
+        StrictMatch = $strictMatch
+        MaskShapeAudited = $maskShapeAudited
+        MaskShapeAuditedMatch = $maskShapeAuditedMatch
+        RawMatch = $rawMatch
+        ActualStatus = $actualStatus
+        ImplementationKind = $implementationKind
+        PolicyCompliant = $policyCompliant
+        EvidenceBearing = $evidenceBearing
+        Size = $manifestSize
+        MaskBytes = $manifestMaskBytes
+        ComparedBytes = $resultComparedBytes
+    }
+}
+
+$programGroups = @($metrics |
+    Group-Object { (Get-CsvField $_ "program").Trim() } |
+    Sort-Object Name)
+
+$maskedCoverage = @()
+$strictCoverage = @()
+$maskShapeAuditedCoverage = @()
+foreach ($group in $programGroups) {
+    $maskedCoverage += New-CoverageSummary $group.Name @($group.Group) $joinedByKey $false $false
+    $strictCoverage += New-CoverageSummary $group.Name @($group.Group) $joinedByKey $true $false
+    $maskShapeAuditedCoverage += New-CoverageSummary $group.Name @($group.Group) $joinedByKey $true $true
+}
+$maskedCoverage += New-OverallCoverageSummary $maskedCoverage
+$strictCoverage += New-OverallCoverageSummary $strictCoverage
+$maskShapeAuditedCoverage += New-OverallCoverageSummary $maskShapeAuditedCoverage
+
+$matchedRows = @($joinedByKey.Values | Where-Object { $_.MaskedMatch })
+$maskedMatchedRows = @($matchedRows | Where-Object { $_.MaskBytes -gt 0 })
+$maskedMatchRangeBytes = [uint64]0
+$acceptedMaskBytes = [uint64]0
+$acceptedComparedBytes = [uint64]0
+foreach ($row in $matchedRows) {
+    $maskedMatchRangeBytes += [uint64]$row.Size
+    $acceptedMaskBytes += [uint64]$row.MaskBytes
+    $acceptedComparedBytes += [uint64]$row.ComparedBytes
+}
+
+$allMaskRows = @($joinedByKey.Values | Where-Object { $_.MaskBytes -gt 0 })
+$allRangeBytes = [uint64]0
+$allMaskBytes = [uint64]0
+foreach ($row in $joinedByKey.Values) {
+    $allRangeBytes += [uint64]$row.Size
+    $allMaskBytes += [uint64]$row.MaskBytes
+}
+
+$rawMatches = @($matchedRows | Where-Object { $_.RawMatch })
+$zeroEvidenceRows = @($joinedByKey.Values | Where-Object { -not $_.EvidenceBearing })
+$asmMatches = @($matchedRows | Where-Object { $_.ImplementationKind -eq "asm" })
+$cppMatches = @($matchedRows | Where-Object { $_.ImplementationKind -eq "cpp" -and $_.EvidenceBearing })
+$toolchainMatches = @($matchedRows | Where-Object { $_.ImplementationKind -eq "toolchain-lib" -and $_.EvidenceBearing })
+$maskShapeCleanRows = @($joinedByKey.Values | Where-Object {
+    $_.MaskBytes -gt 0 -and $_.MaskShapeAudited
+})
+$maskShapeDebtRows = @($joinedByKey.Values | Where-Object {
+    $_.MaskBytes -gt 0 -and -not $_.MaskShapeAudited
+})
+
+$maskAuditRows = @()
+$joinedGroups = @($joinedByKey.Values | Group-Object Program | Sort-Object Name)
+foreach ($group in $joinedGroups) {
+    $groupMatches = @($group.Group | Where-Object { $_.MaskedMatch })
+    $groupMaskedMatches = @($groupMatches | Where-Object { $_.MaskBytes -gt 0 })
+    $groupRawMatches = @($groupMatches | Where-Object { $_.RawMatch })
+    $groupRangeBytes = [uint64]0
+    $groupMaskBytes = [uint64]0
+    foreach ($row in $groupMatches) {
+        $groupRangeBytes += [uint64]$row.Size
+        $groupMaskBytes += [uint64]$row.MaskBytes
+    }
+    $maskAuditRows += [pscustomobject]@{
+        program = $group.Name
+        matched_rows = [uint64]$groupMatches.Count
+        raw_matches = [uint64]$groupRawMatches.Count
+        masked_rows = [uint64]$groupMaskedMatches.Count
+        mask_bytes = $groupMaskBytes
+        matched_range_bytes = $groupRangeBytes
+        mask_pct = Format-Percent $groupMaskBytes $groupRangeBytes
+    }
+}
+$maskAuditRows += [pscustomobject]@{
+    program = "Combined"
+    matched_rows = [uint64]$matchedRows.Count
+    raw_matches = [uint64]$rawMatches.Count
+    masked_rows = [uint64]$maskedMatchedRows.Count
+    mask_bytes = $acceptedMaskBytes
+    matched_range_bytes = $maskedMatchRangeBytes
+    mask_pct = Format-Percent $acceptedMaskBytes $maskedMatchRangeBytes
 }
 
 Write-Host ""
-Write-Host "OTWIN decompilation progress metrics"
-Write-Host ("Manifest: {0}" -f (Resolve-Path -LiteralPath $ManifestPath).Path)
-Write-Host ("Matched manifest rows: {0}" -f $manifest.Count)
-if ($missingRows.Count -gt 0) {
-    Write-Host ("Manifest rows missing from function metrics: {0}" -f $missingRows.Count)
+Write-Host "OTWIN verifier-backed decompilation progress"
+Write-Host ("Manifest:         {0}" -f (Resolve-Path -LiteralPath $ManifestPath).Path)
+Write-Host ("Verifier results: {0}" -f (Resolve-Path -LiteralPath $VerifierResultsPath).Path)
+Write-Host ("Mask audit:       {0}" -f (Resolve-Path -LiteralPath $MaskAuditResultsPath).Path)
+Write-Host ("Validated result rows: {0}/{0}" -f $manifest.Count)
+Write-Host ("Actual verifier status: match={0}, mismatch={1}, error={2}" -f
+    @($joinedByKey.Values | Where-Object { $_.ActualStatus -eq "match" }).Count,
+    @($joinedByKey.Values | Where-Object { $_.ActualStatus -eq "mismatch" }).Count,
+    @($joinedByKey.Values | Where-Object { $_.ActualStatus -eq "error" }).Count)
+
+Write-Host ""
+Write-Host "Provisional masked coverage (actual verifier status; masked target identity is not proven)"
+$maskedCoverage |
+    Select-Object program,
+        @{Name="functions"; Expression={ "{0}/{1}" -f $_.matched_functions, $_.total_functions }}, function_pct,
+        @{Name="instructions"; Expression={ "{0}/{1}" -f $_.matched_instructions, $_.total_instructions }}, instruction_pct,
+        @{Name="body_bytes"; Expression={ "{0}/{1}" -f $_.matched_body_bytes, $_.total_body_bytes }}, body_byte_pct |
+    Format-Table -AutoSize
+
+Write-Host ""
+Write-Host "Policy-compliant provisional masked coverage (cpp + toolchain-lib; asm and zero-byte comparisons excluded)"
+$strictCoverage |
+    Select-Object program,
+        @{Name="functions"; Expression={ "{0}/{1}" -f $_.matched_functions, $_.total_functions }}, function_pct,
+        @{Name="instructions"; Expression={ "{0}/{1}" -f $_.matched_instructions, $_.total_instructions }}, instruction_pct,
+        @{Name="body_bytes"; Expression={ "{0}/{1}" -f $_.matched_body_bytes, $_.total_body_bytes }}, body_byte_pct |
+    Format-Table -AutoSize
+
+Write-Host ""
+Write-Host "Mask-shape-audited lower bound (cpp + toolchain-lib; partial/unexplained mask rows excluded)"
+Write-Host "Audit scope: original-image operand-shape heuristic only; candidate target identity is not validated."
+$maskShapeAuditedCoverage |
+    Select-Object program,
+        @{Name="functions"; Expression={ "{0}/{1}" -f $_.matched_functions, $_.total_functions }}, function_pct,
+        @{Name="instructions"; Expression={ "{0}/{1}" -f $_.matched_instructions, $_.total_instructions }}, instruction_pct,
+        @{Name="body_bytes"; Expression={ "{0}/{1}" -f $_.matched_body_bytes, $_.total_body_bytes }}, body_byte_pct |
+    Format-Table -AutoSize
+Write-Host ("Masked manifest rows by audit shape: clean={0}, debt={1}" -f
+    $maskShapeCleanRows.Count, $maskShapeDebtRows.Count)
+
+Write-Host ""
+Write-Host "Accepted implementation breakdown"
+@(
+    [pscustomobject]@{ implementation = "cpp"; matched_rows = $cppMatches.Count; policy_covered = $true }
+    [pscustomobject]@{ implementation = "toolchain-lib"; matched_rows = $toolchainMatches.Count; policy_covered = $true }
+    [pscustomobject]@{ implementation = "asm"; matched_rows = $asmMatches.Count; policy_covered = $false }
+) | Format-Table -AutoSize
+Write-Host ("Zero-byte comparison rows: {0} (never counted as policy coverage)" -f $zeroEvidenceRows.Count)
+
+Write-Host ""
+Write-Host "Mask and raw-match audit"
+$maskAuditRows | Format-Table -AutoSize
+Write-Host ("Compared bytes in accepted matches: {0}/{1} ({2})" -f
+    $acceptedComparedBytes, $maskedMatchRangeBytes, (Format-Percent $acceptedComparedBytes $maskedMatchRangeBytes))
+Write-Host ("All manifest mask debt:        {0} bytes across {1} rows ({2} of {3} range bytes)" -f
+    $allMaskBytes, $allMaskRows.Count, (Format-Percent $allMaskBytes $allRangeBytes), $allRangeBytes)
+
+$overallStrict = $strictCoverage[-1]
+$strictInstructions = [uint64]$overallStrict.matched_instructions
+$totalInstructions = [uint64]$overallStrict.total_instructions
+if ($totalInstructions -gt 0 -and $strictInstructions -lt $totalInstructions) {
+    $currentPercent = ([double]$strictInstructions / [double]$totalInstructions) * 100.0
+    $nextCheckpoint = ([System.Math]::Floor($currentPercent / 5.0) + 1.0) * 5.0
+
+    Write-Host ""
+    Write-Host "Next provisional evidence-bearing instruction checkpoints"
+    $checkpointRows = @()
+    for ($index = 0; $index -lt 3 -and $nextCheckpoint -le 100.0; $index++) {
+        $targetInstructions = [uint64][System.Math]::Ceiling(
+            ([double]$totalInstructions * $nextCheckpoint) / 100.0)
+        $needed = if ($targetInstructions -gt $strictInstructions) {
+            $targetInstructions - $strictInstructions
+        }
+        else {
+            [uint64]0
+        }
+        $checkpointRows += [pscustomobject]@{
+            checkpoint = ("{0:n0}%" -f $nextCheckpoint)
+            target_instructions = $targetInstructions
+            additional_needed = $needed
+        }
+        $nextCheckpoint += 5.0
+    }
+    $checkpointRows | Format-Table -AutoSize
 }
-
-Write-Host ""
-$programRows | Format-Table -AutoSize
-
-Write-Host ""
-Write-Host ("Overall matched functions:    {0}/{1} ({2})" -f $matchedFunctionsAll, $totalFunctionsAll, (Format-Percent $matchedFunctionsAll $totalFunctionsAll))
-Write-Host ("Overall matched instructions: {0}/{1} ({2})" -f $matchedInstructionsAll, $totalInstructionsAll, (Format-Percent $matchedInstructionsAll $totalInstructionsAll))

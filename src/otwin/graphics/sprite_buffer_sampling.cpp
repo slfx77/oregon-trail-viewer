@@ -7,7 +7,7 @@
 #pragma pack(push, 1)
 struct SpriteBufferSampler_00410cf0_47pct {
     char reserved_00[8];
-    unsigned char* source_pixels;
+    unsigned char* volatile source_pixels;
     unsigned short source_frame;
     unsigned short source_columns_per_row;
     char reserved_10[0x1c];
@@ -19,6 +19,7 @@ struct SpriteBufferSampler_00410cf0_47pct {
     short OtSampleSpriteBufferPixelAlt3_00410cf0_47pct(short x, short y) const;
     short OtSampleSpriteBufferPixelAlt4_00410cf0_47pct(short x, short y) const;
     short OtSampleSpriteBufferPixelAlt5_00410cf0_47pct(short x, short y) const;
+    short OtSampleSpriteBufferPixelAlt10_00410cf0_47pct(short x, short y) const;
 };
 #pragma pack(pop)
 
@@ -251,5 +252,42 @@ short SpriteBufferSampler_00410cf0_47pct::OtSampleSpriteBufferPixelAlt5_00410cf0
     return static_cast<short>(static_cast<signed char>(source_pixels[offset]));
 
 OutOfBounds:
+    return -1;
+}
+
+/**
+ * Near-closure for the recovered sampler.  The const 16-bit width keeps VC4's
+ * original width/x register pairing and leaves only the row-product operand
+ * choice different from the release binary.
+ */
+short SpriteBufferSampler_00410cf0_47pct::OtSampleSpriteBufferPixelAlt10_00410cf0_47pct(
+    short x,
+    short y) const
+{
+    register short x_local;
+    unsigned short columns;
+    short stride;
+
+    if (source_pixels == 0) {
+        return -1;
+    }
+
+    const unsigned short width = source_width;
+    x_local = x;
+    if ((int)x_local < (int)(unsigned int)width && x_local >= 0) {
+        const short y_local = y;
+        if ((int)y_local < (int)(unsigned int)source_height && y_local >= 0) {
+            columns = source_columns_per_row;
+            if (((unsigned int)columns * (unsigned int)width & 3) == 0) {
+                stride = (short)(width * columns);
+            } else {
+                stride = (short)((width * columns - (width * columns & 3)) + 4);
+            }
+
+            return (short)(signed char)source_pixels[
+                (unsigned short)(source_frame * width + stride * y_local + x_local - 1)];
+        }
+    }
+
     return -1;
 }

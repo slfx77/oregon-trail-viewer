@@ -17,16 +17,35 @@ cmake --build build --target otresdump
 powershell -ExecutionPolicy Bypass -File tools\otresdump\dump-otwin32.ps1
 ```
 
+For whole-PE reconstruction work, add `-PreserveResourceOrder`. The normal
+mode emits a deterministic canonical `.res`; the opt-in mode follows the
+original PE resource payload-address order. That is necessary for physical
+`.rsrc` reconstruction but is not sufficient when the surrounding product
+link layout differs. In the current DLL product target it leaves only 2,124
+linker-generated resource-directory timestamp bytes different; the incomplete
+EXE diagnostic still has a shifted `.rsrc` layout. Both modes preserve every
+resource identity and payload byte that the Windows resource APIs can load.
+The original EXE also enumerates one malformed `#LINE` phantom entry that those
+APIs cannot load; `otresdump` reports and skips it. Treat the whole-PE comparator,
+not the extracted-tree round trip, as the complete `.rsrc` identity gate.
+
+With ordered resources, the current DLL product-WIP has 23,599,012 of
+23,601,152 matching whole-file positions (99.990933%). The strict pure-C++ EXE
+does not link; its explicitly unsafe, non-runnable diagnostic is only about
+21.32% positionally equal. These are whole-image reconstruction measurements,
+not permission to commit the extracted assets or evidence of recovered-source
+completion.
+
 This produces, per source binary:
 
-- `<rt_kind>/<lang>/<id>.<ext>` — every PE resource as raw bytes (one file
+- `<rt_kind>/<lang>/<id>.<ext>` — every readable PE resource as raw bytes (one file
   per `(type, name, language)` triple, mirroring the PE resource directory).
 - `<basename>.rc` — a Microsoft RC script that cross-references the raw
   bytes. Human-readable; **does not round-trip cleanly** for standard typed
   resources (BITMAP, ICON, DIALOG, MENU, STRING, ...) because `rc.exe`
   parses-and-reserializes them.
 - `<basename>.res` — a Microsoft `.res` file emitted directly with raw
-  payload bytes for every resource. **Canonical re-embed format** for the
+  payload bytes for every readable resource. **Canonical re-embed format** for the
   byte-identical matching pipeline; feed to `link.exe` (or `cvtres.exe`)
   rather than going through `rc.exe`.
 
