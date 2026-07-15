@@ -3,28 +3,31 @@
 This backlog tracks the accepted VC4 byte-matched rows that still rely on
 low-level exact C++ promotions instead of readable semantic C++.
 
-Current denominator (after the 2026-07-14 verification and provenance audit):
+Current denominator (after the 2026-07-15 verification and provenance audit):
 
-- Total functions: `787` (EXE) + `69` (DLL) = `856`
-- Active manifest byte-match baseline: **`721/856`**. The 135 failures are
-  deliberate pure-C++ recovery candidates and are the
-  current reshape queue, not accidental regressions.
+- Total functions: `788` (EXE) + `69` (DLL) = `857`.
+- Active manifest byte-match baseline: **`705/857`** (`82.26%` by function).
+  The other `152` rows are deliberate pure-C++ WIPs; the verifier reports zero
+  regressions and zero errors.
 - Last full byte-perfect manifest verification before the WIP redirect:
   `856/856` on 2026-05-21.
-- Inventory denominators: EXE `787` functions / `61,483` instructions; DLL
-  `69` functions / `2,753` instructions.
-- Provisional policy-compliant masked coverage is **`25,859/64,236`
-  instructions (40.26%)**.
-  The 721 passing rows select 530 C++ and 191 original-toolchain library
-  implementations; no ASM row receives credit.
-- Excluding all 96 partial mask-evidence rows gives a conservative
-  mask-shape-audited lower bound of `625` functions,
-  `18,612/64,236` instructions (28.97%), and `57,767/206,819` body bytes
-  (27.93%). The 45% checkpoint requires another 3,048 verified instructions.
-- The strict pure-C++/no-ASM EXE graph currently fails to link with 75
-  unresolved dependencies. Its opt-in non-runnable diagnostic is only about
-  21.32% positionally equal to the original. The DLL product-WIP links and is
-  99.990933% positionally equal, but is resource-dominated.
+- Inventory denominators: EXE `788` functions / `61,746` instructions /
+  `199,963` body bytes; DLL `69` functions / `2,753` instructions / `7,765`
+  body bytes.
+- Provisional policy-compliant masked coverage is **`24,543/64,499`
+  instructions (`38.05%`)** and `74,310/207,728` body bytes (`35.77%`). The
+  next 40% checkpoint requires another `1,257` verified instructions; the 45%
+  checkpoint is `4,482` instructions away.
+- Excluding partial mask evidence gives a conservative mask-shape-audited
+  lower bound of **`18,179/64,499` instructions (`28.18%`)**.
+- The canonical no-ASM Product EXE now links under VC4 without `/FORCE` from
+  `161` Product objects plus the synthetic CRT anchor, with zero recovery
+  objects and zero unresolved symbols. This proves strict symbol closure, not
+  a runnable or complete game: the synthetic `WinMain` returns `0`. The linked
+  image is `20.797302%` positionally equal to the original as a whole and
+  `2.546313%` equal in `.text`; both are layout-sensitive diagnostics, not
+  semantic-completion scores; the whole-file count can move by a few linker
+  timestamp bytes between clean builds.
 - Product semantic rows now require product-tree source: no ASM, readable
   domain names, subsystem headers, and byte closure. Buildable recovery WIP
   candidates do not count as product semantic until they move out of
@@ -39,7 +42,7 @@ Current denominator (after the 2026-07-14 verification and provenance audit):
 ## Historical session log
 
 All dated counts below describe the named session and are retained as recovery
-provenance. They do not supersede the current 2026-07-14 baseline above.
+provenance. They do not supersede the current 2026-07-15 baseline above.
 
 - Historical 2026-06-05 WIP verification: `728/856` after promoting
   `FUN_00404950_00004950` from the reccmp-guided product-tree source in

@@ -9,16 +9,17 @@
 
 #include "app_runtime.h"
 
-extern "C" int (__stdcall *PTR_IsWindowEnabled_0042c070_37pct)(void*) = 0;
-extern "C" int (__stdcall *PTR_EnableWindow_0042c070_37pct)(void*, int) = 0;
-extern "C" void* (__stdcall *PTR_GetDlgItem_0042a510_37pct)(void*, int) = 0;
-extern "C" int (__stdcall *PTR_ShowWindow_0042a510_37pct)(void*, int) = 0;
-extern "C" int (__stdcall *PTR_GetWindowTextLengthA_0040feb0_37pct)(void*) = 0;
-extern "C" long (__stdcall *PTR_SendMessageA_0040feb0_37pct)(
-    void*,
-    unsigned int,
-    unsigned int,
-    long) = 0;
+extern "C" __declspec(dllimport) int __stdcall IsWindowEnabled(void*);
+extern "C" __declspec(dllimport) int __stdcall EnableWindow(void*, int);
+extern "C" __declspec(dllimport) void* __stdcall GetDlgItem(void*, int);
+extern "C" __declspec(dllimport) int __stdcall ShowWindow(void*, int);
+
+#define PTR_IsWindowEnabled_0042c070_37pct IsWindowEnabled
+#define PTR_EnableWindow_0042c070_37pct EnableWindow
+#define PTR_GetDlgItem_0042a510_37pct GetDlgItem
+#define PTR_ShowWindow_0042a510_37pct ShowWindow
+#define PTR_GetWindowTextLengthA_0040feb0_37pct GetWindowTextLengthA
+#define PTR_SendMessageA_0040feb0_37pct SendMessageA
 
 #pragma comment(lib, "user32.lib")
 

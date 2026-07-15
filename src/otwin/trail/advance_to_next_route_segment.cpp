@@ -37,6 +37,10 @@ extern "C" RouteDescriptor_004198e0* g_activeRouteDescriptor;
 extern "C" GraveSiteRuntime_004198e0* g_graveSiteRuntime;
 
 extern "C" short __cdecl OtRandomBelowDependency_004198e0(int maximum);
+extern "C" int __cdecl OtRandomBelow_RealCpp(int maximum);
+extern "C" void __stdcall OtLoadRouteDescriptor_RealCpp(short route_id);
+extern "C" void __fastcall OtRefreshGraveEpitaphIniCache_00411fd0_RealCpp(
+    void* state);
 
 #pragma optimize("s", off)
 #pragma optimize("t", on)
@@ -70,17 +74,23 @@ void JourneyState_004198e0::OtAdvanceToNextRouteSegment_RealCpp(short branch_cho
     }
 }
 
-extern "C" short __cdecl OtRandomBelowDependency_004198e0(int)
+#pragma code_seg(".otsem")
+extern "C" short __cdecl OtRandomBelowDependency_004198e0(int maximum)
 {
-    return 0;
+    int random_value = OtRandomBelow_RealCpp(maximum);
+    return static_cast<short>(random_value);
 }
 
-void RouteDescriptor_004198e0::OtLoadRouteDescriptorDependency_004198e0(short)
+void RouteDescriptor_004198e0::OtLoadRouteDescriptorDependency_004198e0(
+    short route_id)
 {
+    OtLoadRouteDescriptor_RealCpp(route_id);
 }
 
 void GraveSiteRuntime_004198e0::OtRefreshGraveSiteTrackerDependency_004198e0()
 {
+    OtRefreshGraveEpitaphIniCache_00411fd0_RealCpp(this);
 }
+#pragma code_seg()
 
 #pragma optimize("", on)

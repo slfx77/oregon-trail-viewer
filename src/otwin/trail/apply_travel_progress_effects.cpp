@@ -5,12 +5,16 @@
 #endif
 
 #pragma pack(push, 1)
-struct TrailDateState_00419f60 {
-    void OtAdvanceGameDateDependency_00419f60();
+struct TrailDateState_00419280 {
+    void OtAdvanceGameDate_RealCpp();
 };
 
-struct GraveSiteRuntime_00419f60 {
-    int OtShouldTriggerGraveSiteEventDependency_00419f60();
+struct GraveSiteMarker_00412220_Product {
+    char reserved_00[0x48];
+};
+
+struct JourneyState_00419bd0 {
+    void OtApplyTrailStepProgress_RealCpp(int progress_percent);
 };
 
 struct JourneyState_00419f60 {
@@ -19,12 +23,8 @@ struct JourneyState_00419f60 {
     char reserved_05c[0x38];
     short delay_days;
     char reserved_096[0x8e];
-    TrailDateState_00419f60 calendar_state;
+    TrailDateState_00419280 calendar_state;
 
-    void OtApplyTrailStepProgressDependency_00419f60(unsigned int progress_percent);
-    void OtAdvanceWeatherStateDependency_00419f60();
-    void OtConsumeDailyFoodDependency_00419f60();
-    void OtAdvancePartyHealthStateDependency_00419f60();
     void OtApplyTravelProgressEffects_RealCpp(unsigned int progress_percent);
     void OtApplyTravelProgressEffectsAlt1_00419f60(unsigned int progress_percent);
     void OtApplyTravelProgressEffectsAlt2_00419f60(unsigned int progress_percent);
@@ -37,46 +37,20 @@ struct JourneyState_00419f60 {
 };
 #pragma pack(pop)
 
-extern "C" GraveSiteRuntime_00419f60* g_graveSiteRuntime;
-extern "C" void __cdecl OtTriggerTrailEventByIdDependency_00419f60(short event_id);
-extern "C" void __cdecl OtRollTrailRandomEventsDependency_00419f60();
+extern "C" GraveSiteMarker_00412220_Product* g_graveSiteRuntime;
+extern "C" int __fastcall OtShouldTriggerGraveSiteEvent_00412220_Product(
+    GraveSiteMarker_00412220_Product* marker);
+extern "C" void __fastcall OtAdvanceWeatherState_004199a0_ProductWip(
+    JourneyState_00419f60* journey);
+extern "C" void __fastcall OtConsumeDailyFood_00419b50_Product(
+    JourneyState_00419f60* journey);
+extern "C" void __fastcall OtAdvancePartyHealthState_00419d40_ProductWip(
+    JourneyState_00419f60* journey);
+extern "C" void __cdecl OtTriggerTrailEventById_RealCpp(short event_id);
+extern "C" void __cdecl OtRollTrailRandomEvents_00418d50_ProductWip();
 
 #pragma optimize("s", off)
 #pragma optimize("t", on)
-
-void TrailDateState_00419f60::OtAdvanceGameDateDependency_00419f60()
-{
-}
-
-int GraveSiteRuntime_00419f60::OtShouldTriggerGraveSiteEventDependency_00419f60()
-{
-    return 0;
-}
-
-void JourneyState_00419f60::OtApplyTrailStepProgressDependency_00419f60(
-    unsigned int)
-{
-}
-
-void JourneyState_00419f60::OtAdvanceWeatherStateDependency_00419f60()
-{
-}
-
-void JourneyState_00419f60::OtConsumeDailyFoodDependency_00419f60()
-{
-}
-
-void JourneyState_00419f60::OtAdvancePartyHealthStateDependency_00419f60()
-{
-}
-
-extern "C" void __cdecl OtTriggerTrailEventByIdDependency_00419f60(short)
-{
-}
-
-extern "C" void __cdecl OtRollTrailRandomEventsDependency_00419f60()
-{
-}
 
 // Applies travel progress for the current day, clears completed travel-delay
 // flags, then advances trail food, weather, health, and random event state.
@@ -85,11 +59,12 @@ void JourneyState_00419f60::OtApplyTravelProgressEffects_RealCpp(
 {
     register JourneyState_00419f60* journey = this;
 
-    journey->calendar_state.OtAdvanceGameDateDependency_00419f60();
+    journey->calendar_state.OtAdvanceGameDate_RealCpp();
 
     unsigned short route_stop_flags = journey->route_stop_flags;
     if ((route_stop_flags & 0x10) == 0 && (route_stop_flags & 0x60) == 0) {
-        journey->OtApplyTrailStepProgressDependency_00419f60(progress_percent);
+        reinterpret_cast<JourneyState_00419bd0*>(journey)->
+            OtApplyTrailStepProgress_RealCpp((int)progress_percent);
     } else {
         short delay_days = static_cast<short>(journey->delay_days - 1);
         journey->delay_days = delay_days;
@@ -113,14 +88,15 @@ void JourneyState_00419f60::OtApplyTravelProgressEffects_RealCpp(
         }
     }
 
-    if (g_graveSiteRuntime->OtShouldTriggerGraveSiteEventDependency_00419f60() != 0) {
-        OtTriggerTrailEventByIdDependency_00419f60(0x0c);
+    if (OtShouldTriggerGraveSiteEvent_00412220_Product(
+            g_graveSiteRuntime) != 0) {
+        OtTriggerTrailEventById_RealCpp(0x0c);
     }
 
-    journey->OtAdvanceWeatherStateDependency_00419f60();
-    journey->OtConsumeDailyFoodDependency_00419f60();
-    journey->OtAdvancePartyHealthStateDependency_00419f60();
-    OtRollTrailRandomEventsDependency_00419f60();
+    OtAdvanceWeatherState_004199a0_ProductWip(journey);
+    OtConsumeDailyFood_00419b50_Product(journey);
+    OtAdvancePartyHealthState_00419d40_ProductWip(journey);
+    OtRollTrailRandomEvents_00418d50_ProductWip();
 }
 
 // Offset-oriented variant that follows Ghidra's storage reloads closely.
@@ -131,10 +107,11 @@ void JourneyState_00419f60::OtApplyTravelProgressEffectsAlt1_00419f60(
     unsigned short route_stop_flags;
     short delay_days;
 
-    journey->calendar_state.OtAdvanceGameDateDependency_00419f60();
+    journey->calendar_state.OtAdvanceGameDate_RealCpp();
     route_stop_flags = *(unsigned short*)((char*)journey + 0x5a);
     if (((route_stop_flags & 0x10) == 0) && ((route_stop_flags & 0x60) == 0)) {
-        journey->OtApplyTrailStepProgressDependency_00419f60(progress_percent);
+        reinterpret_cast<JourneyState_00419bd0*>(journey)->
+            OtApplyTrailStepProgress_RealCpp((int)progress_percent);
     } else {
         delay_days = (short)(*(short*)((char*)journey + 0x94) - 1);
         *(short*)((char*)journey + 0x94) = delay_days;
@@ -154,13 +131,14 @@ void JourneyState_00419f60::OtApplyTravelProgressEffectsAlt1_00419f60(
         }
     }
 
-    if (g_graveSiteRuntime->OtShouldTriggerGraveSiteEventDependency_00419f60() != 0) {
-        OtTriggerTrailEventByIdDependency_00419f60(0x0c);
+    if (OtShouldTriggerGraveSiteEvent_00412220_Product(
+            g_graveSiteRuntime) != 0) {
+        OtTriggerTrailEventById_RealCpp(0x0c);
     }
-    journey->OtAdvanceWeatherStateDependency_00419f60();
-    journey->OtConsumeDailyFoodDependency_00419f60();
-    journey->OtAdvancePartyHealthStateDependency_00419f60();
-    OtRollTrailRandomEventsDependency_00419f60();
+    OtAdvanceWeatherState_004199a0_ProductWip(journey);
+    OtConsumeDailyFood_00419b50_Product(journey);
+    OtAdvancePartyHealthState_00419d40_ProductWip(journey);
+    OtRollTrailRandomEvents_00418d50_ProductWip();
 }
 
 // Keeps the active-delay flag as a distinct 16-bit temporary so the first
@@ -173,7 +151,7 @@ void JourneyState_00419f60::OtApplyTravelProgressEffectsAlt2_00419f60(
     unsigned short route_stop_flags;
     short delay_days;
 
-    journey->calendar_state.OtAdvanceGameDateDependency_00419f60();
+    journey->calendar_state.OtAdvanceGameDate_RealCpp();
 
     route_stop_flags = journey->route_stop_flags;
     active_delay_flag = route_stop_flags;
@@ -200,17 +178,19 @@ void JourneyState_00419f60::OtApplyTravelProgressEffectsAlt2_00419f60(
             }
         }
     } else {
-        journey->OtApplyTrailStepProgressDependency_00419f60(progress_percent);
+        reinterpret_cast<JourneyState_00419bd0*>(journey)->
+            OtApplyTrailStepProgress_RealCpp((int)progress_percent);
     }
 
-    if (g_graveSiteRuntime->OtShouldTriggerGraveSiteEventDependency_00419f60() != 0) {
-        OtTriggerTrailEventByIdDependency_00419f60(0x0c);
+    if (OtShouldTriggerGraveSiteEvent_00412220_Product(
+            g_graveSiteRuntime) != 0) {
+        OtTriggerTrailEventById_RealCpp(0x0c);
     }
 
-    journey->OtAdvanceWeatherStateDependency_00419f60();
-    journey->OtConsumeDailyFoodDependency_00419f60();
-    journey->OtAdvancePartyHealthStateDependency_00419f60();
-    OtRollTrailRandomEventsDependency_00419f60();
+    OtAdvanceWeatherState_004199a0_ProductWip(journey);
+    OtConsumeDailyFood_00419b50_Product(journey);
+    OtAdvancePartyHealthState_00419d40_ProductWip(journey);
+    OtRollTrailRandomEvents_00418d50_ProductWip();
 }
 
 // Signed-short locals avoid AX-special immediate forms on some VC4 16-bit
@@ -222,12 +202,13 @@ void JourneyState_00419f60::OtApplyTravelProgressEffectsAlt3_00419f60(
     short route_stop_flags;
     short active_delay_flag;
 
-    journey->calendar_state.OtAdvanceGameDateDependency_00419f60();
+    journey->calendar_state.OtAdvanceGameDate_RealCpp();
     route_stop_flags = *(short*)((char*)journey + 0x5a);
     active_delay_flag = route_stop_flags;
     active_delay_flag = (short)(active_delay_flag & 0x10);
     if (active_delay_flag == 0 && (route_stop_flags & 0x60) == 0) {
-        journey->OtApplyTrailStepProgressDependency_00419f60(progress_percent);
+        reinterpret_cast<JourneyState_00419bd0*>(journey)->
+            OtApplyTrailStepProgress_RealCpp((int)progress_percent);
     } else {
         short delay_days = (short)(*(short*)((char*)journey + 0x94) - 1);
         *(short*)((char*)journey + 0x94) = delay_days;
@@ -249,14 +230,15 @@ void JourneyState_00419f60::OtApplyTravelProgressEffectsAlt3_00419f60(
         }
     }
 
-    if (g_graveSiteRuntime->OtShouldTriggerGraveSiteEventDependency_00419f60() != 0) {
-        OtTriggerTrailEventByIdDependency_00419f60(0x0c);
+    if (OtShouldTriggerGraveSiteEvent_00412220_Product(
+            g_graveSiteRuntime) != 0) {
+        OtTriggerTrailEventById_RealCpp(0x0c);
     }
 
-    journey->OtAdvanceWeatherStateDependency_00419f60();
-    journey->OtConsumeDailyFoodDependency_00419f60();
-    journey->OtAdvancePartyHealthStateDependency_00419f60();
-    OtRollTrailRandomEventsDependency_00419f60();
+    OtAdvanceWeatherState_004199a0_ProductWip(journey);
+    OtConsumeDailyFood_00419b50_Product(journey);
+    OtAdvancePartyHealthState_00419d40_ProductWip(journey);
+    OtRollTrailRandomEvents_00418d50_ProductWip();
 }
 
 void JourneyState_00419f60::OtApplyTravelProgressEffectsAlt4_00419f60(
@@ -267,12 +249,13 @@ void JourneyState_00419f60::OtApplyTravelProgressEffectsAlt4_00419f60(
     register short active_delay_flag;
     short delay_days;
 
-    journey->calendar_state.OtAdvanceGameDateDependency_00419f60();
+    journey->calendar_state.OtAdvanceGameDate_RealCpp();
     route_stop_flags = *(short*)((char*)journey + 0x5a);
     active_delay_flag = route_stop_flags;
     active_delay_flag = (short)(active_delay_flag & 0x10);
     if (active_delay_flag == 0 && (route_stop_flags & 0x60) == 0) {
-        journey->OtApplyTrailStepProgressDependency_00419f60(progress_percent);
+        reinterpret_cast<JourneyState_00419bd0*>(journey)->
+            OtApplyTrailStepProgress_RealCpp((int)progress_percent);
     } else {
         delay_days = (short)(*(short*)((char*)journey + 0x94) - 1);
         *(short*)((char*)journey + 0x94) = delay_days;
@@ -294,14 +277,15 @@ void JourneyState_00419f60::OtApplyTravelProgressEffectsAlt4_00419f60(
         }
     }
 
-    if (g_graveSiteRuntime->OtShouldTriggerGraveSiteEventDependency_00419f60() != 0) {
-        OtTriggerTrailEventByIdDependency_00419f60(0x0c);
+    if (OtShouldTriggerGraveSiteEvent_00412220_Product(
+            g_graveSiteRuntime) != 0) {
+        OtTriggerTrailEventById_RealCpp(0x0c);
     }
 
-    journey->OtAdvanceWeatherStateDependency_00419f60();
-    journey->OtConsumeDailyFoodDependency_00419f60();
-    journey->OtAdvancePartyHealthStateDependency_00419f60();
-    OtRollTrailRandomEventsDependency_00419f60();
+    OtAdvanceWeatherState_004199a0_ProductWip(journey);
+    OtConsumeDailyFood_00419b50_Product(journey);
+    OtAdvancePartyHealthState_00419d40_ProductWip(journey);
+    OtRollTrailRandomEvents_00418d50_ProductWip();
 }
 
 void JourneyState_00419f60::OtApplyTravelProgressEffectsAlt5_00419f60(
@@ -312,12 +296,13 @@ void JourneyState_00419f60::OtApplyTravelProgressEffectsAlt5_00419f60(
     short active_delay_flag;
     short delay_days;
 
-    journey->calendar_state.OtAdvanceGameDateDependency_00419f60();
+    journey->calendar_state.OtAdvanceGameDate_RealCpp();
     route_stop_flags = *(short*)((char*)journey + 0x5a);
     active_delay_flag = route_stop_flags;
     active_delay_flag = (short)(active_delay_flag & 0x10);
     if (active_delay_flag == 0 && (route_stop_flags & 0x60) == 0) {
-        journey->OtApplyTrailStepProgressDependency_00419f60(progress_percent);
+        reinterpret_cast<JourneyState_00419bd0*>(journey)->
+            OtApplyTrailStepProgress_RealCpp((int)progress_percent);
     } else {
         delay_days = (short)(*(short*)((char*)journey + 0x94) - 1);
         *(short*)((char*)journey + 0x94) = delay_days;
@@ -339,14 +324,15 @@ void JourneyState_00419f60::OtApplyTravelProgressEffectsAlt5_00419f60(
         }
     }
 
-    if (g_graveSiteRuntime->OtShouldTriggerGraveSiteEventDependency_00419f60() != 0) {
-        OtTriggerTrailEventByIdDependency_00419f60(0x0c);
+    if (OtShouldTriggerGraveSiteEvent_00412220_Product(
+            g_graveSiteRuntime) != 0) {
+        OtTriggerTrailEventById_RealCpp(0x0c);
     }
 
-    journey->OtAdvanceWeatherStateDependency_00419f60();
-    journey->OtConsumeDailyFoodDependency_00419f60();
-    journey->OtAdvancePartyHealthStateDependency_00419f60();
-    OtRollTrailRandomEventsDependency_00419f60();
+    OtAdvanceWeatherState_004199a0_ProductWip(journey);
+    OtConsumeDailyFood_00419b50_Product(journey);
+    OtAdvancePartyHealthState_00419d40_ProductWip(journey);
+    OtRollTrailRandomEvents_00418d50_ProductWip();
 }
 
 void JourneyState_00419f60::OtApplyTravelProgressEffectsAlt6_00419f60(
@@ -357,12 +343,13 @@ void JourneyState_00419f60::OtApplyTravelProgressEffectsAlt6_00419f60(
     register unsigned short active_delay_flag;
     short delay_days;
 
-    journey->calendar_state.OtAdvanceGameDateDependency_00419f60();
+    journey->calendar_state.OtAdvanceGameDate_RealCpp();
     route_stop_flags = *(short*)((char*)journey + 0x5a);
     active_delay_flag = (unsigned short)route_stop_flags;
     active_delay_flag = (unsigned short)(active_delay_flag & 0x10);
     if (active_delay_flag == 0 && (route_stop_flags & 0x60) == 0) {
-        journey->OtApplyTrailStepProgressDependency_00419f60(progress_percent);
+        reinterpret_cast<JourneyState_00419bd0*>(journey)->
+            OtApplyTrailStepProgress_RealCpp((int)progress_percent);
     } else {
         delay_days = (short)(*(short*)((char*)journey + 0x94) - 1);
         *(short*)((char*)journey + 0x94) = delay_days;
@@ -384,14 +371,15 @@ void JourneyState_00419f60::OtApplyTravelProgressEffectsAlt6_00419f60(
         }
     }
 
-    if (g_graveSiteRuntime->OtShouldTriggerGraveSiteEventDependency_00419f60() != 0) {
-        OtTriggerTrailEventByIdDependency_00419f60(0x0c);
+    if (OtShouldTriggerGraveSiteEvent_00412220_Product(
+            g_graveSiteRuntime) != 0) {
+        OtTriggerTrailEventById_RealCpp(0x0c);
     }
 
-    journey->OtAdvanceWeatherStateDependency_00419f60();
-    journey->OtConsumeDailyFoodDependency_00419f60();
-    journey->OtAdvancePartyHealthStateDependency_00419f60();
-    OtRollTrailRandomEventsDependency_00419f60();
+    OtAdvanceWeatherState_004199a0_ProductWip(journey);
+    OtConsumeDailyFood_00419b50_Product(journey);
+    OtAdvancePartyHealthState_00419d40_ProductWip(journey);
+    OtRollTrailRandomEvents_00418d50_ProductWip();
 }
 
 void JourneyState_00419f60::OtApplyTravelProgressEffectsAlt7_00419f60(
@@ -402,12 +390,13 @@ void JourneyState_00419f60::OtApplyTravelProgressEffectsAlt7_00419f60(
     short active_delay_flag;
     short route_stop_flags;
 
-    journey->calendar_state.OtAdvanceGameDateDependency_00419f60();
+    journey->calendar_state.OtAdvanceGameDate_RealCpp();
     route_stop_flags = *(short*)((char*)journey + 0x5a);
     active_delay_flag = route_stop_flags;
     active_delay_flag = (short)(active_delay_flag & 0x10);
     if (active_delay_flag == 0 && (route_stop_flags & 0x60) == 0) {
-        journey->OtApplyTrailStepProgressDependency_00419f60(progress_percent);
+        reinterpret_cast<JourneyState_00419bd0*>(journey)->
+            OtApplyTrailStepProgress_RealCpp((int)progress_percent);
     } else {
         delay_days = (short)(*(short*)((char*)journey + 0x94) - 1);
         *(short*)((char*)journey + 0x94) = delay_days;
@@ -429,14 +418,15 @@ void JourneyState_00419f60::OtApplyTravelProgressEffectsAlt7_00419f60(
         }
     }
 
-    if (g_graveSiteRuntime->OtShouldTriggerGraveSiteEventDependency_00419f60() != 0) {
-        OtTriggerTrailEventByIdDependency_00419f60(0x0c);
+    if (OtShouldTriggerGraveSiteEvent_00412220_Product(
+            g_graveSiteRuntime) != 0) {
+        OtTriggerTrailEventById_RealCpp(0x0c);
     }
 
-    journey->OtAdvanceWeatherStateDependency_00419f60();
-    journey->OtConsumeDailyFoodDependency_00419f60();
-    journey->OtAdvancePartyHealthStateDependency_00419f60();
-    OtRollTrailRandomEventsDependency_00419f60();
+    OtAdvanceWeatherState_004199a0_ProductWip(journey);
+    OtConsumeDailyFood_00419b50_Product(journey);
+    OtAdvancePartyHealthState_00419d40_ProductWip(journey);
+    OtRollTrailRandomEvents_00418d50_ProductWip();
 }
 
 void JourneyState_00419f60::OtApplyTravelProgressEffectsAlt8_00419f60(
@@ -447,12 +437,13 @@ void JourneyState_00419f60::OtApplyTravelProgressEffectsAlt8_00419f60(
     short route_stop_flags;
     short active_delay_flag;
 
-    journey->calendar_state.OtAdvanceGameDateDependency_00419f60();
+    journey->calendar_state.OtAdvanceGameDate_RealCpp();
     route_stop_flags = *(short*)((char*)journey + 0x5a);
     active_delay_flag = route_stop_flags;
     active_delay_flag = (short)(active_delay_flag & 0x10);
     if (active_delay_flag == 0 && (route_stop_flags & 0x60) == 0) {
-        journey->OtApplyTrailStepProgressDependency_00419f60(progress_percent);
+        reinterpret_cast<JourneyState_00419bd0*>(journey)->
+            OtApplyTrailStepProgress_RealCpp((int)progress_percent);
     } else {
         delay_days = (short)(*(short*)((char*)journey + 0x94) - 1);
         *(short*)((char*)journey + 0x94) = delay_days;
@@ -474,14 +465,15 @@ void JourneyState_00419f60::OtApplyTravelProgressEffectsAlt8_00419f60(
         }
     }
 
-    if (g_graveSiteRuntime->OtShouldTriggerGraveSiteEventDependency_00419f60() != 0) {
-        OtTriggerTrailEventByIdDependency_00419f60(0x0c);
+    if (OtShouldTriggerGraveSiteEvent_00412220_Product(
+            g_graveSiteRuntime) != 0) {
+        OtTriggerTrailEventById_RealCpp(0x0c);
     }
 
-    journey->OtAdvanceWeatherStateDependency_00419f60();
-    journey->OtConsumeDailyFoodDependency_00419f60();
-    journey->OtAdvancePartyHealthStateDependency_00419f60();
-    OtRollTrailRandomEventsDependency_00419f60();
+    OtAdvanceWeatherState_004199a0_ProductWip(journey);
+    OtConsumeDailyFood_00419b50_Product(journey);
+    OtAdvancePartyHealthState_00419d40_ProductWip(journey);
+    OtRollTrailRandomEvents_00418d50_ProductWip();
 }
 
 #pragma optimize("", on)

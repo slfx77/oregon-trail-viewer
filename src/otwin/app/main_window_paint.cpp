@@ -12,7 +12,8 @@
 extern "C" void* g_gamePalette_00404880 = 0;
 extern "C" int g_waveAudioAvailable_00404880 = 0;
 
-extern "C" void __cdecl FUN_00404950_00004950_Exact_RealCpp(void* dc);
+extern "C" void __cdecl OtMainWindowCommandLatch_00004950_ProductPf_20260605_ReccmpWip(
+    void* dc);
 
 struct PositionedBitmap_0040b7b0_Semantic {
     char storage[0x28];
@@ -59,7 +60,7 @@ void MainWindowPaintState_00404880::OtPaintMainWindow_00404880_RealCpp()
     if (should_start_overlay_timer != 0) {
         active_overlay->OtBlitWrappedPositionedBitmap_0040b7b0_Semantic(dc, 0, 0);
         if (g_waveAudioAvailable_00404880 == 0) {
-            FUN_00404950_00004950_Exact_RealCpp(dc);
+            OtMainWindowCommandLatch_00004950_ProductPf_20260605_ReccmpWip(dc);
         }
         overlay_timer = SetTimer(main_window, 0x02bc, 0x0fa0, 0);
     }

@@ -15,12 +15,14 @@ struct ControlNotificationDispatcher_00404a70 {
 };
 #pragma pack(pop)
 
-extern "C" int (__stdcall *PTR_IsWindow_00404a70)(void* window) = 0;
-extern "C" long (__stdcall *PTR_SendMessageA_00404a70)(
+extern "C" __declspec(dllimport) int __stdcall IsWindow(void* window);
+extern "C" __declspec(dllimport) long __stdcall SendMessageA(
     void* window,
     unsigned int message,
     unsigned int wparam,
-    long lparam) = 0;
+    long lparam);
+
+#pragma comment(lib, "user32.lib")
 
 #pragma optimize("s", off)
 #pragma optimize("t", on)
@@ -32,29 +34,29 @@ int ControlNotificationDispatcher_00404a70::
 {
     register ControlNotificationDispatcher_00404a70* dispatcher = this;
 
-    if (PTR_IsWindow_00404a70(dispatcher->target_window) == 0) {
+    if (IsWindow(dispatcher->target_window) == 0) {
         return 0;
     }
 
     switch (notification_id & 0x0ffff) {
     case 0x6e:
-        PTR_SendMessageA_00404a70(dispatcher->target_window, 0x00c7, 0, 0);
+        SendMessageA(dispatcher->target_window, 0x00c7, 0, 0);
         return 0;
 
     case 0x6f:
-        PTR_SendMessageA_00404a70(dispatcher->target_window, 0x0300, 0, 0);
+        SendMessageA(dispatcher->target_window, 0x0300, 0, 0);
         return 0;
 
     case 0x70:
-        PTR_SendMessageA_00404a70(dispatcher->target_window, 0x0301, 0, 0);
+        SendMessageA(dispatcher->target_window, 0x0301, 0, 0);
         return 0;
 
     case 0x71:
-        PTR_SendMessageA_00404a70(dispatcher->target_window, 0x0302, 0, 0);
+        SendMessageA(dispatcher->target_window, 0x0302, 0, 0);
         return 0;
 
     case 0x72:
-        PTR_SendMessageA_00404a70(dispatcher->target_window, 0x0303, 0, 0);
+        SendMessageA(dispatcher->target_window, 0x0303, 0, 0);
         break;
     }
 

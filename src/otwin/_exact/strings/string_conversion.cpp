@@ -220,6 +220,7 @@ extern "C" void* __cdecl AdjustPointer_RealCpp(
 }
 
 // Loads the route descriptor resource copied into the global active-route block.
+#if defined(OTWIN_ENABLE_STAGED_ROUTE_DESCRIPTOR_LOADER)
 extern "C" void __stdcall OtLoadRouteDescriptor_RealCpp(short route_id)
 {
     unsigned short resource_name = static_cast<unsigned short>(route_id);
@@ -238,6 +239,7 @@ extern "C" void __stdcall OtLoadRouteDescriptor_RealCpp(short route_id)
 
     PTR_FreeResource_00424dd0(resource_handle);
 }
+#endif
 
 // Resets the VC runtime multibyte-character tables to single-byte mode.
 extern "C" void __cdecl setSBCS_RealCpp()

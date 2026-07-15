@@ -4,10 +4,12 @@
 #error "This match-candidate file must be compiled with 32-bit MSVC."
 #endif
 
-typedef unsigned int (__stdcall *TimeGetTimeFn_00426b70)();
+#include "../graphics/sprite_blitter_runtime.h"
 
-extern "C" TimeGetTimeFn_00426b70 PTR_timeGetTime_00426b70 = 0;
+extern "C" __declspec(dllimport) unsigned long __stdcall timeGetTime(void);
 extern "C" int __cdecl OtRandomBelow_RealCpp(int upper_bound);
+
+#pragma comment(lib, "winmm.lib")
 
 #pragma pack(push, 1)
 struct RaftObstacleSprite_00426b70 {
@@ -21,7 +23,6 @@ struct RaftObstacleSprite_00426b70 {
     char reserved_2c[8];
     short course_index;
 
-    void OtResetSpriteBlitterBitmapInfo_00426b70_RealCpp();
 };
 
 struct RaftingState_00426b70 {
@@ -36,10 +37,6 @@ struct RaftingState_00426b70 {
 };
 #pragma pack(pop)
 
-void RaftObstacleSprite_00426b70::OtResetSpriteBlitterBitmapInfo_00426b70_RealCpp()
-{
-}
-
 #pragma optimize("s", off)
 #pragma optimize("t", on)
 
@@ -47,7 +44,7 @@ void RaftingState_00426b70::OtRiver_BeginRaftSession_00426b70_RealCpp()
 {
     register RaftingState_00426b70* state = this;
     register unsigned int chosen_slot = 0xffffffff;
-    register unsigned int tick = PTR_timeGetTime_00426b70();
+    register unsigned int tick = timeGetTime();
 
     if (state->raft_descent_frame <= 0x32) {
         if ((unsigned int)(OtRandomBelow_RealCpp(1000) + 2000) <=
@@ -82,7 +79,8 @@ void RaftingState_00426b70::OtRiver_BeginRaftSession_00426b70_RealCpp()
                 (*sprite)->active_state = 1;
                 (*sprite)->horizontal_flip =
                     (short)OtRandomBelow_RealCpp(2);
-                (*sprite)->OtResetSpriteBlitterBitmapInfo_00426b70_RealCpp();
+                reinterpret_cast<SpriteBlitter_00410660_Product*>(*sprite)->
+                    OtResetSpriteBlitterBitmapInfo_Product_004107b0();
             }
         }
     }

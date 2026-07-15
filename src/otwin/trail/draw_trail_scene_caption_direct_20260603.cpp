@@ -4,10 +4,10 @@
 #error "This match-candidate file must be compiled with 32-bit MSVC."
 #endif
 
-extern "C" void* g_journeyState_0042af80;
-extern "C" void* g_resourceModule_0042af80;
-extern "C" void* g_captionBrush_0042af80;
-extern "C" void* g_captionFont_0042af80;
+extern "C" void* g_journeyState;
+extern "C" void* g_resourceModule;
+extern "C" void* g_sharedDialogBackgroundBrush_004390c0;
+extern "C" void* g_dialogFont_004390d8_00405320;
 
 // These unused declarations are intentionally retained: removing them changes
 // VC4 register allocation for the direct-import caption drawing closure.
@@ -129,7 +129,7 @@ void TrailSceneCaptionState_0042af80_20260603::
         0x7a0 +
         (static_cast<int>(
             reinterpret_cast<TrailSceneCaptionJourney_0042af80_20260603*>(
-                g_journeyState_0042af80)->scene_index) * 5 * 8))
+                g_journeyState)->scene_index) * 5 * 8))
         ->OtBlitWrappedPositionedBitmap_0040b7b0_Semantic(
             device_context,
             0,
@@ -139,11 +139,16 @@ void TrailSceneCaptionState_0042af80_20260603::
     caption_rect.right = state->caption_right_base - 15;
     caption_rect.top = state->caption_top_base + 5;
     caption_rect.bottom = caption_rect.top + 0x16;
-    FillRect(device_context, &caption_rect, g_captionBrush_0042af80);
+    FillRect(
+        device_context,
+        &caption_rect,
+        g_sharedDialogBackgroundBrush_004390c0);
 
     SetBkMode(device_context, 1);
     SetTextColor(device_context, 0);
-    old_font = SelectObject(device_context, g_captionFont_0042af80);
+    old_font = SelectObject(
+        device_context,
+        g_dialogFont_004390d8_00405320);
     register unsigned int old_align = SetTextAlign(device_context, 6);
 
     unsigned long* clear = reinterpret_cast<unsigned long*>(caption_text);
@@ -152,11 +157,11 @@ void TrailSceneCaptionState_0042af80_20260603::
     }
 
     LoadStringA(
-        g_resourceModule_0042af80,
+        g_resourceModule,
         static_cast<unsigned int>(
             static_cast<int>(
                 reinterpret_cast<TrailSceneCaptionJourney_0042af80_20260603*>(
-                    g_journeyState_0042af80)->scene_index) + 0x70),
+                    g_journeyState)->scene_index) + 0x70),
         caption_text,
         0x27);
 

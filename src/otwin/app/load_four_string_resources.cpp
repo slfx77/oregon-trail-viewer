@@ -12,10 +12,20 @@ struct Rect_00403830 {
     long bottom;
 };
 
-struct PositionedStringResource_00403830 {
-    void OtLoadPositionedStringResourceDependency_00403830(
+struct PositionedBitmapDescriptorState_0040ba40 {
+    char reserved_00[0x10];
+    short left;
+    short top;
+    short width;
+    short height;
+    int left_int;
+    int top_int;
+    int right;
+    int bottom;
+
+    int OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
         void* module,
-        unsigned int resource_id);
+        short descriptor_id);
 };
 
 struct FourStringResourceOwner_00403830 {
@@ -35,16 +45,11 @@ struct FourStringResourceOwner_00403830 {
 #pragma pack(pop)
 
 extern "C" void* g_resourceModule_00403830 = 0;
-extern "C" int (__stdcall *PTR_GetClientRect_00403830)(
+extern "C" __declspec(dllimport) int __stdcall GetClientRect(
     void* window,
-    Rect_00403830* rect) = 0;
+    Rect_00403830* rect);
 
-void PositionedStringResource_00403830::
-    OtLoadPositionedStringResourceDependency_00403830(
-        void*,
-        unsigned int)
-{
-}
+#pragma comment(lib, "user32.lib")
 
 #pragma optimize("s", off)
 #pragma optimize("t", on)
@@ -55,22 +60,22 @@ void FourStringResourceOwner_00403830::
     Rect_00403830 client_rect;
     register FourStringResourceOwner_00403830* owner = this;
 
-    PTR_GetClientRect_00403830(owner->window, &client_rect);
+    GetClientRect(owner->window, &client_rect);
 
-    ((PositionedStringResource_00403830*)((char*)owner + 0x14))->
-        OtLoadPositionedStringResourceDependency_00403830(
+    ((PositionedBitmapDescriptorState_0040ba40*)((char*)owner + 0x14))->
+        OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
             g_resourceModule_00403830,
             0x0bb8);
-    ((PositionedStringResource_00403830*)((char*)owner + 0x3c))->
-        OtLoadPositionedStringResourceDependency_00403830(
+    ((PositionedBitmapDescriptorState_0040ba40*)((char*)owner + 0x3c))->
+        OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
             g_resourceModule_00403830,
             0x0bb9);
-    ((PositionedStringResource_00403830*)((char*)owner + 0x64))->
-        OtLoadPositionedStringResourceDependency_00403830(
+    ((PositionedBitmapDescriptorState_0040ba40*)((char*)owner + 0x64))->
+        OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
             g_resourceModule_00403830,
             0x0bba);
-    ((PositionedStringResource_00403830*)((char*)owner + 0x8c))->
-        OtLoadPositionedStringResourceDependency_00403830(
+    ((PositionedBitmapDescriptorState_0040ba40*)((char*)owner + 0x8c))->
+        OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
             g_resourceModule_00403830,
             0x0bbb);
 

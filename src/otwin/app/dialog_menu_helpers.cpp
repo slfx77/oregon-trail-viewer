@@ -6,24 +6,21 @@
 
 #include "app_runtime.h"
 
-extern "C" int (__stdcall *PTR_DialogBoxParamA_00401530_38pct)(
+extern "C" __declspec(dllimport) int __stdcall DialogBoxParamA(
     void*,
     const char*,
     void*,
     void*,
-    long) = 0;
-extern "C" int (__stdcall *PTR_UpdateWindow_00401530_38pct)(void*) = 0;
-extern "C" void* (__stdcall *PTR_GetMenu_00405720_38pct)(void*) = 0;
-extern "C" void* (__stdcall *PTR_GetSubMenu_00405720_38pct)(void*, int) = 0;
-extern "C" unsigned int (__stdcall *PTR_GetMenuState_00405720_38pct)(
-    void*,
-    unsigned int,
-    unsigned int) = 0;
-extern "C" unsigned int (__stdcall *PTR_CheckMenuItem_00405720_38pct)(
-    void*,
-    unsigned int,
-    unsigned int) = 0;
-extern "C" int (__stdcall *PTR_DrawMenuBar_00405720_38pct)(void*) = 0;
+    long);
+extern "C" __declspec(dllimport) int __stdcall UpdateWindow(void*);
+
+#define PTR_DialogBoxParamA_00401530_38pct DialogBoxParamA
+#define PTR_UpdateWindow_00401530_38pct UpdateWindow
+#define PTR_GetMenu_00405720_38pct GetMenu
+#define PTR_GetSubMenu_00405720_38pct GetSubMenu
+#define PTR_GetMenuState_00405720_38pct GetMenuState
+#define PTR_CheckMenuItem_00405720_38pct CheckMenuItem
+#define PTR_DrawMenuBar_00405720_38pct DrawMenuBar
 
 #pragma comment(lib, "user32.lib")
 

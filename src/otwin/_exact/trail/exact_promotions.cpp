@@ -11,9 +11,7 @@
 #error "This match-candidate file must be compiled with 32-bit MSVC."
 #endif
 
-extern "C" void* g_appInstance;
 extern "C" void* g_resourceModule;
-extern "C" const char g_delayDaysFormat[] = "";
 extern "C" void* PTR_OtSetTrailEventPendingState_00437010 = 0;
 
 extern "C" void* (__stdcall *PTR_FindResourceA_00416320)(
@@ -25,12 +23,6 @@ extern "C" void* (__stdcall *PTR_LoadResource_00416320)(
     void* resource_info) = 0;
 extern "C" void* (__stdcall *PTR_LockResource_00416320)(void* resource_data) = 0;
 extern "C" void* (__stdcall *PTR_FreeResource_00416320)(void* resource_data) = 0;
-extern "C" void* PTR_LoadStringA_0041ac20 = 0;
-extern "C" int (__cdecl *PTR_wsprintfA_0041ac20)(
-    char* buffer,
-    const char* format,
-    ...) = 0;
-
 extern "C" void* __cdecl memcpy(void* destination, const void* source, unsigned int size);
 #pragma intrinsic(memcpy)
 
@@ -53,12 +45,6 @@ struct TrailEventDescriptor_00416320 {
     TrailEventDescriptor_00416320* OtLoadTrailEventDescriptor_RealCpp(unsigned int resource_id);
 };
 
-struct DelayTextState_0041ac20 {
-    char reserved_00[0x12];
-    char delay_text[1];
-
-    void OtFormatDelayDaysText_RealCpp(short days);
-};
 #pragma pack(pop)
 
 #pragma optimize("s", off)
@@ -99,20 +85,6 @@ TrailEventDescriptor_00416320::OtLoadTrailEventDescriptor_RealCpp(
     memcpy(descriptor_dwords, source, sizeof(descriptor_dwords) + sizeof(descriptor_tail));
     PTR_FreeResource_00416320(resource_data);
     return this;
-}
-
-// Formats the short trail-delay caption using the singular/plural day string
-// resource selected by the delay amount.
-void DelayTextState_0041ac20::OtFormatDelayDaysText_RealCpp(short days)
-{
-    char unit_text[8];
-    reinterpret_cast<int (__stdcall *)(void*, unsigned int, char*, int)>(
-        PTR_LoadStringA_0041ac20)(
-        g_appInstance,
-        static_cast<unsigned int>((days > 1) + 0x22f),
-        unit_text,
-        sizeof(unit_text));
-    PTR_wsprintfA_0041ac20(delay_text, g_delayDaysFormat, static_cast<int>(days), unit_text);
 }
 
 #pragma optimize("", on)

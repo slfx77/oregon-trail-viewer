@@ -24,12 +24,23 @@ extern "C" int __cdecl OtRunSharedMessageDialog_00401e70_RealCpp(
 extern "C" short __fastcall OtCountLivingPartyMembers_RealCpp(
     const JourneyState_0042a590* journey);
 
-extern "C" const char kTrailCannotContinueNoOneAbleText_0042a590[] = "";
-extern "C" const char kTrailCannotContinueNoFoodText_0042a590[] = "";
-extern "C" const char kTrailCannotContinueNoOxenText_0042a590[] = "";
-extern "C" const char kTrailCannotContinueDiedText_0042a590[] = "";
-extern "C" const char kTrailCannotContinueHealthText_0042a590[] = "";
-extern "C" const char kTrailCannotContinueCaption_0042a590[] = "";
+extern "C" const char kTrailNeedWagonWheelText_0042a590[] =
+    "You can't continue because you need a wagon wheel.  You will have to "
+    "trade for one.";
+extern "C" const char kTrailNeedWagonAxleText_0042a590[] =
+    "You can't continue because you need an axle.  You will have to trade "
+    "for one.";
+extern "C" const char kTrailNeedWagonTongueText_0042a590[] =
+    "You can't continue because you need a wagon tongue.  You will have to "
+    "trade for one.";
+extern "C" const char kTrailNoOxenText_0042a590[] =
+    "You can't continue because you don't have any oxen.  You will have to "
+    "trade for some.";
+extern "C" const char kTrailOneSickOxText_0042a590[] =
+    "You can't continue because you have only one ox, and it is sick.  You "
+    "will have to trade for more oxen.";
+extern "C" const char kTrailCannotContinueCaption_0042a590[] =
+    "Can't Continue";
 
 #pragma optimize("s", off)
 #pragma optimize("t", on)
@@ -45,7 +56,7 @@ OtValidateTrailContinueRequestAlt1_0042a590_RealCpp(void* parent_window)
         if ((flags & 2) != 0) {
             OtRunSharedMessageDialog_00401e70_RealCpp(
                 parent_window,
-                kTrailCannotContinueNoOneAbleText_0042a590,
+                kTrailNeedWagonWheelText_0042a590,
                 kTrailCannotContinueCaption_0042a590,
                 can_continue);
             return can_continue;
@@ -53,7 +64,7 @@ OtValidateTrailContinueRequestAlt1_0042a590_RealCpp(void* parent_window)
         if ((flags & 4) != 0) {
             OtRunSharedMessageDialog_00401e70_RealCpp(
                 parent_window,
-                kTrailCannotContinueNoFoodText_0042a590,
+                kTrailNeedWagonAxleText_0042a590,
                 kTrailCannotContinueCaption_0042a590,
                 0);
             return can_continue;
@@ -61,7 +72,7 @@ OtValidateTrailContinueRequestAlt1_0042a590_RealCpp(void* parent_window)
         if ((flags & 8) != 0) {
             OtRunSharedMessageDialog_00401e70_RealCpp(
                 parent_window,
-                kTrailCannotContinueNoOxenText_0042a590,
+                kTrailNeedWagonTongueText_0042a590,
                 kTrailCannotContinueCaption_0042a590,
                 0);
             return can_continue;
@@ -74,14 +85,14 @@ OtValidateTrailContinueRequestAlt1_0042a590_RealCpp(void* parent_window)
         if (g_journeyState->trail_continue_days <= 0) {
             OtRunSharedMessageDialog_00401e70_RealCpp(
                 parent_window,
-                kTrailCannotContinueDiedText_0042a590,
+                kTrailNoOxenText_0042a590,
                 kTrailCannotContinueCaption_0042a590,
                 0);
             return can_continue;
         }
         OtRunSharedMessageDialog_00401e70_RealCpp(
             parent_window,
-            kTrailCannotContinueHealthText_0042a590,
+            kTrailOneSickOxText_0042a590,
             kTrailCannotContinueCaption_0042a590,
             0);
     }
@@ -99,7 +110,7 @@ OtValidateTrailContinueRequestAlt2_0042a590_RealCpp(void* parent_window)
         if ((flags & 2) != 0) {
             OtRunSharedMessageDialog_00401e70_RealCpp(
                 parent_window,
-                kTrailCannotContinueNoOneAbleText_0042a590,
+                kTrailNeedWagonWheelText_0042a590,
                 kTrailCannotContinueCaption_0042a590,
                 zero);
             return zero;
@@ -107,7 +118,7 @@ OtValidateTrailContinueRequestAlt2_0042a590_RealCpp(void* parent_window)
         if ((flags & 4) != 0) {
             OtRunSharedMessageDialog_00401e70_RealCpp(
                 parent_window,
-                kTrailCannotContinueNoFoodText_0042a590,
+                kTrailNeedWagonAxleText_0042a590,
                 kTrailCannotContinueCaption_0042a590,
                 zero);
             return zero;
@@ -115,7 +126,7 @@ OtValidateTrailContinueRequestAlt2_0042a590_RealCpp(void* parent_window)
         if ((flags & 8) != 0) {
             OtRunSharedMessageDialog_00401e70_RealCpp(
                 parent_window,
-                kTrailCannotContinueNoOxenText_0042a590,
+                kTrailNeedWagonTongueText_0042a590,
                 kTrailCannotContinueCaption_0042a590,
                 zero);
             return zero;
@@ -127,14 +138,14 @@ OtValidateTrailContinueRequestAlt2_0042a590_RealCpp(void* parent_window)
         if (g_journeyState->trail_continue_days <= 0) {
             OtRunSharedMessageDialog_00401e70_RealCpp(
                 parent_window,
-                kTrailCannotContinueDiedText_0042a590,
+                kTrailNoOxenText_0042a590,
                 kTrailCannotContinueCaption_0042a590,
                 zero);
             return zero;
         }
         OtRunSharedMessageDialog_00401e70_RealCpp(
             parent_window,
-            kTrailCannotContinueHealthText_0042a590,
+            kTrailOneSickOxText_0042a590,
             kTrailCannotContinueCaption_0042a590,
             zero);
     }
@@ -157,7 +168,7 @@ OtValidateTrailContinueRequestAlt3_0042a590_RealCpp(void* parent_window)
         if ((flags & 2) != 0) {
             OtRunSharedMessageDialog_00401e70_RealCpp(
                 parent_window,
-                kTrailCannotContinueNoOneAbleText_0042a590,
+                kTrailNeedWagonWheelText_0042a590,
                 kTrailCannotContinueCaption_0042a590,
                 can_continue);
             goto done;
@@ -165,7 +176,7 @@ OtValidateTrailContinueRequestAlt3_0042a590_RealCpp(void* parent_window)
         if ((flags & 4) != 0) {
             OtRunSharedMessageDialog_00401e70_RealCpp(
                 parent_window,
-                kTrailCannotContinueNoFoodText_0042a590,
+                kTrailNeedWagonAxleText_0042a590,
                 kTrailCannotContinueCaption_0042a590,
                 can_continue);
             goto done;
@@ -173,7 +184,7 @@ OtValidateTrailContinueRequestAlt3_0042a590_RealCpp(void* parent_window)
         if ((flags & 8) != 0) {
             OtRunSharedMessageDialog_00401e70_RealCpp(
                 parent_window,
-                kTrailCannotContinueNoOxenText_0042a590,
+                kTrailNeedWagonTongueText_0042a590,
                 kTrailCannotContinueCaption_0042a590,
                 can_continue);
             goto done;
@@ -186,14 +197,14 @@ OtValidateTrailContinueRequestAlt3_0042a590_RealCpp(void* parent_window)
         if (g_journeyState->trail_continue_days <= 0) {
             OtRunSharedMessageDialog_00401e70_RealCpp(
                 parent_window,
-                kTrailCannotContinueDiedText_0042a590,
+                kTrailNoOxenText_0042a590,
                 kTrailCannotContinueCaption_0042a590,
                 can_continue);
             goto done;
         }
         OtRunSharedMessageDialog_00401e70_RealCpp(
             parent_window,
-            kTrailCannotContinueHealthText_0042a590,
+            kTrailOneSickOxText_0042a590,
             kTrailCannotContinueCaption_0042a590,
             can_continue);
     }

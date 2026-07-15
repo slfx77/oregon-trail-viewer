@@ -4,36 +4,41 @@
 #error "This match-candidate file must be compiled with 32-bit MSVC."
 #endif
 
-extern "C" void* g_journeyState_0042af80 = 0;
-extern "C" void* g_resourceModule_0042af80 = 0;
-extern "C" void* g_captionBrush_0042af80 = 0;
-extern "C" void* g_captionFont_0042af80 = 0;
+extern "C" void* g_journeyState;
+extern "C" void* g_resourceModule;
+extern "C" void* g_sharedDialogBackgroundBrush_004390c0;
+extern "C" void* g_dialogFont_004390d8_00405320;
 
-extern "C" int (__stdcall *PTR_FillRect_0042af80)(
+extern "C" __declspec(dllimport) int __stdcall FillRect(
     void* dc,
     const void* rect,
-    void* brush) = 0;
-extern "C" int (__stdcall *PTR_SetBkMode_0042af80)(void* dc, int mode) = 0;
-extern "C" unsigned long (__stdcall *PTR_SetTextColor_0042af80)(
+    void* brush);
+extern "C" __declspec(dllimport) int __stdcall SetBkMode(
     void* dc,
-    unsigned long color) = 0;
-extern "C" void* (__stdcall *PTR_SelectObject_0042af80)(
+    int mode);
+extern "C" __declspec(dllimport) unsigned long __stdcall SetTextColor(
     void* dc,
-    void* object) = 0;
-extern "C" unsigned int (__stdcall *PTR_SetTextAlign_0042af80)(
+    unsigned long color);
+extern "C" __declspec(dllimport) void* __stdcall SelectObject(
     void* dc,
-    unsigned int flags) = 0;
-extern "C" int (__stdcall *PTR_LoadStringA_0042af80)(
+    void* object);
+extern "C" __declspec(dllimport) unsigned int __stdcall SetTextAlign(
+    void* dc,
+    unsigned int flags);
+extern "C" __declspec(dllimport) int __stdcall LoadStringA(
     void* module,
     unsigned int resource_id,
     char* buffer,
-    int buffer_length) = 0;
-extern "C" int (__stdcall *PTR_TextOutA_0042af80)(
+    int buffer_length);
+extern "C" __declspec(dllimport) int __stdcall TextOutA(
     void* dc,
     int x,
     int y,
     const char* text,
-    int text_length) = 0;
+    int text_length);
+
+#pragma comment(lib, "gdi32.lib")
+#pragma comment(lib, "user32.lib")
 
 extern "C" unsigned int __cdecl strlen(const char* text);
 #pragma intrinsic(strlen)
@@ -92,7 +97,7 @@ void TrailSceneCaptionState_0042af80::OtDrawTrailSceneCaption_0042af80_RealCpp(
         0x7a0 +
         (static_cast<int>(
             reinterpret_cast<TrailSceneCaptionJourney_0042af80*>(
-                g_journeyState_0042af80)->scene_index) * 5 * 8))
+                g_journeyState)->scene_index) * 5 * 8))
         ->OtBlitWrappedPositionedBitmap_0040b7b0_Semantic(
             device_context,
             0,
@@ -102,43 +107,42 @@ void TrailSceneCaptionState_0042af80::OtDrawTrailSceneCaption_0042af80_RealCpp(
     caption_rect.right = state->caption_right_base - 15;
     caption_rect.top = state->caption_top_base + 5;
     caption_rect.bottom = caption_rect.top + 0x16;
-    PTR_FillRect_0042af80(
+    FillRect(
         device_context,
         &caption_rect,
-        g_captionBrush_0042af80);
+        g_sharedDialogBackgroundBrush_004390c0);
 
-    int (__stdcall *set_bk_mode)(void*, int) = PTR_SetBkMode_0042af80;
-    set_bk_mode(device_context, 1);
-    PTR_SetTextColor_0042af80(device_context, 0);
-    old_font = PTR_SelectObject_0042af80(
+    SetBkMode(device_context, 1);
+    SetTextColor(device_context, 0);
+    old_font = SelectObject(
         device_context,
-        g_captionFont_0042af80);
+        g_dialogFont_004390d8_00405320);
     register unsigned int old_align =
-        PTR_SetTextAlign_0042af80(device_context, 6);
+        SetTextAlign(device_context, 6);
 
     unsigned long* clear = reinterpret_cast<unsigned long*>(caption_text);
     for (int i = 0; i < 10; ++i) {
         clear[i] = 0;
     }
 
-    PTR_LoadStringA_0042af80(
-        g_resourceModule_0042af80,
+    LoadStringA(
+        g_resourceModule,
         static_cast<unsigned int>(
             static_cast<int>(
                 reinterpret_cast<TrailSceneCaptionJourney_0042af80*>(
-                    g_journeyState_0042af80)->scene_index) + 0x70),
+                    g_journeyState)->scene_index) + 0x70),
         caption_text,
         0x27);
 
-    PTR_TextOutA_0042af80(
+    TextOutA(
         device_context,
         state->text_left + ((state->text_right - state->text_left) / 2),
         state->caption_top_base + 5,
         caption_text,
         strlen(caption_text));
 
-    PTR_SetTextAlign_0042af80(device_context, old_align);
-    PTR_SelectObject_0042af80(device_context, old_font);
+    SetTextAlign(device_context, old_align);
+    SelectObject(device_context, old_font);
 }
 
 #pragma optimize("", on)

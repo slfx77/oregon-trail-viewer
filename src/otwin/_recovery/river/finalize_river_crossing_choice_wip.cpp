@@ -18,13 +18,13 @@ extern "C" const char g_trailEventPromptText[];
 extern "C" const char g_trailEventFollowupText[];
 
 #pragma pack(push, 1)
-struct TrailEventTextState_0041ac80 {
+struct TrailEventTextRuntime_0041aac0_20260603 {
     void* first_argument;
-    void OtSetTrailEventTextDependency_RealCpp(int string_id);
+    char* OtFormatGameMessageText_0001ac80_ProductWip(int string_id);
 };
 #pragma pack(pop)
 
-extern "C" TrailEventTextState_0041ac80 g_trailEventRuntimeState;
+extern "C" TrailEventTextRuntime_0041aac0_20260603 g_trailEventRuntimeState;
 
 static __inline void OtFinalizeRiverCrossingChoice_SetPromptPointers_A()
 {
@@ -90,7 +90,7 @@ extern "C" short __stdcall OtFinalizeRiverCrossingChoice_WipA(int)
     }
 
     if (result_text_id != 0) {
-        g_trailEventRuntimeState.OtSetTrailEventTextDependency_RealCpp(
+        g_trailEventRuntimeState.OtFormatGameMessageText_0001ac80_ProductWip(
             result_text_id);
     }
 
@@ -120,7 +120,7 @@ extern "C" short __stdcall OtFinalizeRiverCrossingChoice_WipB(int)
     }
 
     if (result_text_id != 0) {
-        g_trailEventRuntimeState.OtSetTrailEventTextDependency_RealCpp(
+        g_trailEventRuntimeState.OtFormatGameMessageText_0001ac80_ProductWip(
             result_text_id);
     }
 
@@ -140,7 +140,7 @@ extern "C" short __stdcall OtFinalizeRiverCrossingChoice_WipC(int)
     result_text_id = OtFinalizeRiverCrossingChoice_Dispatch(crossing_choice);
 
     if (result_text_id != 0) {
-        g_trailEventRuntimeState.OtSetTrailEventTextDependency_RealCpp(
+        g_trailEventRuntimeState.OtFormatGameMessageText_0001ac80_ProductWip(
             result_text_id);
     }
 
@@ -172,7 +172,7 @@ extern "C" short __stdcall OtFinalizeRiverCrossingChoice_WipD(int)
     }
 
     if (result_text_id != 0) {
-        g_trailEventRuntimeState.OtSetTrailEventTextDependency_RealCpp(
+        g_trailEventRuntimeState.OtFormatGameMessageText_0001ac80_ProductWip(
             result_text_id);
     }
 
@@ -203,7 +203,7 @@ extern "C" short __stdcall OtFinalizeRiverCrossingChoice_WipE(int)
     }
 
     if (result_text_id != 0) {
-        g_trailEventRuntimeState.OtSetTrailEventTextDependency_RealCpp(
+        g_trailEventRuntimeState.OtFormatGameMessageText_0001ac80_ProductWip(
             result_text_id);
     }
 
@@ -228,7 +228,7 @@ extern "C" short __stdcall OtFinalizeRiverCrossingChoice_WipF(int)
     }
 
     if (result_text_id != 0) {
-        g_trailEventRuntimeState.OtSetTrailEventTextDependency_RealCpp(
+        g_trailEventRuntimeState.OtFormatGameMessageText_0001ac80_ProductWip(
             result_text_id);
     }
 
@@ -258,7 +258,7 @@ extern "C" short __stdcall OtFinalizeRiverCrossingChoice_WipG(int)
     }
 
     if (result_text_id != 0) {
-        g_trailEventRuntimeState.OtSetTrailEventTextDependency_RealCpp(
+        g_trailEventRuntimeState.OtFormatGameMessageText_0001ac80_ProductWip(
             result_text_id);
     }
 
@@ -287,7 +287,7 @@ extern "C" short __stdcall OtFinalizeRiverCrossingChoice_WipH(int)
     }
 
     if (result_text_id != 0) {
-        g_trailEventRuntimeState.OtSetTrailEventTextDependency_RealCpp(
+        g_trailEventRuntimeState.OtFormatGameMessageText_0001ac80_ProductWip(
             result_text_id);
     }
 
@@ -316,7 +316,7 @@ extern "C" short __stdcall OtFinalizeRiverCrossingChoice_WipI(int)
     }
 
     if (result_text_id != 0) {
-        g_trailEventRuntimeState.OtSetTrailEventTextDependency_RealCpp(
+        g_trailEventRuntimeState.OtFormatGameMessageText_0001ac80_ProductWip(
             result_text_id);
     }
 

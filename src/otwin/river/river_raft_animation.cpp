@@ -19,9 +19,6 @@ typedef int (__stdcall *StretchDIBitsFn_00426ad0)(
     unsigned int usage,
     unsigned long raster_op);
 
-extern "C" unsigned int (__stdcall *PTR_GetTickCount_00426ad0)() = 0;
-extern "C" StretchDIBitsFn_00426ad0 PTR_StretchDIBits_00426ad0 = 0;
-
 extern "C" __declspec(dllimport) unsigned int __stdcall timeGetTime();
 extern "C" __declspec(dllimport) int __stdcall StretchDIBits(
     void* dc,
@@ -523,13 +520,13 @@ void RaftAnimationState_00426ad0::OtRiver_TickRaftAnimationAlt1_00426ad0_RealCpp
     void* dc)
 {
     register RaftAnimationState_00426ad0* state = this;
-    register unsigned int tick = PTR_GetTickCount_00426ad0();
+    register unsigned int tick = timeGetTime();
     register unsigned int elapsed = tick - state->last_tick;
 
     if (elapsed > 0x12c) {
         state->last_tick = tick;
 
-        PTR_StretchDIBits_00426ad0(
+        StretchDIBits(
             dc,
             0x34,
             0x13,
@@ -545,7 +542,7 @@ void RaftAnimationState_00426ad0::OtRiver_TickRaftAnimationAlt1_00426ad0_RealCpp
             1,
             0x00cc0020ul);
 
-        PTR_StretchDIBits_00426ad0(
+        StretchDIBits(
             dc,
             0x19c,
             0x13,
@@ -572,14 +569,14 @@ void RaftAnimationState_00426ad0::OtRiver_TickRaftAnimationAlt2_00426ad0_RealCpp
     void* dc)
 {
     register RaftAnimationState_00426ad0* state = this;
-    register unsigned int tick = PTR_GetTickCount_00426ad0();
+    register unsigned int tick = timeGetTime();
     register unsigned int elapsed = tick - state->last_tick;
 
     if (elapsed > 0x12c) {
         state->last_tick = tick;
 
         register StretchDIBitsFn_00426ad0 stretch =
-            PTR_StretchDIBits_00426ad0;
+            StretchDIBits;
 
         stretch(
             dc,
@@ -624,7 +621,7 @@ void RaftAnimationState_00426ad0::OtRiver_TickRaftAnimationAlt3_00426ad0_RealCpp
     void* dc)
 {
     register RaftAnimationState_00426ad0* state = this;
-    register unsigned int tick = PTR_GetTickCount_00426ad0();
+    register unsigned int tick = timeGetTime();
     register unsigned int elapsed = tick - state->last_tick;
 
     if (elapsed > 0x12c) {
@@ -635,7 +632,7 @@ void RaftAnimationState_00426ad0::OtRiver_TickRaftAnimationAlt3_00426ad0_RealCpp
         bits = state->bitmap_bits;
         bitmap_info = state->bitmap_info;
         state->last_tick = tick;
-        stretch = PTR_StretchDIBits_00426ad0;
+        stretch = StretchDIBits;
 
         stretch(
             dc,

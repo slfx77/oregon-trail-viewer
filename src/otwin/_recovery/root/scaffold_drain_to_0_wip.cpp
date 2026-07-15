@@ -140,6 +140,15 @@ extern "C" OtIsDialogMessageProc_00402ed0 g_IsDialogMessageA_00402ed0 = 0;
 extern "C" OtTranslateMessageProc_00402ed0 g_TranslateMessage_00402ed0 = 0;
 extern "C" OtDispatchMessageProc_00402ed0 g_DispatchMessageA_00402ed0 = 0;
 
+#define g_mainAccelerator_00402ed0 \
+    g_mainAccelerator_00402ed0_CandidateLayout
+#define g_primaryModelessDialog_00402ed0 \
+    g_primaryModelessDialog_00402ed0_CandidateLayout
+#define g_secondaryModelessDialog_00402ed0 \
+    g_secondaryModelessDialog_00402ed0_CandidateLayout
+#define g_tertiaryModelessDialog_00402ed0 \
+    g_tertiaryModelessDialog_00402ed0_CandidateLayout
+
 extern "C" void* g_mainAccelerator_00402ed0 = 0;
 extern "C" void* g_primaryModelessDialog_00402ed0 = 0;
 extern "C" void* g_secondaryModelessDialog_00402ed0 = 0;

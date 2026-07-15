@@ -41,19 +41,15 @@ extern "C" TrailScenePhaseRuntime_00419200*
 extern "C" short g_trailScenePhaseDispatchFlag_00419200 = 0;
 
 extern "C" int __cdecl OtTrailScenePhaseGateDependency_00419200();
+extern "C" int __cdecl OtIsTrailOverlayActive_RealCpp();
 
-void TrailScenePhaseCallback_00419200::OtDispatchSelectedPhaseDependency_00419200()
-{
-}
-
-void TrailScenePhaseCallback_00419200::OtTickPhaseDependency_00419200(int)
-{
-}
-
+#pragma code_seg(".otsem")
 extern "C" int __cdecl OtTrailScenePhaseGateDependency_00419200()
 {
-    return 0;
+    int overlay_active = OtIsTrailOverlayActive_RealCpp();
+    return overlay_active;
 }
+#pragma code_seg()
 
 extern "C" int __cdecl OtDispatchTrailScenePhaseCallbacks_00419200_RealCpp(
     void* owner_window,

@@ -21,35 +21,56 @@ struct TrailModeState_0042a790_20260603 {
     int river_mode;
 
     int OtUpdateTrailModeAfterAction_20260603_RealCpp(void* window);
+};
 
-    void OtRecomputeTrailTravelMetricsDependency_20260603();
-    void OtComputeTrailProgressRangeDependency_20260603(
+struct TrailProgressView_0042c0b0_Product {
+    void OtComputeTrailProgressRange_0042c0b0_Product(
         int* progress_start,
         int* progress_end);
-    int OtValidateTrailContinueRequestDependency_20260603(void* window);
-    int OtResolveActiveTrailOverlayDependency_20260603(void* window);
-    void OtRunRiverCrossingDecisionFlowDependency_20260603(void* window);
-    void OtResetTrailActionStateDependency_20260603(void* window);
-    void OtResumeTrailTravelViewDependency_20260603(
-        void* window,
+};
+
+struct TrailActiveOverlayState_0042a8a0 {
+    int OtResolveActiveTrailOverlay_RealCpp(void* owner_window);
+};
+
+struct TrailRiverDecisionState_0042cbc0_ProductWip {
+    int OtRunRiverCrossingDecisionFlow_0042cbc0_ProductWip(
+        void* owner_window);
+};
+
+struct TrailAnimationState_0042d460 {
+    int OtResetTrailActionState_RealCpp(void* owner_window);
+};
+
+struct TrailResumeState_0042a950_20260603 {
+    int OtResumeTrailTravelView_20260603_RealCpp(
+        void* owner_window,
         int continue_state,
         int progress_end);
-    void OtRefreshTrailStatusPanelDependency_20260603(void* window);
+};
+
+struct TrailStatusPanelState_0042d5d0_ProductWip {
+    void OtRefreshTrailStatusPanel_0042d5d0_ProductWip(
+        void* owner_window);
 };
 #pragma pack(pop)
 
-extern "C" int g_riverTravelMode_0042a790;
-extern "C" int g_runtimeFeatureFlag_0042a790;
-extern "C" int g_midiEnabled_0042a790;
+extern "C" int g_trailProgressStopPending;
+extern "C" int g_waveAudioAvailable;
+extern "C" unsigned int g_wavePlaybackActive_0040d110;
 extern "C" JourneyState_0042a790_20260603* volatile g_journeyState;
-extern "C" RouteStop_0042a790_20260603* g_currentTrailStop_0042a790;
+extern "C" RouteStop_0042a790_20260603* g_activeRouteDescriptor;
 
-extern "C" void __cdecl OtCloseMidiAudioDeviceDependency_20260603();
-extern "C" void __cdecl OtCloseWaveAudioDeviceDependency_20260603();
+extern "C" void __cdecl OtCloseMidiAudioDeviceNoAsm_0040ccf0_RealCpp();
+extern "C" void __cdecl OtCloseWaveAudioDevice_0040d0a0_RealCpp();
+extern "C" void __fastcall
+OtRecomputeTrailTravelMetrics_0042ddc0_RealCpp(int state);
+extern "C" int __stdcall
+OtValidateTrailContinueRequestAlt3_0042a590_RealCpp(void* owner_window);
 
-#define OTWIN_RIVER_MODE_0042A790 g_riverTravelMode_0042a790
+#define OTWIN_RIVER_MODE_0042A790 g_trailProgressStopPending
 #define OTWIN_RIVER_MODE_RECHECK_0042A790 \
-    (*(volatile int*)&g_riverTravelMode_0042a790)
+    (*(volatile int*)&g_trailProgressStopPending)
 
 #pragma optimize("s", off)
 #pragma optimize("t", on)
@@ -61,26 +82,27 @@ int TrailModeState_0042a790_20260603::
     int progress_end;
     int progress_start;
 
-    if (OTWIN_RIVER_MODE_0042A790 == 0 || g_midiEnabled_0042a790 == 0) {
+    if (OTWIN_RIVER_MODE_0042A790 == 0 || g_wavePlaybackActive_0040d110 == 0) {
 audio_gate:
-        if (g_runtimeFeatureFlag_0042a790 == 0) {
-            OtCloseMidiAudioDeviceDependency_20260603();
+        if (g_waveAudioAvailable == 0) {
+            OtCloseMidiAudioDeviceNoAsm_0040ccf0_RealCpp();
         }
     } else {
-        OtCloseWaveAudioDeviceDependency_20260603();
-        if (g_runtimeFeatureFlag_0042a790 == 0) {
-            OtCloseMidiAudioDeviceDependency_20260603();
+        OtCloseWaveAudioDevice_0040d0a0_RealCpp();
+        if (g_waveAudioAvailable == 0) {
+            OtCloseMidiAudioDeviceNoAsm_0040ccf0_RealCpp();
             goto audio_gate;
         }
     }
 
-    state->OtRecomputeTrailTravelMetricsDependency_20260603();
-    state->OtComputeTrailProgressRangeDependency_20260603(
-        &progress_start,
-        &progress_end);
+    OtRecomputeTrailTravelMetrics_0042ddc0_RealCpp((int)state);
+    reinterpret_cast<TrailProgressView_0042c0b0_Product*>(state)->
+        OtComputeTrailProgressRange_0042c0b0_Product(
+            &progress_start,
+            &progress_end);
     register int owner_window = (int)window;
     register int continue_state =
-        state->OtValidateTrailContinueRequestDependency_20260603(
+        OtValidateTrailContinueRequestAlt3_0042a590_RealCpp(
             (void*)owner_window);
 
     if (OTWIN_RIVER_MODE_0042A790 == 0) {
@@ -88,8 +110,8 @@ audio_gate:
     }
 
     if ((g_journeyState->route_stop_flags_low & 0x10) != 0) {
-        state->OtResetTrailActionStateDependency_20260603(
-            (void*)owner_window);
+        reinterpret_cast<TrailAnimationState_0042d460*>(state)->
+            OtResetTrailActionState_RealCpp((void*)owner_window);
         goto post_river_mode;
     }
 
@@ -97,13 +119,14 @@ audio_gate:
         goto post_river_mode;
     }
 
-    if (g_currentTrailStop_0042a790->stop_kind != 1 ||
+    if (g_activeRouteDescriptor->stop_kind != 1 ||
         *(short*)&g_journeyState->route_stop_flags_low != 0) {
         goto resolve_overlay_mixed_recheck;
     }
 
-    state->OtRunRiverCrossingDecisionFlowDependency_20260603(
-        (void*)owner_window);
+    reinterpret_cast<TrailRiverDecisionState_0042cbc0_ProductWip*>(state)->
+        OtRunRiverCrossingDecisionFlow_0042cbc0_ProductWip(
+            (void*)owner_window);
     goto post_river_mode;
 
 resolve_overlay_mixed_recheck:
@@ -111,8 +134,8 @@ resolve_overlay_mixed_recheck:
         goto resume_travel_thread_labels;
     }
 
-    if (state->OtResolveActiveTrailOverlayDependency_20260603(
-            (void*)owner_window) == 100) {
+    if (reinterpret_cast<TrailActiveOverlayState_0042a8a0*>(state)->
+            OtResolveActiveTrailOverlay_RealCpp((void*)owner_window) == 100) {
         return 100;
     }
     goto post_river_mode;
@@ -124,65 +147,18 @@ post_river_mode:
 
 resume_travel_thread_labels:
     if (state->river_mode != 2 && state->river_mode != 1) {
-        state->OtResumeTrailTravelViewDependency_20260603(
-            (void*)owner_window,
-            continue_state,
-            progress_end);
+        reinterpret_cast<TrailResumeState_0042a950_20260603*>(state)->
+            OtResumeTrailTravelView_20260603_RealCpp(
+                (void*)owner_window,
+                continue_state,
+                progress_end);
     }
 
 refresh_status:
-    state->OtRefreshTrailStatusPanelDependency_20260603((void*)owner_window);
+    reinterpret_cast<TrailStatusPanelState_0042d5d0_ProductWip*>(state)->
+        OtRefreshTrailStatusPanel_0042d5d0_ProductWip(
+            (void*)owner_window);
     return 0;
-}
-
-extern "C" void __cdecl OtCloseMidiAudioDeviceDependency_20260603()
-{
-}
-
-extern "C" void __cdecl OtCloseWaveAudioDeviceDependency_20260603()
-{
-}
-
-void TrailModeState_0042a790_20260603::
-    OtRecomputeTrailTravelMetricsDependency_20260603()
-{
-}
-
-void TrailModeState_0042a790_20260603::
-    OtComputeTrailProgressRangeDependency_20260603(int*, int*)
-{
-}
-
-int TrailModeState_0042a790_20260603::
-    OtValidateTrailContinueRequestDependency_20260603(void*)
-{
-    return 0;
-}
-
-int TrailModeState_0042a790_20260603::
-    OtResolveActiveTrailOverlayDependency_20260603(void*)
-{
-    return 0;
-}
-
-void TrailModeState_0042a790_20260603::
-    OtRunRiverCrossingDecisionFlowDependency_20260603(void*)
-{
-}
-
-void TrailModeState_0042a790_20260603::
-    OtResetTrailActionStateDependency_20260603(void*)
-{
-}
-
-void TrailModeState_0042a790_20260603::
-    OtResumeTrailTravelViewDependency_20260603(void*, int, int)
-{
-}
-
-void TrailModeState_0042a790_20260603::
-    OtRefreshTrailStatusPanelDependency_20260603(void*)
-{
 }
 
 #pragma optimize("", on)

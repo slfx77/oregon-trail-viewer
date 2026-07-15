@@ -5,6 +5,7 @@
 #endif
 
 #include <string.h>
+#include "application_runtime_lifecycle.h"
 
 #pragma intrinsic(strlen, strcpy, strcat)
 
@@ -29,20 +30,12 @@ extern "C" __declspec(dllimport) int __stdcall ShowWindow(
 extern "C" __declspec(dllimport) HWND_00405a40 __stdcall SetActiveWindow(
     HWND_00405a40 window);
 
-extern "C" int __stdcall OtFindPreviousInstanceWindow_00405a00_20260603(
+extern "C" int __stdcall OtCaptureMatchingWindowOwner_RealCpp(
     HWND_00405a40 window,
     long previous_instance);
-extern int __cdecl OtRunApplicationMessagePump_00402ed0_20260603();
+extern "C" unsigned int __cdecl
+    OtRunApplicationMessagePump_00402ed0_RealCpp();
 extern void* __cdecl operator new(unsigned int bytes);
-
-#pragma pack(push, 1)
-struct MainWindowRuntimeObject_00405a40 {
-    char reserved_000[0xc0];
-
-    MainWindowRuntimeObject_00405a40();
-    ~MainWindowRuntimeObject_00405a40();
-};
-#pragma pack(pop)
 
 extern "C" HMODULE_00405a40 g_applicationModule_00405a40_20260603 = 0;
 extern "C" void* g_previousInstance_00405a40_20260603 = 0;
@@ -53,13 +46,6 @@ extern "C" const char g_helpFileName_00405a40_20260603[] = "oregon.hlp";
 extern "C" EnumWindowsProc_00405a40
     g_previousInstanceEnumProc_00405a40_20260603 = 0;
 extern "C" HWND_00405a40 g_previousInstanceWindow_00405a40_20260603 = 0;
-
-extern "C" void __fastcall
-    OtInitializeApplicationRuntimeDependency_00405a40_20260603(
-        MainWindowRuntimeObject_00405a40* runtime);
-extern "C" void __fastcall
-    OtDestroyApplicationRuntimeDependency_00405a40_20260603(
-        MainWindowRuntimeObject_00405a40* runtime);
 
 #pragma optimize("s", off)
 #pragma optimize("t", on)
@@ -72,9 +58,9 @@ extern "C" int __stdcall OtWindowObjectAttachDispatch_00405a40_RealCpp(
 {
     if (previous_instance != 0) {
         g_previousInstanceEnumProc_00405a40_20260603 =
-            OtFindPreviousInstanceWindow_00405a00_20260603;
+            OtCaptureMatchingWindowOwner_RealCpp;
         EnumWindows(
-            OtFindPreviousInstanceWindow_00405a00_20260603,
+            OtCaptureMatchingWindowOwner_RealCpp,
             (long)previous_instance);
 
         if (g_previousInstanceWindow_00405a40_20260603 == 0) {
@@ -112,42 +98,31 @@ extern "C" int __stdcall OtWindowObjectAttachDispatch_00405a40_RealCpp(
     strcat(help_path, g_helpFileName_00405a40_20260603);
 
     MainWindowRuntimeObject_00405a40 runtime;
-    int result = OtRunApplicationMessagePump_00402ed0_20260603();
+    int result = (int)OtRunApplicationMessagePump_00402ed0_RealCpp();
     return result;
 }
 
-MainWindowRuntimeObject_00405a40::MainWindowRuntimeObject_00405a40()
-{
-    OtInitializeApplicationRuntimeDependency_00405a40_20260603(this);
-}
+extern "C" __declspec(dllimport) HWND_00405a40 __stdcall GetParent(
+    HWND_00405a40 window);
+extern "C" __declspec(dllimport) long __stdcall GetWindowLongA(
+    HWND_00405a40 window,
+    int index);
 
-MainWindowRuntimeObject_00405a40::~MainWindowRuntimeObject_00405a40()
-{
-    OtDestroyApplicationRuntimeDependency_00405a40_20260603(this);
-}
+#pragma comment(lib, "user32.lib")
 
-extern "C" void __fastcall
-OtInitializeApplicationRuntimeDependency_00405a40_20260603(
-    MainWindowRuntimeObject_00405a40*)
+#pragma code_seg(".otsem")
+extern "C" int __stdcall OtCaptureMatchingWindowOwner_RealCpp(
+    HWND_00405a40 window,
+    long expected_owner)
 {
-}
+    if (GetParent(window) == 0 &&
+        GetWindowLongA(window, -6) == expected_owner) {
+        g_previousInstanceWindow_00405a40_20260603 = window;
+        return 0;
+    }
 
-extern "C" void __fastcall
-OtDestroyApplicationRuntimeDependency_00405a40_20260603(
-    MainWindowRuntimeObject_00405a40*)
-{
-}
-
-extern "C" int __stdcall OtFindPreviousInstanceWindow_00405a00_20260603(
-    HWND_00405a40,
-    long)
-{
     return 1;
 }
-
-int __cdecl OtRunApplicationMessagePump_00402ed0_20260603()
-{
-    return 0;
-}
+#pragma code_seg()
 
 #pragma optimize("", on)

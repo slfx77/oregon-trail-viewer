@@ -8,49 +8,51 @@
 #endif
 
 #include "app_runtime.h"
+#include "active_text_runtime.h"
+#include "../trail/trail_event_text_runtime.h"
 
 extern "C" char g_runtimeErrorMessageText[1] = { 0 };
 extern "C" char g_runtimeErrorCaptionFormat[1] = { 0 };
 extern "C" unsigned int g_runtimeErrorMessageBoxFlags = 0;
 
-extern "C" int (__cdecl *PTR_wsprintfA_00401430)(
+extern "C" __declspec(dllimport) int __cdecl wsprintfA(
     char* buffer,
     const char* format,
-    ...) = 0;
-extern "C" int (__stdcall *PTR_MessageBoxA_00401430)(
+    ...);
+extern "C" __declspec(dllimport) int __stdcall MessageBoxA(
     void* owner,
     const char* text,
     const char* caption,
-    unsigned int type) = 0;
+    unsigned int type);
 extern "C" int g_usesIndexedColorDisplay;
-extern "C" void* (__stdcall *PTR_GetDC_00403480)(void* window) = 0;
-extern "C" int (__stdcall *PTR_GetDeviceCaps_00403480)(
-    void* dc,
-    int index) = 0;
-extern "C" int (__stdcall *PTR_ReleaseDC_00403480)(
-    void* window,
-    void* dc) = 0;
-extern "C" int (__stdcall *PTR_DeleteObject_00406240)(void* object) = 0;
-extern "C" int (__stdcall *PTR_DeleteDC_00406240)(void* dc) = 0;
-extern "C" void* (__stdcall *PTR_LoadCursorA_0040d530)(
+extern "C" __declspec(dllimport) void* __stdcall LoadCursorA(
     void* instance,
-    const void* cursor_name) = 0;
-extern "C" void* (__stdcall *PTR_SetCursor_0040d530)(void* cursor) = 0;
-extern "C" long (__stdcall *PTR_GetClassLongA_0040d530)(
+    const void* cursor_name);
+extern "C" __declspec(dllimport) void* __stdcall SetCursor(void* cursor);
+extern "C" __declspec(dllimport) long __stdcall GetClassLongA(
     void* window,
-    int index) = 0;
+    int index);
+
+#define PTR_wsprintfA_00401430 wsprintfA
+#define PTR_MessageBoxA_00401430 MessageBoxA
+#define PTR_GetDC_00403480 GetDC
+#define PTR_GetDeviceCaps_00403480 GetDeviceCaps
+#define PTR_ReleaseDC_00403480 ReleaseDC
+#define PTR_DeleteObject_00406240 DeleteObject
+#define PTR_DeleteDC_00406240 DeleteDC
+#define PTR_LoadCursorA_0040d530 LoadCursorA
+#define PTR_SetCursor_0040d530 SetCursor
+#define PTR_GetClassLongA_0040d530 GetClassLongA
 extern "C" int g_activeTextUsesEditControl = 0;
 extern "C" void* g_activeTextEditWindow = 0;
-extern "C" void* g_activeTextGlobalHandle;
-extern "C" int (__stdcall *PTR_GetWindowTextLengthA_0040c790)(void* window) = 0;
-extern "C" void* (__stdcall *PTR_GlobalLock_0040c790)(void* handle) = 0;
-extern "C" int (__stdcall *PTR_GlobalUnlock_0040c790)(void* handle) = 0;
+extern "C" __declspec(dllimport) void* __stdcall GlobalLock(void* handle);
+extern "C" __declspec(dllimport) int __stdcall GlobalUnlock(void* handle);
 extern "C" char g_trailEventMessageBuffer[];
 extern "C" int g_riverResultPromptStringId;
 extern "C" const char* g_trailEventPrimaryText;
 extern "C" const char* g_trailEventSecondaryText;
-extern "C" const char g_trailEventPromptText[];
-extern "C" const char g_trailEventFollowupText[];
+#define g_trailEventPromptText (g_trailEventRuntimeState.primary_text)
+#define g_trailEventFollowupText (g_trailEventRuntimeState.secondary_text)
 
 void __cdecl operator delete(void* block);
 
@@ -76,7 +78,15 @@ struct DisplayCapabilityState_00403480 {
 };
 
 struct PositionedBitmapForOwner_00406240 {
-    void OtFreePositionedBitmapDependency_RealCpp();
+    unsigned long bitmap_info_handle;
+    unsigned long indexed_pixels_handle;
+};
+
+struct PositionedBitmapFree_0040b760_42pct {
+    unsigned long bitmap_info_handle;
+    unsigned long indexed_pixels_handle;
+
+    void OtFreePositionedBitmapAlt5_0040b760_42pct();
 };
 
 struct GraphicsResourceOwner_00406240 {
@@ -178,14 +188,11 @@ void DisplayCapabilityState_00403480::
     ReleaseDC(state->window, dc);
 }
 
-void PositionedBitmapForOwner_00406240::OtFreePositionedBitmapDependency_RealCpp()
-{
-}
-
 extern "C" void __fastcall OtFreePositionedBitmapDependencyCall_00406240(
     PositionedBitmapForOwner_00406240* bitmap)
 {
-    bitmap->OtFreePositionedBitmapDependency_RealCpp();
+    reinterpret_cast<PositionedBitmapFree_0040b760_42pct*>(bitmap)->
+        OtFreePositionedBitmapAlt5_0040b760_42pct();
 }
 
 extern "C" void __stdcall OtDeleteOwnedBitmapBlock_00406240(void* block)
@@ -217,7 +224,8 @@ void GraphicsResourceOwner_00406240::
 
     PositionedBitmapForOwner_00406240* bitmap = owner->owned_bitmap;
     if (bitmap != 0) {
-        bitmap->OtFreePositionedBitmapDependency_RealCpp();
+        reinterpret_cast<PositionedBitmapFree_0040b760_42pct*>(bitmap)->
+            OtFreePositionedBitmapAlt5_0040b760_42pct();
         operator delete(bitmap);
     }
 }
@@ -242,7 +250,8 @@ void GraphicsResourceOwner_00406240::
 
     PositionedBitmapForOwner_00406240* bitmap = owner->owned_bitmap;
     if (bitmap != 0) {
-        bitmap->OtFreePositionedBitmapDependency_RealCpp();
+        reinterpret_cast<PositionedBitmapFree_0040b760_42pct*>(bitmap)->
+            OtFreePositionedBitmapAlt5_0040b760_42pct();
         operator delete(bitmap);
     }
 }
@@ -263,7 +272,8 @@ void GraphicsResourceOwner_00406240::
 
     PositionedBitmapForOwner_00406240* bitmap = owner->owned_bitmap;
     if (bitmap != 0) {
-        bitmap->OtFreePositionedBitmapDependency_RealCpp();
+        reinterpret_cast<PositionedBitmapFree_0040b760_42pct*>(bitmap)->
+            OtFreePositionedBitmapAlt5_0040b760_42pct();
         operator delete(bitmap);
     }
 }
@@ -304,11 +314,11 @@ extern "C" unsigned int __cdecl OtGetActiveTextLength_0040c790_RealCpp()
     unsigned int length = 0;
 
     if (g_activeTextUsesEditControl != 0) {
-        length = PTR_GetWindowTextLengthA_0040c790(g_activeTextEditWindow);
-    } else if (g_activeTextGlobalHandle != 0) {
-        const char* text = static_cast<const char*>(PTR_GlobalLock_0040c790(g_activeTextGlobalHandle));
+        length = GetWindowTextLengthA(g_activeTextEditWindow);
+    } else if (g_activeTextGlobalHandle_Product != 0) {
+        const char* text = static_cast<const char*>(GlobalLock(g_activeTextGlobalHandle_Product));
         length = strlen(text) + 1;
-        PTR_GlobalUnlock_0040c790(g_activeTextGlobalHandle);
+        GlobalUnlock(g_activeTextGlobalHandle_Product);
     }
 
     return length;

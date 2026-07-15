@@ -1,7 +1,8 @@
-// WIP semantic candidate for OtPlayCurrentRouteAudioCue @ 0x00405e00.
+// Semantic implementation of OtPlayCurrentRouteAudioCue @ 0x00405e00.
 //
-// Enabled in the scaffold-drain WIP baseline even though the readable source
-// does not yet reproduce the original VC4 resource-id setup and scheduling.
+// The accepted verifier body retains the original free-function ABI.  The
+// product graph also exposes the member-shaped symbol used by recovered trail
+// callers; that bridge delegates to this same implementation.
 
 #if 1
 
@@ -17,75 +18,71 @@
 
 #pragma comment(lib, "user32.lib")
 
-extern "C" int g_soundEnabled_00405e00 = 0;
-extern "C" int g_waveAudioSupported_00405e00 = 0;
-extern "C" void* g_resourceModule_00405e00 = 0;
-extern "C" unsigned short* g_currentRouteDescriptor_00405e00 = 0;
-extern "C" char g_midiAudioSuffix_00405e00[] = ".mid";
+extern "C" int g_waveAudioEnabled;
+extern "C" int g_waveAudioAvailable;
+extern "C" void* g_resourceModule;
+extern "C" void* g_activeRouteDescriptor;
 
-extern "C" void __cdecl OtStopMidiAudio_00405e00();
-extern "C" void __cdecl OtOpenWaveAudioFile_00405e00(void* owner, const char* clip_name);
-extern "C" void __cdecl OtPlayWaveAudio_00405e00();
-extern "C" void __cdecl OtCloseMidiAudioDevice_00405e00();
-extern "C" void __cdecl OtOpenMidiAudioFile_00405e00(void* owner, const char* clip_name);
-extern "C" void __cdecl OtPlayMidiAudio_00405e00(int restart);
+static const char kMidiAudioSuffix_00405e00[] = ".mid";
+
+struct TrailOverlayWindow_00405df0 {
+    void OtPlayCurrentRouteAudioCue_00405e00_ProductWip(
+        void* owner_window);
+};
+
+extern "C" void __cdecl OtStopMidiAudioDirectImport_0040d010_RealCpp();
+extern "C" void __cdecl OtOpenWaveAudioFile_0000d110_RealCpp(
+    void* owner,
+    char* clip_name);
+extern "C" void __cdecl OtPlayWaveAudioDirectImport_0040d3e0_RealCpp();
+extern "C" void __cdecl OtCloseMidiAudioDeviceNoAsm_0040ccf0_RealCpp();
+extern "C" void __cdecl OtOpenMidiAudioFileMaskClosed_0000cd60_RealCpp(
+    void* owner,
+    const char* clip_name);
+extern "C" void __cdecl OtPlayMidiAudio_0000ced0_RealCpp(int restart);
 
 #pragma optimize("s", off)
 #pragma optimize("t", on)
-
-extern "C" void __cdecl OtStopMidiAudio_00405e00()
-{
-}
-
-extern "C" void __cdecl OtOpenWaveAudioFile_00405e00(void*, const char*)
-{
-}
-
-extern "C" void __cdecl OtPlayWaveAudio_00405e00()
-{
-}
-
-extern "C" void __cdecl OtCloseMidiAudioDevice_00405e00()
-{
-}
-
-extern "C" void __cdecl OtOpenMidiAudioFile_00405e00(void*, const char*)
-{
-}
-
-extern "C" void __cdecl OtPlayMidiAudio_00405e00(int)
-{
-}
 
 extern "C" void __stdcall OtPlayCurrentRouteAudioCue_00005e00_RealCpp(void* owner)
 {
     char clip_name[20];
 
-    if (g_soundEnabled_00405e00 != 0) {
-        if (g_waveAudioSupported_00405e00 != 0) {
-            OtStopMidiAudio_00405e00();
+    if (g_waveAudioEnabled != 0) {
+        if (g_waveAudioAvailable != 0) {
+            OtStopMidiAudioDirectImport_0040d010_RealCpp();
             LoadStringA(
-                g_resourceModule_00405e00,
-                (unsigned int)g_currentRouteDescriptor_00405e00[0] * 0x10 + 0xd1,
+                g_resourceModule,
+                (unsigned int)
+                    *(unsigned short*)g_activeRouteDescriptor * 0x10 + 0xd1,
                 clip_name,
                 0x13);
-            OtOpenWaveAudioFile_00405e00(owner, clip_name);
-            OtPlayWaveAudio_00405e00();
+            OtOpenWaveAudioFile_0000d110_RealCpp(owner, clip_name);
+            OtPlayWaveAudioDirectImport_0040d3e0_RealCpp();
             return;
         }
 
-        OtCloseMidiAudioDevice_00405e00();
+        OtCloseMidiAudioDeviceNoAsm_0040ccf0_RealCpp();
         LoadStringA(
-            g_resourceModule_00405e00,
-            (unsigned int)g_currentRouteDescriptor_00405e00[0] * 0x10 + 0xd1,
+            g_resourceModule,
+            (unsigned int)
+                *(unsigned short*)g_activeRouteDescriptor * 0x10 + 0xd1,
             clip_name,
             0x13);
         clip_name[strlen(clip_name) - 4] = '\0';
-        strcat(clip_name, g_midiAudioSuffix_00405e00);
-        OtOpenMidiAudioFile_00405e00(owner, clip_name);
-        OtPlayMidiAudio_00405e00(0);
+        strcat(clip_name, kMidiAudioSuffix_00405e00);
+        OtOpenMidiAudioFileMaskClosed_0000cd60_RealCpp(owner, clip_name);
+        OtPlayMidiAudio_0000ced0_RealCpp(0);
     }
 }
+
+#pragma code_seg(".otsem")
+void TrailOverlayWindow_00405df0::
+    OtPlayCurrentRouteAudioCue_00405e00_ProductWip(void* owner_window)
+{
+    OtPlayCurrentRouteAudioCue_00005e00_RealCpp(owner_window);
+}
+#pragma code_seg()
 
 #pragma optimize("", on)
 

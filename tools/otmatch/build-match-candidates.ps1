@@ -379,6 +379,12 @@ foreach ($sourceRecord in $sourceRecords) {
     if ($sourceFile.FullName -like "*\src\otwin\river\commit_accepted_trade_offer.cpp") {
         $compileArgs += "/GX"
     }
+    if ($sourceFile.FullName -like "*\src\otwin\river\river_crossing_state_runtime.cpp") {
+        $compileArgs += "/GX"
+    }
+    if ($sourceFile.FullName -like "*\src\otwin\trail\river_crossing_decision_runtime.cpp") {
+        $compileArgs += "/GX"
+    }
     if ($sourceFile.Name -eq "resolve_ferry_crossing_outcome_wip.cpp") {
         $compileArgs += "/GX"
     }
@@ -417,6 +423,9 @@ foreach ($sourceRecord in $sourceRecords) {
         $compileArgs += "/GX"
     }
     if ($sourceFile.Name -eq "trade_offer_list_cursor_20260605.cpp") {
+        $compileArgs += "/GX"
+    }
+    if ($sourceFile.Name -eq "river_choice_loss_summary_20260605.cpp") {
         $compileArgs += "/GX"
     }
     if ($sourceFile.Name -eq "welcome_loss_event_setup_20260605.cpp") {

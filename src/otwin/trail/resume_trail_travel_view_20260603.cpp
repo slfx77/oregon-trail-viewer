@@ -9,7 +9,7 @@ extern "C" int g_midiAudioEnabled;
 extern "C" int g_midiPlaybackActive;
 extern "C" int g_waveAudioAvailable;
 
-extern "C" short g_trailSceneCaption_0042a950_20260603 = 0;
+extern "C" short g_activeTrailEventScene;
 
 extern "C" __declspec(dllimport) void* __stdcall GetDC(void* window);
 extern "C" __declspec(dllimport) unsigned int __stdcall RealizePalette(
@@ -32,8 +32,8 @@ struct JourneyState_0042a950_20260603 {
     short route_stop_flags;
 };
 
-struct TrailTravelScene_0042a950_20260603 {
-    void OtRenderTrailTravelSceneDependency_20260603(
+struct TrailTravelScene_00006510 {
+    void OtRenderTrailTravelScene_00006510_RealCpp(
         void* dc,
         void* owner,
         unsigned int travelled_distance,
@@ -42,21 +42,35 @@ struct TrailTravelScene_0042a950_20260603 {
         int caption_id);
 };
 
-struct TrailMapProgressState_0042a950_20260603 {
-    void OtResetTrailMapProgressLineDependency_20260603(
+struct TrailMapProgressState_00405f70 {
+    void OtResetTrailMapProgressLine_RealCpp(
         void* map_window,
         void* dc,
         int travel_progress);
-    void OtAdvanceTrailMapProgressLineDependency_20260603(
+};
+
+struct TrailMapProgressLine_00406370_Product {
+    void OtAdvanceTrailMapProgressLine_00406370_Product(
         void* map_window,
         int travel_progress);
 };
 
+struct TrailAnimationState_0042d460 {
+    void OtSyncTrailActionControls_RealCpp(
+        void* owner_window,
+        int repaint);
+};
+
+struct TrailUiState_0042b370 {
+    void OtPlayTrailPaceTheme_0042d3a0_ProductWip(void* owner_window);
+    void OtPauseTrailTravel_RealCpp(void* owner_window);
+};
+
 struct TrailResumeState_0042a950_20260603 {
     char reserved_000[0x78c];
-    TrailMapProgressState_0042a950_20260603* progress_meter;
+    void* progress_meter;
     char reserved_790[0x280];
-    TrailTravelScene_0042a950_20260603* travel_scene;
+    TrailTravelScene_00006510* travel_scene;
     char reserved_a14[8];
     int travel_pause_pending;
     int travel_submode;
@@ -73,11 +87,6 @@ struct TrailResumeState_0042a950_20260603 {
         void* owner_window,
         int continue_state,
         int progress_end);
-    void OtSyncTrailActionControlsDependency_20260603(
-        void* owner_window,
-        int enabled);
-    void OtPlayTrailPaceThemeDependency_20260603(void* owner_window);
-    void OtPauseTrailTravelDependency_20260603(void* owner_window);
 };
 #pragma pack(pop)
 
@@ -102,15 +111,15 @@ int TrailResumeState_0042a950_20260603::
     RealizePalette(dc);
 
     if (state->overlay_caption_active != 0) {
-        state->travel_scene->OtRenderTrailTravelSceneDependency_20260603(
+        state->travel_scene->OtRenderTrailTravelScene_00006510_RealCpp(
             dc,
             state->render_owner,
             state->travelled_distance,
             state->total_distance,
             state->overlay_phase,
-            g_trailSceneCaption_0042a950_20260603);
+            g_activeTrailEventScene);
     } else {
-        state->travel_scene->OtRenderTrailTravelSceneDependency_20260603(
+        state->travel_scene->OtRenderTrailTravelScene_00006510_RealCpp(
             dc,
             state->render_owner,
             state->travelled_distance,
@@ -120,13 +129,11 @@ int TrailResumeState_0042a950_20260603::
     }
 
     register int progress = progress_end;
-    state->progress_meter->OtResetTrailMapProgressLineDependency_20260603(
-        owner,
-        dc,
-        progress);
-    state->progress_meter->OtAdvanceTrailMapProgressLineDependency_20260603(
-        owner,
-        progress);
+    reinterpret_cast<TrailMapProgressState_00405f70*>(state->progress_meter)
+        ->OtResetTrailMapProgressLine_RealCpp(owner, dc, progress);
+    reinterpret_cast<TrailMapProgressLine_00406370_Product*>(
+        state->progress_meter)
+        ->OtAdvanceTrailMapProgressLine_00406370_Product(owner, progress);
 
     register int zero = 0;
     ReleaseDC(owner, dc);
@@ -134,12 +141,14 @@ int TrailResumeState_0042a950_20260603::
     if (continue_state != zero) {
         state->travel_pause_pending = zero;
         state->travel_submode = zero;
-        state->OtSyncTrailActionControlsDependency_20260603(owner, 1);
+        reinterpret_cast<TrailAnimationState_0042d460*>(state)
+            ->OtSyncTrailActionControls_RealCpp(owner, 1);
 
         if (g_midiAudioEnabled != zero && g_midiPlaybackActive != zero) {
             if (g_waveAudioAvailable == zero) {
                 OtCloseMidiAudioDeviceNoAsm_0040ccf0_RealCpp();
-                state->OtPlayTrailPaceThemeDependency_20260603(owner);
+                reinterpret_cast<TrailUiState_0042b370*>(state)
+                    ->OtPlayTrailPaceTheme_0042d3a0_ProductWip(owner);
                 if (g_journeyState->route_stop_flags == zero) {
                     OtCloseWaveAudioDevice_0040d0a0_RealCpp();
                     OtPlayMidiAudio_0000ced0_RealCpp(zero);
@@ -156,46 +165,11 @@ int TrailResumeState_0042a950_20260603::
             return 0;
         }
     } else {
-        state->OtPauseTrailTravelDependency_20260603(owner);
+        reinterpret_cast<TrailUiState_0042b370*>(state)
+            ->OtPauseTrailTravel_RealCpp(owner);
     }
 
     return 0;
-}
-
-void TrailTravelScene_0042a950_20260603::
-    OtRenderTrailTravelSceneDependency_20260603(
-        void*,
-        void*,
-        unsigned int,
-        unsigned int,
-        int,
-        int)
-{
-}
-
-void TrailMapProgressState_0042a950_20260603::
-    OtResetTrailMapProgressLineDependency_20260603(void*, void*, int)
-{
-}
-
-void TrailMapProgressState_0042a950_20260603::
-    OtAdvanceTrailMapProgressLineDependency_20260603(void*, int)
-{
-}
-
-void TrailResumeState_0042a950_20260603::
-    OtSyncTrailActionControlsDependency_20260603(void*, int)
-{
-}
-
-void TrailResumeState_0042a950_20260603::
-    OtPlayTrailPaceThemeDependency_20260603(void*)
-{
-}
-
-void TrailResumeState_0042a950_20260603::
-    OtPauseTrailTravelDependency_20260603(void*)
-{
 }
 
 #pragma optimize("", on)

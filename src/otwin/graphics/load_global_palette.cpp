@@ -7,8 +7,8 @@
 #include "graphics_runtime.h"
 
 extern "C" void* g_resourceModule_004036b0 = 0;
-extern "C" void* g_gamePalette_406370_semantic;
-extern "C" int g_usesIndexedColorDisplay_403530_semantic;
+extern "C" void* g_gamePalette;
+extern "C" int g_usesIndexedColorDisplay;
 
 #pragma comment(lib, "kernel32.lib")
 #pragma comment(lib, "user32.lib")
@@ -97,7 +97,7 @@ int PaletteOwner_004036b0::OtLoadGlobalPalette_004036b0_Semantic()
 
     FreeResource(resource_data);
 
-    if (g_usesIndexedColorDisplay_403530_semantic != 0) {
+    if (g_usesIndexedColorDisplay != 0) {
         flag = ((unsigned char*)palette) + 0x1cb;
         count = 8;
         do {
@@ -118,11 +118,11 @@ int PaletteOwner_004036b0::OtLoadGlobalPalette_004036b0_Semantic()
         ((unsigned char*)palette)[0x393] = 5;
     }
 
-    g_gamePalette_406370_semantic = CreatePalette(palette);
-    UnrealizeObject(g_gamePalette_406370_semantic);
+    g_gamePalette = CreatePalette(palette);
+    UnrealizeObject(g_gamePalette);
 
     dc = GetDC(state->owner_window);
-    SelectPalette(dc, g_gamePalette_406370_semantic, 0);
+    SelectPalette(dc, g_gamePalette, 0);
     RealizePalette(dc);
     ReleaseDC(state->owner_window, dc);
 

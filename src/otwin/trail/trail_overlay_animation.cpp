@@ -1,34 +1,78 @@
-// Semantic trail-overlay state-machine trials.
+// Canonical semantic trail-overlay state machine and travel-view refresh.
 
 #if !defined(_MSC_VER) || !defined(_M_IX86)
 #error "This match-candidate file must be compiled with 32-bit MSVC."
 #endif
 
-extern "C" void __cdecl OtStartTrailOverlayDependency_0042dc20_46pct(
-    void* owner,
-    int first_phase);
+extern "C" __declspec(dllimport) void* __stdcall GetParent(void* window);
+extern "C" __declspec(dllimport) int __stdcall PostMessageA(
+    void* window,
+    unsigned int message,
+    unsigned int wparam,
+    long lparam);
+extern "C" __declspec(dllimport) void* __stdcall GetDC(void* window);
+extern "C" __declspec(dllimport) void* __stdcall SelectPalette(
+    void* dc,
+    void* palette,
+    int force_background);
+extern "C" __declspec(dllimport) unsigned int __stdcall RealizePalette(
+    void* dc);
+extern "C" __declspec(dllimport) int __stdcall ReleaseDC(
+    void* window,
+    void* dc);
+
+extern "C" int __cdecl OtDispatchTrailScenePhaseCallbacks_00419200_RealCpp(
+    void* owner_window,
+    int phase);
+extern "C" short __fastcall OtCountLivingPartyMembers_RealCpp(
+    const void* party);
 
 #pragma pack(push, 1)
-struct TrailOverlayState_0042dc20_46pct {
-    char reserved_000[0x0a30];
-    unsigned int elapsed_ticks;
-    unsigned int phase_interval;
-    char reserved_a38[0x1c];
-    int overlay_phase;
+struct TrailOverlayWindow_00405df0 {
+    void OtShowTrailOverlayWindow_RealCpp(void* owner_window, void* dc);
+    void OtHideTrailOverlayWindow_RealCpp();
+    void OtPlayCurrentRouteAudioCue_00405e00_ProductWip(
+        void* owner_window);
+};
 
-    void OtAdvanceTrailOverlayCompletionPhaseDependency_0042dc20_46pct(void* owner);
-    int OtAdvanceTrailOverlayStartPhaseAlt1_0042dc20_46pct(void* owner);
-    int OtAdvanceTrailOverlayStartPhaseAlt2_0042dc20_46pct(void* owner);
-    int OtAdvanceTrailOverlayStartPhaseAlt3_0042dc20_46pct(void* owner);
-    int OtAdvanceTrailOverlayStartPhaseAlt4_0042dc20_46pct(void* owner);
+struct TrailTravelScene_00006510 {
+    void OtRenderTrailTravelScene_00006510_RealCpp(
+        void* dc,
+        void* render_owner,
+        unsigned int travelled_distance,
+        unsigned int total_distance,
+        int overlay_phase,
+        int caption_id);
+};
+
+struct JourneyState_00419f60 {
+    char reserved_000[0x5a];
+    short route_stop_flags;
+
+    void OtApplyTravelProgressEffectsAlt7_00419f60(
+        unsigned int progress_percent);
+};
+
+// These methods belong to the shared trail-dialog state. The pause method is
+// already Product C++; the two address-qualified declarations deliberately
+// expose the remaining real implementation gaps instead of satisfying the
+// linker with matcher-only no-op bodies.
+struct TrailUiState_0042b370 {
+    void OtPauseTrailTravel_RealCpp(void* owner_window);
+    void OtRefreshTrailStatusPanel_0042d5d0_ProductWip(
+        void* owner_window);
+    void OtRestoreTrailViewAfterRiverCrossing_0042c180_ProductWip(
+        void* owner_window);
 };
 
 struct TrailOverlayStartState_0042dc20 {
     char reserved_000[0x0788];
-    struct LabeledBitmapDisplayDependency_0042de80* trail_stop_display;
-    char reserved_78c[0x0290];
+    TrailOverlayWindow_00405df0* trail_stop_overlay;
+    char reserved_78c[0x0284];
+    TrailTravelScene_00006510* trail_travel_scene;
+    char reserved_a14[8];
     int stop_scene_audio_enabled;
-    char reserved_a20[4];
+    int river_crossing_mode;
     int stop_transition_pause_pending;
     char reserved_a28[4];
     int trail_animation_active;
@@ -43,119 +87,69 @@ struct TrailOverlayStartState_0042dc20 {
     char reserved_a50[4];
     int overlay_phase;
 
-    void OtRefreshTrailStatusPanelDependency_0042dc20(void* owner);
-    void OtRefreshTrailTravelViewDependency_0042dc80(void* owner);
-    void OtPauseTrailTravelDependency_0042dd40(void* owner);
-    void OtRestoreTrailViewAfterRiverCrossingDependency_0042dd40(void* owner);
-    int OtAdvanceTrailOverlayStartPhase_RealCpp(void* owner);
-    int OtAdvanceTrailOverlayCompletionPhase_RealCpp(void* owner);
-    int OtAdvanceRiverCrossingState_RealCpp(void* owner);
-    void OtTrailActionGateForwarder_RealCpp(void* owner);
-};
-
-struct LabeledBitmapDisplayDependency_0042de80 {
-    void OtRefreshTrailStopArtworkDependency_0042d020(void* owner);
-    void OtUpdateLabeledBitmapDisplayDependency_0042de80(
-        void* bitmap,
-        int resource_id,
-        int show_label);
-};
-
-struct TrailProgressEffectsState_0042dc80 {
-    char reserved_000[0x5a];
-    short route_stop_flags;
-
-    void OtApplyTravelProgressEffectsDependency_0042dc80(unsigned int progress_percent);
-    short OtShouldContinueRiverCrossingDependency_0042dd40();
-};
-
-struct TrailOverlayStartState_0042dc20_Old {
-    char reserved_000[0x0a30];
-    unsigned int elapsed_ticks;
-    unsigned int start_phase_interval;
-    char reserved_a38[0x1c];
-    int overlay_phase;
-
-    void OtRefreshTrailStatusPanelDependency_0042dc20(void* owner);
-    int OtAdvanceTrailOverlayStartPhase_RealCpp(void* owner);
+    void OtRefreshTrailTravelView_0042acc0_RealCpp(void* owner_window);
+    int OtAdvanceTrailOverlayStartPhase_RealCpp(void* owner_window);
+    int OtAdvanceTrailOverlayCompletionPhase_RealCpp(void* owner_window);
+    int OtAdvanceRiverCrossingState_RealCpp(void* owner_window);
+    void OtTrailActionGateForwarder_RealCpp(void* owner_window);
 };
 #pragma pack(pop)
 
-extern "C" TrailProgressEffectsState_0042dc80* g_journeyState;
+extern "C" JourneyState_00419f60* g_journeyState;
 extern "C" int g_trailProgressStopPending;
 extern "C" int g_waveAudioAvailable;
 extern "C" int g_waveAudioEnabled;
 extern "C" int g_midiPlaybackActive;
-extern "C" unsigned int g_wavePlaybackActive;
-extern "C" void* (__stdcall *PTR_GetParent_0042dd40)(void* window) = 0;
-extern "C" int (__stdcall *PTR_PostMessageA_0042dd40)(
-    void* window,
-    unsigned int message,
-    unsigned int wparam,
-    long lparam) = 0;
+extern "C" unsigned int g_wavePlaybackActive_0040d110;
+extern "C" void* g_gamePalette;
+extern "C" char g_trailEventMessageBuffer[];
 
 #pragma optimize("s", off)
 #pragma optimize("t", on)
 
-extern "C" void __cdecl OtStartTrailOverlayDependency_0042dc20_46pct(
-    void*,
-    int)
+// 0042acc0
+//
+// Refreshes the active trail viewport or stop overlay without repainting the
+// whole game dialog.
+void TrailOverlayStartState_0042dc20::
+    OtRefreshTrailTravelView_0042acc0_RealCpp(void* owner_window)
 {
+    register void* window = owner_window;
+    register TrailOverlayStartState_0042dc20* state = this;
+    register void* dc = GetDC(window);
+
+    SelectPalette(dc, g_gamePalette, 0);
+    RealizePalette(dc);
+    if (g_trailProgressStopPending != 0) {
+        state->trail_stop_overlay->OtShowTrailOverlayWindow_RealCpp(
+            window,
+            dc);
+    } else {
+        state->trail_stop_overlay->OtHideTrailOverlayWindow_RealCpp();
+        if (state->stop_transition_pause_pending != 0) {
+            state->trail_travel_scene->OtRenderTrailTravelScene_00006510_RealCpp(
+                dc,
+                reinterpret_cast<void*>(state->elapsed_ticks),
+                state->travelled_distance,
+                state->total_distance,
+                state->overlay_phase,
+                *reinterpret_cast<short*>(g_trailEventMessageBuffer));
+        } else {
+            state->trail_travel_scene->OtRenderTrailTravelScene_00006510_RealCpp(
+                dc,
+                reinterpret_cast<void*>(state->elapsed_ticks),
+                state->travelled_distance,
+                state->total_distance,
+                state->overlay_phase,
+                0);
+        }
+    }
+
+    ReleaseDC(window, dc);
 }
 
-void TrailOverlayState_0042dc20_46pct::
-    OtAdvanceTrailOverlayCompletionPhaseDependency_0042dc20_46pct(void*)
-{
-}
-
-extern "C" void __cdecl OtDispatchTrailScenePhaseCallbacksDependency_0042dc20(
-    void*,
-    int)
-{
-}
-
-void TrailOverlayStartState_0042dc20::OtRefreshTrailStatusPanelDependency_0042dc20(
-    void*)
-{
-}
-
-void TrailOverlayStartState_0042dc20::OtRefreshTrailTravelViewDependency_0042dc80(
-    void*)
-{
-}
-
-void TrailOverlayStartState_0042dc20::OtPauseTrailTravelDependency_0042dd40(
-    void*)
-{
-}
-
-void TrailOverlayStartState_0042dc20::OtRestoreTrailViewAfterRiverCrossingDependency_0042dd40(
-    void*)
-{
-}
-
-void TrailProgressEffectsState_0042dc80::OtApplyTravelProgressEffectsDependency_0042dc80(
-    unsigned int)
-{
-}
-
-short TrailProgressEffectsState_0042dc80::OtShouldContinueRiverCrossingDependency_0042dd40()
-{
-    return 0;
-}
-
-void LabeledBitmapDisplayDependency_0042de80::OtUpdateLabeledBitmapDisplayDependency_0042de80(
-    void*,
-    int,
-    int)
-{
-}
-
-void LabeledBitmapDisplayDependency_0042de80::OtRefreshTrailStopArtworkDependency_0042d020(
-    void*)
-{
-}
-
+// 0042dc20
+//
 // Advances the opening phase of the temporary trail overlay sequence.
 int TrailOverlayStartState_0042dc20::OtAdvanceTrailOverlayStartPhase_RealCpp(
     void* owner)
@@ -167,19 +161,22 @@ int TrailOverlayStartState_0042dc20::OtAdvanceTrailOverlayStartPhase_RealCpp(
         ++phase;
         state->overlay_phase = phase;
         if (phase == 1) {
-            OtDispatchTrailScenePhaseCallbacksDependency_0042dc20(owner, phase);
+            OtDispatchTrailScenePhaseCallbacks_00419200_RealCpp(owner, phase);
             state->elapsed_ticks = 1;
         }
 
-        state->OtRefreshTrailStatusPanelDependency_0042dc20(owner);
+        reinterpret_cast<TrailUiState_0042b370*>(state)
+            ->OtRefreshTrailStatusPanel_0042d5d0_ProductWip(owner);
     }
 
     return 0;
 }
 
-// Advances the closing phase and commits the pending travel progress when done.
-int TrailOverlayStartState_0042dc20::OtAdvanceTrailOverlayCompletionPhase_RealCpp(
-    void* owner)
+// 0042dc80
+//
+// Advances the closing phase and commits pending travel progress when done.
+int TrailOverlayStartState_0042dc20::
+    OtAdvanceTrailOverlayCompletionPhase_RealCpp(void* owner)
 {
     register TrailOverlayStartState_0042dc20* state = this;
 
@@ -188,25 +185,29 @@ int TrailOverlayStartState_0042dc20::OtAdvanceTrailOverlayCompletionPhase_RealCp
         ++phase;
         state->overlay_phase = phase;
         if (phase == 3) {
-            OtDispatchTrailScenePhaseCallbacksDependency_0042dc20(owner, phase);
+            OtDispatchTrailScenePhaseCallbacks_00419200_RealCpp(owner, phase);
         } else if (phase > 3) {
-            g_journeyState->OtApplyTravelProgressEffectsDependency_0042dc80(
+            g_journeyState->OtApplyTravelProgressEffectsAlt7_00419f60(
                 (state->travelled_distance * 100) / state->total_distance);
             state->overlay_phase = 0;
-            OtDispatchTrailScenePhaseCallbacksDependency_0042dc20(owner, 0);
+            OtDispatchTrailScenePhaseCallbacks_00419200_RealCpp(owner, 0);
             state->travelled_distance = 1;
             state->trail_animation_active = 1;
-            state->OtRefreshTrailTravelViewDependency_0042dc80(owner);
+            state->OtRefreshTrailTravelView_0042acc0_RealCpp(owner);
         }
 
         state->elapsed_ticks = 1;
-        state->OtRefreshTrailStatusPanelDependency_0042dc20(owner);
+        reinterpret_cast<TrailUiState_0042b370*>(state)
+            ->OtRefreshTrailStatusPanel_0042d5d0_ProductWip(owner);
     }
 
     return 0;
 }
 
-// Advances the active river-crossing timer and posts completion when finished.
+// 0042dd40
+//
+// Advances the active river-crossing timer and posts completion when the party
+// has no living members left.
 int TrailOverlayStartState_0042dc20::OtAdvanceRiverCrossingState_RealCpp(
     void* owner)
 {
@@ -214,16 +215,21 @@ int TrailOverlayStartState_0042dc20::OtAdvanceRiverCrossingState_RealCpp(
 
     if ((state->elapsed_ticks % state->river_phase_interval) == 0) {
         register void* owner_window = owner;
-        state->OtPauseTrailTravelDependency_0042dd40(owner_window);
-        state->OtRestoreTrailViewAfterRiverCrossingDependency_0042dd40(owner_window);
-        short continue_crossing = g_journeyState->OtShouldContinueRiverCrossingDependency_0042dd40();
+        TrailUiState_0042b370* trail =
+            reinterpret_cast<TrailUiState_0042b370*>(state);
+        trail->OtPauseTrailTravel_RealCpp(owner_window);
+        trail->OtRestoreTrailViewAfterRiverCrossing_0042c180_ProductWip(
+            owner_window);
+
         int phase = 0;
-        if (continue_crossing == 0) {
-            PTR_PostMessageA_0042dd40(PTR_GetParent_0042dd40(owner_window), 0x47d, phase, phase);
+        if (OtCountLivingPartyMembers_RealCpp(g_journeyState) == 0) {
+            PostMessageA(GetParent(owner_window), 0x47d, phase, phase);
             return 0;
         }
 
-        OtDispatchTrailScenePhaseCallbacksDependency_0042dc20(owner_window, phase);
+        OtDispatchTrailScenePhaseCallbacks_00419200_RealCpp(
+            owner_window,
+            phase);
         state->elapsed_ticks = 1;
         state->travelled_distance = 1;
     }
@@ -231,7 +237,10 @@ int TrailOverlayStartState_0042dc20::OtAdvanceRiverCrossingState_RealCpp(
     return 0;
 }
 
-// Gates the trail-stop artwork/audio refresh while a trail stop is pending.
+// 0042d020
+//
+// Resumes the route cue only when a pending stop is visible and both the route
+// state and selected audio backend are idle.
 void TrailOverlayStartState_0042dc20::OtTrailActionGateForwarder_RealCpp(
     void* owner)
 {
@@ -239,120 +248,11 @@ void TrailOverlayStartState_0042dc20::OtTrailActionGateForwarder_RealCpp(
         g_waveAudioEnabled != 0 &&
         stop_scene_audio_enabled != 0 &&
         g_journeyState->route_stop_flags == 0 &&
-        ((g_waveAudioAvailable != 0 && g_wavePlaybackActive == 0) ||
+        ((g_waveAudioAvailable != 0 && g_wavePlaybackActive_0040d110 == 0) ||
             (g_waveAudioAvailable == 0 && g_midiPlaybackActive == 0))) {
-        trail_stop_display->OtRefreshTrailStopArtworkDependency_0042d020(owner);
+        trail_stop_overlay->OtPlayCurrentRouteAudioCue_00405e00_ProductWip(
+            owner);
     }
-}
-
-/**
- * Purpose: advance the trail-overlay startup phase on interval boundaries and
- * dispatch the first-frame setup or follow-up completion phase.
- *
- * Parameters:
- * - owner: window or scene owner forwarded to the overlay phase helper.
- */
-int TrailOverlayState_0042dc20_46pct::OtAdvanceTrailOverlayStartPhaseAlt1_0042dc20_46pct(
-    void* owner)
-{
-    register TrailOverlayState_0042dc20_46pct* state = this;
-
-    if ((state->elapsed_ticks % state->phase_interval) == 0) {
-        int phase = state->overlay_phase + 1;
-        state->overlay_phase = phase;
-        if (phase == 1) {
-            OtStartTrailOverlayDependency_0042dc20_46pct(owner, phase);
-            state->elapsed_ticks = 1;
-        } else {
-            state->OtAdvanceTrailOverlayCompletionPhaseDependency_0042dc20_46pct(owner);
-        }
-    }
-
-    return 0;
-}
-
-/**
- * Purpose: advance the trail-overlay startup phase on interval boundaries and
- * dispatch the first-frame setup or follow-up completion phase.
- *
- * Parameters:
- * - owner: window or scene owner forwarded to the overlay phase helper.
- */
-int TrailOverlayState_0042dc20_46pct::OtAdvanceTrailOverlayStartPhaseAlt2_0042dc20_46pct(
-    void* owner)
-{
-    register TrailOverlayState_0042dc20_46pct* state = this;
-    unsigned int remainder = state->elapsed_ticks % state->phase_interval;
-
-    if (remainder == 0) {
-        int phase = state->overlay_phase;
-        ++phase;
-        state->overlay_phase = phase;
-        if (phase == 1) {
-            OtStartTrailOverlayDependency_0042dc20_46pct(owner, phase);
-            state->elapsed_ticks = phase;
-        } else {
-            state->OtAdvanceTrailOverlayCompletionPhaseDependency_0042dc20_46pct(owner);
-        }
-    }
-
-    return 0;
-}
-
-/**
- * Purpose: advance the trail-overlay startup phase on interval boundaries and
- * dispatch the first-frame setup or follow-up completion phase.
- *
- * Parameters:
- * - owner: window or scene owner forwarded to the overlay phase helper.
- */
-int TrailOverlayState_0042dc20_46pct::OtAdvanceTrailOverlayStartPhaseAlt3_0042dc20_46pct(
-    void* owner)
-{
-    register void* overlay_owner = owner;
-    register TrailOverlayState_0042dc20_46pct* state = this;
-
-    if ((state->elapsed_ticks % state->phase_interval) == 0) {
-        int phase = state->overlay_phase + 1;
-        state->overlay_phase = phase;
-        if (phase == 1) {
-            OtStartTrailOverlayDependency_0042dc20_46pct(overlay_owner, phase);
-            state->elapsed_ticks = 1;
-        } else {
-            state->OtAdvanceTrailOverlayCompletionPhaseDependency_0042dc20_46pct(overlay_owner);
-        }
-    }
-
-    return 0;
 }
 
 #pragma optimize("", on)
-
-/**
- * Purpose: advance the trail-overlay startup phase on interval boundaries and
- * dispatch the first-frame setup or follow-up completion phase.
- *
- * Parameters:
- * - owner: window or scene owner forwarded to the overlay phase helper.
- */
-int TrailOverlayState_0042dc20_46pct::OtAdvanceTrailOverlayStartPhaseAlt4_0042dc20_46pct(
-    void* owner)
-{
-    TrailOverlayState_0042dc20_46pct* state = this;
-
-    if ((state->elapsed_ticks % state->phase_interval) == 0) {
-        int phase = state->overlay_phase + 1;
-        state->overlay_phase = phase;
-        if (phase == 1) {
-            OtStartTrailOverlayDependency_0042dc20_46pct(owner, phase);
-            state->elapsed_ticks = 1;
-        } else {
-            state->OtAdvanceTrailOverlayCompletionPhaseDependency_0042dc20_46pct(owner);
-        }
-    }
-
-    return 0;
-}
-
-#pragma optimize("s", off)
-#pragma optimize("t", on)

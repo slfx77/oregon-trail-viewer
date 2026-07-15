@@ -1,8 +1,8 @@
 # Decompilation + Matching Handoff
 
-State after the metrics setup. This doc explains how to keep advancing the
-byte-matching decompilation of `Oregon32.exe` / `OREGON32.DLL` within the
-current tree structure.
+State after the 2026-07-15 metrics and strict-link verification. This doc
+explains how to keep advancing the byte-matching decompilation of
+`Oregon32.exe` / `OREGON32.DLL` within the current tree structure.
 
 ## Where things stand
 
@@ -13,18 +13,31 @@ current tree structure.
   no-ASM policy makes them cleanup debt rather than an accepted fallback.
 - The otmatch pipeline (`tools/otmatch/`) is the authoritative compile for
   recovered code. CMake only builds the host-side tools.
-- Verified 2026-07-14 active score: **721/856** functions byte-match the
-  original candidates. The other 135 rows are deliberate readable recovery
-  WIPs, not accidental regressions. No manifest row selects ASM. The primary
-  provisional masked score is **25,859/64,236 instructions (40.26%)**;
-  function count is a queue metric because the remaining functions are much
-  larger. Excluding all partially substantiated mask rows gives the current
-  **18,612/64,236 instruction (28.97%) mask-shape-audited lower bound**.
+- Verified 2026-07-15 active score: **705/857** functions byte-match the
+  original candidates and **152/857** are explicit readable recovery WIPs,
+  with zero verifier errors or unexpected regressions. No manifest row selects
+  ASM. The provisional policy-compliant score is **24,543/64,499 instructions
+  (38.05%)** and **74,310/207,728 body bytes (35.77%)**. Function count is
+  **705/857 (82.26%)**, but remains a queue metric because the remaining WIP
+  functions are much larger. The EXE contributes 636/788 functions,
+  21,790/61,746 instructions, and 66,545/199,963 body bytes; the DLL contributes
+  all 69 functions, 2,753/2,753 instructions, and 7,765/7,765 body bytes.
+- Excluding the 83 rows with conservative mask debt gives the current
+  mask-shape-audited lower bound: **18,179/64,499 instructions (28.18%)** and
+  **56,194/207,728 body bytes (27.05%)** across 622 functions. The audit covers
+  13,514 masked bytes across 647 rows and reports no unexplained ranges or
+  full-function masks.
 - The last scaffold-backed byte-perfect checkpoint was **856/856** on
-  2026-05-21. That number describes byte coverage, not completed semantic C++.
-- The strict pure-C++/no-ASM EXE graph does not link: 75 dependencies remain
-  unresolved. The opt-in `/FORCE:UNRESOLVED` image is non-runnable and only
-  about 21.32% positionally equal to the original whole file.
+  2026-05-21, against the then-856-row manifest. That number describes byte
+  coverage, not completed semantic C++.
+- The canonical pure-C++/no-ASM EXE graph now links under VC4 without
+  `/FORCE`: 161 Product objects plus one synthetic CRT anchor, zero recovery
+  objects, zero `_exact` objects, and zero unresolved symbols. It is still an
+  incomplete, non-runnable linkability artifact because its synthetic
+  `WinMain` returns 0. Its 3,907,584-byte image is 830,774/3,994,624 bytes
+  (20.797302%) positionally equal to the original whole file; `.text` agreement
+  is 5,619/220,672 bytes (2.546313%). Neither comparison implies byte identity;
+  the whole-file count can vary by a few VC4 linker timestamp bytes.
 - The DLL product-WIP does link. Its whole-file positional agreement is
   23,599,012/23,601,152 bytes (99.990933%), but that resource-dominated result
   is not a recovered-source completion claim.

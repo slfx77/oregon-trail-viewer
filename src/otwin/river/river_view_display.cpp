@@ -4,22 +4,27 @@
 #error "This match-candidate file must be compiled with 32-bit MSVC."
 #endif
 
-extern "C" int (__stdcall *PTR_ShowWindow_00427f00_43pct)(
+#include "../graphics/raw_indexed_bitmap_runtime.h"
+
+extern "C" __declspec(dllimport) int __stdcall ShowWindow(
     void* window,
-    int command_show) = 0;
+    int command_show);
+
+#pragma comment(lib, "user32.lib")
 
 #pragma pack(push, 1)
-struct RawIndexedBitmap_00427f00_43pct {
-    void OtBlitRawIndexedBitmapDependency_00427f00_43pct(void* dc, int x, int y);
+struct RiverCrossingOverlayState_00427e80 {
+    void OtUpdateRiverCrossingOverlayAlt3_00427e80_RealCpp(
+        void* dc,
+        void* owner);
 };
 
 struct RiverCrossingView_00427f00_43pct {
     char reserved_00[0x40];
     void* child_window;
     char reserved_44[0x48];
-    RawIndexedBitmap_00427f00_43pct* base_bitmap;
+    RawIndexedBitmap_00410490_Product* base_bitmap;
 
-    void OtUpdateRiverCrossingOverlayDependency_00427f00_43pct(void* dc, void* owner);
     void OtShowRiverCrossingViewAlt1_00427f00_43pct(void* dc, void* owner);
     void OtShowRiverCrossingViewAlt2_00427f00_43pct(void* dc, void* owner);
 };
@@ -28,19 +33,6 @@ struct RiverCrossingView_00427f00_43pct {
 #pragma optimize("a", on)
 #pragma optimize("s", off)
 #pragma optimize("t", on)
-
-void RawIndexedBitmap_00427f00_43pct::OtBlitRawIndexedBitmapDependency_00427f00_43pct(
-    void*,
-    int,
-    int)
-{
-}
-
-void RiverCrossingView_00427f00_43pct::OtUpdateRiverCrossingOverlayDependency_00427f00_43pct(
-    void*,
-    void*)
-{
-}
 
 /**
  * Purpose: show the river-crossing child window, draw the base river bitmap,
@@ -57,9 +49,13 @@ void RiverCrossingView_00427f00_43pct::OtShowRiverCrossingViewAlt1_00427f00_43pc
     register void* draw_dc = dc;
     register RiverCrossingView_00427f00_43pct* view = this;
 
-    PTR_ShowWindow_00427f00_43pct(view->child_window, 5);
-    view->base_bitmap->OtBlitRawIndexedBitmapDependency_00427f00_43pct(draw_dc, 0x3b, 1);
-    view->OtUpdateRiverCrossingOverlayDependency_00427f00_43pct(draw_dc, owner);
+    ShowWindow(view->child_window, 5);
+    view->base_bitmap->OtBlitRawIndexedBitmap_Product_004105a0(
+        draw_dc,
+        0x3b,
+        1);
+    reinterpret_cast<RiverCrossingOverlayState_00427e80*>(view)->
+        OtUpdateRiverCrossingOverlayAlt3_00427e80_RealCpp(draw_dc, owner);
 }
 
 /**
@@ -78,7 +74,13 @@ void RiverCrossingView_00427f00_43pct::OtShowRiverCrossingViewAlt2_00427f00_43pc
     register RiverCrossingView_00427f00_43pct* view = this;
     void* overlay_owner = owner;
 
-    PTR_ShowWindow_00427f00_43pct(view->child_window, 5);
-    view->base_bitmap->OtBlitRawIndexedBitmapDependency_00427f00_43pct(draw_dc, 0x3b, 1);
-    view->OtUpdateRiverCrossingOverlayDependency_00427f00_43pct(draw_dc, overlay_owner);
+    ShowWindow(view->child_window, 5);
+    view->base_bitmap->OtBlitRawIndexedBitmap_Product_004105a0(
+        draw_dc,
+        0x3b,
+        1);
+    reinterpret_cast<RiverCrossingOverlayState_00427e80*>(view)->
+        OtUpdateRiverCrossingOverlayAlt3_00427e80_RealCpp(
+            draw_dc,
+            overlay_owner);
 }

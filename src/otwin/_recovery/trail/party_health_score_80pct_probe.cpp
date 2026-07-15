@@ -105,6 +105,7 @@ extern "C" short __fastcall OtComputePartyHealthScoreAlt46_00419560_80pct(
 #pragma optimize("s", off)
 #pragma optimize("t", on)
 
+#if defined(OTWIN_ENABLE_STAGED_PARTY_HEALTH_ALT1)
 short PartyHealthScoreState_00419560_80pct::
     OtComputePartyHealthScoreAlt1_00419560_80pct() const
 {
@@ -132,6 +133,7 @@ short PartyHealthScoreState_00419560_80pct::
     score = static_cast<short>(score + food_from_hunting);
     return score;
 }
+#endif
 
 short PartyHealthScoreState_00419560_80pct::
     OtComputePartyHealthScoreAlt2_00419560_80pct() const

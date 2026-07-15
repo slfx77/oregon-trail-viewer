@@ -10,7 +10,12 @@ extern "C" void* g_appInstance;
 extern "C" void* g_trailEventTextArgument;
 extern "C" char g_trailEventMessageBuffer[];
 extern "C" void* g_trailEventDialogWindow;
-extern "C" const char g_foodSpoilageCountFormat_00417a10[] = "";
+extern "C" const char g_foodSpoilageCountFormat_00417a10[] = "%d %s";
+
+extern "C" __declspec(dllimport) int __cdecl wsprintfA(
+    char* buffer,
+    const char* format,
+    ...);
 
 typedef int (__stdcall *LoadStringAFn_00417a10)(
     void* instance,
@@ -21,7 +26,7 @@ extern "C" LoadStringAFn_00417a10 PTR_LoadStringA_004177e0;
 extern "C" int (__cdecl *PTR_wsprintfA_00417a10)(
     char* buffer,
     const char* format,
-    ...) = 0;
+    ...) = wsprintfA;
 extern "C" unsigned long (__stdcall *PTR_SendMessageA_0040feb0)(
     void* window,
     unsigned int message,
@@ -29,6 +34,14 @@ extern "C" unsigned long (__stdcall *PTR_SendMessageA_0040feb0)(
     long lparam);
 
 extern "C" short __fastcall OtCountLivingPartyMembers_RealCpp(const void* party);
+
+struct TrailEventContextSource_004163c0 {
+    void OtPrimeActiveTrailEventContext_004163c0_RealCpp();
+};
+
+struct TrailEventTextRuntime_0041aac0_20260603 {
+    char* OtFormatGameMessageText_0001ac80_ProductWip(int string_id);
+};
 
 #pragma pack(push, 1)
 struct JourneyState_00417a10 {
@@ -62,13 +75,20 @@ struct TrailEventRunner_00417a10 {
 extern "C" JourneyState_00417a10* g_journeyState;
 extern "C" TrailEventTextState_00417a10 g_trailEventRuntimeState;
 
+#pragma code_seg(".otsem")
 void TrailEventRunner_00417a10::OtPrimeActiveTrailEventContextDependency_00417a10()
 {
+    reinterpret_cast<TrailEventContextSource_004163c0*>(this)->
+        OtPrimeActiveTrailEventContext_004163c0_RealCpp();
 }
 
-void TrailEventTextState_00417a10::OtFormatGameMessageTextDependency_00417a10(int)
+void TrailEventTextState_00417a10::OtFormatGameMessageTextDependency_00417a10(
+    int string_id)
 {
+    reinterpret_cast<TrailEventTextRuntime_0041aac0_20260603*>(this)->
+        OtFormatGameMessageText_0001ac80_ProductWip(string_id);
 }
+#pragma code_seg()
 
 #pragma optimize("s", off)
 #pragma optimize("t", on)

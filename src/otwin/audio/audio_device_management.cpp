@@ -11,8 +11,6 @@
 #pragma intrinsic(strcat)
 #pragma intrinsic(strlen)
 
-extern "C" OtMciSendCommandProc PTR_mciSendCommandA_0040ccf0_45pct = 0;
-
 extern "C" unsigned int g_midiPlaybackActive_45pct = 0;
 extern "C" unsigned int g_midiPlaybackAvailable_45pct = 0;
 extern "C" void* g_midiAudioOwnerWindow_45pct = 0;
@@ -21,7 +19,6 @@ extern "C" char g_midiStatusParams_45pct[1] = { 0 };
 extern "C" unsigned int g_midiStatusResult_45pct = 0;
 extern "C" unsigned int g_midiStatusItem_45pct = 0;
 extern "C" char g_midiCloseParams_45pct[1] = { 0 };
-extern "C" int (__stdcall *PTR_IsWindow_0040d480_45pct)(void* window) = 0;
 extern "C" unsigned int g_waveAudioDisabled_45pct = 0;
 extern "C" void* g_waveAudioOwnerWindow_45pct = 0;
 extern "C" unsigned int g_wavePlayFrom_45pct = 0;
@@ -170,7 +167,7 @@ extern "C" void __cdecl OtCloseMidiAudioDeviceAlt1_0040ccf0_45pct()
         unsigned int,
         unsigned int,
         unsigned long,
-        void*) = PTR_mciSendCommandA_0040ccf0_45pct;
+        void*) = mciSendCommandA;
     unsigned int device = g_midiDeviceId_45pct;
 
     g_midiPlaybackActive_45pct = zero;
@@ -199,7 +196,7 @@ extern "C" void __cdecl OtCloseMidiAudioDeviceAlt2_0040ccf0_45pct()
         unsigned int,
         unsigned int,
         unsigned long,
-        void*) = PTR_mciSendCommandA_0040ccf0_45pct;
+        void*) = mciSendCommandA;
 
     if ((
             g_midiPlaybackActive_45pct = zero,
@@ -228,7 +225,7 @@ extern "C" void __cdecl OtCloseMidiAudioDeviceAlt3_0040ccf0_45pct()
         unsigned int,
         unsigned int,
         unsigned long,
-        void*) = PTR_mciSendCommandA_0040ccf0_45pct;
+        void*) = mciSendCommandA;
 
     g_midiPlaybackActive_45pct = zero;
     g_midiStatusResult_45pct = zero;
@@ -687,28 +684,12 @@ wave_open_done:
     SetCursor(LoadCursorA(0, (const char*)0x7f00));
 }
 
-// Preserve downstream link layout for hardcoded exact-thunk RVAs after the
-// recovered open-wave body shortened this object by 16 bytes.
-extern "C" __declspec(naked) void __cdecl OtOpenWaveAudioFileLayoutPad_20260605()
+// Keep a distinct VC4 COMDAT between the recovered open-wave helper and the
+// downstream audio helpers. The linker aligns function COMDATs to 16 bytes,
+// so this ordinary empty C++ function retains the prior layout allocation
+// without embedding instructions in source.
+extern "C" void __cdecl OtOpenWaveAudioFileLayoutPad_20260605()
 {
-    __asm {
-        ret
-        _emit 0x90
-        _emit 0x90
-        _emit 0x90
-        _emit 0x90
-        _emit 0x90
-        _emit 0x90
-        _emit 0x90
-        _emit 0x90
-        _emit 0x90
-        _emit 0x90
-        _emit 0x90
-        _emit 0x90
-        _emit 0x90
-        _emit 0x90
-        _emit 0x90
-    }
 }
 
 extern "C" void __cdecl OtStopMidiAudioDirectImport_0040d010_RealCpp()
@@ -774,10 +755,10 @@ extern "C" void __cdecl OtStopWaveAudioAlt1_0040d480_45pct()
         unsigned long,
         void*);
 
-    if (PTR_IsWindow_0040d480_45pct(g_waveAudioOwnerWindow_45pct) != 0) {
+    if (IsWindow(g_waveAudioOwnerWindow_45pct) != 0) {
         unsigned int device = g_waveDeviceId_45pct;
         g_waveStatusItem_45pct = 7;
-        mci_send = PTR_mciSendCommandA_0040ccf0_45pct;
+        mci_send = mciSendCommandA;
 
         if (mci_send(device, 0x0814, 0x0100, g_waveStatusParams_45pct) != 0) {
             g_waveDeviceId_45pct = 0;
@@ -804,10 +785,10 @@ extern "C" void __cdecl OtStopWaveAudioAlt2_0040d480_45pct()
         unsigned long,
         void*);
 
-    if (PTR_IsWindow_0040d480_45pct(g_waveAudioOwnerWindow_45pct) != 0) {
+    if (IsWindow(g_waveAudioOwnerWindow_45pct) != 0) {
         g_waveStatusItem_45pct = 7;
         unsigned int device = g_waveDeviceId_45pct;
-        mci_send = PTR_mciSendCommandA_0040ccf0_45pct;
+        mci_send = mciSendCommandA;
 
         if (mci_send(device, 0x0814, 0x0100, g_waveStatusParams_45pct) != 0) {
             g_waveDeviceId_45pct = 0;
@@ -835,10 +816,10 @@ extern "C" void __cdecl OtStopWaveAudioAlt3_0040d480_45pct()
         unsigned long,
         void*);
 
-    if (PTR_IsWindow_0040d480_45pct(g_waveAudioOwnerWindow_45pct) != 0) {
+    if (IsWindow(g_waveAudioOwnerWindow_45pct) != 0) {
         g_waveStatusItem_45pct = 7;
 
-        if ((mci_send = PTR_mciSendCommandA_0040ccf0_45pct)(
+        if ((mci_send = mciSendCommandA)(
                 g_waveDeviceId_45pct,
                 0x0814,
                 0x0100,

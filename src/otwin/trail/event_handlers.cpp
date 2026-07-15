@@ -11,6 +11,84 @@
 #error "This match-candidate file must be compiled with 32-bit MSVC."
 #endif
 
+#include "trail_event_text_runtime.h"
+
+extern "C" __declspec(dllimport) int __stdcall LoadStringA(
+    void* instance,
+    unsigned int string_id,
+    char* buffer,
+    int buffer_max);
+extern "C" __declspec(dllimport) long __stdcall SendMessageA(
+    void* window,
+    unsigned int message,
+    unsigned int wparam,
+    long lparam);
+extern "C" __declspec(dllimport) void* __stdcall GetMenu(void* window);
+extern "C" __declspec(dllimport) void* __stdcall GetSubMenu(
+    void* menu,
+    int position);
+extern "C" __declspec(dllimport) unsigned int __stdcall GetMenuState(
+    void* menu,
+    unsigned int item_id,
+    unsigned int flags);
+extern "C" __declspec(dllimport) unsigned int __stdcall CheckMenuItem(
+    void* menu,
+    unsigned int item_id,
+    unsigned int check);
+extern "C" __declspec(dllimport) int __stdcall DrawMenuBar(void* window);
+extern "C" __declspec(dllimport) int __stdcall IsBadCodePtr(void* procedure);
+extern "C" __declspec(dllimport) void* __stdcall CreateDialogParamA(
+    void* instance,
+    const char* template_name,
+    void* parent_window,
+    void* dialog_proc,
+    long init_param);
+extern "C" __declspec(dllimport) int __stdcall FreeResource(void* resource);
+extern "C" __declspec(dllimport) int __stdcall InvalidateRect(
+    void* window,
+    const void* rect,
+    int erase);
+extern "C" __declspec(dllimport) int __stdcall UpdateWindow(void* window);
+extern "C" __declspec(dllimport) int __stdcall ShowWindow(
+    void* window,
+    int command_show);
+extern "C" __declspec(dllimport) int __stdcall SetWindowTextA(
+    void* window,
+    const char* text);
+extern "C" __declspec(dllimport) void* __stdcall SetFocus(void* window);
+extern "C" __declspec(dllimport) int __stdcall GetUpdateRect(
+    void* window,
+    void* rect,
+    int erase);
+extern "C" __declspec(dllimport) void* __stdcall BeginPaint(
+    void* window,
+    void* paint);
+extern "C" __declspec(dllimport) void* __stdcall SelectPalette(
+    void* dc,
+    void* palette,
+    int force_background);
+extern "C" __declspec(dllimport) int __stdcall UnrealizeObject(void* object);
+extern "C" __declspec(dllimport) unsigned int __stdcall RealizePalette(
+    void* dc);
+extern "C" __declspec(dllimport) int __stdcall EndPaint(
+    void* window,
+    void* paint);
+
+// ABI-preserving import slots used by the recovered Product event handlers and
+// older isolated candidates.  They are bound to the real imports, never null.
+extern "C" long (__stdcall *PTR_SendMessageA_0040feb0)(
+    void* window,
+    unsigned int message,
+    unsigned int wparam,
+    long lparam) = SendMessageA;
+extern "C" int (__stdcall *PTR_LoadStringA_004177e0)(
+    void* instance,
+    unsigned int string_id,
+    char* buffer,
+    int buffer_max) = LoadStringA;
+extern "C" int (__stdcall *PTR_FreeResource_0040b690)(
+    void* resource) = FreeResource;
+
 extern "C" int g_trailProgressStopPending;
 extern "C" int g_waveAudioAvailable;
 extern "C" int g_midiAudioEnabled = 0;
@@ -21,107 +99,70 @@ extern "C" void* g_appInstance = 0;
 extern "C" void* g_resourceModule = 0;
 extern "C" void* g_gamePalette = 0;
 extern "C" void* g_trailEventTextArgument = 0;
-extern "C" char g_trailEventMessageBuffer[1] = {0};
+extern "C" char g_trailEventMessageBuffer[0x22] = {0};
 extern "C" void* g_trailEventDialogWindow = 0;
 extern "C" char g_trailEventTempText[0x1d] = {0};
 extern "C" void* g_graveSiteRuntime = 0;
-extern "C" const char g_steadyPaceMidiTheme[] = "";
-extern "C" const char g_strenuousPaceMidiTheme[] = "";
-extern "C" const char g_gruelingPaceMidiTheme[] = "";
-extern "C" const char OtGuideBookDialogProcDependency[] = "";
-extern "C" const char OtStatusDialogProcDependency[] = "";
-extern "C" const char OtTradeDialogProcDependency[] = "";
-extern "C" const char g_trailEventFollowupText[];
+extern "C" long __stdcall OtGuideBookDialogProc_00409e50_ProductWip(
+    void* dialog,
+    unsigned int message,
+    unsigned int wparam,
+    long lparam);
+extern "C" long __stdcall OtStatusDialogProc_0041d040_ProductWip(
+    void* dialog,
+    unsigned int message,
+    unsigned int wparam,
+    long lparam);
+extern "C" long __stdcall OtTalkDialogProc_00421020_ProductWip(
+    void* dialog,
+    unsigned int message,
+    unsigned int wparam,
+    long lparam);
+extern "C" long __stdcall OtTradeSelectionDialogProc_0040ded0_ProductWip(
+    void* dialog,
+    unsigned int message,
+    unsigned int wparam,
+    long lparam);
+extern "C" long __stdcall OtTrailDivideDialogProc_0041c980_ProductWip(
+    void* dialog,
+    unsigned int message,
+    unsigned int wparam,
+    long lparam);
+#define g_trailEventPromptText (g_trailEventRuntimeState.primary_text)
+#define g_trailEventFollowupText (g_trailEventRuntimeState.secondary_text)
 extern "C" void* g_activeRouteDescriptor = 0;
 extern "C" void* g_cachedTrailResourceHandle = 0;
-extern "C" short g_calendarMonthLengths[12] = {0};
+extern "C" short g_calendarMonthLengths[12] = {
+    31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31
+};
 
 extern "C" int __cdecl OtRandomBelow_RealCpp(int upper_bound);
 extern "C" void __cdecl OtTriggerTrailEventById_RealCpp(short event_id);
-extern "C" short __cdecl OtResolveBrokenSupplyEventDependency_RealCpp(
+extern "C" short __cdecl OtResolveBrokenSupplyEvent_00017190_ProductWip(
     void* event,
     short supply_count,
     unsigned short shortage_flag);
-extern "C" short __fastcall OtChooseRandomLivingPartyMemberSlotDependency_RealCpp(const void* party);
+extern "C" short __fastcall
+OtChooseRandomLivingPartyMemberSlotAlt27NoAsm_004195f0_40pct(
+    const void* party);
 extern "C" short __fastcall OtCountLivingPartyMembers_RealCpp(const void* party);
-extern "C" void __cdecl OtFreeHeapBlockDependency_RealCpp(void* block);
-extern "C" void __cdecl OtResetTrailEventRuntimeDependency_RealCpp();
-extern "C" void __cdecl OtCloseWaveAudioDevice_RealCpp();
-extern "C" int __cdecl OtRunModalDialogAndRefreshParent_RealCpp(
+void __cdecl operator delete(void* block);
+extern "C" void __cdecl OtDeleteTrailEventObjectTable_RealCpp();
+extern "C" void __cdecl OtCloseWaveAudioDevice_0040d0a0_RealCpp();
+extern "C" void __stdcall OtAddTrailDelayDays_00416380_RealCpp(short days);
+extern "C" int __cdecl
+OtRunModalDialogAndRefreshParentAlt1_00401530_38pct(
     void* instance,
     void* parent_window,
     void* dialog_proc,
     const char* template_name,
     long init_param);
 
-extern "C" unsigned long (__stdcall *PTR_SendMessageA_0040feb0)(
-    void* window,
-    unsigned int message,
-    unsigned int wparam,
-    long lparam) = 0;
-extern "C" int (__stdcall *PTR_LoadStringA_004177e0)(
-    void* instance,
-    unsigned int string_id,
-    char* buffer,
-    int buffer_max) = 0;
-extern "C" void* (__stdcall *PTR_GetMenu_00405720)(void* window) = 0;
-extern "C" void* (__stdcall *PTR_GetSubMenu_00405720)(void* menu, int position) = 0;
-extern "C" unsigned int (__stdcall *PTR_GetMenuState_00405720)(
-    void* menu,
-    unsigned int item_id,
-    unsigned int flags) = 0;
-extern "C" unsigned int (__stdcall *PTR_CheckMenuItem_00405720)(
-    void* menu,
-    unsigned int item_id,
-    unsigned int check) = 0;
-extern "C" int (__stdcall *PTR_DrawMenuBar_00405720)(void* window) = 0;
-extern "C" int (__stdcall *PTR_IsWindow_0042b980)(void* window) = 0;
-extern "C" void* (__stdcall *PTR_CreateDialogParamA_0042b980)(
-    void* instance,
-    const char* template_name,
-    void* parent_window,
-    void* dialog_proc,
-    long init_param) = 0;
-extern "C" int (__stdcall *PTR_FreeResource_0040b690)(void* resource) = 0;
-extern "C" int (__stdcall *PTR_InvalidateRect_0041c920)(
-    void* window,
-    const void* rect,
-    int erase) = 0;
-extern "C" int (__stdcall *PTR_UpdateWindow_0041c920)(void* window) = 0;
-extern "C" int (__stdcall *PTR_LoadStringA_00405f00)(
-    void* instance,
-    unsigned int string_id,
-    char* buffer,
-    int buffer_max) = 0;
-extern "C" int (__stdcall *PTR_ShowWindow_00405f00)(void* window, int command_show) = 0;
-extern "C" int (__stdcall *PTR_GetWindowRect_00405f00)(void* window, void* rect) = 0;
-extern "C" void* (__stdcall *PTR_SendMessageA_0042a680)(
-    void* window,
-    unsigned int message,
-    unsigned int wparam,
-    long lparam) = 0;
-extern "C" void* (__stdcall *PTR_SetFocus_0042a680)(void* window) = 0;
-extern "C" int (__stdcall *PTR_GetUpdateRect_0042f5c0)(
-    void* window,
-    void* rect,
-    int erase) = 0;
-extern "C" void* (__stdcall *PTR_BeginPaint_0042f5c0)(void* window, void* paint) = 0;
-extern "C" void* (__stdcall *PTR_SelectPalette_0042f5c0)(
-    void* dc,
-    void* palette,
-    int force_background) = 0;
-extern "C" unsigned int (__stdcall *PTR_RealizePalette_0042f5c0)(void* dc) = 0;
-extern "C" int (__stdcall *PTR_DeleteObject_0042f5c0)(void* object) = 0;
-extern "C" int (__stdcall *PTR_EndPaint_0042f5c0)(void* window, void* paint) = 0;
-
-extern "C" void __cdecl OtRefreshDateDisplayDependency_RealCpp();
-extern "C" void __cdecl OtOpenMidiThemeDependency_RealCpp(void* owner_window, const char* theme);
-extern "C" void __stdcall OtSetTrailTravelPausedControlsDependency_RealCpp(
+extern "C" void __cdecl OtOpenMidiAudioFileMaskClosed_0000cd60_RealCpp(
     void* owner_window,
-    int paused);
-extern "C" void __cdecl OtStopMidiAudioDependency2_RealCpp();
-extern "C" void __cdecl OtCloseWaveAudioDeviceDependency_RealCpp();
-extern "C" void __cdecl OtCloseMidiAudioDeviceDependency_RealCpp();
+    const char* filename);
+extern "C" void __cdecl OtStopMidiAudioDirectImport_0040d010_RealCpp();
+extern "C" void __cdecl OtCloseMidiAudioDeviceNoAsm_0040ccf0_RealCpp();
 
 #pragma pack(push, 1)
 struct JourneyState_00424e30 {
@@ -207,12 +248,6 @@ struct TrailEventRunner_00416c50 {
     void OtRunWildFruitEvent_RealCpp();
 };
 
-struct TrailEventTextState_0041ac80 {
-    void* first_argument;
-
-    void OtSetTrailEventTextDependency_RealCpp(int string_id);
-};
-
 struct TrailEventVirtual_00416cb0 {
     virtual void OtUnusedDependency_RealCpp();
     virtual void OtDispatchPendingEventDependency_RealCpp();
@@ -225,13 +260,33 @@ struct RuntimeWindowState_00405720 {
     void OtToggleMenuItemCheckState_RealCpp(int unused, unsigned int menu_item_id);
 };
 
+struct TrailEventContextSource_004163c0 {
+    void OtPrimeActiveTrailEventContext_004163c0_RealCpp();
+};
+
+struct TrailAnimationState_0042d460 {
+    void OtSyncTrailActionControls_RealCpp(
+        void* owner_window,
+        int repaint);
+};
+
+struct TrailOverlayWindow_00405df0 {
+    void OtPlayCurrentRouteAudioCue_00405e00_ProductWip(
+        void* owner_window);
+};
+
+struct TrailJournalState_0040f950 {
+    void OtAppendTrailJournalText_0040f950_ProductWip(
+        const char* pending_text);
+};
+
 struct TrailUiState_0042b370 {
     char reserved_000[4];
     void* active_dialog;
     char reserved_008[0x780];
-    void* route_audio_context;
+    TrailOverlayWindow_00405df0* route_audio_context;
     char reserved_78c[0x280];
-    void* trade_state;
+    TrailJournalState_0040f950* trail_journal;
     char reserved_a10[8];
     int cycling_dialog_index;
     int travel_submode;
@@ -241,12 +296,8 @@ struct TrailUiState_0042b370 {
     void OtOpenCyclingTalkDialog_RealCpp(void* owner_window);
     void OtRunTradeSelectionDialog_RealCpp(void* owner_window);
     void OtPauseTrailTravel_RealCpp(void* owner_window);
-    void OtPlayCurrentRouteAudioCueDependency_RealCpp(void* owner_window);
-    void OtRefreshTrailTravelAfterDialogDependency_RealCpp(void* owner_window);
-};
-
-struct TradeState_0042ba70 {
-    void OtSetTradeDialogPromptDependency_RealCpp(const char* text);
+    void OtRefreshTrailStatusPanel_0042d5d0_ProductWip(
+        void* owner_window);
 };
 
 struct TitleAttractState_0041c920 {
@@ -255,24 +306,24 @@ struct TitleAttractState_0041c920 {
     int frame_index;
 };
 
-struct LabeledBitmap_00405f00 {
-    void OtDrawLabeledBitmapDependency_RealCpp(
-        void* instance,
-        void* dc,
-        int destination_x,
-        int destination_y,
-        int source_x,
-        int source_y);
+struct PositionedBitmapDescriptorState_0040ba40 {
+    int OtLoadIndexedBitmapFromResource_0040b870_ProductWip(
+        void* module,
+        short bitmap_resource_id,
+        short left,
+        short top,
+        short width,
+        short height);
 };
 
 struct LabeledBitmapDisplay_00405f00 {
-    LabeledBitmap_00405f00* bitmap;
+    PositionedBitmapDescriptorState_0040ba40* bitmap;
     void* label_window;
 
     void OtUpdateLabeledBitmapDisplay_RealCpp(
-        void* dc,
-        volatile unsigned int string_id,
-        void* unused);
+        unsigned int bitmap_resource_id,
+        unsigned int label_string_id,
+        int preserve_label_visibility);
 };
 
 struct TrailStopTransitionState_0042a680 {
@@ -283,8 +334,12 @@ struct TrailStopTransitionState_0042a680 {
     int OtCheckForTrailStopTransition_RealCpp(void* owner_window, int* stop_state);
 };
 
-struct TrailGamePainter_0042f5c0 {
-    void OtPaintTrailGameDialogContentDependency_RealCpp(void* window, void* dc);
+struct TrailPaintState_0042aad0_20260605 {
+    void OtPaintTrailScene_20260605_RealCpp(void* window, void* dc);
+};
+
+struct GameDateTextState_00419300 {
+    void OtRefreshGameDateText_00419300_RealCpp();
 };
 
 struct TrailDateState_00419280 {
@@ -305,59 +360,34 @@ struct MainWindowCloseState_00403470 {
 #pragma pack(pop)
 
 extern "C" JourneyState_00424e30* g_journeyState;
-extern "C" TrailEventTextState_0041ac80 g_trailEventRuntimeState;
 extern "C" TrailEventVirtual_00416cb0* g_pendingTrailEventDispatcher = 0;
-extern "C" TrailGamePainter_0042f5c0* g_trailGamePainter = 0;
+extern "C" TrailPaintState_0042aad0_20260605* g_trailGamePainter = 0;
 
-void TrailEventRunner_00416c50::OtPrimeActiveTrailEventContextDependency_RealCpp()
+#pragma code_seg(".otsem")
+
+// Preserve the recovered call-site ABI while forwarding to the canonical
+// Product implementations.  These bridges carry behavior; none are matcher
+// no-ops or null import anchors.
+void TrailEventRunner_00416c50::
+    OtPrimeActiveTrailEventContextDependency_RealCpp()
 {
+    reinterpret_cast<TrailEventContextSource_004163c0*>(this)
+        ->OtPrimeActiveTrailEventContext_004163c0_RealCpp();
 }
 
-void TrailEventRunner_00416c50::OtSetTrailDelayDaysDependency_RealCpp(short)
+void TrailEventRunner_00416c50::OtSetTrailDelayDaysDependency_RealCpp(
+    short days)
 {
+    OtAddTrailDelayDays_00416380_RealCpp(days);
 }
 
-void TrailEventTextState_0041ac80::OtSetTrailEventTextDependency_RealCpp(int)
+void TrailEventTextRuntime_0041aac0_20260603::
+    OtSetTrailEventTextDependency_RealCpp(int string_id)
 {
+    OtFormatGameMessageText_0001ac80_ProductWip(string_id);
 }
 
-extern "C" void __stdcall OtSetTrailTravelPausedControlsDependency_RealCpp(
-    void*,
-    int)
-{
-}
-
-void TrailUiState_0042b370::OtPlayCurrentRouteAudioCueDependency_RealCpp(void*)
-{
-}
-
-void TrailUiState_0042b370::OtRefreshTrailTravelAfterDialogDependency_RealCpp(void*)
-{
-}
-
-void TradeState_0042ba70::OtSetTradeDialogPromptDependency_RealCpp(const char*)
-{
-}
-
-void LabeledBitmap_00405f00::OtDrawLabeledBitmapDependency_RealCpp(
-    void*,
-    void*,
-    int,
-    int,
-    int,
-    int)
-{
-}
-
-void TrailGamePainter_0042f5c0::OtPaintTrailGameDialogContentDependency_RealCpp(
-    void*,
-    void*)
-{
-}
-
-extern "C" void __cdecl OtRefreshDateDisplayDependency_RealCpp()
-{
-}
+#pragma code_seg()
 
 #pragma optimize("s", off)
 #pragma optimize("t", on)
@@ -441,9 +471,9 @@ void RuntimeWindowState_00405720::OtToggleMenuItemCheckState_RealCpp(
     int,
     unsigned int menu_item_id)
 {
-    void* menu = PTR_GetMenu_00405720(main_window);
-    void* submenu = PTR_GetSubMenu_00405720(menu, 2);
-    unsigned int check = PTR_GetMenuState_00405720(submenu, menu_item_id, 0);
+    void* menu = GetMenu(main_window);
+    void* submenu = GetSubMenu(menu, 2);
+    unsigned int check = GetMenuState(submenu, menu_item_id, 0);
 
     if ((check & 8) == 0) {
         check = 8;
@@ -451,30 +481,8 @@ void RuntimeWindowState_00405720::OtToggleMenuItemCheckState_RealCpp(
         check = 0;
     }
 
-    PTR_CheckMenuItem_00405720(submenu, menu_item_id, check);
-    PTR_DrawMenuBar_00405720(main_window);
-}
-
-// 0042d3a0
-//
-// Chooses the MCI music cue for the active trail pace when wave audio is
-// enabled.
-extern "C" void __stdcall OtPlayTrailPaceTheme_RealCpp(void* owner_window)
-{
-    if (g_waveAudioAvailable != 0) {
-        short pace = g_journeyState->trail_pace;
-        if (pace == 0) {
-            OtOpenMidiThemeDependency_RealCpp(owner_window, g_steadyPaceMidiTheme);
-            return;
-        }
-
-        if (pace == 1) {
-            OtOpenMidiThemeDependency_RealCpp(owner_window, g_strenuousPaceMidiTheme);
-            return;
-        }
-
-        OtOpenMidiThemeDependency_RealCpp(owner_window, g_gruelingPaceMidiTheme);
-    }
+    CheckMenuItem(submenu, menu_item_id, check);
+    DrawMenuBar(main_window);
 }
 
 // 0042d400
@@ -488,19 +496,20 @@ void TrailUiState_0042b370::OtPauseTrailTravel_RealCpp(void* owner_window)
 
     if (state->travel_submode != 1) {
         state->travel_submode = 1;
-        OtSetTrailTravelPausedControlsDependency_RealCpp(owner, 1);
+        reinterpret_cast<TrailAnimationState_0042d460*>(state)
+            ->OtSyncTrailActionControls_RealCpp(owner, 1);
 
         if (g_midiPlaybackActive != 0) {
-            OtStopMidiAudioDependency2_RealCpp();
+            OtStopMidiAudioDirectImport_0040d010_RealCpp();
         }
 
         if (g_waveAudioAvailable != 0) {
-            OtCloseWaveAudioDeviceDependency_RealCpp();
+            OtCloseWaveAudioDevice_0040d0a0_RealCpp();
         } else if (g_midiPlaybackActive != 0) {
-            OtCloseMidiAudioDeviceDependency_RealCpp();
+            OtCloseMidiAudioDeviceNoAsm_0040ccf0_RealCpp();
         }
 
-        state->OtRefreshTrailTravelAfterDialogDependency_RealCpp(owner);
+        state->OtRefreshTrailStatusPanel_0042d5d0_ProductWip(owner);
     }
 }
 
@@ -515,10 +524,10 @@ void TrailUiState_0042b370::OtOpenGuideBookDialog_RealCpp(
     void* owner = owner_window;
     TrailUiState_0042b370* state = this;
 
-    OtRunModalDialogAndRefreshParent_RealCpp(
+    OtRunModalDialogAndRefreshParentAlt1_00401530_38pct(
         g_resourceModule,
         owner,
-        const_cast<char*>(OtGuideBookDialogProcDependency),
+        reinterpret_cast<void*>(OtGuideBookDialogProc_00409e50_ProductWip),
         reinterpret_cast<const char*>(0xfa),
         guide_page);
 
@@ -526,8 +535,8 @@ void TrailUiState_0042b370::OtOpenGuideBookDialog_RealCpp(
         state->travel_submode != 0 &&
         g_trailProgressStopPending != 0 &&
         g_journeyState->route_stop_flags == 0) {
-        static_cast<TrailUiState_0042b370*>(state->route_audio_context)
-            ->OtPlayCurrentRouteAudioCueDependency_RealCpp(owner);
+        state->route_audio_context
+            ->OtPlayCurrentRouteAudioCue_00405e00_ProductWip(owner);
     }
 }
 
@@ -540,11 +549,12 @@ void TrailUiState_0042b370::OtOpenStatusDialog_RealCpp(void* owner_window)
     TrailUiState_0042b370* state = this;
     void* owner = owner_window;
 
-    if (PTR_IsWindow_0042b980(state->active_dialog) != 0) {
-        state->active_dialog = reinterpret_cast<void*>(0x41d040);
+    if (IsBadCodePtr(state->active_dialog) != 0) {
+        state->active_dialog =
+            reinterpret_cast<void*>(OtStatusDialogProc_0041d040_ProductWip);
     }
 
-    PTR_CreateDialogParamA_0042b980(
+    CreateDialogParamA(
         g_appInstance,
         reinterpret_cast<const char*>(0xf1),
         owner,
@@ -555,8 +565,8 @@ void TrailUiState_0042b370::OtOpenStatusDialog_RealCpp(void* owner_window)
         state->travel_submode != 0 &&
         g_trailProgressStopPending != 0 &&
         g_journeyState->route_stop_flags == 0) {
-        static_cast<TrailUiState_0042b370*>(state->route_audio_context)
-            ->OtPlayCurrentRouteAudioCueDependency_RealCpp(owner);
+        state->route_audio_context
+            ->OtPlayCurrentRouteAudioCue_00405e00_ProductWip(owner);
     }
 }
 
@@ -568,10 +578,10 @@ void TrailUiState_0042b370::OtOpenCyclingTalkDialog_RealCpp(void* owner_window)
     TrailUiState_0042b370* state = this;
     void* owner = owner_window;
 
-    OtRunModalDialogAndRefreshParent_RealCpp(
+    OtRunModalDialogAndRefreshParentAlt1_00401530_38pct(
         g_resourceModule,
         owner,
-        const_cast<char*>(OtStatusDialogProcDependency),
+        reinterpret_cast<void*>(OtTalkDialogProc_00421020_ProductWip),
         reinterpret_cast<const char*>(0xf5),
         state->cycling_dialog_index);
 
@@ -581,8 +591,8 @@ void TrailUiState_0042b370::OtOpenCyclingTalkDialog_RealCpp(void* owner_window)
         state->travel_submode != 0 &&
         g_trailProgressStopPending != 0 &&
         g_journeyState->route_stop_flags == 0) {
-        static_cast<TrailUiState_0042b370*>(state->route_audio_context)
-            ->OtPlayCurrentRouteAudioCueDependency_RealCpp(owner);
+        state->route_audio_context
+            ->OtPlayCurrentRouteAudioCue_00405e00_ProductWip(owner);
     }
 
 }
@@ -597,25 +607,26 @@ void TrailUiState_0042b370::OtRunTradeSelectionDialog_RealCpp(void* owner_window
     TrailUiState_0042b370* state = this;
     void* owner = owner_window;
 
-    OtRunModalDialogAndRefreshParent_RealCpp(
+    OtRunModalDialogAndRefreshParentAlt1_00401530_38pct(
         g_appInstance,
         owner,
-        const_cast<char*>(OtTradeDialogProcDependency),
+        reinterpret_cast<void*>(OtTradeSelectionDialogProc_0040ded0_ProductWip),
         reinterpret_cast<const char*>(0xfc),
         reinterpret_cast<long>(&accepted));
 
     if (accepted != 0) {
-        static_cast<TradeState_0042ba70*>(state->trade_state)
-            ->OtSetTradeDialogPromptDependency_RealCpp(g_trailEventFollowupText);
-        state->OtRefreshTrailTravelAfterDialogDependency_RealCpp(owner);
+        state->trail_journal
+            ->OtAppendTrailJournalText_0040f950_ProductWip(
+                g_trailEventFollowupText);
+        state->OtRefreshTrailStatusPanel_0042d5d0_ProductWip(owner);
     }
 
     if (g_midiAudioEnabled != 0 &&
         state->travel_submode != 0 &&
         g_trailProgressStopPending != 0 &&
         g_journeyState->route_stop_flags == 0) {
-        static_cast<TrailUiState_0042b370*>(state->route_audio_context)
-            ->OtPlayCurrentRouteAudioCueDependency_RealCpp(owner);
+        state->route_audio_context
+            ->OtPlayCurrentRouteAudioCue_00405e00_ProductWip(owner);
     }
 }
 
@@ -852,8 +863,8 @@ void TrailEventRunner_00416c50::OtRunBrokenWagonWheelEvent_RealCpp()
 
     PTR_LoadStringA_004177e0(g_appInstance, 0x38a, g_trailEventTempText, 0x1d);
     JourneyState_00424e30* source = g_journeyState;
-    g_trailEventTextArgument = g_trailEventTempText;
-    short wheels = OtResolveBrokenSupplyEventDependency_RealCpp(
+    g_trailEventRuntimeState.event_argument_pointer = g_trailEventTempText;
+    short wheels = OtResolveBrokenSupplyEvent_00017190_ProductWip(
         event,
         source->wagon_wheels,
         2);
@@ -882,8 +893,8 @@ void TrailEventRunner_00416c50::OtRunBrokenWagonAxleEvent_RealCpp()
 
     PTR_LoadStringA_004177e0(g_appInstance, 0x38c, g_trailEventTempText, 0x1d);
     JourneyState_00424e30* source = g_journeyState;
-    g_trailEventTextArgument = g_trailEventTempText;
-    short axles = OtResolveBrokenSupplyEventDependency_RealCpp(
+    g_trailEventRuntimeState.event_argument_pointer = g_trailEventTempText;
+    short axles = OtResolveBrokenSupplyEvent_00017190_ProductWip(
         event,
         source->wagon_axles,
         4);
@@ -912,8 +923,8 @@ void TrailEventRunner_00416c50::OtRunBrokenWagonTongueEvent_RealCpp()
 
     PTR_LoadStringA_004177e0(g_appInstance, 0x38e, g_trailEventTempText, 0x1d);
     JourneyState_00424e30* source = g_journeyState;
-    g_trailEventTextArgument = g_trailEventTempText;
-    short tongues = OtResolveBrokenSupplyEventDependency_RealCpp(
+    g_trailEventRuntimeState.event_argument_pointer = g_trailEventTempText;
+    short tongues = OtResolveBrokenSupplyEvent_00017190_ProductWip(
         event,
         source->wagon_tongues,
         8);
@@ -967,7 +978,7 @@ void TrailEventRunner_00416c50::OtRunPartyRecoveryEvent_RealCpp()
     do {
         int member_index = index;
         if (event->party_member_event_pending[member_index] == 1) {
-            g_trailEventRuntimeState.first_argument =
+            g_trailEventRuntimeState.name_pointer =
                 &g_journeyState->party_member_names[member_index][0];
             g_trailEventRuntimeState.OtSetTrailEventTextDependency_RealCpp(0x2c8);
             event->party_member_event_pending[member_index] = 0;
@@ -995,15 +1006,17 @@ void TrailEventRunner_00416c50::OtRunLostPartyMemberEvent_RealCpp()
     short member_index;
 
     event->OtPrimeActiveTrailEventContextDependency_RealCpp();
-    member_index = OtChooseRandomLivingPartyMemberSlotDependency_RealCpp(g_journeyState);
+    member_index =
+        OtChooseRandomLivingPartyMemberSlotAlt27NoAsm_004195f0_40pct(
+            g_journeyState);
     if (member_index != 0) {
-        g_trailEventRuntimeState.first_argument =
+        g_trailEventRuntimeState.name_pointer =
             &g_journeyState->party_member_names[member_index][0];
 
         event->OtSetTrailDelayDaysDependency_RealCpp(
             static_cast<short>(OtRandomBelow_RealCpp(5) + 1));
 
-        g_trailEventRuntimeState.OtSetTrailEventTextDependency_RealCpp(
+g_trailEventRuntimeState.OtSetTrailEventTextDependency_RealCpp(
             OtRandomBelow_RealCpp(3) + 0x318);
 
         if (OtCountLivingPartyMembers_RealCpp(g_journeyState) > 0 ||
@@ -1034,7 +1047,7 @@ void TrailEventRunner_00416c50::OtRunNoGrassForOxenEvent_RealCpp()
 
     if (g_journeyState->oxen_count != 0) {
         event->OtPrimeActiveTrailEventContextDependency_RealCpp();
-        load_string = PTR_LoadStringA_004177e0;
+        load_string = LoadStringA;
         instance = g_appInstance;
         load_string(
             instance,
@@ -1062,7 +1075,9 @@ void TrailEventRunner_00416c50::OtRunNoGrassForOxenEvent_RealCpp()
 void TrailEventRunner_00416c50::OtRunBrokenArmEvent_RealCpp()
 {
     TrailEventRunner_00416c50* event = this;
-    int member_index = OtChooseRandomLivingPartyMemberSlotDependency_RealCpp(g_journeyState);
+    int member_index =
+        OtChooseRandomLivingPartyMemberSlotAlt27NoAsm_004195f0_40pct(
+            g_journeyState);
     short recovery_days;
     short* recovery_slot;
 
@@ -1074,7 +1089,7 @@ void TrailEventRunner_00416c50::OtRunBrokenArmEvent_RealCpp()
     }
 
     event->OtPrimeActiveTrailEventContextDependency_RealCpp();
-    g_trailEventRuntimeState.first_argument =
+    g_trailEventRuntimeState.name_pointer =
         &g_journeyState->party_member_names[member_index][0];
     g_trailEventRuntimeState.OtSetTrailEventTextDependency_RealCpp(0x2fa);
 
@@ -1095,7 +1110,9 @@ void TrailEventRunner_00416c50::OtRunBrokenArmEvent_RealCpp()
 void TrailEventRunner_00416c50::OtRunBrokenLegEvent_RealCpp()
 {
     TrailEventRunner_00416c50* event = this;
-    int member_index = OtChooseRandomLivingPartyMemberSlotDependency_RealCpp(g_journeyState);
+    int member_index =
+        OtChooseRandomLivingPartyMemberSlotAlt27NoAsm_004195f0_40pct(
+            g_journeyState);
     short recovery_days;
     short* recovery_slot;
 
@@ -1107,7 +1124,7 @@ void TrailEventRunner_00416c50::OtRunBrokenLegEvent_RealCpp()
     }
 
     event->OtPrimeActiveTrailEventContextDependency_RealCpp();
-    g_trailEventRuntimeState.first_argument =
+    g_trailEventRuntimeState.name_pointer =
         &g_journeyState->party_member_names[member_index][0];
     g_trailEventRuntimeState.OtSetTrailEventTextDependency_RealCpp(0x2fe);
 
@@ -1133,7 +1150,9 @@ void TrailEventRunner_00416c50::OtRunSnakeBiteEvent_RealCpp()
     short* recovery_slot;
 
     event->OtPrimeActiveTrailEventContextDependency_RealCpp();
-    member_index = OtChooseRandomLivingPartyMemberSlotDependency_RealCpp(g_journeyState);
+    member_index =
+        OtChooseRandomLivingPartyMemberSlotAlt27NoAsm_004195f0_40pct(
+            g_journeyState);
     recovery_days = static_cast<short>(OtRandomBelow_RealCpp(4) + 9);
     member_index32 = member_index;
     g_journeyState->member_state[member_index32] = 9;
@@ -1142,7 +1161,7 @@ void TrailEventRunner_00416c50::OtRunSnakeBiteEvent_RealCpp()
         *recovery_slot = recovery_days;
     }
 
-    g_trailEventRuntimeState.first_argument =
+    g_trailEventRuntimeState.name_pointer =
         &g_journeyState->party_member_names[member_index32][0];
     g_trailEventRuntimeState.OtSetTrailEventTextDependency_RealCpp(0x328);
 
@@ -1327,24 +1346,24 @@ extern "C" void __cdecl OtShutdownJourneyRuntime_RealCpp()
 
     block = g_journeyState;
     if (block != 0) {
-        OtFreeHeapBlockDependency_RealCpp(block);
+        ::operator delete(block);
         g_journeyState = 0;
     }
 
     block = g_activeRouteDescriptor;
     if (block != 0) {
-        OtFreeHeapBlockDependency_RealCpp(block);
+        ::operator delete(block);
         g_activeRouteDescriptor = 0;
     }
 
     block = g_graveSiteRuntime;
     if (block != 0) {
-        OtFreeHeapBlockDependency_RealCpp(block);
+        ::operator delete(block);
         g_graveSiteRuntime = 0;
     }
 
-    OtResetTrailEventRuntimeDependency_RealCpp();
-    PTR_FreeResource_0040b690(g_cachedTrailResourceHandle);
+    OtDeleteTrailEventObjectTable_RealCpp();
+    FreeResource(g_cachedTrailResourceHandle);
 }
 
 // 0042c110
@@ -1369,10 +1388,10 @@ extern "C" int __stdcall OtRunTrailDivideChoiceDialog_RealCpp(void* owner_window
         template_id = 0xe9;
     }
 
-    OtRunModalDialogAndRefreshParent_RealCpp(
+    OtRunModalDialogAndRefreshParentAlt1_00401530_38pct(
         g_appInstance,
         owner_window,
-        reinterpret_cast<void*>(0x41c980),
+        reinterpret_cast<void*>(OtTrailDivideDialogProc_0041c980_ProductWip),
         reinterpret_cast<const char*>(template_id),
         reinterpret_cast<long>(&route_choice));
 
@@ -1399,32 +1418,32 @@ extern "C" void __cdecl OtToggleTitleAttractFrame_RealCpp(
         }
 
         owner_window = window;
-        PTR_InvalidateRect_0041c920(owner_window, &title->invalid_rect, 0);
-        PTR_UpdateWindow_0041c920(owner_window);
+        InvalidateRect(owner_window, &title->invalid_rect, 0);
+        UpdateWindow(owner_window);
     }
 }
 
 // 00405f00
 //
-// Updates the caption text associated with a bitmap-backed display and redraws
-// the labeled bitmap through the recovered bitmap blitter.
+// Updates the caption text associated with a bitmap-backed display and reloads
+// the indexed bitmap resource while retaining the display geometry.
 void LabeledBitmapDisplay_00405f00::OtUpdateLabeledBitmapDisplay_RealCpp(
-    void* dc,
-    volatile unsigned int string_id,
-    void* visibility_marker)
+    unsigned int bitmap_resource_id,
+    unsigned int label_string_id,
+    int preserve_label_visibility)
 {
     char text[100];
     LabeledBitmapDisplay_00405f00* display = this;
 
-    PTR_LoadStringA_00405f00(g_resourceModule, string_id, text, 0x63);
-    if (visibility_marker == 0) {
-        PTR_ShowWindow_00405f00(display->label_window, 0);
-        PTR_GetWindowRect_00405f00(display->label_window, text);
+    PTR_LoadStringA_004177e0(g_resourceModule, label_string_id, text, 0x63);
+    if (preserve_label_visibility == 0) {
+        ShowWindow(display->label_window, 0);
+        SetWindowTextA(display->label_window, text);
     }
 
-    display->bitmap->OtDrawLabeledBitmapDependency_RealCpp(
+    display->bitmap->OtLoadIndexedBitmapFromResource_0040b870_ProductWip(
         g_resourceModule,
-        dc,
+        static_cast<short>(bitmap_resource_id),
         0,
         0,
         0,
@@ -1452,8 +1471,8 @@ int TrailStopTransitionState_0042a680::OtCheckForTrailStopTransition_RealCpp(
         {
             short route_node = *static_cast<short*>(g_activeRouteDescriptor);
             if (route_node == 0x12 || route_node == 0x11) {
-                PTR_SetFocus_0042a680(
-                    PTR_SendMessageA_0042a680(owner_window, 0x47b, 0, 0));
+                SetFocus(reinterpret_cast<void*>(
+                    PTR_SendMessageA_0040feb0(owner_window, 0x47b, 0, 0)));
             }
         }
     }
@@ -1470,13 +1489,13 @@ extern "C" void __cdecl OtPaintTrailGameDialog_RealCpp(void* window)
     char update_rect[16];
     char paint[64];
 
-    if (PTR_GetUpdateRect_0042f5c0(window, update_rect, 0) != 0) {
-        void* dc = PTR_BeginPaint_0042f5c0(window, paint);
-        PTR_SelectPalette_0042f5c0(dc, g_gamePalette, 0);
-        PTR_RealizePalette_0042f5c0(g_gamePalette);
-        PTR_DeleteObject_0042f5c0(dc);
-        g_trailGamePainter->OtPaintTrailGameDialogContentDependency_RealCpp(window, dc);
-        PTR_EndPaint_0042f5c0(window, paint);
+    if (GetUpdateRect(window, update_rect, 0) != 0) {
+        void* dc = BeginPaint(window, paint);
+        SelectPalette(dc, g_gamePalette, 0);
+        UnrealizeObject(g_gamePalette);
+        RealizePalette(dc);
+        g_trailGamePainter->OtPaintTrailScene_20260605_RealCpp(window, dc);
+        EndPaint(window, paint);
     }
 }
 
@@ -1505,7 +1524,8 @@ void TrailDateState_00419280::OtAdvanceGameDate_RealCpp()
 
             if (year % 4 != 0) {
                 g_calendarMonthLengths[1] = 0x1c;
-                OtRefreshDateDisplayDependency_RealCpp();
+                reinterpret_cast<GameDateTextState_00419300*>(this)
+                    ->OtRefreshGameDateText_00419300_RealCpp();
                 return;
             }
 
@@ -1513,7 +1533,8 @@ void TrailDateState_00419280::OtAdvanceGameDate_RealCpp()
         }
     }
 
-    OtRefreshDateDisplayDependency_RealCpp();
+    reinterpret_cast<GameDateTextState_00419300*>(this)
+        ->OtRefreshGameDateText_00419300_RealCpp();
 }
 
 #pragma optimize("", on)

@@ -19,19 +19,32 @@ extern "C" __declspec(dllimport) int __stdcall LoadStringA(
     int buffer_count);
 
 extern "C" unsigned int __cdecl strlen(const char* text);
+extern "C" unsigned int __stdcall
+OtStrlenStdcallAdapter_0041f8f0_Product(const char* text);
 
 extern "C" HINSTANCE_0041f8f0 g_appInstance;
 
-extern "C" char g_talkDialogResponsePrefix_0041f8f0[] = "";
-extern "C" char g_talkDialogResponseSuffix_0041f8f0[] = "";
-extern "C" char g_talkDialogCaption_0041f8f0[] = "";
-extern "C" StrlenFn_0041f8f0 PTR_strlen_0041f8f0_20260603 = 0;
+extern "C" char g_talkDialogResponsePrefix_0041f8f0[] =
+    "You don't have that many ";
+extern "C" char g_talkDialogResponseSuffix_0041f8f0[] = ".";
+extern "C" char g_talkDialogCaption_0041f8f0[] = "Can't Drop That Much";
+extern "C" StrlenFn_0041f8f0 PTR_strlen_0041f8f0_20260603 =
+    OtStrlenStdcallAdapter_0041f8f0_Product;
 
 extern "C" int __cdecl OtRunSharedMessageDialog_00401e70_RealCpp(
     HWND_0041f8f0 parent_window,
     void* message_text,
     void* caption_text,
     int use_alternate_template);
+
+#pragma code_seg(".otsem")
+extern "C" unsigned int __stdcall
+OtStrlenStdcallAdapter_0041f8f0_Product(const char* text)
+{
+    unsigned int length = strlen(text);
+    return length;
+}
+#pragma code_seg()
 
 #pragma optimize("s", off)
 #pragma optimize("t", on)

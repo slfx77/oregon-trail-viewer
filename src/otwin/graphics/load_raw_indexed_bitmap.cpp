@@ -1,65 +1,80 @@
-// Isolated semantic recovery candidate for OtLoadRawIndexedBitmap @ 0x00410490.
+// Product implementation of the raw indexed-bitmap constructor at 0x00410490.
 
-#if !defined(_MSC_VER) || !defined(_M_IX86)
-#error "This match-candidate file must be compiled with 32-bit MSVC."
-#endif
+#include "raw_indexed_bitmap_runtime.h"
+#include "sprite_blitter_runtime.h"
 
-extern "C" void* (__stdcall *PTR_FindResourceA_00410490)(
-    void* module,
+typedef void* OtGlobalHandle_00410490;
+typedef void* OtResourceInfo_00410490;
+
+extern "C" __declspec(dllimport) OtGlobalHandle_00410490 __stdcall GlobalAlloc(
+    unsigned int flags,
+    unsigned long bytes);
+extern "C" __declspec(dllimport) void* __stdcall GlobalLock(
+    OtGlobalHandle_00410490 handle);
+extern "C" __declspec(dllimport) int __stdcall GlobalUnlock(
+    OtGlobalHandle_00410490 handle);
+extern "C" __declspec(dllimport) OtGlobalHandle_00410490 __stdcall GlobalFree(
+    OtGlobalHandle_00410490 handle);
+extern "C" __declspec(dllimport) OtResourceInfo_00410490 __stdcall FindResourceA(
+    OtModuleHandle_00410490 module,
     const void* resource_name,
-    const void* resource_type) = 0;
-extern "C" void* (__stdcall *PTR_LoadResource_00410490)(void* module, void* resource_info) = 0;
-extern "C" void* (__stdcall *PTR_LockResource_00410490)(void* resource_data) = 0;
-extern "C" unsigned long (__stdcall *PTR_SizeofResource_00410490)(
-    void* module,
-    void* resource_info) = 0;
-extern "C" unsigned long (__stdcall *PTR_GlobalAlloc_00410490)(unsigned int flags, unsigned long bytes) = 0;
-extern "C" void* (__stdcall *PTR_GlobalLock_00410490)(unsigned long handle) = 0;
-extern "C" int (__stdcall *PTR_FreeResource_00410490)(void* resource_data) = 0;
+    const void* resource_type);
+extern "C" __declspec(dllimport) OtGlobalHandle_00410490 __stdcall LoadResource(
+    OtModuleHandle_00410490 module,
+    OtResourceInfo_00410490 resource_info);
+extern "C" __declspec(dllimport) void* __stdcall LockResource(
+    OtGlobalHandle_00410490 resource_data);
+extern "C" __declspec(dllimport) unsigned long __stdcall SizeofResource(
+    OtModuleHandle_00410490 module,
+    OtResourceInfo_00410490 resource_info);
+extern "C" __declspec(dllimport) int __stdcall FreeResource(
+    OtGlobalHandle_00410490 resource_data);
+extern "C" __declspec(dllimport) int __stdcall StretchDIBits(
+    void* dc,
+    int dest_x,
+    int dest_y,
+    int dest_width,
+    int dest_height,
+    int source_x,
+    int source_y,
+    int source_width,
+    int source_height,
+    const void* bits,
+    const void* bitmap_info,
+    unsigned int usage,
+    unsigned long raster_operation);
 
-extern "C" void* __cdecl memcpy(void* destination, const void* source, unsigned int bytes);
+extern "C" void* __cdecl memcpy(
+    void* destination,
+    const void* source,
+    unsigned int bytes);
 #pragma intrinsic(memcpy)
 
-typedef unsigned long (__stdcall *SizeofResourceFn_00410490)(void*, void*);
+#pragma comment(lib, "kernel32.lib")
+#pragma comment(lib, "gdi32.lib")
 
-#pragma pack(push, 1)
-struct RawIndexedBitmapLoad_00410490 {
-    unsigned long indexed_pixels_handle;
-    unsigned char* indexed_pixels;
-    unsigned long bitmap_info_handle;
-    void* bitmap_info;
-    int height;
-    int width;
-    int last_x;
-    int last_y;
-
-    RawIndexedBitmapLoad_00410490* OtLoadRawIndexedBitmap_00410490_Semantic(
-        void* module,
-        int width,
-        int height,
-        const void* bitmap_resource_id);
-};
-#pragma pack(pop)
+typedef unsigned long (__stdcall *SizeofResourceFn_00410490)(
+    OtModuleHandle_00410490,
+    OtResourceInfo_00410490);
 
 #pragma optimize("s", off)
 #pragma optimize("t", on)
 
-RawIndexedBitmapLoad_00410490*
-RawIndexedBitmapLoad_00410490::OtLoadRawIndexedBitmap_00410490_Semantic(
-    void* module,
-    int width,
-    int height,
+RawIndexedBitmap_00410490_Product::RawIndexedBitmap_00410490_Product(
+    OtModuleHandle_00410490 module,
+    int bitmap_width,
+    int bitmap_height,
     const void* bitmap_resource_id)
 {
-    register RawIndexedBitmapLoad_00410490* bitmap = this;
-    register void* resource_info;
+    register RawIndexedBitmap_00410490_Product* bitmap = this;
+    register OtResourceInfo_00410490 resource_info;
     unsigned long owned_pixels_handle;
-    unsigned long resource_handle;
+    OtGlobalHandle_00410490 resource_handle;
     unsigned long resource_bytes;
     void* owned_pixels;
 
-    bitmap->height = height;
-    bitmap->width = width;
+    bitmap->height = bitmap_height;
+    bitmap->width = bitmap_width;
     bitmap->last_x = 0;
     bitmap->last_y = 0;
     bitmap->bitmap_info_handle = 0;
@@ -67,26 +82,110 @@ RawIndexedBitmapLoad_00410490::OtLoadRawIndexedBitmap_00410490_Semantic(
     bitmap->bitmap_info = 0;
     bitmap->indexed_pixels = 0;
 
-    bitmap->bitmap_info_handle = PTR_GlobalAlloc_00410490(0, 0x228);
-    bitmap->bitmap_info = PTR_GlobalLock_00410490(bitmap->bitmap_info_handle);
+    bitmap->bitmap_info_handle =
+        (unsigned long)GlobalAlloc(0, 0x228);
+    bitmap->bitmap_info =
+        GlobalLock((OtGlobalHandle_00410490)bitmap->bitmap_info_handle);
 
     if (bitmap_resource_id != 0) {
-        resource_info = PTR_FindResourceA_00410490(module, bitmap_resource_id, (const void*)0x0a);
-        bitmap->indexed_pixels_handle = (unsigned long)PTR_LoadResource_00410490(module, resource_info);
-        bitmap->indexed_pixels = (unsigned char*)PTR_LockResource_00410490(
-            (void*)bitmap->indexed_pixels_handle);
-        register SizeofResourceFn_00410490 sizeof_resource = PTR_SizeofResource_00410490;
+        resource_info = FindResourceA(
+            module,
+            bitmap_resource_id,
+            (const void*)0x0a);
+        bitmap->indexed_pixels_handle =
+            (unsigned long)LoadResource(module, resource_info);
+        bitmap->indexed_pixels = (unsigned char*)LockResource(
+            (OtGlobalHandle_00410490)bitmap->indexed_pixels_handle);
+        register SizeofResourceFn_00410490 sizeof_resource = SizeofResource;
         resource_bytes = sizeof_resource(module, resource_info);
-        owned_pixels_handle = PTR_GlobalAlloc_00410490(0, resource_bytes);
-        owned_pixels = PTR_GlobalLock_00410490(owned_pixels_handle);
+        owned_pixels_handle = (unsigned long)GlobalAlloc(0, resource_bytes);
+        owned_pixels = GlobalLock((OtGlobalHandle_00410490)owned_pixels_handle);
         memcpy(owned_pixels, bitmap->indexed_pixels, resource_bytes);
-        resource_handle = bitmap->indexed_pixels_handle;
+        resource_handle =
+            (OtGlobalHandle_00410490)bitmap->indexed_pixels_handle;
         bitmap->indexed_pixels = (unsigned char*)owned_pixels;
-        PTR_FreeResource_00410490((void*)resource_handle);
+        FreeResource(resource_handle);
         bitmap->indexed_pixels_handle = owned_pixels_handle;
     }
-
-    return bitmap;
 }
+
+#pragma code_seg(".otsem")
+
+extern "C" void __fastcall OtFreeRawIndexedBitmap_RealCpp(void* value)
+{
+    RawIndexedBitmap_00410490_Product* bitmap =
+        (RawIndexedBitmap_00410490_Product*)value;
+    OtGlobalHandle_00410490 handle;
+
+    handle = (OtGlobalHandle_00410490)bitmap->bitmap_info_handle;
+    if (handle != 0) {
+        GlobalUnlock(handle);
+        GlobalFree(handle);
+        bitmap->bitmap_info_handle = 0;
+        bitmap->bitmap_info = 0;
+    }
+
+    handle = (OtGlobalHandle_00410490)bitmap->indexed_pixels_handle;
+    if (handle != 0) {
+        GlobalUnlock(handle);
+        GlobalFree(handle);
+        bitmap->indexed_pixels_handle = 0;
+        bitmap->indexed_pixels = 0;
+    }
+}
+
+void RawIndexedBitmap_00410490_Product::
+    OtBlitRawIndexedBitmap_Product_004105a0(
+        void* dc,
+        int x,
+        int y)
+{
+    unsigned short* palette_index;
+    int palette_slot;
+
+    palette_slot = 0;
+    if (indexed_pixels != 0 && bitmap_info != 0) {
+        SpriteBitmapInfo_004107b0_Product* info =
+            (SpriteBitmapInfo_004107b0_Product*)bitmap_info;
+
+        info->header.size = 0x28;
+        info->header.planes = 1;
+        info->header.bit_count = 8;
+        info->header.width = width;
+        info->header.height = height;
+        info->header.compression = 0;
+        info->header.size_image = 0;
+        info->header.x_pels_per_meter = 0;
+        info->header.y_pels_per_meter = 0;
+        info->header.colors_important = 0;
+        info->header.colors_used = 0;
+
+        palette_index = (unsigned short*)((char*)info + info->header.size);
+        do {
+            *palette_index = (short)palette_slot;
+            ++palette_index;
+            ++palette_slot;
+        } while (palette_slot < 0x100);
+
+        StretchDIBits(
+            dc,
+            x,
+            y,
+            width,
+            height,
+            0,
+            0,
+            width,
+            height,
+            indexed_pixels,
+            info,
+            1,
+            0x00cc0020ul);
+        last_x = x;
+        last_y = y;
+    }
+}
+
+#pragma code_seg()
 
 #pragma optimize("", on)

@@ -8,11 +8,10 @@
 #error "This match-candidate file must be compiled with 32-bit MSVC."
 #endif
 
-extern "C" int (__stdcall *PTR_GlobalUnlock_0040b760_42pct)(unsigned long handle) = 0;
-extern "C" int (__stdcall *PTR_GlobalFree_0040b760_42pct)(unsigned long handle) = 0;
-
-extern "C" __declspec(dllimport) int __stdcall GlobalUnlock(void* handle);
-extern "C" __declspec(dllimport) void* __stdcall GlobalFree(void* handle);
+extern "C" __declspec(dllimport) int __stdcall GlobalUnlock(
+    unsigned long handle);
+extern "C" __declspec(dllimport) int __stdcall GlobalFree(
+    unsigned long handle);
 
 #pragma comment(lib, "kernel32.lib")
 
@@ -59,14 +58,14 @@ void PositionedBitmapFree_0040b760_42pct::OtFreePositionedBitmapAlt1_0040b760_42
     unsigned long handle = bitmap->bitmap_info_handle;
 
     if (handle != 0) {
-        unlock_handle = PTR_GlobalUnlock_0040b760_42pct;
+        unlock_handle = GlobalUnlock;
         unlock_handle(handle);
         handle = bitmap->bitmap_info_handle;
-        free_handle = PTR_GlobalFree_0040b760_42pct;
+        free_handle = GlobalFree;
         free_handle(handle);
     } else {
-        unlock_handle = PTR_GlobalUnlock_0040b760_42pct;
-        free_handle = PTR_GlobalFree_0040b760_42pct;
+        unlock_handle = GlobalUnlock;
+        free_handle = GlobalFree;
     }
 
     handle = bitmap->indexed_pixels_handle;
@@ -92,14 +91,14 @@ void PositionedBitmapFree_0040b760_42pct::OtFreePositionedBitmapAlt2_0040b760_42
     unsigned long handle = bitmap->bitmap_info_handle;
 
     if (handle != 0) {
-        unlock_handle = PTR_GlobalUnlock_0040b760_42pct;
+        unlock_handle = GlobalUnlock;
         unlock_handle(handle);
         handle = bitmap->bitmap_info_handle;
-        free_handle = PTR_GlobalFree_0040b760_42pct;
+        free_handle = GlobalFree;
         free_handle(handle);
     } else {
-        unlock_handle = PTR_GlobalUnlock_0040b760_42pct;
-        free_handle = PTR_GlobalFree_0040b760_42pct;
+        unlock_handle = GlobalUnlock;
+        free_handle = GlobalFree;
     }
 
     handle = bitmap->indexed_pixels_handle;
@@ -125,14 +124,14 @@ void PositionedBitmapFree_0040b760_42pct::OtFreePositionedBitmapAlt3_0040b760_42
     unsigned long handle = bitmap->bitmap_info_handle;
 
     if (handle != 0) {
-        unlock_handle = PTR_GlobalUnlock_0040b760_42pct;
+        unlock_handle = GlobalUnlock;
         unlock_handle(handle);
         handle = bitmap->bitmap_info_handle;
-        free_handle = PTR_GlobalFree_0040b760_42pct;
+        free_handle = GlobalFree;
         free_handle(handle);
     } else {
-        unlock_handle = PTR_GlobalUnlock_0040b760_42pct;
-        free_handle = PTR_GlobalFree_0040b760_42pct;
+        unlock_handle = GlobalUnlock;
+        free_handle = GlobalFree;
     }
 
     handle = bitmap->indexed_pixels_handle;
@@ -157,13 +156,13 @@ void PositionedBitmapFree_0040b760_42pct::OtFreePositionedBitmapAlt4_0040b760_42
     register int (__stdcall *free_handle)(unsigned long);
 
     if (bitmap->bitmap_info_handle != 0) {
-        unlock_handle = PTR_GlobalUnlock_0040b760_42pct;
+        unlock_handle = GlobalUnlock;
         unlock_handle(bitmap->bitmap_info_handle);
-        free_handle = PTR_GlobalFree_0040b760_42pct;
+        free_handle = GlobalFree;
         free_handle(bitmap->bitmap_info_handle);
     } else {
-        unlock_handle = PTR_GlobalUnlock_0040b760_42pct;
-        free_handle = PTR_GlobalFree_0040b760_42pct;
+        unlock_handle = GlobalUnlock;
+        free_handle = GlobalFree;
     }
 
     if (bitmap->indexed_pixels_handle != 0) {
@@ -187,14 +186,14 @@ void RawIndexedBitmapFree_00410550_42pct::OtFreeRawIndexedBitmapAlt1_00410550_42
     unsigned long handle = bitmap->bitmap_info_handle;
 
     if (handle != 0) {
-        unlock_handle = PTR_GlobalUnlock_0040b760_42pct;
+        unlock_handle = GlobalUnlock;
         unlock_handle(handle);
         handle = bitmap->bitmap_info_handle;
-        free_handle = PTR_GlobalFree_0040b760_42pct;
+        free_handle = GlobalFree;
         free_handle(handle);
     } else {
-        unlock_handle = PTR_GlobalUnlock_0040b760_42pct;
-        free_handle = PTR_GlobalFree_0040b760_42pct;
+        unlock_handle = GlobalUnlock;
+        free_handle = GlobalFree;
     }
 
     handle = bitmap->indexed_pixels_handle;
@@ -220,14 +219,14 @@ void RawIndexedBitmapFree_00410550_42pct::OtFreeRawIndexedBitmapAlt2_00410550_42
     unsigned long handle = bitmap->bitmap_info_handle;
 
     if (handle != 0) {
-        unlock_handle = PTR_GlobalUnlock_0040b760_42pct;
+        unlock_handle = GlobalUnlock;
         unlock_handle(handle);
         handle = bitmap->bitmap_info_handle;
-        free_handle = PTR_GlobalFree_0040b760_42pct;
+        free_handle = GlobalFree;
         free_handle(handle);
     } else {
-        unlock_handle = PTR_GlobalUnlock_0040b760_42pct;
-        free_handle = PTR_GlobalFree_0040b760_42pct;
+        unlock_handle = GlobalUnlock;
+        free_handle = GlobalFree;
     }
 
     handle = bitmap->indexed_pixels_handle;
@@ -253,14 +252,14 @@ void RawIndexedBitmapFree_00410550_42pct::OtFreeRawIndexedBitmapAlt3_00410550_42
     unsigned long handle = bitmap->bitmap_info_handle;
 
     if (handle != 0) {
-        unlock_handle = PTR_GlobalUnlock_0040b760_42pct;
+        unlock_handle = GlobalUnlock;
         unlock_handle(handle);
         handle = bitmap->bitmap_info_handle;
-        free_handle = PTR_GlobalFree_0040b760_42pct;
+        free_handle = GlobalFree;
         free_handle(handle);
     } else {
-        unlock_handle = PTR_GlobalUnlock_0040b760_42pct;
-        free_handle = PTR_GlobalFree_0040b760_42pct;
+        unlock_handle = GlobalUnlock;
+        free_handle = GlobalFree;
     }
 
     handle = bitmap->indexed_pixels_handle;
@@ -285,13 +284,13 @@ void RawIndexedBitmapFree_00410550_42pct::OtFreeRawIndexedBitmapAlt4_00410550_42
     register int (__stdcall *free_handle)(unsigned long);
 
     if (bitmap->bitmap_info_handle != 0) {
-        unlock_handle = PTR_GlobalUnlock_0040b760_42pct;
+        unlock_handle = GlobalUnlock;
         unlock_handle(bitmap->bitmap_info_handle);
-        free_handle = PTR_GlobalFree_0040b760_42pct;
+        free_handle = GlobalFree;
         free_handle(bitmap->bitmap_info_handle);
     } else {
-        unlock_handle = PTR_GlobalUnlock_0040b760_42pct;
-        free_handle = PTR_GlobalFree_0040b760_42pct;
+        unlock_handle = GlobalUnlock;
+        free_handle = GlobalFree;
     }
 
     if (bitmap->indexed_pixels_handle != 0) {
@@ -307,13 +306,13 @@ void RawIndexedBitmapFree_00410550_42pct::OtFreeRawIndexedBitmapAlt4_00410550_42
 void PositionedBitmapFree_0040b760_42pct::OtFreePositionedBitmapAlt5_0040b760_42pct()
 {
     if (bitmap_info_handle != 0) {
-        GlobalUnlock((void*)bitmap_info_handle);
-        GlobalFree((void*)bitmap_info_handle);
+        GlobalUnlock(bitmap_info_handle);
+        GlobalFree(bitmap_info_handle);
     }
 
     if (indexed_pixels_handle != 0) {
-        GlobalUnlock((void*)indexed_pixels_handle);
-        GlobalFree((void*)indexed_pixels_handle);
+        GlobalUnlock(indexed_pixels_handle);
+        GlobalFree(indexed_pixels_handle);
     }
 }
 
@@ -323,12 +322,12 @@ void PositionedBitmapFree_0040b760_42pct::OtFreePositionedBitmapAlt5_0040b760_42
 void RawIndexedBitmapFree_00410550_42pct::OtFreeRawIndexedBitmapAlt5_00410550_42pct()
 {
     if (bitmap_info_handle != 0) {
-        GlobalUnlock((void*)bitmap_info_handle);
-        GlobalFree((void*)bitmap_info_handle);
+        GlobalUnlock(bitmap_info_handle);
+        GlobalFree(bitmap_info_handle);
     }
 
     if (indexed_pixels_handle != 0) {
-        GlobalUnlock((void*)indexed_pixels_handle);
-        GlobalFree((void*)indexed_pixels_handle);
+        GlobalUnlock(indexed_pixels_handle);
+        GlobalFree(indexed_pixels_handle);
     }
 }

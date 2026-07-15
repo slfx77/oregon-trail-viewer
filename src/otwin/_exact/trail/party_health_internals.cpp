@@ -164,7 +164,13 @@ extern "C" void __fastcall OtConsumeDailyFood_RealCpp(JourneyState_00424e30* jou
 //
 // Computes the aggregate party-health pressure score used by event selection
 // and the HUD health-string classifier.
-extern "C" int __fastcall OtComputePartyHealthScore_RealCpp(
+#if defined(OTWIN_ENABLE_STAGED_PARTY_HEALTH_FREE_FASTCALL)
+#define OT_PARTY_HEALTH_SCORE_ENTRY OtComputePartyHealthScore_RealCpp
+#else
+#define OT_PARTY_HEALTH_SCORE_ENTRY OtComputePartyHealthScore_CandidateLayout
+#endif
+
+extern "C" int __fastcall OT_PARTY_HEALTH_SCORE_ENTRY(
     JourneyState_00424e30* journey)
 {
     short scale = 20;
@@ -178,5 +184,7 @@ extern "C" int __fastcall OtComputePartyHealthScore_RealCpp(
     score = static_cast<short>(score + journey->food_from_hunting);
     return score;
 }
+
+#undef OT_PARTY_HEALTH_SCORE_ENTRY
 
 #pragma optimize("", on)

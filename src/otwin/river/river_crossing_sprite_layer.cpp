@@ -4,27 +4,18 @@
 #error "This match-candidate file must be compiled with 32-bit MSVC."
 #endif
 
+#include "../graphics/raw_indexed_bitmap_runtime.h"
+#include "../graphics/sprite_blitter_runtime.h"
+
 #pragma pack(push, 1)
 struct RiverCrossingSpriteLayer_00428520 {
     char reserved_00[0x1e];
     short active;
-
-    void OtExtractSpriteRegionToBufferDependency_00428520(
-        void* background,
-        void* scratch);
-    void OtCompositeSpriteIntoBufferDependency_00428520(
-        RiverCrossingSpriteLayer_00428520* selected,
-        void* scratch,
-        void* background);
-    void OtBlitSpriteBufferDependency_00428520(
-        void* dc,
-        void* background,
-        void* scratch);
 };
 
 struct RiverCrossingView_00428520 {
     char reserved_00[0x48];
-    void* scratch_pixels;
+    unsigned char* scratch_pixels;
     char reserved_4c[0x40];
     void* background_bitmap;
     RiverCrossingSpriteLayer_00428520* layers[8];
@@ -38,29 +29,6 @@ struct RiverCrossingView_00428520 {
 #pragma optimize("s", off)
 #pragma optimize("t", on)
 
-void RiverCrossingSpriteLayer_00428520::
-    OtExtractSpriteRegionToBufferDependency_00428520(
-        void*,
-        void*)
-{
-}
-
-void RiverCrossingSpriteLayer_00428520::
-    OtCompositeSpriteIntoBufferDependency_00428520(
-        RiverCrossingSpriteLayer_00428520*,
-        void*,
-        void*)
-{
-}
-
-void RiverCrossingSpriteLayer_00428520::
-    OtBlitSpriteBufferDependency_00428520(
-        void*,
-        void*,
-        void*)
-{
-}
-
 void RiverCrossingView_00428520::OtRenderRiverCrossingSpriteLayer_00428520_RealCpp(
     void* dc,
     int layer)
@@ -69,8 +37,10 @@ void RiverCrossingView_00428520::OtRenderRiverCrossingSpriteLayer_00428520_RealC
     register RiverCrossingView_00428520* state = this;
 
     if (*selected != 0) {
-        (*selected)->OtExtractSpriteRegionToBufferDependency_00428520(
-            state->background_bitmap,
+        reinterpret_cast<SpriteBlitter_00410660_Product*>(*selected)->
+            OtExtractSpriteRegionToBuffer_Product_00410840(
+            reinterpret_cast<RawIndexedBitmap_00410490_Product*>(
+                state->background_bitmap),
             state->scratch_pixels);
 
         register int remaining;
@@ -80,19 +50,24 @@ void RiverCrossingView_00428520::OtRenderRiverCrossingSpriteLayer_00428520_RealC
         remaining = 8;
         do {
             if (*current != 0 && (*current)->active != 0) {
-                (*current)->OtCompositeSpriteIntoBufferDependency_00428520(
-                    *selected,
+                reinterpret_cast<SpriteBlitter_00410660_Product*>(*current)->
+                    OtCompositeSpriteIntoBuffer_Product_00410a30(
+                    reinterpret_cast<SpriteBlitter_00410660_Product*>(
+                        *selected),
                     state->scratch_pixels,
-                    state->background_bitmap);
+                    reinterpret_cast<RawIndexedBitmap_00410490_Product*>(
+                        state->background_bitmap));
             }
 
             ++current;
             --remaining;
         } while (remaining != 0);
 
-        (*selected)->OtBlitSpriteBufferDependency_00428520(
+        reinterpret_cast<SpriteBlitter_00410660_Product*>(*selected)->
+            OtBlitSpriteBuffer_Product_004106e0(
             dc,
-            state->background_bitmap,
+            reinterpret_cast<RawIndexedBitmap_00410490_Product*>(
+                state->background_bitmap),
             state->scratch_pixels);
     }
 }

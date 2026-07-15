@@ -40,9 +40,9 @@ extern "C" void* g_appInstance;
 extern "C" int g_waveAudioAvailable;
 extern "C" short g_riverCrossingChoice = 0;
 extern "C" short g_riverCrossingDialogResult = 0;
-extern "C" int g_riverResultPromptStringId = 0;
+extern "C" int g_riverResultPromptStringId;
 extern "C" const char* g_trailEventPrimaryText;
-extern "C" const char* g_trailEventSecondaryText = 0;
+extern "C" const char* g_trailEventSecondaryText;
 extern "C" const char g_trailEventFollowupText[];
 extern "C" const char g_trailEventPromptText[];
 
@@ -87,9 +87,9 @@ struct RiverCrossingView_00427e80 {
     void OtRenderRiverCrossingSpriteLayer_RealCpp(void* dc, int layer);
 };
 
-struct TrailEventTextState_0041ac80 {
+struct TrailEventTextRuntime_0041aac0_20260603 {
     void* first_argument;
-    void OtSetTrailEventTextDependency_RealCpp(int string_id);
+    char* OtFormatGameMessageText_0001ac80_ProductWip(int string_id);
 };
 
 // RiverCrashSoundState_00428e10 struct + OtPlayEmbeddedRaftCrashSound_RealCpp
@@ -98,7 +98,7 @@ struct TrailEventTextState_0041ac80 {
 // _exact/river/exact_promotions.cpp is the manifest-accepted form.
 #pragma pack(pop)
 
-extern "C" TrailEventTextState_0041ac80 g_trailEventRuntimeState;
+extern "C" TrailEventTextRuntime_0041aac0_20260603 g_trailEventRuntimeState;
 
 extern "C" RiverLossJourneyState_0040f180* g_journeyState;
 
@@ -267,7 +267,7 @@ extern "C" short __stdcall OtFinalizeRiverCrossingChoice_RealCpp(int)
     }
 
     if (result_text_id != 0) {
-        g_trailEventRuntimeState.OtSetTrailEventTextDependency_RealCpp(result_text_id);
+        g_trailEventRuntimeState.OtFormatGameMessageText_0001ac80_ProductWip(result_text_id);
     }
 
     g_trailEventPrimaryText = g_trailEventPromptText;

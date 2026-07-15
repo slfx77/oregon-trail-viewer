@@ -18,18 +18,20 @@ struct ApplicationMenuCommandState_00404dd0 {
 extern "C" void* g_resourceModule_00404dd0 = 0;
 extern "C" void* g_activeScreenDialogWindow_00404dd0 = 0;
 
-extern "C" int (__stdcall *PTR_DialogBoxParamA_00404dd0)(
+extern "C" __declspec(dllimport) int __stdcall DialogBoxParamA(
     void* instance,
     const void* template_name,
     void* parent_window,
     void* dialog_proc,
-    long init_param) = 0;
-extern "C" int (__stdcall *PTR_IsWindow_00404dd0)(void* window) = 0;
-extern "C" int (__stdcall *PTR_PostMessageA_00404dd0)(
+    long init_param);
+extern "C" __declspec(dllimport) int __stdcall IsWindow(void* window);
+extern "C" __declspec(dllimport) int __stdcall PostMessageA(
     void* window,
     unsigned int message,
     unsigned int wparam,
-    long lparam) = 0;
+    long lparam);
+
+#pragma comment(lib, "user32.lib")
 
 extern "C" void __cdecl OtToggleOtherApplicationOption_00404dd0();
 extern "C" void __cdecl OtToggleSoundEnabled_00404dd0();
@@ -107,7 +109,7 @@ int ApplicationMenuCommandState_00404dd0::OtHandleApplicationMenuCommandAlt1_004
 {
     switch (command_id & 0x0ffff) {
     case 0x78:
-        PTR_DialogBoxParamA_00404dd0(
+        DialogBoxParamA(
             g_resourceModule_00404dd0,
             (const void*)0x00cb,
             main_window,
@@ -124,7 +126,7 @@ int ApplicationMenuCommandState_00404dd0::OtHandleApplicationMenuCommandAlt1_004
         return 0;
 
     case 0x7b:
-        PTR_DialogBoxParamA_00404dd0(
+        DialogBoxParamA(
             g_resourceModule_00404dd0,
             (const void*)0x00d2,
             main_window,
@@ -133,20 +135,20 @@ int ApplicationMenuCommandState_00404dd0::OtHandleApplicationMenuCommandAlt1_004
         return 0;
 
     case 0x7c:
-        PTR_DialogBoxParamA_00404dd0(
+        DialogBoxParamA(
             g_resourceModule_00404dd0,
             (const void*)0x00c9,
             main_window,
             OtHelpTopicDialogProc_00404dd0,
             0);
-        if (PTR_IsWindow_00404dd0(g_activeScreenDialogWindow_00404dd0) != 0) {
-            PTR_PostMessageA_00404dd0(g_activeScreenDialogWindow_00404dd0, 0x046c, 0, 0);
+        if (IsWindow(g_activeScreenDialogWindow_00404dd0) != 0) {
+            PostMessageA(g_activeScreenDialogWindow_00404dd0, 0x046c, 0, 0);
             return 0;
         }
         break;
 
     case 0x7d:
-        PTR_DialogBoxParamA_00404dd0(
+        DialogBoxParamA(
             g_resourceModule_00404dd0,
             (const void*)0x00ca,
             main_window,

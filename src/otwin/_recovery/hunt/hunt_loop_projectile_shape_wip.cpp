@@ -94,7 +94,8 @@ extern "C" __declspec(dllimport) long __stdcall DispatchMessageA(
 #pragma comment(lib, "winmm.lib")
 #pragma comment(lib, "user32.lib")
 
-extern "C" int DAT_004390e4 = 0;
+// Canonical storage is owned by app/app_option_state_runtime.cpp.
+extern "C" int DAT_004390e4;
 extern "C" HACCEL DAT_004390b4 = 0;
 
 #pragma optimize("s", off)

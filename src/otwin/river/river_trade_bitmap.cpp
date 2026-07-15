@@ -8,37 +8,41 @@
 #error "This match-candidate file must be compiled with 32-bit MSVC."
 #endif
 
-extern "C" void* (__stdcall *PTR_BeginPaint_004278f0)(void* window, void* paint_struct) = 0;
-extern "C" int (__stdcall *PTR_EndPaint_004278f0)(void* window, void* paint_struct) = 0;
-extern "C" void* (__stdcall *PTR_SelectPalette_004278f0)(void* dc, void* palette, int force) = 0;
-extern "C" unsigned int (__stdcall *PTR_RealizePalette_004278f0)(void* dc) = 0;
+#include "../graphics/raw_indexed_bitmap_runtime.h"
 
-extern "C" void* g_gamePalette_004278f0 = 0;
+extern "C" __declspec(dllimport) void* __stdcall BeginPaint(
+    void* window,
+    void* paint_struct);
+extern "C" __declspec(dllimport) int __stdcall EndPaint(
+    void* window,
+    const void* paint_struct);
+extern "C" __declspec(dllimport) void* __stdcall SelectPalette(
+    void* dc,
+    void* palette,
+    int force_background);
+extern "C" __declspec(dllimport) unsigned int __stdcall RealizePalette(
+    void* dc);
+
+extern "C" void* g_gamePalette;
+
+#pragma comment(lib, "user32.lib")
+#pragma comment(lib, "gdi32.lib")
 
 #pragma pack(push, 1)
 struct PaintStruct_004278f0 {
     char data[0x40];
 };
 
-struct RawIndexedBitmap_004105a0_TradeView {
-    void OtBlitRawIndexedBitmap_Dependency(void* dc, int x, int y);
-};
-
 struct RiverTradeView_004278f0 {
     char reserved_00[0x64];
     int trade_bitmap_active;
     char reserved_68[0x0c];
-    RawIndexedBitmap_004105a0_TradeView* trade_bitmap;
+    RawIndexedBitmap_00410490_Product* trade_bitmap;
 };
 #pragma pack(pop)
 
 #pragma optimize("s", off)
 #pragma optimize("t", on)
-
-void RawIndexedBitmap_004105a0_TradeView::OtBlitRawIndexedBitmap_Dependency(
-    void*, int, int)
-{
-}
 
 #pragma optimize("a", on)
 extern "C" void __cdecl OtRiver_DrawTradeBitmap_RealCpp(
@@ -49,11 +53,14 @@ extern "C" void __cdecl OtRiver_DrawTradeBitmap_RealCpp(
     register void* w = window;
     register void* dc;
 
-    dc = PTR_BeginPaint_004278f0(w, &ps);
-    PTR_SelectPalette_004278f0(dc, g_gamePalette_004278f0, 0);
-    PTR_RealizePalette_004278f0(dc);
-    state->trade_bitmap->OtBlitRawIndexedBitmap_Dependency(dc, 0x30, 0x0f);
+    dc = BeginPaint(w, &ps);
+    SelectPalette(dc, g_gamePalette, 0);
+    RealizePalette(dc);
+    state->trade_bitmap->OtBlitRawIndexedBitmap_Product_004105a0(
+        dc,
+        0x30,
+        0x0f);
     state->trade_bitmap_active = 1;
-    PTR_EndPaint_004278f0(w, &ps);
+    EndPaint(w, &ps);
 }
 #pragma optimize("a", off)

@@ -13,12 +13,12 @@ struct JourneyState_00416380_40pct {
 };
 #pragma pack(pop)
 
-struct TrailCalendarState_00416380 {
-    void OtAdvanceTrailCalendarDependency_RealCpp(short days);
+struct DelayTextState_0041ac20 {
+    void OtFormatDelayDaysText_RealCpp(short days);
 };
 
 extern "C" JourneyState_00416380_40pct* g_journeyState;
-extern "C" TrailCalendarState_00416380 g_trailEventRuntimeState;
+extern "C" DelayTextState_0041ac20 g_trailEventRuntimeState;
 
 #pragma optimize("s", off)
 #pragma optimize("t", on)
@@ -43,7 +43,7 @@ extern "C" void __stdcall OtAddTrailDelayDaysAlt1_00416380_40pct(short days)
             static_cast<unsigned char>(g_journeyState->route_stop_flags | 0x20);
     }
 
-    g_trailEventRuntimeState.OtAdvanceTrailCalendarDependency_RealCpp(requested_delay);
+    g_trailEventRuntimeState.OtFormatDelayDaysText_RealCpp(requested_delay);
 }
 
 /**
@@ -67,7 +67,7 @@ extern "C" void __stdcall OtAddTrailDelayDaysAlt2_00416380_40pct(short days)
             static_cast<unsigned char>(g_journeyState->route_stop_flags | 0x20);
     }
 
-    g_trailEventRuntimeState.OtAdvanceTrailCalendarDependency_RealCpp(requested_delay);
+    g_trailEventRuntimeState.OtFormatDelayDaysText_RealCpp(requested_delay);
 }
 
 /**
@@ -90,7 +90,7 @@ extern "C" void __stdcall OtAddTrailDelayDaysAlt3_00416380_40pct(short days)
             static_cast<unsigned char>(g_journeyState->route_stop_flags | 0x20);
     }
 
-    g_trailEventRuntimeState.OtAdvanceTrailCalendarDependency_RealCpp(requested_delay);
+    g_trailEventRuntimeState.OtFormatDelayDaysText_RealCpp(requested_delay);
 }
 
 #pragma optimize("a", on)
@@ -108,7 +108,7 @@ extern "C" void __stdcall OtAddTrailDelayDaysAlt4_00416380_40pct(short days)
             static_cast<unsigned char>(g_journeyState->route_stop_flags | 0x20);
     }
 
-    g_trailEventRuntimeState.OtAdvanceTrailCalendarDependency_RealCpp(requested_delay);
+    g_trailEventRuntimeState.OtFormatDelayDaysText_RealCpp(requested_delay);
 }
 #pragma optimize("a", off)
 
@@ -130,7 +130,7 @@ extern "C" void __stdcall OtAddTrailDelayDaysAlt5_00416380_40pct(short days)
             static_cast<unsigned char>(flags_source->route_stop_flags | 0x20);
     }
 
-    g_trailEventRuntimeState.OtAdvanceTrailCalendarDependency_RealCpp(
+    g_trailEventRuntimeState.OtFormatDelayDaysText_RealCpp(
         requested_delay);
 }
 #pragma optimize("a", off)
@@ -150,7 +150,7 @@ extern "C" void __stdcall OtAddTrailDelayDaysAlt6_00416380_40pct(short days)
             (unsigned char)(g_journeyState->route_stop_flags | 0x20);
     }
 
-    g_trailEventRuntimeState.OtAdvanceTrailCalendarDependency_RealCpp(requested_delay);
+    g_trailEventRuntimeState.OtFormatDelayDaysText_RealCpp(requested_delay);
 }
 
 #pragma optimize("a", on)
@@ -169,7 +169,7 @@ extern "C" void __stdcall OtAddTrailDelayDaysAlt7_00416380_40pct(short days)
             (unsigned char)(g_journeyState->route_stop_flags | 0x20);
     }
 
-    g_trailEventRuntimeState.OtAdvanceTrailCalendarDependency_RealCpp(requested_delay);
+    g_trailEventRuntimeState.OtFormatDelayDaysText_RealCpp(requested_delay);
 }
 #pragma optimize("a", off)
 
@@ -185,7 +185,7 @@ extern "C" void __stdcall OtAddTrailDelayDaysAlt8_00416380_40pct(short days)
             (unsigned char)(g_journeyState->route_stop_flags | 0x20);
     }
 
-    g_trailEventRuntimeState.OtAdvanceTrailCalendarDependency_RealCpp(days);
+    g_trailEventRuntimeState.OtFormatDelayDaysText_RealCpp(days);
 }
 
 extern "C" void __stdcall OtAddTrailDelayDaysAlt9_00416380_40pct(short days)
@@ -200,7 +200,7 @@ extern "C" void __stdcall OtAddTrailDelayDaysAlt9_00416380_40pct(short days)
             (unsigned char)(g_journeyState->route_stop_flags | 0x20);
     }
 
-    g_trailEventRuntimeState.OtAdvanceTrailCalendarDependency_RealCpp(days);
+    g_trailEventRuntimeState.OtFormatDelayDaysText_RealCpp(days);
 }
 
 #pragma optimize("a", on)
@@ -216,7 +216,7 @@ extern "C" void __stdcall OtAddTrailDelayDaysAlt10_00416380_40pct(short days)
             (unsigned char)(g_journeyState->route_stop_flags | 0x20);
     }
 
-    g_trailEventRuntimeState.OtAdvanceTrailCalendarDependency_RealCpp(days);
+    g_trailEventRuntimeState.OtFormatDelayDaysText_RealCpp(days);
 }
 #pragma optimize("a", off)
 
@@ -236,7 +236,7 @@ extern "C" void __stdcall OtAddTrailDelayDaysAlt11_00416380_80pct(short days)
             (unsigned char)(g_journeyState->route_stop_flags | 0x20);
     }
 
-    g_trailEventRuntimeState.OtAdvanceTrailCalendarDependency_RealCpp(requested_delay);
+    g_trailEventRuntimeState.OtFormatDelayDaysText_RealCpp(requested_delay);
 }
 
 extern "C" void __stdcall OtAddTrailDelayDaysAlt12_00416380_80pct(short days)
@@ -253,7 +253,7 @@ extern "C" void __stdcall OtAddTrailDelayDaysAlt12_00416380_80pct(short days)
             (unsigned char)(g_journeyState->route_stop_flags | 0x20);
     }
 
-    g_trailEventRuntimeState.OtAdvanceTrailCalendarDependency_RealCpp(requested_delay);
+    g_trailEventRuntimeState.OtFormatDelayDaysText_RealCpp(requested_delay);
 }
 
 #pragma optimize("a", on)
@@ -273,7 +273,7 @@ extern "C" void __stdcall OtAddTrailDelayDaysAlt13_00416380_80pct(short days)
             (unsigned char)(flags_source->route_stop_flags | 0x20);
     }
 
-    g_trailEventRuntimeState.OtAdvanceTrailCalendarDependency_RealCpp(
+    g_trailEventRuntimeState.OtFormatDelayDaysText_RealCpp(
         requested_delay);
 }
 #pragma optimize("a", off)
@@ -297,7 +297,7 @@ extern "C" void __stdcall OtAddTrailDelayDaysAlt14_00416380_80pct(short days)
             static_cast<unsigned char>(flags_source->route_stop_flags | 0x20);
     }
 
-    g_trailEventRuntimeState.OtAdvanceTrailCalendarDependency_RealCpp(
+    g_trailEventRuntimeState.OtFormatDelayDaysText_RealCpp(
         requested_delay);
 }
 #pragma optimize("a", off)
@@ -320,7 +320,7 @@ extern "C" void __stdcall OtAddTrailDelayDaysAlt15_00416380_80pct(short days)
             static_cast<unsigned char>(flags_source->route_stop_flags | 0x20);
     }
 
-    g_trailEventRuntimeState.OtAdvanceTrailCalendarDependency_RealCpp(
+    g_trailEventRuntimeState.OtFormatDelayDaysText_RealCpp(
         requested_delay);
 }
 #pragma optimize("a", off)
@@ -343,7 +343,7 @@ extern "C" void __stdcall OtAddTrailDelayDaysAlt16_00416380_80pct(short days)
             static_cast<unsigned char>(flags_source->route_stop_flags | 0x20);
     }
 
-    g_trailEventRuntimeState.OtAdvanceTrailCalendarDependency_RealCpp(
+    g_trailEventRuntimeState.OtFormatDelayDaysText_RealCpp(
         requested_delay);
 }
 #pragma optimize("a", off)
@@ -365,7 +365,7 @@ extern "C" void __stdcall OtAddTrailDelayDaysAlt17_00416380_80pct(short days)
             static_cast<unsigned char>(flags_source->route_stop_flags | 0x20);
     }
 
-    g_trailEventRuntimeState.OtAdvanceTrailCalendarDependency_RealCpp(
+    g_trailEventRuntimeState.OtFormatDelayDaysText_RealCpp(
         requested_delay);
 }
 #pragma optimize("a", off)
@@ -387,7 +387,7 @@ extern "C" void __stdcall OtAddTrailDelayDaysAlt18_00416380_80pct(short days)
             static_cast<unsigned char>(flags_source->route_stop_flags | 0x20);
     }
 
-    g_trailEventRuntimeState.OtAdvanceTrailCalendarDependency_RealCpp(
+    g_trailEventRuntimeState.OtFormatDelayDaysText_RealCpp(
         requested_delay);
 }
 #pragma optimize("a", off)
@@ -408,7 +408,7 @@ extern "C" void __stdcall OtAddTrailDelayDaysAlt19_00416380_80pct(short days)
             static_cast<unsigned char>(flags_source->route_stop_flags | 0x20);
     }
 
-    g_trailEventRuntimeState.OtAdvanceTrailCalendarDependency_RealCpp(
+    g_trailEventRuntimeState.OtFormatDelayDaysText_RealCpp(
         requested_delay);
 }
 
@@ -428,7 +428,7 @@ extern "C" void __stdcall OtAddTrailDelayDaysAlt20_00416380_80pct(short days)
             static_cast<unsigned char>(flags_source->route_stop_flags | 0x20);
     }
 
-    g_trailEventRuntimeState.OtAdvanceTrailCalendarDependency_RealCpp(
+    g_trailEventRuntimeState.OtFormatDelayDaysText_RealCpp(
         requested_delay);
 }
 
@@ -449,7 +449,7 @@ extern "C" void __stdcall OtAddTrailDelayDaysAlt21_00416380_80pct(short days)
             static_cast<unsigned char>(flags_source->route_stop_flags | 0x20);
     }
 
-    g_trailEventRuntimeState.OtAdvanceTrailCalendarDependency_RealCpp(
+    g_trailEventRuntimeState.OtFormatDelayDaysText_RealCpp(
         requested_delay);
 }
 
@@ -467,7 +467,7 @@ extern "C" void __stdcall OtAddTrailDelayDaysAlt22_00416380_80pct(short days)
             static_cast<unsigned char>(flags_source->route_stop_flags | 0x20);
     }
 
-    g_trailEventRuntimeState.OtAdvanceTrailCalendarDependency_RealCpp(
+    g_trailEventRuntimeState.OtFormatDelayDaysText_RealCpp(
         requested_delay);
 }
 
@@ -486,7 +486,7 @@ extern "C" void __stdcall OtAddTrailDelayDaysAlt23_00416380_80pct(short days)
             static_cast<unsigned char>(flags_source->route_stop_flags | 0x20);
     }
 
-    g_trailEventRuntimeState.OtAdvanceTrailCalendarDependency_RealCpp(
+    g_trailEventRuntimeState.OtFormatDelayDaysText_RealCpp(
         requested_delay);
 }
 
@@ -507,7 +507,7 @@ extern "C" void __stdcall OtAddTrailDelayDaysAlt24_00416380_80pct(short days)
             static_cast<unsigned char>(flags_source->route_stop_flags | 0x20);
     }
 
-    g_trailEventRuntimeState.OtAdvanceTrailCalendarDependency_RealCpp(
+    g_trailEventRuntimeState.OtFormatDelayDaysText_RealCpp(
         requested_delay);
 }
 
@@ -528,7 +528,7 @@ extern "C" void __stdcall OtAddTrailDelayDaysAlt25_00416380_80pct(short days)
             static_cast<unsigned char>(flags_source->route_stop_flags | 0x20);
     }
 
-    g_trailEventRuntimeState.OtAdvanceTrailCalendarDependency_RealCpp(
+    g_trailEventRuntimeState.OtFormatDelayDaysText_RealCpp(
         requested_delay);
 }
 
@@ -549,7 +549,7 @@ extern "C" void __stdcall OtAddTrailDelayDaysAlt26_00416380_80pct(short days)
             static_cast<unsigned char>(flags_source->route_stop_flags | 0x20);
     }
 
-    g_trailEventRuntimeState.OtAdvanceTrailCalendarDependency_RealCpp(
+    g_trailEventRuntimeState.OtFormatDelayDaysText_RealCpp(
         requested_delay);
 }
 
@@ -570,7 +570,7 @@ extern "C" void __stdcall OtAddTrailDelayDaysAlt27_00416380_80pct(short days)
             static_cast<unsigned char>(flags_source->route_stop_flags | 0x20);
     }
 
-    g_trailEventRuntimeState.OtAdvanceTrailCalendarDependency_RealCpp(
+    g_trailEventRuntimeState.OtFormatDelayDaysText_RealCpp(
         requested_delay);
 }
 
@@ -591,7 +591,7 @@ extern "C" void __stdcall OtAddTrailDelayDaysAlt28_00416380_80pct(short days)
             static_cast<unsigned char>(flags_source->route_stop_flags | 0x20);
     }
 
-    g_trailEventRuntimeState.OtAdvanceTrailCalendarDependency_RealCpp(
+    g_trailEventRuntimeState.OtFormatDelayDaysText_RealCpp(
         static_cast<short>(requested_delay));
 }
 
@@ -612,7 +612,7 @@ extern "C" void __stdcall OtAddTrailDelayDaysAlt29_00416380_80pct(short days)
             static_cast<unsigned char>(flags_source->route_stop_flags | 0x20);
     }
 
-    g_trailEventRuntimeState.OtAdvanceTrailCalendarDependency_RealCpp(
+    g_trailEventRuntimeState.OtFormatDelayDaysText_RealCpp(
         static_cast<short>(requested_delay));
 }
 
@@ -634,7 +634,7 @@ extern "C" void __stdcall OtAddTrailDelayDaysAlt30_00416380_80pct(short days)
             static_cast<unsigned char>(flags_source->route_stop_flags | 0x20);
     }
 
-    g_trailEventRuntimeState.OtAdvanceTrailCalendarDependency_RealCpp(
+    g_trailEventRuntimeState.OtFormatDelayDaysText_RealCpp(
         static_cast<short>(requested_delay));
 }
 
@@ -654,7 +654,7 @@ extern "C" void __stdcall OtAddTrailDelayDaysAlt31_00416380_80pct(short days)
             static_cast<unsigned char>(flags_source->route_stop_flags | 0x20);
     }
 
-    g_trailEventRuntimeState.OtAdvanceTrailCalendarDependency_RealCpp(
+    g_trailEventRuntimeState.OtFormatDelayDaysText_RealCpp(
         requested_delay);
 }
 
@@ -686,7 +686,7 @@ extern "C" void __stdcall OtAddTrailDelayDays_00416380_RealCpp(short days)
             static_cast<unsigned char>(flags_source->route_stop_flags | 0x20);
     }
 
-    g_trailEventRuntimeState.OtAdvanceTrailCalendarDependency_RealCpp(
+    g_trailEventRuntimeState.OtFormatDelayDaysText_RealCpp(
         requested_delay);
 }
 

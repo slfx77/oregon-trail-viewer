@@ -5,7 +5,8 @@
 #endif
 
 extern "C" int __cdecl OtRandomBelow_RealCpp(int upper_bound);
-extern "C" short __fastcall OtChooseRandomLivingPartyMemberSlotDependency_RealCpp(
+extern "C" short __fastcall
+OtChooseRandomLivingPartyMemberSlotAlt27NoAsm_004195f0_40pct(
     const void* party);
 extern "C" short __fastcall OtCountLivingPartyMembers_RealCpp(
     const void* party);
@@ -14,6 +15,18 @@ extern "C" unsigned long (__stdcall *PTR_SendMessageA_0040feb0)(
     unsigned int message,
     unsigned int wparam,
     long lparam);
+
+struct TrailEventContextSource_004163c0 {
+    void OtPrimeActiveTrailEventContext_004163c0_RealCpp();
+};
+
+struct TrailEventTextRuntime_0041aac0_20260603 {
+    char* OtFormatGameMessageText_0001ac80_ProductWip(int string_id);
+};
+
+struct TrailDateState_00419280 {
+    void OtAdvanceGameDate_RealCpp();
+};
 
 #pragma pack(push, 1)
 struct RouteDescriptor_00417b90_20260603 {
@@ -63,27 +76,35 @@ struct TrailEventRunner_00417b90_20260603 {
 #pragma pack(pop)
 
 extern "C" JourneyState_00417b90_20260603* g_journeyState;
-extern "C" RouteDescriptor_00417b90_20260603* DAT_0043a094;
+extern "C" RouteDescriptor_00417b90_20260603* g_activeRouteDescriptor;
 extern "C" TrailEventTextState_00417b90_20260603 g_trailEventRuntimeState;
 extern "C" TrailEventDeathDispatcher_00417b90_20260603* g_pendingTrailEventDispatcher;
 extern "C" void* g_trailEventDialogWindow;
 extern "C" char g_trailEventMessageBuffer[];
 extern "C" int g_founderDeathDatePending_00417b90_20260603 = 0;
 
+#pragma code_seg(".otsem")
 void TrailEventRunner_00417b90_20260603::
     OtPrimeActiveTrailEventContextDependency_00417b90()
 {
+    reinterpret_cast<TrailEventContextSource_004163c0*>(this)->
+        OtPrimeActiveTrailEventContext_004163c0_RealCpp();
 }
 
 void TrailEventTextState_00417b90_20260603::
-    OtFormatGameMessageTextDependency_00417b90(int)
+    OtFormatGameMessageTextDependency_00417b90(int string_id)
 {
+    reinterpret_cast<TrailEventTextRuntime_0041aac0_20260603*>(this)->
+        OtFormatGameMessageText_0001ac80_ProductWip(string_id);
 }
 
 void TrailEventDate_00417b90_20260603::
     OtAdvanceGameDateDependency_00417b90()
 {
+    reinterpret_cast<TrailDateState_00419280*>(this)->
+        OtAdvanceGameDate_RealCpp();
 }
+#pragma code_seg()
 
 #pragma optimize("s", off)
 #pragma optimize("t", on)
@@ -104,7 +125,7 @@ void TrailEventRunner_00417b90_20260603::OtRunIllnessEvent_RealCpp()
     short doctor_threshold;
 
     event->OtPrimeActiveTrailEventContextDependency_00417b90();
-    member = OtChooseRandomLivingPartyMemberSlotDependency_RealCpp(
+    member = OtChooseRandomLivingPartyMemberSlotAlt27NoAsm_004195f0_40pct(
         g_journeyState);
     illness = static_cast<short>(OtRandomBelow_RealCpp(6) + 1);
     member_index = member;
@@ -120,7 +141,7 @@ void TrailEventRunner_00417b90_20260603::OtRunIllnessEvent_RealCpp()
 
         already_ill = 1;
         if (g_journeyState->doctor_seen_today != 0 ||
-            DAT_0043a094->route_kind != 2) {
+            g_activeRouteDescriptor->route_kind != 2) {
             near_doctor = 0;
         } else {
             near_doctor = 1;

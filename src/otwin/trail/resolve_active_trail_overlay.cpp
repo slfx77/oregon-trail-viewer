@@ -23,10 +23,24 @@ struct TrailBranchVariant_0042a8a0 {
     void OtSelectTrailBranchVariantDependency_0042a8a0();
 };
 
+struct TrailMapComposite_00406290 {
+    void OtSelectTrailMapPolylineVariantNoAsm2_00406290_RealCpp();
+};
+
 struct TrailRouteSceneStrip_0042a8a0 {
     void OtUpdateTrailRouteSceneStripStateDependency_0042a8a0(
         void* resource_module,
         unsigned int route_strip_state);
+};
+
+struct TrailTravelViewport_00406f70 {
+    void OtUpdateTrailViewportRouteStripStateAlt32_00406f70_RealCpp(
+        void* resource_module,
+        int route_strip_state);
+};
+
+struct JourneyState_004198e0 {
+    void OtAdvanceToNextRouteSegment_RealCpp(short branch_choice);
 };
 
 struct TrailActiveOverlayState_0042a8a0 {
@@ -45,17 +59,23 @@ extern "C" RouteDescriptor_0042a8a0* g_activeRouteDescriptor;
 extern "C" JourneyState_0042a8a0* g_journeyState;
 extern "C" int g_trailProgressStopPending;
 extern "C" void* g_resourceModule;
-extern "C" volatile int g_resolveActiveTrailOverlaySink_0042a8a0 = 0;
 
-extern "C" void* (__stdcall *PTR_GetParent_0042a8a0)(void* window) = 0;
+extern "C" __declspec(dllimport) void* __stdcall GetParent(void* window);
+extern "C" __declspec(dllimport) int __stdcall PostMessageA(
+    void* window,
+    unsigned int message,
+    unsigned int wparam,
+    long lparam);
+
+extern "C" void* (__stdcall *PTR_GetParent_0042a8a0)(void* window) = GetParent;
 extern "C" int (__stdcall *PTR_PostMessageA_0042a8a0)(
     void* window,
     unsigned int message,
     unsigned int wparam,
-    long lparam) = 0;
+    long lparam) = PostMessageA;
 
-extern "C" int __stdcall OtRunTrailDivideChoiceDialogDependency_0042a8a0(
-    void*);
+extern "C" int __stdcall OtRunTrailDivideChoiceDialog_RealCpp(
+    void* owner_window);
 
 extern "C" void __stdcall OtAdvanceToNextRouteSegmentDependency_0042a8a0(
     int);
@@ -75,7 +95,7 @@ int TrailActiveOverlayState_0042a8a0::OtResolveActiveTrailOverlay_RealCpp(
 
     if (g_activeRouteDescriptor->alternate_successor > 0) {
         window = owner_window;
-        choice = OtRunTrailDivideChoiceDialogDependency_0042a8a0(window);
+        choice = OtRunTrailDivideChoiceDialog_RealCpp(window);
     } else {
         choice = 0;
         window = owner_window;
@@ -123,7 +143,7 @@ int TrailActiveOverlayState_0042a8a0::OtResolveActiveTrailOverlayAlt2_RealCpp(
     if (g_activeRouteDescriptor->alternate_successor < 1) {
         choice = 0;
     } else {
-        choice = OtRunTrailDivideChoiceDialogDependency_0042a8a0(owner_window);
+        choice = OtRunTrailDivideChoiceDialog_RealCpp(owner_window);
     }
 
     if ((short)choice == 0) {
@@ -165,7 +185,7 @@ int TrailActiveOverlayState_0042a8a0::OtResolveActiveTrailOverlayAlt3_RealCpp(
     if (g_activeRouteDescriptor->alternate_successor <= 0) {
         choice = 0;
     } else {
-        choice = OtRunTrailDivideChoiceDialogDependency_0042a8a0(owner_window);
+        choice = OtRunTrailDivideChoiceDialog_RealCpp(owner_window);
     }
 
     if ((short)choice == 0) {
@@ -195,29 +215,30 @@ int TrailActiveOverlayState_0042a8a0::OtResolveActiveTrailOverlayAlt3_RealCpp(
     return 0;
 }
 
-extern "C" int __stdcall OtRunTrailDivideChoiceDialogDependency_0042a8a0(
-    void*)
-{
-    g_resolveActiveTrailOverlaySink_0042a8a0 = 1;
-    return 0;
-}
-
+#pragma code_seg(".otsem")
 extern "C" void __stdcall OtAdvanceToNextRouteSegmentDependency_0042a8a0(
-    int)
+    int branch_choice)
 {
-    g_resolveActiveTrailOverlaySink_0042a8a0 = 1;
+    reinterpret_cast<JourneyState_004198e0*>(g_journeyState)->
+        OtAdvanceToNextRouteSegment_RealCpp(
+            static_cast<short>(branch_choice));
 }
 
 void TrailBranchVariant_0042a8a0::OtSelectTrailBranchVariantDependency_0042a8a0()
 {
-    g_resolveActiveTrailOverlaySink_0042a8a0 = 1;
+    reinterpret_cast<TrailMapComposite_00406290*>(this)->
+        OtSelectTrailMapPolylineVariantNoAsm2_00406290_RealCpp();
 }
 
 void TrailRouteSceneStrip_0042a8a0::OtUpdateTrailRouteSceneStripStateDependency_0042a8a0(
-    void*,
-    unsigned int)
+    void* resource_module,
+    unsigned int route_strip_state)
 {
-    g_resolveActiveTrailOverlaySink_0042a8a0 = 1;
+    reinterpret_cast<TrailTravelViewport_00406f70*>(this)->
+        OtUpdateTrailViewportRouteStripStateAlt32_00406f70_RealCpp(
+            resource_module,
+            static_cast<int>(route_strip_state));
 }
+#pragma code_seg()
 
 #pragma optimize("", on)

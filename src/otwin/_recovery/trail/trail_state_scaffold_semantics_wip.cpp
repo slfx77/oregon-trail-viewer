@@ -71,7 +71,7 @@ struct TrailModeState_0042a790_Wip {
 
 extern "C" JourneyState_00417190_Wip* g_journeyState;
 extern "C" TrailEventTextRuntime_00417190_Wip g_trailEventRuntimeState;
-extern "C" short g_trailEventChoice_00417190 = 0;
+extern "C" short g_trailEventChoice_00417190;
 extern "C" int g_riverTravelMode_0042a790 = 0;
 extern "C" int g_runtimeFeatureFlag_0042a790 = 0;
 extern "C" int g_midiEnabled_0042a790 = 0;

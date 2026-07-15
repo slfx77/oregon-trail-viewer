@@ -72,32 +72,32 @@ hashes. Regenerate both inputs for each checkpoint. Binding those artifacts to
 their original images and generator revisions remains verification hardening
 debt; this is another reason the percentages are provisional.
 
-## Verified baseline — 2026-07-14
+## Verified baseline — 2026-07-15
 
 | Scope | Policy functions | Policy instructions | Policy body bytes |
 |---|---:|---:|---:|
-| `Oregon32.exe` | 652/787 (82.85%) | 23,106/61,483 (37.58%) | 70,874/199,054 (35.61%) |
+| `Oregon32.exe` | 636/788 (80.71%) | 21,790/61,746 (35.29%) | 66,545/199,963 (33.28%) |
 | `OREGON32.DLL` | 69/69 (100.00%) | 2,753/2,753 (100.00%) | 7,765/7,765 (100.00%) |
-| **Combined** | **721/856 (84.23%)** | **25,859/64,236 (40.26%)** | **78,639/206,819 (38.02%)** |
+| **Combined** | **705/857 (82.26%)** | **24,543/64,499 (38.05%)** | **74,310/207,728 (35.77%)** |
 
-All 721 passing rows are policy-compliant: 530 select recovered C++ and 191
+All 705 passing rows are policy-compliant: 511 select recovered C++ and 194
 select original-toolchain library implementations. No manifest row selects
-ASM. Nine formerly ASM-backed rows now match as pure C++; four intentionally
-remain explicit pure-C++ WIPs while their code generation is recovered.
-The provenance review also found two rows whose raw candidate RVAs landed
-inside a naked `_emit` scaffold despite being labeled C++; both are now
-unmasked pure-C++ WIPs and receive no credit.
+ASM, no row compares zero bytes, and the fresh verifier run contains zero
+errors or unexpected regressions. The 152 mismatches are explicit, unmasked
+WIPs. This includes implementations deliberately retargeted to the canonical
+Product graph when that move changed genuine VC4 opcode or register shape;
+they receive no byte-match credit until their source shape is recovered.
 
-Current manifest mask debt is 14,424 bytes across 663 rows. Passing rows use
-14,408 accepted masked bytes; 65,108 of their 79,516 bytes are actually
-compared (81.88%). The mask audit records full, partial, and unexplained
-operand evidence for every range. There are no wholly unexplained mask ranges
-and no full-function masks; rows containing partial evidence remain an
-explicit review queue, not silent proof of equivalence.
+Current manifest mask debt is 13,514 bytes across 647 rows. Passing rows use
+13,498 accepted masked bytes; 61,689 of their 75,187 bytes are actually
+compared (82.05%). The mask audit records 3,200 full, 223 partial, and zero
+unexplained operand ranges. There are no full-function masks; the 83 rows
+containing partial evidence remain an explicit review queue, not silent proof
+of equivalence.
 
-Excluding all 96 partial-evidence rows gives a conservative
-**mask-shape-audited lower bound** of 18,612/64,236 instructions (28.97%) and
-57,767/206,819 body bytes (27.93%) across 625 functions. This lower bound only
+Excluding all 83 partial-evidence rows gives a conservative
+**mask-shape-audited lower bound** of 18,179/64,499 instructions (28.18%) and
+56,194/207,728 body bytes (27.05%) across 622 functions. This lower bound only
 shows that each retained mask aligns with an address-shaped field in the
 original image. The current audit does not decode instruction boundaries or
 prove that the candidate operand resolves to the same import, function, or
@@ -105,15 +105,20 @@ data object, so even this is not a final semantic-target proof.
 
 ## Five-point cadence
 
-Each five percentage points is approximately 3,212 of the 64,236 discovered
+Each five percentage points is approximately 3,225 of the 64,499 discovered
 instructions. Integer checkpoints use `ceil(total * percent / 100)`.
 
 | Checkpoint | Required instructions | Additional from baseline |
 |---:|---:|---:|
-| 40% | 25,695 | achieved (+164) |
-| 45% | 28,907 | 3,048 |
-| 50% | 32,118 | 6,259 |
-| 55% | 35,330 | 9,471 |
+| 40% | 25,800 | 1,257 |
+| 45% | 29,025 | 4,482 |
+| 50% | 32,250 | 7,707 |
+| 55% | 35,475 | 10,932 |
+
+The earlier provisional 40% checkpoint did not survive the canonical Product
+retarget audit: several accepted matcher/recovery call surfaces were replaced
+with real Product implementations and now honestly report WIP. The next review
+gate is therefore 40%, not 45%.
 
 At every provisional masked checkpoint, pause for a clean VC4 rebuild, fresh
 schema-v2 matcher results, zero unexpected matcher regressions/errors, mask and
@@ -127,10 +132,14 @@ separately through PE header and section contracts, ordered imports, raw
 resource identity, per-section byte diffs, whole-file byte diffs, and final
 SHA-256 equality. Masks are never used for the final whole-file gate.
 
-At this checkpoint the strict pure-C++/no-ASM EXE graph fails to link with 75
-unresolved dependencies. An explicitly unsafe `/FORCE:UNRESOLVED` diagnostic
-is non-runnable and only about 21.32% positionally equal to the original whole
-file. The DLL product-WIP links and has 23,599,012/23,601,152 matching
-whole-file positions (99.990933%); because the image is resource-dominated,
-that result is a reconstruction diagnostic rather than recovered-source
-completion.
+At this checkpoint the canonical pure-C++/no-ASM EXE graph links under VC4
+without `/FORCE`, using 161 Product objects plus one synthetic CRT anchor, zero
+recovery objects, and zero unresolved references. This establishes strict
+symbol closure only: the synthetic `WinMain` returns zero, so the image is not
+a runnable or complete reconstruction. It is 3,907,584 bytes versus the
+original's 3,994,624 and matches 830,774 positional bytes (20.797302%); `.text`
+matches only 5,619/220,672 bytes (2.546313%). The DLL product-WIP separately
+matches 23,599,012/23,601,152 whole-file positions (99.990933%); because that
+image is resource-dominated, both results are reconstruction diagnostics rather
+than recovered-source completion. A fresh VC4 link can shift the whole-file
+count by a few timestamp bytes; the `.text` figure is unchanged.

@@ -4,6 +4,10 @@
 #error "This match-candidate file must be compiled with 32-bit MSVC."
 #endif
 
+
+#include "../graphics/raw_indexed_bitmap_runtime.h"
+#include "../graphics/sprite_blitter_runtime.h"
+
 extern "C" __declspec(dllimport) unsigned long __stdcall timeGetTime(void);
 
 #pragma comment(lib, "winmm.lib")
@@ -16,25 +20,14 @@ struct RaftingObstacleSprite_00426880 {
     short x;
     short y;
 
-    void OtExtractSpriteRegionToBuffer_00426880(
-        void* scratch_buffer,
-        void* base_bitmap);
-    void OtCompositeSpriteIntoBuffer_00426880(
-        RaftingObstacleSprite_00426880* destination_region,
-        void* base_bitmap,
-        void* scratch_buffer);
-    void OtBlitSpriteBuffer_00426880(
-        void* dc,
-        void* scratch_buffer,
-        void* base_bitmap);
 };
 
 struct RaftingObstacleAdvanceState_00426880 {
     char reserved_00[0x2c];
     int obstacle_frame;
     char reserved_30[0x40];
-    void* base_bitmap;
     void* scratch_buffer;
+    void* base_bitmap;
     RaftingObstacleSprite_00426880* obstacle;
 
     int OtRaftingObstacleAdvance_00426880_RealCpp(void* dc);
@@ -44,26 +37,6 @@ struct RaftingObstacleAdvanceState_00426880 {
 #pragma optimize("s", off)
 #pragma optimize("t", on)
 #pragma optimize("y", on)
-
-void RaftingObstacleSprite_00426880::OtExtractSpriteRegionToBuffer_00426880(
-    void*,
-    void*)
-{
-}
-
-void RaftingObstacleSprite_00426880::OtCompositeSpriteIntoBuffer_00426880(
-    RaftingObstacleSprite_00426880*,
-    void*,
-    void*)
-{
-}
-
-void RaftingObstacleSprite_00426880::OtBlitSpriteBuffer_00426880(
-    void*,
-    void*,
-    void*)
-{
-}
 
 int RaftingObstacleAdvanceState_00426880::
     OtRaftingObstacleAdvance_00426880_RealCpp(void* dc)
@@ -141,17 +114,20 @@ int RaftingObstacleAdvanceState_00426880::
     obstacle->y = static_cast<short>(obstacle->y - 6);
     obstacle->x = static_cast<short>(frames[obstacle_frame] - 0x2f);
     ++obstacle_frame;
-    obstacle->OtExtractSpriteRegionToBuffer_00426880(
-        scratch_buffer,
-        base_bitmap);
-    obstacle->OtCompositeSpriteIntoBuffer_00426880(
-        obstacle,
-        base_bitmap,
-        scratch_buffer);
-    obstacle->OtBlitSpriteBuffer_00426880(
+    reinterpret_cast<SpriteBlitter_00410660_Product*>(obstacle)->
+        OtExtractSpriteRegionToBuffer_Product_00410840(
+        reinterpret_cast<RawIndexedBitmap_00410490_Product*>(base_bitmap),
+        reinterpret_cast<unsigned char*>(scratch_buffer));
+    reinterpret_cast<SpriteBlitter_00410660_Product*>(obstacle)->
+        OtCompositeSpriteIntoBuffer_Product_00410a30(
+        reinterpret_cast<SpriteBlitter_00410660_Product*>(obstacle),
+        reinterpret_cast<unsigned char*>(scratch_buffer),
+        reinterpret_cast<RawIndexedBitmap_00410490_Product*>(base_bitmap));
+    reinterpret_cast<SpriteBlitter_00410660_Product*>(obstacle)->
+        OtBlitSpriteBuffer_Product_004106e0(
         dc,
-        scratch_buffer,
-        base_bitmap);
+        reinterpret_cast<RawIndexedBitmap_00410490_Product*>(base_bitmap),
+        scratch_buffer);
     return !(obstacle_frame - 0x39);
 }
 

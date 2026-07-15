@@ -147,7 +147,7 @@ struct PositionedBitmap_0040b7b0_Semantic {
     int right;
     int bottom;
 
-    int OtBlitWrappedPositionedBitmap_0040b7b0_Semantic(
+    int OtBlitWrappedPositionedBitmap_0040b7b0_RetiredRecovery(
         void* dc,
         int source_x,
         int source_y);
@@ -320,7 +320,7 @@ void PositionedBitmap_0040b760_Semantic::OtFreePositionedBitmap_0040b760_Semanti
 // Byte-identical under VC4 /O1 once the two StretchDIBits IAT slots are masked.
 // `bitmap_info_local` is kept only for the source-width calculation; the
 // StretchDIBits call sites intentionally reread `bitmap_info` from the object.
-int PositionedBitmap_0040b7b0_Semantic::OtBlitWrappedPositionedBitmap_0040b7b0_Semantic(
+int PositionedBitmap_0040b7b0_Semantic::OtBlitWrappedPositionedBitmap_0040b7b0_RetiredRecovery(
     void* dc,
     int source_x,
     int source_y)

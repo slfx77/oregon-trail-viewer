@@ -4,6 +4,8 @@
 #error "This match-candidate file must be compiled with 32-bit MSVC."
 #endif
 
+#include "trail_event_text_runtime.h"
+
 extern "C" __declspec(dllimport) int __cdecl wsprintfA(
     char* buffer,
     const char* format,
@@ -15,11 +17,16 @@ extern "C" void* __cdecl memset(void* destination, int value, unsigned int size)
 
 extern "C" short __fastcall OtCountLivingPartyMembers_RealCpp(
     const void* party);
+extern "C" void __stdcall OtAddTrailDelayDays_00416380_RealCpp(short days);
 extern "C" unsigned long (__stdcall *PTR_SendMessageA_0040feb0)(
     void* window,
     unsigned int message,
     unsigned int wparam,
     long lparam);
+
+struct TrailEventContextSource_004163c0 {
+    void OtPrimeActiveTrailEventContext_004163c0_RealCpp();
+};
 
 #pragma pack(push, 1)
 struct JourneyState_004168d0_20260604 {
@@ -49,8 +56,6 @@ extern "C" void* g_trailEventDialogWindow;
 extern "C" char g_trailEventMessageBuffer[];
 extern "C" FollowupNoFoodEvent_004168d0_20260604* g_noFoodEvent_004168d0 = 0;
 
-extern "C" char g_partyDeathPrimaryText_0043b70c_20260604[0x190] = {0};
-extern "C" char g_partyDeathFollowupText_0043b89c_20260604[1] = {0};
 extern "C" const char g_emptyString_004395ac[];
 
 extern "C" const char g_partyDeathOneFormat_00439ce0_20260604[] =
@@ -64,15 +69,20 @@ extern "C" const char g_partyDeathFourFormat_00439c8c_20260604[] =
 extern "C" const char g_partyDeathFiveFormat_00439c68_20260604[] =
     "%s, %s, %s, %s and %s have drowned.";
 
+#pragma code_seg(".otsem")
 void TrailEventRunner_004168d0_20260604::
     OtPrimeActiveTrailEventContextDependency_004168d0()
 {
+    reinterpret_cast<TrailEventContextSource_004163c0*>(this)->
+        OtPrimeActiveTrailEventContext_004163c0_RealCpp();
 }
 
 void TrailEventRunner_004168d0_20260604::
-    OtSetTrailDelayDaysDependency_004168d0(short)
+    OtSetTrailDelayDaysDependency_004168d0(short days)
 {
+    OtAddTrailDelayDays_00416380_RealCpp(days);
 }
+#pragma code_seg()
 
 #pragma optimize("s", off)
 #pragma optimize("t", on)
@@ -145,8 +155,10 @@ void TrailEventRunner_004168d0_20260604::
             break;
         }
 
-        strcpy(g_partyDeathPrimaryText_0043b70c_20260604, text_and_names);
-        strcpy(g_partyDeathFollowupText_0043b89c_20260604, g_emptyString_004395ac);
+        strcpy(g_trailEventRuntimeState.primary_text, text_and_names);
+        strcpy(
+            g_trailEventRuntimeState.secondary_text,
+            g_emptyString_004395ac);
 
         memset(
             party_member_death_pending,

@@ -4,10 +4,11 @@
 #error "This match-candidate file must be compiled with 32-bit MSVC."
 #endif
 
+#include "accepted_semantic_dependencies.h"
+
 struct JourneyState_00424e30;
 
 extern "C" JourneyState_00424e30* g_journeyState;
-extern "C" int __fastcall OtComputePartyHealthScore_RealCpp(JourneyState_00424e30*);
 extern "C" short __cdecl OtComputePartyHealthScoreDependency_004195c0_39pct();
 
 #pragma optimize("s", off)
@@ -22,7 +23,8 @@ extern "C" short __cdecl OtComputePartyHealthScoreDependency_004195c0_39pct();
  */
 extern "C" short __cdecl OtComputePartyHealthScoreDependency_004195c0_39pct()
 {
-    return static_cast<short>(OtComputePartyHealthScore_RealCpp(g_journeyState));
+    return reinterpret_cast<const PartyHealthScoreState_00419560_80pct*>(
+        g_journeyState)->OtComputePartyHealthScoreAlt1_00419560_80pct();
 }
 
 /**

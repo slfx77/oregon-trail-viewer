@@ -65,6 +65,7 @@ extern "C" __declspec(dllimport) int __stdcall MessageBoxA(
 
 typedef void* (__stdcall *OtSetCursorProc_0040cd60_MaskClosed)(void* cursor);
 
+#if defined(OTWIN_ENABLE_STAGED_OPEN_MIDI_AUDIO_FILE)
 extern "C" void __cdecl OtOpenMidiAudioFileMaskClosed_0000cd60_RealCpp(
     void* owner,
     char* filename)
@@ -121,3 +122,4 @@ extern "C" void __cdecl OtOpenMidiAudioFileMaskClosed_0000cd60_RealCpp(
         set_cursor(LoadCursorA(0, (const char*)0x7f00));
     }
 }
+#endif

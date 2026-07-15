@@ -4,6 +4,8 @@
 #error "This match-candidate file must be compiled with 32-bit MSVC."
 #endif
 
+#include "trail_event_text_runtime.h"
+
 extern "C" __declspec(dllimport) int __stdcall LoadStringA(
     void* instance,
     unsigned int string_id,
@@ -16,26 +18,6 @@ extern "C" __declspec(dllimport) unsigned long __stdcall CharUpperBuffA(
 extern "C" void* g_resourceModule;
 extern "C" void* g_journeyState;
 extern "C" short __fastcall OtCountLivingPartyMembers_RealCpp(const void* party);
-
-#pragma pack(push, 1)
-struct TrailEventTextRuntime_0041aac0_20260603 {
-    char* name_pointer;
-    char* active_name_pointer;
-    char reserved_08[0x08];
-    short cached_pronoun_mode;
-    char reserved_12[0x0a];
-    char subject_text[0x0a];
-    char capitalized_subject_text[0x0a];
-    char object_text[0x0a];
-    char possessive_text[0x0a];
-    char verb_text[0x0a];
-    char capitalized_verb_text[0x0a];
-    char possessive_noun_text[0x0a];
-    char reflexive_text[0x0a];
-
-    void OtPrepareMessagePronounSet_0001aac0_Wip(short requested_mode);
-};
-#pragma pack(pop)
 
 #pragma optimize("s", off)
 #pragma optimize("t", on)

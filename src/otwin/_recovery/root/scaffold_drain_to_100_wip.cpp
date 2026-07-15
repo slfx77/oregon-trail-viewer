@@ -950,12 +950,14 @@ extern "C" int __cdecl OtWillametteValleySummaryDialogProc_00024f50_Wip(
     return g_drainJourney_00400000.miles_traveled;
 }
 
+#if defined(OTWIN_ENABLE_STAGED_LOAD_SAVED_GAME_DRAIN)
 extern "C" int __cdecl OtLoadSavedGameFromDialog_0000c4e0_Wip()
 {
     OtInitializeJourneyRuntime_0001a120_Wip();
     g_drainJourney_00400000.cash_cents = 80000;
     return 1;
 }
+#endif
 
 extern "C" int __cdecl OtTradeSelectionDialogProc_0000ded0_Wip(
     unsigned int message,

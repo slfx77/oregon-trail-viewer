@@ -1,29 +1,34 @@
-# Decompilation Status — 2026-07-14
+# Decompilation Status — 2026-07-15
 
 This is the repository checkpoint after returning to the project, auditing the
-June work, and establishing the first policy-compliant masked checkpoint.
-It distinguishes binary inventory, function-level byte evidence, and
-whole-image identity.
+June work, establishing policy-compliant masked metrics, and closing the
+canonical strict Product link on 2026-07-15. It distinguishes binary inventory,
+function-level byte evidence, linkability, and whole-image identity.
 
 ## Verified state
 
 - Target compiler: Microsoft Visual C++ 4.0, `CL 10.00.5270`, 32-bit x86.
-- Manifest: 856 function ranges: 787 in `Oregon32.exe`, 69 in
+- Manifest: 857 function ranges: 788 in `Oregon32.exe`, 69 in
   `OREGON32.DLL`.
-- Active candidate result: **721/856 pass** and **135/856 explicit WIP**, with
+- Active candidate result: **705/857 pass** and **152/857 explicit WIP**, with
   zero verifier errors, unexpected regressions, or promotion-ready rows.
-- Last scaffold-backed result: **856/856** on 2026-05-21.
-- The DLL has no current WIP failures. All 135 active mismatches are in the
+- Last scaffold-backed result: **856/856** on 2026-05-21, against the
+  then-856-row manifest.
+- The DLL has no current WIP failures. All 152 active mismatches are in the
   EXE recovery queue.
 - Provisional policy-compliant masked instruction coverage is
-  **25,859/64,236 (40.26%)**. Body
-  byte coverage is 78,639/206,819 (38.02%). Function count is 721/856
-  (84.23%), but is retained as a queue metric because it overweights small
-  functions.
+  **24,543/64,499 (38.05%)**. Body byte coverage is 74,310/207,728 (35.77%).
+  Function count is 705/857 (82.26%), but is retained as a queue metric because
+  it overweights small functions.
+- The EXE contributes 636/788 matching functions, 21,790/61,746 instructions,
+  and 66,545/199,963 body bytes. The DLL contributes all 69 functions,
+  2,753/2,753 instructions, and 7,765/7,765 body bytes.
 
 The correct headline is therefore: the current inventory is fully classified,
-and the decompilation has crossed the 40% instruction checkpoint. That is not
-a claim that the product image is 40% byte-identical or runnable.
+the strict Product graph has reached symbol closure, and semantic recovery is
+at a verified 38.05% instruction checkpoint. The next scheduled progress review
+is 40%. None of those statements claims that the product image is runnable or
+byte-identical.
 
 ## No-ASM and compiler hygiene
 
@@ -54,8 +59,9 @@ The verification baseline now meets that policy:
 - The June 10 leaderboard probe is pure C++ and all 12 variants compile under
   VC4; none closes the remaining two non-maskable bytes.
 
-The next source-hygiene milestone is to remove or replace those unselected ASM
-translation units as their hard-coded link anchors are converted to symbols.
+The unselected ASM translation units remain repository cleanup debt, but they
+no longer block the canonical Product graph: that explicit graph contains no
+ASM, `_exact`, or recovery objects and now reaches strict symbol closure.
 
 ## Verification contract and mask audit
 
@@ -69,10 +75,10 @@ translation units as their hard-coded link anchors are converted to symbols.
   those hashes against the current files and refuses stale verification data.
 - Full-function masks are rejected. Masks may only normalize address-bearing
   operands such as relocations, imports, and direct control transfers.
-- The provenance audit found 3,667 ranges covering 14,424 bytes. It fully
-  shape-audits 567 masked rows; 96 rows have conservative partial-range
-  evidence and remain an explicit review queue. There are no full-function or
-  wholly unexplained ranges.
+- The current provenance audit covers 13,514 masked bytes across 647 rows.
+  Eighty-three rows retain conservative partial-range mask debt and remain an
+  explicit review queue. There are no full-function masks or wholly unexplained
+  ranges.
 - Progress metrics consume the machine matcher results instead of treating
   manifest membership as evidence of a match.
 - The generated mask-audit and Ghidra metric CSVs are content-joined to the
@@ -83,9 +89,9 @@ translation units as their hard-coded link anchors are converted to symbols.
 The mask audit is deliberately a first-stage shape audit: it reads the
 original image's relocations and conservatively scans for direct-control
 operand patterns. It does not decode instruction boundaries or prove that a
-candidate operand resolves to the same target. Excluding all 96 partial rows
-leaves a mask-shape-audited lower bound of 18,612/64,236 instructions (28.97%);
-57,767/206,819 body bytes (27.93%) across 625 functions are included in that
+candidate operand resolves to the same target. Excluding all 83 debt rows
+leaves a mask-shape-audited lower bound of 18,179/64,499 instructions (28.18%);
+56,194/207,728 body bytes (27.05%) across 622 functions are included in that
 lower bound. It remains operand-shape evidence, not candidate-target proof;
 only an exact whole-PE comparison is the final 1:1 gate.
 
@@ -101,14 +107,15 @@ only an exact whole-PE comparison is the final 1:1 gate.
 
 ## Build verification
 
-Run on 2026-07-14:
+Latest verification state, refreshed on 2026-07-15 (host-side checks below were
+retained from the 2026-07-14 checkpoint):
 
 - VC4 candidate build: succeeded.
-- Full manifest comparison: 721 pass, 135 deliberate WIP mismatches, zero
+- Full manifest comparison: 705 pass, 152 deliberate WIP mismatches, zero
   errors or regressions.
 - Verification contract regression suite: passed all cases.
 - Mask provenance audit: completed; strict `-RequireValidated` intentionally
-  remains red until the 96-row partial-evidence queue is drained.
+  remains red until the 83-row partial-evidence queue is drained.
 - Enabled leaderboard probe build: succeeded; all 12 symbols measured.
 - Host CMake tools: built successfully in a Visual Studio developer shell;
   `ctest` passed 1/1.
@@ -120,16 +127,22 @@ Run on 2026-07-14:
   `.text` bytes, eight import bytes, 2,124 resource-directory timestamp bytes,
   and the PE timestamp. This minimal CRT/resource target is resource-dominated
   and does not establish that recovered DLL source is complete.
-- Strict no-ASM EXE graph: does **not** link yet. It stops on 75 unresolved
-  pure-C++ dependencies and deletes partial output. The explicitly unsafe,
-  non-runnable `/FORCE:UNRESOLVED` diagnostic is about 21.32% positionally
-  equal to the original whole file; this is a diagnostic, not completion.
+- Canonical strict no-ASM EXE graph: links with VC4 without `/FORCE`, using 161
+  Product objects plus one synthetic CRT anchor, with zero recovery objects,
+  zero `_exact` objects, and zero unresolved symbols. This proves symbol and
+  compiler closure only. The synthetic `WinMain` returns 0, so the image is
+  incomplete and non-runnable as a game.
+- Strict Product EXE positional comparison: the 3,907,584-byte candidate agrees
+  with 830,774/3,994,624 original whole-file positions (20.797302%). Its
+  `.text` section agrees at 5,619/220,672 bytes (2.546313%). These
+  layout-sensitive measurements do not imply semantic completeness or byte
+  identity. The whole-file count can vary by a few VC4 linker timestamp bytes.
 
 ## Recommended continuation
 
-1. Work the 135-row pure-C++ WIP queue toward the 45% checkpoint; another
-   3,048 verified instructions are required.
-2. Review and drain the 96 partial mask-provenance rows.
+1. Work the 152-row pure-C++ WIP queue toward the 40% checkpoint; another
+   1,257 verified instructions are required.
+2. Review and drain the 83 partial mask-provenance rows.
 3. Remove the product-tier audio layout pad and convert brittle blank-symbol
    candidate RVAs to stable symbol anchors before deleting bulk exact files.
 4. Continue replacing historical unselected ASM translation units with

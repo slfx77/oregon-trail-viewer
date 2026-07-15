@@ -46,7 +46,7 @@ struct TrailFlaggedTransitionState_0002de80 {
     char reserved_a50[0x04];
     int overlay_phase;
 
-    int OtAdvanceTrailFlaggedTransitionPhase_20260602_Candidate(
+    int OtAdvanceTrailFlaggedTransitionPhase_20260602_RecoveryOracle(
         void* owner_window);
     void OtPauseTrailTravelDependency_0002de80(void* owner_window);
     void OtRefreshTrailTravelViewDependency_0002de80(void* owner_window);
@@ -123,7 +123,7 @@ void TrailFlaggedTransitionState_0002de80::
 // Executes the flagged travel-transition phase before normal overland movement
 // resumes.
 int TrailFlaggedTransitionState_0002de80::
-    OtAdvanceTrailFlaggedTransitionPhase_20260602_Candidate(
+    OtAdvanceTrailFlaggedTransitionPhase_20260602_RecoveryOracle(
         void* owner_window)
 {
     register TrailFlaggedTransitionState_0002de80* state = this;

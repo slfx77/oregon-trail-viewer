@@ -14,8 +14,8 @@
 extern "C" int g_appBusyCursorActive = 0;
 extern "C" void* g_activeScreenDialogWindow = 0;
 extern "C" void* g_activeTextGlobalHandle;
-extern "C" void* g_capturedOwnerWindow = 0;
-extern "C" void* OtTrailEventObjectPointers_00418c50[34] = {0};
+extern "C" void* g_capturedOwnerWindow_CandidateLayout = 0;
+extern "C" void* OtTrailEventObjectPointers_00418c50[34];
 
 extern "C" int __cdecl OtRandomBelow_RealCpp(int upper_bound);
 extern "C" void __cdecl OtDeathOrSummaryDialogCleanupDependency_RealCpp();
@@ -116,13 +116,13 @@ void PositionedBitmapOwner_00405d90::OtDestroyOwnedPositionedBitmap_RealCpp()
 }
 
 // Callback used while enumerating windows; stores the first matching owner.
-extern "C" int __stdcall OtCaptureMatchingWindowOwner_RealCpp(
+extern "C" int __stdcall OtCaptureMatchingWindowOwner_CandidateLayout(
     void* window,
     void* expected_owner)
 {
     if (PTR_IsWindowIgnored_00405a00(window) == 0 &&
         reinterpret_cast<void*>(PTR_GetWindowOwner_00405a00(window, -6)) == expected_owner) {
-        g_capturedOwnerWindow = window;
+        g_capturedOwnerWindow_CandidateLayout = window;
         return 0;
     }
 
@@ -130,7 +130,17 @@ extern "C" int __stdcall OtCaptureMatchingWindowOwner_RealCpp(
 }
 
 // Deletes the fixed trail-event object pointer table built during startup.
-extern "C" void __cdecl OtDeleteTrailEventObjectTable_RealCpp()
+// The product tree owns the canonical symbol.  Candidate builds retain this
+// same semantic body under a non-owning name so later exact contributions keep
+// their established VC4 layout.
+#if defined(OTWIN_ENABLE_STAGED_DELETE_TRAIL_EVENT_OBJECT_TABLE)
+#define OT_DELETE_TRAIL_EVENT_OBJECT_TABLE_LAYOUT_NAME \
+    OtDeleteTrailEventObjectTable_RealCpp
+#else
+#define OT_DELETE_TRAIL_EVENT_OBJECT_TABLE_LAYOUT_NAME \
+    OtDeleteTrailEventObjectTable_CandidateLayout
+#endif
+extern "C" void __cdecl OT_DELETE_TRAIL_EVENT_OBJECT_TABLE_LAYOUT_NAME()
 {
     void** event_object = OtTrailEventObjectPointers_00418c50;
 
@@ -140,6 +150,7 @@ extern "C" void __cdecl OtDeleteTrailEventObjectTable_RealCpp()
         ::operator delete(object);
     } while (event_object <= &OtTrailEventObjectPointers_00418c50[33]);
 }
+#undef OT_DELETE_TRAIL_EVENT_OBJECT_TABLE_LAYOUT_NAME
 
 // Selects one of the stock trade-dialog portrait bitmap resource IDs.
 extern "C" int __cdecl OtChooseRandomTradePortraitResourceId_RealCpp()
@@ -2272,4 +2283,3 @@ extern "C" __declspec(naked) void OtInternal_00005bb9_Exact_RealCpp()
         _emit 0ffh
     }
 }
-

@@ -59,10 +59,10 @@ struct JourneyState_0000ec30 {
     int cash_cents;
 };
 
-struct TrailEventTextState_0041ac80 {
+struct TrailEventTextRuntime_0041aac0_20260603 {
     void* first_argument;
 
-    void OtSetTrailEventTextDependency_RealCpp(int string_id);
+    char* OtFormatGameMessageText_0001ac80_ProductWip(int string_id);
 };
 
 struct DelayTextState_0041ac20 {
@@ -86,11 +86,11 @@ static __inline short OtRiverCrossingRisk_0000ec30()
 
 static __inline void* OtFormatRiverCrossingMessage_0000ec30(int string_id)
 {
-    TrailEventTextState_0041ac80* text_state =
-        reinterpret_cast<TrailEventTextState_0041ac80*>(
+    TrailEventTextRuntime_0041aac0_20260603* text_state =
+        reinterpret_cast<TrailEventTextRuntime_0041aac0_20260603*>(
             g_trailEventRuntimeState);
 
-    text_state->OtSetTrailEventTextDependency_RealCpp(string_id);
+    text_state->OtFormatGameMessageText_0001ac80_ProductWip(string_id);
     return text_state;
 }
 

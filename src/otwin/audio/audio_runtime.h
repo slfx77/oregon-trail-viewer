@@ -7,7 +7,6 @@ typedef unsigned long (__stdcall *OtMciSendCommandProc)(
     unsigned long flags,
     void* parameters);
 
-extern "C" OtMciSendCommandProc PTR_mciSendCommandA_0040ccf0_45pct;
 extern "C" __declspec(dllimport) unsigned long __stdcall mciSendCommandA(
     unsigned int device_id,
     unsigned int message,

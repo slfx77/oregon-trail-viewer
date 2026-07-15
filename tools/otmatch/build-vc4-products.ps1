@@ -16,10 +16,15 @@ param(
     [string]$ResourceRoot = "resources\otwin32",
     [string]$ResourcePath = "",
 
-    # Oregon32Exe currently reuses the VC4 objects produced by
-    # build-match-candidates.ps1. This is a linkability bridge, not the final
-    # product source graph.
+    # Oregon32Exe reuses the VC4 objects produced by build-match-candidates.ps1.
+    # Product mode selects only the explicit canonical source manifest;
+    # Exhaustive mode is the separate recovery-probe closure diagnostic.
     [string]$CandidateObjectDirectory = "artifacts\otmatch\vc40",
+
+    [ValidateSet("Product", "Exhaustive")]
+    [string]$ExeGraph = "Product",
+
+    [string]$ExeProductManifestPath = "tools\otmatch\vc4-exe-product-sources.txt",
 
     # The strict EXE link is the default. This opt-in asks LINK to emit a
     # non-runnable diagnostic PE even when pure-C++ dependencies are missing.
@@ -150,17 +155,123 @@ function Resolve-Vc4Library {
 }
 
 function Test-SourceContainsInlineAssembly {
+    param(
+        [string]$Path,
+        [hashtable]$Visited = $null
+    )
+
+    if ($null -eq $Visited) {
+        $Visited = @{}
+    }
+
+    $absolutePath = [System.IO.Path]::GetFullPath($Path)
+    $visitKey = $absolutePath.ToLowerInvariant()
+    if ($Visited.ContainsKey($visitKey)) {
+        return $false
+    }
+    $Visited[$visitKey] = $true
+
+    $sourceText = [System.IO.File]::ReadAllText($absolutePath)
+    $nonCodePattern = @'
+(?s)/\*.*?\*/|//[^\r\n]*|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'
+'@
+    $codeText = [System.Text.RegularExpressions.Regex]::Replace(
+        $sourceText,
+        $nonCodePattern,
+        " "
+    )
+    if ([System.Text.RegularExpressions.Regex]::IsMatch(
+        $codeText,
+        '(?i)(?<![A-Za-z0-9_])(?:__asm|_asm|_emit)(?![A-Za-z0-9_])|__declspec\s*\(\s*naked\s*\)'
+    )) {
+        return $true
+    }
+
+    # A product .cpp may textually include another local implementation file.
+    # Follow every quoted include that resolves on disk so an otherwise-clean
+    # shim cannot hide ASM in its transitive translation-unit closure.
+    $commentFreeText = [System.Text.RegularExpressions.Regex]::Replace(
+        $sourceText,
+        '(?s)/\*.*?\*/|//[^\r\n]*',
+        ' '
+    )
+    $includeMatches = [System.Text.RegularExpressions.Regex]::Matches(
+        $commentFreeText,
+        '(?m)^\s*#\s*include\s*"(?<path>[^"]+)"'
+    )
+    foreach ($includeMatch in $includeMatches) {
+        $includePath = Join-Path `
+            (Split-Path -Parent $absolutePath) `
+            $includeMatch.Groups['path'].Value
+        if (Test-Path -LiteralPath $includePath -PathType Leaf) {
+            if (Test-SourceContainsInlineAssembly $includePath $Visited) {
+                return $true
+            }
+        }
+    }
+
+    return $false
+}
+
+function Get-ExeProductManifestSources {
     param([string]$Path)
 
-    $sourceText = [System.IO.File]::ReadAllText($Path)
-    return [System.Text.RegularExpressions.Regex]::IsMatch(
-        $sourceText,
-        '(?i)(?<![A-Za-z0-9_])(?:__asm|_asm|_emit)(?![A-Za-z0-9_])'
-    )
+    $absolutePath = Get-AbsolutePath $Path
+    if (-not (Test-Path -LiteralPath $absolutePath -PathType Leaf)) {
+        throw "EXE product source manifest was not found: '$absolutePath'."
+    }
+
+    $sources = @()
+    $seen = @{}
+    $lineNumber = 0
+    foreach ($line in [System.IO.File]::ReadAllLines($absolutePath)) {
+        $lineNumber++
+        $source = $line.Trim()
+        if ([string]::IsNullOrWhiteSpace($source) -or $source.StartsWith("#")) {
+            continue
+        }
+
+        $source = $source -replace '\\', '/'
+        if ($source -notmatch '^src/otwin/(?!_exact/|_recovery/|dll/).+\.cpp$' -or
+            $source -like '*_notes.cpp' -or
+            $source.Contains("../") -or
+            [System.IO.Path]::IsPathRooted($source)) {
+            throw "Invalid product source '$source' at ${absolutePath}:$lineNumber."
+        }
+
+        $key = $source.ToLowerInvariant()
+        if ($seen.ContainsKey($key)) {
+            throw "Duplicate product source '$source' at ${absolutePath}:$lineNumber."
+        }
+        $seen[$key] = $true
+
+        $sourcePath = Get-AbsolutePath $source
+        if (-not (Test-Path -LiteralPath $sourcePath -PathType Leaf)) {
+            throw "Product source '$source' from '$absolutePath' does not exist."
+        }
+        if (Test-SourceContainsInlineAssembly $sourcePath) {
+            throw "Product source closure '$source' contains inline assembly, emitted bytes, or a naked function and is not eligible for the canonical graph."
+        }
+        $sources += $source
+    }
+
+    if ($sources.Count -eq 0) {
+        throw "EXE product source manifest '$absolutePath' is empty."
+    }
+
+    return [pscustomobject]@{
+        Path = $absolutePath
+        Sources = @($sources)
+    }
 }
 
 function Get-ExeCandidateObjectRecords {
-    param([string]$ObjectDirectory)
+    param(
+        [string]$ObjectDirectory,
+        [ValidateSet("Product", "Exhaustive")]
+        [string]$Graph,
+        [string[]]$ProductSources = @()
+    )
 
     # Use current source files as the authority so stale objects left behind by
     # renamed/deleted probes are never pulled into the product-WIP image. The
@@ -170,7 +281,13 @@ function Get-ExeCandidateObjectRecords {
     $sourceFiles = @(Get-ChildItem -LiteralPath $sourceRoot -Filter *.cpp -File -Recurse)
     $records = @()
     $excludedExact = @()
+    $excludedRecovery = @()
     $excludedInlineAssembly = @()
+    $unmanifestedProduct = @()
+    $productSourceSet = @{}
+    foreach ($productSource in $ProductSources) {
+        $productSourceSet[$productSource.ToLowerInvariant()] = $true
+    }
     foreach ($sourceFile in $sourceFiles) {
         $trackedPath = $sourceFile.FullName.Substring($repoRoot.Length).TrimStart('\', '/') -replace '\\', '/'
         if ($trackedPath -notlike '*.cpp' -or
@@ -185,6 +302,23 @@ function Get-ExeCandidateObjectRecords {
         if ($trackedPath -like 'src/otwin/_exact/*') {
             $excludedExact += $trackedPath
             continue
+        }
+
+        $kind = if ($trackedPath -like 'src/otwin/_recovery/*') {
+            "recovery"
+        } else {
+            "product"
+        }
+
+        if ($Graph -eq "Product") {
+            if ($kind -eq "recovery") {
+                $excludedRecovery += $trackedPath
+                continue
+            }
+            if (-not $productSourceSet.ContainsKey($trackedPath.ToLowerInvariant())) {
+                $unmanifestedProduct += $trackedPath
+                continue
+            }
         }
 
         $sourcePath = $sourceFile.FullName
@@ -212,12 +346,6 @@ function Get-ExeCandidateObjectRecords {
             throw "VC4 candidate object is older than '$trackedPath': '$objectPath'. Run build-match-candidates.ps1 first."
         }
 
-        $kind = if ($trackedPath -like 'src/otwin/_recovery/*') {
-            "recovery"
-        } else {
-            "product"
-        }
-
         $records += [pscustomobject]@{
             Source = $trackedPath
             ObjectName = $objectName
@@ -226,9 +354,17 @@ function Get-ExeCandidateObjectRecords {
         }
     }
 
+    if ($Graph -eq "Product" -and $unmanifestedProduct.Count -gt 0) {
+        throw "Product-tree C++ sources are missing from the canonical EXE manifest: $($unmanifestedProduct -join ', ')."
+    }
+    if ($Graph -eq "Product" -and $records.Count -ne $ProductSources.Count) {
+        throw "Canonical EXE manifest selected $($ProductSources.Count) sources but only $($records.Count) eligible object records were found."
+    }
+
     return [pscustomobject]@{
         Records = @($records | Sort-Object SortKey, Source)
         ExcludedExact = @($excludedExact | Sort-Object)
+        ExcludedRecovery = @($excludedRecovery | Sort-Object)
         ExcludedInlineAssembly = @($excludedInlineAssembly | Sort-Object)
     }
 }
@@ -328,7 +464,13 @@ switch ($Target) {
                 $legacyResource
             }
         }
-        $outputStem = if ($AllowUnresolvedDiagnostic) {
+        $outputStem = if ($ExeGraph -eq "Exhaustive") {
+            if ($AllowUnresolvedDiagnostic) {
+                "Oregon32-EXE-exhaustive-unresolved-diagnostic"
+            } else {
+                "Oregon32-EXE-exhaustive-wip"
+            }
+        } elseif ($AllowUnresolvedDiagnostic) {
             "Oregon32-EXE-unresolved-diagnostic"
         } else {
             "Oregon32-EXE-product-wip"
@@ -353,6 +495,9 @@ switch ($Target) {
 
 if ($AllowUnresolvedDiagnostic -and $Target -ne "Oregon32Exe") {
     throw "-AllowUnresolvedDiagnostic is valid only with -Target Oregon32Exe."
+}
+if ($Target -ne "Oregon32Exe" -and $ExeGraph -ne "Product") {
+    throw "-ExeGraph is valid only with -Target Oregon32Exe."
 }
 
 if (-not (Test-Path -LiteralPath $resourceCandidate -PathType Leaf)) {
@@ -400,6 +545,9 @@ foreach ($resolvedLibrary in $resolvedLibraries) {
 }
 
 $linkWorkingDirectory = $outputPath
+$productObjectCount = 0
+$recoveryObjectCount = 0
+$productManifest = $null
 if ($Target -eq "Oregon32Dll") {
     Write-Host ""
     Write-Host "This first product target intentionally links the VC4 CRT startup and ignored"
@@ -424,7 +572,15 @@ if ($Target -eq "Oregon32Dll") {
     }
     Assert-RepoPathIgnored $candidateObjectPath "Candidate object directory"
 
-    $objectSelection = Get-ExeCandidateObjectRecords $candidateObjectPath
+    $productSources = @()
+    if ($ExeGraph -eq "Product") {
+        $productManifest = Get-ExeProductManifestSources $ExeProductManifestPath
+        $productSources = @($productManifest.Sources)
+    }
+    $objectSelection = Get-ExeCandidateObjectRecords `
+        -ObjectDirectory $candidateObjectPath `
+        -Graph $ExeGraph `
+        -ProductSources $productSources
     $objectRecords = @($objectSelection.Records)
     if ($objectRecords.Count -eq 0) {
         throw "No tracked EXE candidate objects were found in '$candidateObjectPath'."
@@ -446,16 +602,26 @@ if ($Target -eq "Oregon32Dll") {
 
     $productObjectCount = @($objectRecords | Where-Object { $_.Kind -eq "product" }).Count
     $recoveryObjectCount = @($objectRecords | Where-Object { $_.Kind -eq "recovery" }).Count
+    Write-Host "  EXE graph: $ExeGraph"
+    if ($null -ne $productManifest) {
+        Write-Host "  Manifest:  $($productManifest.Path)"
+    }
     Write-Host "  Objects:  $($objectRecords.Count + 1) total ($productObjectCount product, $recoveryObjectCount recovery, 1 anchor)"
-    Write-Host "  No-ASM:   excluded $($objectSelection.ExcludedExact.Count) _exact and $($objectSelection.ExcludedInlineAssembly.Count) token-bearing sources"
+    Write-Host "  No-ASM:   excluded $($objectSelection.ExcludedExact.Count) _exact, $($objectSelection.ExcludedRecovery.Count) recovery, and $($objectSelection.ExcludedInlineAssembly.Count) token-bearing sources"
     Write-Host ""
     Write-Host "RUNTIME LIMITATION: this EXE is a VC4 linkability artifact, not a runnable"
     Write-Host "Oregon Trail reconstruction. Its synthetic WinMain immediately returns 0."
-    Write-Host "The retained object graph includes recovery probes; /OPT:NOREF keeps those"
-    Write-Host "candidates visible for inspection. Every _exact translation unit and every"
-    Write-Host "source containing __asm/_asm/_emit tokens is excluded from this graph."
-    Write-Host "This selection is no-ASM, but it does not establish a runnable, complete,"
-    Write-Host "or byte-exact executable while pure-C++ dependencies remain unresolved."
+    if ($ExeGraph -eq "Exhaustive") {
+        Write-Host "The exhaustive graph includes recovery probes so /OPT:NOREF can expose"
+        Write-Host "their dependency frontier. It is not the canonical product graph."
+    } else {
+        Write-Host "The canonical product graph is explicit; recovery probes and every _exact"
+        Write-Host "translation unit are excluded rather than silently satisfying dependencies."
+    }
+    Write-Host "Every selected translation unit, including its quoted local-include closure,"
+    Write-Host "is scanned for actual ASM tokens after comments and literals are removed."
+    Write-Host "This selection is no-ASM and strict linking establishes symbol closure;"
+    Write-Host "it does not establish a runnable, complete, or byte-exact executable."
 
     if ($AllowUnresolvedDiagnostic) {
         Write-Warning "UNRESOLVED DIAGNOSTIC MODE: LINK /FORCE:UNRESOLVED will emit an image despite missing symbols."
@@ -489,8 +655,15 @@ if ($Target -eq "Oregon32Dll") {
 # Keep the complete, inspectable link command in an ignored ASCII response
 # file. It contains paths only; the .res asset bytes remain external.
 $responsePath = Join-Path $outputPath "$outputStem.link.rsp"
+$linkLogPath = Join-Path $outputPath "$outputStem.link.log"
+$linkClosurePath = Join-Path $outputPath "$outputStem.link-closure.json"
 $responseLines = @($linkArgs | ForEach-Object { ConvertTo-LinkResponseArgument $_ })
 [System.IO.File]::WriteAllLines($responsePath, $responseLines, [System.Text.Encoding]::ASCII)
+foreach ($oldAuditPath in @($linkLogPath, $linkClosurePath)) {
+    if (Test-Path -LiteralPath $oldAuditPath) {
+        Remove-Item -LiteralPath $oldAuditPath -Force
+    }
+}
 
 # Never let a stale or partially written image survive a failed link under the
 # selected stem. The response file remains as the audit record of the attempt.
@@ -506,6 +679,8 @@ foreach ($generatedLinkPath in $generatedLinkPaths) {
     }
 }
 
+$linkOutput = @()
+$linkExitCode = -1
 Push-Location $linkWorkingDirectory
 try {
     if ($Target -eq "Oregon32Exe") {
@@ -513,21 +688,80 @@ try {
         # when this large object graph is supplied through an @response file.
         # Passing the identical ordered arguments directly avoids that VC4
         # parser/linker defect. Retain the response file above for auditing.
-        & $link @linkArgs
+        $linkOutput = @(& $link @linkArgs 2>&1)
     } else {
-        & $link "@$responsePath"
+        $linkOutput = @(& $link "@$responsePath" 2>&1)
     }
     $linkExitCode = $LASTEXITCODE
-    if ($linkExitCode -ne 0) {
-        foreach ($generatedLinkPath in $generatedLinkPaths) {
-            if (Test-Path -LiteralPath $generatedLinkPath) {
-                Remove-Item -LiteralPath $generatedLinkPath -Force
-            }
-        }
-        throw "Visual C++ 4.0 link.exe failed with exit code $linkExitCode."
-    }
 } finally {
     Pop-Location
+}
+
+$linkOutputLines = @($linkOutput | ForEach-Object { "$_" })
+foreach ($linkOutputLine in $linkOutputLines) {
+    Write-Host $linkOutputLine
+}
+[System.IO.File]::WriteAllLines($linkLogPath, $linkOutputLines, [System.Text.Encoding]::ASCII)
+
+$unresolvedReferences = @()
+foreach ($linkOutputLine in $linkOutputLines) {
+    if ($linkOutputLine -match '^(?<caller>.+?)\s*:\s*error LNK2001: unresolved external symbol\s+(?<symbol>.+)$') {
+        $unresolvedReferences += [pscustomobject]@{
+            caller = $Matches.caller.Trim()
+            symbol = $Matches.symbol.Trim()
+        }
+    }
+}
+$unresolvedSymbols = @(
+    $unresolvedReferences |
+        Select-Object -ExpandProperty symbol |
+        Sort-Object -Unique
+)
+$manifestPathForReport = if ($null -ne $productManifest) { $productManifest.Path } else { $null }
+$manifestHashForReport = if ($null -ne $productManifest) {
+    (Get-FileHash -LiteralPath $productManifest.Path -Algorithm SHA256).Hash.ToLowerInvariant()
+} else {
+    $null
+}
+$closureReport = [ordered]@{
+    schema_version = 1
+    generated_utc = [DateTime]::UtcNow.ToString("o")
+    target = $Target
+    exe_graph = if ($Target -eq "Oregon32Exe") { $ExeGraph } else { $null }
+    strict = -not $AllowUnresolvedDiagnostic.IsPresent
+    force_unresolved = $AllowUnresolvedDiagnostic.IsPresent
+    opt_no_ref = ($linkArgs -contains "/OPT:NOREF")
+    link_exit_code = $linkExitCode
+    link_succeeded = ($linkExitCode -eq 0)
+    compiler_path = $cl
+    compiler_file_version = $clVersion.FileVersion
+    linker_path = $link
+    linker_file_version = $linkVersion.FileVersion
+    product_manifest_path = $manifestPathForReport
+    product_manifest_sha256 = $manifestHashForReport
+    response_path = $responsePath
+    response_sha256 = (Get-FileHash -LiteralPath $responsePath -Algorithm SHA256).Hash.ToLowerInvariant()
+    product_object_count = $productObjectCount
+    recovery_object_count = $recoveryObjectCount
+    anchor_object_count = if ($Target -eq "Oregon32Exe") { 1 } else { 0 }
+    unresolved_reference_count = $unresolvedReferences.Count
+    unresolved_unique_count = $unresolvedSymbols.Count
+    unresolved_symbols = $unresolvedSymbols
+    unresolved_references = $unresolvedReferences
+}
+[System.IO.File]::WriteAllText(
+    $linkClosurePath,
+    ($closureReport | ConvertTo-Json -Depth 5),
+    [System.Text.Encoding]::UTF8
+)
+
+if ($linkExitCode -ne 0) {
+    foreach ($generatedLinkPath in $generatedLinkPaths) {
+        if (Test-Path -LiteralPath $generatedLinkPath) {
+            Remove-Item -LiteralPath $generatedLinkPath -Force
+        }
+    }
+    throw "Visual C++ 4.0 link.exe failed with exit code $linkExitCode. Closure report: '$linkClosurePath'."
 }
 
 if (-not (Test-Path -LiteralPath $imagePath -PathType Leaf) -or
@@ -543,5 +777,7 @@ Write-Host "${outputLabel} output:"
 Write-Host "  Image:  $imagePath"
 Write-Host "  MAP:    $mapPath"
 Write-Host "  Link:   $responsePath"
+Write-Host "  Log:    $linkLogPath"
+Write-Host "  Closure:$linkClosurePath"
 Write-Host "  Bytes:  $($imageInfo.Length)"
 Write-Host "  SHA256: $imageHash"

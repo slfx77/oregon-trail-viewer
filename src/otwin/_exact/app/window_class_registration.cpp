@@ -9,15 +9,15 @@
 
 extern "C" void* g_appInstance;
 extern "C" int g_waveAudioAvailable;
-extern "C" int g_sharedMessageDialogResult = 0;
-extern "C" void* g_sharedMessageDialogCaption = 0;
-extern "C" void* g_sharedMessageDialogText = 0;
-extern "C" int g_sharedMessageDialogUseAlternateTemplate = 0;
+extern "C" int g_sharedMessageDialogResult;
+extern "C" void* g_sharedMessageDialogCaption;
+extern "C" void* g_sharedMessageDialogText;
+extern "C" int g_sharedMessageDialogUseAlternateTemplate;
 extern "C" char g_mainWindowClassName[];
 extern "C" char g_registerClassFatalMessage[];
 extern "C" char g_mainWindowMenuName[];
 
-extern "C" int (__stdcall *PTR_DialogBoxParamA_00401530)(
+extern "C" __declspec(dllimport) int __stdcall DialogBoxParamA(
     void* instance,
     const char* template_name,
     void* parent_window,
@@ -64,7 +64,11 @@ struct WindowClassA_00404f60_Isolated {
 #pragma optimize("s", off)
 #pragma optimize("t", on)
 
-extern "C" long __stdcall OtSharedMessageDialogProcDependency_00401570(
+// Candidate-only semantic representation of the callback's unhandled-message
+// result. Keeping this tiny real behavior in the former callback slot preserves
+// the legacy VC4 object contribution without owning the product callback name.
+extern "C" long __stdcall
+OtSharedMessageDialogUnhandledResult_CandidateLayout(
     void*,
     unsigned int,
     unsigned int,
@@ -82,11 +86,10 @@ extern "C" long __stdcall OtMainWindowProcDependency_00404f60_Isolated(
     return 0;
 }
 
-// 00401e70
-//
-// Stages the dialog text/variant globals, runs one of two shared message
-// dialogs, then returns the shared dialog result slot.
-extern "C" int __cdecl OtRunSharedMessageDialog_00401e70_RealCpp(
+// Candidate-only copy of the real launcher behavior. The canonical product
+// symbol lives under src/otwin/app; this non-owning function keeps the original
+// exact TU's contribution stable for older raw-RVA verifier rows.
+extern "C" int __cdecl OtRunSharedMessageDialog_CandidateLayout(
     void* parent_window,
     void* message_text,
     void* caption_text,
@@ -97,7 +100,7 @@ extern "C" int __cdecl OtRunSharedMessageDialog_00401e70_RealCpp(
     g_sharedMessageDialogUseAlternateTemplate = use_alternate_template;
 
     if (use_alternate_template == 0) {
-        PTR_DialogBoxParamA_00401530(
+        DialogBoxParamA(
             g_appInstance,
             reinterpret_cast<const char*>(0x0104),
             parent_window,
@@ -106,7 +109,7 @@ extern "C" int __cdecl OtRunSharedMessageDialog_00401e70_RealCpp(
         return g_sharedMessageDialogResult;
     }
 
-    PTR_DialogBoxParamA_00401530(
+    DialogBoxParamA(
         g_appInstance,
         reinterpret_cast<const char*>(0x0105),
         parent_window,

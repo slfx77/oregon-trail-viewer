@@ -13,9 +13,15 @@ typedef int (__stdcall *LoadStringAFn_00419830)(
 extern "C" int __cdecl OtRandomBelow_RealCpp(int upper_bound);
 extern "C" char* __cdecl strncpy(char* dest, const char* src, unsigned int count);
 
-extern "C" void* g_resourceModule_00419830 = 0;
-extern "C" const char g_defaultPartyMemberName_00419830[1] = {0};
-extern "C" LoadStringAFn_00419830 PTR_LoadStringA_00419830 = 0;
+extern "C" __declspec(dllimport) int __stdcall LoadStringA(
+    void* instance,
+    unsigned int string_id,
+    char* buffer,
+    int max_chars);
+
+extern "C" void* g_resourceModule;
+extern "C" const char g_defaultPartyMemberName_00419830[] = "USERNAME";
+extern "C" LoadStringAFn_00419830 PTR_LoadStringA_00419830 = LoadStringA;
 
 #pragma pack(push, 1)
 struct PartyStatsDialogList_00419830 {
@@ -62,7 +68,7 @@ populate_next_slot:
         used_name_ids[random_name_id] = 1;
 
         load_string(
-            g_resourceModule_00419830,
+            g_resourceModule,
             static_cast<unsigned int>(random_name_id + 0x10),
             name_buffer,
             40);

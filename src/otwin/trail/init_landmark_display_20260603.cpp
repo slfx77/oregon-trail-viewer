@@ -112,10 +112,25 @@ struct LabeledBitmapDisplay_00405bd0_20260603 {
             HWND_00405bd0 parent,
             LPCSTR_00405bd0 descriptor_id);
 };
+
+struct PositionedBitmapDescriptorState_0040ba40 {
+    int OtLoadIndexedBitmapFromResource_0040b870_ProductWip(
+        void* module,
+        short bitmap_resource_id,
+        short left,
+        short top,
+        short width,
+        short height);
+    int OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
+        void* module,
+        short descriptor_id);
+};
 #pragma pack(pop)
 
 #pragma optimize("s", off)
 #pragma optimize("t", on)
+
+#pragma code_seg(".otsem")
 
 void* __cdecl PositionedBitmap_00405bd0_20260603::operator new(
     unsigned int bytes)
@@ -135,23 +150,42 @@ PositionedBitmap_00405bd0_20260603::PositionedBitmap_00405bd0_20260603(
 PositionedBitmap_00405bd0_20260603*
 PositionedBitmap_00405bd0_20260603::
     OtInitAndLoadPositionedBitmapDependency_00405bd0_20260603(
-        HMODULE_00405bd0,
-        void*)
+        HMODULE_00405bd0 module,
+        void* descriptor_id)
 {
+    bitmap_info_handle = 0;
+    indexed_pixels_handle = 0;
+    bitmap_info = 0;
+    indexed_pixels = 0;
+    reinterpret_cast<PositionedBitmapDescriptorState_0040ba40*>(this)->
+        OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
+            module,
+            static_cast<short>(reinterpret_cast<unsigned int>(descriptor_id)));
     return this;
 }
 
 int PositionedBitmap_00405bd0_20260603::
     OtLoadIndexedBitmapFromResourceDependency_00405bd0_20260603(
-        HMODULE_00405bd0,
-        unsigned short,
-        short,
-        short,
-        unsigned short,
-        unsigned short)
+        HMODULE_00405bd0 module,
+        unsigned short bitmap_resource_id,
+        short left,
+        short top,
+        unsigned short width,
+        unsigned short height)
 {
-    return 0;
+    int result =
+        reinterpret_cast<PositionedBitmapDescriptorState_0040ba40*>(this)->
+            OtLoadIndexedBitmapFromResource_0040b870_ProductWip(
+                module,
+                static_cast<short>(bitmap_resource_id),
+                left,
+                top,
+                static_cast<short>(width),
+                static_cast<short>(height));
+    return result;
 }
+
+#pragma code_seg()
 
 LabeledBitmapDisplay_00405bd0_20260603*
 LabeledBitmapDisplay_00405bd0_20260603::

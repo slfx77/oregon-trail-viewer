@@ -4,10 +4,16 @@
 #error "This match-candidate file must be compiled with 32-bit MSVC."
 #endif
 
-extern "C" int (__stdcall *PTR_IsWindowEnabled_0042c070_48pct)(void* window) = 0;
-extern "C" int (__stdcall *PTR_EnableWindow_0042c070_48pct)(void* window, int enabled) = 0;
-extern "C" int (__stdcall * volatile PTR_IsWindowEnabledVolatile_0042c070_48pct)(
-    void* window) = 0;
+extern "C" __declspec(dllimport) int __stdcall IsWindowEnabled(void* window);
+extern "C" __declspec(dllimport) int __stdcall EnableWindow(
+    void* window,
+    int enabled);
+
+#pragma comment(lib, "user32.lib")
+
+#define PTR_IsWindowEnabled_0042c070_48pct IsWindowEnabled
+#define PTR_IsWindowEnabledVolatile_0042c070_48pct IsWindowEnabled
+#define PTR_EnableWindow_0042c070_48pct EnableWindow
 
 #pragma optimize("s", off)
 #pragma optimize("t", on)

@@ -6,12 +6,25 @@
 
 #include "trail_runtime.h"
 
+extern "C" __declspec(dllimport) int __stdcall MoveToEx(
+    void* dc,
+    int x,
+    int y,
+    void* previous_point);
+extern "C" __declspec(dllimport) int __stdcall LineTo(
+    void* dc,
+    int x,
+    int y);
+
 extern "C" int (__stdcall *PTR_MoveToEx_00405fb0_44pct)(
     void* dc,
     int x,
     int y,
-    void* previous_point) = 0;
-extern "C" int (__stdcall *PTR_LineTo_00405fb0_44pct)(void* dc, int x, int y) = 0;
+    void* previous_point) = MoveToEx;
+extern "C" int (__stdcall *PTR_LineTo_00405fb0_44pct)(
+    void* dc,
+    int x,
+    int y) = LineTo;
 
 #pragma comment(lib, "gdi32.lib")
 

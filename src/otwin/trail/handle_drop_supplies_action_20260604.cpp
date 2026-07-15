@@ -4,6 +4,8 @@
 #error "This match-candidate file must be compiled with 32-bit MSVC."
 #endif
 
+#include "accepted_semantic_dependencies.h"
+
 #include <stdlib.h>
 #include <string.h>
 
@@ -23,6 +25,21 @@ struct TrailDiary_0042b0b0_20260603 {
 
 struct TrailPostAction_0042b0b0_20260603 {
     void OtRunPostDropSuppliesActionDependency_20260603(void* owner_window);
+};
+
+struct TrailOverlayWindow_00405df0 {
+    void OtPlayCurrentRouteAudioCue_00405e00_ProductWip(
+        void* owner_window);
+};
+
+struct TrailJournalState_0040f950 {
+    void OtAppendTrailJournalText_0040f950_ProductWip(
+        const char* pending_text);
+};
+
+struct TrailStatusPanelState_0042d5d0_ProductWip {
+    void OtRefreshTrailStatusPanel_0042d5d0_ProductWip(
+        void* owner_window);
 };
 
 struct DropSuppliesDialogResult_0042b0b0_20260603 {
@@ -45,22 +62,22 @@ struct TrailDialogState_0042b0b0_20260603 {
 
 extern "C" void* g_resourceModule;
 extern "C" JourneyState_0042b0b0_20260603* g_journeyState;
-extern "C" int g_audioEnabled_0042b0b0_20260603 = 0;
-extern "C" int g_postActionGate_0042b0b0_20260603 = 0;
+extern "C" int g_waveAudioEnabled;
+extern "C" int g_trailProgressStopPending;
+extern "C" short __fastcall OtCountLivingPartyMembers_RealCpp(
+    const void* party);
 
-extern "C" int __cdecl OtRunModalDialogAndRefreshParent_RealCpp(
-    void* instance,
-    void* parent_window,
-    void* dialog_proc,
-    const char* template_name,
-    long init_param);
 extern "C" __declspec(dllimport) int __stdcall LoadStringA(
     void* instance,
     unsigned int string_id,
     char* buffer,
     int buffer_max);
 extern "C" char* __cdecl _strlwr(char* text);
-extern "C" void __cdecl OtDropSuppliesDialogProcDependency_20260603();
+extern "C" long __stdcall OtDropSuppliesDialogProc_0041ead0_ProductWip(
+    void* dialog,
+    unsigned int message,
+    unsigned int wparam,
+    long lparam);
 
 static const char kSpace_0042b0b0[] = " ";
 static const char kPeriod_0042b0b0[] = ".";
@@ -84,10 +101,11 @@ void TrailDialogState_0042b0b0_20260603::OtHandleDropSuppliesAction_20260603(
 
     dialog_result.selected_item = -1;
     dialog_result.drop_amount = 0;
-    OtRunModalDialogAndRefreshParent_RealCpp(
+    OtRunModalDialogAndRefreshParentAlt1_00401530_38pct(
         g_resourceModule,
         owner,
-        OtDropSuppliesDialogProcDependency_20260603,
+        reinterpret_cast<void*>(
+            OtDropSuppliesDialogProc_0041ead0_ProductWip),
         (const char*)0xf0,
         (long)&dialog_result);
 
@@ -132,37 +150,41 @@ void TrailDialogState_0042b0b0_20260603::OtHandleDropSuppliesAction_20260603(
         OtRefreshTrailStatusPanelDependency_20260603(owner);
     }
 
-    if (g_audioEnabled_0042b0b0_20260603 != 0 &&
+    if (g_waveAudioEnabled != 0 &&
         pending_post_action != 0 &&
-        g_postActionGate_0042b0b0_20260603 != 0 &&
+        g_trailProgressStopPending != 0 &&
         g_journeyState->route_stop_flags == 0) {
         post_action->OtRunPostDropSuppliesActionDependency_20260603(owner);
     }
 }
 
-extern "C" void __cdecl OtDropSuppliesDialogProcDependency_20260603()
-{
-}
-
+#pragma code_seg(".otsem")
 short JourneyState_0042b0b0_20260603::
     OtCountLivingPartyMembersDependency_20260603()
 {
-    return 1;
+    return OtCountLivingPartyMembers_RealCpp(this);
 }
 
 void TrailDiary_0042b0b0_20260603::
-    OtAppendTrailDiaryEntryDependency_20260603(char*)
+    OtAppendTrailDiaryEntryDependency_20260603(char* message)
 {
+    reinterpret_cast<TrailJournalState_0040f950*>(this)->
+        OtAppendTrailJournalText_0040f950_ProductWip(message);
 }
 
 void TrailDialogState_0042b0b0_20260603::
-    OtRefreshTrailStatusPanelDependency_20260603(void*)
+    OtRefreshTrailStatusPanelDependency_20260603(void* owner_window)
 {
+    reinterpret_cast<TrailStatusPanelState_0042d5d0_ProductWip*>(this)->
+        OtRefreshTrailStatusPanel_0042d5d0_ProductWip(owner_window);
 }
 
 void TrailPostAction_0042b0b0_20260603::
-    OtRunPostDropSuppliesActionDependency_20260603(void*)
+    OtRunPostDropSuppliesActionDependency_20260603(void* owner_window)
 {
+    reinterpret_cast<TrailOverlayWindow_00405df0*>(this)->
+        OtPlayCurrentRouteAudioCue_00405e00_ProductWip(owner_window);
 }
+#pragma code_seg()
 
 #pragma optimize("", on)

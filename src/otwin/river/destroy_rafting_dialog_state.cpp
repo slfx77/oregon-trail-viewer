@@ -75,7 +75,8 @@ void RaftingDialogState_00426680::OtDestroyRaftingDialogState_00426680_RealCpp()
 
     void* bitmap = state->raw_indexed_bitmap;
     if (bitmap != 0) {
-        OtFreeRawIndexedBitmap_RealCpp(bitmap);
+        reinterpret_cast<RawIndexedBitmapFree_00410550_42pct*>(bitmap)->
+            OtFreeRawIndexedBitmapAlt5_00410550_42pct();
         operator delete(bitmap);
     }
 }

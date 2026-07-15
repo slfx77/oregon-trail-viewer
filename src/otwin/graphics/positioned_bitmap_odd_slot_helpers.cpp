@@ -8,13 +8,15 @@ struct TradeDialogPositionedBitmapSlotMemberEhRecovery {
     ~TradeDialogPositionedBitmapSlotMemberEhRecovery();
 };
 
-extern "C" void __fastcall OtFreePositionedBitmap_RealCpp(
-    TradeDialogPositionedBitmapSlotMemberEhRecovery* bitmap);
+struct PositionedBitmapFree_0040b760_42pct {
+    void OtFreePositionedBitmapAlt5_0040b760_42pct();
+};
 
 TradeDialogPositionedBitmapSlotMemberEhRecovery::
     ~TradeDialogPositionedBitmapSlotMemberEhRecovery()
 {
-    OtFreePositionedBitmap_RealCpp(this);
+    reinterpret_cast<PositionedBitmapFree_0040b760_42pct*>(this)->
+        OtFreePositionedBitmapAlt5_0040b760_42pct();
 }
 
 extern "C" long __stdcall OtGetTradeDialogBitmapOwnerForEhRecovery(

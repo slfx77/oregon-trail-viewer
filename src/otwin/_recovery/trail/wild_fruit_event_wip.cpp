@@ -20,10 +20,10 @@ struct JourneyState_00416b90 {
     short food_from_hunting;
 };
 
-struct TrailEventTextState_0041ac80 {
+struct TrailEventTextRuntime_0041aac0_20260603 {
     void* first_argument;
 
-    void OtSetTrailEventTextDependency_RealCpp(int string_id);
+    char* OtFormatGameMessageText_0001ac80_ProductWip(int string_id);
 };
 
 struct TrailEventRunner_00416c50 {
@@ -39,7 +39,7 @@ struct TrailEventRunner_00416c50 {
 #pragma pack(pop)
 
 extern "C" JourneyState_00416b90* g_journeyState;
-extern "C" TrailEventTextState_0041ac80 g_trailEventRuntimeState;
+extern "C" TrailEventTextRuntime_0041aac0_20260603 g_trailEventRuntimeState;
 
 #pragma optimize("s", off)
 #pragma optimize("t", on)
@@ -66,7 +66,7 @@ void TrailEventRunner_00416c50::OtRunWildFruitEvent_00016b90_SemanticCandidate()
         *dst = new_food_hunting;
     }
 
-    g_trailEventRuntimeState.OtSetTrailEventTextDependency_RealCpp(0x2dc);
+    g_trailEventRuntimeState.OtFormatGameMessageText_0001ac80_ProductWip(0x2dc);
 
     if (OtCountLivingPartyMembers_RealCpp(g_journeyState) > 0 ||
         event->message_count == 1) {
@@ -103,7 +103,7 @@ void TrailEventRunner_00416c50::OtRunWildFruitEventAlt1_00016b90_SemanticCandida
         *dst = new_food_hunting;
     }
 
-    g_trailEventRuntimeState.OtSetTrailEventTextDependency_RealCpp(0x2dc);
+    g_trailEventRuntimeState.OtFormatGameMessageText_0001ac80_ProductWip(0x2dc);
 
     if (OtCountLivingPartyMembers_RealCpp(g_journeyState) > 0 ||
         event->message_count == 1) {

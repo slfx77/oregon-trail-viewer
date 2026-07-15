@@ -163,7 +163,7 @@ extern "C" void __fastcall OtFreePositionedBitmap_RealCpp(
 // 00410550
 //
 // Frees the two allocations owned by a raw indexed bitmap.
-extern "C" void __fastcall OtFreeRawIndexedBitmap_RealCpp(
+extern "C" void __fastcall OtFreeRawIndexedBitmapOracle_RealCpp(
     RawIndexedBitmapFree_00410550* bitmap)
 {
     int (__stdcall *free_handle)(unsigned long);
@@ -1474,4 +1474,3 @@ extern "C" __declspec(naked) void OtInternal_00010f1a_Exact_RealCpp()
         _emit 0ffh
     }
 }
-

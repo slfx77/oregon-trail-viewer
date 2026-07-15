@@ -4,22 +4,32 @@
 #error "This match-candidate file must be compiled with 32-bit MSVC."
 #endif
 
-extern "C" void* g_resourceModule_0041a320 = 0;
-extern "C" char* g_journeyState_0041a320 = 0;
-extern "C" char* g_trailEventTextArgument_0041a320 = 0;
-extern "C" char g_eventAdjustmentText_0041a320[1] = {0};
+extern "C" void* g_resourceModule;
+extern "C" void* g_journeyState;
+extern "C" void* g_trailEventTextArgument;
+extern "C" char g_eventAdjustmentText_0041a320[0x190] = {0};
 extern "C" const char g_eventAdjustmentCountFormat_0041a320[] = "%d %s\n";
 extern "C" const char g_eventAdjustmentPersonFormat_0041a320[] = "%s %s\n";
+
+extern "C" __declspec(dllimport) int __stdcall LoadStringA(
+    void* instance,
+    unsigned int string_id,
+    char* buffer,
+    int buffer_max);
+extern "C" __declspec(dllimport) int __cdecl wsprintfA(
+    char* buffer,
+    const char* format,
+    ...);
 
 extern "C" int (__stdcall *PTR_LoadStringA_0041a320)(
     void* instance,
     unsigned int string_id,
     char* buffer,
-    int buffer_max) = 0;
+    int buffer_max) = LoadStringA;
 extern "C" int (__cdecl *PTR_wsprintfA_0041a320)(
     char* buffer,
     const char* format,
-    ...) = 0;
+    ...) = wsprintfA;
 
 #pragma pack(push, 1)
 struct EventAdjustmentListFormatter_0041a320 {
@@ -50,7 +60,7 @@ short EventAdjustmentListFormatter_0041a320::
             short plural_suffix = static_cast<short>(adjustment > 1);
             ++formatted_count;
             PTR_LoadStringA_0041a320(
-                g_resourceModule_0041a320,
+                g_resourceModule,
                 static_cast<unsigned int>(
                     plural_suffix + 900 + entry_index * 2),
                 item_name,
@@ -73,7 +83,7 @@ short EventAdjustmentListFormatter_0041a320::
                 PTR_wsprintfA_0041a320(
                     write_cursor,
                     g_eventAdjustmentPersonFormat_0041a320,
-                    g_journeyState_0041a320 +
+                    static_cast<char*>(g_journeyState) +
                         static_cast<short>(index - 8) * 15 + 0xc0,
                     person_event_text));
         }
@@ -84,7 +94,7 @@ short EventAdjustmentListFormatter_0041a320::
         write_cursor[-1] = '\0';
     }
 
-    g_trailEventTextArgument_0041a320 = g_eventAdjustmentText_0041a320;
+    g_trailEventTextArgument = g_eventAdjustmentText_0041a320;
     return formatted_count;
 }
 

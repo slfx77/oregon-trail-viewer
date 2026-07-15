@@ -50,7 +50,7 @@ struct GraveEpitaphState_00411fd0_20260603 {
 };
 #pragma pack(pop)
 
-extern "C" RouteDescriptor_00411fd0_20260603* DAT_0043a094;
+extern "C" RouteDescriptor_00411fd0_20260603* g_activeRouteDescriptor;
 
 #pragma optimize("s", off)
 #pragma optimize("t", on)
@@ -59,7 +59,7 @@ extern "C" void __fastcall OtRefreshGraveEpitaphIniCache_00411fd0_RealCpp(
     GraveEpitaphState_00411fd0_20260603* state)
 {
     char section[12];
-    short zone = DAT_0043a094->zone;
+    short zone = g_activeRouteDescriptor->zone;
 
     if (state->cached_zone != zone) {
         state->cached_zone = zone;

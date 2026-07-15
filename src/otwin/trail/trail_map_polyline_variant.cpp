@@ -37,7 +37,8 @@ struct TrailJourneyPathState_00406290 {
 };
 #pragma pack(pop)
 
-extern "C" TrailJourneyPathState_00406290* g_trailJourneyPathState_00406290 = 0;
+extern "C" TrailJourneyPathState_00406290* g_journeyState;
+#define g_trailJourneyPathState_00406290 g_journeyState
 
 #pragma optimize("s", off)
 #pragma optimize("t", on)

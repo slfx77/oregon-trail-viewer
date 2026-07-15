@@ -175,15 +175,31 @@ struct TrailTravelViewport_00406f70 {
         void* module,
         int descriptor_id);
 };
+
+struct PositionedBitmapDescriptorState_0040ba40 {
+    int OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
+        void* module,
+        short descriptor_id);
+};
 #pragma pack(pop)
 
-extern "C" JourneyState_00406f70* volatile g_journeyState_00406f70 = 0;
+extern "C" JourneyState_00406f70* volatile g_journeyState;
+#define g_journeyState_00406f70 g_journeyState
 
+#pragma code_seg(".otsem")
 int PositionedBitmap_00406f70::
-    OtLoadPositionedBitmapDescriptorDependency_00406f70(void*, int)
+    OtLoadPositionedBitmapDescriptorDependency_00406f70(
+        void* module,
+        int descriptor_id)
 {
-    return 0;
+    int result =
+        reinterpret_cast<PositionedBitmapDescriptorState_0040ba40*>(this)->
+            OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
+                module,
+                static_cast<short>(descriptor_id));
+    return result;
 }
+#pragma code_seg()
 
 #pragma optimize("s", off)
 #pragma optimize("t", on)

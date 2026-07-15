@@ -17,7 +17,9 @@ extern "C" int g_stateTransitionConfirmationPending_00403390 = 0;
 extern "C" void* g_riverScratchBufferHandle_0040f7d0 = 0;
 extern "C" char g_riverScratchBufferMessage_0040f7d0[1] = {0};
 extern "C" char g_riverScratchBufferCaption_0040f7d0[1] = {0};
-extern "C" short g_trailStopOverlayCaptionId_0042acc0 = 0;
+// Canonical storage now belongs to the Product trail-view runtime.  Recovery
+// candidates consume the same state instead of defining a competing COMDAT.
+extern "C" short g_trailStopOverlayCaptionId_0042acc0;
 
 extern "C" int (__stdcall *PTR_DialogBoxParamA_00403390)(
     void* instance,
@@ -172,7 +174,7 @@ struct TrailSceneStopState_0042a480 {
     char reserved_a10[0x0c];
     int stop_scene_audio_enabled;
 
-    int OtHandleTrailSceneStop_RealCpp(void* owner_window);
+    int OtHandleTrailSceneStop_RecoveryOracle(void* owner_window);
     void OtPauseTrailTravelDependency_0042a480(void* owner_window);
     void OtRefreshTrailStatusPanelDependency_0042a480(void* owner_window);
 };
@@ -361,6 +363,7 @@ int StateTransitionConfirmation_00403390::OtConfirmStateTransitionMsgBox_RealCpp
 }
 
 // Allocates and clears the reusable river-crossing scratch buffer.
+#if defined(OTWIN_ENABLE_STAGED_RIVER_SCRATCH_BUFFER)
 extern "C" int __cdecl OtRiverEnsureScratchBuffer_RealCpp()
 {
     register void* handle = g_riverScratchBufferHandle_0040f7d0;
@@ -384,6 +387,7 @@ extern "C" int __cdecl OtRiverEnsureScratchBuffer_RealCpp()
     PTR_GlobalUnlock_0040f7d0(g_riverScratchBufferHandle_0040f7d0);
     return 1;
 }
+#endif
 
 // Refreshes the active trail animation layer without repainting the full
 // trail dialog: river overlay, overland travel overlay, or pending stop art.
@@ -460,7 +464,7 @@ void TrailAnimationFrameState_0042a3d0::OtRefreshTrailTravelView_RealCpp(
 
 // Handles a reached trail-stop scene: commit stop progress, refresh the stop
 // caption/artwork, pause travel, refresh the HUD, and start the stop audio cue.
-int TrailSceneStopState_0042a480::OtHandleTrailSceneStop_RealCpp(
+int TrailSceneStopState_0042a480::OtHandleTrailSceneStop_RecoveryOracle(
     void* owner_window)
 {
     register TrailSceneStopState_0042a480* state = this;

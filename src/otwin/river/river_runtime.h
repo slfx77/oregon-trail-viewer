@@ -2,7 +2,11 @@
 #define OTWIN_RIVER_RUNTIME_H
 
 extern "C" void __fastcall OtFreeSpriteBlitter_RealCpp(void* sprite);
-extern "C" void __fastcall OtFreeRawIndexedBitmap_RealCpp(void* bitmap);
+
+struct RawIndexedBitmapFree_00410550_42pct {
+    void OtFreeRawIndexedBitmapAlt5_00410550_42pct();
+};
+
 extern "C" __declspec(dllimport) int __stdcall sndPlaySoundA(
     const char* sound_name,
     unsigned int flags);

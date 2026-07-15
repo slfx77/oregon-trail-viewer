@@ -4,18 +4,23 @@
 #error "This match-candidate file must be compiled with 32-bit MSVC."
 #endif
 
-extern "C" int (__stdcall *PTR_GetDiskFreeSpaceA_0040c7e0)(
+extern "C" __declspec(dllimport) int __stdcall GetDiskFreeSpaceA(
     const char* root_path,
     long* sectors_per_cluster,
     long* bytes_per_sector,
     long* free_clusters,
-    long* total_clusters) = 0;
-extern "C" int (__stdcall *PTR_MessageBeep_0040c7e0)(unsigned int type) = 0;
-extern "C" int (__stdcall *PTR_MessageBoxA_0040c7e0)(
+    long* total_clusters);
+extern "C" __declspec(dllimport) int __stdcall MessageBeep(unsigned int type);
+extern "C" __declspec(dllimport) int __stdcall MessageBoxA(
     void* owner,
     const char* text,
     const char* caption,
-    unsigned int type) = 0;
+    unsigned int type);
+extern "C" int __cdecl printf(const char* format, ...);
+extern "C" void __cdecl exit(int exit_code);
+
+#pragma comment(lib, "kernel32.lib")
+#pragma comment(lib, "user32.lib")
 
 extern "C" char g_diskFullSaveText_0040c7e0[] =
     "The disk is too full to save your file.";
@@ -33,16 +38,6 @@ struct DiskFreeSpaceFrame_0040c7e0 {
 };
 #pragma pack(pop)
 
-extern "C" int __cdecl OtPrintFatalDiskSpaceErrorDependency_0040c7e0(
-    const char*)
-{
-    return 0;
-}
-
-extern "C" void __cdecl OtExitDependency_0040c7e0(int)
-{
-}
-
 #pragma optimize("s", off)
 #pragma optimize("t", on)
 
@@ -57,21 +52,20 @@ extern "C" int __cdecl OtCheckDiskFreeSpaceForSave_0040c7e0_RealCpp(
     frame.root_path[2] = '\\';
     frame.root_path[3] = '\0';
 
-    if (!PTR_GetDiskFreeSpaceA_0040c7e0(
+    if (!GetDiskFreeSpaceA(
             frame.root_path,
             &frame.sectors_per_cluster,
             &frame.bytes_per_sector,
             &frame.free_clusters,
             &frame.total_clusters)) {
-        OtPrintFatalDiskSpaceErrorDependency_0040c7e0(
-            g_getDiskFreeSpaceFailureText_0040c7e0);
-        OtExitDependency_0040c7e0(1);
+        printf(g_getDiskFreeSpaceFailureText_0040c7e0);
+        exit(1);
     }
 
     if ((frame.free_clusters * frame.bytes_per_sector *
          frame.sectors_per_cluster) < required_bytes) {
-        PTR_MessageBeep_0040c7e0(0x30);
-        PTR_MessageBoxA_0040c7e0(
+        MessageBeep(0x30);
+        MessageBoxA(
             0,
             g_diskFullSaveText_0040c7e0,
             g_diskFullCaption_0040c7e0,

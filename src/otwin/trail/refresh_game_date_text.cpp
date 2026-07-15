@@ -4,14 +4,19 @@
 #error "This match-candidate file must be compiled with 32-bit MSVC."
 #endif
 
-extern "C" void* g_resourceModule_00419300 = 0;
-extern "C" const char g_dateAfterMonthSeparator_00419300[] = "";
-extern "C" const char g_dateBeforeYearSeparator_00419300[] = "";
+extern "C" void* g_resourceModule;
+extern "C" const char g_dateAfterMonthSeparator_00419300[] = " ";
+extern "C" const char g_dateBeforeYearSeparator_00419300[] = ", ";
+extern "C" __declspec(dllimport) int __stdcall LoadStringA(
+    void* module,
+    unsigned int resource_id,
+    char* buffer,
+    int buffer_length);
 extern "C" int (__stdcall *PTR_LoadStringA_00419300)(
     void* module,
     unsigned int resource_id,
     char* buffer,
-    int buffer_length) = 0;
+    int buffer_length) = LoadStringA;
 
 extern "C" char* __cdecl strcat(char* destination, const char* source);
 extern "C" char* __cdecl _itoa(int value, char* buffer, int radix);
@@ -37,7 +42,7 @@ void GameDateTextState_00419300::OtRefreshGameDateText_00419300_RealCpp()
     char year_text[8];
 
     PTR_LoadStringA_00419300(
-        g_resourceModule_00419300,
+        g_resourceModule,
         month_string_id,
         formatted_date,
         0x0f);

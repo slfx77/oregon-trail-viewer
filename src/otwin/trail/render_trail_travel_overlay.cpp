@@ -12,27 +12,46 @@ struct JourneyState_000066c0 {
     short trail_continue_days;
 };
 
-struct PositionedBitmap_000066c0 {
+struct PositionedBitmap_0040b7b0_Semantic {
     char reserved_000[0x28];
 
-    int OtBlitWrappedPositionedBitmapDependency_000066c0(
+    int OtBlitWrappedPositionedBitmap_0040b7b0_Semantic(
         void* dc,
         int source_x,
         int source_y);
 };
 
-struct TrailTravelOverlay_000066c0 {
-    char reserved_000[0x174];
-    PositionedBitmap_000066c0 default_overlay;
+struct TrailTravelAnimation_00406400_Product {
+    void OtAnimateTrailTravelFrames_00406400_Product(
+        void* dc,
+        unsigned int tick);
+};
 
-    void OtAnimateTrailTravelFramesDependency_000066c0(void* dc, int frame);
-    void OtClipTrailForegroundSpanDependency_000066c0(
+struct TrailForegroundSpan_20260603_065d0 {
+    void OtClipTrailForegroundSpanAlt80_004065d0_RealCpp(
         void* dc,
         unsigned int clip_start,
         unsigned int clip_end);
-    void OtRenderTrailEventOverlayFrameDependency_000066c0(void* dc, int frame);
-    void OtRenderTrailConditionOverlayFrameDependency_000066c0(void* dc);
-    void OtAnimateTrailViewportFillPaletteDependency_000066c0(void* palette);
+};
+
+struct TrailEventOverlayFrame_00006760 {
+    void OtRenderTrailEventOverlayFrame_00006760_RealCpp(
+        void* dc,
+        int event_overlay);
+};
+
+struct TrailConditionOverlayFrame_000068a0 {
+    void OtRenderTrailConditionOverlayFrame_000068a0_RealCpp(void* dc);
+};
+
+struct TrailViewportPaletteState_004070a0_ProductWip {
+    void OtAnimateTrailViewportFillPalette_004070a0_ProductWip(int frame);
+};
+
+struct TrailTravelOverlay_000066c0 {
+    char reserved_000[0x174];
+    PositionedBitmap_0040b7b0_Semantic default_overlay;
+
     void OtRenderTrailTravelOverlay_000066c0_RealCpp(
         void* dc,
         int frame,
@@ -44,7 +63,7 @@ struct TrailTravelOverlay_000066c0 {
 #pragma pack(pop)
 
 extern "C" JourneyState_000066c0* g_journeyState;
-extern "C" int g_trailPaletteAnimationEnabled_000066c0 = 0;
+extern "C" int g_usesIndexedColorDisplay;
 
 #pragma optimize("s", off)
 #pragma optimize("t", on)
@@ -63,9 +82,10 @@ void TrailTravelOverlay_000066c0::
     register unsigned int last_clip;
 
     if (event_overlay > 0) {
-        overlay->OtRenderTrailEventOverlayFrameDependency_000066c0(
-            dc,
-            event_overlay);
+        reinterpret_cast<TrailEventOverlayFrame_00006760*>(overlay)
+            ->OtRenderTrailEventOverlayFrame_00006760_RealCpp(
+                dc,
+                event_overlay);
         goto clip_from_start;
     } else {
         JourneyState_000066c0* journey = g_journeyState;
@@ -73,70 +93,45 @@ void TrailTravelOverlay_000066c0::
             last_clip = clip_end;
             first_clip = clip_start;
             if (last_clip > first_clip) {
-                overlay->OtAnimateTrailTravelFramesDependency_000066c0(
-                    dc,
-                    frame);
-                overlay->OtClipTrailForegroundSpanDependency_000066c0(
-                    dc,
-                    first_clip,
-                    last_clip);
+                reinterpret_cast<TrailTravelAnimation_00406400_Product*>(
+                    overlay)
+                    ->OtAnimateTrailTravelFrames_00406400_Product(
+                        dc,
+                        static_cast<unsigned int>(frame));
+                reinterpret_cast<TrailForegroundSpan_20260603_065d0*>(
+                    overlay)
+                    ->OtClipTrailForegroundSpanAlt80_004065d0_RealCpp(
+                        dc,
+                        first_clip,
+                        last_clip);
                 goto maybe_animate_palette;
             }
 
-            overlay->default_overlay.OtBlitWrappedPositionedBitmapDependency_000066c0(
-                dc,
-                0,
-                0);
+            overlay->default_overlay
+                .OtBlitWrappedPositionedBitmap_0040b7b0_Semantic(dc, 0, 0);
             goto clip_with_last;
         } else {
-            overlay->OtRenderTrailConditionOverlayFrameDependency_000066c0(
-                dc);
+            reinterpret_cast<TrailConditionOverlayFrame_000068a0*>(overlay)
+                ->OtRenderTrailConditionOverlayFrame_000068a0_RealCpp(dc);
         }
     }
 
 clip_from_start:
     last_clip = clip_end;
 clip_with_last:
-    overlay->OtClipTrailForegroundSpanDependency_000066c0(
-        dc,
-        0,
-        last_clip);
+    reinterpret_cast<TrailForegroundSpan_20260603_065d0*>(overlay)
+        ->OtClipTrailForegroundSpanAlt80_004065d0_RealCpp(
+            dc,
+            0,
+            last_clip);
 
 maybe_animate_palette:
-    if (g_trailPaletteAnimationEnabled_000066c0 != 0) {
-        overlay->OtAnimateTrailViewportFillPaletteDependency_000066c0(palette);
+    if (g_usesIndexedColorDisplay != 0) {
+        reinterpret_cast<TrailViewportPaletteState_004070a0_ProductWip*>(
+            overlay)
+            ->OtAnimateTrailViewportFillPalette_004070a0_ProductWip(
+                reinterpret_cast<int>(palette));
     }
-}
-
-void TrailTravelOverlay_000066c0::
-    OtAnimateTrailTravelFramesDependency_000066c0(void*, int)
-{
-}
-
-void TrailTravelOverlay_000066c0::
-    OtClipTrailForegroundSpanDependency_000066c0(void*, unsigned int, unsigned int)
-{
-}
-
-void TrailTravelOverlay_000066c0::
-    OtRenderTrailEventOverlayFrameDependency_000066c0(void*, int)
-{
-}
-
-void TrailTravelOverlay_000066c0::
-    OtRenderTrailConditionOverlayFrameDependency_000066c0(void*)
-{
-}
-
-void TrailTravelOverlay_000066c0::
-    OtAnimateTrailViewportFillPaletteDependency_000066c0(void*)
-{
-}
-
-int PositionedBitmap_000066c0::
-    OtBlitWrappedPositionedBitmapDependency_000066c0(void*, int, int)
-{
-    return 0;
 }
 
 #pragma optimize("", on)

@@ -60,10 +60,10 @@ struct ApplicationOptionMenuStateSync_00405320 {
 };
 #pragma pack(pop)
 
-extern "C" void __cdecl OtCoverageFn_00430c50(
+extern "C" char* __cdecl strncpy(
     char* destination,
     const char* source,
-    int max_count);
+    unsigned int max_count);
 
 extern "C" __declspec(dllimport) HFONT_00405320 __stdcall CreateFontIndirectA(
     const LogFontA_00405320* log_font);
@@ -117,7 +117,7 @@ void ApplicationOptionMenuStateSync_00405320::
     log_font.clip_precision = 0x80;
     log_font.quality = 2;
     log_font.pitch_and_family = 0x20;
-    OtCoverageFn_00430c50(
+    strncpy(
         log_font.face_name,
         g_optionFontFaceName_004394cc_00405320,
         0x1f);

@@ -5,22 +5,32 @@
 #endif
 
 extern "C" void* g_appInstance;
-extern "C" int g_stateTransitionConfirmationPending_00403390;
+extern "C" int g_saveGameDialogRefreshPending_00404b30;
 
-extern "C" int (__stdcall *PTR_DialogBoxParamA_00403390)(
+typedef int (__stdcall *DialogProc_00403390)(
+    void* dialog,
+    unsigned int message,
+    unsigned int wparam,
+    long lparam);
+
+extern "C" __declspec(dllimport) int __stdcall DialogBoxParamA(
     void* instance,
     const void* template_name,
     void* parent_window,
-    void* dialog_proc,
+    DialogProc_00403390 dialog_proc,
     long init_param);
 
-extern "C" int __stdcall OtStateTransitionConfirmDialogProcDependency_00403390(
+extern "C" int __stdcall
+OtHuntResultDialogProc_00002d50_20260604_HuntAlt14(
     void*,
     unsigned int,
     unsigned int,
     long);
 
-extern "C" void __cdecl OtStateTransitionAcceptedDependency_00403390(void*);
+extern "C" int __cdecl OtSaveGamePathDialogHelper_0000c880_20260605_Wip(
+    void* owner_window);
+
+#pragma comment(lib, "user32.lib")
 
 #pragma pack(push, 1)
 struct StateTransitionConfirmation_00003390 {
@@ -43,19 +53,20 @@ int StateTransitionConfirmation_00003390::
     register StateTransitionConfirmation_00003390* state = this;
     int accepted = 1;
 
-    if (state->mode == 7 && g_stateTransitionConfirmationPending_00403390 != 0) {
-        int response = PTR_DialogBoxParamA_00403390(
+    if (state->mode == 7 && g_saveGameDialogRefreshPending_00404b30 != 0) {
+        int response = DialogBoxParamA(
             g_appInstance,
             (const void*)0x00cc,
             state->parent_window,
-            OtStateTransitionConfirmDialogProcDependency_00403390,
+            OtHuntResultDialogProc_00002d50_20260604_HuntAlt14,
             0);
 
         if (response == 0x0134) {
-            OtStateTransitionAcceptedDependency_00403390(state->parent_window);
-            g_stateTransitionConfirmationPending_00403390 = 0;
+            OtSaveGamePathDialogHelper_0000c880_20260605_Wip(
+                state->parent_window);
+            g_saveGameDialogRefreshPending_00404b30 = 0;
         } else if (response == 0x0135) {
-            g_stateTransitionConfirmationPending_00403390 = 0;
+            g_saveGameDialogRefreshPending_00404b30 = 0;
         } else {
             accepted = 0;
         }

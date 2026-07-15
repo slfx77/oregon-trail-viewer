@@ -5,6 +5,7 @@
 #endif
 
 #include <string.h>
+#include "active_text_runtime.h"
 
 #pragma intrinsic(memcpy, memset, strlen, strcpy, strcmp)
 
@@ -98,10 +99,13 @@ extern "C" int __cdecl OtCheckDiskFreeSpaceForSave_0040c7e0_RealCpp(
 extern "C" void* __cdecl OtAllocateNewBlock_RealCpp(unsigned int size);
 extern void __cdecl operator delete(void* block);
 
-extern "C" int DAT_004399d8_0040c880 = 0;
-extern "C" HWND_0040c880 DAT_004399dc_0040c880 = 0;
-extern "C" void* DAT_004399e0_0040c880 = 0;
-extern "C" void* DAT_00439d58_0040c880 = 0;
+extern "C" int g_activeTextUsesEditControl;
+extern "C" HWND_0040c880 g_activeTextEditWindow;
+extern "C" void* g_journeyState;
+#define DAT_004399d8_0040c880 g_activeTextUsesEditControl
+#define DAT_004399dc_0040c880 g_activeTextEditWindow
+#define DAT_004399e0_0040c880 g_activeTextGlobalHandle_Product
+#define DAT_00439d58_0040c880 g_journeyState
 extern "C" char DAT_00439650_0040c880[0x104] = "";
 extern "C" const char* PTR_s_oregon_ini_004390dc_0040c880 =
     "oregon.ini";

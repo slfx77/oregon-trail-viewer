@@ -143,9 +143,8 @@ check. Full-function masks are rejected by both the matcher and this audit.
 
 The function candidate DLL proves individual code shapes, but it is not the
 game executable. The VC4 product-WIP targets distinguish a linkable DLL from
-the still-incomplete pure-C++ EXE graph, and can emit an explicitly unsafe EXE
-diagnostic for static comparison. Their `.res` inputs must live outside the
-repository or under an ignored path:
+the strictly linkable but still-incomplete pure-C++ EXE graph. Their `.res`
+inputs must live outside the repository or under an ignored path:
 
 ```powershell
 # Regenerate ignored resource inputs in original physical payload order.
@@ -170,8 +169,8 @@ powershell -NoProfile -ExecutionPolicy Bypass `
   -Target Oregon32Exe -VcToolsRoot C:\MSDEV `
   -CandidateObjectDirectory artifacts\otmatch\vc40
 
-# Optional PE for whole-image diagnostics while dependencies remain missing.
-# This output is intentionally non-runnable.
+# Optional forced-link diagnostic for investigating a future closure regression
+# or the non-canonical exhaustive graph. Never run this output.
 powershell -NoProfile -ExecutionPolicy Bypass `
   -File tools\otmatch\build-vc4-products.ps1 `
   -Target Oregon32Exe -VcToolsRoot C:\MSDEV `
@@ -179,13 +178,15 @@ powershell -NoProfile -ExecutionPolicy Bypass `
   -AllowUnresolvedDiagnostic
 ```
 
-The EXE target deliberately uses a synthetic `WinMain` and retains recovery
-probes, but excludes every `_exact` translation unit and every source containing
-`__asm`, `_asm`, or `_emit` tokens. The strict default refuses to produce an
-image while pure-C++ dependencies remain unresolved and removes partial linker
-outputs. `-AllowUnresolvedDiagnostic` passes `/FORCE:UNRESOLVED` and writes a
-separately named `Oregon32-EXE-unresolved-diagnostic.exe`; that file is useful
-only for static PE comparison and must never be run or treated as a product.
+The canonical EXE target deliberately uses a synthetic `WinMain` that returns
+zero. Its explicit 161-source Product manifest excludes all recovery and
+`_exact` translation units, and the source-policy audit rejects `__asm`,
+`_asm`, and `_emit` tokens throughout every quoted local-include closure. The
+strict default links without `/FORCE`, removes partial outputs on failure, and
+writes a provenance-rich `.link-closure.json` report beside the image.
+`-AllowUnresolvedDiagnostic` remains available for closure regressions and the
+non-canonical exhaustive graph; it passes `/FORCE:UNRESOLVED` and writes a
+separately named diagnostic that must never be run or treated as a product.
 The script also checks that in-repo resources and output directories are
 ignored and rejects stale candidate objects.
 
@@ -196,7 +197,7 @@ ordered imports—and write stable machine-readable results:
 powershell -NoProfile -ExecutionPolicy Bypass `
   -File tools\otmatch\compare-pe-images.ps1 `
   -OriginalPath "Sample\Oregon Trail CD\OTWIN32\Oregon32.exe" `
-  -CandidatePath artifacts\otmatch\vc4-products\Oregon32-EXE-unresolved-diagnostic.exe `
+  -CandidatePath artifacts\otmatch\vc4-products\Oregon32-EXE-product-wip.exe `
   -ResultsJsonPath artifacts\otmatch\vc4-products\oregon32-exe-pe.json `
   -ResultsCsvPath artifacts\otmatch\vc4-products\oregon32-exe-pe.csv
 ```
@@ -208,9 +209,15 @@ Differences are informational by default while recovery is in progress;
 Current checkpoint outcomes are deliberately asymmetric. The DLL product-WIP
 links and has 23,599,012/23,601,152 matching whole-file positions
 (99.990933%), though it is resource-dominated and is not a recovered-source
-completion claim. The strict pure-C++/no-ASM EXE graph fails with 75 unresolved
-dependencies and leaves no executable. Its opt-in diagnostic is non-runnable
-and only about 21.32% positionally equal to the original whole file.
+completion claim. The canonical pure-C++/no-ASM EXE graph now links under VC4
+without `/FORCE`: 161 Product objects plus one synthetic CRT anchor, zero
+recovery objects, and zero unresolved references. It is still not a runnable
+game because the synthetic `WinMain` immediately returns zero. The candidate
+is 3,907,584 bytes versus the original's 3,994,624 bytes; raw positional
+comparison finds 830,774 matching positions (20.797302%) overall and 5,619 of
+220,672 bytes (2.546313%) in `.text`. These layout-sensitive figures establish
+neither semantic completion nor byte identity. The whole-file count can vary
+by a few bytes between fresh links because the VC4 linker stamps the PE.
 
 Generate a `reccmp` sidecar report for the VC4 candidate after the normal
 candidate build:

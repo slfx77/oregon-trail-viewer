@@ -4,20 +4,30 @@
 #error "This match-candidate file must be compiled with 32-bit MSVC."
 #endif
 
-extern "C" void* g_resourceModule_00419760 = 0;
+extern "C" void* g_resourceModule;
 extern "C" const char g_undefinedOccupationError_00419760[] =
     "Error - undefined occupation!";
+
+extern "C" __declspec(dllimport) int __stdcall LoadStringA(
+    void* instance,
+    unsigned int string_id,
+    char* buffer,
+    int buffer_max);
 
 extern "C" int (__stdcall *PTR_LoadStringA_00419760)(
     void* instance,
     unsigned int string_id,
     char* buffer,
-    int buffer_max) = 0;
+    int buffer_max) = LoadStringA;
+extern "C" int __cdecl printf(const char* format, ...);
 
-extern "C" int __cdecl OtPrintUndefinedOccupationError_00419760(const char*)
+#pragma code_seg(".otsem")
+extern "C" int __cdecl OtPrintUndefinedOccupationError_00419760(
+    const char* error_text)
 {
-    return 0;
+    return printf(error_text);
 }
+#pragma code_seg()
 
 #pragma pack(push, 1)
 struct JourneyOccupationState_00419760 {
@@ -81,7 +91,7 @@ void JourneyOccupationState_00419760::
     }
 
     PTR_LoadStringA_00419760(
-        g_resourceModule_00419760,
+        g_resourceModule,
         occupation_id + 0xa0,
         journey->occupation_name,
         0x0f);
@@ -125,7 +135,7 @@ void JourneyOccupationState_00419760::
     }
 
     PTR_LoadStringA_00419760(
-        g_resourceModule_00419760,
+        g_resourceModule,
         occupation_index + 0xa0,
         journey->occupation_name,
         0x0f);
@@ -178,7 +188,7 @@ void JourneyOccupationState_00419760::
     }
 
     PTR_LoadStringA_00419760(
-        g_resourceModule_00419760,
+        g_resourceModule,
         occupation_index + 0xa0,
         journey->occupation_name,
         0x0f);

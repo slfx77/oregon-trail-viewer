@@ -35,6 +35,12 @@ struct PositionedBitmap_004038d0 {
         unsigned int descriptor_id);
 };
 
+struct PositionedBitmapDescriptorState_0040ba40 {
+    int OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
+        void* module,
+        short descriptor_id);
+};
+
 struct StringResourceGroupOwner_004038d0 {
     char reserved_000[4];
     void* window;
@@ -51,25 +57,31 @@ extern "C" __declspec(dllimport) int __stdcall GetClientRect(
 
 extern "C" void* g_resourceModule;
 extern "C" void* __cdecl OtAllocateNewBlock_RealCpp(unsigned int volatile bytes);
+void __cdecl operator delete(void* object);
 
 #pragma optimize("s", off)
 #pragma optimize("t", on)
 
+#pragma code_seg(".otsem")
 void* __cdecl PositionedBitmap_004038d0::operator new(unsigned int bytes)
 {
     return OtAllocateNewBlock_RealCpp(bytes);
 }
 
-void __cdecl PositionedBitmap_004038d0::operator delete(void*)
+void __cdecl PositionedBitmap_004038d0::operator delete(void* object)
 {
+    ::operator delete(object);
 }
 
 int PositionedBitmap_004038d0::
     OtLoadPositionedBitmapDescriptorDependency_004038d0(
-        void*,
-        unsigned int)
+        void* module,
+        unsigned int descriptor_id)
 {
-    return 1;
+    return reinterpret_cast<PositionedBitmapDescriptorState_0040ba40*>(this)->
+        OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
+            module,
+            static_cast<short>(descriptor_id));
 }
 
 PositionedBitmap_004038d0::PositionedBitmap_004038d0(
@@ -82,6 +94,7 @@ PositionedBitmap_004038d0::PositionedBitmap_004038d0(
     bitmap_info = 0;
     OtLoadPositionedBitmapDescriptorDependency_004038d0(module, descriptor_id);
 }
+#pragma code_seg()
 
 void StringResourceGroupOwner_004038d0::
     OtStringResourceGroupLoad_004038d0_RealCpp()

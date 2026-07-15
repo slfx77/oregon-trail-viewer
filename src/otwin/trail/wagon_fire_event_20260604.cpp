@@ -11,6 +11,8 @@ extern "C" int __fastcall OtHasEventAdjustmentEntries_RealCpp(
     const short* adjustments);
 extern "C" short __fastcall OtCountLivingPartyMembers_RealCpp(
     const void* party);
+extern "C" void __cdecl OtApplyLossEventAdjustmentList_0041a660_ProductWip(
+    short* adjustments);
 extern "C" unsigned long (__stdcall *PTR_SendMessageA_0040feb0)(
     void* window,
     unsigned int message,
@@ -18,6 +20,19 @@ extern "C" unsigned long (__stdcall *PTR_SendMessageA_0040feb0)(
     long lparam);
 
 void __cdecl operator delete(void* block);
+
+struct EventAdjustmentListFormatter_0041a320 {
+    short OtFormatEventAdjustmentList_0041a320_RealCpp(
+        const char* person_event_text);
+};
+
+struct TrailEventTextRuntime_0041aac0_20260603 {
+    char* OtFormatGameMessageText_0001ac80_ProductWip(int string_id);
+};
+
+struct TrailEventContextSource_004163c0 {
+    void OtPrimeActiveTrailEventContext_004163c0_RealCpp();
+};
 
 #pragma pack(push, 1)
 struct JourneyState_00418040_20260604 {
@@ -60,6 +75,7 @@ extern "C" char g_trailEventMessageBuffer[];
 extern "C" short g_wagonFireFormattedAdjustmentCount_00418040_20260604 = 0;
 extern "C" const char g_wagonFireDestroyedItemsText_00418040_20260604[] = "";
 
+#pragma code_seg(".otsem")
 EventAdjustmentList_00418040_20260604::
     EventAdjustmentList_00418040_20260604()
 {
@@ -69,24 +85,32 @@ EventAdjustmentList_00418040_20260604::
 void EventAdjustmentList_00418040_20260604::
     OtApplyLossEventAdjustmentListDependency_20260604()
 {
+    OtApplyLossEventAdjustmentList_0041a660_ProductWip(entries);
 }
 
 short EventAdjustmentList_00418040_20260604::
     OtFormatEventAdjustmentListDependency_20260604(
-        const char*)
+        const char* person_event_text)
 {
-    return 0;
+    return reinterpret_cast<EventAdjustmentListFormatter_0041a320*>(this)->
+        OtFormatEventAdjustmentList_0041a320_RealCpp(person_event_text);
 }
 
 void TrailEventTextState_00418040_20260604::
-    OtFormatGameMessageTextDependency_20260604(int)
+    OtFormatGameMessageTextDependency_20260604(int string_id)
 {
+    reinterpret_cast<TrailEventTextRuntime_0041aac0_20260603*>(this)->
+        OtFormatGameMessageText_0001ac80_ProductWip(string_id);
 }
 
 void TrailEventRunner_00418040_20260604::
     OtPrimeActiveTrailEventContextDependency_20260604()
 {
+    reinterpret_cast<TrailEventContextSource_004163c0*>(this)->
+        OtPrimeActiveTrailEventContext_004163c0_RealCpp();
 }
+
+#pragma code_seg()
 
 #pragma optimize("s", off)
 #pragma optimize("t", on)

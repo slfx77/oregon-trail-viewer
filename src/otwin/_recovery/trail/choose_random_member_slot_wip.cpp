@@ -700,6 +700,7 @@ OtChooseRandomLivingPartyMemberSlotAlt26NoAsm_004195f0_40pct(
     return living_slots[OtRandomBelow_RealCpp(count)];
 }
 
+#if defined(OTWIN_ENABLE_STAGED_RANDOM_MEMBER_ALT27)
 extern "C" short __fastcall
 OtChooseRandomLivingPartyMemberSlotAlt27NoAsm_004195f0_40pct(
     JourneyState_004195f0_40pct* journey)
@@ -732,6 +733,7 @@ OtChooseRandomLivingPartyMemberSlotAlt27NoAsm_004195f0_40pct(
 
     return living_slots[OtRandomBelow_RealCpp(count)];
 }
+#endif
 
 extern "C" short __fastcall
 OtChooseRandomLivingPartyMemberSlotAlt28NoAsm_004195f0_40pct(

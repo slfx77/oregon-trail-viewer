@@ -44,13 +44,28 @@ extern "C" unsigned long (__stdcall *PTR_SendMessageA_0040feb0)(
     unsigned int wparam,
     long lparam);
 
+struct TrailEventContextSource_004163c0 {
+    void OtPrimeActiveTrailEventContext_004163c0_RealCpp();
+};
+
+struct TrailEventTextRuntime_0041aac0_20260603 {
+    char* OtFormatGameMessageText_0001ac80_ProductWip(int string_id);
+};
+
+#pragma code_seg(".otsem")
 void TrailEventRunner_00417520::OtPrimeActiveTrailEventContextDependency_00417520()
 {
+    reinterpret_cast<TrailEventContextSource_004163c0*>(this)->
+        OtPrimeActiveTrailEventContext_004163c0_RealCpp();
 }
 
-void TrailEventTextState_00417520::OtSetTrailEventTextDependency_00417520(int)
+void TrailEventTextState_00417520::OtSetTrailEventTextDependency_00417520(
+    int string_id)
 {
+    reinterpret_cast<TrailEventTextRuntime_0041aac0_20260603*>(this)->
+        OtFormatGameMessageText_0001ac80_ProductWip(string_id);
 }
+#pragma code_seg()
 
 #pragma optimize("s", off)
 #pragma optimize("t", on)

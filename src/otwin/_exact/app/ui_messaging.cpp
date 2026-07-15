@@ -9,7 +9,7 @@
 
 extern "C" void* g_appInstance;
 extern "C" int g_waveAudioAvailable;
-extern "C" unsigned int g_sceneCommandMessageId = 0;
+extern "C" unsigned int g_sceneCommandMessageId_CandidateLayout = 0;
 extern "C" int g_closeConfirmationPending = 0;
 extern "C" char g_mainWindowClassName[1] = { 0 };
 extern "C" char g_closeConfirmationText[1] = { 0 };
@@ -76,7 +76,7 @@ struct SceneModeMessageState_00403320 {
     void* window;
     int mode;
 
-    long OtSendSceneModeMessage_00403320_RealCpp();
+    long OtSendSceneModeMessage_00403320_CandidateLayout();
 };
 
 struct CloseConfirmationState_00403410 {
@@ -172,7 +172,8 @@ extern "C" int __cdecl OtRunModalDialogAndRefreshParent_00401530_RealCpp(
 //
 // Maps the active scene/controller mode to a command ID and sends it to the
 // owner window using the runtime-configured message ID.
-long SceneModeMessageState_00403320::OtSendSceneModeMessage_00403320_RealCpp()
+long SceneModeMessageState_00403320::
+    OtSendSceneModeMessage_00403320_CandidateLayout()
 {
     int command;
     int current_mode = mode;
@@ -204,7 +205,11 @@ set_default_command:
     }
 
 send_message:
-    return PTR_SendMessageA_00403320(window, g_sceneCommandMessageId, 1, command);
+    return PTR_SendMessageA_00403320(
+        window,
+        g_sceneCommandMessageId_CandidateLayout,
+        1,
+        command);
 }
 
 // 00403410

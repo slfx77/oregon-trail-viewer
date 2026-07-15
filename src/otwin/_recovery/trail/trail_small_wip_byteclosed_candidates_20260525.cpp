@@ -70,21 +70,22 @@ extern "C" unsigned long (__stdcall *PTR_GetPrivateProfileStringA_0042fc30)(
     unsigned int buffer_count,
     const char* file_name);
 
-extern "C" short g_firstTrailRoute_00437008 = 0;
-extern "C" short g_lastTrailRoute_0043700c = 0;
+extern "C" short g_firstTrailRoute_00437008;
+extern "C" short g_lastTrailRoute_0043700c;
 extern "C" void __fastcall OtResetRouteSegmentProgress_00418c90(int route);
 extern "C" void __cdecl OtResetRouteSegmentProgressCdecl_00418c90(int route);
-extern "C" char g_trailStatusDirty_0043b89c = 0;
-extern "C" char g_trailDailyStateDirty_0043b70c = 0;
+extern "C" char g_trailStatusDirty_0043b89c;
+extern "C" char g_trailDailyStateDirty_0043b70c;
 
-extern "C" const char g_zoneFormat_00439c28[] = "Zone %d";
-extern "C" const char g_graveLastLandmark_00439c14[] = "GraveLastLandmark";
-extern "C" const char g_graveNextLandmark_00439c00[] = "GraveNextLandmark";
-extern "C" const char g_graveMilesToNext_00439bec[] = "GraveMilesToNext";
-extern "C" const char g_graveName_00439be0[] = "GraveName";
-extern "C" const char g_epitaph_00439bd8[] = "Epitaph";
-extern "C" const char g_emptyString_004395ac[] = "";
-extern "C" const char* PTR_s_oregon_ini_004390dc = "oregon.ini";
+extern "C" const char g_zoneFormat_00439c28[];
+extern "C" const char g_graveLastLandmark_00439c14[];
+extern "C" const char g_graveNextLandmark_00439c00[];
+extern "C" const char g_graveMilesToNext_00439bec[];
+extern "C" const char g_graveName_00439be0[];
+extern "C" const char g_epitaph_00439bd8[];
+extern "C" const char g_emptyString_004395ac[];
+extern "C" const char g_oregonIniFileName[];
+extern "C" const char* PTR_s_oregon_ini_004390dc;
 
 #pragma pack(push, 1)
 struct GraveEpitaphState_00411fd0_20260525 {
@@ -532,6 +533,7 @@ void JourneyStateDefaults_0041a000_20260525::
     g_trailDailyStateDirty_0043b70c = 0;
 }
 
+#if defined(OTWIN_ENABLE_STAGED_JOURNEY_STATE_DEFAULTS)
 void JourneyStateDefaults_0041a000_20260525::
     OtJourneyInitStateDefaultsMaskClosedFELTDR_0041a000()
 {
@@ -585,6 +587,7 @@ void JourneyStateDefaults_0041a000_20260525::
     g_trailStatusDirty_0043b89c = 0;
     g_trailDailyStateDirty_0043b70c = 0;
 }
+#endif
 
 void TrailEventRunner_00416b90_20260525::OtRunWildFruitEvent_00416b90_20260525()
 {
