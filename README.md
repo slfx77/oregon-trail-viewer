@@ -20,8 +20,9 @@ The sample disc under `Sample/` is intentionally ignored by git so local referen
 
 ## Layout
 
-- `src/otwin/<subsystem>/`: recovered Oregon Trail source by subsystem (app, audio, graphics, hunt, river, trail). Files compile as VC4 32-bit match candidates; companion `*_notes.cpp` files hold readable javadoc-style documentation.
-- `src/otwin/_exact/<subsystem>/`: byte-matched but unreadable VC4 scaffolds that fall back to `__declspec(naked)` `_emit` sequences when the modern toolchain can't reproduce the original codegen. Promote functions out of `_exact/` once a readable rewrite also byte-matches.
+- `src/otwin/<subsystem>/`: recovered Oregon Trail source by subsystem (app, audio, graphics, hunt, river, trail). Product source must be pure C++ accepted by the original VC4 compiler; companion `*_notes.cpp` files hold readable documentation.
+- `src/otwin/_recovery/<subsystem>/`: isolated readable C++ probes and partial semantic candidates that do not yet byte-match. This is workbench source, not finished product source.
+- `src/otwin/_exact/<subsystem>/`: legacy exact-match scaffolding retained while the remaining rows are recovered. It contains historical ASM/`_emit` debt and is not an acceptable destination for new decompiled code.
 - `tools/otprobe/`: first inspection CLI plus its `probe.cpp` library
 - `tools/otresdump/`: PE resource extractor (descriptor BMPs, raw bytes, .rc/.res emission for the matching pipeline)
 - `tools/otmatch/`: manifest-driven function byte matcher for original-vs-rebuilt verification, including the VC4 link anchors in `match_dll_anchors.cpp`
@@ -102,5 +103,6 @@ matching C++ functions become real compiled code.
 ## Project Principles
 
 - Keep matching work and modernization work separate. Matching should reconstruct original behavior first; fixes can layer on top after that baseline is understood.
+- Decompiled product code is pure C++ that compiles with Visual C++ 4.0. Do not add inline ASM, naked functions, or emitted instruction bytes; keep a readable C++ attempt in `_recovery/` when exact code generation is not yet solved.
 - Treat host-side tools as disposable research support. They should help inventory resources, decode formats, and confirm hypotheses without dictating the final recovered game architecture.
 - Prefer documented file format knowledge over one-off scripts. That will make it much easier to stand up a reliable standalone viewer in this repo once the graphics and palette formats are understood.

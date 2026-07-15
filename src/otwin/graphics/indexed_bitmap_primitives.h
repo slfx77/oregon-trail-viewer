@@ -1,28 +1,31 @@
-#pragma once
+#ifndef OTWIN_GRAPHICS_INDEXED_BITMAP_PRIMITIVES_H
+#define OTWIN_GRAPHICS_INDEXED_BITMAP_PRIMITIVES_H
 
-namespace otwin::reconstructed::graphics {
+namespace otwin {
+namespace reconstructed {
+namespace graphics {
 
-using BOOL = int;
-using DWORD = unsigned int;
-using UINT = unsigned int;
-using WORD = unsigned short;
-using LONG = int;
-using LPCSTR = const char*;
-using LPVOID = void*;
-using HMODULE = void*;
-using HRSRC = void*;
-using HGLOBAL = void*;
-using HDC = void*;
+typedef int BOOL;
+typedef unsigned int DWORD;
+typedef unsigned int UINT;
+typedef unsigned short WORD;
+typedef int LONG;
+typedef const char* LPCSTR;
+typedef void* LPVOID;
+typedef void* HMODULE;
+typedef void* HRSRC;
+typedef void* HGLOBAL;
+typedef void* HDC;
 
-constexpr DWORD kBitmapInfoHeaderBytes = 0x28;
-constexpr DWORD kPaletteBitmapInfoBytes = 0x228;
-constexpr WORD kPaletteIndexCount = 256;
-constexpr DWORD kBiRgb = 0;
-constexpr UINT kDibPalColors = 1;
-constexpr DWORD kRasterOpSrcCopy = 0x00cc0020;
-constexpr WORD kResourceTypePositionedBitmapDescriptor = 0x07d2;
-constexpr WORD kResourceTypeRawIndexedPixels = 0x000a;
-constexpr WORD kResourceTypeRectangleBounds = 0x07da;
+const DWORD kBitmapInfoHeaderBytes = 0x28;
+const DWORD kPaletteBitmapInfoBytes = 0x228;
+const WORD kPaletteIndexCount = 256;
+const DWORD kBiRgb = 0;
+const UINT kDibPalColors = 1;
+const DWORD kRasterOpSrcCopy = 0x00cc0020;
+const WORD kResourceTypePositionedBitmapDescriptor = 0x07d2;
+const WORD kResourceTypeRawIndexedPixels = 0x000a;
+const WORD kResourceTypeRectangleBounds = 0x07da;
 
 #ifndef OTWIN_RECONSTRUCTED_WINAPI
 #if defined(_MSC_VER)
@@ -79,14 +82,16 @@ struct BitmapInfoHeader {
     DWORD biClrImportant;
 };
 
-static_assert(sizeof(BitmapInfoHeader) == kBitmapInfoHeaderBytes);
+typedef char OtBitmapInfoHeaderSizeCheck[
+    sizeof(BitmapInfoHeader) == kBitmapInfoHeaderBytes ? 1 : -1];
 
 struct IndexedBitmapInfo256 {
     BitmapInfoHeader bmiHeader;
     WORD palette_indexes[kPaletteIndexCount];
 };
 
-static_assert(sizeof(IndexedBitmapInfo256) == kPaletteBitmapInfoBytes);
+typedef char OtIndexedBitmapInfo256SizeCheck[
+    sizeof(IndexedBitmapInfo256) == kPaletteBitmapInfoBytes ? 1 : -1];
 
 // Original OTWIN32 layout stores these handles and pointers as 32-bit fields.
 // The semantic reconstruction keeps native pointer types so the code remains
@@ -123,19 +128,19 @@ struct RawIndexedBitmap {
     int last_y;
 };
 
-bool OtLoadRectFromResource(ResourceRect* out_rect, HMODULE module, LPCSTR resource_id);
+int OtLoadRectFromResource(ResourceRect* out_rect, HMODULE module, LPCSTR resource_id);
 PositionedBitmap* OtInitPositionedBitmap(PositionedBitmap* bitmap);
 PositionedBitmap* OtInitAndLoadPositionedBitmap(PositionedBitmap* bitmap, HMODULE module, unsigned short descriptor_id);
 void OtFreePositionedBitmap(PositionedBitmap* bitmap);
-bool OtBlitWrappedPositionedBitmap(const PositionedBitmap* bitmap, HDC dc, int source_x, int source_y);
-bool OtLoadIndexedBitmapFromResource(PositionedBitmap* bitmap,
+int OtBlitWrappedPositionedBitmap(const PositionedBitmap* bitmap, HDC dc, int source_x, int source_y);
+int OtLoadIndexedBitmapFromResource(PositionedBitmap* bitmap,
                                      HMODULE module,
                                      unsigned short bitmap_resource_id,
                                      short x,
                                      short y,
                                      unsigned short width,
                                      unsigned short height);
-bool OtLoadPositionedBitmapDescriptor(PositionedBitmap* bitmap, HMODULE module, unsigned short descriptor_id);
+int OtLoadPositionedBitmapDescriptor(PositionedBitmap* bitmap, HMODULE module, unsigned short descriptor_id);
 RawIndexedBitmap* OtInitRawIndexedBitmap(RawIndexedBitmap* bitmap);
 RawIndexedBitmap* OtLoadRawIndexedBitmap(
     RawIndexedBitmap* bitmap, HMODULE module, int width, int height, LPCSTR bitmap_resource_id);
@@ -144,12 +149,12 @@ void OtBlitRawIndexedBitmap(RawIndexedBitmap* bitmap, HDC dc, int x, int y);
 
 inline LPCSTR OtMakeIntResource(WORD resource_id)
 {
-    return reinterpret_cast<LPCSTR>(static_cast<unsigned long long>(resource_id));
+    return (LPCSTR)(unsigned long)resource_id;
 }
 
 inline void OtInitializeIndexedBitmapInfo(IndexedBitmapInfo256* bitmap_info, int width, int height)
 {
-    if (bitmap_info == nullptr) {
+    if (bitmap_info == 0) {
         return;
     }
 
@@ -172,56 +177,57 @@ inline void OtInitializeIndexedBitmapInfo(IndexedBitmapInfo256* bitmap_info, int
 
 inline void OtReleaseGlobalMemory(HGLOBAL* handle)
 {
-    if (handle != nullptr && *handle != nullptr) {
+    if (handle != 0 && *handle != 0) {
         GlobalUnlock(*handle);
         GlobalFree(*handle);
-        *handle = nullptr;
+        *handle = 0;
     }
 }
 
-inline bool OtCopyResourceBytesToOwnedBuffer(HMODULE module,
-                                             HRSRC resource_info,
-                                             HGLOBAL* out_handle,
-                                             unsigned char** out_bytes)
+inline int OtCopyResourceBytesToOwnedBuffer(HMODULE module,
+                                            HRSRC resource_info,
+                                            HGLOBAL* out_handle,
+                                            unsigned char** out_bytes)
 {
-    if (out_handle == nullptr || out_bytes == nullptr) {
-        return false;
+    if (out_handle == 0 || out_bytes == 0) {
+        return 0;
     }
 
-    *out_handle = nullptr;
-    *out_bytes = nullptr;
+    *out_handle = 0;
+    *out_bytes = 0;
 
-    if (resource_info == nullptr) {
-        return false;
+    if (resource_info == 0) {
+        return 0;
     }
 
     HGLOBAL resource_handle = LoadResource(module, resource_info);
-    if (resource_handle == nullptr) {
-        return false;
+    if (resource_handle == 0) {
+        return 0;
     }
 
     const void* source_bytes = LockResource(resource_handle);
-    if (source_bytes == nullptr) {
+    if (source_bytes == 0) {
         FreeResource(resource_handle);
-        return false;
+        return 0;
     }
 
     const DWORD resource_bytes = SizeofResource(module, resource_info);
     HGLOBAL owned_handle = GlobalAlloc(0, resource_bytes);
-    if (owned_handle == nullptr) {
+    if (owned_handle == 0) {
         FreeResource(resource_handle);
-        return false;
+        return 0;
     }
 
     void* owned_bytes = GlobalLock(owned_handle);
-    if (owned_bytes == nullptr) {
+    if (owned_bytes == 0) {
         GlobalFree(owned_handle);
         FreeResource(resource_handle);
-        return false;
+        return 0;
     }
 
-    const auto* source_cursor = static_cast<const unsigned char*>(source_bytes);
-    auto* destination_cursor = static_cast<unsigned char*>(owned_bytes);
+    const unsigned char* source_cursor =
+        static_cast<const unsigned char*>(source_bytes);
+    unsigned char* destination_cursor = static_cast<unsigned char*>(owned_bytes);
     for (DWORD index = 0; index < resource_bytes; ++index) {
         destination_cursor[index] = source_cursor[index];
     }
@@ -229,7 +235,11 @@ inline bool OtCopyResourceBytesToOwnedBuffer(HMODULE module,
 
     *out_handle = owned_handle;
     *out_bytes = static_cast<unsigned char*>(owned_bytes);
-    return true;
+    return 1;
 }
 
-}  // namespace otwin::reconstructed::graphics
+}  // namespace graphics
+}  // namespace reconstructed
+}  // namespace otwin
+
+#endif

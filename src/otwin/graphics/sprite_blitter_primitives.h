@@ -1,8 +1,11 @@
-#pragma once
+#ifndef OTWIN_GRAPHICS_SPRITE_BLITTER_PRIMITIVES_H
+#define OTWIN_GRAPHICS_SPRITE_BLITTER_PRIMITIVES_H
 
 #include "indexed_bitmap_primitives.h"
 
-namespace otwin::reconstructed::graphics {
+namespace otwin {
+namespace reconstructed {
+namespace graphics {
 
 struct SpriteBlitter {
     HGLOBAL source_resource_handle;
@@ -42,4 +45,8 @@ void OtCompositeSpriteIntoBuffer(const SpriteBlitter* sprite,
                                  const RawIndexedBitmap* base_bitmap);
 short OtSampleSpriteBufferPixel(const SpriteBlitter* sprite, short x, short y);
 
-}  // namespace otwin::reconstructed::graphics
+}  // namespace graphics
+}  // namespace reconstructed
+}  // namespace otwin
+
+#endif

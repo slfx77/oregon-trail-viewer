@@ -14,11 +14,21 @@ and the 2026-05-26 no-ASM WIP closes):
   `856/856` on 2026-05-21.
 - EXE function coverage: `787/787` (100.00%); instruction coverage: `61483/61483` (100.00%)
 - DLL function coverage: `69/69` (100.00%); instruction coverage: `2753/2753` (100.00%)
-- Low-level exact manifest rows: `0`
+- Strict no-ASM matching rows: **`715/856`**. The active 728-match baseline
+  still includes 13 symbol-selected ASM-backed rows (11 in `_exact`, 2 in
+  `_recovery`). The default candidate build also links legacy unselected ASM
+  for layout, so 728/856 must not be reported as pure-C++ completion.
 - Product semantic rows now require product-tree source: no ASM, readable
   domain names, subsystem headers, and byte closure. Buildable recovery WIP
   candidates do not count as product semantic until they move out of
   `src/otwin/_recovery/`.
+- 2026-07-14 audit: rebuilt with VC4 `CL 10.00.5270` and reproduced
+  **`728/856`**, with exactly the documented 128 WIP failures. Source-hygiene
+  inspection found 1,102 ASM functions in the default build: 1,098 legacy
+  `_exact` functions, one product-tier layout pad, and three recovery hybrids.
+  Only 13 are directly manifest-selected, but the rest remain link/layout debt.
+  The pure-C++ June 10 leaderboard probe battery was also compiled and measured;
+  none of its 12 allocator variants removed the two hard ModRM residual bytes.
 - Latest WIP manifest verification: `728/856` on 2026-06-05 after promoting
   `FUN_00404950_00004950` from the reccmp-guided product-tree source in
   `src/otwin/app/main_window_command_latch_20260605.cpp`. The promoted shape

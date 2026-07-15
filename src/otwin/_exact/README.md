@@ -1,14 +1,15 @@
-# Exact Match Staging
+# Legacy Exact-Match Staging
 
-Files here byte-match the original `Oregon32.exe` / `OREGON32.DLL` under VC4
-32-bit MSVC, but they are not meaningful human-written decompilation yet. They
-typically use `__declspec(naked)` + `_emit` byte scaffolds, or source that is
-shaped only to preserve bytes.
+Files here are historical byte targets for the original `Oregon32.exe` /
+`OREGON32.DLL` under VC4 32-bit MSVC. Many predate the no-ASM policy and use
+`__declspec(naked)`, inline ASM, or `_emit`; they are compatibility debt, not
+finished decompilation and not a pattern for new work.
 
-This directory is a staging area, not the destination. Promote a function out
-only after writing readable subsystem code in `src/otwin/<subsystem>/` that
-still byte-matches the original. A physical file move does not count as
-promotion.
+New recovery work must be pure C++ accepted by Visual C++ 4.0. Keep partial
+attempts isolated under `src/otwin/_recovery/`; promote them to the owning
+subsystem only after they are readable and byte-close. Do not add new ASM or
+emitted-byte scaffolds here. Existing scaffolds should be retired as their
+remaining manifest and link-layout dependencies are removed.
 
 ## Layout
 
@@ -32,5 +33,5 @@ _exact/
 3. Only after it matches, delete or stop referencing the `_exact` body and
    update the manifest row to the meaningful symbol.
 
-Generated files under `_exact/generated/` should not be hand-edited except when
-regenerating the bootstrap inventory.
+Generated files under `_exact/generated/` are legacy bootstrap inventory. Do
+not extend or regenerate them as part of semantic recovery.

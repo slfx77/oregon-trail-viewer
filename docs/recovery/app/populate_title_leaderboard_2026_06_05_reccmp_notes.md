@@ -57,3 +57,22 @@ Non-maskable blocker:
 Mask notes:
 - No mask list should be applied while the `eax`/`ecx` reload mismatch remains.
 - All other raw differences in the final artifact are consistent with legal relocation classes: direct calls (`LoadScoreListTrailMicro6`, `strncat`, `_atol`), imported call operands (`wsprintfA`, `GetDlgItem`, `SetWindowTextA`, `LoadStringA`), and relocated data/string operands (`g_resourceModule`, rank format, empty string).
+
+## 2026-06-10 probe battery, verified 2026-07-14
+
+The follow-up source is
+`src/otwin/_recovery/app/populate_title_leaderboard_20260610_probes_wip.cpp`.
+It is default-disabled, contains only VC4-compatible C++, and adds 12 isolated
+node-order/register-pressure variants. An enabled VC4 build completed for every
+variant. Raw 512-byte results were:
+
+- `ProbeV0`, `ProbeV1`, `ProbeV4`, `ProbeV6`, `ProbeW1`, `ProbeW2`,
+  `ProbeW4`, and `ProbeW5`: `90/512` differences, including the same two hard
+  bytes at `0x15a` and `0x15e`.
+- `ProbeV2` and `ProbeW3`: `99/512`.
+- `ProbeV3`: `101/512`.
+- `ProbeV5`: `102/512`.
+
+No variant is promotable. Keep the manifest row on
+`_OtPopulateTitleLeaderboard_0001c210_Wip`; the June 10 file records exhausted
+allocator-shaping directions without introducing ASM.
