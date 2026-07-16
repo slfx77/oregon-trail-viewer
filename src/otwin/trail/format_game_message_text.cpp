@@ -101,7 +101,7 @@ static void __fastcall OtAdvanceCopiedGameDate_0041ac80(
 char* TrailEventTextRuntime_0041aac0_20260603::
     OtFormatGameMessageText_0001ac80_ProductWip(int string_id)
 {
-    volatile short pass;
+    short pass;
     int format_arguments[6];
     char date_text[0x1b];
     char format_text[0x101];

@@ -1,6 +1,6 @@
 # Decompilation + Matching Handoff
 
-State after the 2026-07-15 metrics and strict-link verification. This doc
+State after the 2026-07-16 45% checkpoint and strict-link verification. This doc
 explains how to keep advancing the byte-matching decompilation of
 `Oregon32.exe` / `OREGON32.DLL` within the current tree structure.
 
@@ -13,39 +13,48 @@ explains how to keep advancing the byte-matching decompilation of
   no-ASM policy makes them cleanup debt rather than an accepted fallback.
 - The otmatch pipeline (`tools/otmatch/`) is the authoritative compile for
   recovered code. CMake only builds the host-side tools.
-- Verified 2026-07-15 40% checkpoint: **715/857** functions byte-match the
-  original candidates and **142/857** are explicit readable recovery WIPs,
-  with zero verifier errors or unexpected regressions. No manifest row selects
-  ASM. The provisional policy-compliant score is **26,150/64,499 instructions
-  (40.54%)** and **79,431/207,728 body bytes (38.24%)**. Function count is
-  **715/857 (83.43%)**, but remains a queue metric because the remaining WIP
-  functions are much larger. The EXE contributes 646/788 functions,
-  23,397/61,746 instructions, and 71,666/199,963 body bytes; the DLL contributes
-  all 69 functions, 2,753/2,753 instructions, and 7,765/7,765 body bytes.
-- Excluding the 83 rows with conservative mask debt gives the current
-  mask-shape-audited lower bound: **19,786/64,499 instructions (30.68%)** and
-  **61,315/207,728 body bytes (29.52%)** across 632 functions. The audit covers
-  14,618 masked bytes across 656 rows and reports no unexplained ranges or
-  full-function masks.
+- Verified 2026-07-16 45% checkpoint: the fresh matcher reports **477/857**
+  actual byte matches, **380/857** expected WIP mismatches, and zero verifier
+  errors. Five matching WIP rows remain promotion candidates and receive no
+  policy credit. The accepted score is **472/857 functions**, **29,112/64,499
+  instructions (45.14%)**, and **88,970/207,728 body bytes (42.83%)**.
+  The EXE contributes 403/788 functions, 26,359/61,746 instructions, and
+  81,205/199,963 body bytes; the DLL contributes all 69 functions,
+  2,753/2,753 instructions, and 7,765/7,765 body bytes.
+- Accepted implementations are 271 Product-reachable C++ rows plus 201
+  genuine VC4 toolchain-library rows. Product-unreachable C++, ASM, WIP rows,
+  and zero-byte comparisons receive no credit. The function percentage is a
+  queue metric; the instruction percentage is the five-point cadence headline.
+- The mask audit validates all 4,582 ranges and 18,428 masked bytes across 678
+  masked rows. It reports zero partial/unexplained ranges, zero debt rows, and
+  no full-function masks. This is operand-shape evidence, not proof that every
+  normalized candidate operand names the same target.
 - The last scaffold-backed byte-perfect checkpoint was **856/856** on
   2026-05-21, against the then-856-row manifest. That number describes byte
   coverage, not completed semantic C++.
-- The canonical pure-C++/no-ASM EXE graph now links under VC4 without
-  `/FORCE`: 165 Product objects plus one synthetic CRT anchor, zero recovery
+- The canonical pure-C++/no-ASM EXE graph links under VC4 without
+  `/FORCE`: 206 Product objects plus one synthetic CRT anchor, zero recovery
   objects, zero `_exact` objects, and zero unresolved symbols. It is still an
   incomplete, non-runnable linkability artifact because its synthetic
-  `WinMain` returns 0. Its 3,909,632-byte image is 852,270/3,994,624 bytes
-  (21.335425%) positionally equal to the original whole file; `.text` agreement
-  is 5,770/220,672 bytes (2.614740%). Neither comparison implies byte identity;
-  the whole-file count can vary by a few VC4 linker timestamp bytes.
+  `WinMain` returns 0. Its 3,910,144-byte image is 852,510/3,994,624 bytes
+  (21.341433%) positionally equal to the original whole file; `.text` agreement
+  is 5,707/220,672 positions (2.586191%). Its section layout, import order, and
+  SHA-256 still differ from the original.
 - The DLL product-WIP does link. Its whole-file positional agreement is
   23,599,012/23,601,152 bytes (99.990933%), but that resource-dominated result
   is not a recovered-source completion claim.
-- The 40% session closed ten Product C++ functions: food spoilage, ford/float/
-  ferry outcomes, river-choice processing and finalization, trail-view refresh,
-  action-control synchronization, sprite-buffer pixel sampling, and general-
-  store control layout. It also moved the already-matching dialog-unit scaling
-  helper from a recovery-only TU into the Product tree.
+- The 45% audit/session promoted 28 substantial semantic functions worth 5,020
+  instructions and removed 2,058 instructions of invalid prior credit across
+  271 mostly tiny exact/compiler-fragment rows, for a net gain of 2,962. Major
+  closures include trail event/table/journal work, hunt setup/lifecycle,
+  title/welcome/who-am-I/trail-game dialogs, graphics loading, leaderboard
+  handling, and river-loss processing. Fake menu dispatch dependencies were
+  demoted instead of being retained for their byte shape. A display-capability
+  match that depended on an unreferenced context predecessor was likewise
+  demoted, and the Product audit now rejects compiler-entropy markers.
+- Seven DLL rows formerly represented by handwritten aliases are now anchored
+  to their genuine VC4 `LIBCMT` object identities. This is attribution cleanup;
+  it does not change coverage.
 - Resources are extracted via `tools/otresdump/dump-otwin32.ps1` into
   `resources/otwin32/` (gitignored). Round-trip via `--emit-res` + `link.exe`
   is byte-identical for all 421 readable EXE entries and all 521 DLL entries.
@@ -219,13 +228,15 @@ powershell -NoProfile -ExecutionPolicy Bypass `
   -ManifestPath tools\otmatch\functions.vc40-real-cpp.csv `
   -OriginalPath "Sample\Oregon Trail CD\OTWIN32\Oregon32.exe" `
   -OriginalDllPath "Sample\Oregon Trail CD\OTWIN32\OREGON32.DLL" `
-  -ResultsCsvPath artifacts\otmatch\vc40\mask-audit.csv
+  -ResultsCsvPath artifacts\otmatch\vc40\mask-audit.csv `
+  -RequireValidated
 
 # Report policy-compliant instruction coverage from those exact results
 powershell -NoProfile -ExecutionPolicy Bypass `
   -File tools\otmatch\report-progress-metrics.ps1 `
   -VerifierResultsPath artifacts\otmatch\vc40\function-match-results.csv `
-  -MaskAuditResultsPath artifacts\otmatch\vc40\mask-audit.csv
+  -MaskAuditResultsPath artifacts\otmatch\vc40\mask-audit.csv `
+  -RequireProductReachability
 
 # Enforce the canonical Product source policy and strict symbol closure
 powershell -NoProfile -ExecutionPolicy Bypass `

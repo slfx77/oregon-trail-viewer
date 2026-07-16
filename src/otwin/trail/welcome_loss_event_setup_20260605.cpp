@@ -39,6 +39,12 @@ struct JourneyState_00416120_20260605 {
     short wagon_axle_count;
     short wagon_tongue_count;
 
+    short OtSparePartCount_20260716() const
+    {
+        return static_cast<short>(
+            wagon_axle_count + wagon_tongue_count);
+    }
+
     short OtCountLivingPartyMembersDependency_00416120() const;
 };
 
@@ -139,9 +145,7 @@ extern "C" char* __cdecl OtWelcomePartyNameCommit_20260605_Wip()
         static_cast<short>(
             OtRandomBelow_RealCpp(g_journeyState->wagon_wheel_count + 1));
     short spare_part_count =
-        static_cast<short>(
-            g_journeyState->wagon_axle_count +
-            g_journeyState->wagon_tongue_count);
+        g_journeyState->OtSparePartCount_20260716();
     adjustments->entries[6] =
         static_cast<short>(OtRandomBelow_RealCpp(spare_part_count + 1));
     adjustments->entries[4] =

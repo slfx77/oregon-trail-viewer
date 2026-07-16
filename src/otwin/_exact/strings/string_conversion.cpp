@@ -252,32 +252,8 @@ extern "C" void __cdecl setSBCS_RealCpp()
     g_crtMbcpFlags = 0;
 }
 
-// Moves a pending route-mile adjustment into the applied-mile accumulator.
-extern "C" void __fastcall OtFlushPendingMileageAdjustment_RealCpp(
-    PendingMileageState_0041a100* state)
-{
-    short pending_miles = state->pending_miles;
-    state->pending_miles = 0;
-    state->applied_miles = static_cast<short>(state->applied_miles + pending_miles);
-}
-
-// Decrements two river-animation counters unless the caller marks the tick as skipped.
-void RiverCounterOwner_00428180::OtStepRiverCounterPairA_RealCpp(int flags)
-{
-    if ((flags & 1) == 0) {
-        counters->timer_a = static_cast<short>(counters->timer_a - 2);
-        --counters->timer_b;
-    }
-}
-
-// Same counter-pair update used by a second river-animation phase.
-void RiverCounterOwner_00428180::OtStepRiverCounterPairB_RealCpp(int flags)
-{
-    if ((flags & 1) == 0) {
-        counters->timer_a = static_cast<short>(counters->timer_a - 2);
-        --counters->timer_b;
-    }
-}
+// The accepted mileage, compact river-state, grave-state, and CRT helper
+// bodies now live in strict Product translation units.
 
 // Counts characters up to either a nul terminator or a maximum count.
 extern "C" unsigned int __cdecl _strncnt_RealCpp(const char* text, unsigned int max_count)
@@ -310,46 +286,6 @@ extern "C" char* __cdecl __strdup_RealCpp(const char* text)
     }
 
     return duplicate;
-}
-
-// Resolves CRT code-page sentinels to the current Windows ANSI/OEM code page.
-extern "C" unsigned int __cdecl getSystemCP_RealCpp(int code_page)
-{
-    g_crtCodePageUsesSystemDefault = 0;
-
-    if (code_page == -2) {
-        g_crtCodePageUsesSystemDefault = 1;
-        return PTR_GetACP_00433f00();
-    }
-
-    if (code_page == -3) {
-        g_crtCodePageUsesSystemDefault = 1;
-        return PTR_GetOEMCP_00433f00();
-    }
-
-    if (code_page == -4) {
-        g_crtCodePageUsesSystemDefault = 1;
-        return g_crtCurrentMbCodePage;
-    }
-
-    return static_cast<unsigned int>(code_page);
-}
-
-// Converts known DBCS code pages to the locale IDs used by the VC runtime.
-extern "C" unsigned int __cdecl _CPtoLCID_RealCpp(unsigned int code_page)
-{
-    switch (code_page) {
-    case 932:
-        return 0x411;
-    case 936:
-        return 0x804;
-    case 949:
-        return 0x412;
-    case 950:
-        return 0x404;
-    default:
-        return 0;
-    }
 }
 
 // Finds the CRT signal table entry for a signal number.
@@ -395,20 +331,6 @@ extern "C" int __cdecl x_ismbbtype_RealCpp(
     }
 
     return 1;
-}
-
-// Releases a CRT stream's owned buffer and clears its buffering state.
-extern "C" void __cdecl __freebuf_RealCpp(OtCrtStream_00432030* stream)
-{
-    int flags = stream->flags;
-
-    if ((flags & 0x83) != 0 && (flags & 8) != 0) {
-        OtFreeDependency_00432030(stream->base);
-        stream->cursor = 0;
-        stream->flags &= 0xfffffbf7;
-        stream->base = 0;
-        stream->count = 0;
-    }
 }
 
 // Displays the river-crossing view and draws the base bitmap plus overlay state.
@@ -471,20 +393,6 @@ void TrailProgressView_0042c0b0::OtComputeTrailProgressRange_RealCpp(
     }
 
     *last_mile = g_journeyState->current_route_mile - *first_mile + marker;
-}
-
-// Clears the river/travel scratch block after the leading vtable/state word.
-RiverZeroBlock_0042fd80* RiverZeroBlock_0042fd80::OtClearRiverZeroBlock_RealCpp()
-{
-    memset(dwords, 0, sizeof(dwords) + sizeof(tail));
-    return this;
-}
-
-// Initializes the grave-site runtime block before loading grave records.
-GraveSiteRuntime_00411ee0* GraveSiteRuntime_00411ee0::OtInitGraveSiteRuntime_RealCpp()
-{
-    active_grave_index = -1;
-    return this;
 }
 
 #pragma optimize("", on)

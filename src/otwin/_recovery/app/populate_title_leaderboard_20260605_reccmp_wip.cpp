@@ -146,11 +146,11 @@ OtPopulateTitleLeaderboard_0001c210_20260605_ReccmpWip(
                         100);
                 }
 
+                SetWindowTextA(
+                    GetDlgItem(dialog, row + 0x406),
+                    scratch.rank_prefix);
                 secondary_text += sizeof(TrailGameListEntry_0041c210);
                 ++row;
-                SetWindowTextA(
-                    GetDlgItem(dialog, row + 0x405),
-                    scratch.rank_prefix);
             } while (score_list->count > row);
         }
     }

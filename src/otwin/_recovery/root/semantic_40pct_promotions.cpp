@@ -84,7 +84,7 @@ struct TrailOverlayCaptionState_0042fe90 {
     int line_count;
     TrailOverlayCaptionResource_0042fe90 resource_text;
 
-    int OtFormatTrailOverlayCaption_RealCpp();
+    int OtFormatTrailOverlayCaption_RecoveryOracle();
 };
 
 struct JourneyRouteStopFlags_0042a3d0 {
@@ -139,7 +139,7 @@ struct TrailAnimationFrameState_0042a3d0 {
     char reserved_a50[4];
     int overlay_phase;
 
-    void OtRefreshTrailAnimationFrame_RealCpp(void* owner_window);
+    void OtRefreshTrailAnimationFrame_RecoveryOracle(void* owner_window);
     void OtRefreshTrailTravelView_RealCpp(void* owner_window);
 };
 
@@ -210,7 +210,7 @@ struct TrailGameDialogOwnedResources_0042a6f0 {
     TrailOwnedTravelOverlay_0042a6f0* travel_overlay;
     TrailOwnedRiverView_0042a6f0* river_view;
 
-    void OtDestroyTrailGameDialogOwnedResources_RealCpp();
+    void OtDestroyTrailGameDialogOwnedResources_RecoveryOracle();
 };
 #pragma pack(pop)
 
@@ -391,7 +391,7 @@ extern "C" int __cdecl OtRiverEnsureScratchBuffer_RealCpp()
 
 // Refreshes the active trail animation layer without repainting the full
 // trail dialog: river overlay, overland travel overlay, or pending stop art.
-void TrailAnimationFrameState_0042a3d0::OtRefreshTrailAnimationFrame_RealCpp(
+void TrailAnimationFrameState_0042a3d0::OtRefreshTrailAnimationFrame_RecoveryOracle(
     void* owner_window)
 {
     void* window = owner_window;
@@ -495,7 +495,7 @@ int TrailSceneStopState_0042a480::OtHandleTrailSceneStop_RecoveryOracle(
 // Releases the owned helper objects that hang off the trail gameplay dialog
 // state, after probing the two callback slots that the original checks first.
 void TrailGameDialogOwnedResources_0042a6f0::
-    OtDestroyTrailGameDialogOwnedResources_RealCpp()
+    OtDestroyTrailGameDialogOwnedResources_RecoveryOracle()
 {
     register TrailGameDialogOwnedResources_0042a6f0* state = this;
     register int (__stdcall *is_bad_code)(void*) = PTR_IsBadCodePtr_0042a6f0;
@@ -539,7 +539,7 @@ void TrailGameDialogOwnedResources_0042a6f0::
 
 // Loads the fixed trail-overlay caption resource into the inline caption
 // buffer and marks the resource as containing ten caption rows.
-int TrailOverlayCaptionState_0042fe90::OtFormatTrailOverlayCaption_RealCpp()
+int TrailOverlayCaptionState_0042fe90::OtFormatTrailOverlayCaption_RecoveryOracle()
 {
     register TrailOverlayCaptionState_0042fe90* caption = this;
     register void* find_resource = (void*)PTR_FindResourceA_0042fe90;

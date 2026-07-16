@@ -593,3 +593,37 @@ found in this pass. The best candidate remains
 `_OtMoveControlToDialogCoordsTailVolatileRectRegisterArgsAliasOn_20260604_Wip`
 at `53/170`; the remaining non-maskable bytes are still real register and
 instruction scheduling differences, not address operands.
+
+## 2026-07-16 Product migration
+
+The runnable Product graph now uses the minimal pure-C++ implementation in
+`src/otwin/app/move_control_to_dialog_coords_runtime.cpp`. It calls the live
+USER32 imports directly and does not use function-pointer surrogates, aliasing
+flags, neighboring probe functions, or translation-unit context shaping.
+
+Full-graph VC4 measurement:
+
+```text
+symbol: _OtMoveControlToDialogCoords_00401480_Product
+candidate RVA: 0x00039370
+original size: 170 bytes
+candidate body size: 158 bytes
+raw residual: 152/170
+first hard difference: 0x05
+validated masks retained: none
+```
+
+The retained Product implementation is intentionally less byte-close than the
+historical `53/170` recovery probe because that probe depended on surrogate
+function-pointer globals and non-default alias/context conditions. The Product
+shape is executable and semantically direct.
+
+Hard codegen differences begin with the callee-saved register allocation. The
+original assigns dialog/control-id/GetDlgItem to ESI/EDI/EBX; the minimal TU
+assigns them to EDI/EBX/ESI. That permutation changes the first argument load,
+both validation calls, the repeated `GetDlgItem` calls, and the final
+`SetWindowPos` setup. The candidate also schedules both `ScreenToClient` calls
+and the rectangle arithmetic differently, then ends 12 bytes before the
+original body. No address mask is retained because the corresponding import
+operands are not aligned at the same instruction offsets in the candidate;
+masking the original operands would hide candidate opcodes or tail bytes.

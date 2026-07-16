@@ -17,7 +17,7 @@ struct HuntSceneJourneyState_00412ee0 {
 #pragma pack(pop)
 
 extern "C" int g_waveAudioAvailable;
-extern "C" HuntSceneJourneyState_00412ee0* volatile g_journeyState;
+extern "C" HuntSceneJourneyState_00412ee0* g_journeyState;
 
 #pragma optimize("s", off)
 #pragma optimize("t", on)

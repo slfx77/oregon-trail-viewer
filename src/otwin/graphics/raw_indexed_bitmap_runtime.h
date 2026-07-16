@@ -6,13 +6,14 @@
 #endif
 
 typedef void* OtModuleHandle_00410490;
+struct SpriteBitmapInfo_004107b0_Product;
 
 #pragma pack(push, 1)
 struct RawIndexedBitmap_00410490_Product {
     unsigned long indexed_pixels_handle;
     unsigned char* indexed_pixels;
     unsigned long bitmap_info_handle;
-    void* bitmap_info;
+    SpriteBitmapInfo_004107b0_Product* bitmap_info;
     int height;
     int width;
     int last_x;

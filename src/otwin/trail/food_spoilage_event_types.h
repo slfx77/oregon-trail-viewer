@@ -14,13 +14,6 @@ struct TrailEventRunner_00417a10 {
 
     void OtPrimeActiveTrailEventContextDependency_00417a10();
     void OtRunFoodSpoilageEvent_00417a10_RealCpp();
-    void OtRunFoodSpoilageEventAlt1_00417a10_RealCpp();
-    void OtRunFoodSpoilageEventAlt2_00417a10_RealCpp();
-    void OtRunFoodSpoilageEventAlt3_00417a10_RealCpp();
-    void OtRunFoodSpoilageEventAlt4_00417a10_RealCpp();
-    void OtRunFoodSpoilageEventAlt5_00417a10_RealCpp();
-    void OtRunFoodSpoilageEventAlt6_00417a10_RealCpp();
-    void OtRunFoodSpoilageEventAlt7_00417a10_RealCpp();
 };
 #pragma pack(pop)
 

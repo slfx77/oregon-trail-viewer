@@ -7,7 +7,7 @@
 #pragma pack(push, 1)
 struct SpriteBufferSampler_00410cf0_47pct {
     char reserved_00[8];
-    unsigned char* volatile source_pixels;
+    unsigned char* source_pixels;
     unsigned short source_frame;
     unsigned short source_columns_per_row;
     char reserved_10[0x1c];

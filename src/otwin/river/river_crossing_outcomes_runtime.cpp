@@ -4,6 +4,8 @@
 #error "This product source must be compiled with 32-bit MSVC."
 #endif
 
+#include "../trail/trail_event_text_pointers.h"
+
 extern "C" int __cdecl OtRandomBelow_RealCpp(int upper_bound);
 extern "C" short* __fastcall OtClearEventAdjustmentList_RealCpp(
     short* adjustments);
@@ -32,8 +34,6 @@ extern "C" void* g_activeRouteDescriptor;
 extern "C" short g_riverCrossingPromptMode_0040ec30;
 extern "C" short g_riverCrossingChoice_0040ec30;
 extern "C" short g_riverCrossingDialogResult_0040ec30;
-extern "C" const char* g_trailEventPrimaryText;
-extern "C" const char* g_trailEventSecondaryText;
 
 #pragma pack(push, 1)
 struct JourneyRiverOutcomeState_0040f000_ProductWip {
@@ -66,29 +66,31 @@ struct RouteRiverOutcomeState_0040f270_ProductWip {
 struct EventAdjustmentListFormatter_0041a320 {
     short entries[13];
 
+    void OtApplyLossEventAdjustmentListDependency_0040f000_Product();
     short OtFormatEventAdjustmentList_0041a320_RealCpp(
         const char* person_event_text);
 };
 
 struct TrailEventTextRuntime_0041aac0_20260603 {
     void* first_argument;
+    char reserved_004[0x68];
+    char prompt_text[0x190];
+    char followup_text[1];
+
     char* OtFormatGameMessageText_0001ac80_ProductWip(int string_id);
 };
 #pragma pack(pop)
 
 extern "C" TrailEventTextRuntime_0041aac0_20260603
     g_trailEventRuntimeState;
-#define g_trailEventPromptText \
-    (reinterpret_cast<const char*>(&g_trailEventRuntimeState) + 0x6c)
-#define g_trailEventFollowupText \
-    (reinterpret_cast<const char*>(&g_trailEventRuntimeState) + 0x1fc)
 
 static __inline void OtFinalizeRiverCrossingChoice_SetPromptPointers()
 {
-    (*reinterpret_cast<const char* volatile*>(&g_trailEventPrimaryText) =
-         g_trailEventPromptText,
-     *reinterpret_cast<const char* volatile*>(&g_trailEventSecondaryText) =
-         g_trailEventFollowupText);
+    TrailEventTextRuntime_0041aac0_20260603& runtime =
+        g_trailEventRuntimeState;
+
+    (g_trailEventTextPointers.primary = runtime.prompt_text,
+     g_trailEventTextPointers.secondary = runtime.followup_text);
 }
 
 #pragma data_seg(".otdat")
@@ -99,85 +101,134 @@ short g_eventAdjustmentFormattedCount_0040f000_Product = 0;
 extern "C" __declspec(allocate(".otdat"))
 int g_riverResultPromptStringId = 0;
 extern "C" __declspec(allocate(".otdat"))
-const char* g_trailEventSecondaryText = 0;
+int (__stdcall *PTR_LoadStringA_0040f000_Product)(
+    void* instance,
+    unsigned int string_id,
+    char* buffer,
+    int buffer_max) = LoadStringA;
 #pragma data_seg()
+
+#pragma code_seg(".otsem")
+void EventAdjustmentListFormatter_0041a320::
+    OtApplyLossEventAdjustmentListDependency_0040f000_Product()
+{
+    OtApplyLossEventAdjustmentList_0041a660_ProductWip(entries);
+}
+#pragma code_seg()
+
+#pragma optimize("s", off)
+#pragma optimize("t", on)
 
 extern "C" void __cdecl OtRollRiverCrossingOxLosses_0040f180_Product(
     short probability,
     short* loss_adjustment)
 {
-    JourneyRiverOutcomeState_0040f000_ProductWip* journey =
-        static_cast<JourneyRiverOutcomeState_0040f000_ProductWip*>(
-            g_journeyState);
     short roll_index = 0;
 
-    if (journey->oxen_count > 0) {
+    if (static_cast<JourneyRiverOutcomeState_0040f000_ProductWip*>(
+            g_journeyState)->oxen_count > 0) {
         do {
             if (OtRandomBelow_RealCpp(100) < probability) {
                 *loss_adjustment =
                     static_cast<short>(*loss_adjustment + 1);
-                journey->oxen_sick = 0;
+                static_cast<JourneyRiverOutcomeState_0040f000_ProductWip*>(
+                    g_journeyState)->oxen_sick = 0;
             }
             ++roll_index;
-        } while (roll_index < journey->oxen_count);
+        } while (
+            roll_index <
+            static_cast<JourneyRiverOutcomeState_0040f000_ProductWip*>(
+                g_journeyState)->oxen_count);
     }
 }
+
+#pragma optimize("", on)
+
+#pragma optimize("s", off)
+#pragma optimize("t", on)
 
 extern "C" int __cdecl
 OtResolveRiverCrossingLossAdjustmentList_0040f000_ProductWip(
     short probability,
     short* loss_adjustments)
 {
-    JourneyRiverOutcomeState_0040f000_ProductWip* journey =
-        static_cast<JourneyRiverOutcomeState_0040f000_ProductWip*>(
-            g_journeyState);
-    register int roll_probability = probability;
+    register int roll_probability;
+    int member_index;
     char drowned_text[12];
 
-    LoadStringA(g_appInstance, 0x3af, drowned_text, 10);
+    PTR_LoadStringA_0040f000_Product(
+        g_appInstance,
+        0x3af,
+        drowned_text,
+        10);
+    roll_probability = probability;
 
     if (OtRandomBelow_RealCpp(100) < roll_probability) {
         loss_adjustments[1] = static_cast<short>(
-            OtRandomBelow_RealCpp(journey->clothing + 1));
+            OtRandomBelow_RealCpp(
+                static_cast<JourneyRiverOutcomeState_0040f000_ProductWip*>(
+                    g_journeyState)->clothing +
+                1));
     }
     if (OtRandomBelow_RealCpp(100) < roll_probability) {
         loss_adjustments[2] = static_cast<short>(
-            OtRandomBelow_RealCpp(journey->ammunition + 1));
+            OtRandomBelow_RealCpp(
+                static_cast<JourneyRiverOutcomeState_0040f000_ProductWip*>(
+                    g_journeyState)->ammunition +
+                1));
     }
     if (OtRandomBelow_RealCpp(100) < roll_probability) {
         loss_adjustments[3] = static_cast<short>(
-            OtRandomBelow_RealCpp(journey->wagon_wheels + 1));
+            OtRandomBelow_RealCpp(
+                static_cast<JourneyRiverOutcomeState_0040f000_ProductWip*>(
+                    g_journeyState)->wagon_wheels +
+                1));
     }
     if (OtRandomBelow_RealCpp(100) < roll_probability) {
         loss_adjustments[4] = static_cast<short>(
-            OtRandomBelow_RealCpp(journey->wagon_axles + 1));
+            OtRandomBelow_RealCpp(
+                static_cast<JourneyRiverOutcomeState_0040f000_ProductWip*>(
+                    g_journeyState)->wagon_axles +
+                1));
     }
     if (OtRandomBelow_RealCpp(100) < roll_probability) {
         loss_adjustments[5] = static_cast<short>(
-            OtRandomBelow_RealCpp(journey->wagon_tongues + 1));
+            OtRandomBelow_RealCpp(
+                static_cast<JourneyRiverOutcomeState_0040f000_ProductWip*>(
+                    g_journeyState)->wagon_tongues +
+                1));
     }
     if (OtRandomBelow_RealCpp(100) < roll_probability) {
         loss_adjustments[6] = static_cast<short>(OtRandomBelow_RealCpp(
             static_cast<short>(
-                journey->food_from_plants + journey->food_from_hunting) +
+                static_cast<JourneyRiverOutcomeState_0040f000_ProductWip*>(
+                    g_journeyState)->food_from_plants +
+                static_cast<JourneyRiverOutcomeState_0040f000_ProductWip*>(
+                    g_journeyState)->food_from_hunting) +
             1));
     }
 
-    OtApplyLossEventAdjustmentList_0041a660_ProductWip(loss_adjustments);
+    reinterpret_cast<EventAdjustmentListFormatter_0041a320*>(
+        loss_adjustments)->
+            OtApplyLossEventAdjustmentListDependency_0040f000_Product();
+    member_index = 8;
     g_eventAdjustmentFormattedCount_0040f000_Product =
         reinterpret_cast<EventAdjustmentListFormatter_0041a320*>(
             loss_adjustments)->OtFormatEventAdjustmentList_0041a320_RealCpp(
             drowned_text);
 
-    for (short member_index = 8; member_index < 13; ++member_index) {
+    do {
         if (loss_adjustments[member_index] != 0) {
             OtQueuePartyDeathEventForMember_RealCpp(
                 static_cast<short>(member_index - 8));
         }
-    }
+        ++member_index;
+    } while (member_index < 13);
 
     return OtHasEventAdjustmentEntries_RealCpp(loss_adjustments);
 }
+
+#pragma optimize("", on)
 
 #pragma code_seg(".otsem")
 #pragma optimize("s", off)

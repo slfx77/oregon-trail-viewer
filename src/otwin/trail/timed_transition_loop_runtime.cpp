@@ -4,19 +4,11 @@
 #error "This product source must be compiled with 32-bit MSVC."
 #endif
 
-extern "C" __declspec(dllimport) unsigned long __stdcall GetTickCount();
-extern "C" void __cdecl OtNoopCallback_0042aac0_RealCpp();
+#include "timed_transition_state.h"
 
-#pragma pack(push, 1)
-struct TimedTransitionState_0042dfa0_ProductWip {
-    char reserved_000[0xa2c];
-    int frame;
+extern "C" __declspec(dllimport) unsigned long __stdcall timeGetTime();
 
-    int OtRunTimedTransitionLoop_0042dfa0_ProductWip(int unused);
-};
-#pragma pack(pop)
-
-#pragma comment(lib, "kernel32.lib")
+#pragma comment(lib, "winmm.lib")
 
 #pragma code_seg(".otsem")
 #pragma optimize("s", off)
@@ -25,19 +17,17 @@ struct TimedTransitionState_0042dfa0_ProductWip {
 int TimedTransitionState_0042dfa0_ProductWip::
     OtRunTimedTransitionLoop_0042dfa0_ProductWip(int)
 {
-    register TimedTransitionState_0042dfa0_ProductWip* state = this;
-    register unsigned long (__stdcall *get_tick)() = GetTickCount;
-    unsigned long start_tick = get_tick();
+    unsigned long start_tick = timeGetTime();
 
-    state->frame = 1;
+    frame = 1;
     for (;;) {
-        unsigned long elapsed = get_tick() - start_tick;
+        unsigned long elapsed = timeGetTime() - start_tick;
         if (elapsed >= 2000) {
             break;
         }
 
         if (elapsed % 200 == 0) {
-            ++state->frame;
+            ++frame;
             OtNoopCallback_0042aac0_RealCpp();
         }
     }

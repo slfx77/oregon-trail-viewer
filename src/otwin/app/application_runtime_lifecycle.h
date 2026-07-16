@@ -44,6 +44,7 @@ public:
     unsigned int overlay_timer;
     int should_start_overlay_timer;
 
+    void OtInitPaletteBrushes_Product_00403530();
     MainWindowRuntimeObject_00405a40();
     ~MainWindowRuntimeObject_00405a40();
 };

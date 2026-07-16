@@ -12,8 +12,10 @@ extern "C" short __cdecl OtChooseFerryRiverResultDependency_RealCpp();
 extern "C" short g_riverCrossingChoice;
 extern "C" short g_riverCrossingDialogResult;
 extern "C" int g_riverResultPromptStringId;
+// Compatibility storage for historical recovery/_exact candidates. Product
+// code owns the recovered adjacent pair as g_trailEventTextPointers.
 extern "C" const char* g_trailEventPrimaryText;
-extern "C" const char* g_trailEventSecondaryText;
+extern "C" const char* g_trailEventSecondaryText = 0;
 extern "C" const char g_trailEventPromptText[];
 extern "C" const char g_trailEventFollowupText[];
 

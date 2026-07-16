@@ -348,25 +348,6 @@ foreach ($sourceRecord in $sourceRecords) {
     $compileArgs = @()
     $compileArgs += $toolchainConfig.CompileFlags
     $compileArgs += $optimizationFlag
-    # /FI entropy_otwin.h — TU-level perturbation header (LEGO Island
-    # "compiler entropy" technique). See src/otwin/entropy_otwin.h.
-    # Skip for files under src/otwin/_exact/generated/ which are naked-asm
-    # scaffolds whose bytes must not shift.
-    if (-not ($sourceFile.FullName -like "*\src\otwin\_exact\generated\*")) {
-        $entropyPath = Join-Path $repoRoot "src\otwin\entropy_otwin.h"
-        if (Test-Path $entropyPath) {
-            $compileArgs += "/FI"
-            $compileArgs += $entropyPath
-        }
-    }
-    # Per-file C2 backend flags (cl.exe /d2...). Found via strings on c2.exe.
-    # Apply only when a specific TU benefits — global flag application breaks
-    # too many already-matching siblings. None active currently; see
-    # docs/research/c2-flag-surface.md for the full sweep findings. The
-    # block below is the template for re-enabling a per-file flag.
-    # if ($sourceFile.FullName -like "*\src\otwin\<subdir>\<file>.cpp") {
-    #     $compileArgs += "/d2norecy"
-    # }
     if ($sourceFile.Name -eq "positioned_bitmap_eh_recovery.cpp") {
         $compileArgs += "/GX"
     }
@@ -403,7 +384,31 @@ foreach ($sourceRecord in $sourceRecords) {
     if ($sourceFile.Name -eq "destroy_hunt_dialog_state_20260602_wip.cpp") {
         $compileArgs += "/GX"
     }
+    if ($sourceFile.Name -eq "destroy_hunt_dialog_state.cpp") {
+        $compileArgs += "/GX"
+    }
+    if ($sourceFile.Name -eq "create_init_hunt_dialog_state.cpp") {
+        $compileArgs += "/GX"
+    }
+    if ($sourceFile.Name -eq "init_trail_event_dialog.cpp") {
+        $compileArgs += "/GX"
+    }
+    if ($sourceFile.Name -eq "init_trail_game_dialog.cpp") {
+        $compileArgs += "/GX"
+    }
+    if ($sourceFile.Name -eq "init_welcome_dialog.cpp") {
+        $compileArgs += "/GX"
+    }
+    if ($sourceFile.Name -eq "init_title_dialog.cpp") {
+        $compileArgs += "/GX"
+    }
+    if ($sourceFile.Name -eq "init_who_am_i_dialog.cpp") {
+        $compileArgs += "/GX"
+    }
     if ($sourceFile.Name -eq "setup_init_hunt_dialog_20260605_wip.cpp") {
+        $compileArgs += "/GX"
+    }
+    if ($sourceFile.Name -eq "setup_init_hunt_dialog.cpp") {
         $compileArgs += "/GX"
     }
     if ($sourceFile.Name -eq "init_landmark_display_20260603b_wip.cpp") {
@@ -421,9 +426,8 @@ foreach ($sourceRecord in $sourceRecords) {
     if ($sourceFile.Name -eq "wagon_fire_event_20260604.cpp") {
         $compileArgs += "/GX"
     }
-    if ($sourceFile.Name -eq "abandoned_wagon_event_20260602_wip.cpp") {
+    if ($sourceFile.Name -eq "abandoned_wagon_event.cpp") {
         $compileArgs += "/GX"
-        $compileArgs += "/DOTWIN_ENABLE_ABANDONED_WAGON_EVENT_20260602_WIP=1"
     }
     if ($sourceFile.Name -eq "trail_event_roll_table_cursor_20260605.cpp") {
         $compileArgs += "/GX"
@@ -439,9 +443,6 @@ foreach ($sourceRecord in $sourceRecords) {
     }
     if ($sourceFile.Name -eq "run_theft_event_20260605.cpp") {
         $compileArgs += "/GX"
-    }
-    if ($sourceFile.Name -eq "update_trail_mode_after_action_20260604.cpp") {
-        $compileArgs += "/d2nojmp"
     }
     if ($sourceFile.Name -eq "scaffold_drain_to_50_wip.cpp") {
         $compileArgs += "/Oy-"
@@ -462,6 +463,14 @@ $linkArgs += $ExtraLinkFlags
 $linkArgs += "/MAP:$(Split-Path -Leaf $mapPath)"
 $linkArgs += "/PDB:$((Split-Path -Leaf $dllPath) -replace '\.dll$', '.pdb')"
 $linkArgs += "/OUT:$(Split-Path -Leaf $dllPath)"
+
+# Resolve the forced WinMain CRT anchor before LIBC.LIB sees semantic bodies
+# that reference startup-owned globals such as __error_mode.  Without this
+# command-line force, the library can extract crt0.obj first and later extract
+# wincrt0.obj for the anchor pragma, producing duplicate startup globals.  Keep
+# the established candidate-object order unchanged because candidate_rva rows
+# and compiler-generated funclet layout depend on that order.
+$linkArgs += "/INCLUDE:_WinMainCRTStartup"
 $linkArgs += ($objectPaths | ForEach-Object { Split-Path -Leaf $_ })
 
 Invoke-LinkInWorkingDirectory `

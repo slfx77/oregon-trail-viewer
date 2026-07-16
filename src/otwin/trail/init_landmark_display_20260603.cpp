@@ -52,7 +52,7 @@ extern "C" __declspec(dllimport) HWND_00405bd0 __stdcall CreateWindowExA(
 #pragma comment(lib, "user32.lib")
 
 extern "C" void* g_resourceModule;
-extern "C" void* __cdecl OtAllocateNewBlock_RealCpp(unsigned int volatile bytes);
+extern "C" void* __cdecl OtAllocateNewBlock_RealCpp(unsigned int bytes);
 
 extern "C" const char g_initLandmarkStaticClass_00405bd0_20260603[] = "STATIC";
 extern "C" const char g_initLandmarkLoadErrorText_00405bd0_20260603[] =

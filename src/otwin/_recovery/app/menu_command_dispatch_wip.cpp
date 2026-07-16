@@ -1,4 +1,8 @@
-// Focused semantic promotion for the small application menu-command dispatcher.
+// Honest partial recovery of the compact application menu dispatcher.
+//
+// The 0x85 About-dialog branch remains deferred until OtAboutDialogProc at
+// 0x0041afa0 has a real Product implementation.  The other three commands use
+// their canonical Win32 and Product dependencies.
 
 #if !defined(_MSC_VER) || !defined(_M_IX86)
 #error "This match-candidate file must be compiled with 32-bit MSVC."
@@ -15,21 +19,14 @@ struct MenuCommandDispatcher_00404ed0 {
 };
 #pragma pack(pop)
 
-extern "C" const char* g_primaryHelpFile_00404ed0 = 0;
-extern "C" const char g_secondaryHelpFile_00404ed0[1] = {0};
-extern "C" void* g_resourceModule_00404ed0 = 0;
+extern "C" const char g_oregonHelpFile_00404ed0[] = "oregon.hlp";
+extern "C" const char g_windowsHelpFile_00404ed0[] = "winhelp.hlp";
 
 extern "C" __declspec(dllimport) int __stdcall WinHelpA(
     void* window,
     const char* help_file,
     unsigned int command,
     unsigned long data);
-extern "C" __declspec(dllimport) int __stdcall DialogBoxParamA(
-    void* instance,
-    const void* template_name,
-    void* parent_window,
-    void* dialog_proc,
-    long init_param);
 
 #pragma comment(lib, "user32.lib")
 
@@ -40,31 +37,18 @@ struct SceneModeMessageState_00403320 {
 
     long OtSendSceneModeMessage_00403320_RealCpp();
 };
-extern "C" int __stdcall OtMenuDialogProc_00404ed0(
-    void* dialog,
-    unsigned int message,
-    unsigned int wparam,
-    long lparam);
 
 #pragma optimize("s", off)
 #pragma optimize("t", on)
 
-extern "C" int __stdcall OtMenuDialogProc_00404ed0(
-    void*,
-    unsigned int,
-    unsigned int,
-    long)
-{
-    return 0;
-}
-
-int MenuCommandDispatcher_00404ed0::OtDispatchMenuCommand_82_85_00404ed0_RealCpp(
+int MenuCommandDispatcher_00404ed0::
+    OtDispatchMenuCommand_82_85_00404ed0_RealCpp(
     unsigned int command_id,
     long)
 {
     switch (command_id & 0x0ffff) {
     case 0x82:
-        WinHelpA(owner_window, g_primaryHelpFile_00404ed0, 3, 0);
+        WinHelpA(owner_window, g_oregonHelpFile_00404ed0, 3, 0);
         return 0;
 
     case 0x83:
@@ -73,16 +57,11 @@ int MenuCommandDispatcher_00404ed0::OtDispatchMenuCommand_82_85_00404ed0_RealCpp
         return 0;
 
     case 0x84:
-        WinHelpA(owner_window, g_secondaryHelpFile_00404ed0, 4, 0);
+        WinHelpA(owner_window, g_windowsHelpFile_00404ed0, 4, 0);
         return 0;
 
     case 0x85:
-        DialogBoxParamA(
-            g_resourceModule_00404ed0,
-            (const void*)0x00c8,
-            owner_window,
-            OtMenuDialogProc_00404ed0,
-            0);
+        // Deferred: OtAboutDialogProc_0001afa0 is still recovery WIP.
         break;
     }
 

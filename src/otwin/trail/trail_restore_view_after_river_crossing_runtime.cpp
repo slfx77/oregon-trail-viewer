@@ -23,6 +23,7 @@ extern "C" __declspec(dllimport) unsigned int __stdcall RealizePalette(
 extern "C" __declspec(dllimport) int __stdcall ReleaseDC(
     void* window,
     void* dc);
+
 extern "C" __declspec(dllimport) void* __stdcall GetParent(void* window);
 extern "C" __declspec(dllimport) void* __stdcall GetMenu(void* window);
 extern "C" __declspec(dllimport) int __stdcall EnableMenuItem(
@@ -104,6 +105,9 @@ struct RiverCrossingOwnedState_0042c180_ProductWip {
     char reserved_07c[0x10];
     void* backdrop_bitmap;
     void* sprites[8];
+
+    void OtStopSfxAndWaveAudio_0042c180_Product();
+    void OtDestroyRiverCrossingOwnedState_0042c180_Product();
 };
 
 struct TrailUiState_0042b370 {
@@ -145,10 +149,17 @@ static void OtDeleteRiverCrossingSprite_0042c180(void* sprite)
     }
 }
 
-static void OtDestroyRiverCrossingOwnedState_0042c180(
-    RiverCrossingOwnedState_0042c180_ProductWip* state)
+void RiverCrossingOwnedState_0042c180_ProductWip::
+OtStopSfxAndWaveAudio_0042c180_Product()
+{
+    OtStopSfxAndWaveAudio_RealCpp();
+}
+
+void RiverCrossingOwnedState_0042c180_ProductWip::
+OtDestroyRiverCrossingOwnedState_0042c180_Product()
 {
     int index;
+    RiverCrossingOwnedState_0042c180_ProductWip* state = this;
 
     if (state->crash_sound_resource != 0) {
         FreeResource(state->crash_sound_resource);
@@ -186,22 +197,19 @@ static void OtDestroyRiverCrossingOwnedState_0042c180(
     }
 
     DestroyWindow(state->caption_window);
-    operator delete(state);
 }
 
 void TrailUiState_0042b370::
 OtRestoreTrailViewAfterRiverCrossing_0042c180_ProductWip(
     void* owner_window)
 {
-    register TrailUiState_0042b370* state = this;
-    register void* owner = owner_window;
     int first_progress;
     int last_progress;
-    void* dc;
-    void* parent;
-    void* menu;
+    register TrailUiState_0042b370* state = this;
 
-    OtStopSfxAndWaveAudio_RealCpp();
+    state->river_crossing->OtStopSfxAndWaveAudio_0042c180_Product();
+
+    register void* owner = owner_window;
     state->river_crossing_mode = 0;
     reinterpret_cast<TrailAnimationState_0042d460*>(state)
         ->OtSyncTrailActionControls_RealCpp(owner, 1);
@@ -214,17 +222,21 @@ OtRestoreTrailViewAfterRiverCrossing_0042c180_ProductWip(
     state->trail_journal->OtAppendTrailJournalText_0040f950_ProductWip(
         &g_trailStatusDirty_0043b89c);
 
-    if (state->river_crossing != 0) {
-        OtDestroyRiverCrossingOwnedState_0042c180(state->river_crossing);
-        state->river_crossing = 0;
+    register RiverCrossingOwnedState_0042c180_ProductWip* crossing =
+        state->river_crossing;
+    if (crossing != 0) {
+        crossing->OtDestroyRiverCrossingOwnedState_0042c180_Product();
+        operator delete(crossing);
     }
+
+    state->river_crossing = 0;
 
     reinterpret_cast<TrailProgressView_0042c0b0_Product*>(state)
         ->OtComputeTrailProgressRange_0042c0b0_Product(
             &first_progress,
             &last_progress);
 
-    dc = GetDC(owner);
+    void* dc = GetDC(owner);
     SelectPalette(dc, g_gamePalette, 0);
     RealizePalette(dc);
     state->travel_scene->OtRenderTrailTravelScene_00006510_RealCpp(
@@ -240,13 +252,11 @@ OtRestoreTrailViewAfterRiverCrossing_0042c180_ProductWip(
         last_progress);
     ReleaseDC(owner, dc);
 
-    parent = GetParent(owner);
-    menu = GetMenu(parent);
-    EnableMenuItem(menu, 0, 0x400);
-    EnableMenuItem(menu, 1, 0x400);
-    EnableMenuItem(menu, 2, 0x400);
-    EnableMenuItem(menu, 3, 0x400);
-    DrawMenuBar(parent);
+    EnableMenuItem(GetMenu(GetParent(owner)), 0, 0x400);
+    EnableMenuItem(GetMenu(GetParent(owner)), 1, 0x400);
+    EnableMenuItem(GetMenu(GetParent(owner)), 2, 0x400);
+    EnableMenuItem(GetMenu(GetParent(owner)), 3, 0x400);
+    DrawMenuBar(GetParent(owner));
 }
 
 #pragma code_seg()

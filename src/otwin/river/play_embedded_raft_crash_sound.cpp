@@ -5,6 +5,7 @@
 #endif
 
 #include "river_runtime.h"
+#include "raft_crash_sound_state.h"
 
 extern "C" void* g_appInstance;
 extern "C" int g_waveAudioAvailable;
@@ -13,22 +14,14 @@ extern "C" void __cdecl OtCloseWaveAudioDevice_0040d0a0_RealCpp();
 #pragma comment(lib, "winmm.lib")
 #pragma comment(lib, "kernel32.lib")
 
-#pragma pack(push, 1)
-struct RaftingDialogState_00428e10 {
-    char reserved_00[0x38];
-    void* crash_wave_resource;
-
-    void OtPlayEmbeddedRaftCrashSoundAlt3_00428e10_RealCpp();
-};
-#pragma pack(pop)
-
 #pragma optimize("s", off)
 #pragma optimize("t", on)
 
 void RaftingDialogState_00428e10::
     OtPlayEmbeddedRaftCrashSoundAlt3_00428e10_RealCpp()
 {
-    register RaftingDialogState_00428e10* state = this;
+    register RaftCrashSoundStorage_00428e10* state =
+        reinterpret_cast<RaftCrashSoundStorage_00428e10*>(this);
 
     sndPlaySoundA(0, 0);
 

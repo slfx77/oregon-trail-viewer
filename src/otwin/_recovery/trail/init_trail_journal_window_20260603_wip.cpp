@@ -155,7 +155,6 @@ TrailJournalWindow_0040fc00_20260603::
         HWND_0040fc00 parent,
         LPCSTR_0040fc00 descriptor_id)
 {
-    register TrailJournalWindow_0040fc00_20260603* journal = this;
     register HMODULE_0040fc00 resource_module = module;
     register HWND_0040fc00 parent_window;
     register TrailJournalDescriptor_0040fc00* descriptor;
@@ -172,14 +171,14 @@ TrailJournalWindow_0040fc00_20260603::
             g_trailJournalLoadErrorText_0040fc00,
             g_trailJournalErrorCaption_0040fc00,
             0);
-        return journal;
+        return this;
     }
 
     descriptor = (TrailJournalDescriptor_0040fc00*)LockResource(resource_handle);
-    journal->left = descriptor->left;
-    journal->top = descriptor->top;
-    journal->right = descriptor->left + descriptor->width;
-    journal->bottom = descriptor->top + descriptor->height;
+    left = descriptor->left;
+    top = descriptor->top;
+    right = descriptor->left + descriptor->width;
+    bottom = descriptor->top + descriptor->height;
 
     parent_window = parent;
     if (OpenClipboard(parent_window) != 0) {
@@ -190,7 +189,7 @@ TrailJournalWindow_0040fc00_20260603::
     g_trailJournalTextHeight_0040fc00 = descriptor->height - 6;
 
     g_trailJournalEditControl_0040fc00 =
-        (journal->edit_control = CreateWindowExA(
+        (edit_control = CreateWindowExA(
             0,
             g_trailJournalEditClass_0040fc00,
             0,
@@ -203,46 +202,41 @@ TrailJournalWindow_0040fc00_20260603::
             (HMENU_0040fc00)(int)descriptor->control_id,
             (HMODULE_0040fc00)g_appInstance,
             0));
-    if (journal->edit_control == 0) {
+    if (edit_control == 0) {
         MessageBoxA(
             parent_window,
             g_trailJournalCreateErrorText_0040fc00,
             g_trailJournalErrorCaption_0040fc00,
             0);
         FreeResource(resource_handle);
-        return journal;
+        return this;
     } else {
-        SendMessageA(journal->edit_control, 0x30, (WPARAM_0040fc00)g_trailJournalFont_0040fc00, 0);
+        SendMessageA(edit_control, 0x30, (WPARAM_0040fc00)g_trailJournalFont_0040fc00, 0);
 
         LPCSTR_0040fc00 text =
             (LPCSTR_0040fc00)GlobalLock(g_trailJournalTextHandle_0040fc00);
-        SetWindowTextA(journal->edit_control, text);
+        SetWindowTextA(edit_control, text);
 
-        journal->text_length = SendMessageA(journal->edit_control, 0x00bd, 0, 0);
-        g_trailJournalTextLength_0040fc00 = journal->text_length;
+        text_length = SendMessageA(edit_control, 0x00bd, 0, 0);
+        g_trailJournalTextLength_0040fc00 = text_length;
 
         GlobalUnlock(g_trailJournalTextHandle_0040fc00);
 
-        SendMessageA(journal->edit_control, 0x00c5, 0x7cff, 0);
+        SendMessageA(edit_control, 0x00c5, 0x7cff, 0);
 
         g_trailJournalPreviousWndProc_0040fc00 =
-            GetWindowLongA(journal->edit_control, -4);
-        {
-            HWND_0040fc00 subclass_window;
+            GetWindowLongA(edit_control, -4);
+        edit_window_proc =
+            (LONG_0040fc00)OtTrailJournalEditWndProc_0040f870;
+        SetWindowLongA(
+            edit_control,
+            -4,
+            (LONG_0040fc00)OtTrailJournalEditWndProc_0040f870);
 
-            SetWindowLongA(
-                (subclass_window = journal->edit_control,
-                 journal->edit_window_proc =
-                     (LONG_0040fc00)OtTrailJournalEditWndProc_0040f870,
-                 subclass_window),
-                -4,
-                (LONG_0040fc00)OtTrailJournalEditWndProc_0040f870);
-        }
-
-        journal->OtRestoreTrailJournalCaretDependency_0040fc00();
+        OtRestoreTrailJournalCaretDependency_0040fc00();
     }
     FreeResource(resource_handle);
-    return journal;
+    return this;
 }
 
 #pragma optimize("", on)

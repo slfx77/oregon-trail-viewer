@@ -104,16 +104,8 @@ extern "C" void __cdecl OtDeathOrSummaryDialogCleanupDependency_RealCpp()
 {
 }
 
-// Destroys an optional positioned bitmap owned by a small wrapper object.
-void PositionedBitmapOwner_00405d90::OtDestroyOwnedPositionedBitmap_RealCpp()
-{
-    PositionedBitmap_00405d90* owned_bitmap = bitmap;
-
-    if (owned_bitmap != 0) {
-        OtFreePositionedBitmap_RealCpp(owned_bitmap);
-        ::operator delete(owned_bitmap);
-    }
-}
+// The accepted positioned-bitmap owner cleanup now lives in
+// src/otwin/graphics/positioned_bitmap_owner.cpp.
 
 // Callback used while enumerating windows; stores the first matching owner.
 extern "C" int __stdcall OtCaptureMatchingWindowOwner_CandidateLayout(
@@ -462,38 +454,8 @@ extern "C" void __stdcall OtSetControlEnabledState_RealCpp(
     }
 }
 
-// 0040b690
-//
-// Loads a packed four-short rectangle resource and expands width/height into
-// Win32 RECT right/bottom coordinates.
-int RectResource_0040b690::OtLoadRectFromResource_RealCpp(
-    void* instance,
-    const void* resource_id)
-{
-    void* module;
-    void* resource_handle;
-    short* source_rect;
-
-    if (resource_id == 0) {
-        return 0;
-    }
-
-    module = instance;
-    resource_handle = PTR_LoadResource_0040b690(
-        module,
-        PTR_FindResourceA_0040b690(module, resource_id, reinterpret_cast<const void*>(0x7da)));
-    if (resource_handle == 0) {
-        return 0;
-    }
-
-    source_rect = static_cast<short*>(PTR_LockResource_0040b690(resource_handle));
-    left = source_rect[0];
-    top = source_rect[1];
-    right = source_rect[2] + source_rect[0];
-    bottom = source_rect[3] + source_rect[1];
-    PTR_FreeResource_0040b690(resource_handle);
-    return 1;
-}
+// The accepted packed-rectangle resource loader now lives in
+// src/otwin/app/rect_resource_loader.cpp.
 
 #pragma optimize("", on)
 

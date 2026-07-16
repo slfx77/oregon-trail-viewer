@@ -15,6 +15,10 @@ struct PositionedBitmap_00406e70 {
     ~PositionedBitmap_00406e70();
 };
 
+struct PositionedBitmapFree_0040b760_42pct {
+    void OtFreePositionedBitmapAlt5_0040b760_42pct();
+};
+
 struct TrailTravelViewport_00406e70 {
     char reserved_000[0x0c];
     void* sky_region;
@@ -39,6 +43,8 @@ struct TrailTravelViewport_00406e70 {
 
 PositionedBitmap_00406e70::~PositionedBitmap_00406e70()
 {
+    reinterpret_cast<PositionedBitmapFree_0040b760_42pct*>(this)->
+        OtFreePositionedBitmapAlt5_0040b760_42pct();
 }
 
 TrailTravelViewport_00406e70::~TrailTravelViewport_00406e70()

@@ -205,48 +205,59 @@ extern "C" void __fastcall OtConsumeDailyFood_00419b50_Product(
 extern "C" void __fastcall OtAdvancePartyHealthState_00419d40_ProductWip(
     JourneyDailyState_004199a0_ProductWip* journey)
 {
-    short sick_count = 0;
-    short pace_pressure = 0;
-    short weather_pressure = 0;
-    short food_pressure = 0;
-    short ration_pressure;
+    register short member_index;
+    register short sick_count;
+    short pace_pressure;
+    short weather_pressure;
+    short food_pressure;
     short food_total;
-    short index;
+    short ration_pressure;
+    short weather;
     short condition;
 
-    for (index = 0; index < 5; ++index) {
-        if (journey->member_state[index] != 0 &&
-            journey->member_state[index] != 0x0f) {
+    sick_count = 0;
+    pace_pressure = sick_count;
+    weather_pressure = sick_count;
+    food_pressure = sick_count;
+    member_index = 0;
+
+    do {
+        if (journey->member_state[member_index] != 0 &&
+            journey->member_state[member_index] != 0x0f) {
             ++sick_count;
-            --journey->recovery_days[index];
-            if (journey->recovery_days[index] < 1) {
-                journey->recovery_days[index] = 0;
-                OtQueuePartyRecoveryEventForMember_RealCpp(index);
-                journey->member_state[index] = 0;
+            --journey->recovery_days[member_index];
+            if (journey->recovery_days[member_index] <= 0) {
+                journey->recovery_days[member_index] = 0;
+                OtQueuePartyRecoveryEventForMember_RealCpp(member_index);
+                journey->member_state[member_index] = 0;
             }
         }
-    }
+        ++member_index;
+    } while (member_index < 5);
 
     if (journey->delay_days == 0 && journey->route_stop_flags == 0) {
         pace_pressure = (short)(journey->pace * 2 + 2);
-        if (journey->weather_code > 2 && journey->weather_code < 10) {
-            pace_pressure = (short)(journey->pace * 2 + 3);
-            if (journey->weather_code > 4) {
-                pace_pressure = (short)(journey->pace * 2 + 4);
+        weather = journey->weather_code;
+        if (weather >= 3 && weather <= 9) {
+            ++pace_pressure;
+            if (weather >= 5) {
+                ++pace_pressure;
             }
         }
     }
 
-    if (journey->weather_severity < 2) {
-        weather_pressure = (short)(2 - journey->weather_severity);
-    } else if (journey->weather_severity >= 4) {
-        weather_pressure = (short)(journey->weather_severity - 3);
+    weather = journey->weather_severity;
+    if (weather > 3) {
+        weather_pressure = (short)(weather - 3);
+    } else if (weather < 2) {
+        weather_pressure = (short)(2 - weather);
     }
 
     if (OtCountLivingPartyMembers_RealCpp(journey) != 0) {
-        short living = OtCountLivingPartyMembers_RealCpp(journey);
         food_pressure =
-            (short)((5 - journey->clothing / living) -
+            (short)(5 -
+                    journey->clothing /
+                        OtCountLivingPartyMembers_RealCpp(journey) -
                     journey->weather_severity * 2);
     }
     if (food_pressure < 0) {
@@ -255,8 +266,10 @@ extern "C" void __fastcall OtAdvancePartyHealthState_00419d40_ProductWip(
 
     food_total =
         (short)(journey->food_from_plants + journey->food_from_hunting);
-    ration_pressure =
-        food_total == 0 ? 16 : (short)(journey->ration_level * 2);
+    ration_pressure = 0x10;
+    if (food_total != 0) {
+        ration_pressure = (short)(journey->ration_level * 2);
+    }
 
     journey->health_pressure =
         (short)((journey->health_pressure - 1) / 2);
@@ -267,8 +280,11 @@ extern "C" void __fastcall OtAdvancePartyHealthState_00419d40_ProductWip(
     condition =
         (short)(journey->health_pressure +
                 (journey->party_condition_score * 9) / 10 +
-                journey->pending_health_penalty + ration_pressure +
-                food_pressure + weather_pressure + pace_pressure +
+                journey->pending_health_penalty +
+                ration_pressure +
+                food_pressure +
+                weather_pressure +
+                pace_pressure +
                 sick_count);
     journey->party_condition_score = condition;
 
@@ -284,6 +300,7 @@ extern "C" void __fastcall OtAdvancePartyHealthState_00419d40_ProductWip(
         journey->oxen_count != 0) {
         OtTriggerTrailEventById_RealCpp(4);
     }
+
     journey->pending_health_penalty = 0;
 }
 

@@ -85,6 +85,13 @@ static const char kPartyPacePrefix_0042b3d0[] =
 #pragma optimize("s", off)
 #pragma optimize("t", on)
 
+static __inline int OtPaceIncreased_0042b3d0(
+    short old_pace,
+    short current_pace)
+{
+    return old_pace < current_pace;
+}
+
 void TrailDialogState_0042b3d0_20260603::
     OtHandleChangePaceAction_20260603(void* owner_window)
 {
@@ -128,7 +135,9 @@ void TrailDialogState_0042b3d0_20260603::
         strcat(pace_text, kPaceSuffixText_0042b3d0);
 
         if (g_journeyState->pace != 0) {
-            if (old_pace < g_journeyState->pace) {
+            if (OtPaceIncreased_0042b3d0(
+                    old_pace,
+                    g_journeyState->pace)) {
                 strcat(diary_message, kMoreText_0042b3d0);
             } else {
                 strcat(diary_message, kLessText_0042b3d0);

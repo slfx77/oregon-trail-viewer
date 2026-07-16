@@ -53,7 +53,7 @@ OtHuntResultDialogProc_00002d50_20260604_HuntAlt14(
     OtRect_00002d50_20260604 desktop_rect;
     register int desktop_center_x;
     register int desktop_center_y;
-    register unsigned int command;
+    register int command;
     int control_id;
 
     switch (message) {
@@ -82,7 +82,7 @@ OtHuntResultDialogProc_00002d50_20260604_HuntAlt14(
         return 0;
 
     case 0x111:
-        command = wParam;
+        command = (int)wParam;
         control_id = (unsigned short)command;
         switch (control_id) {
         case 0x12d:

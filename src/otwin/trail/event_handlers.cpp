@@ -257,7 +257,9 @@ struct RuntimeWindowState_00405720 {
     char reserved_00[4];
     void* main_window;
 
-    void OtToggleMenuItemCheckState_RealCpp(int unused, unsigned int menu_item_id);
+    void OtToggleMenuItemCheckState_RealCpp(
+        unsigned int menu_item_id,
+        int unused);
 };
 
 struct TrailEventContextSource_004163c0 {
@@ -468,8 +470,8 @@ extern "C" unsigned int __fastcall OtSelectRouteLocationBitmapResourceId_RealCpp
 // Toggles a check mark on the application's Options submenu and redraws the
 // menu bar.
 void RuntimeWindowState_00405720::OtToggleMenuItemCheckState_RealCpp(
-    int,
-    unsigned int menu_item_id)
+    unsigned int menu_item_id,
+    int)
 {
     void* menu = GetMenu(main_window);
     void* submenu = GetSubMenu(menu, 2);
@@ -1030,44 +1032,6 @@ g_trailEventRuntimeState.OtSetTrailEventTextDependency_RealCpp(
     }
 }
 
-// 004177e0
-//
-// Runs the no-grass-for-oxen event, formatting the current ox-team count into
-// the event text before posting it.
-void TrailEventRunner_00416c50::OtRunNoGrassForOxenEvent_RealCpp()
-{
-    char ox_text[12];
-    TrailEventRunner_00416c50* event = this;
-    int (__stdcall *load_string)(
-        void*,
-        unsigned int,
-        char*,
-        int);
-    void* instance;
-
-    if (g_journeyState->oxen_count != 0) {
-        event->OtPrimeActiveTrailEventContextDependency_RealCpp();
-        load_string = LoadStringA;
-        instance = g_appInstance;
-        load_string(
-            instance,
-            (g_journeyState->oxen_count > 1) + 0x384,
-            ox_text,
-            9);
-        g_trailEventTextArgument = ox_text;
-        g_trailEventRuntimeState.OtSetTrailEventTextDependency_RealCpp(0x320);
-
-        if (OtCountLivingPartyMembers_RealCpp(g_journeyState) > 0 ||
-            event->message_count == 1) {
-            PTR_SendMessageA_0040feb0(
-                g_trailEventDialogWindow,
-                0x477,
-                static_cast<unsigned short>(event->message_count),
-                reinterpret_cast<long>(g_trailEventMessageBuffer));
-        }
-    }
-}
-
 // 00417030
 //
 // Runs the broken-arm event by marking one living party member injured and
@@ -1254,53 +1218,6 @@ void TrailEventRunner_00416c50::OtRunHailStormEvent_RealCpp()
     g_journeyState->storm_distance_penalty =
         static_cast<short>(g_journeyState->storm_distance_penalty + 50);
     g_trailEventRuntimeState.OtSetTrailEventTextDependency_RealCpp(0x30a);
-
-    if (OtCountLivingPartyMembers_RealCpp(g_journeyState) > 0 ||
-        event->message_count == 1) {
-        PTR_SendMessageA_0040feb0(
-            g_trailEventDialogWindow,
-            0x477,
-            static_cast<unsigned short>(event->message_count),
-            reinterpret_cast<long>(g_trailEventMessageBuffer));
-    }
-}
-
-// 00416b90 ? WIP, NOT promoted to manifest.
-//
-// Source-structure RE pass landed at 68/189 residual on 2026-05-08 (down from
-// 129/189 first attempt). Structural shape now matches: `if (sum > 2000) snap
-// else keep` inverted-encoding, `short* dst = &food_from_hunting` pointer
-// pattern, and 16-bit truncation chain. Remaining residual is the BX/DI
-// register-allocator choice ? VC4/O1 picks BX=bonus DI=total_food where the
-// original picked the inverse. Tried: register hints, declaration reorder,
-// split-init, moving event=this between locals, moving bonus init after the
-// call (regressed to 176/189). None unlocked the swap. Leaving WIP source
-// in place for a future attempt; manifest row removed so SummaryOnly stays
-// passing.
-//
-// Runs the wild-fruit trail event: primes the event context, awards up to
-// 14 lbs of plant food (snapped to the 2000 lb supply cap), and posts the
-// formatted event-message text.
-void TrailEventRunner_00416c50::OtRunWildFruitEvent_RealCpp()
-{
-    short total_food = static_cast<short>(
-        g_journeyState->food_from_plants + g_journeyState->food_from_hunting);
-    TrailEventRunner_00416c50* event = this;
-    short bonus = 0x14;
-    event->OtPrimeActiveTrailEventContextDependency_RealCpp();
-    if (2000 < total_food + 0x14) {
-        bonus = static_cast<short>(2000 - total_food);
-    }
-
-    short* dst = &g_journeyState->food_from_hunting;
-    short new_food_hunting = static_cast<short>(*dst + bonus);
-    short food_plants = g_journeyState->food_from_plants;
-    if (new_food_hunting + food_plants > 2000) {
-        *dst = static_cast<short>(2000 - food_plants);
-    } else {
-        *dst = new_food_hunting;
-    }
-    g_trailEventRuntimeState.OtSetTrailEventTextDependency_RealCpp(0x2dc);
 
     if (OtCountLivingPartyMembers_RealCpp(g_journeyState) > 0 ||
         event->message_count == 1) {
@@ -1505,7 +1422,6 @@ extern "C" void __cdecl OtPaintTrailGameDialog_RealCpp(void* window)
 // updating February for the original leap-year rule before refreshing UI text.
 void TrailDateState_00419280::OtAdvanceGameDate_RealCpp()
 {
-    // Declaration/assignment order keeps month in AX and incremented day in DX under VC4.
     register short current_month;
     register short next_day = day;
 

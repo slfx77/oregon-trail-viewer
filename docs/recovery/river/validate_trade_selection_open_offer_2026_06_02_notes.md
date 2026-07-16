@@ -80,3 +80,25 @@ uses a local `__stdcall` dependency shim to get the exact caller instruction
 shape without editing shared root/exact files. The direct-call operand is still
 mask-eligible; main-agent promotion can decide whether to keep that shim or
 provide a cleaner stdcall alias.
+
+## 2026-07-16 strict Product audit
+
+This row is not eligible for Product promotion in its current form and should
+be demoted from `match` to `wip`. Its byte match still depends on recovery-only
+scaffolding:
+
+- It defines `g_lastSelectedTradeItem_0040eb20` locally instead of referring to
+  Product-owned storage.
+- It defines the missing-selection message and caption as empty synthetic
+  arrays. The original strings are `"You must select an item to trade for."`
+  and `"Trading Error"`, but their proper Product ownership has not yet been
+  recovered.
+- `OtBuildTradeOffer_00027950_StdcallDependency` exists solely to shape the
+  caller around the naked `_exact` implementation. It is not a real runtime
+  dependency.
+- The dialog callback remains the recovery-only
+  `OtTradeOfferDialogProc_0000d580_Wip` row, which is itself still `wip`.
+
+Promoting this function cleanly therefore requires Product implementations and
+owned data for those dependencies first. The accepted masks remain valid for
+future verification, but they do not make the current source Product-safe.

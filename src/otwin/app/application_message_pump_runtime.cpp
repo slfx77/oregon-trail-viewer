@@ -4,6 +4,8 @@
 #error "This product source must be compiled with 32-bit MSVC."
 #endif
 
+#pragma comment(lib, "user32.lib")
+
 #pragma pack(push, 4)
 struct AppMessage_00402ed0 {
     void* window;
@@ -15,6 +17,13 @@ struct AppMessage_00402ed0 {
     long point_y;
 };
 #pragma pack(pop)
+
+typedef int (__stdcall *OtIsDialogMessageProc_00402ed0)(
+    void* dialog,
+    AppMessage_00402ed0* message);
+typedef int (__stdcall *OtTranslateMessageProc_00402ed0)(
+    const AppMessage_00402ed0* message);
+typedef int (__stdcall *OtIsWindowProc_00402ed0)(void* window);
 
 extern "C" __declspec(dllimport) int __stdcall GetMessageA(
     AppMessage_00402ed0* message,
@@ -34,14 +43,6 @@ extern "C" __declspec(dllimport) int __stdcall TranslateMessage(
 extern "C" __declspec(dllimport) long __stdcall DispatchMessageA(
     const AppMessage_00402ed0* message);
 
-typedef int (__stdcall *OtTranslateMessageProc_00402ed0)(
-    const AppMessage_00402ed0* message);
-typedef int (__stdcall *OtIsDialogMessageProc_00402ed0)(
-    void* dialog,
-    AppMessage_00402ed0* message);
-
-#pragma comment(lib, "user32.lib")
-
 #pragma data_seg(".otdat")
 extern "C" void* g_mainAccelerator_00402ed0 = 0;
 extern "C" void* g_primaryModelessDialog_00402ed0 = 0;
@@ -57,31 +58,35 @@ extern "C" unsigned int __cdecl
 OtRunApplicationMessagePump_00402ed0_RealCpp()
 {
     AppMessage_00402ed0 message;
-    register OtIsDialogMessageProc_00402ed0 dispatch_to_dialog;
-    register OtTranslateMessageProc_00402ed0 translate_message;
 
     if (GetMessageA(&message, 0, 0, 0) != 0) {
+        register OtIsDialogMessageProc_00402ed0 dispatch_to_dialog;
+        register OtTranslateMessageProc_00402ed0 translate_message;
+        register OtIsWindowProc_00402ed0 is_window;
+
         dispatch_to_dialog = IsDialogMessageA;
         translate_message = TranslateMessage;
+        is_window = IsWindow;
         do {
             if (TranslateAcceleratorA(
                     message.window,
                     g_mainAccelerator_00402ed0,
-                    &message) == 0 &&
-                (IsWindow(g_primaryModelessDialog_00402ed0) == 0 ||
-                 dispatch_to_dialog(
-                     g_primaryModelessDialog_00402ed0,
-                     &message) == 0) &&
-                (IsWindow(g_secondaryModelessDialog_00402ed0) == 0 ||
-                 dispatch_to_dialog(
-                     g_secondaryModelessDialog_00402ed0,
-                     &message) == 0) &&
-                (IsWindow(g_tertiaryModelessDialog_00402ed0) == 0 ||
-                 dispatch_to_dialog(
-                     g_tertiaryModelessDialog_00402ed0,
-                     &message) == 0)) {
-                translate_message(&message);
-                DispatchMessageA(&message);
+                    &message) == 0) {
+                if ((!is_window(g_primaryModelessDialog_00402ed0) ||
+                     !dispatch_to_dialog(
+                         g_primaryModelessDialog_00402ed0,
+                         &message)) &&
+                    (!is_window(g_secondaryModelessDialog_00402ed0) ||
+                     !dispatch_to_dialog(
+                         g_secondaryModelessDialog_00402ed0,
+                         &message)) &&
+                    (!is_window(g_tertiaryModelessDialog_00402ed0) ||
+                     !dispatch_to_dialog(
+                         g_tertiaryModelessDialog_00402ed0,
+                         &message))) {
+                    translate_message(&message);
+                    DispatchMessageA(&message);
+                }
             }
         } while (GetMessageA(&message, 0, 0, 0) != 0);
     }

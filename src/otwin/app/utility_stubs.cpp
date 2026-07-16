@@ -10,6 +10,8 @@
 #error "This match-candidate file must be compiled with 32-bit MSVC."
 #endif
 
+#include "../trail/trail_event_runtime_abi.h"
+
 #include "../trail/trail_event_text_runtime.h"
 
 extern "C" int g_trailProgressStopPending = 0;
@@ -85,29 +87,8 @@ extern "C" __declspec(dllimport) int __stdcall SetWindowPos(
 #pragma comment(linker, "/include:__exit")
 #pragma comment(linker, "/include:__ismbblead")
 
-#pragma pack(push, 1)
-struct MatchedTrailEventObject_00418c70 {
-    virtual void OtSetTrailEventPendingState_RealCpp(int volatile pending_value);
-    char reserved_04[4];
-    short pending;
-};
-
-struct PartyFollowupEventObject_004165c0 {
-    virtual void OtSetTrailEventPendingState_RealCpp(int pending_value);
-    char reserved_04[4];
-    short pending;
-    char reserved_0a[0x20];
-    int member_followup_flags[5];
-
-    void OtSetPartyRecoveryEventPendingState_RealCpp(int pending_value);
-    void OtSetPartyDeathEventPendingState_RealCpp(int pending_value);
-};
-
-#pragma pack(pop)
-
-extern "C" MatchedTrailEventObject_00418c70* g_trailEventTable[1] = { 0 };
-extern "C" PartyFollowupEventObject_004165c0* g_partyRecoveryFollowupEvent = 0;
-extern "C" PartyFollowupEventObject_004165c0* g_partyDeathFollowupEvent = 0;
+// Canonical startup storage maps trail event IDs 1..34 to indexes 0..33.
+extern "C" void* OtTrailEventObjectPointers_00418c50[34];
 
 struct MainWindowState_00403470 {
     char reserved_00[8];
@@ -150,7 +131,7 @@ struct RawIndexedBitmap_00410490_Product {
 };
 
 struct RiverCrossingOverlayState_00427e80 {
-    void OtUpdateRiverCrossingOverlayAlt3_00427e80_RealCpp(
+    void OtUpdateRiverCrossingOverlay_00427e80_RealCpp(
         void* dc,
         void* owner);
 };
@@ -602,7 +583,9 @@ extern "C" short __fastcall OtCountLivingPartyMembers_RealCpp(const PartyState_0
 // event table.
 extern "C" void __cdecl OtTriggerTrailEventById_RealCpp(short event_id)
 {
-    MatchedTrailEventObject_00418c70* event = g_trailEventTable[event_id];
+    TrailEventDispatchInterface_00418c70* event =
+        static_cast<TrailEventDispatchInterface_00418c70*>(
+            OtTrailEventObjectPointers_00418c50[event_id - 1]);
     event->OtSetTrailEventPendingState_RealCpp(1);
 }
 
@@ -611,7 +594,9 @@ extern "C" void __cdecl OtTriggerTrailEventById_RealCpp(short event_id)
 // Clears a trail event pending flag through the same event-table dispatch path.
 extern "C" void __cdecl OtClearTrailEventById_RealCpp(short event_id)
 {
-    MatchedTrailEventObject_00418c70* event = g_trailEventTable[event_id];
+    TrailEventDispatchInterface_00418c70* event =
+        static_cast<TrailEventDispatchInterface_00418c70*>(
+            OtTrailEventObjectPointers_00418c50[event_id - 1]);
     event->OtSetTrailEventPendingState_RealCpp(0);
 }
 
@@ -619,8 +604,9 @@ extern "C" void __cdecl OtClearTrailEventById_RealCpp(short event_id)
 //
 // Sets or clears the pending flag at +0x08 on a trail event object. The original
 // stack parameter is loaded as a full int and truncated by the 16-bit store.
-void MatchedTrailEventObject_00418c70::OtSetTrailEventPendingState_RealCpp(
-    int volatile pending_value)
+void TrailEventPendingStateImplementation_00416460::
+    OtSetTrailEventPendingState_RealCpp(
+    int pending_value)
 {
     pending = static_cast<short>(pending_value);
 }
@@ -664,8 +650,12 @@ void PartyFollowupEventObject_004165c0::OtSetPartyDeathEventPendingState_RealCpp
 #pragma optimize("t", on)
 extern "C" void __cdecl OtQueuePartyRecoveryEventForMember_RealCpp(short member_index)
 {
-    g_partyRecoveryFollowupEvent->OtSetTrailEventPendingState_RealCpp(1);
-    g_partyRecoveryFollowupEvent->member_followup_flags[member_index] = 1;
+    reinterpret_cast<PartyFollowupEventObject_004165c0*>(
+        OtTrailEventObjectPointers_00418c50[2])
+        ->OtSetTrailEventPendingState_RealCpp(1);
+    reinterpret_cast<PartyFollowupEventObject_004165c0*>(
+        OtTrailEventObjectPointers_00418c50[2])
+        ->member_followup_flags[member_index] = 1;
 }
 #pragma optimize("", on)
 
@@ -676,8 +666,12 @@ extern "C" void __cdecl OtQueuePartyRecoveryEventForMember_RealCpp(short member_
 #pragma optimize("t", on)
 extern "C" void __cdecl OtQueuePartyDeathEventForMember_RealCpp(short member_index)
 {
-    g_partyDeathFollowupEvent->OtSetTrailEventPendingState_RealCpp(1);
-    g_partyDeathFollowupEvent->member_followup_flags[member_index] = 1;
+    reinterpret_cast<PartyFollowupEventObject_004165c0*>(
+        OtTrailEventObjectPointers_00418c50[0])
+        ->OtSetTrailEventPendingState_RealCpp(1);
+    reinterpret_cast<PartyFollowupEventObject_004165c0*>(
+        OtTrailEventObjectPointers_00418c50[0])
+        ->member_followup_flags[member_index] = 1;
 }
 #pragma optimize("", on)
 
@@ -721,8 +715,7 @@ extern "C" void __fastcall OtFreeSpriteBlitter_RealCpp(SpriteBlitter_004106c0* s
     unsigned long handle = sprite->bitmap_info_handle;
     if (handle != 0) {
         GlobalUnlock(handle);
-        register unsigned long free_handle =
-            ((volatile SpriteBlitter_004106c0*)sprite)->bitmap_info_handle;
+        register unsigned long free_handle = sprite->bitmap_info_handle;
         GlobalFree(free_handle);
     }
 }
@@ -866,7 +859,7 @@ void RiverCrossingState_00428e80::OtUpdateRiverCrossingOverlayDependency_RealCpp
     void* owner_window)
 {
     reinterpret_cast<RiverCrossingOverlayState_00427e80*>(this)->
-        OtUpdateRiverCrossingOverlayAlt3_00427e80_RealCpp(
+        OtUpdateRiverCrossingOverlay_00427e80_RealCpp(
             dc,
             owner_window);
 }
@@ -980,7 +973,7 @@ extern "C" void __cdecl OtStopSfxAndWaveAudio_RealCpp()
 // forwards the requested byte count with the new-handler retry flag enabled.
 #pragma optimize("s", off)
 #pragma optimize("t", on)
-extern "C" void* __cdecl OtAllocateNewBlock_RealCpp(unsigned int volatile size)
+extern "C" void* __cdecl OtAllocateNewBlock_RealCpp(unsigned int size)
 {
     return _nh_malloc(size, 1);
 }

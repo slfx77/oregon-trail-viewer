@@ -23,6 +23,11 @@ extern "C" __declspec(dllimport) LRESULT_0040f950 __stdcall SendMessageA(
     UINT_0040f950 message,
     WPARAM_0040f950 wparam,
     LPARAM_0040f950 lparam);
+extern "C" __declspec(dllimport) int __stdcall PostMessageA(
+    HWND_0040f950 window,
+    UINT_0040f950 message,
+    WPARAM_0040f950 wparam,
+    LPARAM_0040f950 lparam);
 
 #pragma comment(lib, "USER32.LIB")
 
@@ -79,9 +84,9 @@ int TrailJournalState_0040f950::
 {
     register TrailJournalState_0040f950* state = this;
     register char* text = pending_text;
-    SendMessageFn_0040f950 send_message;
-    unsigned int text_length;
+    int text_length;
     unsigned int index;
+    unsigned int projected_text_length;
 
     if (strlen(text) == 0) {
         return 0;
@@ -114,13 +119,16 @@ int TrailJournalState_0040f950::
             }
         }
 
-        send_message = SendMessageA;
+        reinterpret_cast<SendMessageFn_0040f950>(SendMessageA)(
+            state->edit_control,
+            0x0102,
+            0x000d,
+            0);
         index = 0;
-        send_message(state->edit_control, 0x0102, 0x000d, 0);
 
         if (previous_length != 0) {
             do {
-                send_message(
+                reinterpret_cast<SendMessageFn_0040f950>(SendMessageA)(
                     state->edit_control,
                     0x0102,
                     (WPARAM_0040f950)(signed char)previous_line[index],
@@ -129,14 +137,17 @@ int TrailJournalState_0040f950::
             } while (previous_length > index);
         }
 
-        send_message(state->edit_control, 0x0102, 0x000d, 0);
-    } else {
-        send_message = SendMessageA;
+        reinterpret_cast<SendMessageFn_0040f950>(SendMessageA)(
+            state->edit_control,
+            0x0102,
+            0x000d,
+            0);
     }
 
     text_length = strlen(text);
-    if (text_length + GetWindowTextLengthA(state->edit_control) + 5 >=
-        0x00007d00) {
+    projected_text_length = GetWindowTextLengthA(state->edit_control);
+    projected_text_length += text_length + 5;
+    if (projected_text_length >= 0x00007d00) {
         if (reinterpret_cast<RiverDialogDeviceContext_0040fb70*>(state)->
                 OtRiver_DialogInvokeWithDeviceContextAlt5_RealCpp() == 0) {
             return 0;
@@ -145,24 +156,28 @@ int TrailJournalState_0040f950::
 
     index = 4;
     do {
-        send_message(state->edit_control, 0x0102, 0x0020, 0);
+        reinterpret_cast<SendMessageFn_0040f950>(SendMessageA)(
+            state->edit_control,
+            0x0102,
+            0x0020,
+            0);
         --index;
     } while (index != 0);
 
-    index = 0;
-    if (text_length != 0) {
-        do {
-            ++index;
-            send_message(
-                state->edit_control,
-                0x0102,
-                (WPARAM_0040f950)(signed char)text[index - 1],
-                0);
-        } while (text_length > index);
+    for (index = 0; index < text_length; ++index) {
+        reinterpret_cast<SendMessageFn_0040f950>(SendMessageA)(
+            state->edit_control,
+            0x0102,
+            (WPARAM_0040f950)(signed char)text[index],
+            0);
     }
 
-    send_message(state->edit_control, 0x0102, 0x000d, 0);
-    SendMessageA(state->edit_control, 0x00cd, 0, 0);
+    reinterpret_cast<SendMessageFn_0040f950>(SendMessageA)(
+        state->edit_control,
+        0x0102,
+        0x000d,
+        0);
+    PostMessageA(state->edit_control, 0x00cd, 0, 0);
 
     strcpy(text, g_emptyString_004395ac);
 

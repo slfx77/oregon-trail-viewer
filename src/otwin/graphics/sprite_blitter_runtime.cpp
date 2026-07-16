@@ -69,7 +69,7 @@ void SpriteBlitter_00410660_Product::
         RawIndexedBitmap_00410490_Product* base_bitmap,
         const void* sprite_buffer)
 {
-    if (sprite_buffer != 0 && bitmap_info != 0 && base_bitmap != 0) {
+    if (sprite_buffer != 0 && bitmap_info != 0) {
         if (clip_x < base_bitmap->width &&
             clip_y < base_bitmap->height &&
             clip_x + clip_width - 1 >= 0 &&
@@ -83,7 +83,7 @@ void SpriteBlitter_00410660_Product::
             StretchDIBits(
                 dc,
                 base_bitmap->last_x + clip_x,
-                base_bitmap->last_y + clip_y,
+                clip_y + base_bitmap->last_y,
                 clip_width,
                 clip_height,
                 0,

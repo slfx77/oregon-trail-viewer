@@ -13,6 +13,10 @@
 
 #if OTWIN_ENABLE_RECALCULATE_GENERAL_STORE_TOTALS_20260605_RECCMP_PROBES
 
+#include <string.h>
+
+#pragma intrinsic(memset)
+
 extern "C" __declspec(dllimport) unsigned int __stdcall GetDlgItemInt(
     void* dialog,
     int item_id,
@@ -264,12 +268,8 @@ OtRecalculateGeneralStoreTotals_00009560_20260605_TextRelativeLimitWip(
 
         amount = *item_total;
         text_buffer = scratch.text;
+        memset(text_buffer, 0, sizeof(scratch.text));
         divisor = 100;
-        ++item_total;
-        ++item_index;
-        *(int*)text_buffer = 0;
-        *(int*)(text_buffer + 4) = 0;
-        text_buffer[8] = 0;
 
         scratch.money[0] = amount / divisor;
         scratch.money[1] = amount % divisor;
@@ -278,11 +278,13 @@ OtRecalculateGeneralStoreTotals_00009560_20260605_TextRelativeLimitWip(
             g_storeCurrencyFormat_00409560_20260605,
             (char*)scratch.money);
         SetWindowTextA(
-            GetDlgItem(dialog, item_index + 0x621),
+            GetDlgItem(dialog, item_index + 0x622),
             text_buffer);
 
+        ++item_total;
+        ++item_index;
         total += amount;
-    } while (item_total < (int*)(scratch.text + 0x2c));
+    } while (item_total < item_totals + 7);
 
     divisor = 100;
     scratch.money[0] = total / divisor;

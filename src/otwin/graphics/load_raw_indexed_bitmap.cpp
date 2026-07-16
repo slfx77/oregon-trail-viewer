@@ -53,10 +53,6 @@ extern "C" void* __cdecl memcpy(
 #pragma comment(lib, "kernel32.lib")
 #pragma comment(lib, "gdi32.lib")
 
-typedef unsigned long (__stdcall *SizeofResourceFn_00410490)(
-    OtModuleHandle_00410490,
-    OtResourceInfo_00410490);
-
 #pragma optimize("s", off)
 #pragma optimize("t", on)
 
@@ -65,6 +61,10 @@ RawIndexedBitmap_00410490_Product::RawIndexedBitmap_00410490_Product(
     int bitmap_width,
     int bitmap_height,
     const void* bitmap_resource_id)
+    : height(bitmap_height),
+      width(bitmap_width),
+      last_x(0),
+      last_y(0)
 {
     register RawIndexedBitmap_00410490_Product* bitmap = this;
     register OtResourceInfo_00410490 resource_info;
@@ -73,19 +73,16 @@ RawIndexedBitmap_00410490_Product::RawIndexedBitmap_00410490_Product(
     unsigned long resource_bytes;
     void* owned_pixels;
 
-    bitmap->height = bitmap_height;
-    bitmap->width = bitmap_width;
-    bitmap->last_x = 0;
-    bitmap->last_y = 0;
-    bitmap->bitmap_info_handle = 0;
-    bitmap->indexed_pixels_handle = 0;
-    bitmap->bitmap_info = 0;
-    bitmap->indexed_pixels = 0;
+    bitmap_info_handle = 0;
+    indexed_pixels_handle = 0;
+    bitmap_info = 0;
+    indexed_pixels = 0;
 
     bitmap->bitmap_info_handle =
         (unsigned long)GlobalAlloc(0, 0x228);
     bitmap->bitmap_info =
-        GlobalLock((OtGlobalHandle_00410490)bitmap->bitmap_info_handle);
+        (SpriteBitmapInfo_004107b0_Product*)GlobalLock(
+            (OtGlobalHandle_00410490)bitmap->bitmap_info_handle);
 
     if (bitmap_resource_id != 0) {
         resource_info = FindResourceA(
@@ -96,14 +93,12 @@ RawIndexedBitmap_00410490_Product::RawIndexedBitmap_00410490_Product(
             (unsigned long)LoadResource(module, resource_info);
         bitmap->indexed_pixels = (unsigned char*)LockResource(
             (OtGlobalHandle_00410490)bitmap->indexed_pixels_handle);
-        register SizeofResourceFn_00410490 sizeof_resource = SizeofResource;
-        resource_bytes = sizeof_resource(module, resource_info);
+        resource_bytes = SizeofResource(module, resource_info);
         owned_pixels_handle = (unsigned long)GlobalAlloc(0, resource_bytes);
         owned_pixels = GlobalLock((OtGlobalHandle_00410490)owned_pixels_handle);
         memcpy(owned_pixels, bitmap->indexed_pixels, resource_bytes);
-        resource_handle =
-            (OtGlobalHandle_00410490)bitmap->indexed_pixels_handle;
-        bitmap->indexed_pixels = (unsigned char*)owned_pixels;
+        resource_handle = (OtGlobalHandle_00410490)indexed_pixels_handle;
+        indexed_pixels = (unsigned char*)owned_pixels;
         FreeResource(resource_handle);
         bitmap->indexed_pixels_handle = owned_pixels_handle;
     }
@@ -145,22 +140,20 @@ void RawIndexedBitmap_00410490_Product::
 
     palette_slot = 0;
     if (indexed_pixels != 0 && bitmap_info != 0) {
-        SpriteBitmapInfo_004107b0_Product* info =
-            (SpriteBitmapInfo_004107b0_Product*)bitmap_info;
+        bitmap_info->header.size = 0x28;
+        bitmap_info->header.planes = 1;
+        bitmap_info->header.bit_count = 8;
+        bitmap_info->header.width = width;
+        bitmap_info->header.height = height;
+        bitmap_info->header.compression = 0;
+        bitmap_info->header.size_image = 0;
+        bitmap_info->header.x_pels_per_meter = 0;
+        bitmap_info->header.y_pels_per_meter = 0;
+        bitmap_info->header.colors_important = 0;
+        bitmap_info->header.colors_used = 0;
 
-        info->header.size = 0x28;
-        info->header.planes = 1;
-        info->header.bit_count = 8;
-        info->header.width = width;
-        info->header.height = height;
-        info->header.compression = 0;
-        info->header.size_image = 0;
-        info->header.x_pels_per_meter = 0;
-        info->header.y_pels_per_meter = 0;
-        info->header.colors_important = 0;
-        info->header.colors_used = 0;
-
-        palette_index = (unsigned short*)((char*)info + info->header.size);
+        palette_index =
+            (unsigned short*)((char*)bitmap_info + bitmap_info->header.size);
         do {
             *palette_index = (short)palette_slot;
             ++palette_index;
@@ -178,7 +171,7 @@ void RawIndexedBitmap_00410490_Product::
             width,
             height,
             indexed_pixels,
-            info,
+            bitmap_info,
             1,
             0x00cc0020ul);
         last_x = x;

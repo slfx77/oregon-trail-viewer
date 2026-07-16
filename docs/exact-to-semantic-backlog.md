@@ -3,28 +3,31 @@
 This backlog tracks the accepted VC4 byte-matched rows that still rely on
 low-level exact C++ promotions instead of readable semantic C++.
 
-Current denominator (after the 2026-07-15 verification and provenance audit):
+Current denominator (after the 2026-07-16 verification and provenance audit):
 
 - Total functions: `788` (EXE) + `69` (DLL) = `857`.
-- Active manifest byte-match baseline: **`715/857`** (`83.43%` by function).
-  The other `142` rows are deliberate pure-C++ WIPs; the verifier reports zero
-  regressions and zero errors.
+- Fresh matcher baseline: **`477/857`** actual matches and `380/857` expected
+  WIP mismatches, with zero verifier errors. Five matching WIP rows remain
+  promotion candidates and receive no policy credit.
 - Last full byte-perfect manifest verification before the WIP redirect:
   `856/856` on 2026-05-21.
 - Inventory denominators: EXE `788` functions / `61,746` instructions /
   `199,963` body bytes; DLL `69` functions / `2,753` instructions / `7,765`
   body bytes.
-- Provisional policy-compliant masked coverage is **`26,150/64,499`
-  instructions (`40.54%`)** and `79,431/207,728` body bytes (`38.24%`). The
-  40% checkpoint is complete; the 45% checkpoint is `2,875` instructions away.
-- Excluding partial mask evidence gives a conservative mask-shape-audited
-  lower bound of **`19,786/64,499` instructions (`30.68%`)**.
+- Provisional policy-compliant masked coverage is **`29,112/64,499`
+  instructions (`45.14%`)** and `88,970/207,728` body bytes (`42.83%`) across
+  472 accepted rows. The 45% checkpoint is complete; the 50% checkpoint is
+  `3,138` accepted instructions away.
+- The strict mask audit validates all `4,582` ranges and `18,428` masked bytes
+  across 678 rows. There are zero partial/unexplained ranges, zero debt rows,
+  and no full-function masks. Operand identity remains a separate verifier-
+  hardening task, so this metric is still provisional.
 - The canonical no-ASM Product EXE now links under VC4 without `/FORCE` from
-  `165` Product objects plus the synthetic CRT anchor, with zero recovery
+  `206` Product objects plus the synthetic CRT anchor, with zero recovery
   objects and zero unresolved symbols. This proves strict symbol closure, not
   a runnable or complete game: the synthetic `WinMain` returns `0`. The linked
-  image is `21.335425%` positionally equal to the original as a whole and
-  `2.614740%` equal in `.text`; both are layout-sensitive diagnostics, not
+  image is `21.341433%` positionally equal to the original as a whole and
+  `2.586191%` equal in `.text`; both are layout-sensitive diagnostics, not
   semantic-completion scores; the whole-file count can move by a few linker
   timestamp bytes between clean builds.
 - Product semantic rows now require product-tree source: no ASM, readable
@@ -41,7 +44,27 @@ Current denominator (after the 2026-07-15 verification and provenance audit):
 ## Historical session log
 
 All dated counts below describe the named session and are retained as recovery
-provenance. They do not supersede the current 2026-07-15 baseline above.
+provenance. They do not supersede the current 2026-07-16 baseline above.
+
+- 45% Product-semantic checkpoint (2026-07-16): the policy audit promoted 28
+  substantial functions worth 5,020 instructions while demoting 271 rows worth
+  2,058 instructions whose prior credit depended on legacy exact/compiler
+  fragments, recovery-only placement, or fake/shape-only dependencies. The net
+  gain is 2,962 instructions. The new closures span dialog setup, trail-event
+  construction/dispatch, journal and leaderboard handling, hunt setup and
+  lifecycle, graphics loading, river loss handling, and trail-game
+  initialization. The final matcher reports 477 matches, 380 allowed WIPs,
+  five promotion-ready WIPs, and zero errors; policy coverage is 472 rows and
+  29,112 instructions. All masks pass strict validation, and the strict
+  206-object Product EXE graph links without recovery or unresolved objects.
+  `OtProbeIndexedDisplayCapability` was included in the honesty demotions after
+  its apparent match proved dependent on an unreferenced translation-unit
+  context predecessor; the clean semantic implementation remains WIP, and the
+  Product audit now rejects compiler-entropy markers.
+  Seven DLL aliases were reattributed to genuine `LIBCMT` functions without a
+  coverage change. The authentic hunt-state constructor closes Product
+  dependencies for `OtSetupInitHuntDialog` but remains WIP and receives no
+  byte-match credit.
 
 - 40% Product-semantic checkpoint (2026-07-15): ten pure-C++ functions were
   promoted for `+1,607` instructions: `OtRunFoodSpoilageEvent`,
@@ -500,23 +523,27 @@ compiles byte-identical. The known-good byte target is the scaffold itself.
 
 ## Source Tiers
 
-The 2026-05-24 source-hygiene split separates buildability from product
-semantic quality:
+The source-hygiene split separates buildability from product semantic quality.
+The 2026-07-16 broad directory scan reports 233 product-tier files, 271
+recovery-tier files, and 26 exact-tier files. ASM-marker files are 0/16/18 in
+those tiers respectively. These directory counts are not the strict Product
+graph: its explicit manifest has 206 roots and a 229-file quoted-include
+closure.
 
 - **Product semantic:** `src/otwin/<subsystem>/`. These files are intended to be
   the recovered product source: no ASM, no recovery-marker filenames, readable
   names, and subsystem-header-backed imports/helpers. Current scan:
-  `83` product files, `0` ASM-marker files, `0` recovery-marker filenames.
+  `233` product files and `0` ASM-marker files.
 - **Recovery WIP:** `src/otwin/_recovery/<subsystem>/`. These files remain in
   the VC4 candidate build for byte matching, but they are WIP/probe/hybrid or
-  compiler-shaping source and are not counted as product semantic. Current scan:
-  `86` recovery files, `8` ASM-marker files, `84` recovery-marker filenames.
-  The active ASM-backed anchors are quarantined here until no-ASM source shapes
-  byte-close.
+  historical compiler-shaping source and are not counted as product semantic.
+  Current scan: `271` recovery files and `16` ASM-marker files. ASM-bearing
+  files are cleanup/oracle debt, never accepted Product source.
 - **Exact/generated scaffold:** `src/otwin/_exact/<subsystem>/`. This tier keeps
   exact/generated byte targets and low-level promotions buildable for
-  comparison. New work should only leave this tier by becoming product semantic
-  or explicitly recovery WIP.
+  comparison. Current scan: `26` files, including `18` ASM-marker files. New
+  work should only leave this tier by becoming product semantic or explicitly
+  recovery WIP; exact/ASM material receives no progress credit.
 
 Use `tools/otmatch/report-source-hygiene.ps1` to refresh the tier counts.
 
@@ -524,12 +551,15 @@ The named OT rows should be drained first. The anonymous `FUN_*` rows mostly
 need more neighborhood recovery and naming before they can honestly be moved
 into the "meaningfully decompiled" bucket.
 
-All low-level exact manifest rows have now been drained into readable semantic
-or named WIP semantic source. The cleanup track is no longer about replacing
-manifest scaffolds; it is now about source-shaping the remaining WIP semantic rows
-back to byte-perfect VC4 output.
+At the 2026-05 checkpoint, low-level exact manifest rows had been redirected to
+readable semantic or named WIP source. The current accepted metric is stricter:
+historical exact/compiler fragments without acceptable Product source are WIP
+and receive no credit.
 
-For remaining-queue tracking, the 2026-05-22 continuation baseline is
+The remainder of this section is a historical 2026-05 source-drain narrative;
+its queue and marker counts are not the current checkpoint.
+
+For remaining-queue tracking, the 2026-05-22 continuation baseline was
 `215` WIP/ASM-drain rows. Thirty-eight successful byte closures leave `177` rows open.
 The first source-level ASM interval tracks non-comment ASM occurrences outside
 `src/otwin/_exact`: `57` down to `48` after the no-ASM living-party picker
@@ -588,9 +618,14 @@ the remaining ASM-backed anchors to `src/otwin/_recovery/`, so the product
 source tree now has zero non-comment ASM markers while the recovery tier still
 keeps those byte targets buildable.
 
-## WIP Semantic Scaffold Drain
+## Historical WIP Semantic Scaffold Drain
 
-- **Current WIP prioritization (2026-05-24):** the active reshape queue is now
+This section preserves dated 2026-05/06 experiments and residual observations.
+Use the current baseline at the top of this file plus fresh matcher/dashboard
+output for prioritization; statements below using “current” are historical to
+their named date.
+
+- **WIP prioritization at 2026-05-24:** the active reshape queue was
   ranked by `tools/otmatch/scan-wip-residuals.ps1`, which emits
   `artifacts/otmatch/vc40/wip-residual-dashboard.csv` and `.md` from the
   `WIP semantic conversion*` manifest rows. The latest 50-row split scanned
@@ -1291,10 +1326,10 @@ All rows in this batch are now promoted.
 - `OtRunTradeSelectionDialog` `0x0002ba70`
 - `OtAdvanceRiverCrossingState` `0x0002dd40`
 
-## Current Trial Files
+## Historical Trial Files
 
-These files hold ongoing semantic-shaping work for exact rows without changing
-the accepted manifest yet:
+This 2026-05 list records where trial work lived at that checkpoint. It is not
+the current queue and some paths or manifest dispositions have since changed:
 
 - `src/otwin/_recovery/graphics/graphics_pipeline_recovery.cpp`
 - `src/otwin/_exact/graphics/labeled_bitmap_display.cpp`
@@ -1573,35 +1608,10 @@ medium-size functions named per Ghidra-grade decode of byte streams
 plus IAT call-target lookups). FUN_* placeholders in the manifest:
 86 → 2 (EXE) + 0 (DLL) = 2 total.
 
-### Outlook
+### Historical outlook (superseded)
 
-**Stale (pre-Track 7 batch 2 + extension + 2026-05-08 promotions). Current numbers: DLL 100%/100% (the prior `__amsg_exit` holdout was resolved); EXE 74.33% function / 23.86% instruction; remaining unmatched 202 EXE functions, dominated by ~73 large dialog procs (201-1200 instr each totaling ~32K of the ~47K residual instructions). The "VC4 register-allocator wall" framing has been refuted (see top of file).**
-
-OREGON32.DLL is essentially complete (98.55% function / 99.49%
-instruction coverage). The remaining DLL function (`__amsg_exit` at
-0x10001220) is a LIBCMT variant we cannot anchor without breaking other
-matches. Oregon32.exe is stuck at 50.06% function / 22.72% instruction
-coverage; the remaining 393 unmatched functions break down as:
-
-- ~188 MFC C++ exception catch-block thunks (compiler-generated; cannot
-  be expressed as readable C++)
-- ~64 named OT* game functions in the 30-150 instruction range
-  (universal VC4 register-allocator wall)
-- ~73 large named OT* dialog procs (200+ instructions; same wall, harder)
-- ~243 unidentified `FUN_*` (mix of game-side code, MFC EH runtime
-  helpers, and possibly LIBC twins not yet probed)
-
-Productive next directions:
-1. **Toolchain investigation**: try VC4.1 / VC4.2 minor versions to see
-   if a slightly different release matches the original's allocator
-   choices. Could unlock a large fraction of the 64+73 = 137 OT*
-   functions in one move.
-2. **Naked-asm bulk scaffolding**: the 188 EH catch thunks are
-   identifiable by shape and could be auto-generated as
-   `_exact/generated/` exact rows. Adds +24% function count but
-   doesn't advance "real decompilation."
-3. **Targeted FUN_* probing**: the 243 unidentified non-tiny FUN_* may
-   contain more LIBC twins. Bulk probing in the DLL succeeded
-   spectacularly; same approach in the exe found zero hits in a
-   30-functions x 30-symbols sample, suggesting the exe's FUN_* are
-   mostly genuine game code.
+The former May outlook and its ASM/toolchain-switch recommendations were
+removed because they conflict with the current pure-C++ VC4 policy and no
+longer describe the measured queue. The authoritative continuation is the 50%
+  target at the top of this file: 3,138 additional Product-reachable or genuine
+toolchain-library instructions, with no ASM or fake dependency shaping.

@@ -154,23 +154,46 @@ $trivialDependencyBodies = @()
 $sinkDependencyBodies = @()
 $emptyDeallocatorBodies = @()
 $recoveryIncludes = @()
+$volatileTokens = @()
+$compilerEntropyMarkers = @()
 
 $nullImportPattern = [System.Text.RegularExpressions.Regex]::new(
     '(?ms)\bextern\s+"C"\s+(?:(?!;).)*?\b(?<name>PTR_[A-Za-z0-9_]+)\b(?:(?!;).)*?=\s*(?:0|NULL|nullptr)\s*;')
 $nullCallbackPattern = [System.Text.RegularExpressions.Regex]::new(
-    '(?ms)\bextern\s+"C"\s+(?:const\s+)?char\s+(?<name>[A-Za-z_][A-Za-z0-9_]*(?:DialogProc|Callback)[A-Za-z0-9_]*)\s*\[(?:\s*1\s*)?\]\s*=\s*(?:""|\{\s*0\s*\})\s*;')
+    '(?ms)\bextern\s+"C"\s+(?:const\s+)?char\s*(?:\*\s*)?(?<name>[A-Za-z_][A-Za-z0-9_]*(?:DialogProc|Callback|HelpFile)[A-Za-z0-9_]*)\s*(?:\[(?:\s*1\s*)?\])?\s*=\s*(?:0|NULL|nullptr|""|\{\s*0\s*\})\s*;')
 $absoluteCodePointerPattern = [System.Text.RegularExpressions.Regex]::new(
     '(?i)reinterpret_cast\s*<\s*void\s*\*\s*>\s*\(\s*(?<value>0x(?:00)?4[0-3][0-9a-f]{4})\s*\)')
+$suspiciousBodyName =
+    '(?:[A-Za-z_][A-Za-z0-9_]*\s*::\s*)*' +
+    '[A-Za-z_][A-Za-z0-9_]*(?:Dependency|DialogProc|Callback|LayoutPad|' +
+    'ToggleMenuItemCheckState|ToggleOtherApplicationOption|' +
+    'ToggleSoundEnabled)[A-Za-z0-9_]*'
 $emptyDependencyPattern = [System.Text.RegularExpressions.Regex]::new(
-    '(?ms)\b(?<name>(?:[A-Za-z_][A-Za-z0-9_]*\s*::\s*)*[A-Za-z_][A-Za-z0-9_]*Dependency[A-Za-z0-9_]*)\s*\([^;{}]*\)\s*(?:const\s*)?\{\s*\}')
+    '(?ms)\b(?<name>' + $suspiciousBodyName +
+    ')\s*\([^;{}]*\)\s*(?:const\s*)?\{\s*\}')
 $trivialDependencyPattern = [System.Text.RegularExpressions.Regex]::new(
-    '(?ms)\b(?<name>(?:[A-Za-z_][A-Za-z0-9_]*\s*::\s*)*[A-Za-z_][A-Za-z0-9_]*Dependency[A-Za-z0-9_]*)\s*\([^;{}]*\)\s*(?:const\s*)?\{\s*return\s+(?:0|1|NULL|nullptr|false|true)\s*;\s*\}')
+    '(?ms)\b(?<name>' + $suspiciousBodyName +
+    ')\s*\([^;{}]*\)\s*(?:const\s*)?\{\s*return\s+' +
+    '(?:0|1|NULL|nullptr|false|true)\s*;\s*\}')
 $sinkDependencyPattern = [System.Text.RegularExpressions.Regex]::new(
     '(?ms)\b(?<name>(?:[A-Za-z_][A-Za-z0-9_]*\s*::\s*)*[A-Za-z_][A-Za-z0-9_]*Dependency[A-Za-z0-9_]*)\s*\([^;{}]*\)\s*(?:const\s*)?\{\s*[A-Za-z_][A-Za-z0-9_]*Sink[A-Za-z0-9_]*\s*=\s*[^;{}]+;\s*(?:return\s+(?:0|1|NULL|nullptr|false|true)\s*;\s*)?\}')
 $emptyDeallocatorPattern = [System.Text.RegularExpressions.Regex]::new(
-    '(?ms)\b(?<name>(?:[A-Za-z_][A-Za-z0-9_]*\s*::\s*)*operator\s+delete(?:\s*\[\s*\])?)\s*\([^;{}]*\)\s*\{\s*\}')
+    '(?ms)\b(?<name>(?:(?:[A-Za-z_][A-Za-z0-9_]*\s*::\s*)*' +
+    'operator\s+delete(?:\s*\[\s*\])?|' +
+    '[A-Za-z_][A-Za-z0-9_]*\s*::\s*~[A-Za-z_][A-Za-z0-9_]*))' +
+    '\s*\([^;{}]*\)\s*\{\s*\}')
 $recoveryIncludePattern = [System.Text.RegularExpressions.Regex]::new(
     '(?m)^\s*#\s*include\s*"(?<path>[^"]*_recovery[^"]*\.cpp)"')
+$volatilePattern = [System.Text.RegularExpressions.Regex]::new('\bvolatile\b')
+$compilerEntropyPattern = [System.Text.RegularExpressions.Regex]::new(
+    '(?im)(?<marker>' +
+    '\btranslation[- ]unit\s+context\b|' +
+    '\bTU[- ]context\b|' +
+    '\bsource[- ]shape\s+predecessor\b|' +
+    '\bunreferenced[^\r\n]{0,80}\b(?:context|predecessor|neighbor(?:ing)?)\b|' +
+    '\b(?:context|neighbor(?:ing)?|predecessor)[^\r\n]{0,80}' +
+        '\b(?:register allocation|codegen|optimizer|perturb\w*|stabiliz\w*)\b|' +
+    '/d2[A-Za-z0-9_-]+)')
 
 foreach ($source in $sourceRecords) {
     foreach ($match in $nullImportPattern.Matches($source.CommentFreeText)) {
@@ -198,10 +221,15 @@ foreach ($source in $sourceRecords) {
     }
 
     foreach ($match in $emptyDependencyPattern.Matches($source.CommentFreeText)) {
+        $symbol = ($match.Groups['name'].Value -replace '\s+', '')
+        if ($symbol -eq 'OtNoopCallback_0042aac0_RealCpp' -or
+            $symbol -eq 'TimedTransitionState_0042dfa0_ProductWip::OtNoopCallback_0042aac0_RealCpp') {
+            continue
+        }
         $emptyDependencyBodies += [pscustomobject]@{
             source = $source.RelativePath
             line = Get-LineNumber $source.CommentFreeText $match.Index
-            symbol = ($match.Groups['name'].Value -replace '\s+', '')
+            symbol = $symbol
         }
     }
 
@@ -236,6 +264,24 @@ foreach ($source in $sourceRecords) {
             include = $match.Groups['path'].Value
         }
     }
+
+    foreach ($match in $volatilePattern.Matches($source.CommentFreeText)) {
+        $volatileTokens += [pscustomobject]@{
+            source = $source.RelativePath
+            line = Get-LineNumber $source.CommentFreeText $match.Index
+            token = $match.Value
+        }
+    }
+
+    # Scan comments too: compiler-entropy shaping is often disclosed in a
+    # comment even when the helper itself looks like ordinary semantic C++.
+    foreach ($match in $compilerEntropyPattern.Matches($source.Text)) {
+        $compilerEntropyMarkers += [pscustomobject]@{
+            source = $source.RelativePath
+            line = Get-LineNumber $source.Text $match.Index
+            marker = ($match.Groups['marker'].Value -replace '\s+', ' ').Trim()
+        }
+    }
 }
 
 $result = [ordered]@{
@@ -251,6 +297,8 @@ $result = [ordered]@{
     sink_dependency_body_count = $sinkDependencyBodies.Count
     empty_deallocator_body_count = $emptyDeallocatorBodies.Count
     recovery_cpp_include_count = $recoveryIncludes.Count
+    volatile_token_count = $volatileTokens.Count
+    compiler_entropy_marker_count = $compilerEntropyMarkers.Count
     null_import_anchors = @($nullImportAnchors)
     null_callback_anchors = @($nullCallbackAnchors)
     absolute_code_pointer_anchors = @($absoluteCodePointerAnchors)
@@ -259,30 +307,36 @@ $result = [ordered]@{
     sink_dependency_bodies = @($sinkDependencyBodies)
     empty_deallocator_bodies = @($emptyDeallocatorBodies)
     recovery_cpp_includes = @($recoveryIncludes)
+    volatile_tokens = @($volatileTokens)
+    compiler_entropy_markers = @($compilerEntropyMarkers)
 }
 
 Write-Host "VC4 Product source-policy audit:"
 Write-Host "  Manifest roots:           $($result.manifest_source_count)"
 Write-Host "  Quoted-include closure:   $($result.closure_source_count)"
 Write-Host "  Null PTR import anchors:  $($result.null_import_anchor_count)"
-Write-Host "  Null callback anchors:    $($result.null_callback_anchor_count)"
+Write-Host "  Null callback/help refs:  $($result.null_callback_anchor_count)"
 Write-Host "  Absolute code pointers:   $($result.absolute_code_pointer_anchor_count)"
 Write-Host "  Empty dependencies:       $($result.empty_dependency_body_count)"
 Write-Host "  Trivial dependencies:     $($result.trivial_dependency_body_count)"
 Write-Host "  Sink-only dependencies:   $($result.sink_dependency_body_count)"
-Write-Host "  Empty deallocators:        $($result.empty_deallocator_body_count)"
+Write-Host "  Empty dtors/deallocators: $($result.empty_deallocator_body_count)"
 Write-Host "  Recovery .cpp includes:   $($result.recovery_cpp_include_count)"
+Write-Host "  Volatile tokens:          $($result.volatile_token_count)"
+Write-Host "  Compiler entropy markers: $($result.compiler_entropy_marker_count)"
 
 if (-not $SummaryOnly) {
     foreach ($category in @(
         @{ Label = 'null import anchor'; Rows = $nullImportAnchors; Field = 'symbol' },
-        @{ Label = 'null callback anchor'; Rows = $nullCallbackAnchors; Field = 'symbol' },
+        @{ Label = 'null callback/help reference'; Rows = $nullCallbackAnchors; Field = 'symbol' },
         @{ Label = 'absolute code pointer'; Rows = $absoluteCodePointerAnchors; Field = 'value' },
         @{ Label = 'empty dependency'; Rows = $emptyDependencyBodies; Field = 'symbol' },
         @{ Label = 'trivial dependency'; Rows = $trivialDependencyBodies; Field = 'symbol' },
         @{ Label = 'sink-only dependency'; Rows = $sinkDependencyBodies; Field = 'symbol' },
-        @{ Label = 'empty deallocator'; Rows = $emptyDeallocatorBodies; Field = 'symbol' },
-        @{ Label = 'recovery include'; Rows = $recoveryIncludes; Field = 'include' }
+        @{ Label = 'empty destructor/deallocator'; Rows = $emptyDeallocatorBodies; Field = 'symbol' },
+        @{ Label = 'recovery include'; Rows = $recoveryIncludes; Field = 'include' },
+        @{ Label = 'volatile token'; Rows = $volatileTokens; Field = 'token' },
+        @{ Label = 'compiler entropy marker'; Rows = $compilerEntropyMarkers; Field = 'marker' }
     )) {
         foreach ($row in $category.Rows) {
             $detail = $row.($category.Field)
@@ -311,7 +365,9 @@ $violationCount =
     $trivialDependencyBodies.Count +
     $sinkDependencyBodies.Count +
     $emptyDeallocatorBodies.Count +
-    $recoveryIncludes.Count
+    $recoveryIncludes.Count +
+    $volatileTokens.Count +
+    $compilerEntropyMarkers.Count
 if ($violationCount -gt 0 -and -not $ReportOnly) {
     throw "VC4 Product source-policy audit found $violationCount violation(s)."
 }

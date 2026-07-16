@@ -1,116 +1,30 @@
 // Product semantic source for the subclass-shaped trail-event table
 // initializer.  The verifier's 0x0041896d row is the final constructor window
-// inside OtInitTrailEventTable_00018230_FullCtorProbe.
+// inside OtInitTrailEventTable_00018230_RealCpp.
 
 #if !defined(_MSC_VER) || !defined(_M_IX86)
 #error "This product source must be compiled with 32-bit MSVC."
 #endif
 
-extern "C" void* __cdecl OtAllocateNewBlock_RealCpp(
-    unsigned int volatile bytes);
-extern "C" void* g_resourceModule;
+#include "trail_event_descriptor.h"
+#include "trail_event_dispatch_tables.h"
 
-extern "C" __declspec(dllimport) void* __stdcall FindResourceA(
-    void* module,
-    const void* name,
-    const void* type);
-extern "C" __declspec(dllimport) void* __stdcall LoadResource(
-    void* module,
-    void* resource_info);
-extern "C" __declspec(dllimport) void* __stdcall LockResource(
-    void* resource_handle);
-extern "C" __declspec(dllimport) int __stdcall FreeResource(
-    void* resource_handle);
-
-extern "C" void* __cdecl memcpy(
-    void* destination,
-    const void* source,
-    unsigned int count);
+void* __cdecl operator new(unsigned int bytes);
 extern "C" void* __cdecl memset(
     void* destination,
     int value,
     unsigned int count);
 
-#pragma intrinsic(memcpy, memset)
-#pragma comment(lib, "kernel32.lib")
+#pragma intrinsic(memset)
 
-typedef void (__fastcall *TrailEventDispatchFunction_1896d)(
-    void* event_object,
-    void* edx_slot,
-    int pending);
-
-#pragma code_seg(".otsem")
-
-static void __fastcall OtSetTrailEventPendingState_1896d_ProductWip(
-    void* event_object,
-    void*,
-    int pending)
-{
-    *reinterpret_cast<short*>(
-        static_cast<unsigned char*>(event_object) + 8) =
-        static_cast<short>(pending);
-}
-
-#pragma code_seg()
-
-#define DEFINE_TRAIL_EVENT_DISPATCH_TABLE_1896D(name) \
-    extern "C" TrailEventDispatchFunction_1896d name[1] = { \
-        OtSetTrailEventPendingState_1896d_ProductWip \
-    }
-
-DEFINE_TRAIL_EVENT_DISPATCH_TABLE_1896D(g_te_vt_7080_1896d);
-DEFINE_TRAIL_EVENT_DISPATCH_TABLE_1896D(g_te_vt_7020_1896d);
-DEFINE_TRAIL_EVENT_DISPATCH_TABLE_1896D(g_te_vt_70f8_1896d);
-DEFINE_TRAIL_EVENT_DISPATCH_TABLE_1896D(g_te_vt_70b0_1896d);
-DEFINE_TRAIL_EVENT_DISPATCH_TABLE_1896D(g_te_vt_7050_1896d);
-DEFINE_TRAIL_EVENT_DISPATCH_TABLE_1896D(g_te_vt_7110_1896d);
-DEFINE_TRAIL_EVENT_DISPATCH_TABLE_1896D(g_te_vt_7120_1896d);
-DEFINE_TRAIL_EVENT_DISPATCH_TABLE_1896D(g_te_vt_70c8_1896d);
-DEFINE_TRAIL_EVENT_DISPATCH_TABLE_1896D(g_te_vt_7068_1896d);
-DEFINE_TRAIL_EVENT_DISPATCH_TABLE_1896D(g_te_vt_7098_1896d);
-DEFINE_TRAIL_EVENT_DISPATCH_TABLE_1896D(g_te_vt_7088_1896d);
-DEFINE_TRAIL_EVENT_DISPATCH_TABLE_1896D(g_te_vt_7030_1896d);
-DEFINE_TRAIL_EVENT_DISPATCH_TABLE_1896D(g_te_vt_7100_1896d);
-DEFINE_TRAIL_EVENT_DISPATCH_TABLE_1896D(g_te_vt_70b8_1896d);
-DEFINE_TRAIL_EVENT_DISPATCH_TABLE_1896D(g_te_vt_7058_1896d);
-DEFINE_TRAIL_EVENT_DISPATCH_TABLE_1896D(g_te_vt_7078_1896d);
-DEFINE_TRAIL_EVENT_DISPATCH_TABLE_1896D(g_te_vt_70d8_1896d);
-DEFINE_TRAIL_EVENT_DISPATCH_TABLE_1896D(g_te_vt_7028_1896d);
-DEFINE_TRAIL_EVENT_DISPATCH_TABLE_1896D(g_te_vt_70f0_1896d);
-DEFINE_TRAIL_EVENT_DISPATCH_TABLE_1896D(g_te_vt_70a8_1896d);
-DEFINE_TRAIL_EVENT_DISPATCH_TABLE_1896D(g_te_vt_7048_1896d);
-DEFINE_TRAIL_EVENT_DISPATCH_TABLE_1896D(g_te_vt_70e8_1896d);
-DEFINE_TRAIL_EVENT_DISPATCH_TABLE_1896D(g_te_vt_70a0_1896d);
-DEFINE_TRAIL_EVENT_DISPATCH_TABLE_1896D(g_te_vt_7040_1896d);
-DEFINE_TRAIL_EVENT_DISPATCH_TABLE_1896D(g_te_vt_70d0_1896d);
-DEFINE_TRAIL_EVENT_DISPATCH_TABLE_1896D(g_te_vt_7070_1896d);
-DEFINE_TRAIL_EVENT_DISPATCH_TABLE_1896D(g_te_vt_7018_1896d);
-DEFINE_TRAIL_EVENT_DISPATCH_TABLE_1896D(g_te_vt_70e0_1896d);
-DEFINE_TRAIL_EVENT_DISPATCH_TABLE_1896D(g_te_vt_7090_1896d);
-DEFINE_TRAIL_EVENT_DISPATCH_TABLE_1896D(g_te_vt_7038_1896d);
-DEFINE_TRAIL_EVENT_DISPATCH_TABLE_1896D(g_te_vt_7108_1896d);
-DEFINE_TRAIL_EVENT_DISPATCH_TABLE_1896D(g_te_vt_70c0_1896d);
-DEFINE_TRAIL_EVENT_DISPATCH_TABLE_1896D(g_te_vt_7060_1896d);
-DEFINE_TRAIL_EVENT_DISPATCH_TABLE_1896D(g_te_vt_7118_1896d);
-
-#undef DEFINE_TRAIL_EVENT_DISPATCH_TABLE_1896D
+typedef TrailEventDescriptor_00416320 TrailEventCtorBase_1896d;
 
 #pragma pack(push, 1)
-struct TrailEventCtorBase_1896d {
-    void* vtable;
-    unsigned long descriptor_dwords[9];
-    unsigned short descriptor_tail;
-
-    static void* __cdecl operator new(unsigned int bytes);
-    TrailEventCtorBase_1896d(unsigned int resource_id);
-    void Load(unsigned int resource_id);
-};
-
 struct TrailEvent7080_1896d : TrailEventCtorBase_1896d {
     TrailEvent7080_1896d(unsigned int resource_id)
         : TrailEventCtorBase_1896d(resource_id)
     {
-        vtable = g_te_vt_7080_1896d;
+        dispatch_table = &g_te_vt_7080_1896d;
     }
 };
 
@@ -118,7 +32,7 @@ struct TrailEvent7020_1896d : TrailEventCtorBase_1896d {
     TrailEvent7020_1896d()
         : TrailEventCtorBase_1896d(0x1f)
     {
-        vtable = g_te_vt_7020_1896d;
+        dispatch_table = &g_te_vt_7020_1896d;
     }
 };
 
@@ -126,7 +40,7 @@ struct TrailEvent70f8_1896d : TrailEventCtorBase_1896d {
     TrailEvent70f8_1896d()
         : TrailEventCtorBase_1896d(0x22)
     {
-        vtable = g_te_vt_70f8_1896d;
+        dispatch_table = &g_te_vt_70f8_1896d;
     }
 };
 
@@ -134,7 +48,7 @@ struct TrailEvent70b0_1896d : TrailEventCtorBase_1896d {
     TrailEvent70b0_1896d()
         : TrailEventCtorBase_1896d(0x21)
     {
-        vtable = g_te_vt_70b0_1896d;
+        dispatch_table = &g_te_vt_70b0_1896d;
     }
 };
 
@@ -142,7 +56,7 @@ struct TrailEvent7050_1896d : TrailEventCtorBase_1896d {
     TrailEvent7050_1896d()
         : TrailEventCtorBase_1896d(0x20)
     {
-        vtable = g_te_vt_7050_1896d;
+        dispatch_table = &g_te_vt_7050_1896d;
     }
 };
 
@@ -168,7 +82,7 @@ struct TrailEventSingleBase_1896d : TrailEventCtorBase_1896d {
 struct class_name : TrailEventCtorBase_1896d { \
     class_name() : TrailEventCtorBase_1896d(resource_id) \
     { \
-        vtable = vtable_name; \
+        dispatch_table = &vtable_name; \
     } \
 }
 
@@ -176,12 +90,8 @@ struct class_name : TrailEventCtorBase_1896d { \
 struct class_name : TrailEventLargeBase_1896d { \
     class_name() : TrailEventLargeBase_1896d(resource_id) \
     { \
-        vtable = vtable_name; \
-        extra_dwords[0] = 0; \
-        extra_dwords[1] = 0; \
-        extra_dwords[2] = 0; \
-        extra_dwords[3] = 0; \
-        extra_dwords[4] = 0; \
+        dispatch_table = &vtable_name; \
+        memset(extra_dwords, 0, sizeof(extra_dwords)); \
     } \
 }
 
@@ -189,7 +99,7 @@ struct TrailEvent7068_1896d : TrailEventSingleBase_1896d {
     TrailEvent7068_1896d()
         : TrailEventSingleBase_1896d(0x04)
     {
-        vtable = g_te_vt_7068_1896d;
+        dispatch_table = &g_te_vt_7068_1896d;
         extra_dword = 1;
     }
 };
@@ -226,59 +136,13 @@ DEFINE_TRAIL_EVENT_COMPACT_1896D(TrailEvent7118_1896d, 0x1d, g_te_vt_7118_1896d)
 
 extern "C" void* OtTrailEventObjectPointers_00418c50[34];
 
-#pragma code_seg(".otsem")
-
-static void __fastcall OtLoadTrailEventDescriptor_1896d_ProductWip(
-    void* event_object,
-    unsigned int resource_id)
-{
-    unsigned char* descriptor =
-        static_cast<unsigned char*>(event_object) + sizeof(void*);
-    memset(descriptor, 0, 0x26);
-
-    void* resource_info = FindResourceA(
-        g_resourceModule,
-        reinterpret_cast<const void*>(resource_id),
-        reinterpret_cast<const void*>(0x3e8));
-    if (resource_info == 0) {
-        return;
-    }
-
-    void* resource_handle = LoadResource(g_resourceModule, resource_info);
-    if (resource_handle != 0) {
-        const void* source = LockResource(resource_handle);
-        if (source != 0) {
-            memcpy(descriptor, source, 0x26);
-        }
-        FreeResource(resource_handle);
-    }
-}
-
-void* __cdecl TrailEventCtorBase_1896d::operator new(unsigned int bytes)
-{
-    return OtAllocateNewBlock_RealCpp(bytes);
-}
-
-TrailEventCtorBase_1896d::TrailEventCtorBase_1896d(
-    unsigned int resource_id)
-{
-    Load(resource_id);
-}
-
-void TrailEventCtorBase_1896d::Load(unsigned int resource_id)
-{
-    OtLoadTrailEventDescriptor_1896d_ProductWip(this, resource_id);
-}
-
-#pragma code_seg()
-
 #pragma optimize("s", off)
 #pragma optimize("t", on)
 
 // The subclasses retain the original allocation sizes and constructor order,
 // while every base constructor now loads the real type-0x3e8 descriptor and
 // every installed table entry points at a live Product dispatch function.
-extern "C" void __cdecl OtInitTrailEventTable_00018230_FullCtorProbe()
+extern "C" void __cdecl OtInitTrailEventTable_00018230_RealCpp()
 {
     OtTrailEventObjectPointers_00418c50[0x00] = new TrailEvent7110_1896d;
     OtTrailEventObjectPointers_00418c50[0x01] = new TrailEvent7120_1896d;

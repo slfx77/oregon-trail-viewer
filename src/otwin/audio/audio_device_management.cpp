@@ -132,7 +132,7 @@ extern "C" __declspec(dllimport) int __stdcall mciGetErrorStringA(
 extern "C" void __cdecl OtCloseWaveAudioDevice_0040d0a0_RealCpp()
 {
     register unsigned int zero = 0;
-    volatile unsigned int* device_check = &g_waveDeviceId_45pct;
+    unsigned int* device_check = &g_waveDeviceId_45pct;
 
     g_wavePlaybackActive_45pct = zero;
 
@@ -271,28 +271,6 @@ extern "C" void __cdecl OtCloseMidiAudioDeviceAlt5NoAsm_0040ccf0_RealCpp()
             0x0100,
             g_midiStatusParams_45pct) == 0 &&
         g_midiStatusResult_45pct != zero) {
-        mciSendCommandA(g_midiDeviceId_45pct, 0x0804, 2, g_midiCloseParams_45pct);
-        g_midiDeviceId_45pct = zero;
-        return;
-    }
-
-    g_midiDeviceId_45pct = 0;
-}
-
-extern "C" void __cdecl OtCloseMidiAudioDeviceAlt7NoAsm_0040ccf0_RealCpp()
-{
-    register unsigned int zero = 0;
-    volatile unsigned int* status_result = &g_midiStatusResult_45pct;
-
-    g_midiPlaybackActive_45pct = zero;
-    *status_result = zero;
-
-    if (mciSendCommandA(
-            g_midiDeviceId_45pct,
-            0x0814,
-            0x0100,
-            g_midiStatusParams_45pct) == 0 &&
-        *status_result != zero) {
         mciSendCommandA(g_midiDeviceId_45pct, 0x0804, 2, g_midiCloseParams_45pct);
         g_midiDeviceId_45pct = zero;
         return;
@@ -682,14 +660,6 @@ wave_open_done:
 
     g_audioBusy_0040cd60 = 0;
     SetCursor(LoadCursorA(0, (const char*)0x7f00));
-}
-
-// Keep a distinct VC4 COMDAT between the recovered open-wave helper and the
-// downstream audio helpers. The linker aligns function COMDATs to 16 bytes,
-// so this ordinary empty C++ function retains the prior layout allocation
-// without embedding instructions in source.
-extern "C" void __cdecl OtOpenWaveAudioFileLayoutPad_20260605()
-{
 }
 
 extern "C" void __cdecl OtStopMidiAudioDirectImport_0040d010_RealCpp()

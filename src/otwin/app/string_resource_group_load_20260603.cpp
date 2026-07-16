@@ -56,7 +56,7 @@ extern "C" __declspec(dllimport) int __stdcall GetClientRect(
     Rect_004038d0* rect);
 
 extern "C" void* g_resourceModule;
-extern "C" void* __cdecl OtAllocateNewBlock_RealCpp(unsigned int volatile bytes);
+extern "C" void* __cdecl OtAllocateNewBlock_RealCpp(unsigned int bytes);
 void __cdecl operator delete(void* object);
 
 #pragma optimize("s", off)

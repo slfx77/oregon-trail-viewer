@@ -48,16 +48,13 @@ extern "C" __declspec(dllimport) long __stdcall SetWindowLongA(
     void* window,
     int index,
     long value);
+extern "C" __declspec(dllimport) unsigned long __stdcall GetDialogBaseUnits();
 
 extern void* __cdecl operator new(unsigned int bytes);
 extern void __cdecl operator delete(void* block);
 
-typedef unsigned long (__stdcall *GetDialogBaseUnitsProc_00415380)();
-
-extern "C" GetDialogBaseUnitsProc_00415380
-    PTR_GetDialogBaseUnits_00415380 = 0;
-extern "C" void* g_applicationModule_00415380 = 0;
-extern "C" void* g_gamePalette_00415380 = 0;
+extern "C" void* g_appInstance;
+extern "C" void* g_gamePalette;
 
 static const char g_huntSetupAllocMessage_00415380[] =
     "Can't allocate local memory";
@@ -70,42 +67,16 @@ struct Rect_00415380 {
     long bottom;
 };
 
-#pragma pack(push, 1)
-struct PositionedBitmapDescriptor_00415380 {
-    char reserved_00[0x14];
-    short width;
-    short height;
-    char reserved_18[0x10];
+#include "../../hunt/hunt_dialog_state_constructor.h"
 
-    int OtLoadPositionedBitmapDescriptorDependency_00415380(
-        void* module,
-        unsigned int resource_id);
-};
-
-struct HuntDialogState_00415380_SetupWip {
-    char reserved_000[0xa8];
-    int paint_ready;
-    int active;
-    int cursor_zone;
-    int command_pressed;
-    void* dc;
-    PositionedBitmapDescriptor_00415380 next_button;
-    PositionedBitmapDescriptor_00415380 start_button;
-    PositionedBitmapDescriptor_00415380 action_button;
-    PositionedBitmapDescriptor_00415380 disabled_button;
-    char reserved_15c[0x70];
-
-    HuntDialogState_00415380_SetupWip();
-};
-#pragma pack(pop)
-
-extern "C" void __cdecl OtScaleWindowToDialogCoordsDependency_00415380(
+extern "C" void __cdecl
+OtScaleDialogChildFromDialogUnits_00401290_DirectImport(
     void* dialog,
-    unsigned int control_id,
-    unsigned int base_unit_x,
-    unsigned int base_unit_y);
+    int control_id,
+    int dialog_unit_width,
+    int dialog_unit_height);
 
-extern "C" void __cdecl OtResizeControlToBitmapDependency_00415380(
+extern "C" void __cdecl OtResizeControl_RealCpp(
     void* dialog,
     unsigned int control_id,
     int width,
@@ -114,55 +85,22 @@ extern "C" void __cdecl OtResizeControlToBitmapDependency_00415380(
 #pragma optimize("s", off)
 #pragma optimize("t", on)
 
-int PositionedBitmapDescriptor_00415380::
-OtLoadPositionedBitmapDescriptorDependency_00415380(
-    void*,
-    unsigned int)
-{
-    return 1;
-}
-
-HuntDialogState_00415380_SetupWip::HuntDialogState_00415380_SetupWip()
-{
-}
-
-void __cdecl OtScaleWindowToDialogCoordsDependency_00415380(
-    void*,
-    unsigned int,
-    unsigned int,
-    unsigned int)
-{
-}
-
-void __cdecl OtResizeControlToBitmapDependency_00415380(
-    void*,
-    unsigned int,
-    int,
-    int)
-{
-}
-
 extern "C" void __cdecl OtSetupInitHuntDialog_00015380_20260605_Wip(
     void* dialog)
 {
-    register unsigned int base_unit_x;
-    register unsigned int base_unit_y;
     void* old_cursor;
+    unsigned int base_unit_x;
+    unsigned int base_unit_y;
     Rect_00415380 client_rect;
     int dialog_x;
     int dialog_y;
-    HuntDialogState_00415380_SetupWip* allocated_state;
     HuntDialogState_00415380_SetupWip* state;
-    register GetDialogBaseUnitsProc_00415380 get_dialog_base_units;
 
     old_cursor = SetCursor(LoadCursorA(0, (const char*)0x7f02));
-    base_unit_x = 0;
-
     GetClientRect(GetParent(dialog), &client_rect);
 
-    get_dialog_base_units = PTR_GetDialogBaseUnits_00415380;
-    base_unit_x = (unsigned short)get_dialog_base_units();
-    base_unit_y = (unsigned short)(get_dialog_base_units() >> 16);
+    base_unit_x = (unsigned short)GetDialogBaseUnits();
+    base_unit_y = (unsigned short)(GetDialogBaseUnits() >> 16);
 
     dialog_x = client_rect.left + 10;
     dialog_y = client_rect.top + 10;
@@ -178,19 +116,18 @@ extern "C" void __cdecl OtSetupInitHuntDialog_00015380_20260605_Wip(
 
     GetClientRect(dialog, &client_rect);
 
-    OtScaleWindowToDialogCoordsDependency_00415380(
+    OtScaleDialogChildFromDialogUnits_00401290_DirectImport(
         dialog,
         0x900,
         base_unit_x,
         base_unit_y);
-    OtScaleWindowToDialogCoordsDependency_00415380(
+    OtScaleDialogChildFromDialogUnits_00401290_DirectImport(
         dialog,
         0x901,
         base_unit_x,
         base_unit_y);
 
-    allocated_state = new HuntDialogState_00415380_SetupWip;
-    state = allocated_state;
+    state = new HuntDialogState_00415380_SetupWip;
 
     if (state == 0) {
         MessageBoxA(
@@ -202,17 +139,17 @@ extern "C" void __cdecl OtSetupInitHuntDialog_00015380_20260605_Wip(
         return;
     }
 
-    state->next_button.OtLoadPositionedBitmapDescriptorDependency_00415380(
-        g_applicationModule_00415380,
+    state->next_button.OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
+        g_appInstance,
         0x903);
-    state->start_button.OtLoadPositionedBitmapDescriptorDependency_00415380(
-        g_applicationModule_00415380,
+    state->start_button.OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
+        g_appInstance,
         0x904);
-    state->action_button.OtLoadPositionedBitmapDescriptorDependency_00415380(
-        g_applicationModule_00415380,
+    state->action_button.OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
+        g_appInstance,
         0x905);
-    state->disabled_button.OtLoadPositionedBitmapDescriptorDependency_00415380(
-        g_applicationModule_00415380,
+    state->disabled_button.OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
+        g_appInstance,
         0x906);
 
     state->paint_ready = 0;
@@ -220,18 +157,18 @@ extern "C" void __cdecl OtSetupInitHuntDialog_00015380_20260605_Wip(
     timeBeginPeriod(15);
 
     state->dc = GetDC(dialog);
-    SelectPalette(state->dc, g_gamePalette_00415380, 0);
+    SelectPalette(state->dc, g_gamePalette, 0);
     RealizePalette(state->dc);
 
     state->command_pressed = 0;
     SetWindowLongA(dialog, 8, (long)state);
 
-    OtResizeControlToBitmapDependency_00415380(
+    OtResizeControl_RealCpp(
         dialog,
         0x900,
         state->next_button.width,
         state->next_button.height);
-    OtResizeControlToBitmapDependency_00415380(
+    OtResizeControl_RealCpp(
         dialog,
         0x901,
         state->action_button.width,

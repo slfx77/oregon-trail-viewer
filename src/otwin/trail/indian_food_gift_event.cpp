@@ -75,12 +75,13 @@ void TrailEventTextState_00417520::OtSetTrailEventTextDependency_00417520(
 // posts the formatted event message.
 void TrailEventRunner_00417520::OtRunIndianFoodGiftEvent_00017520_RealCpp()
 {
+    int message_index;
     int current_route = g_journeyState->current_route;
     TrailEventRunner_00417520* event = this;
+    JourneyState_00417520* journey;
     short* food_from_hunting;
     short plant_food;
     short new_hunting_food;
-    int message_index;
 
     event->OtPrimeActiveTrailEventContextDependency_00417520();
 
@@ -120,17 +121,20 @@ void TrailEventRunner_00417520::OtRunIndianFoodGiftEvent_00017520_RealCpp()
             break;
         }
     } else {
-        message_index = 0;
-        if (g_journeyState->current_route > 10) {
+        if (g_journeyState->current_route <= 10) {
+            message_index = 0;
+        } else {
             message_index = 1;
         }
     }
 
-    food_from_hunting = &g_journeyState->food_from_hunting;
+    journey = g_journeyState;
     g_trailEventTextArgument = event->food_gift_message_ids[message_index];
+    food_from_hunting = &journey->food_from_hunting;
+    journey = g_journeyState;
 
     new_hunting_food = static_cast<short>(*food_from_hunting + 30);
-    plant_food = g_journeyState->food_from_plants;
+    plant_food = journey->food_from_plants;
     if (new_hunting_food + plant_food > 2000) {
         *food_from_hunting = static_cast<short>(2000 - plant_food);
     } else {

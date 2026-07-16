@@ -188,3 +188,45 @@ non-maskable blocker is still the coupled VC4 allocator choice: source shapes
 that keep the original branch and call schedule continue to allocate the dialog
 pointer in `EBP` and repair probability in `BX`; the original requires the
 dialog pointer in `EBX` and repair probability in `BP`.
+
+## 2026-07-16 minimal-Product-TU audit
+
+The current runnable Product body was measured before any probe work:
+
+```text
+symbol: _OtResolveBrokenSupplyEvent_00017190_ProductWip
+candidate RVA: 0x00081860
+original size: 307 bytes / 87 instructions
+candidate body size: 311 bytes
+raw residual: 256/307
+first hard difference: 0x02
+```
+
+Its global `OtAddTrailDelayDays_00416380_RealCpp` call ends the event-pointer
+lifetime before the repair branch. VC4 consequently allocates event/message/
+result/probability to EDI/ESI/EBP/EBX, caches the two `SendMessageA` calls in
+EDI, and grows the body beyond the original schedule.
+
+Scratch-only minimal-TU probes live under ignored `a\rbs_natural` and were not
+added to Product or the manifest. Modeling the delay call through the event
+object, as the original caller's `ECX` setup indicates, and placing the result
+assignment after that source-level call restores:
+
+- the original 307-byte function size;
+- direct IAT `SendMessageA` calls at both sites;
+- the original delay-call instruction order; and
+- the historical 14-hard-byte floor after address/call operands.
+
+That shape still allocates event/message/result/probability to
+EBP/ESI/EDI/EBX. The only non-address differences are the same coupled register
+permutation documented above: the target requires EBX/ESI/EDI/EBP. Twenty-five
+natural declaration, formal-parameter, signedness, and local-order variants
+were compiled as one-function preprocessed TUs. Official `/O1`, `/O2`, `/Ox`,
+`/Ow-`, and `/Oa` modes plus two Ghidra-literal local/branch forms were also
+checked. None produced the EBX/EBP swap; `/Oa`, `/Og-`, widened-supply, and
+literal forms regressed.
+
+No context functions, symbol-order padding, dummy dependencies, function-
+pointer surrogates, ASM, or backend-only register tricks were used. Per review,
+the member-ABI improvement remains scratch-only because it cannot close the
+row with legal masks. The Product source and manifest row are unchanged.

@@ -55,23 +55,7 @@ extern "C" JourneyRandomEventState_00418d50_ProductWip* g_journeyState;
 extern "C" RouteStop_00418d50_ProductWip* g_activeRouteDescriptor;
 extern "C" int __fastcall OtComputePartyHealthScore_RealCpp(
     JourneyRandomEventState_00418d50_ProductWip* journey);
-
-// These pointers refer to event-table-owned supply counters. Static journey
-// initialization installs their live slots before daily event rolls begin.
-#pragma data_seg(".otdat")
-extern "C" __declspec(allocate(".otdat"))
-TrailSupplyCounterSlot_00418d50_ProductWip*
-    g_trailSupplyCounterWheels_00418d50 = 0;
-extern "C" __declspec(allocate(".otdat"))
-TrailSupplyCounterSlot_00418d50_ProductWip*
-    g_trailSupplyCounterAxles_00418d50 = 0;
-extern "C" __declspec(allocate(".otdat"))
-TrailSupplyCounterSlot_00418d50_ProductWip*
-    g_trailSupplyCounterOxen_00418d50 = 0;
-extern "C" __declspec(allocate(".otdat"))
-TrailSupplyCounterSlot_00418d50_ProductWip*
-    g_trailSupplyCounterTongues_00418d50 = 0;
-#pragma data_seg()
+extern "C" void* OtTrailEventObjectPointers_00418c50[34];
 
 #pragma code_seg(".otsem")
 #pragma optimize("s", off)
@@ -79,24 +63,20 @@ TrailSupplyCounterSlot_00418d50_ProductWip*
 
 extern "C" void __cdecl OtRollTrailRandomEvents_00418d50_ProductWip()
 {
-    register JourneyRandomEventState_00418d50_ProductWip* journey =
-        g_journeyState;
-    int roll;
-    int selected_event;
-    short weather_code;
-    short weather_severity;
     int blocked_by_active_stop;
     int has_weather_blocker;
     int wagon_event_already_queued = 0;
-    int terrain_before_desert = journey->terrain_type < 12;
-    short party_health_score;
+    int terrain_is_desert = g_journeyState->terrain_type > 11;
+    int weather_code;
+    int weather_severity;
+    int party_health_score;
     int wagon_chance;
 
-    if (journey->river_route_state > 3000) {
+    if (g_journeyState->river_route_state > 3000) {
         OtTriggerTrailEventById_RealCpp(0x1d);
     }
 
-    if (journey->weather_severity > 2) {
+    if (g_journeyState->weather_severity >= 3) {
         if (OtRandomBelow_RealCpp(1000) < 7) {
             OtTriggerTrailEventById_RealCpp(0x1c);
         }
@@ -105,97 +85,109 @@ extern "C" void __cdecl OtRollTrailRandomEvents_00418d50_ProductWip()
         }
     }
 
-    if ((short)(journey->food_from_plants + journey->food_from_hunting) == 0 &&
+    if ((short)(g_journeyState->food_from_plants +
+                g_journeyState->food_from_hunting) == 0 &&
         OtRandomBelow_RealCpp(1000) < 50) {
         OtTriggerTrailEventById_RealCpp(0x16);
     }
 
-    if ((journey->miles_remaining_in_step > 0 ||
-         g_activeRouteDescriptor->route_kind != 2) &&
-        journey->hunt_region > 3 && journey->hunt_region < 9 &&
-        OtRandomBelow_RealCpp(1000) < 40) {
-        OtTriggerTrailEventById_RealCpp(8);
+    if (g_journeyState->miles_remaining_in_step > 0 ||
+        g_activeRouteDescriptor->route_kind != 2) {
+        int hunt_region = g_journeyState->hunt_region;
+        if (hunt_region >= 4 && hunt_region <= 8 &&
+            OtRandomBelow_RealCpp(1000) < 40) {
+            OtTriggerTrailEventById_RealCpp(8);
+        }
     }
 
-    blocked_by_active_stop = 0;
-    if (journey->delay_days > 0 || journey->route_stop_flags != 0) {
+    if (g_journeyState->delay_days > 0 ||
+        g_journeyState->route_stop_flags != 0) {
         blocked_by_active_stop = 1;
+    } else {
+        blocked_by_active_stop = 0;
     }
 
-    weather_code = journey->weather_code;
-    weather_severity = journey->weather_severity;
-    if ((weather_code >= 4 && weather_code <= 9) ||
-        weather_severity == 0 || weather_severity == 1) {
+    weather_code = g_journeyState->weather_code;
+    weather_severity = g_journeyState->weather_severity;
+    if (weather_code == 4 || weather_code == 5 || weather_code == 6 ||
+        weather_code == 7 || weather_code == 8 || weather_code == 9 ||
+        weather_severity == 1 || weather_severity == 0) {
         if (OtRandomBelow_RealCpp(1000) < 150 && !blocked_by_active_stop) {
-            if (journey->storm_distance_penalty < 5 &&
-                journey->river_route_state == 0 &&
-                journey->terrain_type > 3 && journey->terrain_type < 13) {
+            if (g_journeyState->storm_distance_penalty < 5 &&
+                g_journeyState->river_route_state == 0 &&
+                g_journeyState->terrain_type > 3 &&
+                g_journeyState->terrain_type <= 12) {
                 OtTriggerTrailEventById_RealCpp(6);
             } else {
                 if (weather_severity == 0 || weather_severity == 1) {
                     OtTriggerTrailEventById_RealCpp(5);
                 }
-                if (weather_severity == 4 || weather_severity == 5) {
+                if (weather_severity == 5 || weather_severity == 4) {
                     OtTriggerTrailEventById_RealCpp(0x0b);
                 }
             }
         }
     }
 
-    has_weather_blocker = 0;
-    if (g_trailSupplyCounterAxles_00418d50->count != 0 ||
-        g_trailSupplyCounterWheels_00418d50->count != 0 ||
-        g_trailSupplyCounterTongues_00418d50->count != 0) {
+    if (reinterpret_cast<TrailSupplyCounterSlot_00418d50_ProductWip*>(
+            OtTrailEventObjectPointers_00418c50[5])->count != 0 ||
+        reinterpret_cast<TrailSupplyCounterSlot_00418d50_ProductWip*>(
+            OtTrailEventObjectPointers_00418c50[4])->count != 0 ||
+        reinterpret_cast<TrailSupplyCounterSlot_00418d50_ProductWip*>(
+            OtTrailEventObjectPointers_00418c50[10])->count != 0) {
         has_weather_blocker = 1;
+    } else {
+        has_weather_blocker = 0;
     }
 
     if (!has_weather_blocker && !blocked_by_active_stop &&
         OtRandomBelow_RealCpp(1000) < 60) {
-        if (weather_severity < 5 && terrain_before_desert) {
+        if (weather_severity < 5 && !terrain_is_desert) {
             OtTriggerTrailEventById_RealCpp(7);
         }
-        if (weather_severity == 5 && !terrain_before_desert) {
+        if (weather_severity == 5 && terrain_is_desert) {
             OtTriggerTrailEventById_RealCpp(0x14);
         }
     }
 
     if (OtRandomBelow_RealCpp(1000) < 20) {
         if (OtRandomBelow_RealCpp(1000) < 500) {
-            selected_event = 0x19;
+            OtTriggerTrailEventById_RealCpp(0x19);
         } else {
-            selected_event = 0x1f;
+            OtTriggerTrailEventById_RealCpp(0x1f);
         }
-        OtTriggerTrailEventById_RealCpp((short)selected_event);
     }
 
-    if (!terrain_before_desert && OtRandomBelow_RealCpp(1000) < 50) {
+    if (terrain_is_desert && OtRandomBelow_RealCpp(1000) < 50) {
         if (OtRandomBelow_RealCpp(1000) < 500) {
-            selected_event = 0x1b;
+            OtTriggerTrailEventById_RealCpp(0x1b);
         } else {
-            selected_event = 0x15;
+            OtTriggerTrailEventById_RealCpp(0x15);
         }
-        OtTriggerTrailEventById_RealCpp((short)selected_event);
     }
 
-    roll = OtRandomBelow_RealCpp(1000);
-    if (roll < (terrain_before_desert ? 40 : 70)) {
-        roll = OtRandomBelow_RealCpp(3);
-        if (roll == 0) {
+    terrain_is_desert = terrain_is_desert ? 70 : 40;
+    if (OtRandomBelow_RealCpp(1000) < (short)terrain_is_desert) {
+        switch (OtRandomBelow_RealCpp(3)) {
+        case 0:
             if (OtRandomBelow_RealCpp(1000) < 500) {
                 OtTriggerTrailEventById_RealCpp(0x0f);
             } else {
                 OtTriggerTrailEventById_RealCpp(0x10);
             }
-        } else if (roll == 1) {
+            break;
+        case 1:
             OtTriggerTrailEventById_RealCpp(0x0a);
-        } else if (roll == 2) {
+            break;
+        case 2:
             wagon_event_already_queued = 1;
             OtTriggerRandomBrokenWagonPartEvent_RealCpp();
+            break;
         }
     }
 
     party_health_score =
-        (short)OtComputePartyHealthScore_RealCpp(journey);
+        (short)OtComputePartyHealthScore_RealCpp(g_journeyState);
     if (party_health_score > 2750) {
         wagon_chance =
             (((int)party_health_score * 4 - 11000) * 125) / 1580;
@@ -207,49 +199,50 @@ extern "C" void __cdecl OtRollTrailRandomEvents_00418d50_ProductWip()
             OtRandomBelow_RealCpp(1000) < (short)wagon_chance) {
             OtTriggerRandomBrokenWagonPartEvent_RealCpp();
         }
-        if (g_trailSupplyCounterOxen_00418d50->count == 0 &&
+        if (reinterpret_cast<TrailSupplyCounterSlot_00418d50_ProductWip*>(
+                OtTrailEventObjectPointers_00418c50[9])->count == 0 &&
             OtRandomBelow_RealCpp(1000) < (short)wagon_chance) {
             OtTriggerTrailEventById_RealCpp(0x0a);
         }
     }
 
     if (OtRandomBelow_RealCpp(1000) < 10) {
-        roll = OtRandomBelow_RealCpp(3);
-        if (roll == 0) {
+        switch (OtRandomBelow_RealCpp(3)) {
+        case 0:
             OtTriggerTrailEventById_RealCpp(0x18);
-        } else if (roll == 1) {
+            break;
+        case 1:
             OtTriggerTrailEventById_RealCpp(0x17);
-        } else if (roll == 2) {
+            break;
+        case 2:
             OtTriggerTrailEventById_RealCpp(0x20);
+            break;
         }
     }
 
     if (OtRandomBelow_RealCpp(1000) < 10) {
         if (OtRandomBelow_RealCpp(1000) < 500) {
-            selected_event = 0x0d;
+            OtTriggerTrailEventById_RealCpp(0x0d);
         } else {
-            selected_event = 0x21;
+            OtTriggerTrailEventById_RealCpp(0x21);
         }
-        OtTriggerTrailEventById_RealCpp((short)selected_event);
     }
 
-    if (journey->storm_distance_penalty < 11 &&
+    if (g_journeyState->storm_distance_penalty <= 10 &&
         OtRandomBelow_RealCpp(1000) < 500) {
         if (OtRandomBelow_RealCpp(1000) < 400) {
-            selected_event = 0x1a;
+            OtTriggerTrailEventById_RealCpp(0x1a);
         } else if (OtRandomBelow_RealCpp(1000) < 400) {
-            selected_event = 9;
+            OtTriggerTrailEventById_RealCpp(9);
         } else {
-            selected_event = 0x0e;
+            OtTriggerTrailEventById_RealCpp(0x0e);
         }
-        OtTriggerTrailEventById_RealCpp((short)selected_event);
     }
 
-    if ((journey->miles_remaining_in_step > 0 ||
-         g_activeRouteDescriptor->route_kind != 2)) {
-        short sickness_chance =
-            (short)(journey->party_condition_score / 15 + 1);
-        if (OtRandomBelow_RealCpp(60) < sickness_chance) {
+    if (g_journeyState->miles_remaining_in_step > 0 ||
+        g_activeRouteDescriptor->route_kind != 2) {
+        if ((short)(g_journeyState->party_condition_score / 15) + 1 >
+            OtRandomBelow_RealCpp(60)) {
             OtTriggerTrailEventById_RealCpp(0x22);
         }
     }

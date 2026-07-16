@@ -22,7 +22,7 @@ struct RiverTradeDialogState_004277b0_20260604 {
     RiverGlobalHandle_00426270 resource_c21_handle;
     void* resource_c21_bits;
     RiverGlobalHandle_00426270 bitmap_info_handle;
-    RiverBitmapInfo_00426270_Product* volatile bitmap_info;
+    RiverBitmapInfo_00426270_Product* bitmap_info;
     int field_44;
     int field_48;
     int field_4c;

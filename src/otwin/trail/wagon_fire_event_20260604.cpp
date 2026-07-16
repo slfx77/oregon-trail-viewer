@@ -11,8 +11,6 @@ extern "C" int __fastcall OtHasEventAdjustmentEntries_RealCpp(
     const short* adjustments);
 extern "C" short __fastcall OtCountLivingPartyMembers_RealCpp(
     const void* party);
-extern "C" void __cdecl OtApplyLossEventAdjustmentList_0041a660_ProductWip(
-    short* adjustments);
 extern "C" unsigned long (__stdcall *PTR_SendMessageA_0040feb0)(
     void* window,
     unsigned int message,
@@ -21,17 +19,17 @@ extern "C" unsigned long (__stdcall *PTR_SendMessageA_0040feb0)(
 
 void __cdecl operator delete(void* block);
 
-struct EventAdjustmentListFormatter_0041a320 {
-    short OtFormatEventAdjustmentList_0041a320_RealCpp(
-        const char* person_event_text);
+struct TrailEventContextSource_004163c0 {
+    void OtPrimeActiveTrailEventContext_004163c0_RealCpp();
 };
 
 struct TrailEventTextRuntime_0041aac0_20260603 {
     char* OtFormatGameMessageText_0001ac80_ProductWip(int string_id);
 };
 
-struct TrailEventContextSource_004163c0 {
-    void OtPrimeActiveTrailEventContext_004163c0_RealCpp();
+struct EventAdjustmentListFormatter_0041a320 {
+    short OtFormatEventAdjustmentList_0041a320_RealCpp(
+        const char* person_event_text);
 };
 
 #pragma pack(push, 1)
@@ -82,12 +80,6 @@ EventAdjustmentList_00418040_20260604::
     OtClearEventAdjustmentList_RealCpp(entries);
 }
 
-void EventAdjustmentList_00418040_20260604::
-    OtApplyLossEventAdjustmentListDependency_20260604()
-{
-    OtApplyLossEventAdjustmentList_0041a660_ProductWip(entries);
-}
-
 short EventAdjustmentList_00418040_20260604::
     OtFormatEventAdjustmentListDependency_20260604(
         const char* person_event_text)
@@ -109,7 +101,6 @@ void TrailEventRunner_00418040_20260604::
     reinterpret_cast<TrailEventContextSource_004163c0*>(this)->
         OtPrimeActiveTrailEventContext_004163c0_RealCpp();
 }
-
 #pragma code_seg()
 
 #pragma optimize("s", off)

@@ -64,8 +64,7 @@ extern "C" short __cdecl OtResolveFerryCrossingOutcome_0040f650_ProductWip()
     short danger_score;
     FerryEventAdjustmentListProduct_0040f650* adjustment_list;
 
-    *reinterpret_cast<volatile short*>(
-        &g_riverCrossingSceneMode_0040f650) = 6;
+    g_riverCrossingSceneMode_0040f650 = 6;
     danger_score =
         static_cast<short>(g_riverRouteState_0040f650->ferry_factor +
                            g_journeyState->river_depth / 100);
@@ -90,8 +89,7 @@ extern "C" short __cdecl OtResolveFerryCrossingOutcome_0040f650_ProductWip()
         if (OtResolveRiverCrossingLossAdjustmentList_0000f000_Exact_RealCpp(
                 80,
                 adjustment_list->entries) != 0) {
-            *reinterpret_cast<volatile short*>(
-                &g_riverCrossingSceneMode_0040f650) = 7;
+            g_riverCrossingSceneMode_0040f650 = 7;
             result_text_id = 0x41c;
         } else {
             result_text_id = 0x41d;

@@ -234,9 +234,13 @@ static void OtRegisterAndCreateMainWindow_004044f0(
     }
 }
 
-static void OtInitializeApplicationPaletteBrushes_004044f0(
-    MainWindowRuntimeObject_00405a40* runtime)
+#pragma optimize("s", off)
+#pragma optimize("t", on)
+
+void MainWindowRuntimeObject_00405a40::
+    OtInitPaletteBrushes_Product_00403530()
 {
+    register MainWindowRuntimeObject_00405a40* runtime = this;
     void* dc = GetDC(runtime->main_window);
     SelectPalette(dc, g_gamePalette, 0);
     UnrealizeObject(g_gamePalette);
@@ -252,6 +256,8 @@ static void OtInitializeApplicationPaletteBrushes_004044f0(
     g_paletteWhiteBrush_004044f0 = CreateSolidBrush(0x00fffffful);
     ReleaseDC(runtime->main_window, dc);
 }
+
+#pragma optimize("", on)
 
 #pragma optimize("s", off)
 #pragma optimize("t", on)
@@ -303,7 +309,7 @@ MainWindowRuntimeObject_00405a40::MainWindowRuntimeObject_00405a40()
         OtLoadFourStringIntoSubResources_00403830_RealCpp();
     reinterpret_cast<StringResourceGroupOwner_004038d0*>(this)->
         OtStringResourceGroupLoad_004038d0_RealCpp();
-    OtInitializeApplicationPaletteBrushes_004044f0(this);
+    OtInitPaletteBrushes_Product_00403530();
 
     should_start_overlay_timer = 1;
     ShowWindow(main_window, g_initialShowCommand_00405a40_20260603);

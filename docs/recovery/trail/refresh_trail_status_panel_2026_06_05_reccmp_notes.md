@@ -158,6 +158,23 @@ and it also moved the `this` reloads through `eax`. Those opcode/register
 differences are not maskable, so Probe C remains the best WIP despite the
 motion text materialization.
 
+Follow-up source-shape work corrected the health-string dependency ABI from a
+free `__cdecl` function to a `JourneyState` member call. That restores the
+original `mov ecx,[journey]` / `push` / direct-call sequence around offset
+`0x51b`; retain this declaration even though the whole function is not yet
+promotable.
+
+Moving the motion-state branch tree into a small inlined C++ helper recovered
+the original volatile-register tail shape, including the `ax/al` flag tests,
+branch-local `push imm32` text operands, and common call/return offsets. VC4
+then globally exchanged the two long-lived callee-saved roles: owner window in
+`ebp` and cached `GetDlgItem` in `ebx`, versus the original `ebx`/`ebp`. A
+focused sweep of declaration order, parameter order, helper forms, explicit
+function pointers, and `/d2` scheduling flags did not recover the original
+allocation. The cleaned Probe D preserves this helper experiment for later
+work; it remains WIP because the register swap changes non-maskable opcodes
+throughout the function.
+
 ## Current Status
 
 No promotable candidate found.
@@ -186,6 +203,9 @@ Remaining non-maskable blockers:
 - Probe C still materializes the motion-state text as `mov eax, imm32` followed by a common `push eax`, while the original uses branch-local `push imm32` arms into the common `GetDlgItem`/`SetWindowTextA` tail.
 - Probe D shows that source-level branch-local calls can recover `push imm32`, but it regresses the status-flag register schedule to `cx/cl` and changes related `this` reloads. Those are opcode/register/schedule differences, not legal relocation/IAT/global/direct-call masks.
 - The remaining address-operand differences in Probe C are expected global, IAT, and direct-call operands and may become mask candidates only after the motion-tail opcode/register/schedule drift is closed.
+- The inlined-helper Probe D closes the volatile tail schedule, but reverses
+  the original `ebx`/`ebp` owner/import roles across the full body. This is a
+  useful alternate frontier, not a legal mask opportunity.
 
 Do not promote this row or add masks from this WIP. The current exact scaffold
 remains the accepted manifest target.

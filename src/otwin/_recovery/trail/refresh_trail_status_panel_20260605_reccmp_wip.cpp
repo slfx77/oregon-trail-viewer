@@ -79,6 +79,9 @@ struct JourneyState_0042d5d0_20260605 {
     short weather_index;
     char reserved_0c0[0x64];
     char location_name[0x28];
+
+    UINT_0042d5d0_20260605
+        OtResolveTrailConditionStringIdDependency_20260605();
 };
 
 struct ActiveRouteDescriptor_0042d5d0_20260605 {
@@ -121,8 +124,8 @@ extern "C" const char g_trailMotionDelayed_0042d5d0_20260605[] = "Delayed";
 extern "C" const char g_trailMotionResting_0042d5d0_20260605[] = "Resting";
 extern "C" const char g_trailMotionStopped_0042d5d0_20260605[] = "Stopped";
 
-extern "C" UINT_0042d5d0_20260605 __cdecl
-OtResolveTrailConditionStringId_0042d5d0_20260605(void)
+UINT_0042d5d0_20260605 JourneyState_0042d5d0_20260605::
+OtResolveTrailConditionStringIdDependency_20260605()
 {
     return 0;
 }
@@ -212,7 +215,8 @@ void TrailStatusPanelState_0042d5d0_20260605::
     OTWIN_RTS_CLEAR(desired_text); \
     LoadStringA( \
         g_resourceInstance_0042d5d0_20260605, \
-        OtResolveTrailConditionStringId_0042d5d0_20260605(), \
+        g_journeyState_0042d5d0_20260605-> \
+            OtResolveTrailConditionStringIdDependency_20260605(), \
         desired_text, \
         0x27)
 
@@ -235,6 +239,46 @@ void TrailStatusPanelState_0042d5d0_20260605::
             text_var = g_trailMotionRiverCrossing_0042d5d0_20260605; \
         } \
     }
+
+inline void OtUpdateMotionTextInline_20260605(
+    TrailStatusPanelState_0042d5d0_20260605* state,
+    HWND_0042d5d0_20260605 owner)
+{
+    unsigned short stop_flags;
+
+    if (state->stopped == 1) {
+        SetWindowTextA(
+            GetDlgItem(owner, 0x107b),
+            g_trailMotionStopped_0042d5d0_20260605);
+    } else {
+        stop_flags = g_journeyState_0042d5d0_20260605->route_stop_flags;
+        if ((stop_flags & 0x10) != 0) {
+            SetWindowTextA(
+                GetDlgItem(owner, 0x107b),
+                g_trailMotionResting_0042d5d0_20260605);
+        } else if ((stop_flags & 0x20) != 0) {
+            SetWindowTextA(
+                GetDlgItem(owner, 0x107b),
+                g_trailMotionDelayed_0042d5d0_20260605);
+        } else if (state->travelled_distance >= state->total_distance) {
+            SetWindowTextA(
+                GetDlgItem(owner, 0x107b),
+                g_trailMotionCamping_0042d5d0_20260605);
+        } else if ((stop_flags & 0x40) != 0) {
+            SetWindowTextA(
+                GetDlgItem(owner, 0x107b),
+                g_trailMotionWaiting_0042d5d0_20260605);
+        } else if (state->river_crossing_mode == 0) {
+            SetWindowTextA(
+                GetDlgItem(owner, 0x107b),
+                g_trailMotionMoving_0042d5d0_20260605);
+        } else {
+            SetWindowTextA(
+                GetDlgItem(owner, 0x107b),
+                g_trailMotionRiverCrossing_0042d5d0_20260605);
+        }
+    }
+}
 
 void TrailStatusPanelState_0042d5d0_20260605::
     OtRefreshTrailStatusPanelReccmpA_20260605(HWND_0042d5d0_20260605 owner)
@@ -360,7 +404,6 @@ void TrailStatusPanelState_0042d5d0_20260605::
     char desired_text[40];
     char current_text[40];
     HWND_0042d5d0_20260605 owner_window = owner;
-    unsigned short stop_flags;
     int miles;
     HDC_0042d5d0_20260605 dc;
 
@@ -404,38 +447,7 @@ void TrailStatusPanelState_0042d5d0_20260605::
     OTWIN_RTS_UPDATE(owner_window, 0x1079, desired_text);
 
     OTWIN_RTS_CLEAR(desired_text);
-    if (this->stopped == 1) {
-        SetWindowTextA(
-            GetDlgItem(owner_window, 0x107b),
-            g_trailMotionStopped_0042d5d0_20260605);
-    } else {
-        stop_flags = g_journeyState_0042d5d0_20260605->route_stop_flags;
-        if ((stop_flags & 0x10) != 0) {
-            SetWindowTextA(
-                GetDlgItem(owner_window, 0x107b),
-                g_trailMotionResting_0042d5d0_20260605);
-        } else if ((stop_flags & 0x20) != 0) {
-            SetWindowTextA(
-                GetDlgItem(owner_window, 0x107b),
-                g_trailMotionDelayed_0042d5d0_20260605);
-        } else if (this->travelled_distance >= this->total_distance) {
-            SetWindowTextA(
-                GetDlgItem(owner_window, 0x107b),
-                g_trailMotionCamping_0042d5d0_20260605);
-        } else if ((stop_flags & 0x40) != 0) {
-            SetWindowTextA(
-                GetDlgItem(owner_window, 0x107b),
-                g_trailMotionWaiting_0042d5d0_20260605);
-        } else if (this->river_crossing_mode == 0) {
-            SetWindowTextA(
-                GetDlgItem(owner_window, 0x107b),
-                g_trailMotionMoving_0042d5d0_20260605);
-        } else {
-            SetWindowTextA(
-                GetDlgItem(owner_window, 0x107b),
-                g_trailMotionRiverCrossing_0042d5d0_20260605);
-        }
-    }
+    OtUpdateMotionTextInline_20260605(this, owner);
 
     if (IsWindow(g_trailStatusNotifyWindow_0042d5d0_20260605) != 0) {
         PostMessageA(g_trailStatusNotifyWindow_0042d5d0_20260605, 0x47e, 0, 0);

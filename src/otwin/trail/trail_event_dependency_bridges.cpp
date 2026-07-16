@@ -8,6 +8,20 @@
 #include "trail_event_context_source.h"
 #include "trail_event_text_runtime.h"
 
+extern "C" void __cdecl OtApplyLossEventAdjustmentList_0041a660_ProductWip(
+    short* adjustments);
+
+#pragma pack(push, 1)
+struct EventAdjustmentList_00418040_20260604 {
+    short entries[13];
+
+    EventAdjustmentList_00418040_20260604();
+    void OtApplyLossEventAdjustmentListDependency_20260604();
+    short OtFormatEventAdjustmentListDependency_20260604(
+        const char* person_event_text);
+};
+#pragma pack(pop)
+
 #pragma code_seg(".otsem")
 
 void TrailEventRunner_00417a10::
@@ -22,6 +36,12 @@ void TrailEventTextState_00417a10::
 {
     reinterpret_cast<TrailEventTextRuntime_0041aac0_20260603*>(this)->
         OtFormatGameMessageText_0001ac80_ProductWip(string_id);
+}
+
+void EventAdjustmentList_00418040_20260604::
+    OtApplyLossEventAdjustmentListDependency_20260604()
+{
+    OtApplyLossEventAdjustmentList_0041a660_ProductWip(entries);
 }
 
 #pragma code_seg()

@@ -24,7 +24,7 @@ extern "C" short __cdecl OtComputePartyHealthScoreDependency_004195c0_39pct();
 extern "C" short __cdecl OtComputePartyHealthScoreDependency_004195c0_39pct()
 {
     return reinterpret_cast<const PartyHealthScoreState_00419560_80pct*>(
-        g_journeyState)->OtComputePartyHealthScoreAlt1_00419560_80pct();
+        g_journeyState)->OtComputePartyHealthScore_RealCpp();
 }
 
 /**

@@ -24,6 +24,22 @@ struct TrailLeaderboardProfileList_0042ff00 {
     void OtSaveLeaderboardProfile_0042ff00_RealCpp();
 };
 
+struct TrailLeaderboardEntry_0042fc30 {
+    char name[20];
+    char score[11];
+};
+
+struct TrailLeaderboardList_0042fc30 {
+    int count;
+    TrailLeaderboardEntry_0042fc30 entries[10];
+
+    int OtInsertRankedScore_0042fc30_RealCpp(
+        const char* name,
+        int score);
+    void OtRemoveRankedScoreAt_0042fd20_ProductDependency(int index);
+    void OtSaveLeaderboardProfile_0042ff00_ProductDependency();
+};
+
 extern "C" char* __cdecl _itoa(int value, char* buffer, int radix);
 extern "C" __declspec(dllimport) int __stdcall WritePrivateProfileStringA(
     const char* section,
@@ -83,4 +99,32 @@ void TrailLeaderboardProfileList_0042ff00::OtSaveLeaderboardProfile_0042ff00_Rea
     }
 }
 
+void TrailLeaderboardList_0042fc30::
+    OtRemoveRankedScoreAt_0042fd20_ProductDependency(int index)
+{
+    register TrailLeaderboardList_0042fc30* list = this;
+
+    if (index < list->count) {
+        while (index + 1 < list->count) {
+            list->entries[index] = list->entries[index + 1];
+            ++index;
+        }
+
+        --list->count;
+        memset(
+            &list->entries[list->count],
+            0,
+            sizeof(TrailLeaderboardEntry_0042fc30));
+    }
+}
+
 #pragma optimize("", on)
+
+#pragma code_seg(".otsem")
+void TrailLeaderboardList_0042fc30::
+    OtSaveLeaderboardProfile_0042ff00_ProductDependency()
+{
+    reinterpret_cast<TrailLeaderboardProfileList_0042ff00*>(this)->
+        OtSaveLeaderboardProfile_0042ff00_RealCpp();
+}
+#pragma code_seg()

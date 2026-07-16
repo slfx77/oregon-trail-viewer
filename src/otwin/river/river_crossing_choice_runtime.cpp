@@ -4,6 +4,8 @@
 #error "This product source must be compiled with 32-bit MSVC."
 #endif
 
+#include "../trail/trail_event_text_pointers.h"
+
 extern "C" __declspec(dllimport) int __stdcall LoadStringA(
     void* instance,
     unsigned int string_id,
@@ -24,7 +26,6 @@ extern "C" int __cdecl OtRunSharedMessageDialog_00401e70_RealCpp(
 extern "C" void* g_appInstance;
 extern "C" void* g_journeyState;
 extern "C" void* g_activeRouteDescriptor;
-extern "C" const char* g_trailEventPrimaryText;
 extern "C" const char g_delayDaysFormat_0041ac20[];
 
 #pragma comment(lib, "user32.lib")
@@ -180,7 +181,7 @@ OtProcessRiverCrossingChoice_0040ec30_ProductWip(
             g_delayDaysFormat_0041ac20,
             static_cast<int>(guide_clothing_cost),
             guide_unit_text);
-        g_trailEventPrimaryText = guide_cost_text;
+        g_trailEventTextPointers.primary = guide_cost_text;
 
         if (static_cast<JourneyState_0040ec30_ProductWip*>(
                 g_journeyState)->clothing < guide_clothing_cost) {

@@ -103,24 +103,9 @@ extern "C" short __cdecl OtChooseFerryRiverResultDependency_RealCpp()
     return 0;
 }
 
-// 00430fe0
-//
-// VC CRT rand() linear-congruential generator used by the game random helper.
-extern "C" int __cdecl OtCrtRand_RealCpp()
-{
-    g_crtRandState = g_crtRandState * 214013u + 2531011u;
-    return static_cast<int>((g_crtRandState & 0x7fff0000u) >> 16);
-}
-
-// 00430610
-//
-// CRT atoi wrapper; the original forwards directly to the shared string-to-long
-// parser and returns its integer result.
-extern "C" int __cdecl OtAtoi_RealCpp(const char* text)
-{
-    const char* value = text;
-    return OtStrToLongDependency_RealCpp(value);
-}
+// The accepted rand/atoi, pointer-validation, fsopen, and runtime-message-exit
+// bodies now live in src/otwin/app/crt_runtime_helpers.cpp.  Keep the remaining
+// recovery helpers here for rows that have not yet moved into Product sources.
 
 // 004364b0 / 00436d30
 //
@@ -161,75 +146,6 @@ extern "C" char* __cdecl OtStrDup_RealCpp(const char* source)
     }
 
     return copy;
-}
-
-// 004345f0
-//
-// CRT pointer validation wrapper for readable memory ranges.
-extern "C" int __cdecl OtValidateRead_RealCpp(const void* pointer, unsigned int size)
-{
-    int valid = 1;
-    if (PTR_IsBadReadPtr_004345f0(pointer, size) != 0) {
-        valid = 0;
-    }
-
-    return valid;
-}
-
-// 00434610
-//
-// CRT pointer validation wrapper for readable string ranges.
-extern "C" int __cdecl OtValidateStringRead_RealCpp(const void* pointer, unsigned int size)
-{
-    int valid = 1;
-    if (PTR_IsBadStringPtr_00434610(pointer, size) != 0) {
-        valid = 0;
-    }
-
-    return valid;
-}
-
-// 00434630
-//
-// CRT pointer validation wrapper for executable function pointers.
-extern "C" int __cdecl OtValidateExecute_RealCpp(const void* pointer)
-{
-    int valid = 1;
-    if (PTR_IsBadCodePtr_00434630(pointer) != 0) {
-        valid = 0;
-    }
-
-    return valid;
-}
-
-// 00430c20
-//
-// CRT fsopen wrapper: acquire a stream slot, then open it with the supplied
-// path/mode/share arguments.
-extern "C" void* __cdecl OtFsOpen_RealCpp(
-    const char* path,
-    const char* mode,
-    int share_flag)
-{
-    void* stream = OtAcquireStreamDependency_RealCpp();
-    if (stream == 0) {
-        return 0;
-    }
-
-    return OtOpenStreamDependency_RealCpp(path, mode, share_flag, stream);
-}
-
-// 00431240
-//
-// CRT fatal runtime-message exit helper.
-extern "C" void __cdecl OtCrtRuntimeMessageExit_RealCpp(int message_id)
-{
-    if (g_crtFatalBannerEnabled == 1) {
-        OtCrtFatalMessageBannerDependency_RealCpp();
-    }
-
-    OtRuntimeMessageDependency_RealCpp(message_id);
-    PTR_ExitProcess_00431240(0xff);
 }
 
 #pragma optimize("", on)

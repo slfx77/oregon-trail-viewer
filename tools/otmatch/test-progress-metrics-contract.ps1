@@ -171,7 +171,7 @@ try {
     Invoke-MetricsCase -Name "fresh-contract" `
         -ManifestPath $manifestPath -ResultsPath $resultsPath `
         -MetricsPath $metricsPath -MaskAuditPath $maskAuditPath `
-        -ExpectedExitCode 0 -ExpectedOutput "candidate target identity is not validated"
+        -ExpectedExitCode 0 -ExpectedOutput "Matched EXE C++ rows outside the Product graph: 2"
 
     $casePath = Join-Path $workPath "stale-manifest-results.csv"
     Export-MutatedResults $resultsPath $casePath { param($rows) $rows[0].manifest_sha256 = ("0" * 64) }

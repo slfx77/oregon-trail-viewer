@@ -4,6 +4,8 @@
 #error "This match-candidate file must be compiled with 32-bit MSVC."
 #endif
 
+#include "raft_crash_sound_state.h"
+
 #pragma pack(push, 1)
 struct RiverCrossingBackdropSprite_00428480 {
     char reserved_00[0x0c];
@@ -69,10 +71,10 @@ struct RiverCrossingProgressState_004282e0 {
     void OtRiver_AdvanceCrossingProgress_004282e0_RealCpp(unsigned int tick);
 };
 
-struct RaftingDialogState_00428e10 {
-    void OtPlayEmbeddedRaftCrashSoundAlt3_00428e10_RealCpp();
-};
 #pragma pack(pop)
+
+typedef char RiverCrashState_00428020_Product_size_must_be_0xa4[
+    sizeof(RiverCrashState_00428020_Product) == 0xa4 ? 1 : -1];
 
 extern "C" int g_waveAudioAvailable;
 
@@ -130,131 +132,178 @@ void RiverCounterOwner_00428180_Product::
 void RiverCrashState_00428020_Product::
     OtAdvanceRiverCrashVariantA_Product_00428020(unsigned int tick)
 {
-    RiverCrossingBackdropSprite_00428480* sprite;
+    short sprite_x_value;
+    short* sprite_x;
+    unsigned short sprite_width;
+    register unsigned int frame_limit;
+    register short frame_value;
+    register short* frame;
+    register short* debris_active;
+    RiverCrossingBackdropSprite_00428480* primary_sprite;
+    RiverCrossingBackdropSprite_00428480* aftermath_sprite;
 
-    if ((tick & 1) != 0) {
-        return;
-    }
-
-    sprite = primary;
-    if (sprite->active == 1) {
-        if ((base_bitmap->height >> 1 <
-                (unsigned int)(sprite->width >> 1) + (int)sprite->x) ||
-            (base_bitmap->width >> 1 <
-                (unsigned int)(sprite->height >> 1) + (int)sprite->y)) {
-            sprite->x = (short)(sprite->x - 2);
-            --sprite->y;
-            return;
-        }
-
-        sprite->active = 0;
-        aftermath->active = 1;
-        aftermath->x = sprite->x;
-        if (g_waveAudioAvailable != 0) {
-            reinterpret_cast<RaftingDialogState_00428e10*>(this)->
-                OtPlayEmbeddedRaftCrashSoundAlt3_00428e10_RealCpp();
-            return;
-        }
-    } else if (aftermath->active == 1) {
-        aftermath->x = (short)(aftermath->x - 2);
-        --aftermath->y;
-        if ((unsigned int)aftermath->frame >=
-            (unsigned int)(aftermath->frame_count - 1)) {
-            aftermath->active = 0;
-            return;
-        }
-        ++aftermath->frame;
-        return;
-    } else if (debris->active == 0 && (tick & 3) == 0) {
-        debris->active = 1;
-        debris->x = aftermath->x;
-        debris->y = aftermath->y;
-    }
-}
-
-void RiverCrashState_00428020_Product::
-    OtAdvanceRiverCrashVariantB_Product_004281c0(unsigned int tick)
-{
-    RiverCrossingBackdropSprite_00428480* sprite;
-
-    if ((tick & 1) != 0) {
-        return;
-    }
-
-    sprite = primary;
-    if (sprite->active == 1) {
-        if ((base_bitmap->height >> 1 <
-                (unsigned int)(sprite->width >> 1) + (int)sprite->x) ||
-            (base_bitmap->width >> 1 <
-                (unsigned int)(sprite->height >> 1) + (int)sprite->y)) {
-            sprite->x = (short)(sprite->x - 2);
-            --sprite->y;
-            return;
-        }
-
-        sprite->active = 0;
-        aftermath->active = 1;
-        aftermath->x = sprite->x;
-        if (g_waveAudioAvailable != 0) {
-            reinterpret_cast<RaftingDialogState_00428e10*>(this)->
-                OtPlayEmbeddedRaftCrashSoundAlt3_00428e10_RealCpp();
-            return;
-        }
-    } else if (aftermath->active == 1) {
-        aftermath->active = 0;
-        return;
-    } else if (debris->active == 0 && (tick & 3) == 0) {
-        debris->active = 1;
-        debris->x = aftermath->x;
-        debris->y = aftermath->y;
-    }
-}
-
-void RiverCrashState_00428020_Product::
-    OtAdvanceRiverCrashVariantC_Product_00428370(unsigned int tick)
-{
-    RiverCrossingBackdropSprite_00428480* sprite;
-
-    if ((tick % 6) != 0) {
-        return;
-    }
-
-    sprite = primary;
-    if (sprite->active == 1) {
-        sprite->x = (short)(sprite->x - 2);
-        --sprite->y;
-        if (sprite->frame >= 3) {
-            sprite->active = 0;
+    if ((tick & 1) == 0) {
+        primary_sprite = primary;
+        if (primary_sprite->active == 1) {
+            sprite_width = primary_sprite->width;
+            sprite_x = &primary_sprite->x;
+            sprite_x_value = *sprite_x;
+            if ((base_bitmap->height >> 1 <
+                    (unsigned int)(sprite_width >> 1) +
+                        (int)sprite_x_value) ||
+                (base_bitmap->width >> 1 <
+                    (unsigned int)(primary_sprite->height >> 1) +
+                        (int)primary_sprite->y)) {
+                *sprite_x = (short)(sprite_x_value - 2);
+                --primary->y;
+                return;
+            }
+            primary_sprite->active = 0;
             aftermath->active = 1;
-            aftermath->x = sprite->x;
-            return;
-        }
-        ++sprite->frame;
-        return;
-    }
-
-    if (debris->active == 1) {
-        return;
-    }
-
-    sprite = aftermath;
-    if (sprite->frame >= 2) {
-        if (sprite->active == 1) {
-            sprite->active = 0;
+            aftermath->x = primary->x;
             if (g_waveAudioAvailable != 0) {
                 reinterpret_cast<RaftingDialogState_00428e10*>(this)->
                     OtPlayEmbeddedRaftCrashSoundAlt3_00428e10_RealCpp();
                 return;
             }
         } else {
-            debris->active = 1;
-            debris->x = sprite->x;
-            debris->y = sprite->y;
+            aftermath_sprite = aftermath;
+            if (aftermath_sprite->active == 1) {
+                aftermath_sprite->x =
+                    (short)(aftermath_sprite->x - 2);
+                --aftermath->y;
+                aftermath_sprite = aftermath;
+                frame_limit = aftermath_sprite->frame_count;
+                frame = reinterpret_cast<short*>(&aftermath_sprite->frame);
+                frame_value = *frame;
+                --frame_limit;
+                if ((int)frame_limit <=
+                    (int)(unsigned short)frame_value) {
+                    aftermath_sprite->active = 0;
+                    return;
+                }
+                ++frame_value;
+                *frame = frame_value;
+                return;
+            }
+            debris_active = &debris->active;
+            if (*debris_active == 0 && (tick & 3) == 0) {
+                *debris_active = 1;
+                debris->x = aftermath->x;
+                debris->y = aftermath->y;
+            }
+        }
+    }
+}
+
+void RiverCrashState_00428020_Product::
+    OtAdvanceRiverCrashVariantB_Product_004281c0(unsigned int tick)
+{
+    short* sprite_field;
+    short sprite_x_value;
+    unsigned short sprite_width;
+    RiverCrossingBackdropSprite_00428480* primary_sprite;
+
+    if ((tick & 1) == 0) {
+        primary_sprite = primary;
+        if (primary_sprite->active == 1) {
+            sprite_width = primary_sprite->width;
+            sprite_field = &primary_sprite->x;
+            sprite_x_value = *sprite_field;
+            if ((base_bitmap->height >> 1 <
+                    (unsigned int)(sprite_width >> 1) +
+                        (int)sprite_x_value) ||
+                (base_bitmap->width >> 1 <
+                    (unsigned int)(primary_sprite->height >> 1) +
+                        (int)primary_sprite->y)) {
+                *sprite_field = (short)(sprite_x_value - 2);
+                sprite_field = &primary->y;
+                --*sprite_field;
+                return;
+            }
+            primary_sprite->active = 0;
+            aftermath->active = 1;
+            aftermath->x = primary->x;
+            if (g_waveAudioAvailable != 0) {
+                reinterpret_cast<RaftingDialogState_00428e10*>(this)->
+                    OtPlayEmbeddedRaftCrashSoundAlt3_00428e10_RealCpp();
+                return;
+            }
+        } else {
+            sprite_field = &aftermath->active;
+            if (*sprite_field == 1) {
+                *sprite_field = 0;
+                return;
+            }
+            sprite_field = &debris->active;
+            if ((*sprite_field == 0) && ((tick & 3) == 0)) {
+                *sprite_field = 1;
+                debris->x = aftermath->x;
+                debris->y = aftermath->y;
+            }
+        }
+    }
+}
+
+void RiverCrashState_00428020_Product::
+    OtAdvanceRiverCrashVariantC_Product_00428370(unsigned int tick)
+{
+    register short frame_value;
+    short* frame;
+    RiverCrossingBackdropSprite_00428480* current_sprite;
+    register short debris_active;
+    register short* debris_active_flag;
+
+    if ((tick % 6) != 0) {
+        return;
+    }
+
+    current_sprite = primary;
+    if (current_sprite->active == 1) {
+        current_sprite->x = (short)(current_sprite->x - 2);
+        --primary->y;
+        current_sprite = primary;
+        frame = reinterpret_cast<short*>(&current_sprite->frame);
+        frame_value = *frame;
+        if ((unsigned short)frame_value >= 3) {
+            current_sprite->active = 0;
+            aftermath->active = 1;
+            aftermath->x = primary->x;
+            return;
+        }
+        ++frame_value;
+        *frame = frame_value;
+        return;
+    }
+
+    debris_active_flag = &debris->active;
+    debris_active = *debris_active_flag;
+    if (debris_active == 1) {
+        return;
+    }
+
+    current_sprite = aftermath;
+    frame = reinterpret_cast<short*>(&current_sprite->frame);
+    frame_value = *frame;
+    if ((unsigned short)frame_value >= 2) {
+        if (current_sprite->active == 1) {
+            current_sprite->active = 0;
+            if (g_waveAudioAvailable != 0) {
+                reinterpret_cast<RaftingDialogState_00428e10*>(this)->
+                    OtPlayEmbeddedRaftCrashSoundAlt3_00428e10_RealCpp();
+                return;
+            }
+        } else if (debris_active == 0) {
+            *debris_active_flag = 1;
+            debris->x = aftermath->x;
+            debris->y = aftermath->y;
+            return;
         }
         return;
     }
 
-    ++sprite->frame;
+    ++frame_value;
+    *frame = frame_value;
 }
 
 void RiverCrossingBackdropState_00428480::OtRenderRiverCrossingBackdrop_00428480_RealCpp(

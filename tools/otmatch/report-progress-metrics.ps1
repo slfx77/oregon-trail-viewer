@@ -11,12 +11,18 @@ param(
         "tools\ghidra\otwin32\output\function_metrics_oregon32_dll.csv"
     ),
 
+    [string]$ExeProductSourceManifestPath = "tools\otmatch\vc4-exe-product-sources.txt",
+
+    [string]$ExeProductProgram = "Oregon32.exe",
+
     [string]$ManifestProgram = "Oregon32.exe",
-    [switch]$IncludeNonText
+    [switch]$IncludeNonText,
+    [switch]$RequireProductReachability
 )
 
 $ErrorActionPreference = "Stop"
 Set-StrictMode -Version Latest
+$repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
 
 function Get-CsvField($Row, [string]$Name) {
     $property = $Row.PSObject.Properties[$Name]
@@ -127,6 +133,11 @@ function Format-Percent([uint64]$Part, [uint64]$Whole) {
 
 function New-MetricKey([string]$Program, [uint64]$Rva) {
     return ("{0}|0x{1:x}" -f $Program.Trim().ToLowerInvariant(), $Rva)
+}
+
+function Get-CandidateObjectNameForSource([string]$SourcePath) {
+    $normalized = $SourcePath.Trim() -replace '\\', '/'
+    return (($normalized -replace '/', '_') -replace '\.cpp$', '.obj')
 }
 
 function Get-ProgramImageBase([string]$Program) {
@@ -339,6 +350,38 @@ if (-not (Test-Path -LiteralPath $MaskAuditResultsPath -PathType Leaf)) {
     throw ("Mask-audit results file not found: {0}. Run audit-function-masks.ps1 with " +
         "-ResultsCsvPath {0}; the mask-shape-audited lower bound requires current audit evidence.") -f
         $MaskAuditResultsPath
+}
+if (-not (Test-Path -LiteralPath $ExeProductSourceManifestPath -PathType Leaf)) {
+    throw "EXE Product source manifest not found: $ExeProductSourceManifestPath"
+}
+
+$exeProductObjects = @{}
+$exeProductSourceCount = 0
+foreach ($line in [System.IO.File]::ReadAllLines(
+    (Resolve-Path -LiteralPath $ExeProductSourceManifestPath).Path)) {
+    $source = $line.Trim()
+    if ([string]::IsNullOrWhiteSpace($source) -or $source.StartsWith("#")) {
+        continue
+    }
+
+    $source = $source -replace '\\', '/'
+    if ($source -notmatch '^src/otwin/(?!_exact/|_recovery/|dll/).+\.cpp$') {
+        throw "Invalid EXE Product source manifest entry: '$source'."
+    }
+    $sourcePath = Join-Path $repoRoot ($source -replace '/', '\')
+    if (-not (Test-Path -LiteralPath $sourcePath -PathType Leaf)) {
+        throw "EXE Product source does not exist: '$source'."
+    }
+    $objectName = Get-CandidateObjectNameForSource $source
+    $key = $objectName.ToLowerInvariant()
+    if ($exeProductObjects.ContainsKey($key)) {
+        throw "Duplicate EXE Product candidate object '$objectName'."
+    }
+    $exeProductObjects[$key] = $source
+    $exeProductSourceCount++
+}
+if ($exeProductSourceCount -eq 0) {
+    throw "EXE Product source manifest is empty: $ExeProductSourceManifestPath"
 }
 
 $metrics = @()
@@ -579,6 +622,7 @@ $resultColumns = @{
     CandidateLocator = Resolve-CsvColumn $exampleResult "candidate locator" @("candidate_locator")
     CandidateSymbol = Resolve-CsvColumn $exampleResult "candidate symbol" @("candidate_symbol")
     CandidateObjectQualifier = Resolve-CsvColumn $exampleResult "candidate object qualifier" @("candidate_object_qualifier")
+    CandidateObject = Resolve-CsvColumn $exampleResult "resolved candidate object" @("candidate_object")
     Mask = Resolve-CsvColumn $exampleResult "mask text" @("mask")
     MaskBytes = Resolve-CsvColumn $exampleResult "masked-byte count" @("mask_bytes", "masked_bytes")
     ComparedBytes = Resolve-CsvColumn $exampleResult "compared-byte count" @("compared_bytes", "evidence_bytes")
@@ -777,9 +821,18 @@ foreach ($key in $manifestByKey.Keys) {
         throw "Verifier reports an impossible maskless match with raw_match=false for '$manifestName'."
     }
 
-    $policyCompliant = $implementationKind -eq "cpp" -or $implementationKind -eq "toolchain-lib"
+    $resolvedCandidateObject = (Get-CsvField $result $resultColumns.CandidateObject).Trim()
+    $productReachable = $true
+    if ($implementationKind -eq "cpp" -and $manifestRowProgram -ieq $ExeProductProgram) {
+        $productReachable = -not [string]::IsNullOrWhiteSpace($resolvedCandidateObject) -and
+            $exeProductObjects.ContainsKey($resolvedCandidateObject.ToLowerInvariant())
+    }
+    $policyCompliant = ($implementationKind -eq "cpp" -or
+        $implementationKind -eq "toolchain-lib") -and $productReachable
     $evidenceBearing = $resultComparedBytes -gt 0
-    $strictMatch = $maskedMatch -and $policyCompliant -and $evidenceBearing
+    $manifestAccepted = $manifestExpectedStatus -eq "match"
+    $strictMatch = $maskedMatch -and $manifestAccepted -and
+        $policyCompliant -and $evidenceBearing
     $maskShapeAudited = [bool]$maskAuditCleanByKey[$key]
     $maskShapeAuditedMatch = $strictMatch -and $maskShapeAudited
 
@@ -794,6 +847,9 @@ foreach ($key in $manifestByKey.Keys) {
         ActualStatus = $actualStatus
         ImplementationKind = $implementationKind
         PolicyCompliant = $policyCompliant
+        ManifestAccepted = $manifestAccepted
+        ProductReachable = $productReachable
+        CandidateObject = $resolvedCandidateObject
         EvidenceBearing = $evidenceBearing
         Size = $manifestSize
         MaskBytes = $manifestMaskBytes
@@ -839,8 +895,14 @@ foreach ($row in $joinedByKey.Values) {
 $rawMatches = @($matchedRows | Where-Object { $_.RawMatch })
 $zeroEvidenceRows = @($joinedByKey.Values | Where-Object { -not $_.EvidenceBearing })
 $asmMatches = @($matchedRows | Where-Object { $_.ImplementationKind -eq "asm" })
-$cppMatches = @($matchedRows | Where-Object { $_.ImplementationKind -eq "cpp" -and $_.EvidenceBearing })
-$toolchainMatches = @($matchedRows | Where-Object { $_.ImplementationKind -eq "toolchain-lib" -and $_.EvidenceBearing })
+$cppMatches = @($matchedRows | Where-Object {
+    $_.ImplementationKind -eq "cpp" -and $_.EvidenceBearing -and $_.ManifestAccepted
+})
+$toolchainMatches = @($matchedRows | Where-Object {
+    $_.ImplementationKind -eq "toolchain-lib" -and $_.EvidenceBearing -and $_.ManifestAccepted
+})
+$productUnreachableCppMatches = @($cppMatches | Where-Object { -not $_.ProductReachable })
+$matchedWipRows = @($matchedRows | Where-Object { -not $_.ManifestAccepted })
 $maskShapeCleanRows = @($joinedByKey.Values | Where-Object {
     $_.MaskBytes -gt 0 -and $_.MaskShapeAudited
 })
@@ -885,6 +947,8 @@ Write-Host "OTWIN verifier-backed decompilation progress"
 Write-Host ("Manifest:         {0}" -f (Resolve-Path -LiteralPath $ManifestPath).Path)
 Write-Host ("Verifier results: {0}" -f (Resolve-Path -LiteralPath $VerifierResultsPath).Path)
 Write-Host ("Mask audit:       {0}" -f (Resolve-Path -LiteralPath $MaskAuditResultsPath).Path)
+Write-Host ("EXE Product graph:{0}" -f (Resolve-Path -LiteralPath $ExeProductSourceManifestPath).Path)
+Write-Host ("Product sources/objects: {0}/{0}" -f $exeProductSourceCount)
 Write-Host ("Validated result rows: {0}/{0}" -f $manifest.Count)
 Write-Host ("Actual verifier status: match={0}, mismatch={1}, error={2}" -f
     @($joinedByKey.Values | Where-Object { $_.ActualStatus -eq "match" }).Count,
@@ -901,7 +965,7 @@ $maskedCoverage |
     Format-Table -AutoSize
 
 Write-Host ""
-Write-Host "Policy-compliant provisional masked coverage (cpp + toolchain-lib; asm and zero-byte comparisons excluded)"
+Write-Host "Policy-compliant provisional masked coverage (accepted Product-reachable cpp + toolchain-lib; WIP, asm, and zero-byte comparisons excluded)"
 $strictCoverage |
     Select-Object program,
         @{Name="functions"; Expression={ "{0}/{1}" -f $_.matched_functions, $_.total_functions }}, function_pct,
@@ -910,7 +974,7 @@ $strictCoverage |
     Format-Table -AutoSize
 
 Write-Host ""
-Write-Host "Mask-shape-audited lower bound (cpp + toolchain-lib; partial/unexplained mask rows excluded)"
+Write-Host "Mask-shape-audited lower bound (accepted Product-reachable cpp + toolchain-lib; WIP and mask-debt rows excluded)"
 Write-Host "Audit scope: original-image operand-shape heuristic only; candidate target identity is not validated."
 $maskShapeAuditedCoverage |
     Select-Object program,
@@ -924,11 +988,26 @@ Write-Host ("Masked manifest rows by audit shape: clean={0}, debt={1}" -f
 Write-Host ""
 Write-Host "Accepted implementation breakdown"
 @(
-    [pscustomobject]@{ implementation = "cpp"; matched_rows = $cppMatches.Count; policy_covered = $true }
+    [pscustomobject]@{ implementation = "Product-reachable cpp"; matched_rows = ($cppMatches.Count - $productUnreachableCppMatches.Count); policy_covered = $true }
+    [pscustomobject]@{ implementation = "Product-unreachable cpp"; matched_rows = $productUnreachableCppMatches.Count; policy_covered = $false }
     [pscustomobject]@{ implementation = "toolchain-lib"; matched_rows = $toolchainMatches.Count; policy_covered = $true }
     [pscustomobject]@{ implementation = "asm"; matched_rows = $asmMatches.Count; policy_covered = $false }
 ) | Format-Table -AutoSize
 Write-Host ("Zero-byte comparison rows: {0} (never counted as policy coverage)" -f $zeroEvidenceRows.Count)
+Write-Host ("Matched EXE C++ rows outside the Product graph: {0} (never counted as policy coverage)" -f
+    $productUnreachableCppMatches.Count)
+if ($productUnreachableCppMatches.Count -gt 0) {
+    $productUnreachableCppMatches |
+        Sort-Object Name |
+        Select-Object -First 12 Name, CandidateObject |
+        Format-Table -AutoSize
+    if ($productUnreachableCppMatches.Count -gt 12) {
+        Write-Host ("  ... {0} additional unreachable matched rows omitted" -f
+            ($productUnreachableCppMatches.Count - 12))
+    }
+}
+Write-Host ("Verifier-matching WIP rows: {0} (promotion candidates, never counted as policy coverage)" -f
+    $matchedWipRows.Count)
 
 Write-Host ""
 Write-Host "Mask and raw-match audit"
@@ -965,4 +1044,9 @@ if ($totalInstructions -gt 0 -and $strictInstructions -lt $totalInstructions) {
         $nextCheckpoint += 5.0
     }
     $checkpointRows | Format-Table -AutoSize
+}
+
+if ($RequireProductReachability -and $productUnreachableCppMatches.Count -gt 0) {
+    throw ("{0} accepted, verifier-matching EXE C++ row(s) resolve outside the strict Product graph." -f
+        $productUnreachableCppMatches.Count)
 }

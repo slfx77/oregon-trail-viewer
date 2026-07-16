@@ -11,6 +11,18 @@
 struct HuntSprite_00414340 {
     char reserved_00[0x1e];
     short active;
+
+    void OtExtractSpriteRegionToBuffer_00410840(
+        void* background,
+        void* scratch);
+    void OtCompositeSpriteIntoBuffer_00410a30(
+        HuntSprite_00414340* selected,
+        void* scratch,
+        void* background);
+    void OtBlitSpriteBuffer_004106e0(
+        void* dc,
+        void* background,
+        void* scratch);
 };
 
 struct HuntState_00414340 {
@@ -38,6 +50,45 @@ struct HuntState_00414340 {
 
 #pragma optimize("s", off)
 #pragma optimize("t", on)
+
+static __inline int OtHuntSlotsDiffer_004143c0(int left, int right)
+{
+    return left != right;
+}
+
+void HuntSprite_00414340::OtExtractSpriteRegionToBuffer_00410840(
+    void* background,
+    void* scratch)
+{
+    reinterpret_cast<SpriteBlitter_00410660_Product*>(this)->
+        OtExtractSpriteRegionToBuffer_Product_00410840(
+        reinterpret_cast<RawIndexedBitmap_00410490_Product*>(background),
+        reinterpret_cast<unsigned char*>(scratch));
+}
+
+void HuntSprite_00414340::OtCompositeSpriteIntoBuffer_00410a30(
+    HuntSprite_00414340* selected,
+    void* scratch,
+    void* background)
+{
+    reinterpret_cast<SpriteBlitter_00410660_Product*>(this)->
+        OtCompositeSpriteIntoBuffer_Product_00410a30(
+        reinterpret_cast<SpriteBlitter_00410660_Product*>(selected),
+        reinterpret_cast<unsigned char*>(scratch),
+        reinterpret_cast<RawIndexedBitmap_00410490_Product*>(background));
+}
+
+void HuntSprite_00414340::OtBlitSpriteBuffer_004106e0(
+    void* dc,
+    void* background,
+    void* scratch)
+{
+    reinterpret_cast<SpriteBlitter_00410660_Product*>(this)->
+        OtBlitSpriteBuffer_Product_004106e0(
+        dc,
+        reinterpret_cast<RawIndexedBitmap_00410490_Product*>(background),
+        scratch);
+}
 
 void HuntState_00414340::OtRedrawHuntSpriteSlot_00414340_RealCpp(
     void* dc,
@@ -79,35 +130,27 @@ void HuntState_00414340::OtRedrawHuntSceneWithoutSpriteSlot_004143c0_RealCpp(
     register HuntState_00414340* state = this;
     int slot_index;
 
-    reinterpret_cast<SpriteBlitter_00410660_Product*>(
-        state->active_sprites[skipped_slot])->
-        OtExtractSpriteRegionToBuffer_Product_00410840(
-        reinterpret_cast<RawIndexedBitmap_00410490_Product*>(
-            state->background_bitmap),
+    state->active_sprites[skipped_slot]->OtExtractSpriteRegionToBuffer_00410840(
+        state->background_bitmap,
         state->scratch_pixels);
 
     slot_index = 0;
     register HuntSprite_00414340** current = state->active_sprites;
     while ((*current)->active != 0) {
-        if (slot_index != skipped_slot) {
-            reinterpret_cast<SpriteBlitter_00410660_Product*>(*current)->
-                OtCompositeSpriteIntoBuffer_Product_00410a30(
-                reinterpret_cast<SpriteBlitter_00410660_Product*>(
-                    state->active_sprites[skipped_slot]),
+        if (OtHuntSlotsDiffer_004143c0(slot_index, skipped_slot)) {
+            (*current)->OtCompositeSpriteIntoBuffer_00410a30(
+                state->active_sprites[skipped_slot],
                 state->scratch_pixels,
-                reinterpret_cast<RawIndexedBitmap_00410490_Product*>(
-                    state->background_bitmap));
+                state->background_bitmap);
         }
 
         ++current;
         ++slot_index;
     }
 
-    reinterpret_cast<SpriteBlitter_00410660_Product*>(
-        state->active_sprites[skipped_slot])->OtBlitSpriteBuffer_Product_004106e0(
+    state->active_sprites[skipped_slot]->OtBlitSpriteBuffer_004106e0(
         dc,
-        reinterpret_cast<RawIndexedBitmap_00410490_Product*>(
-            state->background_bitmap),
+        state->background_bitmap,
         state->scratch_pixels);
 }
 

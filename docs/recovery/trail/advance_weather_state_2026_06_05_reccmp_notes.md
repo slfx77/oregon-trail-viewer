@@ -220,3 +220,42 @@ Concrete blockers:
   severity/code tests before the first river accumulator store.
 
 No byte-identical or legal-mask-only semantic candidate was found.
+
+## 2026-07-15 Product Closure
+
+The remaining scheduling and register-allocation differences were closed in the
+canonical Product translation unit as
+`@OtAdvanceWeatherState_004199a0_RealCpp@4`.  The readable source keeps the
+storm comparison as one expression, scopes VC4's `w` optimization around this
+function, and makes the canonical weather-table pointer itself volatile.  This
+reproduces the original register roles and instruction schedule without ASM,
+dummy operations, or recovery-only dependencies.
+
+The linked candidate has the original 412-byte body and all 124 instructions in
+the same order.  Its raw byte residual is `33/412`; every residual byte belongs
+to a load-address relocation or direct-call operand.  The authoritative masked
+matcher reports `match/pass` and `1/1` matched functions.
+
+Validated mask ranges (decimal byte offsets):
+
+```text
+17-20 28-31 66-69 101-104 112-115
+148-151 166-169 203-206 232-235 265-268
+```
+
+The mask audit validates all 10 ranges and all 40 covered bytes with zero mask
+debt.  The additional range at `148-151` is the second runtime load of the
+canonical weather-table pointer; the older WIP did not have the surrounding
+instruction schedule aligned and therefore could not account for this operand.
+
+Verification artifacts are under `a/weather_20260715/`:
+
+- `match-results.csv`: focused `match-functions.ps1` result (`1/1`).
+- `mask-audit.csv`: 10/10 ranges and 40/40 bytes validated.
+- `linked/`: linked VC4 match-candidate PE, PDB, and MAP.
+- `strict_product/`: strict no-ASM Product EXE link and closure report.
+
+The strict Product graph links 171 canonical Product objects plus one anchor,
+with zero recovery objects and zero ASM-bearing sources.  The Product
+source-policy audit also reports zero null anchors, absolute code pointers,
+empty/trivial/sink-only dependencies, empty deallocators, or recovery includes.

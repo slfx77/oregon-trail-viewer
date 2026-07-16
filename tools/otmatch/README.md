@@ -123,7 +123,8 @@ powershell -NoProfile -ExecutionPolicy Bypass `
   -ManifestPath tools\otmatch\functions.vc40-real-cpp.csv `
   -OriginalPath "Sample\Oregon Trail CD\OTWIN32\Oregon32.exe" `
   -OriginalDllPath "Sample\Oregon Trail CD\OTWIN32\OREGON32.DLL" `
-  -ResultsCsvPath artifacts\otmatch\vc40\mask-audit.csv
+  -ResultsCsvPath artifacts\otmatch\vc40\mask-audit.csv `
+  -RequireValidated
 ```
 
 HIGHLOW entries are authoritative evidence that the original field is a loader
@@ -178,10 +179,13 @@ powershell -NoProfile -ExecutionPolicy Bypass `
 ```
 
 The canonical EXE target deliberately uses a synthetic `WinMain` that returns
-zero. Its explicit 165-source Product manifest excludes all recovery and
+zero. Its explicit 206-source Product manifest excludes all recovery and
 `_exact` translation units, and the source-policy audit rejects `__asm`,
 `_asm`, and `_emit` tokens throughout every quoted local-include closure. The
-strict default links without `/FORCE`, removes partial outputs on failure, and
+policy audit also rejects null/trivial dependencies, `volatile` shaping, and
+compiler-entropy markers such as translation-unit context predecessors or
+`/d2` switches. The strict default links without `/FORCE`, removes partial
+outputs on failure, and
 writes a provenance-rich `.link-closure.json` report beside the image.
 `-AllowUnresolvedDiagnostic` remains available for closure regressions and the
 non-canonical exhaustive graph; it passes `/FORCE:UNRESOLVED` and writes a
@@ -209,12 +213,12 @@ Current checkpoint outcomes are deliberately asymmetric. The DLL product-WIP
 links and has 23,599,012/23,601,152 matching whole-file positions
 (99.990933%), though it is resource-dominated and is not a recovered-source
 completion claim. The canonical pure-C++/no-ASM EXE graph now links under VC4
-without `/FORCE`: 165 Product objects plus one synthetic CRT anchor, zero
+without `/FORCE`: 206 Product objects plus one synthetic CRT anchor, zero
 recovery objects, and zero unresolved references. It is still not a runnable
 game because the synthetic `WinMain` immediately returns zero. The candidate
-is 3,909,632 bytes versus the original's 3,994,624 bytes; raw positional
-comparison finds 852,270 matching positions (21.335425%) overall and 5,770 of
-220,672 bytes (2.614740%) in `.text`. These layout-sensitive figures establish
+is 3,910,144 bytes versus the original's 3,994,624 bytes; raw positional
+comparison finds 852,510 matching positions (21.341433%) overall and 5,707 of
+220,672 bytes (2.586191%) in `.text`. These layout-sensitive figures establish
 neither semantic completion nor byte identity. The whole-file count can vary
 by a few bytes between fresh links because the VC4 linker stamps the PE.
 
@@ -367,7 +371,8 @@ running this command:
 powershell -ExecutionPolicy Bypass -File tools\ghidra\otwin32\run_function_metrics.ps1
 powershell -ExecutionPolicy Bypass -File tools\otmatch\report-progress-metrics.ps1 `
   -VerifierResultsPath artifacts\otmatch\vc40\function-match-results.csv `
-  -MaskAuditResultsPath artifacts\otmatch\vc40\mask-audit.csv
+  -MaskAuditResultsPath artifacts\otmatch\vc40\mask-audit.csv `
+  -RequireProductReachability
 ```
 
 The primary five-point cadence uses provisional policy-compliant masked

@@ -39,7 +39,7 @@ extern "C" void* g_graveSiteRuntime;
 extern "C" void* g_resourceModule;
 extern "C" void* g_cachedTrailResourceHandle;
 
-extern "C" void __cdecl OtInitTrailEventTable_00018230_ProductWip();
+extern "C" void __cdecl OtInitTrailEventTable_00018230_RealCpp();
 extern "C" void __stdcall OtLoadRouteDescriptor_RealCpp(short route_id);
 extern "C" void __fastcall OtRefreshGraveEpitaphIniCache_00411fd0_RealCpp(
     GraveEpitaphState_00411fd0_20260603* state);
@@ -90,7 +90,7 @@ extern "C" void __cdecl OtInitializeJourneyRuntime_0001a120_ProductWip()
     g_cachedTrailWeatherResourceData_0041a120_ProductWip =
         LockResource(g_cachedTrailResourceHandle);
 
-    OtInitTrailEventTable_00018230_ProductWip();
+    OtInitTrailEventTable_00018230_RealCpp();
     if (g_journeyState != 0) {
         reinterpret_cast<JourneyStateDefaults_0041a000_20260525*>(
             g_journeyState)->

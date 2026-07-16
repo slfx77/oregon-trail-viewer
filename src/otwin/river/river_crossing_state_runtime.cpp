@@ -81,7 +81,7 @@ struct RiverCrossingState_004285a0_ProductWip {
     int secondary_frame_count;
     int reserved_14;
     PaletteEntry_004285a0_ProductWip palette_entries[8];
-    int reserved_38;
+    void* crash_sound_resource;
     int reserved_3c;
     void* caption_window;
     void* scratch_handle;
@@ -120,6 +120,8 @@ struct RiverCrossingState_004285a0_ProductWip {
         void* owner_window,
         short choice,
         short crossing_mode_value);
+
+    void OtDestroyRiverCrossingState_Product_00428bf0();
 };
 #pragma pack(pop)
 
@@ -197,7 +199,7 @@ RiverCrossingState_004285a0_ProductWip(
         state->sprite_slots[sprite_index] = 0;
     }
 
-    state->reserved_38 = 0;
+    state->crash_sound_resource = 0;
 
     GetPaletteEntries(g_gamePalette, 0x71, 8, state->palette_entries);
     state->crossing_mode = crossing_mode_value;
@@ -412,6 +414,116 @@ RiverCrossingState_004285a0_ProductWip(
             crossing_wave);
         OtPlayWaveAudioDirectImport_0040d3e0_RealCpp();
     }
+}
+
+extern "C" __declspec(dllimport) int __stdcall GlobalUnlock(void* handle);
+extern "C" __declspec(dllimport) void* __stdcall GlobalFree(void* handle);
+extern "C" __declspec(dllimport) int __stdcall FreeResource(void* resource);
+extern "C" __declspec(dllimport) int __stdcall DestroyWindow(void* window);
+
+extern "C" void __cdecl OtCloseWaveAudioDevice_0040d0a0_RealCpp();
+extern "C" void __fastcall OtFreeRawIndexedBitmap_RealCpp(void* bitmap);
+extern "C" void __fastcall OtFreeSpriteBlitter_RealCpp(void* sprite);
+
+void __cdecl operator delete(void* block);
+
+void RiverCrossingState_004285a0_ProductWip::
+OtDestroyRiverCrossingState_Product_00428bf0()
+{
+    register RiverCrossingState_004285a0_ProductWip* state = this;
+    register void* owned_object;
+
+    if (g_waveAudioAvailable != 0) {
+        OtCloseWaveAudioDevice_0040d0a0_RealCpp();
+    }
+
+    if (state->crash_sound_resource != 0) {
+        FreeResource(state->crash_sound_resource);
+    }
+
+    if (state->scratch_handle != 0) {
+        GlobalUnlock(state->scratch_handle);
+        GlobalFree(state->scratch_handle);
+    }
+
+    owned_object = state->base_bitmap;
+    if (owned_object != 0) {
+        OtFreeRawIndexedBitmap_RealCpp(owned_object);
+        operator delete(owned_object);
+    }
+
+    if (state->resource_handle_4c != 0) {
+        FreeResource(state->resource_handle_4c);
+    }
+
+    owned_object = state->sprite_slots[kNearBankSpriteSlot];
+    if (owned_object != 0) {
+        OtFreeSpriteBlitter_RealCpp(owned_object);
+        operator delete(owned_object);
+    }
+
+    if (state->resource_handle_54 != 0) {
+        FreeResource(state->resource_handle_54);
+    }
+
+    owned_object = state->sprite_slots[kFarBankSpriteSlot];
+    if (owned_object != 0) {
+        OtFreeSpriteBlitter_RealCpp(owned_object);
+        operator delete(owned_object);
+    }
+
+    if (state->resource_handle_5c != 0) {
+        FreeResource(state->resource_handle_5c);
+    }
+
+    owned_object = state->sprite_slots[kWagonSpriteSlot];
+    if (owned_object != 0) {
+        OtFreeSpriteBlitter_RealCpp(owned_object);
+        operator delete(owned_object);
+    }
+
+    if (state->resource_handle_64 != 0) {
+        FreeResource(state->resource_handle_64);
+    }
+
+    owned_object = state->sprite_slots[kCrossingSpriteSlot];
+    if (owned_object != 0) {
+        OtFreeSpriteBlitter_RealCpp(owned_object);
+        operator delete(owned_object);
+    }
+
+    if (state->resource_handle_6c != 0) {
+        FreeResource(state->resource_handle_6c);
+        FreeResource(state->resource_handle_70);
+        FreeResource(state->resource_handle_74);
+        FreeResource(state->resource_handle_78);
+    }
+
+    owned_object = state->sprite_slots[kEffectSpriteASlot];
+    if (owned_object != 0) {
+        OtFreeSpriteBlitter_RealCpp(owned_object);
+        operator delete(owned_object);
+
+        owned_object = state->sprite_slots[kEffectSpriteBSlot];
+        if (owned_object != 0) {
+            OtFreeSpriteBlitter_RealCpp(owned_object);
+            operator delete(owned_object);
+        }
+
+        owned_object = state->sprite_slots[kEffectSpriteCSlot];
+        if (owned_object != 0) {
+            OtFreeSpriteBlitter_RealCpp(owned_object);
+            operator delete(owned_object);
+        }
+
+        owned_object = state->sprite_slots[kEffectSpriteDSlot];
+        if (owned_object != 0) {
+            OtFreeSpriteBlitter_RealCpp(owned_object);
+            operator delete(owned_object);
+        }
+    }
+
+    DestroyWindow(state->caption_window);
 }
 
 #pragma optimize("", on)

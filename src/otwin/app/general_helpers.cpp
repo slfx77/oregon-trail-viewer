@@ -51,8 +51,6 @@ extern "C" __declspec(dllimport) void* __stdcall GlobalLock(void* handle);
 extern "C" __declspec(dllimport) int __stdcall GlobalUnlock(void* handle);
 extern "C" char g_trailEventMessageBuffer[];
 extern "C" int g_riverResultPromptStringId;
-extern "C" const char* g_trailEventPrimaryText;
-extern "C" const char* g_trailEventSecondaryText;
 #define g_trailEventPromptText (g_trailEventRuntimeState.primary_text)
 #define g_trailEventFollowupText (g_trailEventRuntimeState.secondary_text)
 
@@ -335,10 +333,14 @@ void TrailEventContextSource_004163c0::OtPrimeActiveTrailEventContext_004163c0_R
     *reinterpret_cast<unsigned int*>(g_trailEventMessageBuffer + 6) =
         variant_text_ids[static_cast<short>(variant)];
     *reinterpret_cast<unsigned int*>(g_trailEventMessageBuffer + 0x0a) = field_22;
-    *reinterpret_cast<volatile unsigned int*>(g_trailEventMessageBuffer + 0x0e) = field_24;
+    unsigned short field_24_value = field_24;
+    *reinterpret_cast<unsigned int*>(g_trailEventMessageBuffer + 0x0e) =
+        field_24_value;
+    unsigned int message_count_value = message_count;
     *reinterpret_cast<const char**>(g_trailEventMessageBuffer + 0x16) = g_trailEventPromptText;
     *reinterpret_cast<const char**>(g_trailEventMessageBuffer + 0x1a) = g_trailEventFollowupText;
-    *reinterpret_cast<unsigned int*>(g_trailEventMessageBuffer + 0x12) = message_count + 0x258;
+    *reinterpret_cast<unsigned int*>(g_trailEventMessageBuffer + 0x12) =
+        message_count_value + 0x258;
 }
 
 // 00427cf0

@@ -54,14 +54,8 @@ void GameDateState_00419410::OtRefreshGameDateTextDependency_RealCpp()
 {
 }
 
-// Installs the starting trail date and refreshes the formatted date text.
-void GameDateState_00419410::OtInitializeGameDate_RealCpp(short day_value)
-{
-    year = 0x0738;
-    month = 1;
-    day = day_value;
-    OtRefreshGameDateTextDependency_RealCpp();
-}
+// The accepted game-date initializer now lives in
+// src/otwin/trail/trail_state_initializers.cpp.
 
 // Loads a packed trail-event descriptor resource into the event object's inline
 // descriptor storage after installing its event vtable.

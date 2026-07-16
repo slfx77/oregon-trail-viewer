@@ -12,21 +12,36 @@
 #pragma comment(lib, "user32.lib")
 #pragma comment(lib, "kernel32.lib")
 
-extern "C" int g_secondaryOptionEnabled_00405770 = 0;
-extern "C" void* g_activeScreenWindow_00405770 = 0;
-extern "C" const char* g_iniFilePath_00405770 = 0;
+// Canonical application state shared with title/audio setup and every active-
+// screen command producer.  These names represent the original 0x004390ec,
+// 0x004390c8, and 0x004390dc storage slots; no per-function shadow state is
+// used by the Product graph.
+extern "C" int g_titleThemeEnabled_004390ec;
+extern "C" void* g_activeScreenDialogWindow_00404dd0 = 0;
+extern "C" const char* PTR_s_oregon_ini_004390dc;
 
-extern "C" char g_secondaryOptionKey_00405770[] = "Option";
-extern "C" char g_secondaryOptionOnValue_00405770[] = "on";
-extern "C" char g_secondaryOptionOffValue_00405770[] = "off";
-extern "C" char g_iniGameConfiguration_00405770[] = "Game Configuration";
+extern "C" const char s_Game_Configuration_00439124[];
+extern "C" const char g_musicOptionKey_00405770[] = "Music";
+extern "C" const char g_applicationOptionOnValue_00405770[] = "on";
+extern "C" const char g_applicationOptionOffValue_00405770[] = "off";
+
+// The canonical menu helper is recovered in trail/event_handlers.cpp.  This
+// compatible view preserves the original this pointer and calls the real
+// GetMenu/GetSubMenu/GetMenuState/CheckMenuItem/DrawMenuBar implementation.
+struct RuntimeWindowState_00405720 {
+    char reserved_00[4];
+    void* main_window;
+
+    void OtToggleMenuItemCheckState_RealCpp(
+        unsigned int menu_item_id,
+        int unused);
+};
 
 #pragma pack(push, 1)
 struct ApplicationSecondaryOption_00405770 {
     char reserved_00[4];
     void* main_window;
 
-    void OtToggleMenuItemCheckState_00405770(int command_id, int check_state);
     void OtToggleOtherApplicationOption_00405770_RealCpp();
 };
 #pragma pack(pop)
@@ -34,40 +49,43 @@ struct ApplicationSecondaryOption_00405770 {
 #pragma optimize("s", off)
 #pragma optimize("t", on)
 
-void ApplicationSecondaryOption_00405770::OtToggleMenuItemCheckState_00405770(
-    int,
-    int)
-{
-}
-
 void ApplicationSecondaryOption_00405770::OtToggleOtherApplicationOption_00405770_RealCpp()
 {
     char value[4];
 
-    if (g_secondaryOptionEnabled_00405770 != 0) {
-        strcpy(value, g_secondaryOptionOffValue_00405770);
-        g_secondaryOptionEnabled_00405770 = 0;
-        if (IsWindow(g_activeScreenWindow_00405770) != 0) {
+    if (g_titleThemeEnabled_004390ec != 0) {
+        strcpy(value, g_applicationOptionOffValue_00405770);
+        g_titleThemeEnabled_004390ec = 0;
+        if (IsWindow(g_activeScreenDialogWindow_00404dd0) != 0) {
             if (IsIconic(main_window) == 0) {
-                PostMessageA(g_activeScreenWindow_00405770, 0x046b, 0, 0);
+                PostMessageA(
+                    g_activeScreenDialogWindow_00404dd0,
+                    0x046b,
+                    0,
+                    0);
             }
         }
     } else {
-        strcpy(value, g_secondaryOptionOnValue_00405770);
-        g_secondaryOptionEnabled_00405770 = 1;
-        if (IsWindow(g_activeScreenWindow_00405770) != 0) {
+        strcpy(value, g_applicationOptionOnValue_00405770);
+        g_titleThemeEnabled_004390ec = 1;
+        if (IsWindow(g_activeScreenDialogWindow_00404dd0) != 0) {
             if (IsIconic(main_window) == 0) {
-                PostMessageA(g_activeScreenWindow_00405770, 0x046a, 0, 0);
+                PostMessageA(
+                    g_activeScreenDialogWindow_00404dd0,
+                    0x046a,
+                    0,
+                    0);
             }
         }
     }
 
     WritePrivateProfileStringA(
-        g_iniGameConfiguration_00405770,
-        g_secondaryOptionKey_00405770,
+        s_Game_Configuration_00439124,
+        g_musicOptionKey_00405770,
         value,
-        g_iniFilePath_00405770);
-    OtToggleMenuItemCheckState_00405770(0x79, 2);
+        PTR_s_oregon_ini_004390dc);
+    reinterpret_cast<RuntimeWindowState_00405720*>(this)->
+        OtToggleMenuItemCheckState_RealCpp(0x79, 2);
 }
 
 #pragma optimize("", on)

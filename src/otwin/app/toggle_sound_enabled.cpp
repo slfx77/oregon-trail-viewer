@@ -13,21 +13,32 @@
 #pragma comment(lib, "winmm.lib")
 #pragma comment(lib, "kernel32.lib")
 
-extern "C" int g_soundEnabled_00405870 = 0;
-extern "C" void* g_activeScreenWindow_00405870 = 0;
-extern "C" const char* g_iniFilePath_00405870 = 0;
+// Canonical shared application slots and option strings.  DAT_004390e8 is the
+// executable's sound-enabled flag; its Product owner is the hunt/audio state
+// used by every sound-effect call site.
+extern "C" int DAT_004390e8;
+extern "C" void* g_activeScreenDialogWindow_00404dd0;
+extern "C" const char* PTR_s_oregon_ini_004390dc;
 
-extern "C" char g_iniSoundKey_00405870[] = "Sound";
-extern "C" char g_soundOnValue_00405870[] = "on";
-extern "C" char g_soundOffValue_00405870[] = "off";
-extern "C" char g_iniGameConfiguration_00405870[] = "Game Configuration";
+extern "C" const char s_Game_Configuration_00439124[];
+extern "C" const char g_applicationOptionOnValue_00405770[];
+extern "C" const char g_applicationOptionOffValue_00405770[];
+extern "C" const char g_soundOptionKey_00405870[] = "Sound";
+
+struct RuntimeWindowState_00405720 {
+    char reserved_00[4];
+    void* main_window;
+
+    void OtToggleMenuItemCheckState_RealCpp(
+        unsigned int menu_item_id,
+        int unused);
+};
 
 #pragma pack(push, 1)
 struct ApplicationSoundOption_00405870 {
     char reserved_00[4];
     void* main_window;
 
-    void OtToggleMenuItemCheckState_00405870(int command_id, int check_state);
     void OtToggleSoundEnabled_00405870_RealCpp();
 };
 #pragma pack(pop)
@@ -35,41 +46,44 @@ struct ApplicationSoundOption_00405870 {
 #pragma optimize("s", off)
 #pragma optimize("t", on)
 
-void ApplicationSoundOption_00405870::OtToggleMenuItemCheckState_00405870(
-    int,
-    int)
-{
-}
-
 void ApplicationSoundOption_00405870::OtToggleSoundEnabled_00405870_RealCpp()
 {
     char value[4];
 
-    if (g_soundEnabled_00405870 != 0) {
-        strcpy(value, g_soundOffValue_00405870);
-        g_soundEnabled_00405870 = 0;
-        if (g_activeScreenWindow_00405870 != 0) {
+    if (DAT_004390e8 != 0) {
+        strcpy(value, g_applicationOptionOffValue_00405770);
+        DAT_004390e8 = 0;
+        if (g_activeScreenDialogWindow_00404dd0 != 0) {
             if (IsIconic(main_window) == 0) {
-                PostMessageA(g_activeScreenWindow_00405870, 0x0469, 0, 0);
+                PostMessageA(
+                    g_activeScreenDialogWindow_00404dd0,
+                    0x0469,
+                    0,
+                    0);
             }
         }
         sndPlaySoundA(0, 0);
     } else {
-        strcpy(value, g_soundOnValue_00405870);
-        g_soundEnabled_00405870 = 1;
-        if (g_activeScreenWindow_00405870 != 0) {
+        strcpy(value, g_applicationOptionOnValue_00405770);
+        DAT_004390e8 = 1;
+        if (g_activeScreenDialogWindow_00404dd0 != 0) {
             if (IsIconic(main_window) == 0) {
-                PostMessageA(g_activeScreenWindow_00405870, 0x0468, 0, 0);
+                PostMessageA(
+                    g_activeScreenDialogWindow_00404dd0,
+                    0x0468,
+                    0,
+                    0);
             }
         }
     }
 
     WritePrivateProfileStringA(
-        g_iniGameConfiguration_00405870,
-        g_iniSoundKey_00405870,
+        s_Game_Configuration_00439124,
+        g_soundOptionKey_00405870,
         value,
-        g_iniFilePath_00405870);
-    OtToggleMenuItemCheckState_00405870(0x7a, 3);
+        PTR_s_oregon_ini_004390dc);
+    reinterpret_cast<RuntimeWindowState_00405720*>(this)->
+        OtToggleMenuItemCheckState_RealCpp(0x7a, 3);
 }
 
 #pragma optimize("", on)

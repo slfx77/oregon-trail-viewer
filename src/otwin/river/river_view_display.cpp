@@ -14,7 +14,7 @@ extern "C" __declspec(dllimport) int __stdcall ShowWindow(
 
 #pragma pack(push, 1)
 struct RiverCrossingOverlayState_00427e80 {
-    void OtUpdateRiverCrossingOverlayAlt3_00427e80_RealCpp(
+    void OtUpdateRiverCrossingOverlay_00427e80_RealCpp(
         void* dc,
         void* owner);
 };
@@ -55,7 +55,7 @@ void RiverCrossingView_00427f00_43pct::OtShowRiverCrossingViewAlt1_00427f00_43pc
         0x3b,
         1);
     reinterpret_cast<RiverCrossingOverlayState_00427e80*>(view)->
-        OtUpdateRiverCrossingOverlayAlt3_00427e80_RealCpp(draw_dc, owner);
+        OtUpdateRiverCrossingOverlay_00427e80_RealCpp(draw_dc, owner);
 }
 
 /**
@@ -80,7 +80,7 @@ void RiverCrossingView_00427f00_43pct::OtShowRiverCrossingViewAlt2_00427f00_43pc
         0x3b,
         1);
     reinterpret_cast<RiverCrossingOverlayState_00427e80*>(view)->
-        OtUpdateRiverCrossingOverlayAlt3_00427e80_RealCpp(
+        OtUpdateRiverCrossingOverlay_00427e80_RealCpp(
             draw_dc,
             overlay_owner);
 }

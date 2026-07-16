@@ -30,6 +30,11 @@ struct OtHuntState_004138d0_20260605 {
     char reserved_168[0x14];
     OtHuntSprite_004138d0_20260605* active_sprites[20];
 
+    int OtCurrentSceneResourceId_20260716() const
+    {
+        return scene_base_resource + scene_variant_offset;
+    }
+
     int OtShouldRemoveFallingHuntTarget_004138d0_20260605_ReccmpP1(int slot);
     int OtShouldRemoveFallingHuntTarget_004138d0_20260605_ReccmpP2(int slot);
     int OtShouldRemoveFallingHuntTarget_004138d0_20260605_ReccmpP3(int slot);
@@ -273,7 +278,7 @@ int OtHuntState_004138d0_20260605::
     int right_x;
     int bottom_y;
 
-    scene_id = scene_base_resource + scene_variant_offset;
+    scene_id = OtCurrentSceneResourceId_20260716();
     sprite = active_sprites[slot];
     x = sprite->x;
     bottom_y = (int)sprite->height + (int)sprite->y;

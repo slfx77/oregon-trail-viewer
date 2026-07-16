@@ -77,44 +77,6 @@ struct PositionedBitmap_0040b7b0_Semantic {
 };
 #pragma pack(pop)
 
-#pragma code_seg(".otsem")
-
-void TrailForegroundSpan_20260603_065d0::
-    OtAdvanceTrailViewportStripScrollDependency_20260603_065d0(
-        unsigned int clip_start,
-        unsigned int clip_end)
-{
-    reinterpret_cast<TrailTravelViewport_00407000*>(this)->
-        OtAdvanceTrailViewportStripScrollAlt4_00407000_RealCpp(
-            static_cast<int>(clip_start),
-            clip_end);
-}
-
-void* TrailForegroundSpan_20260603_065d0::
-    OtCreateTrailGroundBrushDependency_20260603_065d0(void* dc)
-{
-    unsigned long brush =
-        reinterpret_cast<TrailPaletteBrushState_00406940*>(this)->
-            OtCreateTrailGroundBrush_00406940_ProductWip(dc);
-    return reinterpret_cast<void*>(brush);
-}
-
-int PositionedBitmap_20260603_065d0::
-    OtBlitWrappedPositionedBitmapDependency_20260603_065d0(
-        void* dc,
-        int source_x,
-        int source_y)
-{
-    int result = reinterpret_cast<PositionedBitmap_0040b7b0_Semantic*>(this)->
-        OtBlitWrappedPositionedBitmap_0040b7b0_Semantic(
-            dc,
-            source_x,
-            source_y);
-    return result;
-}
-
-#pragma code_seg()
-
 #pragma optimize("s", off)
 #pragma optimize("t", on)
 
@@ -170,3 +132,41 @@ void TrailForegroundSpan_20260603_065d0::
 }
 
 #pragma optimize("", on)
+
+#pragma code_seg(".otsem")
+
+void TrailForegroundSpan_20260603_065d0::
+    OtAdvanceTrailViewportStripScrollDependency_20260603_065d0(
+        unsigned int clip_start,
+        unsigned int clip_end)
+{
+    reinterpret_cast<TrailTravelViewport_00407000*>(this)->
+        OtAdvanceTrailViewportStripScrollAlt4_00407000_RealCpp(
+            static_cast<int>(clip_start),
+            clip_end);
+}
+
+void* TrailForegroundSpan_20260603_065d0::
+    OtCreateTrailGroundBrushDependency_20260603_065d0(void* dc)
+{
+    unsigned long brush =
+        reinterpret_cast<TrailPaletteBrushState_00406940*>(this)->
+            OtCreateTrailGroundBrush_00406940_ProductWip(dc);
+    return reinterpret_cast<void*>(brush);
+}
+
+int PositionedBitmap_20260603_065d0::
+    OtBlitWrappedPositionedBitmapDependency_20260603_065d0(
+        void* dc,
+        int source_x,
+        int source_y)
+{
+    int result = reinterpret_cast<PositionedBitmap_0040b7b0_Semantic*>(this)->
+        OtBlitWrappedPositionedBitmap_0040b7b0_Semantic(
+            dc,
+            source_x,
+            source_y);
+    return result;
+}
+
+#pragma code_seg()
