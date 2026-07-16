@@ -1,0 +1,27 @@
+// Product implementations for ABI-preserving trail-event dependency calls.
+
+#if !defined(_MSC_VER) || !defined(_M_IX86)
+#error "This product source must be compiled with 32-bit MSVC."
+#endif
+
+#include "food_spoilage_event_types.h"
+#include "trail_event_context_source.h"
+#include "trail_event_text_runtime.h"
+
+#pragma code_seg(".otsem")
+
+void TrailEventRunner_00417a10::
+    OtPrimeActiveTrailEventContextDependency_00417a10()
+{
+    reinterpret_cast<TrailEventContextSource_004163c0*>(this)->
+        OtPrimeActiveTrailEventContext_004163c0_RealCpp();
+}
+
+void TrailEventTextState_00417a10::
+    OtFormatGameMessageTextDependency_00417a10(int string_id)
+{
+    reinterpret_cast<TrailEventTextRuntime_0041aac0_20260603*>(this)->
+        OtFormatGameMessageText_0001ac80_ProductWip(string_id);
+}
+
+#pragma code_seg()

@@ -382,6 +382,12 @@ foreach ($sourceRecord in $sourceRecords) {
     if ($sourceFile.FullName -like "*\src\otwin\river\river_crossing_state_runtime.cpp") {
         $compileArgs += "/GX"
     }
+    if ($sourceFile.Name -eq "ford_float_crossing_outcomes.cpp") {
+        $compileArgs += "/GX"
+    }
+    if ($sourceFile.Name -eq "ferry_crossing_outcome.cpp") {
+        $compileArgs += "/GX"
+    }
     if ($sourceFile.FullName -like "*\src\otwin\trail\river_crossing_decision_runtime.cpp") {
         $compileArgs += "/GX"
     }

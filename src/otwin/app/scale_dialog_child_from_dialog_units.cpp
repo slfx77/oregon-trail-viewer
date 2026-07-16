@@ -1,7 +1,4 @@
-// Focused readable candidates for current APP/MISC WIP rows.
-//
-// These functions are recovery-only source-shape attempts. They avoid inline
-// assembly and model the original helper behavior directly.
+// Product-tree semantic closure for FUN_00401290_00001290.
 
 #if !defined(_MSC_VER) || !defined(_M_IX86)
 #error "This match-candidate file must be compiled with 32-bit MSVC."

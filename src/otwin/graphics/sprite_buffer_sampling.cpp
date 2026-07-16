@@ -256,9 +256,9 @@ OutOfBounds:
 }
 
 /**
- * Near-closure for the recovered sampler.  The const 16-bit width keeps VC4's
- * original width/x register pairing and leaves only the row-product operand
- * choice different from the release binary.
+ * Byte-exact recovered sampler. The signed 16-bit local gives VC4 the original
+ * width/x register pairing; explicit unsigned conversions preserve the source
+ * dimensions and row-product semantics.
  */
 short SpriteBufferSampler_00410cf0_47pct::OtSampleSpriteBufferPixelAlt10_00410cf0_47pct(
     short x,
@@ -272,13 +272,13 @@ short SpriteBufferSampler_00410cf0_47pct::OtSampleSpriteBufferPixelAlt10_00410cf
         return -1;
     }
 
-    const unsigned short width = source_width;
+    const short width = (short)source_width;
     x_local = x;
-    if ((int)x_local < (int)(unsigned int)width && x_local >= 0) {
+    if ((int)x_local < (int)(unsigned int)(unsigned short)width && x_local >= 0) {
         const short y_local = y;
         if ((int)y_local < (int)(unsigned int)source_height && y_local >= 0) {
             columns = source_columns_per_row;
-            if (((unsigned int)columns * (unsigned int)width & 3) == 0) {
+            if (((unsigned int)columns * (unsigned int)(unsigned short)width & 3) == 0) {
                 stride = (short)(width * columns);
             } else {
                 stride = (short)((width * columns - (width * columns & 3)) + 4);

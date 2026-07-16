@@ -6,26 +6,25 @@ low-level exact C++ promotions instead of readable semantic C++.
 Current denominator (after the 2026-07-15 verification and provenance audit):
 
 - Total functions: `788` (EXE) + `69` (DLL) = `857`.
-- Active manifest byte-match baseline: **`705/857`** (`82.26%` by function).
-  The other `152` rows are deliberate pure-C++ WIPs; the verifier reports zero
+- Active manifest byte-match baseline: **`715/857`** (`83.43%` by function).
+  The other `142` rows are deliberate pure-C++ WIPs; the verifier reports zero
   regressions and zero errors.
 - Last full byte-perfect manifest verification before the WIP redirect:
   `856/856` on 2026-05-21.
 - Inventory denominators: EXE `788` functions / `61,746` instructions /
   `199,963` body bytes; DLL `69` functions / `2,753` instructions / `7,765`
   body bytes.
-- Provisional policy-compliant masked coverage is **`24,543/64,499`
-  instructions (`38.05%`)** and `74,310/207,728` body bytes (`35.77%`). The
-  next 40% checkpoint requires another `1,257` verified instructions; the 45%
-  checkpoint is `4,482` instructions away.
+- Provisional policy-compliant masked coverage is **`26,150/64,499`
+  instructions (`40.54%`)** and `79,431/207,728` body bytes (`38.24%`). The
+  40% checkpoint is complete; the 45% checkpoint is `2,875` instructions away.
 - Excluding partial mask evidence gives a conservative mask-shape-audited
-  lower bound of **`18,179/64,499` instructions (`28.18%`)**.
+  lower bound of **`19,786/64,499` instructions (`30.68%`)**.
 - The canonical no-ASM Product EXE now links under VC4 without `/FORCE` from
-  `161` Product objects plus the synthetic CRT anchor, with zero recovery
+  `165` Product objects plus the synthetic CRT anchor, with zero recovery
   objects and zero unresolved symbols. This proves strict symbol closure, not
   a runnable or complete game: the synthetic `WinMain` returns `0`. The linked
-  image is `20.797302%` positionally equal to the original as a whole and
-  `2.546313%` equal in `.text`; both are layout-sensitive diagnostics, not
+  image is `21.335425%` positionally equal to the original as a whole and
+  `2.614740%` equal in `.text`; both are layout-sensitive diagnostics, not
   semantic-completion scores; the whole-file count can move by a few linker
   timestamp bytes between clean builds.
 - Product semantic rows now require product-tree source: no ASM, readable
@@ -43,6 +42,19 @@ Current denominator (after the 2026-07-15 verification and provenance audit):
 
 All dated counts below describe the named session and are retained as recovery
 provenance. They do not supersede the current 2026-07-15 baseline above.
+
+- 40% Product-semantic checkpoint (2026-07-15): ten pure-C++ functions were
+  promoted for `+1,607` instructions: `OtRunFoodSpoilageEvent`,
+  `OtRefreshTrailTravelView`, `OtSyncTrailActionControls`, the ford/float/ferry
+  outcome resolvers, `OtProcessRiverCrossingChoice`,
+  `OtFinalizeRiverCrossingChoice`, `OtSampleSpriteBufferPixel`, and
+  `OtLayoutGeneralStoreControls`. The sampler is raw byte-exact. Every range in
+  the other nine masks is fully validated as an image-address or direct-call
+  operand. The full matcher closes `715/857` with 142 allowed WIPs and zero
+  errors; the strict 165-object Product graph links with zero recovery objects
+  and zero unresolved references. `OtScaleDialogChildFromDialogUnits` also
+  moved from a recovery-only TU into the Product tree without changing its
+  already-accepted match status.
 
 - Historical 2026-06-05 WIP verification: `728/856` after promoting
   `FUN_00404950_00004950` from the reccmp-guided product-tree source in

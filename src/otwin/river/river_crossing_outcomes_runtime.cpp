@@ -33,6 +33,7 @@ extern "C" short g_riverCrossingPromptMode_0040ec30;
 extern "C" short g_riverCrossingChoice_0040ec30;
 extern "C" short g_riverCrossingDialogResult_0040ec30;
 extern "C" const char* g_trailEventPrimaryText;
+extern "C" const char* g_trailEventSecondaryText;
 
 #pragma pack(push, 1)
 struct JourneyRiverOutcomeState_0040f000_ProductWip {
@@ -81,6 +82,14 @@ extern "C" TrailEventTextRuntime_0041aac0_20260603
     (reinterpret_cast<const char*>(&g_trailEventRuntimeState) + 0x6c)
 #define g_trailEventFollowupText \
     (reinterpret_cast<const char*>(&g_trailEventRuntimeState) + 0x1fc)
+
+static __inline void OtFinalizeRiverCrossingChoice_SetPromptPointers()
+{
+    (*reinterpret_cast<const char* volatile*>(&g_trailEventPrimaryText) =
+         g_trailEventPromptText,
+     *reinterpret_cast<const char* volatile*>(&g_trailEventSecondaryText) =
+         g_trailEventFollowupText);
+}
 
 #pragma data_seg(".otdat")
 extern "C" __declspec(allocate(".otdat"))
@@ -170,168 +179,13 @@ OtResolveRiverCrossingLossAdjustmentList_0040f000_ProductWip(
     return OtHasEventAdjustmentEntries_RealCpp(loss_adjustments);
 }
 
-static short OtRiverRiskDepthTenths_0040f270()
-{
-    JourneyRiverOutcomeState_0040f000_ProductWip* journey =
-        static_cast<JourneyRiverOutcomeState_0040f000_ProductWip*>(
-            g_journeyState);
-    RouteRiverOutcomeState_0040f270_ProductWip* route =
-        static_cast<RouteRiverOutcomeState_0040f270_ProductWip*>(
-            g_activeRouteDescriptor);
-    return static_cast<short>(
-        static_cast<short>((journey->river_condition * 2) / 10) +
-        route->river_difficulty * 10);
-}
-
 #pragma code_seg(".otsem")
 #pragma optimize("s", off)
 #pragma optimize("t", on)
 
-extern "C" short __cdecl OtResolveFordCrossingOutcome_0040f270_ProductWip()
-{
-    RouteRiverOutcomeState_0040f270_ProductWip* route =
-        static_cast<RouteRiverOutcomeState_0040f270_ProductWip*>(
-            g_activeRouteDescriptor);
-    short adjustments[13];
-    short message_id = 0x3f8;
-    short river_risk;
-    int divisor = g_riverCrossingPromptMode_0040ec30;
-
-    OtClearEventAdjustmentList_RealCpp(adjustments);
-    g_riverCrossingSceneMode_0040f270 = 0;
-    if (divisor == 0) {
-        divisor = 1;
-    }
-
-    river_risk = OtRiverRiskDepthTenths_0040f270();
-    if (river_risk < 25) {
-        if (route->route_id == 2) {
-            if (OtRandomBelow_RealCpp(100) < 40 / divisor) {
-                message_id = 0x3f9;
-                g_riverCrossingDialogResult_0040ec30 = 1;
-                g_riverCrossingSceneMode_0040f270 = 1;
-            } else {
-                message_id = 0x3fa;
-            }
-        } else if (route->route_id == 9 || route->route_id == 12) {
-            message_id = 0x3fb;
-            if (OtRandomBelow_RealCpp(100) < 16 / divisor) {
-                message_id = 0x3fc;
-                g_riverCrossingSceneMode_0040f270 = 3;
-                if (OtResolveRiverCrossingLossAdjustmentList_0040f000_ProductWip(
-                        static_cast<short>(OtRandomBelow_RealCpp(30) + 10),
-                        adjustments) != 0) {
-                    message_id = 0x3fd;
-                }
-            }
-        }
-    } else if (river_risk < 30) {
-        g_riverCrossingDialogResult_0040ec30 = 1;
-        message_id = 0x3fe;
-    } else {
-        OtRollRiverCrossingOxLosses_0040f180_Product(
-            static_cast<short>((river_risk - 10) / divisor),
-            &adjustments[0]);
-        OtRollRiverCrossingPartyCasualties_0040f1e0_RealCpp(
-            static_cast<short>((river_risk - 25) / divisor),
-            adjustments);
-        if (OtResolveRiverCrossingLossAdjustmentList_0040f000_ProductWip(
-                static_cast<short>(river_risk / divisor),
-                adjustments) != 0) {
-            g_riverCrossingSceneMode_0040f270 = 2;
-            message_id = 0x3ff;
-        }
-    }
-
-    return message_id;
-}
-
-extern "C" short __cdecl OtResolveFloatCrossingOutcome_0040f4b0_ProductWip()
-{
-    JourneyRiverOutcomeState_0040f000_ProductWip* journey =
-        static_cast<JourneyRiverOutcomeState_0040f000_ProductWip*>(
-            g_journeyState);
-    RouteRiverOutcomeState_0040f270_ProductWip* route =
-        static_cast<RouteRiverOutcomeState_0040f270_ProductWip*>(
-            g_activeRouteDescriptor);
-    short adjustments[13];
-    short message_id = 0x408;
-    int divisor = g_riverCrossingPromptMode_0040ec30;
-
-    if (divisor == 0) {
-        divisor = 1;
-    }
-    g_riverCrossingSceneMode_0040f270 = 4;
-    OtClearEventAdjustmentList_RealCpp(adjustments);
-
-    if (OtRiverRiskDepthTenths_0040f270() > 24 &&
-        OtRandomBelow_RealCpp(100) <
-            static_cast<short>(
-                ((journey->river_condition / 100 + route->float_hazard) * 5) /
-                divisor)) {
-        OtRollRiverCrossingPartyCasualties_0040f1e0_RealCpp(
-            static_cast<short>(
-                (OtRiverRiskDepthTenths_0040f270() * 2 - 60) /
-                (divisor * 3)),
-            adjustments);
-        if (OtResolveRiverCrossingLossAdjustmentList_0040f000_ProductWip(
-                static_cast<short>(
-                    ((journey->river_condition / 100 + route->float_hazard) *
-                         5 +
-                     2) /
-                    divisor),
-                adjustments) != 0) {
-            g_riverCrossingSceneMode_0040f270 = 5;
-            message_id = 0x409;
-        }
-    }
-
-    return message_id;
-}
-
-extern "C" short __cdecl OtResolveFerryCrossingOutcome_0040f650_ProductWip()
-{
-    JourneyRiverOutcomeState_0040f000_ProductWip* journey =
-        static_cast<JourneyRiverOutcomeState_0040f000_ProductWip*>(
-            g_journeyState);
-    RouteRiverOutcomeState_0040f270_ProductWip* route =
-        static_cast<RouteRiverOutcomeState_0040f270_ProductWip*>(
-            g_activeRouteDescriptor);
-    short adjustments[13];
-    short message_id = 0x41b;
-    short chance;
-    short hazard = static_cast<short>(
-        route->float_hazard + journey->river_condition / 100);
-
-    g_riverCrossingSceneMode_0040f270 = 6;
-    OtClearEventAdjustmentList_RealCpp(adjustments);
-    if (hazard < 5) {
-        chance = 0;
-    } else if (hazard < 10) {
-        chance = 5;
-    } else {
-        chance = 10;
-    }
-
-    if (OtRandomBelow_RealCpp(100) < chance) {
-        OtRollRiverCrossingPartyCasualties_0040f1e0_RealCpp(
-            20,
-            adjustments);
-        OtRollRiverCrossingOxLosses_0040f180_Product(
-            50,
-            &adjustments[0]);
-        if (OtResolveRiverCrossingLossAdjustmentList_0040f000_ProductWip(
-                80,
-                adjustments) == 0) {
-            message_id = 0x41d;
-        } else {
-            g_riverCrossingSceneMode_0040f270 = 7;
-            message_id = 0x41c;
-        }
-    }
-
-    return message_id;
-}
+extern "C" short __cdecl OtResolveFordCrossingOutcome_0040f270_ProductWip();
+extern "C" short __cdecl OtResolveFloatCrossingOutcome_0040f4b0_ProductWip();
+extern "C" short __cdecl OtResolveFerryCrossingOutcome_0040f650_ProductWip();
 
 extern "C" short __stdcall
 OtFinalizeRiverCrossingChoice_0040f760_ProductWip(void*)
@@ -359,8 +213,7 @@ OtFinalizeRiverCrossingChoice_0040f760_ProductWip(void*)
             OtFormatGameMessageText_0001ac80_ProductWip(result_text_id);
     }
 
-    g_trailEventPrimaryText = g_trailEventPromptText;
-    g_trailEventSecondaryText = g_trailEventFollowupText;
+    OtFinalizeRiverCrossingChoice_SetPromptPointers();
     return g_riverCrossingDialogResult_0040ec30;
 }
 

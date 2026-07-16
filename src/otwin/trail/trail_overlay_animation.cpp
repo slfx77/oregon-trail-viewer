@@ -4,6 +4,8 @@
 #error "This match-candidate file must be compiled with 32-bit MSVC."
 #endif
 
+#include "trail_travel_view_refresh.h"
+
 extern "C" __declspec(dllimport) void* __stdcall GetParent(void* window);
 extern "C" __declspec(dllimport) int __stdcall PostMessageA(
     void* window,
@@ -38,7 +40,7 @@ struct TrailOverlayWindow_00405df0 {
 struct TrailTravelScene_00006510 {
     void OtRenderTrailTravelScene_00006510_RealCpp(
         void* dc,
-        void* render_owner,
+        void* animation_frame,
         unsigned int travelled_distance,
         unsigned int total_distance,
         int overlay_phase,
@@ -76,6 +78,7 @@ struct TrailOverlayStartState_0042dc20 {
     int stop_transition_pause_pending;
     char reserved_a28[4];
     int trail_animation_active;
+    // The shared trail tick is also the animation-frame input to the renderer.
     unsigned int elapsed_ticks;
     unsigned int start_phase_interval;
     unsigned int completion_phase_interval;
@@ -102,7 +105,10 @@ extern "C" int g_waveAudioEnabled;
 extern "C" int g_midiPlaybackActive;
 extern "C" unsigned int g_wavePlaybackActive_0040d110;
 extern "C" void* g_gamePalette;
-extern "C" char g_trailEventMessageBuffer[];
+#pragma data_seg(".otdat")
+extern "C" __declspec(allocate(".otdat"))
+short g_trailStopOverlayCaptionId_0042acc0 = 0;
+#pragma data_seg()
 
 #pragma optimize("s", off)
 #pragma optimize("t", on)
@@ -133,7 +139,7 @@ void TrailOverlayStartState_0042dc20::
                 state->travelled_distance,
                 state->total_distance,
                 state->overlay_phase,
-                *reinterpret_cast<short*>(g_trailEventMessageBuffer));
+                g_trailStopOverlayCaptionId_0042acc0);
         } else {
             state->trail_travel_scene->OtRenderTrailTravelScene_00006510_RealCpp(
                 dc,
@@ -146,6 +152,15 @@ void TrailOverlayStartState_0042dc20::
     }
 
     ReleaseDC(window, dc);
+}
+
+// Preserve the established one-argument thiscall surface while forwarding all
+// Product call paths to the one canonical recovered implementation above.
+void TrailAnimationFrameState_0042acc0_Product::
+    OtRefreshTrailTravelView_0042acc0_Product(void* owner_window)
+{
+    reinterpret_cast<TrailOverlayStartState_0042dc20*>(this)->
+        OtRefreshTrailTravelView_0042acc0_RealCpp(owner_window);
 }
 
 // 0042dc20

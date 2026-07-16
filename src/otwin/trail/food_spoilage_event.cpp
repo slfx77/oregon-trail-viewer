@@ -5,6 +5,7 @@
 #endif
 
 #include "trail_runtime.h"
+#include "food_spoilage_event_types.h"
 
 extern "C" void* g_appInstance;
 extern "C" void* g_trailEventTextArgument;
@@ -35,14 +36,6 @@ extern "C" unsigned long (__stdcall *PTR_SendMessageA_0040feb0)(
 
 extern "C" short __fastcall OtCountLivingPartyMembers_RealCpp(const void* party);
 
-struct TrailEventContextSource_004163c0 {
-    void OtPrimeActiveTrailEventContext_004163c0_RealCpp();
-};
-
-struct TrailEventTextRuntime_0041aac0_20260603 {
-    char* OtFormatGameMessageText_0001ac80_ProductWip(int string_id);
-};
-
 #pragma pack(push, 1)
 struct JourneyState_00417a10 {
     char reserved_000[0xa4];
@@ -50,45 +43,10 @@ struct JourneyState_00417a10 {
     short food_from_hunting;
 };
 
-struct TrailEventTextState_00417a10 {
-    void* first_argument;
-
-    void OtFormatGameMessageTextDependency_00417a10(int string_id);
-};
-
-struct TrailEventRunner_00417a10 {
-    char reserved_00[6];
-    short message_count;
-
-    void OtPrimeActiveTrailEventContextDependency_00417a10();
-    void OtRunFoodSpoilageEvent_00417a10_RealCpp();
-    void OtRunFoodSpoilageEventAlt1_00417a10_RealCpp();
-    void OtRunFoodSpoilageEventAlt2_00417a10_RealCpp();
-    void OtRunFoodSpoilageEventAlt3_00417a10_RealCpp();
-    void OtRunFoodSpoilageEventAlt4_00417a10_RealCpp();
-    void OtRunFoodSpoilageEventAlt5_00417a10_RealCpp();
-    void OtRunFoodSpoilageEventAlt6_00417a10_RealCpp();
-    void OtRunFoodSpoilageEventAlt7_00417a10_RealCpp();
-};
 #pragma pack(pop)
 
 extern "C" JourneyState_00417a10* g_journeyState;
 extern "C" TrailEventTextState_00417a10 g_trailEventRuntimeState;
-
-#pragma code_seg(".otsem")
-void TrailEventRunner_00417a10::OtPrimeActiveTrailEventContextDependency_00417a10()
-{
-    reinterpret_cast<TrailEventContextSource_004163c0*>(this)->
-        OtPrimeActiveTrailEventContext_004163c0_RealCpp();
-}
-
-void TrailEventTextState_00417a10::OtFormatGameMessageTextDependency_00417a10(
-    int string_id)
-{
-    reinterpret_cast<TrailEventTextRuntime_0041aac0_20260603*>(this)->
-        OtFormatGameMessageText_0001ac80_ProductWip(string_id);
-}
-#pragma code_seg()
 
 #pragma optimize("s", off)
 #pragma optimize("t", on)

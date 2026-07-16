@@ -4,6 +4,8 @@
 #error "This product source must be compiled with 32-bit MSVC."
 #endif
 
+#include "trail_travel_view_refresh.h"
+
 extern "C" __declspec(dllimport) void* __stdcall GetParent(void* window);
 extern "C" __declspec(dllimport) void* __stdcall GetMenu(void* window);
 extern "C" __declspec(dllimport) unsigned int __stdcall EnableMenuItem(
@@ -104,10 +106,6 @@ struct TimedTransitionState_0042dfa0_ProductWip {
     int OtRunTimedTransitionLoop_0042dfa0_ProductWip(int unused);
 };
 
-struct TrailAnimationFrameState_0042acc0_Product {
-    void OtRefreshTrailTravelView_0042acc0_Product(void* owner_window);
-};
-
 struct LabeledBitmapDisplay_00405f00 {
     void OtUpdateLabeledBitmapDisplay_RealCpp(
         unsigned int bitmap_resource_id,
@@ -159,6 +157,7 @@ struct TrailRiverDecisionState_0042cbc0_ProductWip {
         void* owner_window);
 };
 #pragma pack(pop)
+
 
 static void OtSetTrailMenuEnabled_0042cbc0(
     void* trail_window,

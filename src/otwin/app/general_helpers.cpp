@@ -7,6 +7,8 @@
 #error "This match-candidate file must be compiled with 32-bit MSVC."
 #endif
 
+#include "../trail/trail_event_context_source.h"
+
 #include "app_runtime.h"
 #include "active_text_runtime.h"
 #include "../trail/trail_event_text_runtime.h"
@@ -112,19 +114,6 @@ struct JourneyStateForTrailEventContext_004163c0 {
     unsigned short field_56;
 };
 
-struct TrailEventContextSource_004163c0 {
-    char reserved_00[6];
-    unsigned short message_count;
-    char reserved_08[8];
-    unsigned short variant_text_ids[4];
-    char reserved_18[8];
-    unsigned short field_20;
-    unsigned short field_22;
-    unsigned short field_24;
-    unsigned short field_26;
-
-    void OtPrimeActiveTrailEventContext_004163c0_RealCpp();
-};
 #pragma pack(pop)
 
 extern "C" JourneyStateForTrailEventContext_004163c0* g_journeyState;

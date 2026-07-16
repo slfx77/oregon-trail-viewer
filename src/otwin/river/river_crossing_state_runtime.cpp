@@ -103,14 +103,18 @@ struct RiverCrossingState_004285a0_ProductWip {
     void* resource_bits_84;
     void* resource_bits_88;
     RawIndexedBitmap_00410490_Product* base_bitmap;
-    SpriteBlitter_00410660_Product* far_bank_sprite;
-    SpriteBlitter_00410660_Product* near_bank_sprite;
-    SpriteBlitter_00410660_Product* wagon_sprite;
-    SpriteBlitter_00410660_Product* crossing_sprite;
-    SpriteBlitter_00410660_Product* effect_sprite_a;
-    SpriteBlitter_00410660_Product* effect_sprite_b;
-    SpriteBlitter_00410660_Product* effect_sprite_c;
-    SpriteBlitter_00410660_Product* effect_sprite_d;
+    enum SpriteSlot {
+        kFarBankSpriteSlot,
+        kNearBankSpriteSlot,
+        kWagonSpriteSlot,
+        kCrossingSpriteSlot,
+        kEffectSpriteASlot,
+        kEffectSpriteBSlot,
+        kEffectSpriteCSlot,
+        kEffectSpriteDSlot,
+        kSpriteSlotCount
+    };
+    SpriteBlitter_00410660_Product* sprite_slots[kSpriteSlotCount];
 
     RiverCrossingState_004285a0_ProductWip(
         void* owner_window,
@@ -179,32 +183,30 @@ RiverCrossingState_004285a0_ProductWip(
     state->scratch_handle = 0;
     state->scratch_bits = 0;
     state->resource_handle_4c = 0;
-    state->resource_bits_50 = 0;
     state->resource_handle_54 = 0;
-    state->resource_bits_58 = 0;
     state->resource_handle_5c = 0;
-    state->resource_bits_60 = 0;
     state->resource_handle_64 = 0;
-    state->resource_bits_68 = 0;
     state->resource_handle_6c = 0;
     state->resource_handle_70 = 0;
     state->resource_handle_74 = 0;
     state->resource_handle_78 = 0;
     state->base_bitmap = 0;
-    state->far_bank_sprite = 0;
-    state->near_bank_sprite = 0;
-    state->wagon_sprite = 0;
-    state->crossing_sprite = 0;
-    state->effect_sprite_a = 0;
-    state->effect_sprite_b = 0;
-    state->effect_sprite_c = 0;
-    state->effect_sprite_d = 0;
+    for (int sprite_index = 0;
+         sprite_index < kSpriteSlotCount;
+         ++sprite_index) {
+        state->sprite_slots[sprite_index] = 0;
+    }
+
     state->reserved_38 = 0;
 
     GetPaletteEntries(g_gamePalette, 0x71, 8, state->palette_entries);
     state->crossing_mode = crossing_mode_value;
     if (choice == 0x67) {
-        state->crossing_choice = crossing_mode_value < 4 ? 100 : 101;
+        if (crossing_mode_value < 4) {
+            state->crossing_choice = 100;
+        } else {
+            state->crossing_choice = 101;
+        }
     } else {
         state->crossing_choice = choice;
     }
@@ -221,35 +223,37 @@ RiverCrossingState_004285a0_ProductWip(
         0xb1,
         (const void*)0x4e36);
 
-    state->near_bank_sprite = new SpriteBlitter_00410660_Product;
+    state->sprite_slots[kNearBankSpriteSlot] =
+        new SpriteBlitter_00410660_Product;
     OtInitRiverSpriteLayerFromResource_00428d70_Product(
         g_appInstance,
         (const void*)0x4e37,
-        state->near_bank_sprite,
+        state->sprite_slots[kNearBankSpriteSlot],
         &state->resource_handle_4c,
-        state->resource_bits_50,
+        0,
         0x6e,
         0x4a,
         0xbe,
         0x67,
         1,
         100);
-    state->near_bank_sprite->active_state = 1;
+    state->sprite_slots[kNearBankSpriteSlot]->active_state = 1;
 
-    state->far_bank_sprite = new SpriteBlitter_00410660_Product;
+    state->sprite_slots[kFarBankSpriteSlot] =
+        new SpriteBlitter_00410660_Product;
     OtInitRiverSpriteLayerFromResource_00428d70_Product(
         g_appInstance,
         (const void*)0x4e38,
-        state->far_bank_sprite,
+        state->sprite_slots[kFarBankSpriteSlot],
         &state->resource_handle_54,
-        state->resource_bits_58,
+        0,
         0x6e,
         0x4a,
         -0xe6,
         -0x72,
         1,
         101);
-    state->far_bank_sprite->active_state =
+    state->sprite_slots[kFarBankSpriteSlot]->active_state =
         uses_crossing_effects == 0 ? 1 : 0;
 
     if (state->crossing_choice == 100) {
@@ -264,20 +268,21 @@ RiverCrossingState_004285a0_ProductWip(
                              : (const void*)0x4e2a;
     }
 
-    state->wagon_sprite = new SpriteBlitter_00410660_Product;
+    state->sprite_slots[kWagonSpriteSlot] =
+        new SpriteBlitter_00410660_Product;
     OtInitRiverSpriteLayerFromResource_00428d70_Product(
         g_appInstance,
         wagon_resource,
-        state->wagon_sprite,
+        state->sprite_slots[kWagonSpriteSlot],
         &state->resource_handle_5c,
-        state->resource_bits_60,
+        0,
         0x6d,
         0x45,
         0x88,
         0x47,
         state->primary_frame_count,
         0);
-    state->wagon_sprite->active_state = 1;
+    state->sprite_slots[kWagonSpriteSlot]->active_state = 1;
 
     if (uses_crossing_effects != 0) {
         if (crossing_mode_value == 2 || crossing_mode_value == 3) {
@@ -291,80 +296,85 @@ RiverCrossingState_004285a0_ProductWip(
             wagon_resource = (const void*)0x4e2b;
         }
 
-        state->crossing_sprite = new SpriteBlitter_00410660_Product;
+        state->sprite_slots[kCrossingSpriteSlot] =
+            new SpriteBlitter_00410660_Product;
         OtInitRiverSpriteLayerFromResource_00428d70_Product(
             g_appInstance,
             wagon_resource,
-            state->crossing_sprite,
+            state->sprite_slots[kCrossingSpriteSlot],
             &state->resource_handle_64,
-            state->resource_bits_68,
+            0,
             0x6d,
             0x45,
             0x88,
             0x47,
             state->secondary_frame_count,
             0);
-        state->crossing_sprite->active_state = 0;
+        state->sprite_slots[kCrossingSpriteSlot]->active_state = 0;
 
-        state->effect_sprite_a = new SpriteBlitter_00410660_Product;
+        state->sprite_slots[kEffectSpriteASlot] =
+            new SpriteBlitter_00410660_Product;
         OtInitRiverSpriteLayerFromResource_00428d70_Product(
             g_appInstance,
             (const void*)0x4e32,
-            state->effect_sprite_a,
+            state->sprite_slots[kEffectSpriteASlot],
             &state->resource_handle_6c,
-            state->resource_bits_7c,
+            0,
             0x35,
             0x18,
             0,
             0,
             1,
             0);
-        state->effect_sprite_a->active_state = 0;
+        state->sprite_slots[kEffectSpriteASlot]->active_state = 0;
 
-        state->effect_sprite_b = new SpriteBlitter_00410660_Product;
+        state->sprite_slots[kEffectSpriteBSlot] =
+            new SpriteBlitter_00410660_Product;
         OtInitRiverSpriteLayerFromResource_00428d70_Product(
             g_appInstance,
             (const void*)0x4e33,
-            state->effect_sprite_b,
+            state->sprite_slots[kEffectSpriteBSlot],
             &state->resource_handle_70,
-            state->resource_bits_80,
+            0,
             0x25,
             0x13,
             0,
             0,
             1,
             0);
-        state->effect_sprite_b->active_state = 0;
+        state->sprite_slots[kEffectSpriteBSlot]->active_state = 0;
 
-        state->effect_sprite_c = new SpriteBlitter_00410660_Product;
+        state->sprite_slots[kEffectSpriteCSlot] =
+            new SpriteBlitter_00410660_Product;
         OtInitRiverSpriteLayerFromResource_00428d70_Product(
             g_appInstance,
             (const void*)0x4e34,
-            state->effect_sprite_c,
+            state->sprite_slots[kEffectSpriteCSlot],
             &state->resource_handle_74,
-            state->resource_bits_84,
+            0,
             0x20,
             0x1b,
             0,
             0,
             1,
             0);
-        state->effect_sprite_c->active_state = 0;
+        state->sprite_slots[kEffectSpriteCSlot]->active_state = 0;
 
-        state->effect_sprite_d = new SpriteBlitter_00410660_Product;
+        state->sprite_slots[kEffectSpriteDSlot] =
+            new SpriteBlitter_00410660_Product;
         OtInitRiverSpriteLayerFromResource_00428d70_Product(
             g_appInstance,
             (const void*)0x4e35,
-            state->effect_sprite_d,
+            state->sprite_slots[kEffectSpriteDSlot],
             &state->resource_handle_78,
-            state->resource_bits_88,
+            0,
             0x12,
             0x0e,
             0,
             0,
             1,
             0);
-        state->effect_sprite_d->active_state = 0;
+        state->sprite_slots[kEffectSpriteDSlot]->active_state = 0;
     }
 
     unsigned long* clear = reinterpret_cast<unsigned long*>(caption);

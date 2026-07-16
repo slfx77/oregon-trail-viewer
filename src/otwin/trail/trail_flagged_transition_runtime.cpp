@@ -5,6 +5,8 @@
 #error "This product source must be compiled with 32-bit MSVC."
 #endif
 
+#include "trail_travel_view_refresh.h"
+
 #pragma pack(push, 1)
 struct RouteDescriptor_0042de80 {
     unsigned short route_stop_index;
@@ -31,10 +33,6 @@ struct TrailUiState_0042b370 {
     void OtPauseTrailTravel_RealCpp(void* owner_window);
     void OtRefreshTrailStatusPanel_0042d5d0_ProductWip(
         void* owner_window);
-};
-
-struct TrailAnimationFrameState_0042acc0_Product {
-    void OtRefreshTrailTravelView_0042acc0_Product(void* owner_window);
 };
 
 struct TrailFlaggedTransitionState_0002de80 {

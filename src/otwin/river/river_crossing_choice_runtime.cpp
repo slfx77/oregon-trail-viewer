@@ -73,45 +73,6 @@ extern "C" __declspec(allocate(".otdat"))
 short g_riverCrossingDialogResult_0040ec30 = 0;
 #pragma data_seg()
 
-static short OtRiverCrossingRisk_0040ec30()
-{
-    JourneyState_0040ec30_ProductWip* journey =
-        static_cast<JourneyState_0040ec30_ProductWip*>(g_journeyState);
-    RouteDescriptor_0040ec30_ProductWip* route =
-        static_cast<RouteDescriptor_0040ec30_ProductWip*>(
-            g_activeRouteDescriptor);
-
-    return static_cast<short>(
-        static_cast<short>((journey->river_condition * 2) / 10) +
-        route->river_difficulty * 10);
-}
-
-static void* OtFormatRiverCrossingMessage_0040ec30(int string_id)
-{
-    g_trailEventRuntimeState.
-        OtFormatGameMessageText_0001ac80_ProductWip(string_id);
-    return &g_trailEventRuntimeState;
-}
-
-static void OtFormatRiverCrossingDelay_0040ec30(short days)
-{
-    reinterpret_cast<DelayTextState_0041ac20*>(
-        &g_trailEventRuntimeState)->OtFormatDelayDaysText_RealCpp(days);
-}
-
-static int OtShowRiverCrossingMessage_0040ec30(
-    void* parent_window,
-    int message_string_id,
-    char* caption,
-    int use_alternate_template)
-{
-    return OtRunSharedMessageDialog_00401e70_RealCpp(
-        parent_window,
-        OtFormatRiverCrossingMessage_0040ec30(message_string_id),
-        caption,
-        use_alternate_template);
-}
-
 #pragma code_seg(".otsem")
 #pragma optimize("s", off)
 #pragma optimize("t", on)
@@ -121,18 +82,11 @@ OtProcessRiverCrossingChoice_0040ec30_ProductWip(
     void* parent_window,
     short choice)
 {
-    RouteDescriptor_0040ec30_ProductWip* route =
-        static_cast<RouteDescriptor_0040ec30_ProductWip*>(
-            g_activeRouteDescriptor);
-    JourneyState_0040ec30_ProductWip* journey =
-        static_cast<JourneyState_0040ec30_ProductWip*>(g_journeyState);
     char crossing_caption[60];
     char guide_unit_text[152];
     char guide_cost_text[152];
     short guide_clothing_cost;
-    int dialog_result;
     int guide_followup_message;
-    int guide_uses_float;
 
     g_riverCrossingChoice_0040ec30 = choice;
     g_riverCrossingPromptMode_0040ec30 = 1;
@@ -144,7 +98,8 @@ OtProcessRiverCrossingChoice_0040ec30_ProductWip(
         crossing_caption,
         sizeof(crossing_caption));
 
-    if (route->route_stop_kind != 1) {
+    if (static_cast<RouteDescriptor_0040ec30_ProductWip*>(
+            g_activeRouteDescriptor)->route_stop_kind != 1) {
         return 0;
     }
 
@@ -153,18 +108,68 @@ OtProcessRiverCrossingChoice_0040ec30_ProductWip(
         return 0;
 
     case 101:
-        if (OtRiverCrossingRisk_0040ec30() > 14) {
-            return 1;
+        if (static_cast<short>(
+                static_cast<short>((static_cast<
+                    JourneyState_0040ec30_ProductWip*>(
+                        g_journeyState)->river_condition * 2) / 10) +
+                static_cast<RouteDescriptor_0040ec30_ProductWip*>(
+                    g_activeRouteDescriptor)->river_difficulty * 10) < 15) {
+            OtRunSharedMessageDialog_00401e70_RealCpp(
+                parent_window,
+                g_trailEventRuntimeState.
+                    OtFormatGameMessageText_0001ac80_ProductWip(0x40a),
+                crossing_caption,
+                0);
+            return 0xffff;
         }
-        OtShowRiverCrossingMessage_0040ec30(
-            parent_window,
-            0x40a,
-            crossing_caption,
-            0);
-        return 0xffff;
+        return 1;
 
     case 102:
-        break;
+        if (static_cast<short>(
+                static_cast<short>((static_cast<
+                    JourneyState_0040ec30_ProductWip*>(
+                        g_journeyState)->river_condition * 2) / 10) +
+                static_cast<RouteDescriptor_0040ec30_ProductWip*>(
+                    g_activeRouteDescriptor)->river_difficulty * 10) < 25) {
+            OtRunSharedMessageDialog_00401e70_RealCpp(
+                parent_window,
+                g_trailEventRuntimeState.
+                    OtFormatGameMessageText_0001ac80_ProductWip(0x418),
+                crossing_caption,
+                0);
+            return 0xffff;
+        }
+
+        g_riverCrossingDialogResult_0040ec30 =
+            static_cast<short>(OtRandomBelow_RealCpp(6) + 1);
+        reinterpret_cast<DelayTextState_0041ac20*>(
+            &g_trailEventRuntimeState)->OtFormatDelayDaysText_RealCpp(
+                g_riverCrossingDialogResult_0040ec30);
+
+        if (OtRunSharedMessageDialog_00401e70_RealCpp(
+                parent_window,
+                g_trailEventRuntimeState.
+                    OtFormatGameMessageText_0001ac80_ProductWip(0x419),
+                crossing_caption,
+                4) == 7) {
+            return 0xffff;
+        }
+
+        if (static_cast<JourneyState_0040ec30_ProductWip*>(
+                g_journeyState)->cash_cents < 500) {
+            OtRunSharedMessageDialog_00401e70_RealCpp(
+                parent_window,
+                g_trailEventRuntimeState.
+                    OtFormatGameMessageText_0001ac80_ProductWip(0x41a),
+                crossing_caption,
+                0);
+            return 0xffff;
+        }
+
+        static_cast<JourneyState_0040ec30_ProductWip*>(
+            g_journeyState)->cash_cents -= 500;
+        return static_cast<unsigned short>(
+            g_riverCrossingDialogResult_0040ec30);
 
     case 103:
         guide_clothing_cost =
@@ -177,51 +182,60 @@ OtProcessRiverCrossingChoice_0040ec30_ProductWip(
             guide_unit_text);
         g_trailEventPrimaryText = guide_cost_text;
 
-        if (journey->clothing < guide_clothing_cost) {
-            OtShowRiverCrossingMessage_0040ec30(
+        if (static_cast<JourneyState_0040ec30_ProductWip*>(
+                g_journeyState)->clothing < guide_clothing_cost) {
+            OtRunSharedMessageDialog_00401e70_RealCpp(
                 parent_window,
-                0x429,
+                g_trailEventRuntimeState.
+                    OtFormatGameMessageText_0001ac80_ProductWip(0x429),
                 crossing_caption,
                 0);
             return 0xffff;
         }
 
-        dialog_result = OtShowRiverCrossingMessage_0040ec30(
-            parent_window,
-            0x428,
-            crossing_caption,
-            4);
-        if (dialog_result == 7) {
+        if (OtRunSharedMessageDialog_00401e70_RealCpp(
+                parent_window,
+                g_trailEventRuntimeState.
+                    OtFormatGameMessageText_0001ac80_ProductWip(0x428),
+                crossing_caption,
+                4) == 7) {
             return 0xffff;
         }
 
-        journey->clothing =
-            static_cast<short>(journey->clothing - guide_clothing_cost);
+        static_cast<JourneyState_0040ec30_ProductWip*>(
+            g_journeyState)->clothing -= guide_clothing_cost;
         g_riverCrossingPromptMode_0040ec30 = 5;
 
-        guide_uses_float = OtRiverCrossingRisk_0040ec30() > 24;
-        if (guide_uses_float != 0) {
-            g_riverCrossingChoice_0040ec30 = 101;
-            guide_followup_message = 0x42b;
-        } else {
+        if (static_cast<short>(
+                static_cast<short>((static_cast<
+                    JourneyState_0040ec30_ProductWip*>(
+                        g_journeyState)->river_condition * 2) / 10) +
+                static_cast<RouteDescriptor_0040ec30_ProductWip*>(
+                    g_activeRouteDescriptor)->river_difficulty * 10) < 25) {
             g_riverCrossingChoice_0040ec30 = 100;
+            g_riverCrossingDialogResult_0040ec30 = 0;
             guide_followup_message = 0x42a;
+        } else {
+            g_riverCrossingChoice_0040ec30 = 101;
+            g_riverCrossingDialogResult_0040ec30 = 1;
+            guide_followup_message = 0x42b;
         }
 
-        g_riverCrossingDialogResult_0040ec30 =
-            static_cast<short>(guide_uses_float);
-        OtShowRiverCrossingMessage_0040ec30(
+        OtRunSharedMessageDialog_00401e70_RealCpp(
             parent_window,
-            guide_followup_message,
+            g_trailEventRuntimeState.
+                OtFormatGameMessageText_0001ac80_ProductWip(
+                    guide_followup_message),
             crossing_caption,
             0);
         return static_cast<unsigned short>(
             g_riverCrossingDialogResult_0040ec30);
 
     case 104:
-        OtShowRiverCrossingMessage_0040ec30(
+        OtRunSharedMessageDialog_00401e70_RealCpp(
             parent_window,
-            0x430,
+            g_trailEventRuntimeState.
+                OtFormatGameMessageText_0001ac80_ProductWip(0x430),
             crossing_caption,
             0);
         return 1;
@@ -229,42 +243,6 @@ OtProcessRiverCrossingChoice_0040ec30_ProductWip(
     default:
         return 0;
     }
-
-    if (OtRiverCrossingRisk_0040ec30() < 25) {
-        OtShowRiverCrossingMessage_0040ec30(
-            parent_window,
-            0x418,
-            crossing_caption,
-            0);
-        return 0xffff;
-    }
-
-    g_riverCrossingDialogResult_0040ec30 =
-        static_cast<short>(OtRandomBelow_RealCpp(6) + 1);
-    OtFormatRiverCrossingDelay_0040ec30(
-        g_riverCrossingDialogResult_0040ec30);
-
-    dialog_result = OtShowRiverCrossingMessage_0040ec30(
-        parent_window,
-        0x419,
-        crossing_caption,
-        4);
-    if (dialog_result == 7) {
-        return 0xffff;
-    }
-
-    if (journey->cash_cents > 499) {
-        journey->cash_cents -= 500;
-        return static_cast<unsigned short>(
-            g_riverCrossingDialogResult_0040ec30);
-    }
-
-    OtShowRiverCrossingMessage_0040ec30(
-        parent_window,
-        0x41a,
-        crossing_caption,
-        0);
-    return 0xffff;
 }
 
 #pragma optimize("", on)
