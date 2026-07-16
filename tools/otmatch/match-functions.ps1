@@ -96,6 +96,22 @@ function Read-U64([byte[]]$Bytes, [int]$Offset) {
     return $low -bor ($high -shl 32)
 }
 
+function Read-CString([byte[]]$Bytes, [int]$Offset, [string]$Context) {
+    if ($Offset -lt 0 -or $Offset -ge $Bytes.Length) {
+        throw "$Context starts outside the file."
+    }
+
+    $end = $Offset
+    while ($end -lt $Bytes.Length -and $Bytes[$end] -ne 0) {
+        $end++
+    }
+    if ($end -ge $Bytes.Length) {
+        throw "$Context is not null-terminated."
+    }
+
+    return [System.Text.Encoding]::ASCII.GetString($Bytes, $Offset, ($end - $Offset))
+}
+
 function Get-PeImage([string]$Path) {
     $resolvedPath = (Resolve-Path $Path).Path
     $bytes = [System.IO.File]::ReadAllBytes($resolvedPath)
@@ -124,16 +140,42 @@ function Get-PeImage([string]$Path) {
     $optionalMagic = Read-U16 $bytes $optionalHeaderOffset
 
     if ($optionalMagic -eq 0x10b) {
+        $peFormat = "PE32"
         $imageBase = [uint64](Read-U32 $bytes ($optionalHeaderOffset + 28))
+        $numberOfDirectoriesOffset = $optionalHeaderOffset + 92
+        $dataDirectoryOffset = $optionalHeaderOffset + 96
+        $thunkSize = 4
     }
     elseif ($optionalMagic -eq 0x20b) {
+        $peFormat = "PE32+"
         $imageBase = Read-U64 $bytes ($optionalHeaderOffset + 24)
+        $numberOfDirectoriesOffset = $optionalHeaderOffset + 108
+        $dataDirectoryOffset = $optionalHeaderOffset + 112
+        $thunkSize = 8
     }
     else {
         throw ("Unsupported PE optional header magic 0x{0:x} in {1}." -f $optionalMagic, $resolvedPath)
     }
 
     $sizeOfHeaders = [uint64](Read-U32 $bytes ($optionalHeaderOffset + 60))
+    if (($numberOfDirectoriesOffset + 4) -gt ($optionalHeaderOffset + $optionalHeaderSize)) {
+        throw "Optional header is too small for its data-directory count in $resolvedPath."
+    }
+    $numberOfDirectories = [uint64](Read-U32 $bytes $numberOfDirectoriesOffset)
+    $importDirectoryRva = [uint64]0
+    $importDirectorySize = [uint64]0
+    if ($numberOfDirectories -gt 1 -and
+        ($dataDirectoryOffset + 16) -le ($optionalHeaderOffset + $optionalHeaderSize)) {
+        $importDirectoryRva = [uint64](Read-U32 $bytes ($dataDirectoryOffset + 8))
+        $importDirectorySize = [uint64](Read-U32 $bytes ($dataDirectoryOffset + 12))
+    }
+    $relocationDirectoryRva = [uint64]0
+    $relocationDirectorySize = [uint64]0
+    if ($numberOfDirectories -gt 5 -and
+        ($dataDirectoryOffset + 48) -le ($optionalHeaderOffset + $optionalHeaderSize)) {
+        $relocationDirectoryRva = [uint64](Read-U32 $bytes ($dataDirectoryOffset + 40))
+        $relocationDirectorySize = [uint64](Read-U32 $bytes ($dataDirectoryOffset + 44))
+    }
     $sectionTableOffset = $optionalHeaderOffset + $optionalHeaderSize
     $sections = @()
 
@@ -156,13 +198,25 @@ function Get-PeImage([string]$Path) {
         }
     }
 
-    return [pscustomobject]@{
+    $image = [pscustomobject]@{
         Path = $resolvedPath
         Bytes = $bytes
+        PeFormat = $peFormat
         ImageBase = $imageBase
         SizeOfHeaders = $sizeOfHeaders
         Sections = $sections
+        ThunkSize = $thunkSize
+        ImportDirectoryRva = $importDirectoryRva
+        ImportDirectorySize = $importDirectorySize
+        RelocationDirectoryRva = $relocationDirectoryRva
+        RelocationDirectorySize = $relocationDirectorySize
+        HighLowRelocationIndex = @{}
+        ImportIatIndex = @{}
     }
+
+    $image.HighLowRelocationIndex = Get-HighLowRelocationIndex $image
+    $image.ImportIatIndex = Get-ImportIatIndex $image
+    return $image
 }
 
 function Convert-RvaToFileOffset($Image, [uint64]$Rva) {
@@ -204,6 +258,137 @@ function Read-PeRange($Image, [uint64]$Rva, [uint64]$Size) {
     $range = New-Object byte[] $sizeAsInt
     [System.Array]::Copy($Image.Bytes, $offset, $range, 0, $sizeAsInt)
     return $range
+}
+
+function Get-HighLowRelocationIndex($Image) {
+    $index = @{}
+    $directoryRva = [uint64]$Image.RelocationDirectoryRva
+    $directorySize = [uint64]$Image.RelocationDirectorySize
+    if ($directoryRva -eq 0 -or $directorySize -eq 0) {
+        return $index
+    }
+    if ($directorySize -gt [uint64][int]::MaxValue) {
+        throw "Base-relocation directory is too large in $($Image.Path)."
+    }
+
+    $directory = Read-PeRange $Image $directoryRva $directorySize
+    $cursor = 0
+    while ($cursor -lt $directory.Length) {
+        if (($directory.Length - $cursor) -lt 8) {
+            throw "Truncated base-relocation block header in $($Image.Path)."
+        }
+
+        $pageRva = [uint64](Read-U32 $directory $cursor)
+        $blockSize = [uint64](Read-U32 $directory ($cursor + 4))
+        if ($pageRva -eq 0 -and $blockSize -eq 0) {
+            break
+        }
+        if ($blockSize -lt 8 -or (($blockSize - 8) % 2) -ne 0 -or
+            $blockSize -gt [uint64]($directory.Length - $cursor)) {
+            throw "Invalid base-relocation block in $($Image.Path)."
+        }
+
+        $entryCount = [int](($blockSize - 8) / 2)
+        for ($entryIndex = 0; $entryIndex -lt $entryCount; $entryIndex++) {
+            $entry = [uint16](Read-U16 $directory ($cursor + 8 + ($entryIndex * 2)))
+            if (($entry -shr 12) -eq 3) {
+                $rva = $pageRva + [uint64]($entry -band 0x0fff)
+                $index[[string]$rva] = $true
+            }
+        }
+        $cursor += [int]$blockSize
+    }
+
+    return $index
+}
+
+function Get-ImportIatIndex($Image) {
+    $index = @{}
+    $directoryRva = [uint64]$Image.ImportDirectoryRva
+    if ($directoryRva -eq 0) {
+        return $index
+    }
+
+    $maxDescriptors = 4096
+    if ([uint64]$Image.ImportDirectorySize -gt 0) {
+        $declaredDescriptors = [int][System.Math]::Ceiling(
+            ([double][uint64]$Image.ImportDirectorySize) / 20.0)
+        $maxDescriptors = [System.Math]::Min($maxDescriptors, ($declaredDescriptors + 1))
+    }
+
+    for ($descriptorIndex = 0; $descriptorIndex -lt $maxDescriptors; $descriptorIndex++) {
+        $descriptorRva = $directoryRva + [uint64]($descriptorIndex * 20)
+        $descriptorOffset = Convert-RvaToFileOffset $Image $descriptorRva
+        if (($descriptorOffset + 20) -gt $Image.Bytes.Length) {
+            throw "Import descriptor is truncated in $($Image.Path)."
+        }
+
+        $originalFirstThunk = [uint64](Read-U32 $Image.Bytes $descriptorOffset)
+        $timeDateStamp = [uint64](Read-U32 $Image.Bytes ($descriptorOffset + 4))
+        $forwarderChain = [uint64](Read-U32 $Image.Bytes ($descriptorOffset + 8))
+        $nameRva = [uint64](Read-U32 $Image.Bytes ($descriptorOffset + 12))
+        $firstThunk = [uint64](Read-U32 $Image.Bytes ($descriptorOffset + 16))
+        if ($originalFirstThunk -eq 0 -and $timeDateStamp -eq 0 -and
+            $forwarderChain -eq 0 -and $nameRva -eq 0 -and $firstThunk -eq 0) {
+            return $index
+        }
+
+        $dllNameOffset = Convert-RvaToFileOffset $Image $nameRva
+        $dllName = Read-CString $Image.Bytes $dllNameOffset "Import DLL name"
+        $lookupThunkRva = $originalFirstThunk
+        if ($lookupThunkRva -eq 0) {
+            $lookupThunkRva = $firstThunk
+        }
+
+        for ($functionIndex = 0; $functionIndex -lt 65536; $functionIndex++) {
+            $entryDelta = [uint64]($functionIndex * [int]$Image.ThunkSize)
+            $lookupOffset = Convert-RvaToFileOffset $Image ($lookupThunkRva + $entryDelta)
+            if ([int]$Image.ThunkSize -eq 4) {
+                $lookupValue = [uint64](Read-U32 $Image.Bytes $lookupOffset)
+                $ordinalMask = [uint64]2147483648
+            }
+            else {
+                $lookupValue = Read-U64 $Image.Bytes $lookupOffset
+                $ordinalMask = [uint64]::Parse(
+                    "8000000000000000",
+                    [System.Globalization.NumberStyles]::HexNumber,
+                    [System.Globalization.CultureInfo]::InvariantCulture)
+            }
+            if ($lookupValue -eq 0) {
+                break
+            }
+
+            $byOrdinal = (($lookupValue -band $ordinalMask) -ne 0)
+            $symbol = ""
+            $ordinal = $null
+            if ($byOrdinal) {
+                $ordinal = [int]($lookupValue -band 0xffff)
+                $target = "#$ordinal"
+            }
+            else {
+                $importNameOffset = Convert-RvaToFileOffset $Image $lookupValue
+                $symbol = Read-CString $Image.Bytes ($importNameOffset + 2) "Import function name"
+                $target = $symbol
+            }
+
+            $iatRva = $firstThunk + $entryDelta
+            $key = [string]$iatRva
+            if ($index.ContainsKey($key)) {
+                throw ("Duplicate import-address-table RVA {0} in {1}." -f
+                    (Format-OtHex $iatRva), $Image.Path)
+            }
+            $index[$key] = [pscustomobject]@{
+                Dll = $dllName
+                DllKey = $dllName.ToUpperInvariant()
+                Symbol = $symbol
+                Ordinal = $ordinal
+                ByOrdinal = $byOrdinal
+                Display = "$dllName!$target"
+            }
+        }
+    }
+
+    throw "Import descriptor table did not contain a terminator in $($Image.Path)."
 }
 
 function Resolve-RvaFromVa([uint64]$Va, [uint64]$ImageBase, [string]$FieldName) {
@@ -485,6 +670,105 @@ function Count-MaskBytes([bool[]]$Mask) {
     return $count
 }
 
+function Test-FullyMaskedField([bool[]]$Mask, [int]$Start, [int]$Length) {
+    if ($Start -lt 0 -or $Length -lt 1 -or ($Start + $Length) -gt $Mask.Length) {
+        return $false
+    }
+
+    for ($offset = $Start; $offset -lt ($Start + $Length); $offset++) {
+        if (-not $Mask[$offset]) {
+            return $false
+        }
+    }
+    return $true
+}
+
+function Resolve-ImportFromAbsoluteOperand($Image, [byte[]]$FunctionBytes, [int]$OperandOffset) {
+    $absoluteVa = [uint64](Read-U32 $FunctionBytes $OperandOffset)
+    if ($absoluteVa -lt [uint64]$Image.ImageBase) {
+        return $null
+    }
+
+    $targetRva = $absoluteVa - [uint64]$Image.ImageBase
+    $key = [string]$targetRva
+    if (-not $Image.ImportIatIndex.ContainsKey($key)) {
+        return $null
+    }
+    return $Image.ImportIatIndex[$key]
+}
+
+function Test-SameImportIdentity($Left, $Right) {
+    if ($Left.DllKey -cne $Right.DllKey -or $Left.ByOrdinal -ne $Right.ByOrdinal) {
+        return $false
+    }
+    if ($Left.ByOrdinal) {
+        return ([int]$Left.Ordinal -eq [int]$Right.Ordinal)
+    }
+    return ([string]$Left.Symbol -ceq [string]$Right.Symbol)
+}
+
+function Find-MaskedImportIdentityMismatch(
+    $OriginalImage,
+    [uint64]$OriginalRva,
+    [byte[]]$OriginalBytes,
+    $CandidateImage,
+    [uint64]$CandidateRva,
+    [byte[]]$CandidateBytes,
+    [bool[]]$Mask) {
+
+    # A PE32 import call/jump through the IAT carries an absolute address whose
+    # four-byte field is covered by IMAGE_REL_BASED_HIGHLOW. Address masking is
+    # still necessary when the two images lay out their IATs differently, but
+    # it must not erase which API the field names.
+    for ($operandOffset = 0; $operandOffset -le ($OriginalBytes.Length - 4); $operandOffset++) {
+        if (-not (Test-FullyMaskedField $Mask $operandOffset 4)) {
+            continue
+        }
+
+        $originalOperandRva = $OriginalRva + [uint64]$operandOffset
+        if (-not $OriginalImage.HighLowRelocationIndex.ContainsKey([string]$originalOperandRva)) {
+            continue
+        }
+
+        $originalImport = Resolve-ImportFromAbsoluteOperand $OriginalImage $OriginalBytes $operandOffset
+        if ($null -eq $originalImport) {
+            # Keep existing handling for absolute non-import data operands.
+            continue
+        }
+
+        $candidateOperandRva = $CandidateRva + [uint64]$operandOffset
+        $offsetText = Format-OtHex ([uint64]$operandOffset)
+        if (-not $CandidateImage.HighLowRelocationIndex.ContainsKey([string]$candidateOperandRva)) {
+            return [pscustomobject]@{
+                Offset = $operandOffset
+                Message = (("Masked import relocation mismatch at function offset {0}: original targets {1}, " +
+                    "but the candidate operand is not a HIGHLOW relocation.") -f
+                    $offsetText, $originalImport.Display)
+            }
+        }
+
+        $candidateImport = Resolve-ImportFromAbsoluteOperand $CandidateImage $CandidateBytes $operandOffset
+        if ($null -eq $candidateImport) {
+            return [pscustomobject]@{
+                Offset = $operandOffset
+                Message = (("Masked import target mismatch at function offset {0}: original targets {1}, " +
+                    "but the candidate operand does not resolve to an import-address-table entry.") -f
+                    $offsetText, $originalImport.Display)
+            }
+        }
+        if (-not (Test-SameImportIdentity $originalImport $candidateImport)) {
+            return [pscustomobject]@{
+                Offset = $operandOffset
+                Message = (("Masked import identity mismatch at function offset {0}: original targets {1}, " +
+                    "candidate targets {2}.") -f
+                    $offsetText, $originalImport.Display, $candidateImport.Display)
+            }
+        }
+    }
+
+    return $null
+}
+
 function Get-ExpectedStatus($Row, [bool]$Required) {
     $expectedStatus = (Get-CsvField $Row "expected_status").Trim().ToLowerInvariant()
     if ([string]::IsNullOrWhiteSpace($expectedStatus)) {
@@ -635,6 +919,7 @@ foreach ($row in $manifest) {
     $candidateRawSha256 = ""
     $originalSha256 = ""
     $candidateSha256 = ""
+    $maskedImportIdentityError = ""
     $errorMessage = ""
 
     try {
@@ -696,6 +981,17 @@ foreach ($row in $manifest) {
         $firstDifferenceForResult = if ($null -eq $firstDifference) { "" } else { Format-OtHex ([uint64]$firstDifference) }
         $originalSha256 = Get-Sha256Hex $originalComparable
         $candidateSha256 = Get-Sha256Hex $candidateComparable
+
+        if ($null -eq $firstDifference) {
+            $importIdentityMismatch = Find-MaskedImportIdentityMismatch `
+                $rowOriginalImage $originalRva $originalBytes `
+                $rowCandidateImage $candidateRva $candidateBytes $mask
+            if ($null -ne $importIdentityMismatch) {
+                $firstDifference = [int]$importIdentityMismatch.Offset
+                $firstDifferenceForResult = Format-OtHex ([uint64]$firstDifference)
+                $maskedImportIdentityError = [string]$importIdentityMismatch.Message
+            }
+        }
         $actualStatus = if ($null -eq $firstDifference) { "match" } else { "mismatch" }
 
         if ($actualStatus -eq "match") {
@@ -722,7 +1018,7 @@ foreach ($row in $manifest) {
     }
 
     $results += [pscustomobject][ordered]@{
-        result_schema_version = 2
+        result_schema_version = 3
         manifest_path = $resolvedManifestPath
         manifest_sha256 = $manifestSha256
         row_index = $rowIndex
@@ -759,6 +1055,7 @@ foreach ($row in $manifest) {
         candidate_raw_sha256 = $candidateRawSha256
         original_sha256 = $originalSha256
         candidate_sha256 = $candidateSha256
+        masked_import_identity_error = $maskedImportIdentityError
         error_message = $errorMessage
         notes = Get-CsvField $row "notes"
     }
@@ -798,8 +1095,14 @@ else {
 if ($regressions.Count -ne 0) {
     Write-Host ("Unexpected match regressions: {0}" -f $regressions.Count)
     foreach ($regression in $regressions) {
-        Write-Host ("  {0} ({1}): first difference {2}" -f
-            $regression.name, $regression.original_rva, $regression.first_diff)
+        if (-not [string]::IsNullOrWhiteSpace($regression.masked_import_identity_error)) {
+            Write-Host ("  {0} ({1}): {2}" -f
+                $regression.name, $regression.original_rva, $regression.masked_import_identity_error)
+        }
+        else {
+            Write-Host ("  {0} ({1}): first difference {2}" -f
+                $regression.name, $regression.original_rva, $regression.first_diff)
+        }
     }
 }
 

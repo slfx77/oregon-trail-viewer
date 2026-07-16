@@ -92,7 +92,7 @@ extern "C" SendMessageAProc_0041d400_20260605
 
 extern "C" void* DAT_004390a8_0041d400_20260605 = 0;
 
-extern "C" int __cdecl OtStartupCommandLineNormalize_20260605_RealCpp(
+extern "C" int __cdecl OtLoadSavedDialogPlacement_00401110_RealCpp(
     const char* profile_key,
     void* rect);
 extern "C" void __cdecl OtScaleWindowToDialogCoords_00001370_Wip(
@@ -204,7 +204,7 @@ extern "C" void __cdecl OtTrailDivideRouteChoice_0001d400_20260605_Wip(
         dialog_unit_height);
 
     PTR_GetWindowRect_0041d400_20260605(dialog, &window_rect);
-    if (OtStartupCommandLineNormalize_20260605_RealCpp(
+    if (OtLoadSavedDialogPlacement_00401110_RealCpp(
             g_trailDivideRouteChoiceStatusDialogKey_0041d400_20260605,
             &saved_rect) == 0) {
         PTR_GetClientRect_0041d400_20260605(

@@ -20,6 +20,7 @@ extern "C" void* g_dialogFont_004390d8_00405320;
 extern "C" int g_appBusyCursorActive_Product_004034d0;
 extern "C" int g_waveAudioEnabled;
 extern "C" int g_waveAudioAvailable;
+extern "C" void* g_activeScreenDialogWindow_00404dd0;
 
 extern "C" __declspec(dllimport) void* __stdcall BeginPaint(
     void* window,
@@ -46,6 +47,7 @@ extern "C" __declspec(dllimport) int __stdcall FillRect(
     void* dc,
     const void* rect,
     void* brush);
+extern "C" __declspec(dllimport) unsigned int __stdcall GetDialogBaseUnits();
 extern "C" __declspec(dllimport) int __stdcall GetClientRect(
     void* window,
     void* rect);
@@ -144,6 +146,19 @@ extern "C" void __cdecl OtResizeControl_RealCpp(
     int control_id,
     int width,
     int height);
+extern "C" void __cdecl OtScaleDialogChildFromDialogUnits_00401290_DirectImport(
+    void* dialog,
+    int control_id,
+    int horizontal_base_units,
+    int vertical_base_units);
+extern "C" void __cdecl OtScaleWindowToDialogCoords_00401370_Product(
+    void* parent,
+    void* child,
+    int horizontal_base_units,
+    int vertical_base_units);
+extern "C" int __cdecl OtSelectDialogCursor_0040d530_RealCpp(
+    int busy,
+    void* window);
 extern "C" void __cdecl OtCloseWaveAudioDevice_0040d0a0_RealCpp();
 extern "C" void __cdecl OtOpenWaveAudioFile_0000d110_RealCpp(
     void* owner,
@@ -374,10 +389,31 @@ static long OtInitializeTalkDialog_00421020(
     long init_param)
 {
     int talk_variant = (short)init_param;
+    unsigned int horizontal_base_units;
+    unsigned int vertical_base_units;
     TalkDialogState_00421020* state;
 
     OtSetTalkDialogBusyCursor_00421020(1);
+    horizontal_base_units = GetDialogBaseUnits() & 0xffff;
+    vertical_base_units = GetDialogBaseUnits() >> 16;
+    OtScaleWindowToDialogCoords_00401370_Product(
+        GetParent(dialog),
+        dialog,
+        horizontal_base_units,
+        vertical_base_units);
     OtCenterTalkDialog_00421020(dialog);
+
+    if (g_waveAudioEnabled != 0) {
+        OtScaleDialogChildFromDialogUnits_00401290_DirectImport(
+            dialog, 0x132, horizontal_base_units, vertical_base_units);
+        OtScaleDialogChildFromDialogUnits_00401290_DirectImport(
+            dialog, 0x133, horizontal_base_units, vertical_base_units);
+    }
+    OtScaleDialogChildFromDialogUnits_00401290_DirectImport(
+        dialog, 0x1270, horizontal_base_units, vertical_base_units);
+    OtScaleDialogChildFromDialogUnits_00401290_DirectImport(
+        dialog, 300, horizontal_base_units, vertical_base_units);
+
     state = OtCreateTalkDialogState_00421020(dialog, talk_variant);
     if (state == 0) {
         OtSetTalkDialogBusyCursor_00421020(0);
@@ -465,7 +501,9 @@ static void OtPlayTalkDialogAudio_00421020(
         (unsigned int)route->route_id * 0x10 +
         (unsigned int)state->talk_variant * 3 + 0xd4;
     LoadStringA(g_resourceModule, resource_id, clip_name, 0x13);
-    OtOpenWaveAudioFile_0000d110_RealCpp(dialog, clip_name);
+    OtOpenWaveAudioFile_0000d110_RealCpp(
+        g_activeScreenDialogWindow_00404dd0,
+        clip_name);
     OtPlayWaveAudioDirectImport_0040d3e0_RealCpp();
 }
 
@@ -511,7 +549,6 @@ extern "C" long __stdcall OtTalkDialogProc_00421020_ProductWip(
     switch (message) {
     case 2:
         state = (TalkDialogState_00421020*)GetWindowLongA(dialog, 8);
-        SetWindowLongA(dialog, 8, 0);
         OtDestroyTalkDialogState_00421020(state);
         OtSetTalkDialogBusyCursor_00421020(0);
         return 1;
@@ -543,13 +580,9 @@ extern "C" long __stdcall OtTalkDialogProc_00421020_ProductWip(
         return 1;
 
     case 0x20:
-        SetCursor(LoadCursorA(
-            0,
-            (const void*)(
-                g_appBusyCursorActive_Product_004034d0 != 0
-                    ? 0x7f02
-                    : 0x7f00)));
-        return 1;
+        return OtSelectDialogCursor_0040d530_RealCpp(
+            g_appBusyCursorActive_Product_004034d0,
+            (void*)wparam);
 
     case 0x2b:
         return OtDrawTalkDialogControl_00421020(

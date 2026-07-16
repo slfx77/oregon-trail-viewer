@@ -34,57 +34,80 @@ struct RaftAnimationState_00426ad0 {
 
     void OtRiver_TickRaftAnimation_00426ad0_RealCpp(void* dc);
 };
+
+struct RasterTarget_00426ad0 {
+    void* handle;
+
+    RasterTarget_00426ad0(void* value) : handle(value) {}
+    operator void*() const { return handle; }
+};
+
+enum RasterOperation_00426ad0 {
+    RasterOperation_Copy_00426ad0 = 0x00cc0020ul
+};
+
+enum BitmapColorUsage_00426ad0 {
+    BitmapColorUsage_RgbColors_00426ad0 = 1
+};
+
+enum RaftFrameDimension_00426ad0 {
+    RaftFrameWidth_00426ad0 = 0x48,
+    RaftFrameHeight_00426ad0 = 0x4c
+};
 #pragma pack(pop)
 
 #pragma optimize("s", off)
 #pragma optimize("t", on)
 
+/**
+ * Advance and draw the paired raft-animation strips after their 300 ms delay.
+ *
+ * The two blits read opposite vertical halves of the same indexed bitmap and
+ * share one frame counter.  The semantic GDI types below preserve the original
+ * VC4 register allocation without source-level register hints.
+ */
 void RaftAnimationState_00426ad0::
     OtRiver_TickRaftAnimation_00426ad0_RealCpp(void* dc)
 {
-    register void* target_dc = dc;
-    register RaftAnimationState_00426ad0* state = this;
-    register unsigned int tick = timeGetTime();
-    register unsigned int elapsed = tick - state->last_tick;
+    RasterTarget_00426ad0 target(dc);
+    unsigned int tick = timeGetTime();
+    unsigned int elapsed = tick - last_tick;
 
     if (elapsed > 0x12c) {
-        register void* bits = state->bitmap_bits;
-
-        state->last_tick = tick;
-
+        last_tick = tick;
         StretchDIBits(
-            target_dc,
+            target,
             0x34,
             0x13,
-            0x48,
-            0x4c,
-            state->frame_index * 0x48,
-            0x4c,
-            0x48,
-            0x4c,
-            bits,
-            state->bitmap_info,
-            1,
-            0x00cc0020ul);
+            RaftFrameWidth_00426ad0,
+            RaftFrameHeight_00426ad0,
+            frame_index * RaftFrameWidth_00426ad0,
+            RaftFrameHeight_00426ad0,
+            RaftFrameWidth_00426ad0,
+            RaftFrameHeight_00426ad0,
+            bitmap_bits,
+            bitmap_info,
+            BitmapColorUsage_RgbColors_00426ad0,
+            RasterOperation_Copy_00426ad0);
 
         StretchDIBits(
-            target_dc,
+            target,
             0x19c,
             0x13,
-            0x48,
-            0x4c,
-            state->frame_index * 0x48,
+            RaftFrameWidth_00426ad0,
+            RaftFrameHeight_00426ad0,
+            frame_index * RaftFrameWidth_00426ad0,
             0,
-            0x48,
-            0x4c,
-            state->bitmap_bits,
-            state->bitmap_info,
-            1,
-            0x00cc0020ul);
+            RaftFrameWidth_00426ad0,
+            RaftFrameHeight_00426ad0,
+            bitmap_bits,
+            bitmap_info,
+            BitmapColorUsage_RgbColors_00426ad0,
+            RasterOperation_Copy_00426ad0);
 
-        ++state->frame_index;
-        if (state->frame_index > 7) {
-            state->frame_index = 0;
+        ++frame_index;
+        if (frame_index > 7) {
+            frame_index = 0;
         }
     }
 }

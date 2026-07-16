@@ -627,6 +627,7 @@ $resultColumns = @{
     MaskBytes = Resolve-CsvColumn $exampleResult "masked-byte count" @("mask_bytes", "masked_bytes")
     ComparedBytes = Resolve-CsvColumn $exampleResult "compared-byte count" @("compared_bytes", "evidence_bytes")
     RawMatch = Resolve-CsvColumn $exampleResult "raw-match state" @("raw_match", "is_raw_match")
+    MaskedImportIdentityError = Resolve-CsvColumn $exampleResult "masked import-identity diagnostic" @("masked_import_identity_error")
 }
 
 $fileHashCache = @{}
@@ -664,8 +665,8 @@ function Assert-CurrentFileHash(
 $resultsByKey = @{}
 foreach ($result in $verifierResults) {
     $schemaVersion = Parse-Number (Get-CsvField $result $resultColumns.SchemaVersion) "verifier.result_schema_version"
-    if ($schemaVersion -ne 2) {
-        throw "Unsupported verifier result_schema_version '$schemaVersion'; expected 2."
+    if ($schemaVersion -ne 3) {
+        throw "Unsupported verifier result_schema_version '$schemaVersion'; expected 3."
     }
     $resultManifestSha256 = (Get-CsvField $result $resultColumns.ManifestSha256).Trim().ToLowerInvariant()
     if ($resultManifestSha256 -cne $manifestSha256) {
@@ -814,7 +815,19 @@ foreach ($key in $manifestByKey.Keys) {
     }
     $rawMatch = Parse-Boolean (Get-CsvField $result $resultColumns.RawMatch) "verifier.raw_match"
     $maskedMatch = $actualStatus -eq "match"
-    if ($rawMatch -and $actualStatus -eq "mismatch") {
+    $maskedImportIdentityError = (
+        Get-CsvField $result $resultColumns.MaskedImportIdentityError).Trim()
+    if (-not [string]::IsNullOrWhiteSpace($maskedImportIdentityError) -and
+        -not $maskedImportIdentityError.StartsWith(
+            "Masked import ", [System.StringComparison]::Ordinal)) {
+        throw "Verifier reports an invalid masked_import_identity_error for '$manifestName'."
+    }
+    if (-not [string]::IsNullOrWhiteSpace($maskedImportIdentityError) -and
+        ($actualStatus -ne "mismatch" -or $manifestMaskBytes -eq 0)) {
+        throw "Verifier reports inconsistent masked import-identity metadata for '$manifestName'."
+    }
+    if ($rawMatch -and $actualStatus -eq "mismatch" -and
+        [string]::IsNullOrWhiteSpace($maskedImportIdentityError)) {
         throw "Verifier reports raw_match=true but actual_status='mismatch' for '$manifestName'."
     }
     if ($actualStatus -eq "match" -and $manifestMaskBytes -eq 0 -and -not $rawMatch) {
@@ -956,7 +969,7 @@ Write-Host ("Actual verifier status: match={0}, mismatch={1}, error={2}" -f
     @($joinedByKey.Values | Where-Object { $_.ActualStatus -eq "error" }).Count)
 
 Write-Host ""
-Write-Host "Provisional masked coverage (actual verifier status; masked target identity is not proven)"
+Write-Host "Provisional masked coverage (actual verifier status; HIGHLOW imports identity-checked, other masked targets not proven)"
 $maskedCoverage |
     Select-Object program,
         @{Name="functions"; Expression={ "{0}/{1}" -f $_.matched_functions, $_.total_functions }}, function_pct,
@@ -975,7 +988,7 @@ $strictCoverage |
 
 Write-Host ""
 Write-Host "Mask-shape-audited lower bound (accepted Product-reachable cpp + toolchain-lib; WIP and mask-debt rows excluded)"
-Write-Host "Audit scope: original-image operand-shape heuristic only; candidate target identity is not validated."
+Write-Host "Audit scope: original-image operand-shape heuristic; matcher also validates paired HIGHLOW import identity, not rel32/data targets."
 $maskShapeAuditedCoverage |
     Select-Object program,
         @{Name="functions"; Expression={ "{0}/{1}" -f $_.matched_functions, $_.total_functions }}, function_pct,
@@ -1014,7 +1027,7 @@ Write-Host "Mask and raw-match audit"
 $maskAuditRows | Format-Table -AutoSize
 Write-Host ("Compared bytes in accepted matches: {0}/{1} ({2})" -f
     $acceptedComparedBytes, $maskedMatchRangeBytes, (Format-Percent $acceptedComparedBytes $maskedMatchRangeBytes))
-Write-Host ("All manifest mask debt:        {0} bytes across {1} rows ({2} of {3} range bytes)" -f
+Write-Host ("All manifest masked bytes:     {0} bytes across {1} rows ({2} of {3} range bytes)" -f
     $allMaskBytes, $allMaskRows.Count, (Format-Percent $allMaskBytes $allRangeBytes), $allRangeBytes)
 
 $overallStrict = $strictCoverage[-1]

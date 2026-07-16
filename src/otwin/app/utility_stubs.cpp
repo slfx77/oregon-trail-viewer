@@ -67,6 +67,7 @@ extern "C" __declspec(dllimport) unsigned long __stdcall GetNearestColor(
 extern "C" __declspec(dllimport) void* __stdcall GetDlgItem(
     void* dialog,
     int control_id);
+typedef void* (__stdcall *GetDlgItemFn)(void*, int);
 extern "C" __declspec(dllimport) int __stdcall SetWindowPos(
     void* window,
     void* insert_after,
@@ -377,89 +378,93 @@ void TrailAnimationState_0042d460::OtSyncTrailActionControls_RealCpp(
     void* owner_window,
     int repaint)
 {
-    register void* dialog = owner_window;
-    int caller_repaint = repaint;
+    void* dialog;
+    int caller_repaint;
 
     if (river_crossing_mode != 2 && river_crossing_mode != 1) {
+        caller_repaint = repaint;
+        dialog = owner_window;
         OtSetControlEnabledState_RealCpp(
-            GetDlgItem(dialog, 0x0fd4), 1, caller_repaint);
+            static_cast<GetDlgItemFn>(&GetDlgItem)(dialog, 0x0fd4), 1, caller_repaint);
         OtSetControlEnabledState_RealCpp(
-            GetDlgItem(dialog, 0x0fd6), 1, caller_repaint);
+            static_cast<GetDlgItemFn>(&GetDlgItem)(dialog, 0x0fd6), 1, caller_repaint);
         OtSetControlEnabledState_RealCpp(
-            GetDlgItem(dialog, 0x0fd5), 1, caller_repaint);
+            static_cast<GetDlgItemFn>(&GetDlgItem)(dialog, 0x0fd5), 1, caller_repaint);
 
         if (g_journeyState->ration_level == 0) {
             OtSetControlEnabledState_RealCpp(
-                GetDlgItem(dialog, 0x0fd7), 1, caller_repaint);
+                static_cast<GetDlgItemFn>(&GetDlgItem)(dialog, 0x0fd7), 1, caller_repaint);
         } else if (g_journeyState->ration_level == 1) {
             OtSetControlEnabledState_RealCpp(
-                GetDlgItem(dialog, 0x0fd8), 1, caller_repaint);
+                static_cast<GetDlgItemFn>(&GetDlgItem)(dialog, 0x0fd8), 1, caller_repaint);
         } else {
             OtSetControlEnabledState_RealCpp(
-                GetDlgItem(dialog, 0x0fd9), 1, caller_repaint);
+                static_cast<GetDlgItemFn>(&GetDlgItem)(dialog, 0x0fd9), 1, caller_repaint);
         }
 
         OtSetControlEnabledState_RealCpp(
-            GetDlgItem(dialog, 0x0fdc), 1, caller_repaint);
+            static_cast<GetDlgItemFn>(&GetDlgItem)(dialog, 0x0fdc), 1, caller_repaint);
         OtSetControlEnabledState_RealCpp(
-            GetDlgItem(dialog, 0x0fdb), 1, caller_repaint);
+            static_cast<GetDlgItemFn>(&GetDlgItem)(dialog, 0x0fdb), 1, caller_repaint);
         OtSetControlEnabledState_RealCpp(
-            GetDlgItem(dialog, 0x0fdd), 1, caller_repaint);
+            static_cast<GetDlgItemFn>(&GetDlgItem)(dialog, 0x0fdd), 1, caller_repaint);
 
         if (g_journeyState->pace_level == 0) {
             OtSetControlEnabledState_RealCpp(
-                GetDlgItem(dialog, 0x0fde), 1, caller_repaint);
+                static_cast<GetDlgItemFn>(&GetDlgItem)(dialog, 0x0fde), 1, caller_repaint);
         } else if (g_journeyState->pace_level == 1) {
             OtSetControlEnabledState_RealCpp(
-                GetDlgItem(dialog, 0x0fdf), 1, caller_repaint);
+                static_cast<GetDlgItemFn>(&GetDlgItem)(dialog, 0x0fdf), 1, caller_repaint);
         } else {
             OtSetControlEnabledState_RealCpp(
-                GetDlgItem(dialog, 0x0fe0), 1, caller_repaint);
+                static_cast<GetDlgItemFn>(&GetDlgItem)(dialog, 0x0fe0), 1, caller_repaint);
         }
     } else {
+        caller_repaint = repaint;
+        dialog = owner_window;
         OtSetControlEnabledState_RealCpp(
-            GetDlgItem(dialog, 0x0fd4), 0, caller_repaint);
+            static_cast<GetDlgItemFn>(&GetDlgItem)(dialog, 0x0fd4), 0, caller_repaint);
         OtSetControlEnabledState_RealCpp(
-            GetDlgItem(dialog, 0x0fd6), 0, caller_repaint);
+            static_cast<GetDlgItemFn>(&GetDlgItem)(dialog, 0x0fd6), 0, caller_repaint);
         OtSetControlEnabledState_RealCpp(
-            GetDlgItem(dialog, 0x0fd5), 0, caller_repaint);
+            static_cast<GetDlgItemFn>(&GetDlgItem)(dialog, 0x0fd5), 0, caller_repaint);
 
         if (g_journeyState->ration_level == 0) {
             OtSetControlEnabledState_RealCpp(
-                GetDlgItem(dialog, 0x0fd7), 0, caller_repaint);
+                static_cast<GetDlgItemFn>(&GetDlgItem)(dialog, 0x0fd7), 0, caller_repaint);
         } else if (g_journeyState->ration_level == 1) {
             OtSetControlEnabledState_RealCpp(
-                GetDlgItem(dialog, 0x0fd8), 0, caller_repaint);
+                static_cast<GetDlgItemFn>(&GetDlgItem)(dialog, 0x0fd8), 0, caller_repaint);
         } else {
             OtSetControlEnabledState_RealCpp(
-                GetDlgItem(dialog, 0x0fd9), 0, caller_repaint);
+                static_cast<GetDlgItemFn>(&GetDlgItem)(dialog, 0x0fd9), 0, caller_repaint);
         }
 
         OtSetControlEnabledState_RealCpp(
-            GetDlgItem(dialog, 0x0fdc), 0, caller_repaint);
+            static_cast<GetDlgItemFn>(&GetDlgItem)(dialog, 0x0fdc), 0, caller_repaint);
         OtSetControlEnabledState_RealCpp(
-            GetDlgItem(dialog, 0x0fdb), 0, caller_repaint);
+            static_cast<GetDlgItemFn>(&GetDlgItem)(dialog, 0x0fdb), 0, caller_repaint);
         OtSetControlEnabledState_RealCpp(
-            GetDlgItem(dialog, 0x0fdd), 0, caller_repaint);
+            static_cast<GetDlgItemFn>(&GetDlgItem)(dialog, 0x0fdd), 0, caller_repaint);
 
         if (g_journeyState->pace_level == 0) {
             OtSetControlEnabledState_RealCpp(
-                GetDlgItem(dialog, 0x0fde), 0, caller_repaint);
+                static_cast<GetDlgItemFn>(&GetDlgItem)(dialog, 0x0fde), 0, caller_repaint);
         } else if (g_journeyState->pace_level == 1) {
             OtSetControlEnabledState_RealCpp(
-                GetDlgItem(dialog, 0x0fdf), 0, caller_repaint);
+                static_cast<GetDlgItemFn>(&GetDlgItem)(dialog, 0x0fdf), 0, caller_repaint);
         } else {
             OtSetControlEnabledState_RealCpp(
-                GetDlgItem(dialog, 0x0fe0), 0, caller_repaint);
+                static_cast<GetDlgItemFn>(&GetDlgItem)(dialog, 0x0fe0), 0, caller_repaint);
         }
     }
 
     if (river_crossing_mode != 2 && river_crossing_mode != 1) {
         OtSetControlEnabledState_RealCpp(
-            GetDlgItem(dialog, 0x0fe1), 1, caller_repaint);
+            static_cast<GetDlgItemFn>(&GetDlgItem)(dialog, 0x0fe1), 1, caller_repaint);
     } else {
         OtSetControlEnabledState_RealCpp(
-            GetDlgItem(dialog, 0x0fe1), 0, caller_repaint);
+            static_cast<GetDlgItemFn>(&GetDlgItem)(dialog, 0x0fe1), 0, caller_repaint);
     }
 
     if ((travel_submode == 1 || travel_submode == 2) &&
@@ -467,29 +472,29 @@ void TrailAnimationState_0042d460::OtSyncTrailActionControls_RealCpp(
         (g_activeRouteDescriptor->stop_kind == 2 ||
          g_journeyState->current_terrain == 0)) {
         OtSetControlEnabledState_RealCpp(
-            GetDlgItem(dialog, 0x0fda), 1, caller_repaint);
+            static_cast<GetDlgItemFn>(&GetDlgItem)(dialog, 0x0fda), 1, caller_repaint);
     } else {
         OtSetControlEnabledState_RealCpp(
-            GetDlgItem(dialog, 0x0fda), 0, caller_repaint);
+            static_cast<GetDlgItemFn>(&GetDlgItem)(dialog, 0x0fda), 0, caller_repaint);
     }
 
     if (river_crossing_mode != 1 && river_crossing_mode != 2) {
         if (travel_submode == 1) {
             OtSetControlEnabledState_RealCpp(
-                GetDlgItem(dialog, 0x0fd2), 1, caller_repaint);
+                static_cast<GetDlgItemFn>(&GetDlgItem)(dialog, 0x0fd2), 1, caller_repaint);
             OtSetControlEnabledState_RealCpp(
-                GetDlgItem(dialog, 0x0fd3), 0, caller_repaint);
+                static_cast<GetDlgItemFn>(&GetDlgItem)(dialog, 0x0fd3), 0, caller_repaint);
         } else {
             OtSetControlEnabledState_RealCpp(
-                GetDlgItem(dialog, 0x0fd2), 0, caller_repaint);
+                static_cast<GetDlgItemFn>(&GetDlgItem)(dialog, 0x0fd2), 0, caller_repaint);
             OtSetControlEnabledState_RealCpp(
-                GetDlgItem(dialog, 0x0fd3), 1, caller_repaint);
+                static_cast<GetDlgItemFn>(&GetDlgItem)(dialog, 0x0fd3), 1, caller_repaint);
         }
     } else {
         OtSetControlEnabledState_RealCpp(
-            GetDlgItem(dialog, 0x0fd2), 0, caller_repaint);
+            static_cast<GetDlgItemFn>(&GetDlgItem)(dialog, 0x0fd2), 0, caller_repaint);
         OtSetControlEnabledState_RealCpp(
-            GetDlgItem(dialog, 0x0fd3), 0, caller_repaint);
+            static_cast<GetDlgItemFn>(&GetDlgItem)(dialog, 0x0fd3), 0, caller_repaint);
     }
 }
 

@@ -79,7 +79,15 @@ struct HuntRuntimeState_004122b0_Product {
 
     ~HuntRuntimeState_004122b0_Product();
 
+    int OtCurrentHuntSceneResourceId_00413030() const
+    {
+        return scene_variant_offset + scene_base_resource;
+    }
+
+    int OtChooseHuntSceneResourceId_Product();
     void OtRemoveHuntSpriteSlot_Product(int slot_index);
+    int OtAdvanceHuntTargetPathing_00413030_Product(int slot_index);
+    void OtAdvanceHuntTargets_00413d20_Product(void* draw_context);
     void OtAdvanceHuntProjectile_00414450_Product(void* draw_context);
     void OtResolveHuntShotHit_Product();
     void OtRedrawHuntSceneWithoutSpriteSlot_Product(

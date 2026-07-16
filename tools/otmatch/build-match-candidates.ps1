@@ -123,6 +123,22 @@ function Invoke-LinkInWorkingDirectory {
     }
 }
 
+function Test-CoffObjectHasSections {
+    param([string]$Path)
+
+    $stream = [System.IO.File]::OpenRead($Path)
+    try {
+        if ($stream.Length -lt 4) {
+            throw "COFF object is too small: '$Path'."
+        }
+        $reader = New-Object System.IO.BinaryReader($stream)
+        [void]$reader.ReadUInt16() # Machine
+        return ($reader.ReadUInt16() -ne 0)
+    } finally {
+        $stream.Dispose()
+    }
+}
+
 function Initialize-ModernVsToolchain {
     if (-not (Test-Path -LiteralPath $DevShell -PathType Leaf)) {
         throw "Visual Studio developer shell was not found at '$DevShell'. Override -DevShell or use -Toolchain LegacyMsvc."
@@ -351,6 +367,9 @@ foreach ($sourceRecord in $sourceRecords) {
     if ($sourceFile.Name -eq "positioned_bitmap_eh_recovery.cpp") {
         $compileArgs += "/GX"
     }
+    if ($sourceFile.FullName -like "*\src\otwin\app\application_runtime_lifecycle.cpp") {
+        $compileArgs += "/GX"
+    }
     if ($sourceFile.Name -eq "mfc_seh_unwind_recovery.cpp") {
         $compileArgs += "/GX"
     }
@@ -394,6 +413,45 @@ foreach ($sourceRecord in $sourceRecords) {
         $compileArgs += "/GX"
     }
     if ($sourceFile.Name -eq "init_trail_game_dialog.cpp") {
+        $compileArgs += "/GX"
+    }
+    if ($sourceFile.Name -eq "construct_trail_game_dialog_state.cpp") {
+        $compileArgs += "/GX"
+    }
+    if ($sourceFile.Name -eq "construct_guide_book_dialog_state.cpp") {
+        $compileArgs += "/GX"
+    }
+    if ($sourceFile.Name -eq "construct_talk_dialog_state.cpp") {
+        $compileArgs += "/GX"
+    }
+    if ($sourceFile.Name -eq "construct_start_date_dialog_state.cpp") {
+        $compileArgs += "/GX"
+    }
+    if ($sourceFile.Name -eq "construct_river_crossing_choice_dialog_state.cpp") {
+        $compileArgs += "/GX"
+    }
+    if ($sourceFile.Name -eq "construct_change_rations_dialog_state.cpp") {
+        $compileArgs += "/GX"
+    }
+    if ($sourceFile.Name -eq "construct_change_pace_dialog_state.cpp") {
+        $compileArgs += "/GX"
+    }
+    if ($sourceFile.Name -eq "construct_rest_dialog_state.cpp") {
+        $compileArgs += "/GX"
+    }
+    if ($sourceFile.Name -eq "construct_store_dialog_states.cpp") {
+        $compileArgs += "/GX"
+    }
+    if ($sourceFile.Name -eq "construct_dialog_bitmap_owner_states.cpp") {
+        $compileArgs += "/GX"
+    }
+    if ($sourceFile.Name -eq "construct_death_dialog_state.cpp") {
+        $compileArgs += "/GX"
+    }
+    if ($sourceFile.Name -eq "trail_divide_dialog_runtime.cpp") {
+        $compileArgs += "/GX"
+    }
+    if ($sourceFile.Name -eq "runtime_dialog_dispatch.cpp") {
         $compileArgs += "/GX"
     }
     if ($sourceFile.Name -eq "init_welcome_dialog.cpp") {
@@ -457,6 +515,19 @@ foreach ($sourceRecord in $sourceRecords) {
     }
 }
 
+# A large recovery tree contains intentionally disabled probe translation units
+# that compile to sectionless COFF files (only a .file debug symbol). They make
+# no contribution to the image, but spelling all of their long filenames on a
+# VC4 link command can overflow the old linker's exports-file pass. Preserve
+# compilation coverage while omitting only objects that provably have zero
+# COFF sections from the link input list.
+$linkObjectPaths = @(
+    $objectPaths | Where-Object { Test-CoffObjectHasSections $_ }
+)
+$sectionlessObjectCount = $objectPaths.Count - $linkObjectPaths.Count
+Write-Host ("Omitting {0} sectionless COFF object(s) from the link input list." -f
+    $sectionlessObjectCount)
+
 $linkArgs = @()
 $linkArgs += $toolchainConfig.LinkFlags
 $linkArgs += $ExtraLinkFlags
@@ -471,7 +542,7 @@ $linkArgs += "/OUT:$(Split-Path -Leaf $dllPath)"
 # the established candidate-object order unchanged because candidate_rva rows
 # and compiler-generated funclet layout depend on that order.
 $linkArgs += "/INCLUDE:_WinMainCRTStartup"
-$linkArgs += ($objectPaths | ForEach-Object { Split-Path -Leaf $_ })
+$linkArgs += ($linkObjectPaths | ForEach-Object { Split-Path -Leaf $_ })
 
 Invoke-LinkInWorkingDirectory `
     -LinkPath $toolchainConfig.Link `

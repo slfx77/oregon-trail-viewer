@@ -30,15 +30,15 @@ powershell -NoProfile -ExecutionPolicy Bypass `
   -SummaryOnly
 ```
 
-Expected active baseline: `715` pass and `142` allowed WIP, with zero
-regressions, verifier errors, or promotion-ready rows. The command exits zero
+Expected active baseline: `726` pass, `130` allowed WIP, and one uncredited
+promotion-ready WIP, with zero regressions or verifier errors. The command exits zero
 because every mismatch is explicitly declared `expected_status=wip`; it exits
 nonzero if a row expected to match regresses. All passing rows are either
 `implementation_kind=cpp` or `implementation_kind=toolchain-lib`; no ASM row
-receives progress credit. This baseline is 26,150/64,499 instructions, or
-40.54% provisional policy-compliant masked instruction coverage.
+receives progress credit. This baseline is 32,383/64,499 instructions, or
+50.21% provisional policy-compliant masked instruction coverage.
 
-The result CSV uses schema version 2 and binds every row to SHA-256 hashes of
+The result CSV uses schema version 3 and binds every row to SHA-256 hashes of
 the manifest, original PE, selected candidate PE, and candidate map. Re-run the
 matcher after any build or manifest change. The metrics reporter checks those
 hashes against the files currently on disk and rejects stale results.
@@ -141,11 +141,11 @@ powershell -NoProfile -ExecutionPolicy Bypass `
 The DLL product-WIP links and currently agrees with the original at
 23,599,012/23,601,152 whole-file positions (99.990933%); it is not yet proof
 that recovered DLL source is complete. The canonical no-ASM EXE graph links
-strictly under VC4 with 165 Product objects plus one synthetic CRT anchor,
+strictly under VC4 with 225 Product objects plus one synthetic CRT anchor,
 zero recovery objects, zero unresolved references, and no `/FORCE`. Its
 synthetic `WinMain` immediately returns zero, so the result is a non-runnable
-linkability artifact rather than a game reconstruction. The 3,909,632-byte
-candidate matches 852,270/3,994,624 whole-file positions (21.335425%) and
-5,770/220,672 `.text` bytes (2.614740%); these layout-sensitive diagnostics
+linkability artifact rather than a game reconstruction. The 3,928,064-byte
+candidate matches 867,719/3,994,624 whole-file positions (21.722170%) and
+6,495/220,672 `.text` bytes (2.943282%); these layout-sensitive diagnostics
 do not establish byte identity. Add `-RequireExact` to the comparator only for
 the final exact-image gate.

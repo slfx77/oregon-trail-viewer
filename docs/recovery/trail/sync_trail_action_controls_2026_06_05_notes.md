@@ -87,3 +87,22 @@ Non-maskable hard differences:
 ## Verdict
 
 Blocked for byte closure in pure scoped source. The retained WIP documents the semantic control-flow shape and compiles only when explicitly enabled, but the best source-faithful focused residual is `714 / 791`, and the best raw probe observed was `704 / 791`. The remaining hard blocker is the non-maskable missing `mov ecx, ebx` before the exact helper calls.
+
+## Product Closure - 2026-07-16
+
+The earlier isolated-probe verdict above is retained as recovery history, but
+it no longer describes the Product implementation. The canonical member
+dependency now emits the required `mov ecx, ebx` call setup, and the Product
+source in `src/otwin/app/utility_stubs.cpp` expresses each dialog lookup through
+the typed address of the genuine `GetDlgItem` import. This lets VC4 retain the
+IAT target in `ESI` across the repeated lookups without a mutable source proxy.
+
+Two fresh isolated VC4 `/O1` builds produced the original `0x317`-byte body.
+The focused schema-3 verifier reported a match in both builds: all 663
+non-masked bytes are exact, while the remaining 128 raw differences are the
+existing 32 import, global-address, and direct-call operands. A focused
+`audit-function-masks.ps1 -RequireValidated` run classified all 32 ranges as
+full known operands, with zero partial or unexplained bytes and zero mask debt.
+
+The Product row is therefore suitable for promotion from `wip` to `match`
+without changing its symbol, object, or mask.

@@ -4,17 +4,18 @@
 #error "This match-candidate file must be compiled with 32-bit MSVC."
 #endif
 
+extern "C" __declspec(dllimport) long __stdcall SendMessageA(
+    void* window,
+    unsigned int message,
+    unsigned int wparam,
+    long lparam);
+
 extern "C" int __cdecl OtRandomBelow_RealCpp(int upper_bound);
 extern "C" short __fastcall
 OtChooseRandomLivingPartyMemberSlotAlt27NoAsm_004195f0_40pct(
     const void* party);
 extern "C" short __fastcall OtCountLivingPartyMembers_RealCpp(
     const void* party);
-extern "C" unsigned long (__stdcall *PTR_SendMessageA_0040feb0)(
-    void* window,
-    unsigned int message,
-    unsigned int wparam,
-    long lparam);
 
 struct TrailEventContextSource_004163c0 {
     void OtPrimeActiveTrailEventContext_004163c0_RealCpp();
@@ -161,7 +162,7 @@ void TrailEventRunner_00417b90_20260603::OtRunIllnessEvent_RealCpp()
 
                 if (OtCountLivingPartyMembers_RealCpp(g_journeyState) > 0 ||
                     event->message_count == 1) {
-                    PTR_SendMessageA_0040feb0(
+                    SendMessageA(
                         g_trailEventDialogWindow,
                         0x477,
                         static_cast<unsigned short>(event->message_count),
@@ -215,7 +216,7 @@ void TrailEventRunner_00417b90_20260603::OtRunIllnessEvent_RealCpp()
 
     if (OtCountLivingPartyMembers_RealCpp(g_journeyState) > 0 ||
         event->message_count == 1) {
-        PTR_SendMessageA_0040feb0(
+        SendMessageA(
             g_trailEventDialogWindow,
             0x477,
             static_cast<unsigned short>(event->message_count),

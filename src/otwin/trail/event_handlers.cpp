@@ -55,7 +55,12 @@ extern "C" __declspec(dllimport) int __stdcall ShowWindow(
 extern "C" __declspec(dllimport) int __stdcall SetWindowTextA(
     void* window,
     const char* text);
-extern "C" __declspec(dllimport) void* __stdcall SetFocus(void* window);
+extern "C" __declspec(dllimport) void* __stdcall GetParent(void* window);
+extern "C" __declspec(dllimport) int __stdcall PostMessageA(
+    void* window,
+    unsigned int message,
+    unsigned int wparam,
+    long lparam);
 extern "C" __declspec(dllimport) int __stdcall GetUpdateRect(
     void* window,
     void* rect,
@@ -465,28 +470,6 @@ extern "C" unsigned int __fastcall OtSelectRouteLocationBitmapResourceId_RealCpp
     return route->location_bitmap_resource_ids[variant_index];
 }
 
-// 00405720
-//
-// Toggles a check mark on the application's Options submenu and redraws the
-// menu bar.
-void RuntimeWindowState_00405720::OtToggleMenuItemCheckState_RealCpp(
-    unsigned int menu_item_id,
-    int)
-{
-    void* menu = GetMenu(main_window);
-    void* submenu = GetSubMenu(menu, 2);
-    unsigned int check = GetMenuState(submenu, menu_item_id, 0);
-
-    if ((check & 8) == 0) {
-        check = 8;
-    } else {
-        check = 0;
-    }
-
-    CheckMenuItem(submenu, menu_item_id, check);
-    DrawMenuBar(main_window);
-}
-
 // 0042d400
 //
 // Pauses trail travel, updates action controls, stops active audio playback,
@@ -646,7 +629,7 @@ void TrailEventRunner_00416c50::OtRunNoWaterEvent_RealCpp()
 
     if (OtCountLivingPartyMembers_RealCpp(g_journeyState) > 0 ||
         event->message_count == 1) {
-        PTR_SendMessageA_0040feb0(
+        SendMessageA(
             g_trailEventDialogWindow,
             0x477,
             static_cast<unsigned short>(event->message_count),
@@ -667,7 +650,7 @@ void TrailEventRunner_00416c50::OtRunBadWaterEvent_RealCpp()
 
     if (OtCountLivingPartyMembers_RealCpp(g_journeyState) > 0 ||
         event->message_count == 1) {
-        PTR_SendMessageA_0040feb0(
+        SendMessageA(
             g_trailEventDialogWindow,
             0x477,
             static_cast<unsigned short>(event->message_count),
@@ -688,7 +671,7 @@ void TrailEventRunner_00416c50::OtRunRoughTrailEvent_RealCpp()
 
     if (OtCountLivingPartyMembers_RealCpp(g_journeyState) > 0 ||
         event->message_count == 1) {
-        PTR_SendMessageA_0040feb0(
+        SendMessageA(
             g_trailEventDialogWindow,
             0x477,
             static_cast<unsigned short>(event->message_count),
@@ -710,7 +693,7 @@ void TrailEventRunner_00416c50::OtRunDustStormEvent_RealCpp()
 
     if (OtCountLivingPartyMembers_RealCpp(g_journeyState) > 0 ||
         event->message_count == 1) {
-        PTR_SendMessageA_0040feb0(
+        SendMessageA(
             g_trailEventDialogWindow,
             0x477,
             static_cast<unsigned short>(event->message_count),
@@ -732,7 +715,7 @@ void TrailEventRunner_00416c50::OtRunHeavyFogEvent_RealCpp()
 
     if (OtCountLivingPartyMembers_RealCpp(g_journeyState) > 0 ||
         event->message_count == 1) {
-        PTR_SendMessageA_0040feb0(
+        SendMessageA(
             g_trailEventDialogWindow,
             0x477,
             static_cast<unsigned short>(event->message_count),
@@ -755,7 +738,7 @@ void TrailEventRunner_00416c50::OtRunTrailImpassableEvent_RealCpp()
 
     if (OtCountLivingPartyMembers_RealCpp(g_journeyState) > 0 ||
         event->message_count == 1) {
-        PTR_SendMessageA_0040feb0(
+        SendMessageA(
             g_trailEventDialogWindow,
             0x477,
             static_cast<unsigned short>(event->message_count),
@@ -778,7 +761,7 @@ void TrailEventRunner_00416c50::OtRunWanderingOxEvent_RealCpp()
 
     if (OtCountLivingPartyMembers_RealCpp(g_journeyState) > 0 ||
         event->message_count == 1) {
-        PTR_SendMessageA_0040feb0(
+        SendMessageA(
             g_trailEventDialogWindow,
             0x477,
             static_cast<unsigned short>(event->message_count),
@@ -801,7 +784,7 @@ void TrailEventRunner_00416c50::OtRunLostTrailEvent_RealCpp()
 
     if (OtCountLivingPartyMembers_RealCpp(g_journeyState) > 0 ||
         event->message_count == 1) {
-        PTR_SendMessageA_0040feb0(
+        SendMessageA(
             g_trailEventDialogWindow,
             0x477,
             static_cast<unsigned short>(event->message_count),
@@ -824,7 +807,7 @@ void TrailEventRunner_00416c50::OtRunSnowboundWagonEvent_RealCpp()
 
     if (OtCountLivingPartyMembers_RealCpp(g_journeyState) > 0 ||
         event->message_count == 1) {
-        PTR_SendMessageA_0040feb0(
+        SendMessageA(
             g_trailEventDialogWindow,
             0x477,
             static_cast<unsigned short>(event->message_count),
@@ -847,7 +830,7 @@ void TrailEventRunner_00416c50::OtRunWrongTrailEvent_RealCpp()
 
     if (OtCountLivingPartyMembers_RealCpp(g_journeyState) > 0 ||
         event->message_count == 1) {
-        PTR_SendMessageA_0040feb0(
+        SendMessageA(
             g_trailEventDialogWindow,
             0x477,
             static_cast<unsigned short>(event->message_count),
@@ -957,7 +940,7 @@ void TrailEventRunner_00416c50::OtRunGraveSiteEvent_RealCpp()
 
     if (OtCountLivingPartyMembers_RealCpp(g_journeyState) > 0 ||
         event->message_count == 1) {
-        PTR_SendMessageA_0040feb0(
+        SendMessageA(
             g_trailEventDialogWindow,
             0x477,
             static_cast<unsigned short>(event->message_count),
@@ -1023,7 +1006,7 @@ g_trailEventRuntimeState.OtSetTrailEventTextDependency_RealCpp(
 
         if (OtCountLivingPartyMembers_RealCpp(g_journeyState) > 0 ||
             event->message_count == 1) {
-            PTR_SendMessageA_0040feb0(
+            SendMessageA(
                 g_trailEventDialogWindow,
                 0x477,
                 static_cast<unsigned short>(event->message_count),
@@ -1059,7 +1042,7 @@ void TrailEventRunner_00416c50::OtRunBrokenArmEvent_RealCpp()
 
     if (OtCountLivingPartyMembers_RealCpp(g_journeyState) > 0 ||
         event->message_count == 1) {
-        PTR_SendMessageA_0040feb0(
+        SendMessageA(
             g_trailEventDialogWindow,
             0x477,
             static_cast<unsigned short>(event->message_count),
@@ -1094,7 +1077,7 @@ void TrailEventRunner_00416c50::OtRunBrokenLegEvent_RealCpp()
 
     if (OtCountLivingPartyMembers_RealCpp(g_journeyState) > 0 ||
         event->message_count == 1) {
-        PTR_SendMessageA_0040feb0(
+        SendMessageA(
             g_trailEventDialogWindow,
             0x477,
             static_cast<unsigned short>(event->message_count),
@@ -1131,7 +1114,7 @@ void TrailEventRunner_00416c50::OtRunSnakeBiteEvent_RealCpp()
 
     if (OtCountLivingPartyMembers_RealCpp(g_journeyState) > 0 ||
         event->message_count == 1) {
-        PTR_SendMessageA_0040feb0(
+        SendMessageA(
             g_trailEventDialogWindow,
             0x477,
             static_cast<unsigned short>(event->message_count),
@@ -1166,7 +1149,7 @@ void TrailEventRunner_00416c50::OtRunOxSickEvent_RealCpp()
 
         if (OtCountLivingPartyMembers_RealCpp(g_journeyState) > 0 ||
             event->message_count == 1) {
-            PTR_SendMessageA_0040feb0(
+            SendMessageA(
                 g_trailEventDialogWindow,
                 0x477,
                 static_cast<unsigned short>(event->message_count),
@@ -1197,7 +1180,7 @@ void TrailEventRunner_00416c50::OtRunSevereStormEvent_RealCpp()
 
     if (OtCountLivingPartyMembers_RealCpp(g_journeyState) > 0 ||
         event->message_count == 1) {
-        PTR_SendMessageA_0040feb0(
+        SendMessageA(
             g_trailEventDialogWindow,
             0x477,
             static_cast<unsigned short>(event->message_count),
@@ -1221,7 +1204,7 @@ void TrailEventRunner_00416c50::OtRunHailStormEvent_RealCpp()
 
     if (OtCountLivingPartyMembers_RealCpp(g_journeyState) > 0 ||
         event->message_count == 1) {
-        PTR_SendMessageA_0040feb0(
+        SendMessageA(
             g_trailEventDialogWindow,
             0x477,
             static_cast<unsigned short>(event->message_count),
@@ -1245,7 +1228,7 @@ void TrailEventRunner_00416c50::OtRunBlizzardEvent_RealCpp()
 
     if (OtCountLivingPartyMembers_RealCpp(g_journeyState) > 0 ||
         event->message_count == 1) {
-        PTR_SendMessageA_0040feb0(
+        SendMessageA(
             g_trailEventDialogWindow,
             0x477,
             static_cast<unsigned short>(event->message_count),
@@ -1352,7 +1335,7 @@ void LabeledBitmapDisplay_00405f00::OtUpdateLabeledBitmapDisplay_RealCpp(
     char text[100];
     LabeledBitmapDisplay_00405f00* display = this;
 
-    PTR_LoadStringA_004177e0(g_resourceModule, label_string_id, text, 0x63);
+    LoadStringA(g_resourceModule, label_string_id, text, 0x63);
     if (preserve_label_visibility == 0) {
         ShowWindow(display->label_window, 0);
         SetWindowTextA(display->label_window, text);
@@ -1370,7 +1353,7 @@ void LabeledBitmapDisplay_00405f00::OtUpdateLabeledBitmapDisplay_RealCpp(
 // 0042a680
 //
 // Checks whether trail progress has reached a stop state, marks the global
-// overlay flag for normal progress stops, and focuses the trail control for
+// overlay flag for normal progress stops, and notifies the parent window for
 // river-stop route nodes.
 int TrailStopTransitionState_0042a680::OtCheckForTrailStopTransition_RealCpp(
     void* owner_window,
@@ -1388,8 +1371,7 @@ int TrailStopTransitionState_0042a680::OtCheckForTrailStopTransition_RealCpp(
         {
             short route_node = *static_cast<short*>(g_activeRouteDescriptor);
             if (route_node == 0x12 || route_node == 0x11) {
-                SetFocus(reinterpret_cast<void*>(
-                    PTR_SendMessageA_0040feb0(owner_window, 0x47b, 0, 0)));
+                PostMessageA(GetParent(owner_window), 0x47b, 0, 0);
             }
         }
     }

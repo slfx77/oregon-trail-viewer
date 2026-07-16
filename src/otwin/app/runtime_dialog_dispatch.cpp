@@ -237,6 +237,9 @@ struct PositionedBitmapDescriptorState_00401570 {
     int right;
     int bottom;
 
+    PositionedBitmapDescriptorState_00401570();
+    ~PositionedBitmapDescriptorState_00401570();
+
     int LoadIndexedBitmap(
         OtHandle_00401570 module,
         unsigned short bitmap_resource_id,
@@ -256,6 +259,8 @@ struct RuntimeDialogBitmapState_00401570 {
     PositionedBitmapDescriptorState_00401570 yes_pressed;
     PositionedBitmapDescriptorState_00401570 no_default;
     PositionedBitmapDescriptorState_00401570 no_pressed;
+
+    RuntimeDialogBitmapState_00401570();
 };
 
 struct PositionedBitmapDescriptorResource_00401570 {
@@ -298,26 +303,22 @@ static __inline void OtFreeRuntimeDialogBitmap_00401570(
     }
 }
 
-static __inline void OtInitRuntimeDialogBitmapState_00401570(
-    RuntimeDialogBitmapState_00401570* state)
+PositionedBitmapDescriptorState_00401570::
+    PositionedBitmapDescriptorState_00401570()
 {
-    OtInitRuntimeDialogBitmap_00401570(&state->ok_default);
-    OtInitRuntimeDialogBitmap_00401570(&state->ok_pressed);
-    OtInitRuntimeDialogBitmap_00401570(&state->yes_default);
-    OtInitRuntimeDialogBitmap_00401570(&state->yes_pressed);
-    OtInitRuntimeDialogBitmap_00401570(&state->no_default);
-    OtInitRuntimeDialogBitmap_00401570(&state->no_pressed);
+    OtInitRuntimeDialogBitmap_00401570(this);
 }
 
-static __inline void OtFreeRuntimeDialogBitmapState_00401570(
-    RuntimeDialogBitmapState_00401570* state)
+PositionedBitmapDescriptorState_00401570::
+    ~PositionedBitmapDescriptorState_00401570()
 {
-    OtFreeRuntimeDialogBitmap_00401570(&state->no_pressed);
-    OtFreeRuntimeDialogBitmap_00401570(&state->no_default);
-    OtFreeRuntimeDialogBitmap_00401570(&state->yes_pressed);
-    OtFreeRuntimeDialogBitmap_00401570(&state->yes_default);
-    OtFreeRuntimeDialogBitmap_00401570(&state->ok_pressed);
-    OtFreeRuntimeDialogBitmap_00401570(&state->ok_default);
+    OtFreeRuntimeDialogBitmap_00401570(this);
+}
+
+RuntimeDialogBitmapState_00401570::
+    RuntimeDialogBitmapState_00401570()
+{
+    // The six members perform their own resource-safe initialization.
 }
 
 int PositionedBitmapDescriptorState_00401570::LoadIndexedBitmap(
@@ -680,9 +681,7 @@ extern "C" long __stdcall OtSharedMessageDialogProcDependency_00401570(
         state = (RuntimeDialogBitmapState_00401570*)
             GetWindowLongA(dialog, 8);
         if (state != 0) {
-            SetWindowLongA(dialog, 8, 0);
-            OtFreeRuntimeDialogBitmapState_00401570(state);
-            ::operator delete(state);
+            delete state;
         }
         return 1;
 
@@ -707,7 +706,6 @@ extern "C" long __stdcall OtSharedMessageDialogProcDependency_00401570(
         int dialog_unit_width;
         int dialog_unit_height;
         int text_height;
-        RuntimeDialogBitmapState_00401570* init_state;
         OtRect_00401570 window_rect;
         OtRect_00401570 parent_rect;
         OtRect_00401570 client_rect;
@@ -818,9 +816,8 @@ extern "C" long __stdcall OtSharedMessageDialogProcDependency_00401570(
                 1);
         }
 
-        init_state = (RuntimeDialogBitmapState_00401570*)
-            ::operator new(sizeof(RuntimeDialogBitmapState_00401570));
-        if (init_state == 0) {
+        state = new RuntimeDialogBitmapState_00401570;
+        if (state == 0) {
             MessageBoxA(
                 GetParent(dialog),
                 g_runtimeDialogAllocMessage_00401570,
@@ -829,31 +826,29 @@ extern "C" long __stdcall OtSharedMessageDialogProcDependency_00401570(
             PostQuitMessage(0);
             return 0;
         }
-        OtInitRuntimeDialogBitmapState_00401570(init_state);
+        state->yes_default.LoadDescriptor(g_appInstance, 0x2849);
+        state->yes_pressed.LoadDescriptor(g_appInstance, 0x284a);
+        state->no_default.LoadDescriptor(g_appInstance, 0x284b);
+        state->no_pressed.LoadDescriptor(g_appInstance, 0x284c);
+        state->ok_default.LoadDescriptor(g_appInstance, 0x2826);
+        state->ok_pressed.LoadDescriptor(g_appInstance, 0x2827);
 
-        init_state->yes_default.LoadDescriptor(g_appInstance, 0x2849);
-        init_state->yes_pressed.LoadDescriptor(g_appInstance, 0x284a);
-        init_state->no_default.LoadDescriptor(g_appInstance, 0x284b);
-        init_state->no_pressed.LoadDescriptor(g_appInstance, 0x284c);
-        init_state->ok_default.LoadDescriptor(g_appInstance, 0x2826);
-        init_state->ok_pressed.LoadDescriptor(g_appInstance, 0x2827);
-
-        SetWindowLongA(dialog, 8, (long)init_state);
+        SetWindowLongA(dialog, 8, (long)state);
         OtResizeControl_00401570(
             dialog,
             0x012c,
-            init_state->ok_default.width,
-            init_state->ok_default.height);
+            state->ok_default.width,
+            state->ok_default.height);
         OtResizeControl_00401570(
             dialog,
             0x0135,
-            init_state->no_default.width,
-            init_state->no_default.height);
+            state->no_default.width,
+            state->no_default.height);
         OtResizeControl_00401570(
             dialog,
             0x0134,
-            init_state->yes_default.width,
-            init_state->yes_default.height);
+            state->yes_default.width,
+            state->yes_default.height);
         return 0;
     }
 

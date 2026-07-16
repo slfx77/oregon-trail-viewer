@@ -12,12 +12,6 @@ extern "C" __declspec(dllimport) int __stdcall LoadStringA(
     unsigned int resource_id,
     char* buffer,
     int buffer_length);
-extern "C" int (__stdcall *PTR_LoadStringA_00419300)(
-    void* module,
-    unsigned int resource_id,
-    char* buffer,
-    int buffer_length) = LoadStringA;
-
 extern "C" char* __cdecl strcat(char* destination, const char* source);
 extern "C" char* __cdecl _itoa(int value, char* buffer, int radix);
 #pragma intrinsic(strcat)
@@ -41,7 +35,7 @@ void GameDateTextState_00419300::OtRefreshGameDateText_00419300_RealCpp()
     char day_text[4];
     char year_text[8];
 
-    PTR_LoadStringA_00419300(
+    LoadStringA(
         g_resourceModule,
         month_string_id,
         formatted_date,

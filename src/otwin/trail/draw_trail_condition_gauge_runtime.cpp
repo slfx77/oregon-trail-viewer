@@ -99,44 +99,47 @@ struct TrailConditionGaugeState_0042ad80_ProductWip {
 void TrailConditionGaugeState_0042ad80_ProductWip::
 OtDrawTrailConditionGauge_0042ad80_ProductWip(void* dc)
 {
-    register TrailConditionGaugeState_0042ad80_ProductWip* state = this;
-    register void* device_context = dc;
-    JourneyConditionState_0042ad80_ProductWip* journey =
-        static_cast<JourneyConditionState_0042ad80_ProductWip*>(
-            g_journeyState);
-    void* pen;
-    void* old_pen;
-    void* old_font;
     unsigned long old_color;
-    unsigned long condition_color;
     short condition;
+    int marker_delta;
     Rect_0042ad80_ProductWip label_rect;
     char condition_text[40];
+    TrailConditionGaugeState_0042ad80_ProductWip* state = this;
+    void* device_context = dc;
 
     state->gauge_bitmap.OtBlitWrappedPositionedBitmap_0040b7b0_Semantic(
         device_context,
         0,
         0);
 
-    pen = CreatePen(0, 2, 0x01000029ul);
-    old_pen = SelectObject(device_context, pen);
-    MoveToEx(
-        device_context,
-        state->gauge_left +
-                ((state->gauge_right - state->gauge_left) / 2) -
-            1,
-        state->gauge_top + 0x2d,
-        0);
-    LineTo(
-        device_context,
-        state->gauge_left +
-                ((state->gauge_right - state->gauge_left) / 2) -
-            1,
-        state->gauge_top + (9 - static_cast<int>(journey->condition_id)) * 5);
-    SelectObject(device_context, old_pen);
-    DeleteObject(pen);
+    {
+        void* old_pen;
+        void* pen = CreatePen(0, 2, 0x01000029ul);
+        old_pen = SelectObject(device_context, pen);
+        MoveToEx(
+            device_context,
+            state->gauge_left +
+                    ((state->gauge_right - state->gauge_left) / 2) -
+                1,
+            state->gauge_top + 0x2d,
+            0);
+        marker_delta = 9;
+        marker_delta -= static_cast<int>(
+            static_cast<JourneyConditionState_0042ad80_ProductWip*>(
+                g_journeyState)
+                ->condition_id);
+        marker_delta += marker_delta * 4;
+        LineTo(
+            device_context,
+            state->gauge_left +
+                    ((state->gauge_right - state->gauge_left) / 2) -
+                1,
+            state->gauge_top + marker_delta);
+        SelectObject(device_context, old_pen);
+        DeleteObject(pen);
+    }
 
-    old_font = SelectObject(
+    void* old_font = SelectObject(
         device_context,
         g_dialogFont_004390d8_00405320);
     SetBkMode(device_context, 1);
@@ -149,36 +152,48 @@ OtDrawTrailConditionGauge_0042ad80_ProductWip(void* dc)
 
     LoadStringA(
         g_resourceModule,
-        static_cast<unsigned int>(journey->condition_id + 0x80),
+        static_cast<unsigned int>(
+            static_cast<JourneyConditionState_0042ad80_ProductWip*>(
+                g_journeyState)
+                ->condition_id +
+            0x80),
         condition_text,
         0x27);
 
-    label_rect.left = state->gauge_left - 0x0f;
-    label_rect.top = state->label_bottom_base + 5;
-    label_rect.bottom = state->label_bottom_base + 0x16;
-    label_rect.right = state->gauge_right + 0x0f;
+    int label_left = state->gauge_left;
+    int label_base = state->label_bottom_base;
+    label_left -= 0x0f;
+    int label_top = label_base + 5;
+    label_base += 0x16;
+    label_rect.left = label_left;
+    int label_right = state->gauge_right;
+    label_rect.top = label_top;
+    label_right += 0x0f;
+    label_rect.right = label_right;
+    label_rect.bottom = label_base;
     FillRect(
         device_context,
         &label_rect,
         g_sharedDialogBackgroundBrush_004390c0);
 
-    condition = journey->condition_id;
+    condition = static_cast<JourneyConditionState_0042ad80_ProductWip*>(
+                    g_journeyState)
+                    ->condition_id;
     old_color = GetTextColor(device_context);
     if (condition == 5) {
-        condition_color = 0x000000fful;
+        SetTextColor(device_context, 0x000000fful);
     } else if (condition == 4) {
-        condition_color = 0x0000007ful;
+        SetTextColor(device_context, 0x0000007ful);
     } else if (condition == 3) {
-        condition_color = 0x007f00fful;
+        SetTextColor(device_context, 0x007f00fful);
     } else if (condition == 2) {
-        condition_color = 0x007f007ful;
+        SetTextColor(device_context, 0x007f007ful);
     } else if (condition == 1) {
-        condition_color = 0x007f0000ul;
+        SetTextColor(device_context, 0x007f0000ul);
     } else {
-        condition_color = 0x00ff0000ul;
+        SetTextColor(device_context, 0x00ff0000ul);
     }
 
-    SetTextColor(device_context, condition_color);
     TextOutA(
         device_context,
         label_rect.left + ((label_rect.right - label_rect.left) / 2),

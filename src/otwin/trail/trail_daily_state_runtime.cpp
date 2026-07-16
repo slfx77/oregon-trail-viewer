@@ -51,83 +51,74 @@ struct RouteStopWeatherState_004199a0_ProductWip {
     short season;
 };
 
-struct JourneyLossState_0041a660_ProductWip {
-    char reserved_000[0x5a];
-    unsigned short route_stop_flags;
-    char reserved_05c[0x3a];
-    short oxen_count;
-    short oxen_sick;
-    short clothing;
-    short bullets;
-    short wheel_count;
-    short axle_count;
-    short tongue_count;
-    short food_whole;
-    short food_fraction;
-    int cash_cents;
-    char reserved_0ac[0x6a];
-    short member_state[5];
+struct WeatherEffects_004199a0_Product {
+    short storm_distance;
+    short river_penalty;
+
+    WeatherEffects_004199a0_Product()
+        : storm_distance(0), river_penalty(0)
+    {
+    }
 };
+
 #pragma pack(pop)
+
+// Runtime ownership is one pointer-sized slot.  Modeling that slot as a
+// table object keeps its storage ABI while giving both weather lookups the
+// same semantic indexed-access operation.
+struct TrailWeatherTableStorage_004199a0_Product {
+    short* entries;
+
+    __inline short operator[](int index) const
+    {
+        return entries[index];
+    }
+};
 
 extern "C" RouteStopWeatherState_004199a0_ProductWip*
     g_activeRouteDescriptor;
-extern "C" void* g_journeyState;
 
 // This is canonical runtime storage for the weather-table pointer. The table
 // is populated by journey/resource initialization; it is not an import hook.
 #pragma data_seg(".otdat")
 extern "C" __declspec(allocate(".otdat"))
-short* g_trailWeatherTable_004199a0 = 0;
+TrailWeatherTableStorage_004199a0_Product
+    g_trailWeatherTable_004199a0 = { 0 };
 #pragma data_seg()
 
 #pragma code_seg(".otsem")
 #pragma optimize("s", off)
 #pragma optimize("t", on)
 
-static void OtApplyPartShortageRecovery_0041a660(
-    JourneyLossState_0041a660_ProductWip* journey,
-    short* count,
-    unsigned short shortage_flag)
-{
-    unsigned short flag =
-        (unsigned short)(journey->route_stop_flags & shortage_flag);
-
-    if (flag != 0 && *count > 0) {
-        journey->route_stop_flags =
-            (unsigned short)(journey->route_stop_flags ^ shortage_flag);
-        --*count;
-    }
-}
-
+#pragma optimize("w", on)
 extern "C" void __fastcall OtAdvanceWeatherState_004199a0_ProductWip(
     JourneyDailyState_004199a0_ProductWip* journey)
 {
-    short storm_distance = 0;
-    short river_penalty = 0;
+    WeatherEffects_004199a0_Product effects;
     short season = g_activeRouteDescriptor->season;
     short reroll_weather = (short)OtRandomBelow_RealCpp(2);
-    short weather = journey->weather_code;
-    short region_index;
-    short base_severity;
-    short storm_chance;
+    int weather = journey->weather_code;
 
-    if (weather > 6 && (weather < 10 || weather == 11)) {
+    if (weather >= 7 && (weather <= 9 || weather == 11)) {
         reroll_weather = 1;
     }
     if (reroll_weather != 0) {
         journey->weather_code = (short)OtRandomBelow_RealCpp(3);
     }
 
-    region_index = (short)(journey->hunt_region + season * 12);
+    int season_offset = (int)season * 12;
+    int region_index = journey->hunt_region + season_offset;
+    short base_severity = g_trailWeatherTable_004199a0[region_index];
     base_severity =
-        (short)(g_trailWeatherTable_004199a0[region_index] +
-                OtRandomBelow_RealCpp(40));
+        (short)(base_severity + OtRandomBelow_RealCpp(40));
     journey->weather_severity = (short)(base_severity / 20);
+    int storm_today =
+        g_trailWeatherTable_004199a0[
+            0x48 + journey->hunt_region + season_offset] >
+        OtRandomBelow_RealCpp(1000);
 
-    storm_chance = g_trailWeatherTable_004199a0[0x48 + region_index];
-    if (OtRandomBelow_RealCpp(1000) < storm_chance) {
-        if (base_severity < 2) {
+    if (storm_today != 0) {
+        if (base_severity <= 1) {
             journey->weather_code = 5;
             if (OtRandomBelow_RealCpp(100) < 30) {
                 journey->weather_code = 6;
@@ -141,38 +132,43 @@ extern "C" void __fastcall OtAdvanceWeatherState_004199a0_ProductWip(
 
         switch (journey->weather_code) {
         case 3:
-            storm_distance = 20;
+            effects.storm_distance = 20;
             break;
         case 4:
-            storm_distance = 80;
+            effects.storm_distance = 80;
             break;
         case 5:
-            river_penalty = 160;
+            effects.river_penalty = 160;
             break;
         case 6:
-            river_penalty = 640;
+            effects.river_penalty = 640;
             break;
         }
     }
 
-    storm_distance =
-        (short)(storm_distance +
-                (journey->storm_distance_penalty * 9) / 10);
-    journey->storm_distance_penalty = storm_distance;
-    river_penalty =
-        (short)(river_penalty + (journey->river_route_state * 97) / 100);
-    journey->river_route_state = river_penalty;
+    effects.storm_distance =
+        (short)(effects.storm_distance +
+                ((int)journey->storm_distance_penalty * 9) / 10);
+    journey->storm_distance_penalty = effects.storm_distance;
 
-    if (journey->weather_severity > 2 || journey->weather_code == 4) {
-        short transfer = 500;
-        if (river_penalty < 500) {
-            transfer = river_penalty;
+    {
+        int river_decay = ((int)journey->river_route_state * 97) / 100;
+        short river_accum = effects.river_penalty;
+        river_accum = (short)(river_accum + river_decay);
+        journey->river_route_state = river_accum;
+
+        if (journey->weather_severity > 2 || journey->weather_code == 4) {
+            short transfer = 500;
+            if (river_accum < 500) {
+                transfer = river_accum;
+            }
+            journey->river_route_state = (short)(river_accum - transfer);
+            journey->storm_distance_penalty =
+                (short)(effects.storm_distance + transfer / 10);
         }
-        journey->river_route_state = (short)(river_penalty - transfer);
-        journey->storm_distance_penalty =
-            (short)(storm_distance + transfer / 10);
     }
 }
+#pragma optimize("w", off)
 
 extern "C" void __fastcall OtConsumeDailyFood_00419b50_Product(
     JourneyDailyState_004199a0_ProductWip* journey)
@@ -302,105 +298,6 @@ extern "C" void __fastcall OtAdvancePartyHealthState_00419d40_ProductWip(
     }
 
     journey->pending_health_penalty = 0;
-}
-
-// Applies a loss event after clamping each adjustment to the supplies and
-// living party members that are actually available.
-extern "C" void __cdecl OtApplyLossEventAdjustmentList_0041a660_ProductWip(
-    short* adjustments)
-{
-    JourneyLossState_0041a660_ProductWip* journey =
-        static_cast<JourneyLossState_0041a660_ProductWip*>(g_journeyState);
-    short index;
-    short food_loss;
-
-    if (journey->oxen_count < adjustments[0]) {
-        adjustments[0] = journey->oxen_count;
-    }
-    if (journey->clothing < adjustments[1]) {
-        adjustments[1] = journey->clothing;
-    }
-    if (journey->bullets < adjustments[2]) {
-        adjustments[2] = journey->bullets;
-    }
-    if (journey->wheel_count < adjustments[3]) {
-        adjustments[3] = journey->wheel_count;
-    }
-    if (journey->axle_count < adjustments[4]) {
-        adjustments[4] = journey->axle_count;
-    }
-    if (journey->tongue_count < adjustments[5]) {
-        adjustments[5] = journey->tongue_count;
-    }
-    food_loss = (short)(journey->food_whole + journey->food_fraction);
-    if (food_loss < adjustments[6]) {
-        adjustments[6] = food_loss;
-    }
-
-    journey->oxen_count = (short)(journey->oxen_count - adjustments[0]);
-    if ((journey->route_stop_flags & 1) != 0 &&
-        journey->oxen_count > 0) {
-        journey->route_stop_flags =
-            (unsigned short)(journey->route_stop_flags ^ 1);
-        if (journey->oxen_sick != 0) {
-            journey->oxen_sick = 0;
-            --journey->oxen_count;
-        }
-    }
-
-    journey->clothing = (short)(journey->clothing - adjustments[1]);
-    journey->bullets = (short)(journey->bullets - adjustments[2]);
-
-    journey->wheel_count =
-        (short)(journey->wheel_count - adjustments[3]);
-    OtApplyPartShortageRecovery_0041a660(
-        journey,
-        &journey->wheel_count,
-        2);
-    journey->axle_count =
-        (short)(journey->axle_count - adjustments[4]);
-    OtApplyPartShortageRecovery_0041a660(
-        journey,
-        &journey->axle_count,
-        4);
-    journey->tongue_count =
-        (short)(journey->tongue_count - adjustments[5]);
-    OtApplyPartShortageRecovery_0041a660(
-        journey,
-        &journey->tongue_count,
-        8);
-
-    food_loss = adjustments[6];
-    if (journey->food_fraction >= food_loss) {
-        food_loss = (short)(journey->food_fraction - food_loss);
-        if ((short)(food_loss + journey->food_whole) > 2000) {
-            food_loss = (short)(2000 - journey->food_whole);
-        }
-        journey->food_fraction = food_loss;
-    } else {
-        food_loss = (short)(food_loss - journey->food_fraction);
-        adjustments[6] = food_loss;
-        journey->food_fraction =
-            journey->food_whole > 2000
-                ? (short)(2000 - journey->food_whole)
-                : 0;
-        journey->food_whole =
-            (short)(journey->food_whole - adjustments[6]);
-    }
-
-    journey->cash_cents -= adjustments[7] * 100;
-    for (index = 8; index < 13; ++index) {
-        short member = (short)(index - 8);
-        if (adjustments[index] != 0 &&
-            journey->member_state[member] == 0x0f) {
-            adjustments[index] = 0;
-        }
-    }
-    for (index = 8; index < 13; ++index) {
-        if (adjustments[index] != 0) {
-            journey->member_state[index - 8] = 0x0f;
-        }
-    }
 }
 
 #pragma optimize("", on)

@@ -100,12 +100,6 @@ extern "C" __declspec(allocate(".otdat"))
 short g_eventAdjustmentFormattedCount_0040f000_Product = 0;
 extern "C" __declspec(allocate(".otdat"))
 int g_riverResultPromptStringId = 0;
-extern "C" __declspec(allocate(".otdat"))
-int (__stdcall *PTR_LoadStringA_0040f000_Product)(
-    void* instance,
-    unsigned int string_id,
-    char* buffer,
-    int buffer_max) = LoadStringA;
 #pragma data_seg()
 
 #pragma code_seg(".otsem")
@@ -156,7 +150,7 @@ OtResolveRiverCrossingLossAdjustmentList_0040f000_ProductWip(
     int member_index;
     char drowned_text[12];
 
-    PTR_LoadStringA_0040f000_Product(
+    LoadStringA(
         g_appInstance,
         0x3af,
         drowned_text,

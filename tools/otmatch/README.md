@@ -31,9 +31,11 @@ have the original layout.
 `-CandidateMapPath`; the map's `Rva+Base` column is used to resolve the rebuilt
 symbol to an RVA.
 
-Masks may cover relocation, IAT, or direct-call address operands only. A mask
-covering an entire function is always a verifier error, even with
-`-AllowMismatches`.
+Masks may cover relocation, IAT, or direct-call address operands only. For a
+fully masked PE32 HIGHLOW operand that resolves to an original import-address-
+table entry, the matcher also requires the candidate field to be a HIGHLOW
+relocation resolving to the same DLL plus symbol or ordinal. A mask covering an
+entire function is always a verifier error, even with `-AllowMismatches`.
 
 ## Usage
 
@@ -99,15 +101,23 @@ mismatches are reported as `allowed_wip`; an expected-WIP row that closes is
 `-AllowMismatches` remains only for legacy exploratory manifests and never
 suppresses verifier errors.
 
-Metadata-aware results use schema version 2. Every row records the SHA-256 of
+A masked import-identity failure is a real mismatch, not a parser error. Its
+diagnostic is recorded in `masked_import_identity_error`, and an accepted row
+therefore becomes a failing `regression`; an expected-WIP row remains WIP and
+cannot become `promotion_ready` until the import target agrees.
+
+Metadata-aware results use schema version 3. Every row records the SHA-256 of
 the manifest, original PE, selected candidate PE, and candidate map, plus the
-exact manifest locator/mask metadata used for the comparison. Re-run the
-matcher after rebuilding a fixture or editing the manifest. The progress
+exact manifest locator/mask metadata used for the comparison. Schema 3 also
+requires masked-import identity diagnostics, so pre-hardening schema-2 results
+cannot retain coverage credit. Re-run the matcher after rebuilding a fixture
+or editing the manifest. The progress
 reporter hashes the files currently on disk and rejects stale or inconsistent
 results.
 
 Run the self-contained matcher contract regression suite (it uses the current
-PowerShell PE as a disposable fixture and needs no game assets):
+PowerShell PE plus generated minimal PE32 import fixtures and needs no game
+assets):
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass `
@@ -131,10 +141,12 @@ HIGHLOW entries are authoritative evidence that the original field is a loader
 relocation. Direct-call and branch evidence is a conservative byte-pattern
 scan, not an instruction decoder, so partial ranges remain review debt and
 opcode-looking data can produce false positives. The audit currently examines
-the original image only; it does not prove that the candidate operand targets
-the same import, function, or data object. The CSV preserves these limits.
-`-RequireValidated` turns any partial or unexplained range into a failing shape
-check. Full-function masks are rejected by both the matcher and this audit.
+the original image only. During byte matching, paired HIGHLOW import operands
+receive the additional DLL-and-symbol/ordinal identity check described above;
+rel32 targets and non-import data-object identity are not yet proven. The CSV
+preserves these limits. `-RequireValidated` turns any partial or unexplained
+range into a failing shape check. Full-function masks are rejected by both the
+matcher and this audit.
 
 `functions.real-cpp.csv` remains the modern-MSVC focused manifest. Use
 `functions.vc40-real-cpp.csv` for accepted matches produced by the Visual C++
@@ -179,7 +191,7 @@ powershell -NoProfile -ExecutionPolicy Bypass `
 ```
 
 The canonical EXE target deliberately uses a synthetic `WinMain` that returns
-zero. Its explicit 206-source Product manifest excludes all recovery and
+zero. Its explicit 225-source Product manifest excludes all recovery and
 `_exact` translation units, and the source-policy audit rejects `__asm`,
 `_asm`, and `_emit` tokens throughout every quoted local-include closure. The
 policy audit also rejects null/trivial dependencies, `volatile` shaping, and
@@ -213,12 +225,12 @@ Current checkpoint outcomes are deliberately asymmetric. The DLL product-WIP
 links and has 23,599,012/23,601,152 matching whole-file positions
 (99.990933%), though it is resource-dominated and is not a recovered-source
 completion claim. The canonical pure-C++/no-ASM EXE graph now links under VC4
-without `/FORCE`: 206 Product objects plus one synthetic CRT anchor, zero
+without `/FORCE`: 225 Product objects plus one synthetic CRT anchor, zero
 recovery objects, and zero unresolved references. It is still not a runnable
 game because the synthetic `WinMain` immediately returns zero. The candidate
-is 3,910,144 bytes versus the original's 3,994,624 bytes; raw positional
-comparison finds 852,510 matching positions (21.341433%) overall and 5,707 of
-220,672 bytes (2.586191%) in `.text`. These layout-sensitive figures establish
+is 3,928,064 bytes versus the original's 3,994,624 bytes; raw positional
+comparison finds 867,719 matching positions (21.722170%) overall and 6,495 of
+220,672 bytes (2.943282%) in `.text`. These layout-sensitive figures establish
 neither semantic completion nor byte identity. The whole-file count can vary
 by a few bytes between fresh links because the VC4 linker stamps the PE.
 
@@ -378,7 +390,7 @@ powershell -ExecutionPolicy Bypass -File tools\otmatch\report-progress-metrics.p
 The primary five-point cadence uses provisional policy-compliant masked
 instruction coverage. The report also shows a mask-shape-audited lower bound,
 raw matches, ASM debt, mask debt, program splits, and the next three five-point
-thresholds. It validates schema-v2 hashes against the current manifest,
+thresholds. It validates schema-v3 hashes against the current manifest,
 originals, candidates, and maps, and checks that mask-audit metadata exactly
 covers the current manifest masks. Only whole-PE exact comparison is the final
 identity gate.

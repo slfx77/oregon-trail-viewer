@@ -14,11 +14,6 @@ extern "C" __declspec(dllimport) int __stdcall LoadStringA(
     char* buffer,
     int buffer_max);
 
-extern "C" int (__stdcall *PTR_LoadStringA_00419760)(
-    void* instance,
-    unsigned int string_id,
-    char* buffer,
-    int buffer_max) = LoadStringA;
 extern "C" int __cdecl printf(const char* format, ...);
 
 #pragma code_seg(".otsem")
@@ -90,7 +85,7 @@ void JourneyOccupationState_00419760::
         break;
     }
 
-    PTR_LoadStringA_00419760(
+    LoadStringA(
         g_resourceModule,
         occupation_id + 0xa0,
         journey->occupation_name,
@@ -134,7 +129,7 @@ void JourneyOccupationState_00419760::
         break;
     }
 
-    PTR_LoadStringA_00419760(
+    LoadStringA(
         g_resourceModule,
         occupation_index + 0xa0,
         journey->occupation_name,
@@ -187,7 +182,7 @@ void JourneyOccupationState_00419760::
         break;
     }
 
-    PTR_LoadStringA_00419760(
+    LoadStringA(
         g_resourceModule,
         occupation_index + 0xa0,
         journey->occupation_name,

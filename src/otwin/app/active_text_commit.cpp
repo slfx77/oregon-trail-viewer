@@ -14,7 +14,7 @@ extern "C" __declspec(dllimport) int __stdcall GetWindowTextA(
     char* text,
     int max_count);
 extern "C" __declspec(dllimport) int __stdcall GlobalUnlock(void* handle);
-extern "C" __declspec(dllimport) void* __stdcall SetFocus(void* window);
+extern "C" __declspec(dllimport) int __stdcall DestroyWindow(void* window);
 
 #pragma comment(lib, "kernel32.lib")
 #pragma comment(lib, "user32.lib")
@@ -42,7 +42,7 @@ void ActiveTextCommitState_0040fdb0::
 
     g_activeTextUsesEditControl = 0;
     g_activeTextEditWindow = 0;
-    SetFocus(edit_control);
+    DestroyWindow(edit_control);
 }
 
 #pragma optimize("", on)

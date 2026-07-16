@@ -21,16 +21,6 @@ extern "C" __declspec(dllimport) int __cdecl wsprintfA(
     const char* format,
     ...);
 
-extern "C" int (__stdcall *PTR_LoadStringA_0041a320)(
-    void* instance,
-    unsigned int string_id,
-    char* buffer,
-    int buffer_max) = LoadStringA;
-extern "C" int (__cdecl *PTR_wsprintfA_0041a320)(
-    char* buffer,
-    const char* format,
-    ...) = wsprintfA;
-
 #pragma pack(push, 1)
 struct EventAdjustmentListFormatter_0041a320 {
     short entries[13];
@@ -59,14 +49,14 @@ short EventAdjustmentListFormatter_0041a320::
         if (adjustment != 0) {
             short plural_suffix = static_cast<short>(adjustment > 1);
             ++formatted_count;
-            PTR_LoadStringA_0041a320(
+            LoadStringA(
                 g_resourceModule,
                 static_cast<unsigned int>(
                     plural_suffix + 900 + entry_index * 2),
                 item_name,
                 0x27);
             write_cursor += static_cast<short>(
-                PTR_wsprintfA_0041a320(
+                wsprintfA(
                     write_cursor,
                     g_eventAdjustmentCountFormat_0041a320,
                     static_cast<int>(entries[entry_index]),
@@ -80,7 +70,7 @@ short EventAdjustmentListFormatter_0041a320::
         if (entries[index] != 0) {
             ++formatted_count;
             write_cursor += static_cast<short>(
-                PTR_wsprintfA_0041a320(
+                wsprintfA(
                     write_cursor,
                     g_eventAdjustmentPersonFormat_0041a320,
                     static_cast<char*>(g_journeyState) +

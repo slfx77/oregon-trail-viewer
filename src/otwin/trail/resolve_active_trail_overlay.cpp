@@ -67,13 +67,6 @@ extern "C" __declspec(dllimport) int __stdcall PostMessageA(
     unsigned int wparam,
     long lparam);
 
-extern "C" void* (__stdcall *PTR_GetParent_0042a8a0)(void* window) = GetParent;
-extern "C" int (__stdcall *PTR_PostMessageA_0042a8a0)(
-    void* window,
-    unsigned int message,
-    unsigned int wparam,
-    long lparam) = PostMessageA;
-
 extern "C" int __stdcall OtRunTrailDivideChoiceDialog_RealCpp(
     void* owner_window);
 
@@ -114,8 +107,8 @@ int TrailActiveOverlayState_0042a8a0::OtResolveActiveTrailOverlay_RealCpp(
     goto normal_route;
 
 post_handoff:
-    PTR_PostMessageA_0042a8a0(
-        PTR_GetParent_0042a8a0(window),
+    PostMessageA(
+        GetParent(window),
         0x475,
         0,
         0);
@@ -148,16 +141,16 @@ int TrailActiveOverlayState_0042a8a0::OtResolveActiveTrailOverlayAlt2_RealCpp(
 
     if ((short)choice == 0) {
         if (g_activeRouteDescriptor->primary_successor == 0x12) {
-            PTR_PostMessageA_0042a8a0(
-                PTR_GetParent_0042a8a0(owner_window),
+            PostMessageA(
+                GetParent(owner_window),
                 0x475,
                 0,
                 0);
             return 100;
         }
     } else if (g_activeRouteDescriptor->alternate_successor == 0x12) {
-        PTR_PostMessageA_0042a8a0(
-            PTR_GetParent_0042a8a0(owner_window),
+        PostMessageA(
+            GetParent(owner_window),
             0x475,
             0,
             0);
@@ -195,8 +188,8 @@ int TrailActiveOverlayState_0042a8a0::OtResolveActiveTrailOverlayAlt3_RealCpp(
     }
 
     if (successor == 0x12) {
-        PTR_PostMessageA_0042a8a0(
-            PTR_GetParent_0042a8a0(owner_window),
+        PostMessageA(
+            GetParent(owner_window),
             0x475,
             0,
             0);

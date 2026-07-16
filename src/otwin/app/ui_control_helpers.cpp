@@ -29,14 +29,13 @@ extern "C" void __stdcall OtSwapVisiblePaceButtonAlt5_0042a510_37pct(
     int old_button_index,
     int new_button_index)
 {
-    register void* (__stdcall *get_dlg_item)(void*, int) = GetDlgItem;
-    register void* dialog_window = dialog;
+    void* dialog_window = dialog;
 
     ShowWindow(
-        get_dlg_item(dialog_window, old_button_index + 0x0fde),
+        GetDlgItem(dialog_window, old_button_index + 0x0fde),
         0);
     ShowWindow(
-        get_dlg_item(dialog_window, new_button_index + 0x0fde),
+        GetDlgItem(dialog_window, new_button_index + 0x0fde),
         5);
 }
 
@@ -45,8 +44,8 @@ extern "C" void __stdcall OtSwapVisibleRationButtonAlt5_0042a550_37pct(
     int old_button_index,
     int new_button_index)
 {
-    register void* (__stdcall *get_dlg_item)(void*, int) = GetDlgItem;
-    register void* dialog_window = dialog;
+    void* (__stdcall *get_dlg_item)(void*, int) = GetDlgItem;
+    void* dialog_window = dialog;
 
     ShowWindow(
         get_dlg_item(dialog_window, old_button_index + 0x0fd7),

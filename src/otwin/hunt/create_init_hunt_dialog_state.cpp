@@ -47,8 +47,6 @@ extern "C" HuntJourneyState_004122b0_Product* g_journeyState;
 extern "C" HuntRouteDescriptor_004122b0_Product* g_activeRouteDescriptor;
 
 extern "C" void* __fastcall OtInitPositionedBitmap_RealCpp(void* bitmap);
-extern "C" int __cdecl
-    OtChooseHuntSceneResourceId_00012ee0_SemanticAlt6_RealCpp();
 extern "C" int __cdecl OtRandomBelow_RealCpp(int upper_bound);
 
 #pragma optimize("s", off)
@@ -65,8 +63,8 @@ HuntDialogState_00415380_SetupWip::HuntDialogState_00415380_SetupWip()
     int selected_targets[4];
     short target_table[10];
     short* spawn_row;
-    int* selected_write;
     int* selected_scan;
+    int* selected_write;
     int* selected_read;
     void** resource_cursor;
     int* target_type_cursor;
@@ -78,11 +76,6 @@ HuntDialogState_00415380_SetupWip::HuntDialogState_00415380_SetupWip()
     void* resource_data;
     HuntRuntimeState_004122b0_Product* state =
         (HuntRuntimeState_004122b0_Product*)this;
-
-    OtInitPositionedBitmap_RealCpp(&next_button);
-    OtInitPositionedBitmap_RealCpp(&start_button);
-    OtInitPositionedBitmap_RealCpp(&action_button);
-    OtInitPositionedBitmap_RealCpp(&disabled_button);
 
     index = 0;
     resource_cursor = (void**)state->sprite_slots;
@@ -104,11 +97,11 @@ HuntDialogState_00415380_SetupWip::HuntDialogState_00415380_SetupWip()
 
     state->scene_variant_offset = 0;
     state->scene_base_resource =
-        OtChooseHuntSceneResourceId_00012ee0_SemanticAlt6_RealCpp();
+        state->OtChooseHuntSceneResourceId_Product();
     state->target_side = OtRandomBelow_RealCpp(2);
     state->last_shot_tick = 0;
-    state->hunt_cursor = LoadCursorA(g_resourceModule, (const char*)0x0960);
     state->last_spawn_tick = 0;
+    state->hunt_cursor = LoadCursorA(g_resourceModule, (const char*)0x0960);
     state->default_cursor = LoadCursorA(0, (const char*)0x7f00);
 
     state->state_memory_handle = GlobalAlloc(0x40, 50000);
@@ -168,23 +161,24 @@ HuntDialogState_00415380_SetupWip::HuntDialogState_00415380_SetupWip()
     state->projectile_resource = resource_data;
     state->projectile_pixels = LockResource(resource_data);
 
+    spawn_row = &g_activeRouteDescriptor->spawn_probabilities[
+        g_journeyState->hunt_region * 11];
     target_table[0] = 2;
     target_table[1] = 3;
     target_table[2] = 10;
-    spawn_row = &g_activeRouteDescriptor->spawn_probabilities[
-        g_journeyState->hunt_region * 11];
     target_table[3] = 0;
     target_table[4] = 1;
-    selected_write = selected_targets;
+    selected_scan = selected_targets;
     target_table[5] = 6;
     target_table[6] = 4;
     target_table[7] = 5;
-    selected_targets[0] = -1;
     target_table[8] = 7;
     target_table[9] = 9;
-    selected_targets[1] = -1;
-    selected_targets[2] = -1;
-    selected_targets[3] = -1;
+    selected_write = selected_targets;
+    selected_scan[0] = -1;
+    selected_scan[1] = -1;
+    selected_scan[2] = -1;
+    selected_scan[3] = -1;
 
     do {
         roll = OtRandomBelow_RealCpp(10);

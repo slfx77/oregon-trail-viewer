@@ -60,9 +60,9 @@ OtRunApplicationMessagePump_00402ed0_RealCpp()
     AppMessage_00402ed0 message;
 
     if (GetMessageA(&message, 0, 0, 0) != 0) {
-        register OtIsDialogMessageProc_00402ed0 dispatch_to_dialog;
-        register OtTranslateMessageProc_00402ed0 translate_message;
-        register OtIsWindowProc_00402ed0 is_window;
+        OtIsDialogMessageProc_00402ed0 dispatch_to_dialog;
+        OtTranslateMessageProc_00402ed0 translate_message;
+        OtIsWindowProc_00402ed0 is_window;
 
         dispatch_to_dialog = IsDialogMessageA;
         translate_message = TranslateMessage;

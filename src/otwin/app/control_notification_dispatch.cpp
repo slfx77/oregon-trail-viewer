@@ -16,7 +16,7 @@ struct ControlNotificationDispatcher_00404a70 {
 #pragma pack(pop)
 
 extern "C" __declspec(dllimport) int __stdcall IsWindow(void* window);
-extern "C" __declspec(dllimport) long __stdcall SendMessageA(
+extern "C" __declspec(dllimport) int __stdcall PostMessageA(
     void* window,
     unsigned int message,
     unsigned int wparam,
@@ -40,23 +40,23 @@ int ControlNotificationDispatcher_00404a70::
 
     switch (notification_id & 0x0ffff) {
     case 0x6e:
-        SendMessageA(dispatcher->target_window, 0x00c7, 0, 0);
+        PostMessageA(dispatcher->target_window, 0x00c7, 0, 0);
         return 0;
 
     case 0x6f:
-        SendMessageA(dispatcher->target_window, 0x0300, 0, 0);
+        PostMessageA(dispatcher->target_window, 0x0300, 0, 0);
         return 0;
 
     case 0x70:
-        SendMessageA(dispatcher->target_window, 0x0301, 0, 0);
+        PostMessageA(dispatcher->target_window, 0x0301, 0, 0);
         return 0;
 
     case 0x71:
-        SendMessageA(dispatcher->target_window, 0x0302, 0, 0);
+        PostMessageA(dispatcher->target_window, 0x0302, 0, 0);
         return 0;
 
     case 0x72:
-        SendMessageA(dispatcher->target_window, 0x0303, 0, 0);
+        PostMessageA(dispatcher->target_window, 0x0303, 0, 0);
         break;
     }
 

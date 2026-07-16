@@ -31,10 +31,6 @@ extern "C" __declspec(dllimport) void* __stdcall LockResource(
 extern "C" void* g_appInstance;
 extern "C" void* __cdecl OtAllocateNewBlock_RealCpp(unsigned int bytes);
 
-typedef RiverGlobalHandle_00426270 (__stdcall *RiverGlobalAllocFn_00426270)(
-    unsigned int flags,
-    unsigned long bytes);
-
 #pragma pack(push, 1)
 struct RiverBitmapInfoHeader_00426270_Product {
     unsigned long size;
@@ -77,12 +73,10 @@ RiverTradeDialogState_004277b0_20260604::
 {
     int setup[20];
     int sprite_number;
-    register RiverTradeDialogState_004277b0_20260604* state = this;
-    register int zero = 0;
-    register int index;
-    register SpriteBlitter_00410660_Product** sprite_slot;
-    register RiverBitmapInfo_00426270_Product* bitmap_info;
-    register RiverGlobalAllocFn_00426270 global_alloc;
+    RiverTradeDialogState_004277b0_20260604* state = this;
+    int zero = 0;
+    int index;
+    SpriteBlitter_00410660_Product** sprite_slot;
 
     state->field_4c = zero;
     state->field_50 = zero;
@@ -92,8 +86,7 @@ RiverTradeDialogState_004277b0_20260604::
         0x180,
         (const void*)0x0bb8);
 
-    global_alloc = GlobalAlloc;
-    state->scratch_handle = global_alloc(0x40, 30000);
+    state->scratch_handle = GlobalAlloc(0x40, 30000);
     state->scratch_bits = GlobalLock(state->scratch_handle);
 
     state->resource_c22_handle = LoadResource(
@@ -106,11 +99,10 @@ RiverTradeDialogState_004277b0_20260604::
         FindResourceA(g_appInstance, (const void*)0x0c21, (const void*)10));
     state->resource_c21_bits = LockResource(state->resource_c21_handle);
 
-    state->bitmap_info_handle = global_alloc(0, 0x428);
-    bitmap_info = (RiverBitmapInfo_00426270_Product*)GlobalLock(
+    state->bitmap_info_handle = GlobalAlloc(0, 0x428);
+    state->bitmap_info = (RiverBitmapInfo_00426270_Product*)GlobalLock(
         state->bitmap_info_handle);
-    state->bitmap_info = bitmap_info;
-    bitmap_info->header.size = 0x28;
+    state->bitmap_info->header.size = 0x28;
     state->bitmap_info->header.planes = 1;
     state->bitmap_info->header.bit_count = 8;
     state->bitmap_info->header.width = 0x240;
@@ -124,8 +116,9 @@ RiverTradeDialogState_004277b0_20260604::
 
     index = 0;
     {
-        register unsigned short* palette =
-            (unsigned short*)((char*)bitmap_info + bitmap_info->header.size);
+        unsigned short* palette =
+            (unsigned short*)((char*)state->bitmap_info +
+                              state->bitmap_info->header.size);
         do {
             *palette = (short)index;
             ++palette;
@@ -134,7 +127,7 @@ RiverTradeDialogState_004277b0_20260604::
     }
 
     {
-        register unsigned int sprite_count = 0;
+        unsigned int sprite_count = 0;
         sprite_slot = state->loss_sprites;
         state->field_48 = zero;
         state->field_44 = zero;
@@ -148,8 +141,8 @@ RiverTradeDialogState_004277b0_20260604::
     state->summary_sprite = new SpriteBlitter_00410660_Product;
 
     {
-        register const void* resource_name = (const void*)0x0c1c;
-        register RiverGlobalHandle_00426270* resource_slot =
+        const void* resource_name = (const void*)0x0c1c;
+        RiverGlobalHandle_00426270* resource_slot =
             state->resource_handles;
         do {
             *resource_slot = 0;

@@ -75,8 +75,33 @@ extern "C" int __cdecl OtIsPartyHealthAboveFairThreshold_004195c0_39pct()
  */
 extern "C" int __cdecl OtGetPartyHealthClassStringIdAlt3_004195c0_39pct()
 {
-    register int string_id = 0x90;
+    int string_id = 0x90;
     short score = OtComputePartyHealthScoreDependency_004195c0_39pct();
+
+    if (score > 1000) {
+        string_id = 0x91;
+    }
+
+    if (score > 2000) {
+        ++string_id;
+    }
+
+    if (score > 3000) {
+        ++string_id;
+    }
+
+    return string_id;
+}
+
+/**
+ * Purpose: expose the original journey-state member ABI for Product callers
+ * while retaining the recovered health-bucket behavior in ordinary C++.
+ */
+int PartyHealthScoreState_00419560_80pct::
+OtGetPartyHealthClassStringId_RealCpp() const
+{
+    int string_id = 0x90;
+    short score = OtComputePartyHealthScore_RealCpp();
 
     if (score > 1000) {
         string_id = 0x91;

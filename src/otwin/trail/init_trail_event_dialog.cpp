@@ -103,7 +103,7 @@ extern "C" void __cdecl OtScaleWindowToDialogCoords_00401370_Product(
     OtHandle_00422120 child,
     int width_scale,
     int height_scale);
-extern "C" int __cdecl OtStartupCommandLineNormalize_20260605_RealCpp(
+extern "C" int __cdecl OtLoadSavedDialogPlacement_00401110_RealCpp(
     const char* section,
     OtRect_00422120* persisted_rect);
 extern "C" void __cdecl
@@ -243,7 +243,7 @@ extern "C" void __cdecl OtInitTrailEventDialog_00422120_RealCpp(
         dialog_unit_height);
 
     GetWindowRect(active_dialog, &dialog_rect);
-    if (OtStartupCommandLineNormalize_20260605_RealCpp(
+    if (OtLoadSavedDialogPlacement_00401110_RealCpp(
             g_trailEventDialogPositionKey_00422120,
             &saved_rect) == 0) {
         GetClientRect(GetParent(active_dialog), &parent_client_rect);

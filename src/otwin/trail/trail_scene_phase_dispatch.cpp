@@ -43,22 +43,25 @@ extern "C" int __cdecl OtDispatchTrailScenePhaseCallbacks_00419200_RealCpp(
     void* owner_window,
     int phase)
 {
-    register int zero = 0;
-    register unsigned short callback_index = 1;
-    register int any_dispatched = 0;
+    int zero = 0;
+    short callback_index;
+    int any_dispatched;
+
+    callback_index = 1;
+    any_dispatched = 0;
 
     g_trailScenePhaseOwnerWindow_00419200 = owner_window;
     do {
-        register TrailScenePhaseCallback_00419200** slot =
-            &g_trailScenePhaseCallbacks_00419200[(short)callback_index];
-        register TrailScenePhaseCallback_00419200* callback = *slot;
+        TrailScenePhaseCallback_00419200** slot =
+            &g_trailScenePhaseCallbacks_00419200[callback_index];
+        TrailScenePhaseCallback_00419200* callback = *slot;
 
         if (callback->enabled != zero && callback->phase == phase) {
             if (callback->gated == zero ||
                 (OtIsTrailOverlayActive_RealCpp() == 0 &&
                  g_trailScenePhaseRuntime_00419200
                          ->suppress_gated_callbacks == zero)) {
-                register TrailScenePhaseCallback_00419200* selected_callback =
+                TrailScenePhaseCallback_00419200* selected_callback =
                     *slot;
                 g_trailScenePhaseDispatchFlag_00419200 = (short)zero;
                 any_dispatched = 1;
@@ -70,7 +73,7 @@ extern "C" int __cdecl OtDispatchTrailScenePhaseCallbacks_00419200_RealCpp(
         }
 
         ++callback_index;
-    } while ((short)callback_index <= 0x22);
+    } while (callback_index <= 0x22);
 
     return any_dispatched;
 }

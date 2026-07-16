@@ -4,6 +4,12 @@
 #error "This match-candidate file must be compiled with 32-bit MSVC."
 #endif
 
+extern "C" __declspec(dllimport) long __stdcall SendMessageA(
+    void* window,
+    unsigned int message,
+    unsigned int wparam,
+    long lparam);
+
 #pragma pack(push, 1)
 struct JourneyState_00417520 {
     char reserved_000[0x56];
@@ -38,11 +44,6 @@ extern "C" TrailEventTextState_00417520 g_trailEventRuntimeState;
 extern "C" void* g_trailEventDialogWindow;
 extern "C" char g_trailEventMessageBuffer[];
 extern "C" short __fastcall OtCountLivingPartyMembers_RealCpp(const void* party);
-extern "C" unsigned long (__stdcall *PTR_SendMessageA_0040feb0)(
-    void* window,
-    unsigned int message,
-    unsigned int wparam,
-    long lparam);
 
 struct TrailEventContextSource_004163c0 {
     void OtPrimeActiveTrailEventContext_004163c0_RealCpp();
@@ -145,7 +146,7 @@ void TrailEventRunner_00417520::OtRunIndianFoodGiftEvent_00017520_RealCpp()
 
     if (OtCountLivingPartyMembers_RealCpp(g_journeyState) > 0 ||
         event->message_count == 1) {
-        PTR_SendMessageA_0040feb0(
+        SendMessageA(
             g_trailEventDialogWindow,
             0x477,
             static_cast<unsigned short>(event->message_count),

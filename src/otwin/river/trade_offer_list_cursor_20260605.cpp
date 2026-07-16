@@ -50,7 +50,8 @@ extern "C" __declspec(dllimport) HPALETTE_004277b0_20260604 __stdcall
 extern "C" __declspec(dllimport) unsigned int __stdcall RealizePalette(
     RiverDeviceContext_004277b0 dc);
 extern "C" __declspec(dllimport) void __stdcall PostQuitMessage(int exit_code);
-extern "C" __declspec(dllimport) int __stdcall ShowCursor(int show_count);
+extern "C" __declspec(dllimport) unsigned int __stdcall timeBeginPeriod(
+    unsigned int period_ms);
 
 extern "C" void* __cdecl OtAllocateNewBlock_RealCpp(unsigned int bytes);
 extern "C" HPALETTE_004277b0_20260604 g_gamePalette;
@@ -61,6 +62,7 @@ extern "C" const char g_tradeCursorAllocFailCaption_004277b0_20260604[] =
 
 #pragma comment(lib, "user32.lib")
 #pragma comment(lib, "gdi32.lib")
+#pragma comment(lib, "winmm.lib")
 
 #pragma optimize("s", off)
 #pragma optimize("t", on)
@@ -106,7 +108,7 @@ extern "C" void __cdecl OtTradeOfferListCursor_000277b0_20260604_SetupDialog(
         PostQuitMessage(0);
     } else {
         state->selected_or_hovered_item = 0;
-        ShowCursor(15);
+        timeBeginPeriod(15);
         state->dc = GetDC(owner_dialog);
         SelectPalette(state->dc, g_gamePalette, 0);
         RealizePalette(state->dc);

@@ -8,10 +8,13 @@
 #include "trail_event_context_source.h"
 #include "trail_event_text_runtime.h"
 
-extern "C" void __cdecl OtApplyLossEventAdjustmentList_0041a660_ProductWip(
-    short* adjustments);
-
 #pragma pack(push, 1)
+struct LossEventAdjustmentList_0041a660_ProductWip {
+    short entries[13];
+
+    void OtApplyLossEventAdjustmentList_0041a660_ProductWip();
+};
+
 struct EventAdjustmentList_00418040_20260604 {
     short entries[13];
 
@@ -23,6 +26,15 @@ struct EventAdjustmentList_00418040_20260604 {
 #pragma pack(pop)
 
 #pragma code_seg(".otsem")
+
+// Existing Product callers construct the adjustment list as a short array.
+// Preserve that interface while routing the work through the recovered method.
+extern "C" void __cdecl OtApplyLossEventAdjustmentList_0041a660_ProductWip(
+    short* entries)
+{
+    reinterpret_cast<LossEventAdjustmentList_0041a660_ProductWip*>(entries)->
+        OtApplyLossEventAdjustmentList_0041a660_ProductWip();
+}
 
 void TrailEventRunner_00417a10::
     OtPrimeActiveTrailEventContextDependency_00417a10()

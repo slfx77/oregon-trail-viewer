@@ -173,6 +173,13 @@ try {
         -MetricsPath $metricsPath -MaskAuditPath $maskAuditPath `
         -ExpectedExitCode 0 -ExpectedOutput "Matched EXE C++ rows outside the Product graph: 2"
 
+    $casePath = Join-Path $workPath "obsolete-schema-results.csv"
+    Export-MutatedResults $resultsPath $casePath { param($rows) $rows[0].result_schema_version = "2" }
+    Invoke-MetricsCase -Name "obsolete-verifier-schema" `
+        -ManifestPath $manifestPath -ResultsPath $casePath `
+        -MetricsPath $metricsPath -MaskAuditPath $maskAuditPath `
+        -ExpectedExitCode 1 -ExpectedOutput "expected 3"
+
     $casePath = Join-Path $workPath "stale-manifest-results.csv"
     Export-MutatedResults $resultsPath $casePath { param($rows) $rows[0].manifest_sha256 = ("0" * 64) }
     Invoke-MetricsCase -Name "stale-manifest-hash" `
@@ -200,6 +207,32 @@ try {
         -ManifestPath $manifestPath -ResultsPath $casePath `
         -MetricsPath $metricsPath -MaskAuditPath $maskAuditPath `
         -ExpectedExitCode 1 -ExpectedOutput "impossible maskless match"
+
+    $casePath = Join-Path $workPath "raw-mismatch-without-import-diagnostic.csv"
+    Export-MutatedResults $resultsPath $casePath {
+        param($rows)
+        $rows[0].status = "mismatch"
+        $rows[0].actual_status = "mismatch"
+        $rows[0].verification_status = "regression"
+    }
+    Invoke-MetricsCase -Name "raw-mismatch-without-import-diagnostic" `
+        -ManifestPath $manifestPath -ResultsPath $casePath `
+        -MetricsPath $metricsPath -MaskAuditPath $maskAuditPath `
+        -ExpectedExitCode 1 -ExpectedOutput "raw_match=true but actual_status='mismatch'"
+
+    $casePath = Join-Path $workPath "masked-import-identity-mismatch.csv"
+    Export-MutatedResults $resultsPath $casePath {
+        param($rows)
+        $rows[0].status = "mismatch"
+        $rows[0].actual_status = "mismatch"
+        $rows[0].verification_status = "regression"
+        $rows[0].masked_import_identity_error = `
+            "Masked import identity mismatch at function offset 0x00000000: synthetic contract probe."
+    }
+    Invoke-MetricsCase -Name "masked-import-identity-mismatch" `
+        -ManifestPath $manifestPath -ResultsPath $casePath `
+        -MetricsPath $metricsPath -MaskAuditPath $maskAuditPath `
+        -ExpectedExitCode 0 -ExpectedOutput "Actual verifier status: match=1, mismatch=1, error=0"
 
     $oversizedMetricsPath = Join-Path $workPath "oversized-metrics.csv"
     $oversizedMetrics = @(Import-Csv -LiteralPath $metricsPath)

@@ -43,6 +43,11 @@ extern "C" __declspec(dllimport) void* __stdcall CreateWindowExA(
     void* menu,
     void* instance,
     void* parameter);
+extern "C" void* __cdecl memset(
+    void* destination,
+    int value,
+    unsigned int count);
+#pragma intrinsic(memset)
 
 #pragma comment(lib, "kernel32.lib")
 #pragma comment(lib, "gdi32.lib")
@@ -62,7 +67,7 @@ extern "C" void __cdecl OtPlayWaveAudioDirectImport_0040d3e0_RealCpp();
 
 #pragma pack(push, 1)
 struct RouteDescriptor_004285a0_ProductWip {
-    short route_id;
+    unsigned short route_id;
 };
 
 struct PaletteEntry_004285a0_ProductWip {
@@ -116,6 +121,19 @@ struct RiverCrossingState_004285a0_ProductWip {
     };
     SpriteBlitter_00410660_Product* sprite_slots[kSpriteSlotCount];
 
+    int OtInitRiverSpriteLayerFromResource_Product(
+        void* module,
+        const void* resource_name,
+        SpriteBlitter_00410660_Product* sprite,
+        void** resource_handle,
+        void* reserved_bits,
+        int width,
+        int height,
+        int requested_x,
+        int requested_y,
+        int source_columns,
+        int mode);
+
     RiverCrossingState_004285a0_ProductWip(
         void* owner_window,
         short choice,
@@ -128,8 +146,11 @@ struct RiverCrossingState_004285a0_ProductWip {
 typedef char RiverCrossingState_004285a0_size_must_be_0xb0[
     sizeof(RiverCrossingState_004285a0_ProductWip) == 0xb0 ? 1 : -1];
 
-extern "C" int __stdcall
-OtInitRiverSpriteLayerFromResource_00428d70_Product(
+#pragma optimize("s", off)
+#pragma optimize("t", on)
+
+int RiverCrossingState_004285a0_ProductWip::
+OtInitRiverSpriteLayerFromResource_Product(
     void* module,
     const void* resource_name,
     SpriteBlitter_00410660_Product* sprite,
@@ -145,15 +166,16 @@ OtInitRiverSpriteLayerFromResource_00428d70_Product(
     void* resource_info =
         FindResourceA(module, resource_name, (const void*)10);
     void* resource_data = LoadResource(module, resource_info);
+    unsigned char* source_pixels;
     *resource_handle = resource_data;
     if (resource_data == 0) {
         return 0;
     }
 
+    source_pixels = static_cast<unsigned char*>(LockResource(resource_data));
     sprite->draw_bottom = 0;
     sprite->source_height = (unsigned short)height;
-    sprite->source_pixels =
-        static_cast<unsigned char*>(LockResource(resource_data));
+    sprite->source_pixels = source_pixels;
     sprite->source_frame = 0;
     sprite->source_width = (unsigned short)width;
     sprite->mode_or_variant = (short)mode;
@@ -161,7 +183,7 @@ OtInitRiverSpriteLayerFromResource_00428d70_Product(
     sprite->requested_x = (short)requested_x;
     sprite->requested_y = (short)requested_y;
     sprite->resource_handle_or_state = 1;
-    sprite->transparent_index = 0x17;
+    *reinterpret_cast<unsigned short*>(&sprite->transparent_index) = 0x17;
     sprite->horizontal_flip = 0;
     sprite->OtResetSpriteBlitterBitmapInfo_Product_004107b0();
     return 1;
@@ -177,9 +199,10 @@ RiverCrossingState_004285a0_ProductWip(
     short choice,
     short crossing_mode_value)
 {
-    register RiverCrossingState_004285a0_ProductWip* state = this;
+    RiverCrossingState_004285a0_ProductWip* state = this;
     int uses_crossing_effects;
     const void* wagon_resource;
+    int* primary_frame_count;
     char caption[52];
 
     state->scratch_handle = 0;
@@ -193,46 +216,41 @@ RiverCrossingState_004285a0_ProductWip(
     state->resource_handle_74 = 0;
     state->resource_handle_78 = 0;
     state->base_bitmap = 0;
-    for (int sprite_index = 0;
-         sprite_index < kSpriteSlotCount;
-         ++sprite_index) {
-        state->sprite_slots[sprite_index] = 0;
-    }
+    memset(state->sprite_slots, 0, sizeof(state->sprite_slots));
 
     state->crash_sound_resource = 0;
 
     GetPaletteEntries(g_gamePalette, 0x71, 8, state->palette_entries);
-    state->crossing_mode = crossing_mode_value;
+    crossing_mode = crossing_mode_value;
     if (choice == 0x67) {
-        if (crossing_mode_value < 4) {
-            state->crossing_choice = 100;
-        } else {
-            state->crossing_choice = 101;
-        }
+        crossing_choice = crossing_mode_value < 4 ? 100 : 101;
     } else {
-        state->crossing_choice = choice;
+        crossing_choice = choice;
     }
 
-    uses_crossing_effects =
-        crossing_mode_value == 2 || crossing_mode_value == 3 ||
-        crossing_mode_value == 5 || crossing_mode_value == 7;
+    if (crossing_mode_value == 2 || crossing_mode_value == 3 ||
+        crossing_mode_value == 5 || crossing_mode_value == 7) {
+        uses_crossing_effects = 1;
+    } else {
+        uses_crossing_effects = 0;
+    }
 
     state->scratch_handle = GlobalAlloc(0x40, 55000);
     state->scratch_bits = GlobalLock(state->scratch_handle);
-    state->base_bitmap = new RawIndexedBitmap_00410490_Product(
+    state->base_bitmap = ::new RawIndexedBitmap_00410490_Product(
         g_appInstance,
         300,
         0xb1,
         (const void*)0x4e36);
 
     state->sprite_slots[kNearBankSpriteSlot] =
-        new SpriteBlitter_00410660_Product;
-    OtInitRiverSpriteLayerFromResource_00428d70_Product(
+        ::new SpriteBlitter_00410660_Product;
+    state->OtInitRiverSpriteLayerFromResource_Product(
         g_appInstance,
         (const void*)0x4e37,
         state->sprite_slots[kNearBankSpriteSlot],
         &state->resource_handle_4c,
-        0,
+        state->resource_bits_50,
         0x6e,
         0x4a,
         0xbe,
@@ -242,55 +260,63 @@ RiverCrossingState_004285a0_ProductWip(
     state->sprite_slots[kNearBankSpriteSlot]->active_state = 1;
 
     state->sprite_slots[kFarBankSpriteSlot] =
-        new SpriteBlitter_00410660_Product;
-    OtInitRiverSpriteLayerFromResource_00428d70_Product(
+        ::new SpriteBlitter_00410660_Product;
+    state->OtInitRiverSpriteLayerFromResource_Product(
         g_appInstance,
         (const void*)0x4e38,
         state->sprite_slots[kFarBankSpriteSlot],
         &state->resource_handle_54,
-        0,
+        state->resource_bits_58,
         0x6e,
         0x4a,
         -0xe6,
         -0x72,
         1,
         101);
-    state->sprite_slots[kFarBankSpriteSlot]->active_state =
-        uses_crossing_effects == 0 ? 1 : 0;
+    if (uses_crossing_effects != 0) {
+        state->sprite_slots[kFarBankSpriteSlot]->active_state = 0;
+    } else {
+        state->sprite_slots[kFarBankSpriteSlot]->active_state = 1;
+    }
 
     if (state->crossing_choice == 100) {
+        primary_frame_count = &state->primary_frame_count;
         wagon_resource = (const void*)0x4e2f;
         state->secondary_frame_count = 3;
-        state->primary_frame_count = 4;
-    } else {
+        *primary_frame_count = 4;
+    } else if (state->crossing_choice == 0x66) {
+        primary_frame_count = &state->primary_frame_count;
         state->secondary_frame_count = 2;
-        state->primary_frame_count = 1;
-        wagon_resource = state->crossing_choice == 0x66
-                             ? (const void*)0x4e2c
-                             : (const void*)0x4e2a;
+        *primary_frame_count = 1;
+        wagon_resource = (const void*)0x4e2c;
+    } else {
+        primary_frame_count = &state->primary_frame_count;
+        state->secondary_frame_count = 2;
+        *primary_frame_count = 1;
+        wagon_resource = (const void*)0x4e2a;
     }
 
     state->sprite_slots[kWagonSpriteSlot] =
-        new SpriteBlitter_00410660_Product;
-    OtInitRiverSpriteLayerFromResource_00428d70_Product(
+        ::new SpriteBlitter_00410660_Product;
+    state->OtInitRiverSpriteLayerFromResource_Product(
         g_appInstance,
         wagon_resource,
         state->sprite_slots[kWagonSpriteSlot],
         &state->resource_handle_5c,
-        0,
+        state->resource_bits_60,
         0x6d,
         0x45,
         0x88,
         0x47,
-        state->primary_frame_count,
+        *primary_frame_count,
         0);
     state->sprite_slots[kWagonSpriteSlot]->active_state = 1;
 
     if (uses_crossing_effects != 0) {
-        if (crossing_mode_value == 2 || crossing_mode_value == 3) {
+        if (state->crossing_mode == 2 || state->crossing_mode == 3) {
             state->secondary_frame_count = 3;
             wagon_resource = (const void*)0x4e30;
-        } else if (crossing_mode_value == 7) {
+        } else if (state->crossing_mode == 7) {
             state->secondary_frame_count = 2;
             wagon_resource = (const void*)0x4e2d;
         } else {
@@ -299,13 +325,13 @@ RiverCrossingState_004285a0_ProductWip(
         }
 
         state->sprite_slots[kCrossingSpriteSlot] =
-            new SpriteBlitter_00410660_Product;
-        OtInitRiverSpriteLayerFromResource_00428d70_Product(
+            ::new SpriteBlitter_00410660_Product;
+        state->OtInitRiverSpriteLayerFromResource_Product(
             g_appInstance,
             wagon_resource,
             state->sprite_slots[kCrossingSpriteSlot],
             &state->resource_handle_64,
-            0,
+            state->resource_bits_68,
             0x6d,
             0x45,
             0x88,
@@ -315,13 +341,13 @@ RiverCrossingState_004285a0_ProductWip(
         state->sprite_slots[kCrossingSpriteSlot]->active_state = 0;
 
         state->sprite_slots[kEffectSpriteASlot] =
-            new SpriteBlitter_00410660_Product;
-        OtInitRiverSpriteLayerFromResource_00428d70_Product(
+            ::new SpriteBlitter_00410660_Product;
+        state->OtInitRiverSpriteLayerFromResource_Product(
             g_appInstance,
             (const void*)0x4e32,
             state->sprite_slots[kEffectSpriteASlot],
             &state->resource_handle_6c,
-            0,
+            state->resource_bits_7c,
             0x35,
             0x18,
             0,
@@ -331,13 +357,13 @@ RiverCrossingState_004285a0_ProductWip(
         state->sprite_slots[kEffectSpriteASlot]->active_state = 0;
 
         state->sprite_slots[kEffectSpriteBSlot] =
-            new SpriteBlitter_00410660_Product;
-        OtInitRiverSpriteLayerFromResource_00428d70_Product(
+            ::new SpriteBlitter_00410660_Product;
+        state->OtInitRiverSpriteLayerFromResource_Product(
             g_appInstance,
             (const void*)0x4e33,
             state->sprite_slots[kEffectSpriteBSlot],
             &state->resource_handle_70,
-            0,
+            state->resource_bits_80,
             0x25,
             0x13,
             0,
@@ -347,13 +373,13 @@ RiverCrossingState_004285a0_ProductWip(
         state->sprite_slots[kEffectSpriteBSlot]->active_state = 0;
 
         state->sprite_slots[kEffectSpriteCSlot] =
-            new SpriteBlitter_00410660_Product;
-        OtInitRiverSpriteLayerFromResource_00428d70_Product(
+            ::new SpriteBlitter_00410660_Product;
+        state->OtInitRiverSpriteLayerFromResource_Product(
             g_appInstance,
             (const void*)0x4e34,
             state->sprite_slots[kEffectSpriteCSlot],
             &state->resource_handle_74,
-            0,
+            state->resource_bits_84,
             0x20,
             0x1b,
             0,
@@ -363,13 +389,13 @@ RiverCrossingState_004285a0_ProductWip(
         state->sprite_slots[kEffectSpriteCSlot]->active_state = 0;
 
         state->sprite_slots[kEffectSpriteDSlot] =
-            new SpriteBlitter_00410660_Product;
-        OtInitRiverSpriteLayerFromResource_00428d70_Product(
+            ::new SpriteBlitter_00410660_Product;
+        state->OtInitRiverSpriteLayerFromResource_Product(
             g_appInstance,
             (const void*)0x4e35,
             state->sprite_slots[kEffectSpriteDSlot],
             &state->resource_handle_78,
-            0,
+            state->resource_bits_88,
             0x12,
             0x0e,
             0,
@@ -379,12 +405,7 @@ RiverCrossingState_004285a0_ProductWip(
         state->sprite_slots[kEffectSpriteDSlot]->active_state = 0;
     }
 
-    unsigned long* clear = reinterpret_cast<unsigned long*>(caption);
-    for (int index = 0; index < 12; ++index) {
-        clear[index] = 0;
-    }
-    caption[48] = 0;
-    caption[49] = 0;
+    memset(caption, 0, 50);
     LoadStringA(
         g_resourceModule,
         (static_cast<RouteDescriptor_004285a0_ProductWip*>(
@@ -430,8 +451,8 @@ void __cdecl operator delete(void* block);
 void RiverCrossingState_004285a0_ProductWip::
 OtDestroyRiverCrossingState_Product_00428bf0()
 {
-    register RiverCrossingState_004285a0_ProductWip* state = this;
-    register void* owned_object;
+    RiverCrossingState_004285a0_ProductWip* state = this;
+    void* owned_object;
 
     if (g_waveAudioAvailable != 0) {
         OtCloseWaveAudioDevice_0040d0a0_RealCpp();

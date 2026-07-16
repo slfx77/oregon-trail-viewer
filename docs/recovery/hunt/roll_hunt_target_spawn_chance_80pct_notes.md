@@ -1,5 +1,20 @@
-// Notes-only semantic recovery pass for OtRollHuntTargetSpawnChance @ 0x004128c0.
-// This file is intentionally excluded from match builds by the *_notes.cpp rule.
+// Recovery history for OtRollHuntTargetSpawnChance @ 0x004128c0.
+//
+// Product closure on 2026-07-16:
+// - Source: src/otwin/hunt/roll_hunt_target_spawn_chance.cpp
+// - Symbol: _OtRollHuntTargetSpawnChance_004128c0_RealCpp@4
+// - Object: src_otwin_hunt_roll_hunt_target_spawn_chance.obj
+// - Size: 258 bytes (68 instructions), matching the original exactly after
+//   six validated address-operand masks.
+// - The clean source groups the probability and journey pointer in a small
+//   semantic HuntSpawnChanceEvaluator object. VC4 inlines the constructor and
+//   Roll method completely, preserving the original table-value load before
+//   the next journey-state load without a volatile barrier.
+// - Product-policy audit reports no volatile, register, ASM, entropy marker,
+//   recovery include, or placeholder dependency in the full Product closure.
+//
+// The earlier volatile candidate below remains only as recovery history. It is
+// not the credited manifest candidate.
 //
 // Closed candidate from the 2026-06-02 hunt lane:
 // - _OtRollHuntTargetSpawnChanceAlt7_004128c0_RealCpp@4

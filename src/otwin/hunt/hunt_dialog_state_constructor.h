@@ -13,6 +13,9 @@ struct PositionedBitmapDescriptorState_0040ba40 {
     int right;
     int bottom;
 
+    PositionedBitmapDescriptorState_0040ba40();
+    ~PositionedBitmapDescriptorState_0040ba40();
+
     int OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
         void* module,
         short descriptor_id);

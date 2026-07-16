@@ -17,18 +17,7 @@ extern "C" __declspec(dllimport) int __cdecl wsprintfA(
     char* buffer,
     const char* format,
     ...);
-
-typedef int (__stdcall *LoadStringAFn_00417a10)(
-    void* instance,
-    unsigned int string_id,
-    char* buffer,
-    int buffer_max);
-extern "C" LoadStringAFn_00417a10 PTR_LoadStringA_004177e0;
-extern "C" int (__cdecl *PTR_wsprintfA_00417a10)(
-    char* buffer,
-    const char* format,
-    ...) = wsprintfA;
-extern "C" unsigned long (__stdcall *PTR_SendMessageA_0040feb0)(
+extern "C" __declspec(dllimport) long __stdcall SendMessageA(
     void* window,
     unsigned int message,
     unsigned int wparam,
@@ -76,7 +65,7 @@ void TrailEventRunner_00417a10::OtRunFoodSpoilageEvent_00417a10_RealCpp()
             (lost_food > 1) + 0x390,
             unit_text,
             0x27);
-        PTR_wsprintfA_00417a10(
+        wsprintfA(
             quantity_text,
             g_foodSpoilageCountFormat_00417a10,
             static_cast<int>(lost_food),
@@ -86,7 +75,7 @@ void TrailEventRunner_00417a10::OtRunFoodSpoilageEvent_00417a10_RealCpp()
 
         if (OtCountLivingPartyMembers_RealCpp(g_journeyState) > 0 ||
             event->message_count == 1) {
-            PTR_SendMessageA_0040feb0(
+            SendMessageA(
                 g_trailEventDialogWindow,
                 0x477,
                 static_cast<unsigned short>(event->message_count),

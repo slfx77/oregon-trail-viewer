@@ -17,6 +17,7 @@ struct PartyHealthScoreState_00419560_80pct {
     short food_from_hunting;
 
     short OtComputePartyHealthScore_RealCpp() const;
+    int OtGetPartyHealthClassStringId_RealCpp() const;
 };
 #pragma pack(pop)
 

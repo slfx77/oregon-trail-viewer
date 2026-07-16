@@ -21,7 +21,6 @@ extern "C" __declspec(dllimport) int __stdcall LoadStringA(
 
 extern "C" void* g_resourceModule;
 extern "C" const char g_defaultPartyMemberName_00419830[] = "USERNAME";
-extern "C" LoadStringAFn_00419830 PTR_LoadStringA_00419830 = LoadStringA;
 
 #pragma pack(push, 1)
 struct PartyStatsDialogList_00419830 {
@@ -48,7 +47,7 @@ void PartyStatsDialogList_00419830::
         ++used_index;
     } while (used_index < 21);
 
-    register LoadStringAFn_00419830 load_string = PTR_LoadStringA_00419830;
+    LoadStringAFn_00419830 load_string = LoadStringA;
     register short slot = 0;
 
 populate_next_slot:

@@ -13,6 +13,27 @@
 The attempt2 TU is default-disabled through
 `OTWIN_ENABLE_RUN_WAGON_FIRE_EVENT_20260603_ATTEMPT2_WIP`.
 
+## Final Product Match, 2026-07-16
+
+The Product source now calls a genuine direct
+`__declspec(dllimport) SendMessageA` declaration instead of the synthetic
+`PTR_SendMessageA_0040feb0` dependency. This preserves the original VC4
+instruction stream while allowing the hardened verifier to prove that the
+masked call operand resolves to `USER32.dll!SendMessageA`.
+
+Two fresh isolated `/Gd /Zl /GX /O1` compiles produced byte-identical objects
+(SHA-256
+`DA9E235EDAF052CEF2806D4DCF14D423BBA32FD4CB5E90B0310BB233612B78FA`).
+The integrated candidate in `a/checkpoint50_wagon_fire_integrated_v1` matches
+all 327 unmasked bytes of the 471-byte function. Its 144 masked bytes are
+fully validated EH, global/IAT, or direct-call/address operands, with no
+import-identity error and no hard residual.
+
+The canonical no-ASM Product graph also links strictly with 208 objects in
+`a/checkpoint50_wagon_fire_product_v1`. The manifest row is therefore promoted
+to `match`. The historical investigation below is retained as probe history;
+its earlier WIP endpoint is superseded by this result.
+
 ## Product Promotion, 2026-06-04
 
 The attempt2 shape was promoted to

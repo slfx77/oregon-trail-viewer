@@ -10,6 +10,11 @@ extern "C" __declspec(dllimport) int __cdecl wsprintfA(
     char* buffer,
     const char* format,
     ...);
+extern "C" __declspec(dllimport) long __stdcall SendMessageA(
+    void* window,
+    unsigned int message,
+    unsigned int wparam,
+    long lparam);
 extern "C" char* __cdecl strcpy(char* destination, const char* source);
 extern "C" void* __cdecl memset(void* destination, int value, unsigned int size);
 #pragma intrinsic(strcpy)
@@ -18,11 +23,6 @@ extern "C" void* __cdecl memset(void* destination, int value, unsigned int size)
 extern "C" short __fastcall OtCountLivingPartyMembers_RealCpp(
     const void* party);
 extern "C" void __stdcall OtAddTrailDelayDays_00416380_RealCpp(short days);
-extern "C" unsigned long (__stdcall *PTR_SendMessageA_0040feb0)(
-    void* window,
-    unsigned int message,
-    unsigned int wparam,
-    long lparam);
 
 struct TrailEventContextSource_004163c0 {
     void OtPrimeActiveTrailEventContext_004163c0_RealCpp();
@@ -171,7 +171,7 @@ void TrailEventRunner_004168d0_20260604::
 
     if (OtCountLivingPartyMembers_RealCpp(g_journeyState) > 0 ||
         message_count == 1) {
-        PTR_SendMessageA_0040feb0(
+        SendMessageA(
             g_trailEventDialogWindow,
             0x477,
             static_cast<unsigned short>(message_count),

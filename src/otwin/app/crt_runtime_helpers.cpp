@@ -25,6 +25,9 @@ extern "C" __declspec(dllimport) int __stdcall IsBadReadPtr(
 extern "C" __declspec(dllimport) int __stdcall IsBadStringPtrA(
     const void* pointer,
     unsigned int size);
+extern "C" __declspec(dllimport) int __stdcall IsBadWritePtr(
+    void* pointer,
+    unsigned int size);
 extern "C" __declspec(dllimport) int __stdcall IsBadCodePtr(
     const void* pointer);
 extern "C" __declspec(dllimport) unsigned int __stdcall GetACP();
@@ -70,12 +73,12 @@ extern "C" int __cdecl OtValidateRead_RealCpp(
     return valid;
 }
 
-extern "C" int __cdecl OtValidateStringRead_RealCpp(
-    const void* pointer,
+extern "C" int __cdecl OtValidateWrite_RealCpp(
+    void* pointer,
     unsigned int size)
 {
     int valid = 1;
-    if (IsBadStringPtrA(pointer, size) != 0) {
+    if (IsBadWritePtr(pointer, size) != 0) {
         valid = 0;
     }
     return valid;
@@ -128,11 +131,11 @@ extern "C" unsigned int __cdecl getSystemCP_RealCpp(int code_page)
     g_crtCodePageUsesSystemDefault_00433f00 = 0;
     if (code_page == -2) {
         g_crtCodePageUsesSystemDefault_00433f00 = 1;
-        return GetACP();
+        return GetOEMCP();
     }
     if (code_page == -3) {
         g_crtCodePageUsesSystemDefault_00433f00 = 1;
-        return GetOEMCP();
+        return GetACP();
     }
     if (code_page == -4) {
         g_crtCodePageUsesSystemDefault_00433f00 = 1;

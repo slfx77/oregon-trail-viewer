@@ -57,7 +57,10 @@ struct BitmapInfoHeader_0040b870_ProductWip {
 };
 
 struct PositionedBitmapDescriptorState_0040ba40 {
-    char reserved_00[0x10];
+    void* bitmap_info_handle;
+    void* indexed_pixels_handle;
+    BitmapInfoHeader_0040b870_ProductWip* bitmap_info;
+    unsigned char* indexed_pixels;
     short left;
     short top;
     short width;
@@ -81,6 +84,13 @@ struct PositionedBitmapDescriptorState_0040ba40 {
         short top,
         short width,
         short height);
+    int OtLoadIndexedBitmapFromResource_0040b870_ProductWip(
+        void* module,
+        unsigned short bitmap_resource_id,
+        short left,
+        short top,
+        short width,
+        short height);
     int OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
         void* module,
         short descriptor_id);
@@ -96,63 +106,66 @@ struct PositionedBitmapDescriptorState_0040ba40 {
 int PositionedBitmapDescriptorState_0040ba40::
     OtLoadIndexedBitmapFromResource_0040b870_ProductWip(
         void* module,
-        short bitmap_resource_id,
+        unsigned short bitmap_resource_id,
         short left_value,
         short top_value,
         short width_value,
         short height_value)
 {
-    if (width_value != 0 && height_value != 0) {
+    short requested_width = width_value;
+
+    if (requested_width != 0 && height_value != 0) {
         left = left_value;
         left_int = left_value;
+
         top = top_value;
         top_int = top_value;
-        width = width_value;
+
+        width = requested_width;
         height = height_value;
-        right = left_value + width_value;
+        right = left_value + requested_width;
         bottom = top_value + height_value;
     }
 
-    if (*reinterpret_cast<void**>(this) != 0) {
-        GlobalUnlock(*reinterpret_cast<void**>(this));
-        GlobalFree(*reinterpret_cast<void**>(this));
-        *reinterpret_cast<void**>(this) = 0;
+    if (bitmap_info_handle != 0) {
+        GlobalUnlock(bitmap_info_handle);
+        GlobalFree(bitmap_info_handle);
+        bitmap_info_handle = 0;
     }
 
-    if (*reinterpret_cast<void**>(reinterpret_cast<char*>(this) + 4) != 0) {
-        FreeResource(
-            *reinterpret_cast<void**>(reinterpret_cast<char*>(this) + 4));
-        *reinterpret_cast<void**>(reinterpret_cast<char*>(this) + 4) = 0;
+    if (indexed_pixels_handle != 0) {
+        FreeResource(indexed_pixels_handle);
+        indexed_pixels_handle = 0;
     }
 
-    void* bitmap_info_handle = GlobalAlloc(0, 0x228);
-    *reinterpret_cast<void**>(this) = bitmap_info_handle;
+    bitmap_info_handle = GlobalAlloc(0, 0x228);
     if (bitmap_info_handle == 0) {
         return 0;
     }
 
-    BitmapInfoHeader_0040b870_ProductWip* bitmap_info =
+    bitmap_info =
         static_cast<BitmapInfoHeader_0040b870_ProductWip*>(
             GlobalLock(bitmap_info_handle));
-    *reinterpret_cast<BitmapInfoHeader_0040b870_ProductWip**>(
-        reinterpret_cast<char*>(this) + 8) = bitmap_info;
     bitmap_info->size = 0x28;
-    bitmap_info->width = width;
-    bitmap_info->height = height;
     bitmap_info->planes = 1;
     bitmap_info->bit_count = 8;
+    bitmap_info->width = width;
+    bitmap_info->height = height;
     bitmap_info->compression = 0;
     bitmap_info->size_image = 0;
     bitmap_info->x_pels_per_meter = 0;
     bitmap_info->y_pels_per_meter = 0;
-    bitmap_info->colors_used = 0;
     bitmap_info->colors_important = 0;
+    bitmap_info->colors_used = 0;
 
-    short* palette = reinterpret_cast<short*>(
+    short palette_index = 0;
+    short* palette_cursor = reinterpret_cast<short*>(
         reinterpret_cast<char*>(bitmap_info) + bitmap_info->size);
-    for (short palette_index = 0; palette_index < 0x100; ++palette_index) {
-        *palette++ = palette_index;
-    }
+    do {
+        *palette_cursor = palette_index;
+        ++palette_cursor;
+        ++palette_index;
+    } while (palette_index < 0x100);
 
     if (bitmap_resource_id == 0) {
         return 0;
@@ -163,28 +176,43 @@ int PositionedBitmapDescriptorState_0040ba40::
         reinterpret_cast<const void*>(
             static_cast<unsigned short>(bitmap_resource_id)),
         reinterpret_cast<const void*>(0x0a));
-    void* resource_handle = LoadResource(module, resource_info);
-    *reinterpret_cast<void**>(reinterpret_cast<char*>(this) + 4) =
-        resource_handle;
-    if (resource_handle == 0) {
+    indexed_pixels_handle = LoadResource(module, resource_info);
+    if (indexed_pixels_handle != 0) {
+        indexed_pixels =
+            static_cast<unsigned char*>(LockResource(indexed_pixels_handle));
+        if (indexed_pixels != 0) {
+            unsigned int resource_bytes = SizeofResource(module, resource_info);
+            void* owned_pixels_handle = GlobalAlloc(0, resource_bytes);
+            void* owned_pixels = GlobalLock(owned_pixels_handle);
+            memcpy(owned_pixels, indexed_pixels, resource_bytes);
+            indexed_pixels = static_cast<unsigned char*>(owned_pixels);
+            FreeResource(indexed_pixels_handle);
+            indexed_pixels_handle = owned_pixels_handle;
+            return 1;
+        }
+
         return 0;
     }
 
-    void* resource_pixels = LockResource(resource_handle);
-    if (resource_pixels == 0) {
-        return 0;
-    }
+    return 0;
+}
 
-    unsigned int resource_bytes = SizeofResource(module, resource_info);
-    void* owned_pixels_handle = GlobalAlloc(0, resource_bytes);
-    void* owned_pixels = GlobalLock(owned_pixels_handle);
-    memcpy(owned_pixels, resource_pixels, resource_bytes);
-    *reinterpret_cast<void**>(reinterpret_cast<char*>(this) + 12) =
-        owned_pixels;
-    FreeResource(resource_handle);
-    *reinterpret_cast<void**>(reinterpret_cast<char*>(this) + 4) =
-        owned_pixels_handle;
-    return 1;
+int PositionedBitmapDescriptorState_0040ba40::
+    OtLoadIndexedBitmapFromResource_0040b870_ProductWip(
+        void* module,
+        short bitmap_resource_id,
+        short left_value,
+        short top_value,
+        short width_value,
+        short height_value)
+{
+    return OtLoadIndexedBitmapFromResource_0040b870_ProductWip(
+        module,
+        static_cast<unsigned short>(bitmap_resource_id),
+        left_value,
+        top_value,
+        width_value,
+        height_value);
 }
 
 int PositionedBitmapDescriptorState_0040ba40::
@@ -198,7 +226,7 @@ int PositionedBitmapDescriptorState_0040ba40::
 {
     return OtLoadIndexedBitmapFromResource_0040b870_ProductWip(
         module,
-        bitmap_resource_id,
+        static_cast<unsigned short>(bitmap_resource_id),
         left_value,
         top_value,
         width_value,
@@ -250,7 +278,8 @@ int PositionedBitmapDescriptorState_0040ba40::
     local_frame[4] = descriptor->height;
     height = local_frame[4];
 
-    right = static_cast<int>(descriptor->left) + static_cast<int>(descriptor->width);
+    right = static_cast<int>(descriptor->width) +
+            static_cast<int>(descriptor->left);
     bottom = static_cast<int>(descriptor->top) + static_cast<int>(descriptor->height);
 
     short bitmap_resource_id = descriptor->bitmap_resource_id;

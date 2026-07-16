@@ -5,11 +5,11 @@
 #error "This product source must be compiled with 32-bit MSVC."
 #endif
 
-extern "C" __declspec(dllimport) long __stdcall SendMessageA(
+extern "C" __declspec(dllimport) int __stdcall WinHelpA(
     void* window,
-    unsigned int message,
-    unsigned int wparam,
-    long lparam);
+    const char* help_file,
+    unsigned int command,
+    unsigned long data);
 
 #pragma comment(lib, "user32.lib")
 
@@ -24,7 +24,7 @@ struct SceneModeMessageState_00403320 {
 #pragma pack(pop)
 
 #pragma data_seg(".otdat")
-extern "C" unsigned int g_sceneCommandMessageId = 0;
+extern "C" char* g_helpFilePath_00405a40_20260603;
 #pragma data_seg()
 
 #pragma optimize("s", off)
@@ -64,7 +64,11 @@ set_default_command:
     }
 
 send_message:
-    return SendMessageA(window, g_sceneCommandMessageId, 1, command);
+    return WinHelpA(
+        window,
+        g_helpFilePath_00405a40_20260603,
+        1,
+        static_cast<unsigned long>(command));
 }
 
 #pragma code_seg()

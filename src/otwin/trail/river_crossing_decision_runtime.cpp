@@ -52,7 +52,7 @@ OtRiverCrossingChoiceDialogProc_004229e0_ProductWip(
     unsigned int message,
     unsigned int wparam,
     long lparam);
-extern "C" unsigned short __stdcall
+extern "C" short __stdcall
 OtProcessRiverCrossingChoice_0040ec30_ProductWip(
     void* parent_window,
     short choice);
@@ -159,28 +159,6 @@ struct TrailRiverDecisionState_0042cbc0_ProductWip {
 #pragma pack(pop)
 
 
-static void OtSetTrailMenuEnabled_0042cbc0(
-    void* trail_window,
-    unsigned int flags)
-{
-    for (unsigned int item = 0; item < 4; ++item) {
-        EnableMenuItem(
-            GetMenu(GetParent(trail_window)),
-            item,
-            flags);
-    }
-    DrawMenuBar(GetParent(trail_window));
-}
-
-static int OtRiverChoiceDialogTemplate_0042cbc0(
-    const RouteDescriptor_0042cbc0_ProductWip* route)
-{
-    if (route->first_crossing_option != 0) {
-        return route->second_crossing_option != 0 ? 0xea : 0xeb;
-    }
-    return route->second_crossing_option != 0 ? 0xec : 0xed;
-}
-
 #pragma code_seg(".otsem")
 #pragma optimize("s", off)
 #pragma optimize("t", on)
@@ -189,80 +167,95 @@ int TrailRiverDecisionState_0042cbc0_ProductWip::
     OtRunRiverCrossingDecisionFlow_0042cbc0_ProductWip(
         void* owner_window)
 {
-    register TrailRiverDecisionState_0042cbc0_ProductWip* state = this;
-    register void* window = owner_window;
+    void* window = owner_window;
     RouteDescriptor_0042cbc0_ProductWip* route;
     JourneyState_0042cbc0_ProductWip* journey;
     short choice = 0;
-    short delay_days;
+    int crossing_delay_or_status;
+    short final_delay_days;
 
-    state->travel_submode = 2;
-    state->river_crossing_mode = 1;
-    reinterpret_cast<TrailAnimationState_0042d460*>(state)->
+    this->travel_submode = 2;
+    this->river_crossing_mode = 1;
+    reinterpret_cast<TrailAnimationState_0042d460*>(this)->
         OtSyncTrailActionControls_RealCpp(window, 1);
-    OtSetTrailMenuEnabled_0042cbc0(window, 0x401);
+    EnableMenuItem(GetMenu(GetParent(window)), 0, 0x401);
+    EnableMenuItem(GetMenu(GetParent(window)), 1, 0x401);
+    EnableMenuItem(GetMenu(GetParent(window)), 2, 0x401);
+    EnableMenuItem(GetMenu(GetParent(window)), 3, 0x401);
+    DrawMenuBar(GetParent(window));
 
     for (;;) {
-        reinterpret_cast<TrailStatusPanelState_0042d5d0_ProductWip*>(state)->
+        reinterpret_cast<TrailStatusPanelState_0042d5d0_ProductWip*>(this)->
             OtRefreshTrailStatusPanel_0042d5d0_ProductWip(window);
 
         route = static_cast<RouteDescriptor_0042cbc0_ProductWip*>(
             g_activeRouteDescriptor);
+        int dialog_template;
+        if (route->first_crossing_option == 0) {
+            dialog_template =
+                (route->second_crossing_option == 0) + 0xec;
+        } else if (route->second_crossing_option == 0) {
+            dialog_template = 0xeb;
+        } else {
+            dialog_template = 0xea;
+        }
         int dialog_result =
             OtRunModalDialogAndRefreshParentAlt1_00401530_38pct(
                 g_appInstance,
                 window,
                 reinterpret_cast<void*>(
                     OtRiverCrossingChoiceDialogProc_004229e0_ProductWip),
-                reinterpret_cast<const char*>(
-                    OtRiverChoiceDialogTemplate_0042cbc0(route)),
+                reinterpret_cast<const char*>(dialog_template),
                 reinterpret_cast<long>(&choice));
 
         if (dialog_result == 0) {
-            state->river_crossing_mode = 0;
-            reinterpret_cast<TrailUiState_0042b370*>(state)->
+            this->river_crossing_mode = 0;
+            reinterpret_cast<TrailUiState_0042b370*>(this)->
                 OtPauseTrailTravel_RealCpp(window);
             reinterpret_cast<TrailStatusPanelState_0042d5d0_ProductWip*>(
-                state)->OtRefreshTrailStatusPanel_0042d5d0_ProductWip(
+                this)->OtRefreshTrailStatusPanel_0042d5d0_ProductWip(
                     window);
-            OtSetTrailMenuEnabled_0042cbc0(window, 0x400);
+            EnableMenuItem(GetMenu(GetParent(window)), 0, 0x400);
+            EnableMenuItem(GetMenu(GetParent(window)), 1, 0x400);
+            EnableMenuItem(GetMenu(GetParent(window)), 2, 0x400);
+            EnableMenuItem(GetMenu(GetParent(window)), 3, 0x400);
+            DrawMenuBar(GetParent(window));
             return 0;
         }
 
-        delay_days = static_cast<short>(
+        crossing_delay_or_status =
             OtProcessRiverCrossingChoice_0040ec30_ProductWip(
                 window,
-                choice));
-
-        while (delay_days > 0) {
+                choice);
+        while (crossing_delay_or_status > 0) {
             journey = static_cast<JourneyState_0042cbc0_ProductWip*>(
                 g_journeyState);
             ++journey->delay_days;
             journey->route_stop_flags =
                 static_cast<unsigned short>(
                     journey->route_stop_flags | 0x40);
-            --delay_days;
+            --crossing_delay_or_status;
 
             reinterpret_cast<TrailStatusPanelState_0042d5d0_ProductWip*>(
-                state)->OtRefreshTrailStatusPanel_0042d5d0_ProductWip(
+                this)->OtRefreshTrailStatusPanel_0042d5d0_ProductWip(
                     window);
             reinterpret_cast<TimedTransitionState_0042dfa0_ProductWip*>(
-                state)->OtRunTimedTransitionLoop_0042dfa0_ProductWip(
+                this)->OtRunTimedTransitionLoop_0042dfa0_ProductWip(
                     reinterpret_cast<int>(window));
             reinterpret_cast<JourneyState_00419f60*>(g_journeyState)->
                 OtApplyTravelProgressEffectsAlt7_00419f60(0);
 
             route = static_cast<RouteDescriptor_0042cbc0_ProductWip*>(
                 g_activeRouteDescriptor);
-            state->trail_stop_display->OtUpdateLabeledBitmapDisplay_RealCpp(
+            this->trail_stop_display->OtUpdateLabeledBitmapDisplay_RealCpp(
                 OtSelectRouteLocationBitmapResourceId_RealCpp(route),
                 static_cast<unsigned int>((route->route_id + 0x0d) * 0x10),
                 1);
             reinterpret_cast<TrailAnimationFrameState_0042acc0_Product*>(
-                state)->OtRefreshTrailTravelView_0042acc0_Product(window);
+                this)->OtRefreshTrailTravelView_0042acc0_Product(window);
         }
 
-        if (delay_days != -1 && choice != 104) {
+        if (crossing_delay_or_status != -1 && choice != 104) {
             break;
         }
     }
@@ -270,16 +263,17 @@ int TrailRiverDecisionState_0042cbc0_ProductWip::
     g_appBusyCursorActive_Product_004034d0 = 1;
     SetCursor(LoadCursorA(0, reinterpret_cast<const void*>(0x7f02)));
 
-    delay_days = OtFinalizeRiverCrossingChoice_0040f760_ProductWip(window);
+    final_delay_days =
+        OtFinalizeRiverCrossingChoice_0040f760_ProductWip(window);
     journey = static_cast<JourneyState_0042cbc0_ProductWip*>(g_journeyState);
-    if (delay_days > 0) {
+    if (final_delay_days > 0) {
         journey->delay_days =
-            static_cast<short>(journey->delay_days + delay_days);
+            static_cast<short>(journey->delay_days + final_delay_days);
         journey->route_stop_flags =
             static_cast<unsigned short>(journey->route_stop_flags | 0x20);
     }
 
-    state->river_crossing_view =
+    this->river_crossing_view =
         new RiverCrossingState_004285a0_ProductWip(
             window,
             choice,
@@ -288,9 +282,9 @@ int TrailRiverDecisionState_0042cbc0_ProductWip::
     g_appBusyCursorActive_Product_004034d0 = 0;
     SetCursor(LoadCursorA(0, reinterpret_cast<const void*>(0x7f00)));
 
-    state->travelled_distance = 1;
-    state->river_view_owner = 1;
-    state->transition_frame = 1;
+    this->travelled_distance = 1;
+    this->river_view_owner = 1;
+    this->transition_frame = 1;
     g_trailProgressStopPending = 0;
 
     reinterpret_cast<JourneyState_004198e0*>(g_journeyState)->
@@ -298,30 +292,30 @@ int TrailRiverDecisionState_0042cbc0_ProductWip::
 
     route = static_cast<RouteDescriptor_0042cbc0_ProductWip*>(
         g_activeRouteDescriptor);
-    state->trail_viewport->
+    this->trail_viewport->
         OtUpdateTrailViewportRouteStripStateAlt32_00406f70_RealCpp(
             g_resourceModule,
             route->route_strip_state);
     reinterpret_cast<TrailOverlayWindow_00405df0*>(
-        state->trail_stop_display)->OtHideTrailOverlayWindow_RealCpp();
-    state->trail_stop_display->OtUpdateLabeledBitmapDisplay_RealCpp(
+        this->trail_stop_display)->OtHideTrailOverlayWindow_RealCpp();
+    this->trail_stop_display->OtUpdateLabeledBitmapDisplay_RealCpp(
         OtSelectRouteLocationBitmapResourceId_RealCpp(route),
         static_cast<unsigned int>((route->route_id + 0x0d) * 0x10),
         0);
 
-    state->river_crossing_mode = 2;
-    state->travel_submode = 0;
-    reinterpret_cast<TrailStatusPanelState_0042d5d0_ProductWip*>(state)->
+    this->river_crossing_mode = 2;
+    this->travel_submode = 0;
+    reinterpret_cast<TrailStatusPanelState_0042d5d0_ProductWip*>(this)->
         OtRefreshTrailStatusPanel_0042d5d0_ProductWip(window);
 
     void* dc = GetDC(window);
     SelectPalette(dc, g_gamePalette, 0);
     RealizePalette(dc);
     reinterpret_cast<RiverCrossingView_00427f00_43pct*>(
-        state->river_crossing_view)->
+        this->river_crossing_view)->
         OtShowRiverCrossingViewAlt2_00427f00_43pct(
             dc,
-            reinterpret_cast<void*>(state->river_view_owner));
+            reinterpret_cast<void*>(this->river_view_owner));
     ReleaseDC(window, dc);
     return 1;
 }

@@ -4,11 +4,16 @@
 #error "This source must be compiled with 32-bit MSVC."
 #endif
 
-typedef int (__stdcall *LoadStringAFn_004177e0)(
+extern "C" __declspec(dllimport) int __stdcall LoadStringA(
     void* instance,
     unsigned int string_id,
     char* buffer,
     int buffer_max);
+extern "C" __declspec(dllimport) long __stdcall SendMessageA(
+    void* window,
+    unsigned int message,
+    unsigned int wparam,
+    long lparam);
 
 #pragma pack(push, 1)
 struct JourneyState_004177e0 {
@@ -36,14 +41,8 @@ extern "C" void* g_appInstance;
 extern "C" void* g_trailEventTextArgument;
 extern "C" void* g_trailEventDialogWindow;
 extern "C" char g_trailEventMessageBuffer[];
-extern "C" const LoadStringAFn_004177e0 PTR_LoadStringA_004177e0;
 extern "C" short __fastcall OtCountLivingPartyMembers_RealCpp(
     const void* party);
-extern "C" unsigned long (__stdcall *PTR_SendMessageA_0040feb0)(
-    void* window,
-    unsigned int message,
-    unsigned int wparam,
-    long lparam);
 extern "C" TrailEventTextRuntime_0041aac0_20260603
     g_trailEventRuntimeState;
 
@@ -59,7 +58,7 @@ void TrailEventRunner_00416c50::OtRunNoGrassForOxenEvent_RealCpp()
     if (g_journeyState->oxen_count != 0) {
         event->OtPrimeActiveTrailEventContextDependency_RealCpp();
 
-        PTR_LoadStringA_004177e0(
+        LoadStringA(
             g_appInstance,
             (g_journeyState->oxen_count > 1) + 0x384,
             ox_text,
@@ -70,7 +69,7 @@ void TrailEventRunner_00416c50::OtRunNoGrassForOxenEvent_RealCpp()
 
         if (OtCountLivingPartyMembers_RealCpp(g_journeyState) > 0 ||
             event->message_count == 1) {
-            PTR_SendMessageA_0040feb0(
+            SendMessageA(
                 g_trailEventDialogWindow,
                 0x477,
                 static_cast<unsigned short>(event->message_count),

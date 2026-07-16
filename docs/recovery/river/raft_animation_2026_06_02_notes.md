@@ -52,3 +52,19 @@ Current full-manifest sanity run against the unedited manifest reported
 still fails there only because `tools/otmatch/functions.vc40-real-cpp.csv`
 does not yet include the two legal mask ranges above; that manifest is owned by
 the main agent and was not edited in this pass.
+
+## 2026-07-16 policy-clean promotion
+
+The legacy exact shape still used `register` source hints, so the function was
+recovered again under the stricter Product policy.  Four ordinary semantic
+types now make the GDI contract explicit: a destination handle, RGB bitmap
+color usage, the `SRCCOPY` raster operation, and the raft frame dimensions.
+All are used by the two blits and optimize away under stock VC4 `/O1`; there is
+no `register`, `volatile`, ASM, dummy work, or translation-unit-only helper.
+
+The resulting 149-byte body reproduces the original EBX destination-DC and EDI
+`StretchDIBits` allocation.  A focused linked comparison passes all 141
+directly compared bytes.  Strict mask audit validates both four-byte ranges
+(`7-10` and `66-69`) as complete import address operands, with zero debt.
+Focused evidence is retained under `a/root_raft_semantic_types.*` and
+`a/root_raft_focused_*` (ignored build output).

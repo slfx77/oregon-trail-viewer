@@ -16,17 +16,21 @@ function Write-Manifest {
         [string]$ExpectedStatus,
         [string]$ImplementationKind,
         [string]$Mask,
+        [string]$Name = "contract_probe",
+        [string]$OriginalRva = "0x00000002",
+        [string]$CandidateRva = "0x00000002",
+        [string]$Size = "0x00000001",
         [switch]$OmitMetadata
     )
 
     $fields = [ordered]@{
-        name = "contract_probe"
+        name = $Name
         program = "Oregon32.exe"
         original_va = ""
-        original_rva = "0x00000002"
-        size = "0x00000001"
+        original_rva = $OriginalRva
+        size = $Size
         candidate_va = ""
-        candidate_rva = "0x00000002"
+        candidate_rva = $CandidateRva
         candidate_symbol = ""
         candidate_dll = ""
         candidate_object = ""
@@ -51,6 +55,10 @@ function Invoke-ContractCase {
         [string]$Mask,
         [int]$ExpectedExitCode,
         [string]$ExpectedVerificationStatus,
+        [string]$ExpectedDiagnosticText = "",
+        [string]$OriginalRva = "0x00000002",
+        [string]$CandidateRva = "0x00000002",
+        [string]$Size = "0x00000001",
         [switch]$OmitMetadata
     )
 
@@ -61,6 +69,10 @@ function Invoke-ContractCase {
         -ExpectedStatus $ExpectedStatus `
         -ImplementationKind $ImplementationKind `
         -Mask $Mask `
+        -Name $Name `
+        -OriginalRva $OriginalRva `
+        -CandidateRva $CandidateRva `
+        -Size $Size `
         -OmitMetadata:$OmitMetadata.IsPresent
 
     $output = & $shellPath -NoProfile -ExecutionPolicy Bypass `
@@ -87,8 +99,16 @@ function Invoke-ContractCase {
         throw ("{0}: expected verification_status '{1}', got '{2}'." -f
             $Name, $ExpectedVerificationStatus, $results[0].verification_status)
     }
-    if ($results[0].result_schema_version -cne "2") {
-        throw "${Name}: matcher did not emit result schema version 2."
+    if ($results[0].result_schema_version -cne "3") {
+        throw "${Name}: matcher did not emit result schema version 3."
+    }
+    if (-not [string]::IsNullOrWhiteSpace($ExpectedDiagnosticText) -and
+        $results[0].error_message.IndexOf($ExpectedDiagnosticText, [System.StringComparison]::Ordinal) -lt 0 -and
+        $results[0].masked_import_identity_error.IndexOf(
+            $ExpectedDiagnosticText, [System.StringComparison]::Ordinal) -lt 0) {
+        throw ("{0}: expected diagnostic containing '{1}', got '{2}'." -f
+            $Name, $ExpectedDiagnosticText,
+            ($results[0].error_message + $results[0].masked_import_identity_error))
     }
     $expectedManifestHash = (Get-FileHash -LiteralPath $manifestPath -Algorithm SHA256).Hash.ToLowerInvariant()
     if ($results[0].manifest_sha256 -cne $expectedManifestHash) {
@@ -113,6 +133,119 @@ function Invoke-ContractCase {
 
     Write-Host ("PASS {0}: exit={1}, verification_status={2}" -f
         $Name, $exitCode, $results[0].verification_status)
+}
+
+function Set-U16([byte[]]$Bytes, [int]$Offset, [uint16]$Value) {
+    $Bytes[$Offset] = [byte]($Value -band 0xff)
+    $Bytes[($Offset + 1)] = [byte](($Value -shr 8) -band 0xff)
+}
+
+function Set-U32([byte[]]$Bytes, [int]$Offset, [uint32]$Value) {
+    $Bytes[$Offset] = [byte]($Value -band 0xff)
+    $Bytes[($Offset + 1)] = [byte](($Value -shr 8) -band 0xff)
+    $Bytes[($Offset + 2)] = [byte](($Value -shr 16) -band 0xff)
+    $Bytes[($Offset + 3)] = [byte](($Value -shr 24) -band 0xff)
+}
+
+function Set-AsciiZ([byte[]]$Bytes, [int]$Offset, [string]$Value) {
+    $encoded = [System.Text.Encoding]::ASCII.GetBytes($Value)
+    [System.Array]::Copy($encoded, 0, $Bytes, $Offset, $encoded.Length)
+    $Bytes[($Offset + $encoded.Length)] = 0
+}
+
+function New-ImportFixture {
+    param(
+        [string]$Path,
+        [string]$Dll,
+        [string]$Import
+    )
+
+    # Minimal, self-contained i386 PE32 image. The seven-byte probe function is
+    # `call dword ptr [IAT]; ret`; its absolute IAT operand has a HIGHLOW entry.
+    $bytes = New-Object byte[] 0x800
+    $peOffset = 0x80
+    $coffOffset = $peOffset + 4
+    $optionalOffset = $coffOffset + 20
+    $sectionOffset = $optionalOffset + 0xe0
+    $sectionRaw = 0x200
+    $imageBase = [uint32]0x00400000
+
+    $bytes[0] = 0x4d
+    $bytes[1] = 0x5a
+    Set-U32 $bytes 0x3c $peOffset
+    $bytes[$peOffset] = 0x50
+    $bytes[($peOffset + 1)] = 0x45
+    Set-U16 $bytes $coffOffset 0x014c
+    Set-U16 $bytes ($coffOffset + 2) 1
+    Set-U16 $bytes ($coffOffset + 16) 0x00e0
+    Set-U16 $bytes ($coffOffset + 18) 0x0102
+
+    Set-U16 $bytes $optionalOffset 0x010b
+    Set-U32 $bytes ($optionalOffset + 4) 0x00000200
+    Set-U32 $bytes ($optionalOffset + 8) 0x00000400
+    Set-U32 $bytes ($optionalOffset + 16) 0x00001000
+    Set-U32 $bytes ($optionalOffset + 20) 0x00001000
+    Set-U32 $bytes ($optionalOffset + 24) 0x00001000
+    Set-U32 $bytes ($optionalOffset + 28) $imageBase
+    Set-U32 $bytes ($optionalOffset + 32) 0x00001000
+    Set-U32 $bytes ($optionalOffset + 36) 0x00000200
+    Set-U16 $bytes ($optionalOffset + 40) 4
+    Set-U16 $bytes ($optionalOffset + 48) 4
+    Set-U32 $bytes ($optionalOffset + 56) 0x00002000
+    Set-U32 $bytes ($optionalOffset + 60) 0x00000200
+    Set-U16 $bytes ($optionalOffset + 68) 3
+    Set-U32 $bytes ($optionalOffset + 72) 0x00100000
+    Set-U32 $bytes ($optionalOffset + 76) 0x00001000
+    Set-U32 $bytes ($optionalOffset + 80) 0x00100000
+    Set-U32 $bytes ($optionalOffset + 84) 0x00001000
+    Set-U32 $bytes ($optionalOffset + 92) 16
+    Set-U32 $bytes ($optionalOffset + 104) 0x00001100
+    Set-U32 $bytes ($optionalOffset + 108) 0x00000028
+    Set-U32 $bytes ($optionalOffset + 136) 0x00001200
+    Set-U32 $bytes ($optionalOffset + 140) 0x0000000c
+
+    Set-AsciiZ $bytes $sectionOffset ".text"
+    Set-U32 $bytes ($sectionOffset + 8) 0x00000600
+    Set-U32 $bytes ($sectionOffset + 12) 0x00001000
+    Set-U32 $bytes ($sectionOffset + 16) 0x00000600
+    Set-U32 $bytes ($sectionOffset + 20) $sectionRaw
+    Set-U32 $bytes ($sectionOffset + 36) 0x60000020
+
+    function Get-RawOffset([int]$Rva) {
+        return $sectionRaw + ($Rva - 0x1000)
+    }
+
+    $functionOffset = Get-RawOffset 0x1000
+    $bytes[$functionOffset] = 0xff
+    $bytes[($functionOffset + 1)] = 0x15
+    Set-U32 $bytes ($functionOffset + 2) ($imageBase + 0x1150)
+    $bytes[($functionOffset + 6)] = 0xc3
+
+    $descriptorOffset = Get-RawOffset 0x1100
+    Set-U32 $bytes $descriptorOffset 0x00001140
+    Set-U32 $bytes ($descriptorOffset + 12) 0x00001128
+    Set-U32 $bytes ($descriptorOffset + 16) 0x00001150
+    Set-AsciiZ $bytes (Get-RawOffset 0x1128) $Dll
+
+    if ($Import.StartsWith("#", [System.StringComparison]::Ordinal)) {
+        $ordinal = [uint32]::Parse($Import.Substring(1), [System.Globalization.CultureInfo]::InvariantCulture)
+        $lookupValue = [uint32]([uint64]2147483648 -bor [uint64]$ordinal)
+    }
+    else {
+        $lookupValue = [uint32]0x00001160
+        Set-U16 $bytes (Get-RawOffset 0x1160) 0
+        Set-AsciiZ $bytes ((Get-RawOffset 0x1160) + 2) $Import
+    }
+    Set-U32 $bytes (Get-RawOffset 0x1140) $lookupValue
+    Set-U32 $bytes (Get-RawOffset 0x1150) $lookupValue
+
+    $relocationOffset = Get-RawOffset 0x1200
+    Set-U32 $bytes $relocationOffset 0x00001000
+    Set-U32 $bytes ($relocationOffset + 4) 12
+    Set-U16 $bytes ($relocationOffset + 8) 0x3002
+    Set-U16 $bytes ($relocationOffset + 10) 0
+
+    [System.IO.File]::WriteAllBytes($Path, $bytes)
 }
 
 try {
@@ -153,6 +286,52 @@ try {
     Invoke-ContractCase -Name "legacy-schema-compatible" `
         -CandidatePath $fixturePath -ExpectedStatus "" -ImplementationKind "" `
         -Mask "" -ExpectedExitCode 0 -ExpectedVerificationStatus pass -OmitMetadata
+
+    $originalImportFixturePath = Join-Path $workPath "import-original.exe"
+    $sameImportFixturePath = Join-Path $workPath "import-same.exe"
+    $wrongImportFixturePath = Join-Path $workPath "import-wrong.exe"
+    New-ImportFixture -Path $originalImportFixturePath `
+        -Dll "KERNEL32.dll" -Import "WritePrivateProfileStringA"
+    New-ImportFixture -Path $sameImportFixturePath `
+        -Dll "kernel32.DLL" -Import "WritePrivateProfileStringA"
+    New-ImportFixture -Path $wrongImportFixturePath `
+        -Dll "USER32.dll" -Import "MessageBoxA"
+
+    $fixturePath = $originalImportFixturePath
+    Invoke-ContractCase -Name "masked-import-identity-pass" `
+        -CandidatePath $sameImportFixturePath -ExpectedStatus match -ImplementationKind cpp `
+        -Mask "2-5" -OriginalRva "0x00001000" -CandidateRva "0x00001000" -Size "7" `
+        -ExpectedExitCode 0 -ExpectedVerificationStatus pass
+
+    Invoke-ContractCase -Name "masked-import-symbol-mismatch-rejected" `
+        -CandidatePath $wrongImportFixturePath -ExpectedStatus match -ImplementationKind cpp `
+        -Mask "2-5" -OriginalRva "0x00001000" -CandidateRva "0x00001000" -Size "7" `
+        -ExpectedExitCode 1 -ExpectedVerificationStatus regression `
+        -ExpectedDiagnosticText "original targets KERNEL32.dll!WritePrivateProfileStringA, candidate targets USER32.dll!MessageBoxA"
+
+    $missingRelocationFixturePath = Join-Path $workPath "import-missing-relocation.exe"
+    [System.IO.File]::Copy($sameImportFixturePath, $missingRelocationFixturePath)
+    $missingRelocationBytes = [System.IO.File]::ReadAllBytes($missingRelocationFixturePath)
+    # Section RVA 0x1000 maps to raw 0x200, so the first relocation entry at
+    # RVA 0x1208 is file offset 0x408. Convert it from HIGHLOW to ABSOLUTE.
+    Set-U16 $missingRelocationBytes 0x408 0
+    [System.IO.File]::WriteAllBytes($missingRelocationFixturePath, $missingRelocationBytes)
+    Invoke-ContractCase -Name "masked-import-missing-relocation-rejected" `
+        -CandidatePath $missingRelocationFixturePath -ExpectedStatus match -ImplementationKind cpp `
+        -Mask "2-5" -OriginalRva "0x00001000" -CandidateRva "0x00001000" -Size "7" `
+        -ExpectedExitCode 1 -ExpectedVerificationStatus regression `
+        -ExpectedDiagnosticText "candidate operand is not a HIGHLOW relocation"
+
+    $originalOrdinalFixturePath = Join-Path $workPath "import-ordinal-original.exe"
+    $wrongOrdinalFixturePath = Join-Path $workPath "import-ordinal-wrong.exe"
+    New-ImportFixture -Path $originalOrdinalFixturePath -Dll "ORDINAL.dll" -Import "#17"
+    New-ImportFixture -Path $wrongOrdinalFixturePath -Dll "ORDINAL.dll" -Import "#18"
+    $fixturePath = $originalOrdinalFixturePath
+    Invoke-ContractCase -Name "masked-import-ordinal-mismatch-rejected" `
+        -CandidatePath $wrongOrdinalFixturePath -ExpectedStatus match -ImplementationKind cpp `
+        -Mask "2-5" -OriginalRva "0x00001000" -CandidateRva "0x00001000" -Size "7" `
+        -ExpectedExitCode 1 -ExpectedVerificationStatus regression `
+        -ExpectedDiagnosticText "original targets ORDINAL.dll!#17, candidate targets ORDINAL.dll!#18"
 
     Write-Host "Matcher verification contract: PASS"
 }

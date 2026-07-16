@@ -4,6 +4,8 @@
 #error "This product source must be compiled with 32-bit MSVC."
 #endif
 
+#include "accepted_semantic_dependencies.h"
+
 typedef void* WindowHandle_0042d5d0;
 typedef void* DeviceContext_0042d5d0;
 
@@ -57,10 +59,11 @@ extern "C" char* __cdecl strncpy(
 extern "C" char* __cdecl strcpy(char* destination, const char* source);
 extern "C" char* __cdecl strcat(char* destination, const char* source);
 extern "C" int __cdecl strcmp(const char* left, const char* right);
+extern "C" void* __cdecl memset(
+    void* destination,
+    int value,
+    unsigned int count);
 extern "C" char* __cdecl _itoa(int value, char* buffer, int radix);
-
-extern "C" int __cdecl
-OtGetPartyHealthClassStringIdAlt3_004195c0_39pct();
 
 #pragma pack(push, 1)
 struct JourneyStatusState_0042d5d0_ProductWip {
@@ -135,189 +138,157 @@ static const char g_trailMotionResting_0042d5d0[] = "Resting";
 #pragma optimize("s", off)
 #pragma optimize("t", on)
 #pragma intrinsic(strcmp)
+#pragma intrinsic(strcpy)
+#pragma intrinsic(strcat)
+#pragma intrinsic(memset)
 
-static void ClearStatusText_0042d5d0(char* text)
-{
-    unsigned long* clear = reinterpret_cast<unsigned long*>(text);
-    for (int index = 0; index < 10; ++index) {
-        clear[index] = 0;
-    }
-}
+#define OTWIN_STATUS_JOURNEY_0042d5d0 \
+    (static_cast<JourneyStatusState_0042d5d0_ProductWip*>(g_journeyState))
 
-static void RefreshControlTextIfChanged_0042d5d0(
-    WindowHandle_0042d5d0 owner,
-    int control_id,
-    const char* desired_text,
-    char* current_text)
-{
-    GetWindowTextA(
-        GetDlgItem(owner, control_id),
-        current_text,
-        0x27);
-    if (strcmp(current_text, desired_text) != 0) {
-        SetWindowTextA(GetDlgItem(owner, control_id), desired_text);
-    }
-}
+#define OTWIN_CLEAR_STATUS_TEXT_0042d5d0() \
+    memset(desired_text, 0, sizeof(desired_text))
 
-static const char* ResolveTrailMotionText_0042d5d0(
-    const TrailStatusPanelState_0042d5d0_ProductWip* state,
-    const JourneyStatusState_0042d5d0_ProductWip* journey)
-{
-    if (state->stopped == 1) {
-        return g_trailMotionStopped_0042d5d0;
+#define OTWIN_REFRESH_STATUS_TEXT_0042d5d0(control_id, desired_value) \
+    GetWindowTextA( \
+        GetDlgItem(owner_window, control_id), \
+        current_text, \
+        0x27); \
+    if (strcmp(current_text, desired_value) != 0) { \
+        SetWindowTextA( \
+            GetDlgItem(owner_window, control_id), \
+            desired_value); \
     }
-    if ((journey->route_stop_flags & 0x10) != 0) {
-        return g_trailMotionResting_0042d5d0;
-    }
-    if ((journey->route_stop_flags & 0x20) != 0) {
-        return g_trailMotionDelayed_0042d5d0;
-    }
-    if (state->travelled_distance >= state->total_distance) {
-        return g_trailMotionCamping_0042d5d0;
-    }
-    if ((journey->route_stop_flags & 0x40) != 0) {
-        return g_trailMotionWaiting_0042d5d0;
-    }
-    if (state->river_crossing_mode == 0) {
-        return g_trailMotionMoving_0042d5d0;
-    }
-    return g_trailMotionRiverCrossing_0042d5d0;
-}
 
 void TrailStatusPanelState_0042d5d0_ProductWip::
 OtRefreshTrailStatusPanel_0042d5d0_ProductWip(
     WindowHandle_0042d5d0 owner)
 {
-    register TrailStatusPanelState_0042d5d0_ProductWip* state = this;
-    JourneyStatusState_0042d5d0_ProductWip* journey =
-        static_cast<JourneyStatusState_0042d5d0_ProductWip*>(
-            g_journeyState);
-    RouteDescriptor_0042d5d0_ProductWip* route =
-        static_cast<RouteDescriptor_0042d5d0_ProductWip*>(
-            g_activeRouteDescriptor);
     char desired_text[40];
     char current_text[40];
+    WindowHandle_0042d5d0 owner_window = owner;
+    const char* motion_text;
+    unsigned short stop_flags;
     int miles;
     DeviceContext_0042d5d0 dc;
 
-    strncpy(desired_text, journey->date_text, 0x27);
-    desired_text[0x27] = 0;
-    RefreshControlTextIfChanged_0042d5d0(
-        owner,
-        0x1069,
+    strncpy(
         desired_text,
-        current_text);
+        OTWIN_STATUS_JOURNEY_0042d5d0->date_text,
+        0x27);
+    GetWindowTextA(
+        GetDlgItem(owner_window, 0x1069),
+        current_text,
+        0x27);
+    if (strcmp(desired_text, current_text) != 0) {
+        SetWindowTextA(
+            GetDlgItem(owner_window, 0x1069),
+            OTWIN_STATUS_JOURNEY_0042d5d0->date_text);
+    }
 
-    dc = GetDC(owner);
+    dc = GetDC(owner_window);
     SelectPalette(dc, g_gamePalette, 0);
     RealizePalette(dc);
-    reinterpret_cast<TrailConditionGaugeState_0042ad80_ProductWip*>(state)->
+    reinterpret_cast<TrailConditionGaugeState_0042ad80_ProductWip*>(this)->
         OtDrawTrailConditionGauge_0042ad80_ProductWip(dc);
-    reinterpret_cast<TrailSceneCaptionState_0042af80_20260603*>(state)->
+    reinterpret_cast<TrailSceneCaptionState_0042af80_20260603*>(this)->
         OtDrawTrailSceneCaptionDirect_0042af80_RealCpp(dc);
-    ReleaseDC(owner, dc);
+    ReleaseDC(owner_window, dc);
 
-    ClearStatusText_0042d5d0(desired_text);
+    OTWIN_CLEAR_STATUS_TEXT_0042d5d0();
     strcpy(desired_text, g_trailLocationPrefix_0042d5d0);
     LoadStringA(
         g_appInstance,
-        route->route_id * 0x10 + 0xdb,
+        static_cast<RouteDescriptor_0042d5d0_ProductWip*>(
+            g_activeRouteDescriptor)->route_id * 0x10 + 0xdb,
         desired_text + 3,
         0x23);
     strcat(desired_text, g_trailLocationSuffix_0042d5d0);
-    RefreshControlTextIfChanged_0042d5d0(
-        owner,
-        0x106c,
-        desired_text,
-        current_text);
+    OTWIN_REFRESH_STATUS_TEXT_0042d5d0(0x106c, desired_text);
 
-    ClearStatusText_0042d5d0(desired_text);
-    miles = journey->miles_to_next_landmark;
+    OTWIN_CLEAR_STATUS_TEXT_0042d5d0();
+    miles = OTWIN_STATUS_JOURNEY_0042d5d0->miles_to_next_landmark;
     if (miles < 0) {
         miles = 0;
     }
     _itoa(miles, desired_text, 10);
-    RefreshControlTextIfChanged_0042d5d0(
-        owner,
-        0x106d,
-        desired_text,
-        current_text);
+    OTWIN_REFRESH_STATUS_TEXT_0042d5d0(0x106d, desired_text);
 
-    ClearStatusText_0042d5d0(desired_text);
-    _itoa(journey->current_route_mile, desired_text, 10);
-    RefreshControlTextIfChanged_0042d5d0(
-        owner,
-        0x106f,
-        desired_text,
-        current_text);
-
-    ClearStatusText_0042d5d0(desired_text);
+    OTWIN_CLEAR_STATUS_TEXT_0042d5d0();
     _itoa(
-        journey->food_whole + journey->food_fraction,
+        OTWIN_STATUS_JOURNEY_0042d5d0->current_route_mile,
         desired_text,
         10);
-    RefreshControlTextIfChanged_0042d5d0(
-        owner,
-        0x1071,
-        desired_text,
-        current_text);
+    OTWIN_REFRESH_STATUS_TEXT_0042d5d0(0x106f, desired_text);
 
-    ClearStatusText_0042d5d0(desired_text);
+    OTWIN_CLEAR_STATUS_TEXT_0042d5d0();
+    _itoa(
+        OTWIN_STATUS_JOURNEY_0042d5d0->food_whole +
+            OTWIN_STATUS_JOURNEY_0042d5d0->food_fraction,
+        desired_text,
+        10);
+    OTWIN_REFRESH_STATUS_TEXT_0042d5d0(0x1071, desired_text);
+
+    OTWIN_CLEAR_STATUS_TEXT_0042d5d0();
     LoadStringA(
         g_resourceModule,
-        journey->daily_condition_value / 35 + 0xb0,
+        OTWIN_STATUS_JOURNEY_0042d5d0->daily_condition_value / 35 + 0xb0,
         desired_text,
         0x27);
-    RefreshControlTextIfChanged_0042d5d0(
-        owner,
-        0x1073,
-        desired_text,
-        current_text);
+    OTWIN_REFRESH_STATUS_TEXT_0042d5d0(0x1073, desired_text);
 
-    ClearStatusText_0042d5d0(desired_text);
+    OTWIN_CLEAR_STATUS_TEXT_0042d5d0();
     LoadStringA(
         g_resourceModule,
-        journey->ration_level + 0x50,
+        OTWIN_STATUS_JOURNEY_0042d5d0->ration_level + 0x50,
         desired_text,
         0x27);
-    RefreshControlTextIfChanged_0042d5d0(
-        owner,
-        0x1075,
-        desired_text,
-        current_text);
+    OTWIN_REFRESH_STATUS_TEXT_0042d5d0(0x1075, desired_text);
 
-    ClearStatusText_0042d5d0(desired_text);
+    OTWIN_CLEAR_STATUS_TEXT_0042d5d0();
     LoadStringA(
         g_resourceModule,
-        journey->pace + 0x60,
+        OTWIN_STATUS_JOURNEY_0042d5d0->pace + 0x60,
         desired_text,
         0x27);
-    RefreshControlTextIfChanged_0042d5d0(
-        owner,
-        0x1077,
-        desired_text,
-        current_text);
+    OTWIN_REFRESH_STATUS_TEXT_0042d5d0(0x1077, desired_text);
 
-    ClearStatusText_0042d5d0(desired_text);
+    OTWIN_CLEAR_STATUS_TEXT_0042d5d0();
     LoadStringA(
         g_resourceModule,
-        OtGetPartyHealthClassStringIdAlt3_004195c0_39pct(),
+        reinterpret_cast<const PartyHealthScoreState_00419560_80pct*>(
+            g_journeyState)->OtGetPartyHealthClassStringId_RealCpp(),
         desired_text,
         0x27);
-    RefreshControlTextIfChanged_0042d5d0(
-        owner,
-        0x1079,
-        desired_text,
-        current_text);
+    OTWIN_REFRESH_STATUS_TEXT_0042d5d0(0x1079, desired_text);
 
-    SetWindowTextA(
-        GetDlgItem(owner, 0x107b),
-        ResolveTrailMotionText_0042d5d0(state, journey));
+    if (this->stopped == 1) {
+        motion_text = g_trailMotionStopped_0042d5d0;
+    } else {
+        stop_flags = OTWIN_STATUS_JOURNEY_0042d5d0->route_stop_flags;
+        if ((stop_flags & 0x10) != 0) {
+            motion_text = g_trailMotionResting_0042d5d0;
+        } else if ((stop_flags & 0x20) != 0) {
+            motion_text = g_trailMotionDelayed_0042d5d0;
+        } else if (this->travelled_distance >= this->total_distance) {
+            motion_text = g_trailMotionCamping_0042d5d0;
+        } else if ((stop_flags & 0x40) != 0) {
+            motion_text = g_trailMotionWaiting_0042d5d0;
+        } else if (this->river_crossing_mode == 0) {
+            motion_text = g_trailMotionMoving_0042d5d0;
+        } else {
+            motion_text = g_trailMotionRiverCrossing_0042d5d0;
+        }
+    }
+    SetWindowTextA(GetDlgItem(owner_window, 0x107b), motion_text);
 
     if (IsWindow(g_trailStatusNotifyWindow_004390d0) != 0) {
         PostMessageA(g_trailStatusNotifyWindow_004390d0, 0x47e, 0, 0);
     }
 }
+
+#undef OTWIN_REFRESH_STATUS_TEXT_0042d5d0
+#undef OTWIN_CLEAR_STATUS_TEXT_0042d5d0
+#undef OTWIN_STATUS_JOURNEY_0042d5d0
 
 void TrailUiState_0042b370::
 OtRefreshTrailStatusPanel_0042d5d0_ProductWip(

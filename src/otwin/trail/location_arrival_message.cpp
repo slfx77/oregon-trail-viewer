@@ -10,12 +10,6 @@ extern "C" __declspec(dllimport) int __stdcall LoadStringA(
     unsigned int string_id,
     char* buffer,
     int buffer_max);
-extern "C" int (__stdcall *PTR_LoadStringA_00424e80)(
-    void* instance,
-    unsigned int string_id,
-    char* buffer,
-    int buffer_max) = LoadStringA;
-
 extern "C" short* __fastcall OtClearEventAdjustmentList_RealCpp(
     short* adjustments);
 
@@ -77,7 +71,7 @@ char* RouteDescriptor_00424e80::OtFormatLocationArrivalMessage_00424e80_RealCpp(
     LocationArrivalMessageFrame_00424e80 frame;
 
     frame.adjustments.OtFormatEventAdjustmentListDependency_00424e80();
-    PTR_LoadStringA_00424e80(
+    LoadStringA(
         g_resourceModule,
         ((unsigned int)route_stop_index + 0x0d) << 4,
         frame.location_name,

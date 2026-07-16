@@ -20,7 +20,7 @@ extern "C" int __cdecl OtRandomBelow_RealCpp(int upper_bound);
 extern "C" short __fastcall OtCountLivingPartyMembers_RealCpp(
     const void* party);
 extern "C" void __stdcall OtAddTrailDelayDays_00416380_RealCpp(short days);
-extern "C" unsigned long (__stdcall *PTR_SendMessageA_0040feb0)(
+extern "C" __declspec(dllimport) long __stdcall SendMessageA(
     void* window,
     unsigned int message,
     unsigned int wparam,
@@ -97,7 +97,7 @@ void TrailEventRunner_00416680_Product::
     OtRunSlaughterOxForFoodEvent_00416680_ProductWip()
 {
     char ox_unit_text[32];
-    register TrailEventRunner_00416680_Product* event = this;
+    TrailEventRunner_00416680_Product* event = this;
 
     event->OtPrimeActiveTrailEventContextDependency_00416680();
     if (event->no_food_followup_pending != 0 &&
@@ -120,7 +120,7 @@ void TrailEventRunner_00416680_Product::
 
         if (OtCountLivingPartyMembers_RealCpp(g_journeyState) > 0 ||
             event->message_count == 1) {
-            PTR_SendMessageA_0040feb0(
+            SendMessageA(
                 g_trailEventDialogWindow,
                 0x477,
                 static_cast<unsigned short>(event->message_count),
@@ -137,9 +137,8 @@ void TrailEventRunner_00416680_Product::
 
         short recovered_food =
             static_cast<short>(OtRandomBelow_RealCpp(100) + 0xaf);
-        register int recovered_food_for_text = recovered_food;
-        register JourneyState_00416680_Product* food_journey =
-            g_journeyState;
+        int recovered_food_for_text = recovered_food;
+        JourneyState_00416680_Product* food_journey = g_journeyState;
         if (2000 < food_journey->food_from_plants +
                    recovered_food_for_text) {
             recovered_food =
@@ -148,10 +147,8 @@ void TrailEventRunner_00416680_Product::
         food_journey->food_from_hunting = recovered_food;
         g_journeyState->ox_sick = 0;
 
-        register JourneyState_00416680_Product* count_journey =
-            g_journeyState;
-        register JourneyState_00416680_Product* flag_journey =
-            g_journeyState;
+        JourneyState_00416680_Product* count_journey = g_journeyState;
+        JourneyState_00416680_Product* flag_journey = g_journeyState;
         short* oxen_count = &count_journey->oxen_count;
         short oxen_remaining = *oxen_count;
         --oxen_remaining;
@@ -187,7 +184,7 @@ void TrailEventRunner_00416680_Product::
 
         if (OtCountLivingPartyMembers_RealCpp(g_journeyState) > 0 ||
             event->message_count == 1) {
-            PTR_SendMessageA_0040feb0(
+            SendMessageA(
                 g_trailEventDialogWindow,
                 0x477,
                 static_cast<unsigned short>(event->message_count),

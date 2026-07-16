@@ -11,7 +11,7 @@ extern "C" int __fastcall OtHasEventAdjustmentEntries_RealCpp(
     const short* adjustments);
 extern "C" short __fastcall OtCountLivingPartyMembers_RealCpp(
     const void* party);
-extern "C" unsigned long (__stdcall *PTR_SendMessageA_0040feb0)(
+extern "C" __declspec(dllimport) long __stdcall SendMessageA(
     void* window,
     unsigned int message,
     unsigned int wparam,
@@ -159,7 +159,7 @@ void TrailEventRunner_00418040_20260604::
 
         if (OtCountLivingPartyMembers_RealCpp(g_journeyState) > 0 ||
             message_count == 1) {
-            PTR_SendMessageA_0040feb0(
+            SendMessageA(
                 g_trailEventDialogWindow,
                 0x477,
                 static_cast<unsigned short>(message_count),

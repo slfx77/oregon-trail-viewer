@@ -88,7 +88,7 @@ ASM, `_exact`, or recovery objects and now reaches strict symbol closure.
 - The matcher writes a machine-readable result for every row, fails malformed
   or ambiguous rows, and fails any unexpected regression. An explicit WIP is
   allowed to differ; a WIP that closes is reported as `promotion_ready`.
-- Result schema version 2 records SHA-256 hashes for the manifest, original
+- Result schema version 3 records SHA-256 hashes for the manifest, original
   PE, selected candidate PE, and candidate map. The metrics reporter checks
   those hashes against the current files and refuses stale verification data.
 - Full-function masks are rejected. Masks may only normalize address-bearing

@@ -10,13 +10,6 @@ extern "C" __declspec(dllimport) int __stdcall FillRect(
     void* brush);
 extern "C" __declspec(dllimport) int __stdcall DeleteObject(void* object);
 
-extern "C" int (__stdcall *PTR_FillRect_20260603_065d0)(
-    void* dc,
-    const void* rect,
-    void* brush) = FillRect;
-extern "C" int (__stdcall *PTR_DeleteObject_20260603_065d0)(
-    void* object) = DeleteObject;
-
 #pragma comment(lib, "gdi32.lib")
 
 #pragma pack(push, 1)
@@ -108,8 +101,8 @@ void TrailForegroundSpan_20260603_065d0::
         fill_right = foreground_clip_x;
         fill_rect.left = route_strip_clip_x;
         fill_rect.right = fill_right;
-        PTR_FillRect_20260603_065d0(dc, &fill_rect, brush);
-        PTR_DeleteObject_20260603_065d0(brush);
+        FillRect(dc, &fill_rect, brush);
+        DeleteObject(brush);
         return;
     }
 

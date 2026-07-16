@@ -31,10 +31,11 @@ not the extracted-tree round trip, as the complete `.rsrc` identity gate.
 
 With ordered resources, the current DLL product-WIP has 23,599,012 of
 23,601,152 matching whole-file positions (99.990933%). The strict pure-C++ EXE
-does not link; its explicitly unsafe, non-runnable diagnostic is only about
-21.32% positionally equal. These are whole-image reconstruction measurements,
-not permission to commit the extracted assets or evidence of recovered-source
-completion.
+links without `/FORCE`, but its synthetic `WinMain` returns immediately, so it
+is still a non-runnable closure artifact. The current EXE agrees with
+867,719/3,994,624 whole-file positions (21.722170%). These are whole-image
+reconstruction measurements, not permission to commit the extracted assets or
+evidence of recovered-source completion.
 
 This produces, per source binary:
 

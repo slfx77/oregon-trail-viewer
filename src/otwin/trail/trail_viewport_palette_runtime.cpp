@@ -56,9 +56,9 @@ int g_trailViewportPaletteAnimationEnabled_004070a0 = 0;
 void TrailViewportPaletteState_004070a0_ProductWip::
 OtAnimateTrailViewportFillPalette_004070a0_ProductWip(int frame)
 {
-    register int step;
-    register int limit;
-    register PaletteEntry_004070a0_ProductWip* entry_pointer;
+    int step;
+    int limit;
+    PaletteEntry_004070a0_ProductWip* entry_pointer;
     PaletteEntry_004070a0_ProductWip entry;
 
     if (g_trailViewportPaletteAnimationEnabled_004070a0 == 0) {
@@ -70,18 +70,20 @@ OtAnimateTrailViewportFillPalette_004070a0_ProductWip(int frame)
     if (g_journeyState->winter_overlay_days > 0) {
         *reinterpret_cast<unsigned long*>(&entry) = 0x00fffcfcul;
     } else {
-        *reinterpret_cast<unsigned long*>(&entry) = 0x0000fa3aul;
-        if (g_journeyState->light_level <= 20) {
+        if (g_journeyState->light_level > 20) {
+            *reinterpret_cast<unsigned long*>(&entry) = 0x0000fa3aul;
+        } else {
             *reinterpret_cast<unsigned long*>(&entry) = 0x0000aadcul;
         }
     }
 
-    entry.flags = 1;
-    AnimatePalette(g_gamePalette, 0xe3, 1, &entry);
     entry_pointer = &entry;
+    entry_pointer->flags = 1;
+    AnimatePalette(g_gamePalette, 0xe3, 1, entry_pointer);
 
     if (frame == 2 && g_journeyState->route_stop_flags == 0) {
         GetPaletteEntries(g_gamePalette, 0xe2, 1, &entry);
+        entry_pointer = &entry;
 
         if (g_journeyState->trail_condition <= 1) {
             if ((int)entry.red > step) {
@@ -130,6 +132,7 @@ OtAnimateTrailViewportFillPalette_004070a0_ProductWip(int frame)
         }
     } else if (frame == 3 && g_journeyState->route_stop_flags == 0) {
         GetPaletteEntries(g_gamePalette, 0xe2, 1, &entry);
+        entry_pointer = &entry;
 
         if (g_journeyState->trail_condition <= 1) {
             if (entry_pointer->blue != 0xfa) {
@@ -147,7 +150,7 @@ OtAnimateTrailViewportFillPalette_004070a0_ProductWip(int frame)
                 if ((int)entry_pointer->red < 0x63 - limit) {
                     entry_pointer->red =
                         (unsigned char)(entry_pointer->red +
-                                        (unsigned char)limit);
+                                        (unsigned char)(step * 2));
                 } else {
                     entry_pointer->red = 0x63;
                 }
@@ -155,7 +158,7 @@ OtAnimateTrailViewportFillPalette_004070a0_ProductWip(int frame)
                 if ((int)entry_pointer->green < 0xd7 - limit) {
                     entry_pointer->green =
                         (unsigned char)(entry_pointer->green +
-                                        (unsigned char)limit);
+                                        (unsigned char)(step * 2));
                 } else {
                     entry_pointer->green = 0xd7;
                 }
@@ -182,10 +185,12 @@ OtAnimateTrailViewportFillPalette_004070a0_ProductWip(int frame)
             }
         }
     } else {
-        *reinterpret_cast<unsigned long*>(&entry) = 0x00fad763ul;
-        if (g_journeyState->trail_condition > 1) {
+        if (g_journeyState->trail_condition <= 1) {
+            *reinterpret_cast<unsigned long*>(&entry) = 0x00fad763ul;
+        } else {
             *reinterpret_cast<unsigned long*>(&entry) = 0x00c8c8c8ul;
         }
+        entry_pointer = &entry;
     }
 
     entry_pointer->flags = 1;

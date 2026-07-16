@@ -1,4 +1,4 @@
-// Semantic recovery for FUN_00401110 / startup persisted-window bounds.
+// Semantic recovery for FUN_00401110 / persisted dialog placement.
 
 #if !defined(_MSC_VER) || !defined(_M_IX86)
 #error "This match-candidate file must be compiled with 32-bit MSVC."
@@ -25,12 +25,12 @@ extern "C" unsigned int __cdecl strlen(const char* text);
 
 #pragma intrinsic(strcmp, strlen)
 
-extern "C" const char g_startupWindowDefault_00401110_20260605[] = "";
-extern "C" const char g_startupWindowRectKey_00401110_20260605[] = "Window";
-extern "C" const char* g_startupIniFile_00401110_20260605 = 0;
+extern "C" const char g_dialogPlacementDefault_00401110[] = "default";
+extern "C" const char g_dialogPlacementProfileKey_00401430[];
+extern "C" const char* PTR_s_oregon_ini_004390dc;
 
 #pragma pack(push, 1)
-struct StartupWindowRect_00401110_20260605 {
+struct DialogPlacementRect_00401110 {
     int left;
     int top;
     int right;
@@ -41,23 +41,23 @@ struct StartupWindowRect_00401110_20260605 {
 #pragma optimize("s", off)
 #pragma optimize("t", on)
 
-extern "C" int __cdecl OtStartupCommandLineNormalize_20260605_RealCpp(
+extern "C" int __cdecl OtLoadSavedDialogPlacement_00401110_RealCpp(
     const char* section,
-    StartupWindowRect_00401110_20260605* persisted_rect)
+    DialogPlacementRect_00401110* persisted_rect)
 {
     char text[0x28];
-    StartupWindowRect_00401110_20260605 desktop_rect;
-    register char* token;
+    DialogPlacementRect_00401110 desktop_rect;
+    char* token;
 
     GetPrivateProfileStringA(
         section,
-        g_startupWindowRectKey_00401110_20260605,
-        g_startupWindowDefault_00401110_20260605,
+        g_dialogPlacementProfileKey_00401430,
+        g_dialogPlacementDefault_00401110,
         text,
         0x27,
-        g_startupIniFile_00401110_20260605);
+        PTR_s_oregon_ini_004390dc);
 
-    if (strcmp(text, g_startupWindowDefault_00401110_20260605) == 0) {
+    if (strcmp(text, g_dialogPlacementDefault_00401110) == 0) {
         return 0;
     }
 

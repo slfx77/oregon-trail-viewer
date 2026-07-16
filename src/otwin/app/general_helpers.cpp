@@ -13,19 +13,14 @@
 #include "active_text_runtime.h"
 #include "../trail/trail_event_text_runtime.h"
 
-extern "C" char g_runtimeErrorMessageText[1] = { 0 };
-extern "C" char g_runtimeErrorCaptionFormat[1] = { 0 };
-extern "C" unsigned int g_runtimeErrorMessageBoxFlags = 0;
-
 extern "C" __declspec(dllimport) int __cdecl wsprintfA(
     char* buffer,
     const char* format,
     ...);
-extern "C" __declspec(dllimport) int __stdcall MessageBoxA(
-    void* owner,
-    const char* text,
-    const char* caption,
-    unsigned int type);
+extern "C" const char* PTR_s_oregon_ini_004390dc;
+extern "C" const char g_dialogPlacementProfileKey_00401430[] = "location";
+extern "C" const char g_dialogPlacementFormat_00401430[] =
+    "%d, %d, %d, %d";
 extern "C" int g_usesIndexedColorDisplay;
 extern "C" __declspec(dllimport) void* __stdcall LoadCursorA(
     void* instance,
@@ -34,14 +29,14 @@ extern "C" __declspec(dllimport) void* __stdcall SetCursor(void* cursor);
 extern "C" __declspec(dllimport) long __stdcall GetClassLongA(
     void* window,
     int index);
+extern "C" __declspec(dllimport) int __stdcall FreeResource(void* resource);
 
 #define PTR_wsprintfA_00401430 wsprintfA
-#define PTR_MessageBoxA_00401430 MessageBoxA
 #define PTR_GetDC_00403480 GetDC
 #define PTR_GetDeviceCaps_00403480 GetDeviceCaps
 #define PTR_ReleaseDC_00403480 ReleaseDC
+#define PTR_FreeResource_00406240 FreeResource
 #define PTR_DeleteObject_00406240 DeleteObject
-#define PTR_DeleteDC_00406240 DeleteDC
 #define PTR_LoadCursorA_0040d530 LoadCursorA
 #define PTR_SetCursor_0040d530 SetCursor
 #define PTR_GetClassLongA_0040d530 GetClassLongA
@@ -61,11 +56,11 @@ void __cdecl operator delete(void* block);
 #pragma intrinsic(strlen)
 
 #pragma pack(push, 1)
-struct RuntimeErrorDescriptor_00401430 {
-    int first;
-    int second;
-    int third;
-    int fourth;
+struct DialogPlacementRect_00401430 {
+    int left;
+    int top;
+    int right;
+    int bottom;
 };
 
 struct DisplayCapabilityState_00403480 {
@@ -97,7 +92,7 @@ struct GraphicsResourceOwner_00406240 {
     void* gdi_object_20;
     void* gdi_object_24;
     char reserved_28[0x14];
-    void* memory_dc;
+    void* optional_gdi_object;
 
     void OtDestroyGraphicsResourceOwner_00406240_RealCpp();
     void OtDestroyGraphicsResourceOwnerNoAsm_00406240_RealCpp();
@@ -121,22 +116,24 @@ extern "C" JourneyStateForTrailEventContext_004163c0* g_journeyState;
 
 // 00401430
 //
-// Formats a four-field diagnostic descriptor and displays the result in a
-// modal message box.
-extern "C" void __cdecl OtShowFormattedRuntimeError_00401430_RealCpp(
-    void* owner,
-    RuntimeErrorDescriptor_00401430* descriptor)
+extern "C" void __cdecl OtPersistDialogPlacement_00401430_RealCpp(
+    const char* profile_section,
+    const DialogPlacementRect_00401430* rect)
 {
-    char formatted[40];
+    char location[40];
 
     PTR_wsprintfA_00401430(
-        formatted,
-        g_runtimeErrorCaptionFormat,
-        descriptor->first,
-        descriptor->second,
-        descriptor->third,
-        descriptor->fourth);
-    PTR_MessageBoxA_00401430(owner, g_runtimeErrorMessageText, formatted, g_runtimeErrorMessageBoxFlags);
+        location,
+        g_dialogPlacementFormat_00401430,
+        rect->left,
+        rect->top,
+        rect->right,
+        rect->bottom);
+    WritePrivateProfileStringA(
+        profile_section,
+        g_dialogPlacementProfileKey_00401430,
+        location,
+        PTR_s_oregon_ini_004390dc);
 }
 
 void DisplayCapabilityState_00403480::
@@ -189,15 +186,15 @@ extern "C" void __stdcall OtDeleteOwnedBitmapBlock_00406240(void* block)
 
 // 00406240
 //
-// Deletes the GDI handles and optional positioned bitmap owned by a graphics
-// resource aggregate.
+// Releases the resource handles and optional GDI object, then destroys the
+// positioned bitmap owned by a graphics-resource aggregate.
 void GraphicsResourceOwner_00406240::
     OtDestroyGraphicsResourceOwnerNoAsm_00406240_RealCpp()
 {
     register GraphicsResourceOwner_00406240* owner = this;
     register int (__stdcall *delete_object)(void*);
 
-    (delete_object = PTR_DeleteObject_00406240)(owner->gdi_object_18);
+    (delete_object = PTR_FreeResource_00406240)(owner->gdi_object_18);
     {
         register void* object_1c = owner->gdi_object_1c;
         delete_object(object_1c);
@@ -205,8 +202,8 @@ void GraphicsResourceOwner_00406240::
     delete_object(owner->gdi_object_20);
     delete_object(owner->gdi_object_24);
 
-    if (owner->memory_dc != 0) {
-        PTR_DeleteDC_00406240(owner->memory_dc);
+    if (owner->optional_gdi_object != 0) {
+        PTR_DeleteObject_00406240(owner->optional_gdi_object);
     }
 
     PositionedBitmapForOwner_00406240* bitmap = owner->owned_bitmap;
@@ -231,8 +228,8 @@ void GraphicsResourceOwner_00406240::
     delete_object(owner->gdi_object_20);
     delete_object(owner->gdi_object_24);
 
-    if (owner->memory_dc != 0) {
-        DeleteDC(owner->memory_dc);
+    if (owner->optional_gdi_object != 0) {
+        DeleteObject(owner->optional_gdi_object);
     }
 
     PositionedBitmapForOwner_00406240* bitmap = owner->owned_bitmap;
@@ -248,13 +245,13 @@ void GraphicsResourceOwner_00406240::
 {
     register GraphicsResourceOwner_00406240* owner = this;
 
-    DeleteObject(owner->gdi_object_18);
-    DeleteObject(owner->gdi_object_1c);
-    DeleteObject(owner->gdi_object_20);
-    DeleteObject(owner->gdi_object_24);
+    FreeResource(owner->gdi_object_18);
+    FreeResource(owner->gdi_object_1c);
+    FreeResource(owner->gdi_object_20);
+    FreeResource(owner->gdi_object_24);
 
-    if (owner->memory_dc != 0) {
-        DeleteDC(owner->memory_dc);
+    if (owner->optional_gdi_object != 0) {
+        DeleteObject(owner->optional_gdi_object);
     }
 
     PositionedBitmapForOwner_00406240* bitmap = owner->owned_bitmap;

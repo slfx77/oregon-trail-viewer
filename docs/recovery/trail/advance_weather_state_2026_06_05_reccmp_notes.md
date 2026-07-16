@@ -259,3 +259,47 @@ The strict Product graph links 171 canonical Product objects plus one anchor,
 with zero recovery objects and zero ASM-bearing sources.  The Product
 source-policy audit also reports zero null anchors, absolute code pointers,
 empty/trivial/sink-only dependencies, empty deallocators, or recovery includes.
+
+## 2026-07-16 Policy-clean closure
+
+The July 15 byte shape was recovered again without the rejected `volatile`
+pointer, `register` hints, or the synthetic pointer-to-local river slot.  Two
+ordinary semantic value types provide the same natural VC4 lifetimes:
+
+- `TrailWeatherTableStorage_004199a0_Product` owns the canonical one-pointer
+  weather-table slot and exposes indexed access through an inline
+  `operator[]`.  Its storage layout remains one pointer, while VC4 emits the
+  original two runtime pointer reloads and the original EBX/BP roles.
+- `WeatherEffects_004199a0_Product` holds the storm-distance and river-route
+  accumulators.  VC4 scalarizes its two fields into the original DI and stack
+  locations, eliminating the earlier pointer-to-local shaping alias.
+
+The Product symbol remains
+`@OtAdvanceWeatherState_004199a0_ProductWip@4`.  A fresh full-TU VC4 `/O1`
+compile emits the original 412-byte body and all 124 instructions.  Its raw
+object body is byte-for-byte identical to the stored July exact object across
+all `0x19c` bytes.  The food and party-health sibling sections are also
+byte-for-byte unchanged from the pre-edit Product object.
+
+Fresh focused evidence is under `a/weather_clean_lifetime/`:
+
+- `match-results.csv`: authoritative `match/pass`, `1/1`.
+- `mask-audit.csv`: 10/10 ranges and 40/40 bytes fully validated, with zero
+  partial or unexplained ranges.
+- `focused.dll` / `focused.map`: isolated linked candidate used by the
+  matcher.
+- `product_clean.obj`: full Product translation-unit compile.
+- `source-policy.json`: 224 Product roots / 247 quoted-include closure with
+  zero findings in every audited category, including volatile tokens and
+  compiler-entropy markers.
+
+The honest mask remains:
+
+```text
+17-20 28-31 66-69 101-104 112-115
+148-151 166-169 203-206 232-235 265-268
+```
+
+The isolated linked image differs at exactly these 40 address/call bytes and
+nowhere else.  No integrated strict Product link was launched while the other
+active promotion lanes were still mutating the shared graph.

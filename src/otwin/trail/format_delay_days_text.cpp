@@ -6,7 +6,9 @@
 
 #include "trail_event_text_runtime.h"
 
-extern "C" int __stdcall LoadStringA(
+extern "C" void* g_appInstance;
+
+extern "C" __declspec(dllimport) int __stdcall LoadStringA(
     void* instance,
     unsigned int string_id,
     char* buffer,
@@ -15,17 +17,6 @@ extern "C" __declspec(dllimport) int __cdecl wsprintfA(
     char* buffer,
     const char* format,
     ...);
-
-extern "C" void* g_appInstance;
-
-// This slot is initialized to the genuine USER32 import.  Keeping the call
-// target in data matches the original VC4 evaluation order while remaining a
-// real, callable dependency rather than a null import anchor.
-extern "C" int (__stdcall *PTR_LoadStringA_0041ac20)(
-    void*,
-    unsigned int,
-    char*,
-    int) = LoadStringA;
 
 #pragma comment(lib, "user32.lib")
 
@@ -42,7 +33,7 @@ void DelayTextState_0041ac20::OtFormatDelayDaysText_RealCpp(short days)
 {
     char unit_text[8];
 
-    PTR_LoadStringA_0041ac20(
+    LoadStringA(
         g_appInstance,
         static_cast<unsigned int>((days > 1) + 0x22f),
         unit_text,

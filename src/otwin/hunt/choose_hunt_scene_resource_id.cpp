@@ -4,6 +4,8 @@
 #error "This match-candidate file must be compiled with 32-bit MSVC."
 #endif
 
+#include "hunt_runtime_state.h"
+
 extern "C" int __cdecl OtRandomBelow_RealCpp(int upper_bound);
 
 #pragma pack(push, 1)
@@ -122,7 +124,7 @@ add_snow_scene_offset:
     return scene_resource_id;
 }
 
-extern "C" int __cdecl OtChooseHuntSceneResourceId_00012ee0_SemanticAlt6_RealCpp()
+int HuntRuntimeState_004122b0_Product::OtChooseHuntSceneResourceId_Product()
 {
     int scene_resource_id = 0x4b00;
     HuntSceneJourneyState_00412ee0* journey = g_journeyState;
