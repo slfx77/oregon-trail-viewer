@@ -166,8 +166,7 @@ powershell -NoProfile -ExecutionPolicy Bypass `
 # Strict no-ASM EXE graph check from fresh VC4 candidate objects.
 powershell -NoProfile -ExecutionPolicy Bypass `
   -File tools\otmatch\build-vc4-products.ps1 `
-  -Target Oregon32Exe -VcToolsRoot C:\MSDEV `
-  -CandidateObjectDirectory artifacts\otmatch\vc40
+  -Target Oregon32Exe -ExeGraph Product -VcToolsRoot C:\MSDEV
 
 # Optional forced-link diagnostic for investigating a future closure regression
 # or the non-canonical exhaustive graph. Never run this output.
@@ -179,7 +178,7 @@ powershell -NoProfile -ExecutionPolicy Bypass `
 ```
 
 The canonical EXE target deliberately uses a synthetic `WinMain` that returns
-zero. Its explicit 161-source Product manifest excludes all recovery and
+zero. Its explicit 165-source Product manifest excludes all recovery and
 `_exact` translation units, and the source-policy audit rejects `__asm`,
 `_asm`, and `_emit` tokens throughout every quoted local-include closure. The
 strict default links without `/FORCE`, removes partial outputs on failure, and
@@ -198,8 +197,8 @@ powershell -NoProfile -ExecutionPolicy Bypass `
   -File tools\otmatch\compare-pe-images.ps1 `
   -OriginalPath "Sample\Oregon Trail CD\OTWIN32\Oregon32.exe" `
   -CandidatePath artifacts\otmatch\vc4-products\Oregon32-EXE-product-wip.exe `
-  -ResultsJsonPath artifacts\otmatch\vc4-products\oregon32-exe-pe.json `
-  -ResultsCsvPath artifacts\otmatch\vc4-products\oregon32-exe-pe.csv
+  -ResultsJsonPath artifacts\otmatch\vc4-products\Oregon32-EXE-product-wip.compare.json `
+  -ResultsCsvPath artifacts\otmatch\vc4-products\Oregon32-EXE-product-wip.compare.csv
 ```
 
 The report includes whole-file and per-section matching-byte percentages.
@@ -210,12 +209,12 @@ Current checkpoint outcomes are deliberately asymmetric. The DLL product-WIP
 links and has 23,599,012/23,601,152 matching whole-file positions
 (99.990933%), though it is resource-dominated and is not a recovered-source
 completion claim. The canonical pure-C++/no-ASM EXE graph now links under VC4
-without `/FORCE`: 161 Product objects plus one synthetic CRT anchor, zero
+without `/FORCE`: 165 Product objects plus one synthetic CRT anchor, zero
 recovery objects, and zero unresolved references. It is still not a runnable
 game because the synthetic `WinMain` immediately returns zero. The candidate
-is 3,907,584 bytes versus the original's 3,994,624 bytes; raw positional
-comparison finds 830,774 matching positions (20.797302%) overall and 5,619 of
-220,672 bytes (2.546313%) in `.text`. These layout-sensitive figures establish
+is 3,909,632 bytes versus the original's 3,994,624 bytes; raw positional
+comparison finds 852,270 matching positions (21.335425%) overall and 5,770 of
+220,672 bytes (2.614740%) in `.text`. These layout-sensitive figures establish
 neither semantic completion nor byte identity. The whole-file count can vary
 by a few bytes between fresh links because the VC4 linker stamps the PE.
 

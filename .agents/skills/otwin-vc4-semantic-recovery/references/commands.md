@@ -30,13 +30,13 @@ powershell -NoProfile -ExecutionPolicy Bypass `
   -SummaryOnly
 ```
 
-Expected active baseline: `721` pass and `135` allowed WIP, with zero
+Expected active baseline: `715` pass and `142` allowed WIP, with zero
 regressions, verifier errors, or promotion-ready rows. The command exits zero
 because every mismatch is explicitly declared `expected_status=wip`; it exits
 nonzero if a row expected to match regresses. All passing rows are either
 `implementation_kind=cpp` or `implementation_kind=toolchain-lib`; no ASM row
-receives progress credit. This baseline is 25,859/64,236 instructions, or
-40.26% provisional policy-compliant masked instruction coverage.
+receives progress credit. This baseline is 26,150/64,499 instructions, or
+40.54% provisional policy-compliant masked instruction coverage.
 
 The result CSV uses schema version 2 and binds every row to SHA-256 hashes of
 the manifest, original PE, selected candidate PE, and candidate map. Re-run the
@@ -124,32 +124,28 @@ powershell -NoProfile -ExecutionPolicy Bypass `
   -ResultsCsvPath artifacts\otmatch\vc4-products\oregon32-dll-pe.csv
 
 powershell -NoProfile -ExecutionPolicy Bypass `
-  -File tools\otmatch\build-vc4-products.ps1 `
-  -Target Oregon32Exe -VcToolsRoot C:\MSDEV `
-  -CandidateObjectDirectory artifacts\otmatch\vc40
+  -File tools\otmatch\audit-vc4-product-sources.ps1 -SummaryOnly
 
-# The strict command currently fails on 75 unresolved pure-C++ dependencies
-# and deliberately leaves no EXE. Emit a separately named, non-runnable image
-# only when a static whole-PE diagnostic is needed.
 powershell -NoProfile -ExecutionPolicy Bypass `
   -File tools\otmatch\build-vc4-products.ps1 `
-  -Target Oregon32Exe -VcToolsRoot C:\MSDEV `
-  -CandidateObjectDirectory artifacts\otmatch\vc40 `
-  -AllowUnresolvedDiagnostic
+  -Target Oregon32Exe -ExeGraph Product -VcToolsRoot C:\MSDEV
 
 powershell -NoProfile -ExecutionPolicy Bypass `
   -File tools\otmatch\compare-pe-images.ps1 `
   -OriginalPath "Sample\Oregon Trail CD\OTWIN32\Oregon32.exe" `
-  -CandidatePath artifacts\otmatch\vc4-products\Oregon32-EXE-unresolved-diagnostic.exe `
-  -ResultsJsonPath artifacts\otmatch\vc4-products\oregon32-exe-pe.json `
-  -ResultsCsvPath artifacts\otmatch\vc4-products\oregon32-exe-pe.csv
+  -CandidatePath artifacts\otmatch\vc4-products\Oregon32-EXE-product-wip.exe `
+  -ResultsJsonPath artifacts\otmatch\vc4-products\Oregon32-EXE-product-wip.compare.json `
+  -ResultsCsvPath artifacts\otmatch\vc4-products\Oregon32-EXE-product-wip.compare.csv
 ```
 
 The DLL product-WIP links and currently agrees with the original at
 23,599,012/23,601,152 whole-file positions (99.990933%); it is not yet proof
-that recovered DLL source is complete. The strict no-ASM EXE graph is not yet
-a complete executable: it fails with 75 unresolved pure-C++ dependencies. The
-opt-in diagnostic uses a synthetic `WinMain` plus `/FORCE:UNRESOLVED`, is only
-about 21.32% positionally equal to the original, and must never be run or
-distributed as a game. Add `-RequireExact` to the comparator only for the final
-exact-image gate.
+that recovered DLL source is complete. The canonical no-ASM EXE graph links
+strictly under VC4 with 165 Product objects plus one synthetic CRT anchor,
+zero recovery objects, zero unresolved references, and no `/FORCE`. Its
+synthetic `WinMain` immediately returns zero, so the result is a non-runnable
+linkability artifact rather than a game reconstruction. The 3,909,632-byte
+candidate matches 852,270/3,994,624 whole-file positions (21.335425%) and
+5,770/220,672 `.text` bytes (2.614740%); these layout-sensitive diagnostics
+do not establish byte identity. Add `-RequireExact` to the comparator only for
+the final exact-image gate.
