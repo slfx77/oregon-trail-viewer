@@ -29,7 +29,7 @@
 "src/otwin/river/river_crossing_help_dialog_runtime.cpp","/GX","Authentic River Crossing Help dialog ownership and exception cleanup"
 "src/otwin/river/river_crossing_state_runtime.cpp","/GX","Authentic river-state constructor cleanup funclets"
 "src/otwin/river/trade_offer_list_cursor_20260605.cpp","/GX","Authentic trade-list exception cleanup"
-"src/otwin/trade/construct_store_dialog_states.cpp","/GX","Authentic store-dialog constructor cleanup funclets"
+"src/otwin/trade/construct_store_dialog_states.cpp","/GX","Authentic Trade Offer dialog constructor cleanup funclets"
 "src/otwin/trade/general_store_dialog_runtime.cpp","/GX","Authentic General Store dialog ownership and exception cleanup"
 "src/otwin/trade/init_general_store_dialog.cpp","/GX","Authentic General Store initialization exception cleanup"
 "src/otwin/trade/store_extension_dialog_runtime.cpp","/GX","Authentic Store Extension dialog ownership and exception cleanup"

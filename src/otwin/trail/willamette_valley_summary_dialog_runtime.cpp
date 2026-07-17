@@ -151,7 +151,7 @@ typedef char OtWillametteSummaryStateSizeMustBe78_00424f50[
 #pragma optimize("s", off)
 #pragma optimize("t", on)
 
-static void OtSetWillametteSummaryBusy_00424f50(int busy)
+static __inline void OtSetWillametteSummaryBusy_00424f50(int busy)
 {
     g_appBusyCursorActive_Product_004034d0 = busy;
     SetCursor(LoadCursorA(
@@ -159,7 +159,7 @@ static void OtSetWillametteSummaryBusy_00424f50(int busy)
         (const void*)(busy != 0 ? 0x7f02 : 0x7f00)));
 }
 
-static void OtDrawWillametteSummarySeparator_00424f50(
+static __inline void OtDrawWillametteSummarySeparator_00424f50(
     void* dialog,
     void* dc,
     int control_id)
@@ -175,7 +175,7 @@ static void OtDrawWillametteSummarySeparator_00424f50(
     LineTo(dc, point.x + rect.right - rect.left, point.y);
 }
 
-static void OtBlitWillametteSummaryBitmap_00424f50(
+static __inline void OtBlitWillametteSummaryBitmap_00424f50(
     PositionedBitmapDescriptorState_0040ba40* bitmap,
     void* dc)
 {
@@ -192,7 +192,8 @@ OtWillametteValleySummaryDialogProc_00424f50_ProductWip(
 {
     WillametteValleySummaryDialogState_00424f50_Product* state;
 
-    if (message == 0x0002) {
+    switch (message) {
+    case 0x0002: {
         state =
             reinterpret_cast<WillametteValleySummaryDialogState_00424f50_Product*>(
                 GetWindowLongA(dialog, 8));
@@ -202,7 +203,7 @@ OtWillametteValleySummaryDialogProc_00424f50_ProductWip(
         return 0;
     }
 
-    if (message == 0x000f) {
+    case 0x000f: {
         OtWillamettePaintStruct_00424f50 paint;
         void* dc;
 
@@ -233,17 +234,17 @@ OtWillametteValleySummaryDialogProc_00424f50_ProductWip(
         return 1;
     }
 
-    if (message == 0x0014) {
+    case 0x0014: {
         return 1;
     }
 
-    if (message == 0x0020) {
+    case 0x0020: {
         return OtSelectDialogCursor_0040d530_RealCpp(
             g_appBusyCursorActive_Product_004034d0,
             reinterpret_cast<void*>(wparam));
     }
 
-    if (message == 0x002b) {
+    case 0x002b: {
         OtWillametteDrawItem_00424f50* draw_item =
             reinterpret_cast<OtWillametteDrawItem_00424f50*>(lparam);
 
@@ -279,14 +280,14 @@ OtWillametteValleySummaryDialogProc_00424f50_ProductWip(
         return 1;
     }
 
-    if (message == 0x0110) {
+    case 0x0110: {
         OtSetWillametteSummaryBusy_00424f50(1);
         g_activeScreenDialogWindow_00404dd0 = dialog;
         OtInitWillametteValleySummaryDialog_004253a0_ProductWip(dialog);
         return 1;
     }
 
-    if (message == 0x0111) {
+    case 0x0111: {
         if ((wparam & 0xffff) == 0x12c) {
             PostMessageA(GetParent(dialog), 0x046d, 0, 0);
             EndDialog(dialog, 0);
@@ -294,7 +295,8 @@ OtWillametteValleySummaryDialogProc_00424f50_ProductWip(
         return 0;
     }
 
-    if (message == 0x0135 || message == 0x0138) {
+    case 0x0135:
+    case 0x0138: {
         void* dc = reinterpret_cast<void*>(wparam);
         int control_id;
 
@@ -317,6 +319,7 @@ OtWillametteValleySummaryDialogProc_00424f50_ProductWip(
         }
         return reinterpret_cast<long>(
             g_sharedDialogBackgroundBrush_004390c0);
+    }
     }
 
     return 0;

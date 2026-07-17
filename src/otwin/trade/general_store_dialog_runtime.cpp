@@ -316,57 +316,63 @@ extern "C" long __stdcall OtGeneralStoreDialogProc_00407340_ProductWip(
         GeneralStoreDialogState_00407340_Product* state;
         OtGeneralStoreDrawItem_00407340* draw_item;
 
-        state = reinterpret_cast<GeneralStoreDialogState_00407340_Product*>(
-            GetWindowLongA(dialog, 8));
         draw_item = reinterpret_cast<OtGeneralStoreDrawItem_00407340*>(
             lparam);
+        state = reinterpret_cast<GeneralStoreDialogState_00407340_Product*>(
+            GetWindowLongA(dialog, 8));
         SelectPalette(draw_item->dc, g_gamePalette, 0);
         RealizePalette(draw_item->dc);
 
-        if (draw_item->item_action == 1) {
-            if (wparam == kStoreLeaveButton) {
+        switch (draw_item->item_action) {
+        case 1:
+            switch (wparam) {
+            case kStoreLeaveButton:
                 OT_GENERAL_STORE_BLIT_00407340(
-                    state->leave_default,
-                    draw_item->dc);
-            } else if (wparam == kStoreInformationButton) {
+                    state->leave_default, draw_item->dc);
+                break;
+            case kStoreInformationButton:
                 OT_GENERAL_STORE_BLIT_00407340(
-                    state->information_default,
-                    draw_item->dc);
-            } else if (wparam == kStoreBuyButton) {
+                    state->information_default, draw_item->dc);
+                break;
+            case kStoreBuyButton:
                 OT_GENERAL_STORE_BLIT_00407340(
-                    state->buy_default,
-                    draw_item->dc);
+                    state->buy_default, draw_item->dc);
+                break;
             }
-        } else if (draw_item->item_action == 2) {
-            if ((draw_item->item_state & 1) == 0) {
-                if (wparam == kStoreLeaveButton) {
+            break;
+        case 2:
+            if ((draw_item->item_state & 1) != 0) {
+                switch (wparam) {
+                case kStoreLeaveButton:
                     OT_GENERAL_STORE_BLIT_00407340(
-                        state->leave_default,
-                        draw_item->dc);
-                } else if (wparam == kStoreInformationButton) {
+                        state->leave_pressed, draw_item->dc);
+                    break;
+                case kStoreInformationButton:
                     OT_GENERAL_STORE_BLIT_00407340(
-                        state->information_default,
-                        draw_item->dc);
-                } else if (wparam == kStoreBuyButton) {
+                        state->information_pressed, draw_item->dc);
+                    break;
+                case kStoreBuyButton:
                     OT_GENERAL_STORE_BLIT_00407340(
-                        state->buy_default,
-                        draw_item->dc);
+                        state->buy_pressed, draw_item->dc);
+                    break;
                 }
             } else {
-                if (wparam == kStoreLeaveButton) {
+                switch (wparam) {
+                case kStoreLeaveButton:
                     OT_GENERAL_STORE_BLIT_00407340(
-                        state->leave_pressed,
-                        draw_item->dc);
-                } else if (wparam == kStoreInformationButton) {
+                        state->leave_default, draw_item->dc);
+                    break;
+                case kStoreInformationButton:
                     OT_GENERAL_STORE_BLIT_00407340(
-                        state->information_pressed,
-                        draw_item->dc);
-                } else if (wparam == kStoreBuyButton) {
+                        state->information_default, draw_item->dc);
+                    break;
+                case kStoreBuyButton:
                     OT_GENERAL_STORE_BLIT_00407340(
-                        state->buy_pressed,
-                        draw_item->dc);
+                        state->buy_default, draw_item->dc);
+                    break;
                 }
             }
+            break;
         }
         return 1;
     }
@@ -387,24 +393,25 @@ extern "C" long __stdcall OtGeneralStoreDialogProc_00407340_ProductWip(
         return 1;
 
     case kStoreWmCommand: {
-        unsigned int command_id;
-        unsigned int notification;
+        unsigned int command = wparam;
+        unsigned short command_id = static_cast<unsigned short>(command);
 
-        command_id = wparam & 0xffff;
-        if (command_id == kStoreLeaveButton) {
-            unsigned int parent_message =
+        switch (command_id) {
+        case kStoreLeaveButton:
+            PostMessageA(
+                GetParent(dialog),
                 GetPropA(
                     dialog,
                     g_generalStoreFirstVisitProperty_00439574) == 0
-                ? 0x0472
-                : 0x046d;
-            PostMessageA(GetParent(dialog), parent_message, 0, 0);
+                    ? 0x0472
+                    : 0x046d,
+                0,
+                0);
             DestroyWindow(dialog);
             g_activeScreenDialogWindow_00404dd0 = 0;
             return 1;
-        }
 
-        if (command_id == kStoreInformationButton) {
+        case kStoreInformationButton:
             g_storeExtensionDialogProc_0043b59c =
                 OtStoreExDialogProc_004096b0_ProductWip;
             CreateDialogParamA(
@@ -415,9 +422,8 @@ extern "C" long __stdcall OtGeneralStoreDialogProc_00407340_ProductWip(
                 0);
             SetFocus(g_sharedModelessDialogWindow_004390cc);
             return 1;
-        }
 
-        if (command_id == kStoreBuyButton) {
+        case kStoreBuyButton:
             if (OtValidateAndCommitGeneralStorePurchase_00007fa0_Product(
                     dialog,
                     reinterpret_cast<void*>(lparam)) != 0) {
@@ -427,20 +433,28 @@ extern "C" long __stdcall OtGeneralStoreDialogProc_00407340_ProductWip(
                 g_activeScreenDialogWindow_00404dd0 = 0;
             }
             return 1;
-        }
 
-        if (command_id < kStoreQuantityFirst ||
-            command_id > kStoreQuantityLast) {
+        case kStoreQuantityFirst:
+        case kStoreQuantityFirst + 1:
+        case kStoreQuantityFirst + 2:
+        case kStoreQuantityFirst + 3:
+        case kStoreQuantityFirst + 4:
+        case kStoreQuantityFirst + 5:
+        case kStoreQuantityLast:
+            switch (static_cast<unsigned short>(command >> 16)) {
+            case 0x0300:
+                OtRecalculateGeneralStoreTotals_00409560_Product(dialog);
+                break;
+            case 0x0400:
+                OtFilterNumericEditText_00401000_ProductWip(
+                    dialog, command);
+                break;
+            }
+            return 0;
+
+        default:
             return 0;
         }
-
-        notification = wparam >> 16;
-        if (notification == 0x0300) {
-            OtRecalculateGeneralStoreTotals_00409560_Product(dialog);
-        } else if (notification == 0x0400) {
-            OtFilterNumericEditText_00401000_ProductWip(dialog, wparam);
-        }
-        return 0;
     }
 
     case kStoreWmControlColor:
@@ -448,10 +462,10 @@ extern "C" long __stdcall OtGeneralStoreDialogProc_00407340_ProductWip(
         OtGeneralStoreHandle_00407340 dc;
         int control_id;
 
-        dc = reinterpret_cast<OtGeneralStoreHandle_00407340>(wparam);
         control_id = GetWindowLongA(
             reinterpret_cast<OtGeneralStoreHandle_00407340>(lparam),
             -12);
+        dc = reinterpret_cast<OtGeneralStoreHandle_00407340>(wparam);
         SelectPalette(dc, g_gamePalette, 0);
         RealizePalette(dc);
         SetBkMode(dc, 1);
@@ -463,8 +477,11 @@ extern "C" long __stdcall OtGeneralStoreDialogProc_00407340_ProductWip(
         }
 
         if (control_id == kStoreFirstCaption ||
-            (control_id >= kStoreItemCaptionFirst &&
-             control_id <= kStoreItemCaptionLast)) {
+            control_id == kStoreItemCaptionFirst ||
+            control_id == kStoreItemCaptionFirst + 1 ||
+            control_id == kStoreItemCaptionFirst + 2 ||
+            control_id == kStoreItemCaptionFirst + 3 ||
+            control_id == kStoreItemCaptionLast) {
             SelectObject(dc, g_optionMenuFont_004390d4_00405320);
         } else {
             SelectObject(dc, g_dialogFont_004390d8_00405320);

@@ -298,16 +298,15 @@ OtValidateAndCommitGeneralStorePurchase_00007fa0_Product(
             kStoreTongueControl);
     }
 
+    short food_on_hand = (short)(
+        g_journeyState->food_from_plants +
+        g_journeyState->food_from_hunting);
     quantity = GetDlgItemInt(
         dialog,
         kStoreFoodControl,
         &translated,
         0);
-    if (quantity +
-            (int)(short)(
-                g_journeyState->food_from_hunting +
-                g_journeyState->food_from_plants) >
-        kMaximumFood) {
+    if ((int)food_on_hand + quantity > kMaximumFood) {
         OT_SHOW_STORE_CAPACITY_ERROR(
             0x63a,
             kMaximumFood,

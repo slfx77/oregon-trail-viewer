@@ -177,8 +177,6 @@ struct StoreExtensionDialogState_004096b0_Product {
     PositionedBitmapDescriptorState_0040ba40 bitmap_3;
     PositionedBitmapDescriptorState_0040ba40 bitmap_4;
     PositionedBitmapDescriptorState_0040ba40 bitmap_5;
-
-    StoreExtensionDialogState_004096b0_Product();
 };
 #pragma pack(pop)
 

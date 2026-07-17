@@ -17,8 +17,6 @@ struct GeneralStoreDialogState_00407340_Product {
     PositionedBitmapDescriptorState_0040ba40 leave_pressed;
     PositionedBitmapDescriptorState_0040ba40 dialog_backdrop;
     RectResource_0040b690 backdrop_fill_rect;
-
-    GeneralStoreDialogState_00407340_Product();
 };
 #pragma pack(pop)
 
