@@ -50,3 +50,18 @@ do not promote it. Suggested manifest note:
 ```text
 Policy-clean VC4 /O1 WIP: instruction-exact through +0x588 apart from 56 authentic relocation operands (205 raw differing bytes); closure is blocked at +0x589 by an original dead 40-byte stack-buffer clear and by the coupled motion-tail register/push lowering. No dead-code or mask-expansion workaround accepted.
 ```
+
+## 2026-07-17 bounded follow-up
+
+One additional policy-clean AST was identified and compiled with the official
+source-shape runner: the nested motion-state conditional was passed directly
+as `SetWindowTextA`'s second argument, with a comma assignment retaining the
+lazy route-stop flag load. This was not one of the earlier branch-local or
+inline-helper forms.
+
+VC4 emitted exactly the retained 382 differing bytes at exactly the same
+offsets. The runner restored the source and reproduced the boundary object,
+candidate, and map. The lane is therefore paused, not frozen. Revisit only if
+new semantic evidence explains the late clear or establishes a genuinely
+different helper/lifetime boundary; formatting or macro permutations of the
+same AST are not new hypotheses.
