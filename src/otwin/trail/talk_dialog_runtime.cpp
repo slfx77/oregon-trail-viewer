@@ -1,9 +1,8 @@
-// Compile-ready semantic proposal for OtTalkDialogProc @ 0x00421020.
-//
-// This file is an ignored implementation-plan artifact.  It is intentionally
-// monolithic: the original VC4 callback owns the message topology, the
-// positioned-bitmap construction/destruction unwind graph, and the allocation
-// cleanup funclet in one /GX translation unit.
+// Product-reachable semantic recovery of OtTalkDialogProc @ 0x00421020.
+// The source is intentionally monolithic: the original VC4 callback owns the
+// message topology, positioned-bitmap construction/destruction unwind graph,
+// and allocation cleanup funclet in one /GX translation unit. Exact source
+// shaping remains WIP.
 
 #if !defined(_MSC_VER) || !defined(_M_IX86)
 #error "This Product source must be compiled with 32-bit Microsoft C++."

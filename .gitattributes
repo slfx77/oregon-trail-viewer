@@ -1,0 +1,7 @@
+# Recovery evidence is SHA-256-bound to exact text bytes. Keep the recovery
+# notes, OTWIN C/C++ source corpus, and otmatch metadata stable across checkouts,
+# including Windows clones with core.autocrlf enabled.
+/.gitattributes text eol=lf
+/docs/recovery/** text eol=lf
+/src/otwin/** text eol=lf
+/tools/otmatch/** text eol=lf

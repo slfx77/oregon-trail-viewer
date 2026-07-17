@@ -1,13 +1,11 @@
-// Compile-oriented semantic proposal for the original Guide Book translation
-// unit at Oregon32.exe 0x00409e50..0x0040b4b0.
-//
-// This is an ignored planning artifact.  It deliberately contains no ASM,
-// _emit, naked functions, embedded instruction bytes, raw-address calls, or
-// storage-class codegen shaping.  It has not been
-// installed into the Product graph or built while the shared runner is active.
+// Product-reachable semantic recovery of the original Guide Book translation
+// unit at Oregon32.exe 0x00409e50..0x0040b4b0.  The implementation remains WIP
+// while its VC4 stack layout and adjacent helper boundaries are recovered.
+// It deliberately contains no ASM, _emit, naked functions, embedded
+// instruction bytes, raw-address calls, or storage-class codegen shaping.
 
 #if !defined(_MSC_VER) || !defined(_M_IX86)
-#error "This Product proposal requires 32-bit Visual C++."
+#error "This Product recovery source requires 32-bit Visual C++."
 #endif
 
 #include <stdlib.h>

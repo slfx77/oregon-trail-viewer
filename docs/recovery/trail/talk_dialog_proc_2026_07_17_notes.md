@@ -1,0 +1,50 @@
+# OtTalkDialogProc frozen semantic-recovery lane
+
+Target: `Oregon32.exe` RVA `0x00021020`, comparison size `0x0a3c`
+(2,620 bytes, 686 instructions).
+
+The Product implementation is readable VC4-compatible C++ with the original
+four-argument stdcall ABI and `/GX` cleanup. It implements saved placement,
+palette and cursor handling, owner-drawn controls, eight owned positioned
+bitmaps, optional spoken dialog, command handling, and all observed message
+arms. Its 15 direct semantic helpers are accepted Product matches. The source
+contains no ASM, `_emit`, naked function, volatile shaping, fake dependency,
+dead work, or embedded original data.
+
+The current maskless schema-4 boundary has 1,451 hard differences across all
+2,620 compared bytes. Major branch entries remain aligned through dialog
+initialization, so the residual does not indicate missing game behavior.
+
+Twenty-two official meaningful runner variants were measured across three
+passes (`8 + 7 + 7`). The last structural win occurred in the second pass;
+eleven subsequent variants produced no further structural improvement. Two
+historical register-hint experiments are excluded from current policy review,
+leaving twenty policy-clean variants and ten policy-clean non-improving trials
+after the last win. All three passes restored their baseline source/object.
+
+The remaining blockers are structural:
+
+- the candidate reserves a `0x430` frame while the original uses `0x27c` and a
+  shared 500-byte buffer;
+- three zeroing sites lower as external `memset` calls rather than the
+  size-specific original forms; and
+- both eight-member cleanup families target a positioned-bitmap destructor
+  wrapper instead of the accepted destructor directly.
+
+The lane is frozen. Reopen only when a sibling VC4 `/GX` dialog supplies an
+authentic shared-buffer source pattern that produces the `0x27c` frame without
+moving the aligned branches, or Product ownership is consolidated so all
+callback cleanup relocations target the accepted positioned-bitmap destructor
+directly. Do not revisit for another shared-local permutation, intrinsic
+spelling, register hint, wrapper spelling, or translation-unit perturbation.
+
+Bound hashes:
+
+- source: `8886a49011e297464829fe69a4a199951fbff20372c6f52c72dc68d21ca78f2e`
+- retained VC4 object: `8a8542ef92db3523cd714c517aa44dd3c659d44d6c623555fd93f1b2e95b3f61`
+- linked candidate PE: `cd618227a7b757051455063969a47937262c8a8b375fe2d8389b4d33aa0f940c`
+- linked candidate function: `fd6f6ed87ea00dcd916f90d716e57742b6fdbbcfef4ac83337d553fdcac5c2fc`
+- original PE: `c81585430a7918f64e4f1af13177c4b533a42179b508c43bb2ab5bcced24c35f`
+
+Detailed ignored dossier and runner evidence live under
+`artifacts/otmatch/sessions/55pct-v2/implementation-plans/talk-dialog`.
