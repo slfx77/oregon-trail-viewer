@@ -850,7 +850,7 @@ extern "C" long __stdcall OtGuideBookIndexDialogProc_0040ae50_RealCpp(
     OtGuideRect dialog_rect;
     OtGuideRect parent_rect;
     OtGuideRect update_rect;
-    char page_title[50];
+    char page_title[30];
     OtGuidePaintStruct paint;
 
     switch (message) {
