@@ -6,6 +6,7 @@
 #endif
 
 #include "trail_event_text_runtime.h"
+#include "../trade/trade_adjustment_list.h"
 
 extern "C" int __cdecl OtRandomBelow_RealCpp(int upper_bound);
 extern "C" void* __cdecl OtAllocateNewBlock_RealCpp(unsigned int bytes);
@@ -46,12 +47,6 @@ struct JourneyState_00416120_20260605 {
     }
 
     short OtCountLivingPartyMembersDependency_00416120() const;
-};
-
-struct TradeAdjustmentList_00427d70 {
-    short adjustments[13];
-
-    void OtApplyLossEventAdjustmentList_Product_0041a660();
 };
 
 struct EventAdjustmentListFormatter_0041a320 {

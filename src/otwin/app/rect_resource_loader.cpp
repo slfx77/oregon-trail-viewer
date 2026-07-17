@@ -2,6 +2,8 @@
 #error "This match-candidate file must be compiled with 32-bit MSVC."
 #endif
 
+#include "../graphics/positioned_bitmap_descriptor_state.h"
+
 extern "C" __declspec(dllimport) void* __stdcall FindResourceA(
     void* instance,
     const void* resource_name,
@@ -14,19 +16,6 @@ extern "C" __declspec(dllimport) void* __stdcall LockResource(
 extern "C" __declspec(dllimport) int __stdcall FreeResource(void* resource);
 
 #pragma comment(lib, "kernel32.lib")
-
-#pragma pack(push, 1)
-struct RectResource_0040b690 {
-    long left;
-    long top;
-    long right;
-    long bottom;
-
-    int OtLoadRectFromResource_RealCpp(
-        void* instance,
-        const void* resource_id);
-};
-#pragma pack(pop)
 
 #pragma optimize("s", off)
 #pragma optimize("t", on)

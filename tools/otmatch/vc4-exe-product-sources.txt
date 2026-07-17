@@ -25,6 +25,7 @@ src/otwin/app/main_window_command_latch_20260605.cpp
 src/otwin/app/main_window_paint.cpp
 src/otwin/app/menu_command_range_dispatch_20260605.cpp
 src/otwin/app/move_control_to_dialog_coords_runtime.cpp
+src/otwin/app/numeric_edit_filter.cpp
 src/otwin/app/option_dialogs_20260605.cpp
 src/otwin/app/option_menu_state_sync_20260603.cpp
 src/otwin/app/populate_title_leaderboard_20260605.cpp
@@ -153,6 +154,7 @@ src/otwin/trail/init_landmark_display_20260603.cpp
 src/otwin/trail/init_trail_event_dialog.cpp
 src/otwin/trail/init_trail_game_dialog.cpp
 src/otwin/trail/init_trail_journal_window_20260605.cpp
+src/otwin/trail/init_willamette_valley_summary_dialog.cpp
 src/otwin/trail/insert_ranked_score_20260716.cpp
 src/otwin/trail/inventory_limit_check_20260604.cpp
 src/otwin/trail/journey_state_defaults.cpp
@@ -227,5 +229,12 @@ src/otwin/trail/update_trail_mode_after_action_20260604.cpp
 src/otwin/trail/validate_trail_continue_request.cpp
 src/otwin/trail/wagon_fire_event_20260604.cpp
 src/otwin/trail/welcome_loss_event_setup_20260605.cpp
+src/otwin/trail/willamette_valley_summary_dialog_runtime.cpp
 src/otwin/trail/wild_fruit_event.cpp
 src/otwin/trade/construct_store_dialog_states.cpp
+src/otwin/trade/general_store_dialog_runtime.cpp
+src/otwin/trade/init_general_store_dialog.cpp
+src/otwin/trade/populate_general_store_form.cpp
+src/otwin/trade/store_extension_dialog_runtime.cpp
+src/otwin/trade/trade_offer_dialog_runtime.cpp
+src/otwin/trade/validate_and_commit_general_store_purchase.cpp

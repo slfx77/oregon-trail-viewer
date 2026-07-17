@@ -26,7 +26,7 @@ extern "C" __declspec(dllimport) int __stdcall DestroyWindow(
 #pragma comment(lib, "user32.lib")
 
 extern "C" HWND_00404b30_20260605 g_activeScreenDialogWindow_00404dd0;
-extern "C" int g_saveGameDialogRefreshPending_00404b30 = 0;
+extern "C" int g_generalStorePurchaseCommitted_004390f8;
 extern "C" int g_savedGameTextRefreshPending_00404b30 = 0;
 
 extern "C" int __cdecl OtRiverEnsureScratchBuffer_RealCpp();
@@ -124,7 +124,7 @@ int MenuCommandRangeDispatch_00404b30_20260605::
         }
         if (OtSaveGamePathDialogHelper_0000c880_20260605_Wip(
                 state->main_window) != 0) {
-            g_saveGameDialogRefreshPending_00404b30 = 0;
+            g_generalStorePurchaseCommitted_004390f8 = 0;
         }
         if (IsWindow(g_activeScreenDialogWindow_00404dd0) != 0) {
             PostMessageA(g_activeScreenDialogWindow_00404dd0, 0x0467, 0, 0);

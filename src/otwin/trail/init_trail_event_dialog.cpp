@@ -4,6 +4,8 @@
 #error "This Product source must be compiled with 32-bit MSVC."
 #endif
 
+#include "../graphics/positioned_bitmap_descriptor_state.h"
+
 typedef void* OtHandle_00422120;
 typedef const char* OtResourceId_00422120;
 
@@ -146,35 +148,6 @@ struct TrailEventDialogRuntime_00422120 {
     const char* body_text;
     char reserved_1a[8];
     short vertical_extension_lines;
-};
-
-struct PositionedBitmapDescriptorState_0040ba40 {
-    OtHandle_00422120 bitmap_info_handle;
-    OtHandle_00422120 indexed_pixels_handle;
-    void* bitmap_info;
-    void* indexed_pixels;
-    short left;
-    short top;
-    short width;
-    short height;
-    int left_int;
-    int top_int;
-    int right;
-    int bottom;
-
-    PositionedBitmapDescriptorState_0040ba40();
-    ~PositionedBitmapDescriptorState_0040ba40();
-
-    int OtLoadIndexedBitmapFromResource_0040b870_ProductWip(
-        void* module,
-        short bitmap_resource_id,
-        short left,
-        short top,
-        short width,
-        short height);
-    int OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
-        void* module,
-        short descriptor_id);
 };
 
 struct TrailEventDialogBitmapState_00422120 {

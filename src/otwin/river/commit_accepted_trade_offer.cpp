@@ -5,6 +5,7 @@
 #endif
 
 #include "../trail/trail_event_text_runtime.h"
+#include "../trade/trade_adjustment_list.h"
 
 extern "C" void* __cdecl OtAllocateNewBlock_RealCpp(unsigned int size);
 extern "C" short* __fastcall OtClearEventAdjustmentList_RealCpp(short* adjustments);
@@ -34,15 +35,6 @@ struct TradeJourneyState_0041a430_Product {
     short member_state[5];
 };
 
-struct TradeAdjustmentList_00427d70 {
-    short adjustments[13];
-
-    static void* __cdecl operator new(unsigned int size);
-
-    TradeAdjustmentList_00427d70();
-    void OtApplyEventAdjustmentList_Product_0041a430();
-    void OtApplyLossEventAdjustmentList_Product_0041a660();
-};
 #pragma pack(pop)
 
 extern "C" TradeJourneyState_0041a430_Product* g_journeyState;

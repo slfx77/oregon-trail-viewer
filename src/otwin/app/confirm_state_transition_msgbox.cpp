@@ -5,7 +5,7 @@
 #endif
 
 extern "C" void* g_appInstance;
-extern "C" int g_saveGameDialogRefreshPending_00404b30;
+extern "C" int g_generalStorePurchaseCommitted_004390f8;
 
 typedef int (__stdcall *DialogProc_00403390)(
     void* dialog,
@@ -53,7 +53,8 @@ int StateTransitionConfirmation_00003390::
     register StateTransitionConfirmation_00003390* state = this;
     int accepted = 1;
 
-    if (state->mode == 7 && g_saveGameDialogRefreshPending_00404b30 != 0) {
+    if (state->mode == 7 &&
+        g_generalStorePurchaseCommitted_004390f8 != 0) {
         int response = DialogBoxParamA(
             g_appInstance,
             (const void*)0x00cc,
@@ -64,9 +65,9 @@ int StateTransitionConfirmation_00003390::
         if (response == 0x0134) {
             OtSaveGamePathDialogHelper_0000c880_20260605_Wip(
                 state->parent_window);
-            g_saveGameDialogRefreshPending_00404b30 = 0;
+            g_generalStorePurchaseCommitted_004390f8 = 0;
         } else if (response == 0x0135) {
-            g_saveGameDialogRefreshPending_00404b30 = 0;
+            g_generalStorePurchaseCommitted_004390f8 = 0;
         } else {
             accepted = 0;
         }

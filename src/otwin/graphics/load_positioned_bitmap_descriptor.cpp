@@ -4,6 +4,8 @@
 #error "This match-candidate file must be compiled with 32-bit MSVC."
 #endif
 
+#include "positioned_bitmap_descriptor_state.h"
+
 extern "C" __declspec(dllimport) void* __stdcall FindResourceA(
     void* module,
     const void* resource_name,
@@ -40,60 +42,6 @@ struct PositionedBitmapDescriptorResource_0040ba40 {
     short width;
     short height;
     short bitmap_resource_id;
-};
-
-struct BitmapInfoHeader_0040b870_ProductWip {
-    unsigned int size;
-    int width;
-    int height;
-    unsigned short planes;
-    unsigned short bit_count;
-    unsigned int compression;
-    unsigned int size_image;
-    int x_pels_per_meter;
-    int y_pels_per_meter;
-    unsigned int colors_used;
-    unsigned int colors_important;
-};
-
-struct PositionedBitmapDescriptorState_0040ba40 {
-    void* bitmap_info_handle;
-    void* indexed_pixels_handle;
-    BitmapInfoHeader_0040b870_ProductWip* bitmap_info;
-    unsigned char* indexed_pixels;
-    short left;
-    short top;
-    short width;
-    short height;
-    int left_int;
-    int top_int;
-    int right;
-    int bottom;
-
-    int OtLoadIndexedBitmapFromResourceDependency_0040ba40(
-        void* module,
-        short bitmap_resource_id,
-        short left,
-        short top,
-        short width,
-        short height);
-    int OtLoadIndexedBitmapFromResource_0040b870_ProductWip(
-        void* module,
-        short bitmap_resource_id,
-        short left,
-        short top,
-        short width,
-        short height);
-    int OtLoadIndexedBitmapFromResource_0040b870_ProductWip(
-        void* module,
-        unsigned short bitmap_resource_id,
-        short left,
-        short top,
-        short width,
-        short height);
-    int OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
-        void* module,
-        short descriptor_id);
 };
 
 #pragma pack(pop)

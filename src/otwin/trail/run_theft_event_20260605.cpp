@@ -5,6 +5,7 @@
 #endif
 
 #include "trail_event_text_runtime.h"
+#include "../trade/trade_adjustment_list.h"
 
 extern "C" int __cdecl OtRandomBelow_RealCpp(int upper_bound);
 extern "C" short* __fastcall OtClearEventAdjustmentList_RealCpp(
@@ -49,12 +50,6 @@ struct JourneyState_00417de0_20260605 {
     short food_from_plants;
     short food_from_hunting;
     int cash_cents;
-};
-
-struct TradeAdjustmentList_00427d70 {
-    short adjustments[13];
-
-    void OtApplyLossEventAdjustmentList_Product_0041a660();
 };
 
 struct EventAdjustmentList_00417de0_20260605 {

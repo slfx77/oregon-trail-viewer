@@ -152,11 +152,14 @@ extern "C" void* g_optionMenuFont_004390d4_00405320;
 extern "C" void* g_dialogFont_004390d8_00405320;
 
 #pragma data_seg(".otdat")
-extern "C" int g_applicationBusyCursor_004044f0 = 0;
+// These are the canonical DAT_00439100 and DAT_004390c0 slots consumed by
+// the dialog callbacks as well as initialized here.  Keeping one Product
+// definition prevents the runtime lifecycle and callbacks from observing
+// different copies of the original globals.
+extern "C" int g_appBusyCursorActive_Product_004034d0;
 extern "C" int g_resourceLibrarySoundMode_004044f0 = 0;
-extern "C" void* g_paletteBackgroundBrush_004044f0 = 0;
+extern "C" void* g_sharedDialogBackgroundBrush_004390c0;
 extern "C" void* g_paletteWhiteBrush_004044f0 = 0;
-extern "C" void* g_applicationOptionalBrush_004044f0 = 0;
 #pragma data_seg()
 
 #pragma code_seg(".otsem")
@@ -240,17 +243,17 @@ static void OtRegisterAndCreateMainWindow_004044f0(
 void MainWindowRuntimeObject_00405a40::
     OtInitPaletteBrushes_Product_00403530()
 {
-    register MainWindowRuntimeObject_00405a40* runtime = this;
+    MainWindowRuntimeObject_00405a40* runtime = this;
     void* dc = GetDC(runtime->main_window);
     SelectPalette(dc, g_gamePalette, 0);
     UnrealizeObject(g_gamePalette);
     RealizePalette(dc);
 
     if (g_usesIndexedColorDisplay != 0) {
-        g_paletteBackgroundBrush_004044f0 =
+        g_sharedDialogBackgroundBrush_004390c0 =
             CreateSolidBrush(0x0288f4fcul);
     } else {
-        g_paletteBackgroundBrush_004044f0 =
+        g_sharedDialogBackgroundBrush_004390c0 =
             CreateSolidBrush(GetNearestColor(dc, 0x0088f4fcul));
     }
     g_paletteWhiteBrush_004044f0 = CreateSolidBrush(0x00fffffful);
@@ -264,7 +267,7 @@ void MainWindowRuntimeObject_00405a40::
 
 MainWindowRuntimeObject_00405a40::MainWindowRuntimeObject_00405a40()
 {
-    g_applicationBusyCursor_004044f0 = 1;
+    g_appBusyCursorActive_Product_004034d0 = 1;
     SetCursor(LoadCursorA(0, reinterpret_cast<const void*>(0x7f02)));
 
     main_window = 0;
@@ -340,7 +343,7 @@ MainWindowRuntimeObject_00405a40::MainWindowRuntimeObject_00405a40()
 
 MainWindowRuntimeObject_00405a40::~MainWindowRuntimeObject_00405a40()
 {
-    g_applicationBusyCursor_004044f0 = 1;
+    g_appBusyCursorActive_Product_004034d0 = 1;
     SetCursor(LoadCursorA(0, reinterpret_cast<const void*>(0x7f02)));
 
     if (g_resourceModule != 0) {
@@ -349,14 +352,14 @@ MainWindowRuntimeObject_00405a40::~MainWindowRuntimeObject_00405a40()
     }
     DeleteObject(g_optionMenuFont_004390d4_00405320);
     DeleteObject(g_dialogFont_004390d8_00405320);
-    if (g_paletteBackgroundBrush_004044f0 != 0) {
-        DeleteObject(g_paletteBackgroundBrush_004044f0);
+    if (g_sharedDialogBackgroundBrush_004390c0 != 0) {
+        DeleteObject(g_sharedDialogBackgroundBrush_004390c0);
     }
     if (g_paletteWhiteBrush_004044f0 != 0) {
         DeleteObject(g_paletteWhiteBrush_004044f0);
     }
-    if (g_applicationOptionalBrush_004044f0 != 0) {
-        DeleteObject(g_applicationOptionalBrush_004044f0);
+    if (g_gamePalette != 0) {
+        DeleteObject(g_gamePalette);
     }
 
     if (active_overlay != 0) {

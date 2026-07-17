@@ -6,6 +6,7 @@
 
 #include "trail_event_context_source.h"
 #include "trail_event_text_runtime.h"
+#include "../trade/trade_adjustment_list.h"
 
 extern "C" int __cdecl OtRandomBelow_RealCpp(int upper_bound);
 extern "C" short* __fastcall OtClearEventAdjustmentList_RealCpp(
@@ -26,12 +27,6 @@ void __cdecl operator delete(void* block);
 struct EventAdjustmentListFormatter_0041a320 {
     short OtFormatEventAdjustmentList_0041a320_RealCpp(
         const char* person_event_text);
-};
-
-struct TradeAdjustmentList_00427d70 {
-    short adjustments[13];
-
-    void OtApplyEventAdjustmentList_Product_0041a430();
 };
 
 #pragma pack(push, 1)

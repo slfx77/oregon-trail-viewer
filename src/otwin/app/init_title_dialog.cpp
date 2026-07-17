@@ -6,6 +6,8 @@
 
 #include <string.h>
 
+#include "../graphics/positioned_bitmap_descriptor_state.h"
+
 #pragma intrinsic(memset)
 
 typedef void* OtHandle_0041c410;
@@ -94,28 +96,6 @@ extern "C" int g_cdMediaMode_00439108;
 extern "C" int g_titleThemeEnabled_004390ec = 0;
 
 #pragma pack(push, 1)
-struct PositionedBitmapDescriptorState_0040ba40 {
-    OtHandle_0041c410 bitmap_info_handle;
-    OtHandle_0041c410 indexed_pixels_handle;
-    void* bitmap_info;
-    void* indexed_pixels;
-    short left;
-    short top;
-    short width;
-    short height;
-    int left_int;
-    int top_int;
-    int right;
-    int bottom;
-
-    PositionedBitmapDescriptorState_0040ba40();
-    ~PositionedBitmapDescriptorState_0040ba40();
-
-    int OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
-        void* module,
-        short descriptor_id);
-};
-
 struct TitleLeaderboardEntry_0041c410 {
     char primary[20];
     char secondary[11];
@@ -126,19 +106,6 @@ struct TitleLeaderboardState_0042fd80 {
     TitleLeaderboardEntry_0041c410 entries[10];
 
     TitleLeaderboardState_0042fd80();
-};
-
-struct RectResource_0040b690 {
-    long left;
-    long top;
-    long right;
-    long bottom;
-
-    RectResource_0040b690();
-
-    int OtLoadRectFromResource_RealCpp(
-        void* instance,
-        const void* resource_id);
 };
 
 struct TitleDialogState_0041c410 {

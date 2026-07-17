@@ -5,47 +5,9 @@
 #error "This match-candidate file must be compiled with 32-bit MSVC."
 #endif
 
+#include "general_store_dialog_state.h"
+
 #pragma pack(push, 1)
-struct PositionedBitmapDescriptorState_0040ba40 {
-    void* bitmap_info_handle;
-    void* indexed_pixels_handle;
-    void* bitmap_info;
-    void* indexed_pixels;
-    short x;
-    short y;
-    short width;
-    short height;
-    int x_mirror;
-    int y_mirror;
-    int right;
-    int bottom;
-
-    PositionedBitmapDescriptorState_0040ba40();
-    ~PositionedBitmapDescriptorState_0040ba40();
-};
-
-struct RawIndexedBitmapState_0040b710 {
-    void* bitmap_info_handle;
-    void* indexed_pixels_handle;
-    void* bitmap_info;
-    void* indexed_pixels;
-
-    RawIndexedBitmapState_0040b710();
-};
-
-struct GeneralStoreDialogState_00407340_Product {
-    PositionedBitmapDescriptorState_0040ba40 bitmap_0;
-    PositionedBitmapDescriptorState_0040ba40 bitmap_1;
-    PositionedBitmapDescriptorState_0040ba40 bitmap_2;
-    PositionedBitmapDescriptorState_0040ba40 bitmap_3;
-    PositionedBitmapDescriptorState_0040ba40 bitmap_4;
-    PositionedBitmapDescriptorState_0040ba40 bitmap_5;
-    PositionedBitmapDescriptorState_0040ba40 bitmap_6;
-    RawIndexedBitmapState_0040b710 store_backdrop;
-
-    GeneralStoreDialogState_00407340_Product();
-};
-
 struct StoreExtensionDialogState_004096b0_Product {
     PositionedBitmapDescriptorState_0040ba40 bitmap_0;
     PositionedBitmapDescriptorState_0040ba40 bitmap_1;
@@ -72,24 +34,16 @@ struct TradeOfferDialogState_0040d580_Product {
 };
 #pragma pack(pop)
 
-RawIndexedBitmapState_0040b710::RawIndexedBitmapState_0040b710()
-    : bitmap_info_handle(0),
-      indexed_pixels_handle(0),
-      bitmap_info(0),
-      indexed_pixels(0)
-{
-}
-
 typedef char OtStoreBitmapSizeMustBe40[
     sizeof(PositionedBitmapDescriptorState_0040ba40) == 0x28 ? 1 : -1];
 typedef char OtGeneralStoreLastBitmapOffsetMustBef0[
-    (unsigned int)&(((GeneralStoreDialogState_00407340_Product*)0)->bitmap_6) ==
-            0x0f0
+    (unsigned int)&(((GeneralStoreDialogState_00407340_Product*)0)->
+        dialog_backdrop) == 0x0f0
         ? 1
         : -1];
 typedef char OtGeneralStoreBackdropOffsetMustBe118[
     (unsigned int)&(((GeneralStoreDialogState_00407340_Product*)0)->
-        store_backdrop) == 0x118
+        backdrop_fill_rect) == 0x118
         ? 1
         : -1];
 typedef char OtGeneralStoreDialogStateSizeMustBe128[
