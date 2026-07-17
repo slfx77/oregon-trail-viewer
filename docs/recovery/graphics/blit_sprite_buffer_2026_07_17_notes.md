@@ -29,6 +29,14 @@ VC4's readable Product lowering interleaves those loads and reloads the device
 context from a different stack offset.  This shifts the import call and
 epilogue, so the structural bytes cannot be masked.
 
-Revisit only with new evidence for an authentic coordinate aggregate or API
-wrapper that naturally produces the original argument lifetime graph in an
-isolated Product TU.
+One final authentic compile-context hypothesis was also tested. The original
+places the live bitmap-info cleanup between the sprite constructor and blit,
+so the already-accepted cleanup was moved from `utility_stubs.cpp` into the
+sprite owner TU without wrappers, dummy code, or padding. The cleanup remained
+exact after its two import masks, but the blit remained byte-for-byte at
+39/199. Both source files were restored exactly. This raises the supported
+meaningful-variant count to 18 and closes the owner-TU revisit condition.
+
+Revisit only with new evidence for an authentic coordinate abstraction or
+API-level type that naturally produces the original argument lifetime graph;
+do not retry function-order changes or use unrelated TU context.

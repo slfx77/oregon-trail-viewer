@@ -1,18 +1,27 @@
-# OtUpdateTrailViewportRouteStripState clean VC4 audit - 2026-07-16
+# OtUpdateTrailViewportRouteStripState clean VC4 audit - 2026-07-17
 
 Target: `Oregon32.exe` RVA `0x00006f70`, size `0x87` (135 bytes,
 39 instructions).
 
-The current Product implementation in
-`src/otwin/trail/trail_viewport_route_strip.cpp` remains the best policy-clean
-VC4 `/O1` candidate. It preserves the original function size and instruction
-count. A linked comparison reports 12 raw differing bytes. The direct loader
-call remains a same-offset operand at `25-28`, but the journey-state operand
-moved in the candidate and cannot be normalized at original offsets `79-82`.
-After the one paired operand mask, nine hard bytes remain across 131 compared
-bytes.
+The Product implementation in
+`src/otwin/trail/trail_viewport_route_strip.cpp` has the original function
+size, instruction count, ABI, branch topology, object offsets, and arithmetic.
+It now embeds the canonical 0x28-byte positioned-bitmap layout at owner offset
+`+0x278`, reads its signed width at owner offset `+0x28c`, and calls
+`OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp` directly.
 
-The residual is one independent-instruction scheduling choice:
+That dependency correction removes a synthetic wrapper which previously hid
+behind the masked call. Object relocation review proves the candidate rel32 at
+function offset `0x18` now names the canonical loader, matching the original
+target at `0x0040ba40`. The manifest mask `25-28` covers only the complete
+direct-call displacement; its non-import target identity was reviewed
+manually.
+
+The canonical source has 17 raw differing bytes. After the four-byte call
+mask, 13 hard bytes remain across 131 compared bytes. Four are two ModR/M
+displacements caused by VC4 reversing the two commutative foreground-boundary
+subtractions after the wrapper was removed. The other nine are the established
+independent-instruction scheduling choice:
 
 ```asm
 ; original
@@ -26,25 +35,22 @@ mov ecx,[g_journeyState]
 movsx ecx,word ptr [ecx+8Ah]
 ```
 
-The rest of the 135-byte body is aligned. Because the reordered opcodes are
-real code bytes rather than relocatable operands, the row must remain WIP.
+An official opposite-source-order trial left both subtraction instructions in
+the same candidate order, so it did not recover the four added bytes. Earlier
+clean probes covered plain and const locals, a const reference, separate
+progress and clip values, comma sequencing, placement aggregates, typed global
+storage forms, and documented optimizer modes. The only historical spelling
+that closed the journey-load schedule used `volatile` solely for code
+generation and remains prohibited.
 
-Archived source variants explain the historical exact schedule: the global
-pointer object was declared `volatile`. That forces the load ahead of the
-subtraction, but volatility used only to constrain code generation is outside
-the current semantic-source policy and was not restored.
+The canonical direct-loader and bitmap-width corrections are retained because
+they fix dependency and field identity without fake work. The function remains
+WIP and frozen for byte shaping. Revisit only with authentic global-storage,
+owner-layout, or higher-level expression evidence that naturally changes both
+remaining schedules; do not reintroduce the wrapper or use volatility, dead
+operations, dummy dependencies, translation-unit entropy, or assembly.
 
-Clean probes included a plain and const journey local, a const reference,
-separate progress-value and multiplication statements, an adjusted-clip
-value, comma-expression sequencing, meaningful placement-input aggregates,
-typed one-pointer global storage with member/dereference/subscript accessors,
-and documented VC4 optimizer toggles. The optimizer either folded these back
-to the five-byte plateau or changed already-matching arithmetic scheduling.
-No `register`, `volatile`, inline assembly, dummy dependency, dead operation,
-or translation-unit entropy was retained.
-
-The source was left unchanged. The manifest later removed `79-82` when paired
-candidate-side operand validation exposed that stale mask. Isolated probe
-objects and the baseline disassembly are under
-`a/route_strip_clean_lifetime`; the linked comparison used
-`a/wave50_hunt_spawn/product`.
+Focused evidence is under
+`artifacts/otmatch/sessions/55pct-v2/lanes/route-strip-canonical-loader`, and
+the schema-4 boundary is
+`artifacts/otmatch/sessions/55pct-v2/working-wave/vc40/function-match-results-canonical-route.csv`.

@@ -25,8 +25,6 @@ struct HuntState_00412dd0 {
 #pragma pack(pop)
 
 extern "C" int __cdecl OtRandomBelow_RealCpp(int upper_bound);
-extern "C" int __stdcall OtRollHuntTargetSpawnChance_004128c0_RealCpp(
-    int target_type);
 extern "C" __declspec(dllimport) OtHuntTick __stdcall timeGetTime();
 
 #pragma comment(lib, "winmm.lib")
@@ -53,7 +51,7 @@ void HuntRuntimeState_004122b0_Product::
     register int target_type;
     register int y;
     int slot;
-    register HuntSprite_004122b0_Product* sprite;
+    register HuntSprite_004122b0_Product** sprite_slot;
     OtHuntTick now;
 
     state = this;
@@ -129,7 +127,7 @@ void HuntRuntimeState_004122b0_Product::
     }
 
     state->last_spawn_tick = now;
-    if (!OtRollHuntTargetSpawnChance_004128c0_RealCpp(target_type)) {
+    if (!state->OtRollHuntTargetSpawnChance_004128c0_RealCpp(target_type)) {
         return;
     }
 
@@ -165,50 +163,50 @@ void HuntRuntimeState_004122b0_Product::
         return;
     }
 
-    sprite = state->sprite_slots[slot];
+    sprite_slot = &state->sprite_slots[slot];
     if (side_variant == 0) {
-        sprite->draw_order_key =
+        (*sprite_slot)->draw_order_key =
             (short)(left_height[target_type] + y - 5);
-        sprite->state = 1;
-        sprite->source_pixels =
+        (*sprite_slot)->state = 1;
+        (*sprite_slot)->source_pixels =
             (unsigned char*)state->target_sprite_pixels[selected_slot * 2];
-        sprite->width = (unsigned short)left_width[target_type];
-        sprite->height = (unsigned short)left_height[target_type];
+        (*sprite_slot)->width = (unsigned short)left_width[target_type];
+        (*sprite_slot)->height = (unsigned short)left_height[target_type];
     } else {
-        sprite->draw_order_key =
+        (*sprite_slot)->draw_order_key =
             (short)(right_height[target_type] + y - 5);
-        sprite->state = 1;
-        sprite->source_pixels = (unsigned char*)
+        (*sprite_slot)->state = 1;
+        (*sprite_slot)->source_pixels = (unsigned char*)
             state->target_sprite_pixels[selected_slot * 2 + 1];
-        sprite->width = (unsigned short)right_width[target_type];
-        sprite->height = (unsigned short)right_height[target_type];
+        (*sprite_slot)->width = (unsigned short)right_width[target_type];
+        (*sprite_slot)->height = (unsigned short)right_height[target_type];
     }
 
-    sprite->source_columns_per_row =
+    (*sprite_slot)->source_columns_per_row =
         (unsigned short)frame_count[target_type];
-    sprite->animation_frame = 0;
-    sprite->transparent_index = 0xe1;
-    sprite->tick_interval = (OtHuntTick)tick_interval[target_type];
-    sprite->target_type = (unsigned short)target_type;
-    sprite->y = (short)y;
+    (*sprite_slot)->animation_frame = 0;
+    (*sprite_slot)->transparent_index = 0xe1;
+    (*sprite_slot)->tick_interval = (OtHuntTick)tick_interval[target_type];
+    (*sprite_slot)->target_type = (unsigned short)target_type;
+    (*sprite_slot)->y = (short)y;
 
     if (target_type != 2) {
         if (OtRandomBelow_RealCpp(2) == 0) {
-            sprite->x = -60;
-            sprite->trajectory_mode = 0;
+            (*sprite_slot)->x = -60;
+            (*sprite_slot)->trajectory_mode = 0;
         } else {
-            sprite->x = 640;
-            sprite->trajectory_mode = 1;
+            (*sprite_slot)->x = 640;
+            (*sprite_slot)->trajectory_mode = 1;
         }
     } else if (state->target_side == 0) {
-        sprite->x = -60;
-        sprite->trajectory_mode = 0;
+        (*sprite_slot)->x = -60;
+        (*sprite_slot)->trajectory_mode = 0;
     } else {
-        sprite->x = 640;
-        sprite->trajectory_mode = 1;
+        (*sprite_slot)->x = 640;
+        (*sprite_slot)->trajectory_mode = 1;
     }
 
-    reinterpret_cast<SpriteBlitter_00410660_Product*>(sprite)->
+    reinterpret_cast<SpriteBlitter_00410660_Product*>(*sprite_slot)->
         OtResetSpriteBlitterBitmapInfo_Product_004107b0();
 }
 

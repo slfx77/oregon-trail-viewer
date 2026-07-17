@@ -80,7 +80,7 @@ RiverTradeDialogState_004277b0_20260604::
 
     state->field_4c = zero;
     state->field_50 = zero;
-    state->raw_background = new RawIndexedBitmap_00410490_Product(
+    state->raw_background = ::new RawIndexedBitmap_00410490_Product(
         g_appInstance,
         0x21d,
         0x180,
@@ -132,13 +132,13 @@ RiverTradeDialogState_004277b0_20260604::
         state->field_48 = zero;
         state->field_44 = zero;
         do {
-            *sprite_slot = new SpriteBlitter_00410660_Product;
+            *sprite_slot = ::new SpriteBlitter_00410660_Product;
             ++sprite_slot;
             ++sprite_count;
         } while (sprite_count < 4);
     }
 
-    state->summary_sprite = new SpriteBlitter_00410660_Product;
+    state->summary_sprite = ::new SpriteBlitter_00410660_Product;
 
     {
         const void* resource_name = (const void*)0x0c1c;

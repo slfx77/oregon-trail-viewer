@@ -4,6 +4,8 @@
 #error "This recovered runtime requires 32-bit MSVC."
 #endif
 
+#include "hunt_runtime_state.h"
+
 #pragma pack(push, 1)
 struct HuntSpawnJourneyState_004128c0_Product {
     char reserved_000[0x54];
@@ -75,8 +77,8 @@ private:
  * Recent travel distance scales ordinary targets; the special probability-five
  * entry instead requires at least 400 journey cash units.
  */
-extern "C" int __stdcall OtRollHuntTargetSpawnChance_004128c0_RealCpp(
-    int target_type)
+int HuntRuntimeState_004122b0_Product::
+OtRollHuntTargetSpawnChance_004128c0_RealCpp(int target_type)
 {
     int distance_scale;
     int table_index_by_target[10];

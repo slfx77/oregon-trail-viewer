@@ -96,15 +96,18 @@ single-value cursor enum from the same shape produced the identical object,
 confirming that this was whole-function allocator drift rather than a
 literal-specific correction.
 
-The Product source was again restored exactly: source SHA-256
-`0eaba03dded3e33d1215e19a68fd284b4116fa414150e7f7316d715ade3cb67d`,
+The Product code shape remains the stable clean baseline. A later semantic
+data-identity correction replaced a generic toll-failure string with the
+original Barlow Toll Road / Columbia River message; it does not alter the
+relocation-normalized instruction schedule. Current source SHA-256 is
+`d8f01632777c21bb6dde5105c92682b4ae565c7e7cccf37bd4014f8a4120afc1`,
 with the stable 1,714-byte `.otsem` SHA-256
 `aef13bf01b3ba9f1be9927176ebeb5594d2c842ecec09f3b4a78eaf0259340e0`.
 
 ## Disposition
 
-The Product source was restored byte-for-byte to the stable clean baseline,
-and the manifest row remains an honest `wip` with no masks.  Closing the row
-from here would require masking ModR/M bytes or introducing a prohibited
-allocator nudge, so this function should remain frozen until new source-level
-evidence appears.
+The manifest row remains an honest `wip` with no masks. The semantic message
+correction is retained, while the code-generation plateau is unchanged.
+Closing the row from here would require masking ModR/M bytes or introducing a
+prohibited allocator nudge, so this function should remain frozen until new
+source-level evidence appears.

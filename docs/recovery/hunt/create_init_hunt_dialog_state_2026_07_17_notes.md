@@ -35,3 +35,12 @@ stale recovery probe, or mask was used.
 Revisit only with new evidence for an authentic selected-target aggregate,
 initializer abstraction, or caller-visible alias that requires VC4 to retain
 both `ecx` and `edi` array bases.
+
+The 2026-07-17 semantic-cleanup link changed this maskless function's linked
+snapshot hash after an authentic Hunt member-ABI correction elsewhere in the
+Product graph. A fresh extraction confirms the residual is still exactly
+526/1064 and the retained source hash is unchanged. The current candidate PE
+is `cd618227a7b757051455063969a47937262c8a8b375fe2d8389b4d33aa0f940c`;
+the current function SHA-256 is
+`dc2b2bde1b5e4fa5a8fbf177433dbf9e87a2038d124430ee971a0a729322ddb3`.
+This refresh changes freeze provenance only, not the disposition or source.

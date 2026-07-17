@@ -87,6 +87,7 @@ struct HuntRuntimeState_004122b0_Product {
     }
 
     int OtChooseHuntSceneResourceId_Product();
+    int OtRollHuntTargetSpawnChance_004128c0_RealCpp(int target_type);
     void OtSpawnRandomHuntTarget_004129d0_Product();
     void OtRemoveHuntSpriteSlot_Product(int slot_index);
     int OtAdvanceHuntTargetPathing_00413030_Product(int slot_index);

@@ -217,7 +217,8 @@ static const char kTrailDivideAllocationMessage_0041c980[] =
 static const char kTrailDivideAllocationCaption_0041c980[] =
     "Trail Divides";
 static const char kTrailDivideTollMessage_0041c980[] =
-    "You don't have enough money for this route.";
+    "You don't have enough money for the Barlow Toll Road.  "
+    "You will have to raft down the Columbia River.";
 static const char kTrailDivideTollCaption_0041c980[] =
     "Too Expensive";
 

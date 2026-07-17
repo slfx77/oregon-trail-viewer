@@ -63,7 +63,7 @@ OtSelectRouteLocationBitmapResourceId_RealCpp(void* route);
 
 #pragma pack(push, 1)
 struct RouteDescriptor_0042cbc0_ProductWip {
-    short route_id;
+    unsigned short route_id;
     char reserved_002[0x0c];
     short first_crossing_option;
     short second_crossing_option;
@@ -172,7 +172,7 @@ int TrailRiverDecisionState_0042cbc0_ProductWip::
     JourneyState_0042cbc0_ProductWip* journey;
     short choice = 0;
     int crossing_delay_or_status;
-    short final_delay_days;
+    int final_delay_days;
 
     this->travel_submode = 2;
     this->river_crossing_mode = 1;
