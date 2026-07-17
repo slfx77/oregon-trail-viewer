@@ -431,6 +431,27 @@ powershell -NoProfile -ExecutionPolicy Bypass `
   -File tools\otmatch\test-wip-queue-contract.ps1
 ```
 
+When a WIP row may already have a better semantic implementation elsewhere in
+the candidate graph, sweep the linker map before starting a new source-shaping
+lane:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File tools\otmatch\find-wip-alternate-candidates.ps1 `
+  -CandidatePath artifacts\otmatch\vc40\otwin-match-candidates.dll `
+  -CandidateMapPath artifacts\otmatch\vc40\otwin-match-candidates.map
+```
+
+The sweep reads function symbols from every linker code segment (including the
+Product `.otsem` segment), and uses both the manifest identity and its selected
+`candidate_symbol` when matching generic `FUN_...` rows. Verify those discovery
+contracts without requiring original binaries or a VC4 build with:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File tools\otmatch\find-wip-alternate-candidates.ps1 -SelfTest
+```
+
 For repeatable source-shaping trials, write a JSON plan that binds the intended
 promotion identity and boundary, points at one WIP source file, the original
 RVA/size and candidate symbol, and records meaningful hypotheses:

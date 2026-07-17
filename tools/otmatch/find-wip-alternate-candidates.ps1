@@ -12,7 +12,8 @@ param(
     [int]$MaxMaskedDiff = -1,
     [switch]$ApplyMasks,
     [switch]$IncludeExact,
-    [switch]$AllFunctionSymbols
+    [switch]$AllFunctionSymbols,
+    [switch]$SelfTest
 )
 
 $ErrorActionPreference = "Stop"
@@ -146,6 +147,11 @@ function Convert-ToNeedle([string]$Value) {
     return ($Value -replace '[^A-Za-z0-9]', '').ToLowerInvariant()
 }
 
+function Get-BaseCandidateSymbol([string]$CandidateSymbol) {
+    return ($CandidateSymbol -replace `
+        '\s*\+\s*(?:0x[0-9a-fA-F]+|[0-9]+)\s*$', '')
+}
+
 function Get-RowNeedles($Row) {
     $originalRva = Convert-HexNumber $Row.original_rva
     $originalVa = Convert-HexNumber $Row.original_va
@@ -162,13 +168,27 @@ function Get-RowNeedles($Row) {
         $needles.Add($normalized)
     }
 
+    # Generic FUN_/switch-fragment manifest names often have no semantic text
+    # in common with their Product candidate. Include the selected decorated
+    # symbol (without an optional interior-function offset) so those rows and
+    # their semantic alternates are not silently absent from the sweep.
+    $candidateSymbol = Get-BaseCandidateSymbol ([string]$Row.candidate_symbol)
+    $normalizedCandidateSymbol = Convert-ToNeedle $candidateSymbol
+    if ($normalizedCandidateSymbol.Length -ge 9) {
+        $needles.Add($normalizedCandidateSymbol)
+    }
+
     return @($needles | Select-Object -Unique)
 }
 
 function Get-MapSymbols([string]$MapPath, [uint64]$ImageBase) {
     $symbols = New-Object System.Collections.Generic.List[object]
     foreach ($line in Get-Content -LiteralPath $MapPath) {
-        if ($line -match '^\s*0001:[0-9a-fA-F]+\s+(\S+)\s+([0-9a-fA-F]+)\s+f\s+(.+)$') {
+        # Product semantic functions may live in additional executable code
+        # segments such as .otsem (0002), so do not silently restrict the
+        # alternate sweep to the linker's first segment. The map's `f` marker
+        # and the PE-backed RVA read below remain the authority for functions.
+        if ($line -match '^\s*[0-9a-fA-F]{4}:[0-9a-fA-F]+\s+(\S+)\s+([0-9a-fA-F]+)\s+f\s+(.+)$') {
             $symbol = $Matches[1]
             $va = [uint64]::Parse(
                 $Matches[2],
@@ -206,6 +226,50 @@ function Get-MapSymbols([string]$MapPath, [uint64]$ImageBase) {
     }
 
     return $ordered
+}
+
+function Invoke-SelfTest {
+    $temporaryMap = Join-Path ([System.IO.Path]::GetTempPath()) `
+        ("otwin-alternate-map-{0}.map" -f [Guid]::NewGuid().ToString("N"))
+    try {
+        @(
+            " 0001:00000000 ?OtFirstRealCpp@@YAXXZ 00401000 f first.obj",
+            " 0002:00000000 ?OtProductSemantic@@YAXXZ 00402000 f product.obj"
+        ) | Set-Content -LiteralPath $temporaryMap -Encoding ASCII
+
+        $symbols = @(Get-MapSymbols $temporaryMap ([uint64]0x00400000))
+        if ($symbols.Count -ne 2 -or
+            -not ($symbols | Where-Object {
+                $_.Symbol -ceq "?OtProductSemantic@@YAXXZ" -and
+                $_.Rva -eq [uint64]0x2000
+            })) {
+            throw "Map parsing contract failed to retain a function in segment 0002."
+        }
+
+        $row = [pscustomobject]@{
+            original_rva = "0x00002000"
+            original_va = "0x00402000"
+            name = "FUN_00402000_00002000"
+            candidate_symbol = "?OtProductSemantic@@YAXXZ + 0x4"
+        }
+        $expectedNeedle = Convert-ToNeedle "?OtProductSemantic@@YAXXZ"
+        if (-not ((Get-RowNeedles $row) -contains $expectedNeedle)) {
+            throw "Manifest candidate-symbol contract failed for a generic FUN_ row."
+        }
+        if ((Get-BaseCandidateSymbol ([string]$row.candidate_symbol)) -cne
+            "?OtProductSemantic@@YAXXZ") {
+            throw "Interior candidate-symbol offset was not normalized."
+        }
+
+        Write-Host "Alternate-candidate scanner contract passed."
+    } finally {
+        Remove-Item -LiteralPath $temporaryMap -Force -ErrorAction SilentlyContinue
+    }
+}
+
+if ($SelfTest) {
+    Invoke-SelfTest
+    return
 }
 
 $manifestFullPath = Resolve-RepoPath $ManifestPath
@@ -275,7 +339,8 @@ foreach ($row in $rows) {
                     Size = $size
                     DiffCount = $rawDiff
                     MaskedDiffCount = $maskedDiff
-                    Selected = ($candidateSymbol.Symbol -eq $row.candidate_symbol)
+                    Selected = ($candidateSymbol.Symbol -ceq
+                        (Get-BaseCandidateSymbol ([string]$row.candidate_symbol)))
                     CandidateSymbol = $candidateSymbol.Symbol
                     CandidateSpan = $candidateSymbol.Span
                     Object = $candidateSymbol.Object
@@ -290,7 +355,8 @@ foreach ($row in $rows) {
                 Size = $size
                 DiffCount = 2147483647
                 MaskedDiffCount = 2147483647
-                Selected = ($candidateSymbol.Symbol -eq $row.candidate_symbol)
+                Selected = ($candidateSymbol.Symbol -ceq
+                    (Get-BaseCandidateSymbol ([string]$row.candidate_symbol)))
                 CandidateSymbol = $candidateSymbol.Symbol
                 CandidateSpan = $candidateSymbol.Span
                 Object = $candidateSymbol.Object
