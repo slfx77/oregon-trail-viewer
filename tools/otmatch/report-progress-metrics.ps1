@@ -17,7 +17,17 @@ param(
 
     [string]$ManifestProgram = "Oregon32.exe",
     [switch]$IncludeNonText,
-    [switch]$RequireProductReachability
+    [switch]$RequireProductReachability,
+
+    # A nonzero value turns the policy-compliant instruction percentage into
+    # an executable milestone gate. The normal report remains informational.
+    [ValidateRange(0.0, 100.0)]
+    [double]$RequireInstructionPercent = 0.0,
+
+    # Optional machine-readable evidence for recovery-wave checkpoint ledgers.
+    # The file is written atomically only after every requested policy gate
+    # passes.
+    [string]$SummaryJsonPath = ""
 )
 
 $ErrorActionPreference = "Stop"
@@ -91,6 +101,214 @@ function Get-FileSha256Hex([string]$Path) {
     finally {
         $sha.Dispose()
         $stream.Dispose()
+    }
+}
+
+function Get-BytesSha256Hex([byte[]]$Bytes) {
+    $sha = [System.Security.Cryptography.SHA256]::Create()
+    try {
+        return (($sha.ComputeHash($Bytes) | ForEach-Object {
+            $_.ToString("x2")
+        }) -join "")
+    }
+    finally {
+        $sha.Dispose()
+    }
+}
+
+function Convert-InputBytesToText([byte[]]$Bytes) {
+    if ($Bytes.Length -ge 2 -and $Bytes[0] -eq 0xff -and $Bytes[1] -eq 0xfe) {
+        return [System.Text.Encoding]::Unicode.GetString(
+            $Bytes, 2, $Bytes.Length - 2)
+    }
+    if ($Bytes.Length -ge 2 -and $Bytes[0] -eq 0xfe -and $Bytes[1] -eq 0xff) {
+        return [System.Text.Encoding]::BigEndianUnicode.GetString(
+            $Bytes, 2, $Bytes.Length - 2)
+    }
+    if ($Bytes.Length -ge 3 -and $Bytes[0] -eq 0xef -and
+        $Bytes[1] -eq 0xbb -and $Bytes[2] -eq 0xbf) {
+        return [System.Text.Encoding]::UTF8.GetString(
+            $Bytes, 3, $Bytes.Length - 3)
+    }
+    return [System.Text.Encoding]::UTF8.GetString($Bytes)
+}
+
+function New-InputSnapshot([string]$Path, [string]$Description) {
+    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) {
+        throw "$Description not found: $Path"
+    }
+
+    $resolvedPath = (Resolve-Path -LiteralPath $Path).Path
+    $bytes = [System.IO.File]::ReadAllBytes($resolvedPath)
+    return [pscustomobject][ordered]@{
+        description = $Description
+        path = $resolvedPath
+        sha256 = Get-BytesSha256Hex $bytes
+        text = Convert-InputBytesToText $bytes
+    }
+}
+
+function ConvertFrom-InputCsv($Snapshot) {
+    return @(([string]$Snapshot.text) | ConvertFrom-Csv)
+}
+
+function Get-InputLines($Snapshot) {
+    $reader = New-Object System.IO.StringReader ([string]$Snapshot.text)
+    $lines = New-Object System.Collections.ArrayList
+    try {
+        while ($null -ne ($line = $reader.ReadLine())) {
+            [void]$lines.Add($line)
+        }
+    }
+    finally {
+        $reader.Dispose()
+    }
+    return @($lines)
+}
+
+function Assert-InputSnapshotsUnchanged([object[]]$Snapshots) {
+    foreach ($snapshot in $Snapshots) {
+        if (-not (Test-Path -LiteralPath $snapshot.path -PathType Leaf)) {
+            throw (("Metrics input changed during reporting: {0} was removed " +
+                "('{1}').") -f $snapshot.description, $snapshot.path)
+        }
+        $currentHash = Get-FileSha256Hex ([string]$snapshot.path)
+        if ($currentHash -cne [string]$snapshot.sha256) {
+            throw (("Metrics input changed during reporting: {0} ('{1}').") -f
+                $snapshot.description, $snapshot.path)
+        }
+    }
+}
+
+function Get-TextSha256Hex([string[]]$Lines) {
+    $text = ($Lines -join "`n") + "`n"
+    $bytes = [System.Text.Encoding]::UTF8.GetBytes($text)
+    $sha = [System.Security.Cryptography.SHA256]::Create()
+    try {
+        return (($sha.ComputeHash($bytes) | ForEach-Object {
+            $_.ToString("x2")
+        }) -join "")
+    }
+    finally {
+        $sha.Dispose()
+    }
+}
+
+function Resolve-OutputFilePath([string]$Path) {
+    if ([System.IO.Path]::IsPathRooted($Path)) {
+        return [System.IO.Path]::GetFullPath($Path)
+    }
+
+    return [System.IO.Path]::GetFullPath((Join-Path $repoRoot $Path))
+}
+
+function Assert-SafeSummaryOutputPath([string]$ResolvedPath) {
+    $allowedRoot = $null
+    foreach ($candidateRoot in @(
+            (Join-Path $repoRoot "a"),
+            (Join-Path $repoRoot "artifacts"))) {
+        $candidateRoot = [System.IO.Path]::GetFullPath($candidateRoot)
+        $candidatePrefix = $candidateRoot.TrimEnd('\', '/') +
+            [System.IO.Path]::DirectorySeparatorChar
+        if ($ResolvedPath.StartsWith(
+                $candidatePrefix,
+                [System.StringComparison]::OrdinalIgnoreCase)) {
+            $allowedRoot = $candidateRoot
+            break
+        }
+    }
+    if ($null -eq $allowedRoot) {
+        throw ("SummaryJsonPath must resolve beneath the repository's ignored " +
+            "'a' or 'artifacts' root: '$ResolvedPath'.")
+    }
+
+    $current = Split-Path -Parent $ResolvedPath
+    while ($true) {
+        if (Test-Path -LiteralPath $current) {
+            $item = Get-Item -LiteralPath $current -Force
+            if (-not $item.PSIsContainer) {
+                throw "SummaryJsonPath ancestor is not a directory: '$current'."
+            }
+            if (($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+                throw "SummaryJsonPath has a reparse-point ancestor: '$current'."
+            }
+        }
+        if ($current.Equals(
+                $allowedRoot,
+                [System.StringComparison]::OrdinalIgnoreCase)) {
+            break
+        }
+        $parent = [System.IO.Path]::GetDirectoryName($current)
+        if ([string]::IsNullOrWhiteSpace($parent) -or $parent -ceq $current) {
+            throw "Could not validate SummaryJsonPath ancestry: '$ResolvedPath'."
+        }
+        $current = $parent
+    }
+
+    if (Test-Path -LiteralPath $ResolvedPath) {
+        $outputItem = Get-Item -LiteralPath $ResolvedPath -Force
+        if (($outputItem.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+            throw "SummaryJsonPath is a reparse point: '$ResolvedPath'."
+        }
+        if ($outputItem.PSIsContainer) {
+            throw "SummaryJsonPath is a directory: '$ResolvedPath'."
+        }
+    }
+
+    $repoPrefix = $repoRoot.TrimEnd('\', '/') +
+        [System.IO.Path]::DirectorySeparatorChar
+    $relativePath = $ResolvedPath.Substring($repoPrefix.Length).Replace('\', '/')
+    & git -C $repoRoot check-ignore -q -- $relativePath
+    if ($LASTEXITCODE -ne 0) {
+        throw "SummaryJsonPath is not Git-ignored: '$ResolvedPath'."
+    }
+}
+
+function Write-JsonAtomically($Value, [string]$Path) {
+    $resolvedPath = Resolve-OutputFilePath $Path
+    $parent = Split-Path -Parent $resolvedPath
+    if (-not (Test-Path -LiteralPath $parent -PathType Container)) {
+        throw "SummaryJsonPath parent directory does not exist: '$parent'."
+    }
+
+    $temporaryPath = "$resolvedPath.tmp-$PID-$([guid]::NewGuid().ToString('N'))"
+    try {
+        $Value | ConvertTo-Json -Depth 12 |
+            Set-Content -LiteralPath $temporaryPath -Encoding UTF8
+        Move-Item -LiteralPath $temporaryPath -Destination $resolvedPath -Force
+    }
+    finally {
+        if (Test-Path -LiteralPath $temporaryPath -PathType Leaf) {
+            Remove-Item -LiteralPath $temporaryPath -Force
+        }
+    }
+}
+
+$resolvedSummaryJsonPath = ""
+if (-not [string]::IsNullOrWhiteSpace($SummaryJsonPath)) {
+    $resolvedSummaryJsonPath = Resolve-OutputFilePath $SummaryJsonPath
+    Assert-SafeSummaryOutputPath $resolvedSummaryJsonPath
+    $directInputPaths = @(
+        $ManifestPath,
+        $VerifierResultsPath,
+        $MaskAuditResultsPath,
+        $ExeProductSourceManifestPath,
+        $PSCommandPath) + @($FunctionMetricsPath)
+    foreach ($inputPath in $directInputPaths) {
+        if ([string]::IsNullOrWhiteSpace([string]$inputPath)) {
+            continue
+        }
+        $resolvedInputCandidate = Resolve-OutputFilePath ([string]$inputPath)
+        if ($resolvedSummaryJsonPath.Equals(
+                $resolvedInputCandidate,
+                [System.StringComparison]::OrdinalIgnoreCase)) {
+            throw "SummaryJsonPath must not overwrite a metrics input: '$resolvedSummaryJsonPath'."
+        }
+    }
+
+    # A prior successful summary must never survive a failed validation/gate.
+    if (Test-Path -LiteralPath $resolvedSummaryJsonPath -PathType Leaf) {
+        Remove-Item -LiteralPath $resolvedSummaryJsonPath -Force
     }
 }
 
@@ -354,11 +572,45 @@ if (-not (Test-Path -LiteralPath $MaskAuditResultsPath -PathType Leaf)) {
 if (-not (Test-Path -LiteralPath $ExeProductSourceManifestPath -PathType Leaf)) {
     throw "EXE Product source manifest not found: $ExeProductSourceManifestPath"
 }
+foreach ($path in $FunctionMetricsPath) {
+    if (-not (Test-Path -LiteralPath $path -PathType Leaf)) {
+        throw "Function metrics file not found: $path. Generate it with tools\ghidra\otwin32\run_function_metrics.ps1."
+    }
+}
+
+# Capture the exact bytes used for parsing before parsing any input. All
+# reported hashes come from these immutable in-memory snapshots, and the files
+# are rehashed before a success summary is emitted.
+$manifestInputSnapshot = New-InputSnapshot $ManifestPath "Manifest file"
+$verifierInputSnapshot =
+    New-InputSnapshot $VerifierResultsPath "Verifier results file"
+$maskAuditInputSnapshot =
+    New-InputSnapshot $MaskAuditResultsPath "Mask-audit results file"
+$productSourceInputSnapshot = New-InputSnapshot `
+    $ExeProductSourceManifestPath "EXE Product source manifest"
+$functionMetricInputSnapshots = @()
+foreach ($path in $FunctionMetricsPath) {
+    $functionMetricInputSnapshots += New-InputSnapshot `
+        $path "Function metrics file"
+}
+$reporterInputSnapshot =
+    New-InputSnapshot $PSCommandPath "Metrics reporter script"
+$allStableInputSnapshots = @(
+    $manifestInputSnapshot,
+    $verifierInputSnapshot,
+    $maskAuditInputSnapshot,
+    $productSourceInputSnapshot,
+    $reporterInputSnapshot) + @($functionMetricInputSnapshots)
+
+$resolvedManifestPath = [string]$manifestInputSnapshot.path
+$manifestSha256 = [string]$manifestInputSnapshot.sha256
+$resolvedVerifierResultsPath = [string]$verifierInputSnapshot.path
+$resolvedMaskAuditResultsPath = [string]$maskAuditInputSnapshot.path
+$resolvedExeProductSourceManifestPath = [string]$productSourceInputSnapshot.path
 
 $exeProductObjects = @{}
 $exeProductSourceCount = 0
-foreach ($line in [System.IO.File]::ReadAllLines(
-    (Resolve-Path -LiteralPath $ExeProductSourceManifestPath).Path)) {
+foreach ($line in @(Get-InputLines $productSourceInputSnapshot)) {
     $source = $line.Trim()
     if ([string]::IsNullOrWhiteSpace($source) -or $source.StartsWith("#")) {
         continue
@@ -385,12 +637,8 @@ if ($exeProductSourceCount -eq 0) {
 }
 
 $metrics = @()
-foreach ($path in $FunctionMetricsPath) {
-    if (-not (Test-Path -LiteralPath $path -PathType Leaf)) {
-        throw "Function metrics file not found: $path. Generate it with tools\ghidra\otwin32\run_function_metrics.ps1."
-    }
-
-    $metrics += @(Import-Csv (Resolve-Path -LiteralPath $path).Path)
+foreach ($snapshot in $functionMetricInputSnapshots) {
+    $metrics += @(ConvertFrom-InputCsv $snapshot)
 }
 if (-not $IncludeNonText) {
     $metrics = @($metrics | Where-Object {
@@ -416,9 +664,7 @@ foreach ($row in $metrics) {
     $metricsByKey[$key] = $row
 }
 
-$resolvedManifestPath = (Resolve-Path -LiteralPath $ManifestPath).Path
-$manifestSha256 = Get-FileSha256Hex $resolvedManifestPath
-$manifest = @(Import-Csv -LiteralPath $resolvedManifestPath)
+$manifest = @(ConvertFrom-InputCsv $manifestInputSnapshot)
 if ($manifest.Count -eq 0) {
     throw "Manifest has no function rows: $ManifestPath"
 }
@@ -441,7 +687,7 @@ foreach ($row in $manifest) {
     $manifestByKey[$key] = $row
 }
 
-$maskProvenanceRows = @(Import-Csv (Resolve-Path -LiteralPath $MaskAuditResultsPath).Path)
+$maskProvenanceRows = @(ConvertFrom-InputCsv $maskAuditInputSnapshot)
 if ($maskProvenanceRows.Count -eq 0) {
     throw "Mask-audit results contain no rows: $MaskAuditResultsPath"
 }
@@ -595,7 +841,7 @@ foreach ($key in $manifestByKey.Keys) {
     $maskAuditCleanByKey[$key] = $rowIsClean
 }
 
-$verifierResults = @(Import-Csv (Resolve-Path -LiteralPath $VerifierResultsPath).Path)
+$verifierResults = @(ConvertFrom-InputCsv $verifierInputSnapshot)
 if ($verifierResults.Count -eq 0) {
     throw "Verifier results contain no rows: $VerifierResultsPath"
 }
@@ -659,6 +905,18 @@ function Assert-CurrentFileHash(
     if ($actualHash -cne $trimmedHash) {
         throw ("Stale verifier results: {0} SHA-256 changed for '{1}' (recorded {2}, current {3})." -f
             $Description, $resolvedPath, $trimmedHash, $actualHash)
+    }
+}
+
+function Assert-ValidatedFilesUnchanged {
+    foreach ($resolvedPath in @($fileHashCache.Keys)) {
+        if (-not (Test-Path -LiteralPath $resolvedPath -PathType Leaf)) {
+            throw "Verifier-bound file changed during metrics reporting: '$resolvedPath' was removed."
+        }
+        $currentHash = Get-FileSha256Hex $resolvedPath
+        if ($currentHash -cne [string]$fileHashCache[$resolvedPath]) {
+            throw "Verifier-bound file changed during metrics reporting: '$resolvedPath'."
+        }
     }
 }
 
@@ -958,9 +1216,9 @@ $maskAuditRows += [pscustomobject]@{
 Write-Host ""
 Write-Host "OTWIN verifier-backed decompilation progress"
 Write-Host ("Manifest:         {0}" -f (Resolve-Path -LiteralPath $ManifestPath).Path)
-Write-Host ("Verifier results: {0}" -f (Resolve-Path -LiteralPath $VerifierResultsPath).Path)
-Write-Host ("Mask audit:       {0}" -f (Resolve-Path -LiteralPath $MaskAuditResultsPath).Path)
-Write-Host ("EXE Product graph:{0}" -f (Resolve-Path -LiteralPath $ExeProductSourceManifestPath).Path)
+Write-Host ("Verifier results: {0}" -f $resolvedVerifierResultsPath)
+Write-Host ("Mask audit:       {0}" -f $resolvedMaskAuditResultsPath)
+Write-Host ("EXE Product graph:{0}" -f $resolvedExeProductSourceManifestPath)
 Write-Host ("Product sources/objects: {0}/{0}" -f $exeProductSourceCount)
 Write-Host ("Validated result rows: {0}/{0}" -f $manifest.Count)
 Write-Host ("Actual verifier status: match={0}, mismatch={1}, error={2}" -f
@@ -1062,4 +1320,127 @@ if ($totalInstructions -gt 0 -and $strictInstructions -lt $totalInstructions) {
 if ($RequireProductReachability -and $productUnreachableCppMatches.Count -gt 0) {
     throw ("{0} accepted, verifier-matching EXE C++ row(s) resolve outside the strict Product graph." -f
         $productUnreachableCppMatches.Count)
+}
+
+if ($RequireInstructionPercent -gt 0.0) {
+    if ($totalInstructions -eq 0) {
+        throw "Cannot enforce an instruction milestone with a zero-instruction denominator."
+    }
+
+    $actualInstructionPercent =
+        ([double]$strictInstructions / [double]$totalInstructions) * 100.0
+    if (($actualInstructionPercent + 0.000000001) -lt $RequireInstructionPercent) {
+        throw ("Policy-compliant instruction coverage is {0}/{1} ({2:n4}%), below the required {3:n4}%." -f
+            $strictInstructions, $totalInstructions, $actualInstructionPercent,
+            $RequireInstructionPercent)
+    }
+
+    Write-Host ("Required instruction threshold passed: {0:n4}% >= {1:n4}%." -f
+        $actualInstructionPercent, $RequireInstructionPercent)
+}
+
+if (-not [string]::IsNullOrWhiteSpace($SummaryJsonPath)) {
+    [string[]]$manifestIdentityUniverse = @($manifestByKey.Keys)
+    [Array]::Sort(
+        $manifestIdentityUniverse,
+        [System.StringComparer]::Ordinal)
+
+    [string[]]$strictAcceptedIdentities = @(
+        $joinedByKey.GetEnumerator() |
+            Where-Object { $_.Value.StrictMatch } |
+            ForEach-Object { [string]$_.Key })
+    [Array]::Sort(
+        $strictAcceptedIdentities,
+        [System.StringComparer]::Ordinal)
+    if ([uint64]$strictAcceptedIdentities.Count -ne
+        [uint64]$overallStrict.matched_functions) {
+        throw "Internal metrics error: strict accepted identity count does not match coverage totals."
+    }
+
+    $denominatorLines = @()
+    [string[]]$denominatorKeys = @($metricsByKey.Keys)
+    [Array]::Sort($denominatorKeys, [System.StringComparer]::Ordinal)
+    foreach ($key in $denominatorKeys) {
+        $metricRow = $metricsByKey[$key]
+        $metricInstructions = Parse-Number `
+            (Get-CsvField $metricRow "instruction_count") `
+            "metrics.instruction_count"
+        $metricBodyBytes = Parse-Number `
+            (Get-CsvField $metricRow "body_bytes") `
+            "metrics.body_bytes"
+        $metricSize = Parse-Number `
+            (Get-CsvField $metricRow "size") "metrics.size"
+        $denominatorLines += ("{0}|instructions={1}|body_bytes={2}|size={3}" -f
+            $key, $metricInstructions, $metricBodyBytes, $metricSize)
+    }
+
+    $metricInputRecords = @()
+    foreach ($snapshot in $functionMetricInputSnapshots) {
+        $metricInputRecords += [pscustomobject][ordered]@{
+            path = [string]$snapshot.path
+            sha256 = [string]$snapshot.sha256
+        }
+    }
+
+    $instructionPercent = if ($totalInstructions -eq 0) {
+        [double]0.0
+    }
+    else {
+        ([double]$strictInstructions / [double]$totalInstructions) * 100.0
+    }
+    $summary = [pscustomobject][ordered]@{
+        schema_version = 1
+        generated_utc = [DateTime]::UtcNow.ToString("o")
+        policy = [pscustomobject][ordered]@{
+            include_non_text = [bool]$IncludeNonText
+            require_product_reachability = [bool]$RequireProductReachability
+            required_instruction_percent = $RequireInstructionPercent
+        }
+        inputs = [pscustomobject][ordered]@{
+            manifest = [pscustomobject][ordered]@{
+                path = $resolvedManifestPath
+                sha256 = $manifestSha256
+                identity_universe_sha256 =
+                    Get-TextSha256Hex $manifestIdentityUniverse
+                identity_count = [uint64]$manifestIdentityUniverse.Count
+            }
+            verifier_results = [pscustomobject][ordered]@{
+                path = $resolvedVerifierResultsPath
+                sha256 = [string]$verifierInputSnapshot.sha256
+            }
+            mask_audit_results = [pscustomobject][ordered]@{
+                path = $resolvedMaskAuditResultsPath
+                sha256 = [string]$maskAuditInputSnapshot.sha256
+            }
+            function_metrics = @($metricInputRecords)
+            exe_product_sources = [pscustomobject][ordered]@{
+                path = $resolvedExeProductSourceManifestPath
+                sha256 = [string]$productSourceInputSnapshot.sha256
+            }
+            metrics_reporter = [pscustomobject][ordered]@{
+                path = $PSCommandPath
+                sha256 = [string]$reporterInputSnapshot.sha256
+            }
+        }
+        denominator = [pscustomobject][ordered]@{
+            identity_sha256 = Get-TextSha256Hex $denominatorLines
+            function_count = [uint64]$overallStrict.total_functions
+            instruction_count = [uint64]$overallStrict.total_instructions
+            body_byte_count = [uint64]$overallStrict.total_body_bytes
+        }
+        strict = [pscustomobject][ordered]@{
+            accepted_identity_sha256 = Get-TextSha256Hex $strictAcceptedIdentities
+            accepted_identity_count = [uint64]$strictAcceptedIdentities.Count
+            accepted_identities = @($strictAcceptedIdentities)
+            accepted_instructions = [uint64]$overallStrict.matched_instructions
+            accepted_body_bytes = [uint64]$overallStrict.matched_body_bytes
+            instruction_percent = $instructionPercent
+        }
+    }
+
+    Assert-InputSnapshotsUnchanged $allStableInputSnapshots
+    Assert-ValidatedFilesUnchanged
+    Write-JsonAtomically $summary $SummaryJsonPath
+    Write-Host ("Machine-readable metrics summary: {0}" -f
+        (Resolve-OutputFilePath $SummaryJsonPath))
 }

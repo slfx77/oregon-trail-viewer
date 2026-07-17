@@ -12,16 +12,39 @@ param(
     [string]$SemanticOptimization = "/O1",
     [string[]]$ExtraCompileFlags = @(),
     [string[]]$ExtraLinkFlags = @(),
+    [string]$ObjectCacheDirectory = "",
+    [switch]$DisableIncrementalCache,
     [string]$ResultCsvPath = "",
-    [switch]$NoRestoreBuild
+    [switch]$NoRestoreBuild,
+    [ValidateRange(1, 3600)]
+    [int]$SourceLockTimeoutSeconds = 120,
+
+    [Parameter(DontShow = $true)]
+    [string]$BuildScriptOverride = "",
+    [Parameter(DontShow = $true)]
+    [string]$DiffScriptOverride = ""
 )
 
 $ErrorActionPreference = "Stop"
 Set-StrictMode -Version Latest
 
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
-$buildScript = Join-Path $PSScriptRoot "build-match-candidates.ps1"
-$diffScript = Join-Path $PSScriptRoot "diff-symbol-bytes.ps1"
+if (-not $PSBoundParameters.ContainsKey("CandidatePath")) {
+    $CandidatePath = Join-Path $BuildOutputDirectory "otwin-match-candidates.dll"
+}
+if (-not $PSBoundParameters.ContainsKey("CandidateMapPath")) {
+    $CandidateMapPath = Join-Path $BuildOutputDirectory "otwin-match-candidates.map"
+}
+$buildScript = if ([string]::IsNullOrWhiteSpace($BuildScriptOverride)) {
+    Join-Path $PSScriptRoot "build-match-candidates.ps1"
+} else {
+    (Resolve-Path -LiteralPath $BuildScriptOverride).Path
+}
+$diffScript = if ([string]::IsNullOrWhiteSpace($DiffScriptOverride)) {
+    Join-Path $PSScriptRoot "diff-symbol-bytes.ps1"
+} else {
+    (Resolve-Path -LiteralPath $DiffScriptOverride).Path
+}
 
 function Resolve-RepoPath([string]$Path) {
     if ([System.IO.Path]::IsPathRooted($Path)) {
@@ -44,49 +67,109 @@ function Convert-HexNumber([string]$Value) {
     return [uint64]::Parse($text, [System.Globalization.NumberStyles]::HexNumber)
 }
 
+function Enter-CandidateGraphLock {
+    $lockPath = Join-Path $repoRoot "artifacts\otmatch\.candidate-graph.lock"
+    [void][System.IO.Directory]::CreateDirectory((Split-Path -Parent $lockPath))
+    $deadline = [DateTime]::UtcNow.AddSeconds($SourceLockTimeoutSeconds)
+    while ($true) {
+        try {
+            return [System.IO.File]::Open(
+                $lockPath,
+                [System.IO.FileMode]::OpenOrCreate,
+                [System.IO.FileAccess]::ReadWrite,
+                [System.IO.FileShare]::None)
+        } catch [System.IO.IOException] {
+            if ([DateTime]::UtcNow -ge $deadline) {
+                throw "Timed out after $SourceLockTimeoutSeconds second(s) waiting for exclusive candidate-graph lock."
+            }
+            Start-Sleep -Milliseconds 100
+        }
+    }
+}
+
+function Get-ProcessEnvironmentSnapshot {
+    $snapshot = @{}
+    foreach ($entry in [Environment]::GetEnvironmentVariables("Process").GetEnumerator()) {
+        $snapshot[[string]$entry.Key] = [string]$entry.Value
+    }
+    return $snapshot
+}
+
+function Restore-ProcessEnvironment($Snapshot) {
+    foreach ($entry in [Environment]::GetEnvironmentVariables("Process").GetEnumerator()) {
+        if (-not $Snapshot.ContainsKey([string]$entry.Key)) {
+            [Environment]::SetEnvironmentVariable([string]$entry.Key, $null, "Process")
+        }
+    }
+    foreach ($name in $Snapshot.Keys) {
+        [Environment]::SetEnvironmentVariable($name, [string]$Snapshot[$name], "Process")
+    }
+}
+
 function Invoke-CandidateBuild {
-    $args = @(
-        "-NoProfile",
-        "-ExecutionPolicy",
-        "Bypass",
-        "-File",
-        $buildScript,
-        "-Toolchain",
-        $Toolchain,
-        "-OutputDirectory",
-        $BuildOutputDirectory,
-        "-DefaultOptimization",
-        $DefaultOptimization,
-        "-SemanticOptimization",
-        $SemanticOptimization
+    param(
+        [string[]]$ChangedSources = @(),
+        [switch]$ForceRebuild
     )
 
-    foreach ($flag in $ExtraCompileFlags) {
-        $args += "-ExtraCompileFlags"
-        $args += $flag
-    }
-    foreach ($flag in $ExtraLinkFlags) {
-        $args += "-ExtraLinkFlags"
-        $args += $flag
+    $buildParameters = @{
+        Toolchain = $Toolchain
+        OutputDirectory = $BuildOutputDirectory
+        DefaultOptimization = $DefaultOptimization
+        SemanticOptimization = $SemanticOptimization
+        ExtraCompileFlags = @($ExtraCompileFlags)
+        ExtraLinkFlags = @($ExtraLinkFlags)
+        ChangedSource = @($ChangedSources)
+        CandidateGraphLockHeld = $true
     }
 
-    & powershell @args
-    if ($LASTEXITCODE -ne 0) {
-        throw "build-match-candidates.ps1 failed with exit code $LASTEXITCODE"
+    if (-not [string]::IsNullOrWhiteSpace($ObjectCacheDirectory)) {
+        $buildParameters.ObjectCacheDirectory = $ObjectCacheDirectory
+    }
+    if ($DisableIncrementalCache) {
+        $buildParameters.DisableIncrementalCache = $true
+    }
+    if ($ForceRebuild) {
+        $buildParameters.Rebuild = $true
+    }
+
+    # A child script scope preserves native string[] binding (powershell
+    # -File cannot reliably transport multiple array values) and avoids one
+    # process launch per variant. Restore process environment because the
+    # toolchain initializer intentionally mutates PATH/INCLUDE/LIB.
+    $environmentSnapshot = Get-ProcessEnvironmentSnapshot
+    try {
+        & $buildScript @buildParameters
+    } finally {
+        Restore-ProcessEnvironment $environmentSnapshot
     }
 }
 
 function Invoke-Diff([uint64]$OriginalRva, [int]$Size, [string]$CandidateSymbol) {
-    $output = & powershell -NoProfile -ExecutionPolicy Bypass `
-        -File $diffScript `
-        -OriginalPath (Resolve-RepoPath $OriginalPath) `
-        -OriginalRva $OriginalRva `
-        -Size $Size `
-        -CandidatePath (Resolve-RepoPath $CandidatePath) `
-        -CandidateMapPath (Resolve-RepoPath $CandidateMapPath) `
-        -CandidateSymbol $CandidateSymbol 2>&1
+    # Native stderr is represented as ErrorRecord objects by Windows
+    # PowerShell. With the session-wide Stop policy, a diagnostic emitted by a
+    # failing diff process can otherwise terminate this assignment before its
+    # exit code is captured, obscuring the actionable failure in the CSV.
+    $previousErrorActionPreference = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    try {
+        $output = & powershell -NoProfile -ExecutionPolicy Bypass `
+            -File $diffScript `
+            -OriginalPath (Resolve-RepoPath $OriginalPath) `
+            -OriginalRva $OriginalRva `
+            -Size $Size `
+            -CandidatePath (Resolve-RepoPath $CandidatePath) `
+            -CandidateMapPath (Resolve-RepoPath $CandidateMapPath) `
+            -CandidateSymbol $CandidateSymbol 2>&1
+        $diffExitCode = $LASTEXITCODE
+    } finally {
+        $ErrorActionPreference = $previousErrorActionPreference
+    }
 
     $text = $output | Out-String
+    if ($diffExitCode -ne 0) {
+        throw "diff-symbol-bytes.ps1 failed with exit code $diffExitCode`n$text"
+    }
     $diffCount = $null
     $candidateRva = ""
     $offsets = ""
@@ -139,6 +222,8 @@ function Apply-Replacements([string]$Text, $Replacements) {
 $planFullPath = Resolve-RepoPath $PlanPath
 $plan = Get-Content -LiteralPath $planFullPath -Raw | ConvertFrom-Json
 $sourceFullPath = Resolve-RepoPath ([string]$plan.sourcePath)
+$sourceLockStream = Enter-CandidateGraphLock
+try {
 $sourceEncoding = [System.Text.Encoding]::Default
 $originalBytes = [System.IO.File]::ReadAllBytes($sourceFullPath)
 $originalText = [System.IO.File]::ReadAllText($sourceFullPath, $sourceEncoding)
@@ -150,11 +235,11 @@ $symbolTemplate = [string](Get-OptionalJsonValue $plan "candidateSymbolTemplate"
 if ([string]::IsNullOrWhiteSpace($ResultCsvPath)) {
     $resultDir = Join-Path $repoRoot $BuildOutputDirectory
     New-Item -ItemType Directory -Force -Path $resultDir | Out-Null
-    $ResultCsvPath = Join-Path $resultDir (
-        "source-shape-variants-{0:yyyyMMdd-HHmmss}.csv" -f (Get-Date))
+    $ResultCsvPath = Join-Path $resultDir "source-shape-variants.csv"
 } elseif (-not [System.IO.Path]::IsPathRooted($ResultCsvPath)) {
     $ResultCsvPath = Join-Path $repoRoot $ResultCsvPath
 }
+[void][System.IO.Directory]::CreateDirectory((Split-Path -Parent $ResultCsvPath))
 
 $results = @()
 try {
@@ -189,7 +274,7 @@ try {
         $status = "OK"
         $diff = $null
         try {
-            Invoke-CandidateBuild
+            Invoke-CandidateBuild -ChangedSources @($sourceFullPath)
             $diff = Invoke-Diff $originalRva $size $candidateSymbol
         } catch {
             $status = "FAIL: $($_.Exception.Message)"
@@ -204,18 +289,36 @@ try {
             DiffOffsets     = if ($diff) { $diff.DiffOffsets } else { "" }
         }
         $results += $result
+        # Checkpoint after every completed trial so a later process/build/diff
+        # failure cannot discard earlier measurements from a long plan.
+        $results | Export-Csv -LiteralPath $ResultCsvPath -NoTypeInformation
         $result | Format-List
     }
 } finally {
     [System.IO.File]::WriteAllBytes($sourceFullPath, $originalBytes)
+    $restoreBuildFailure = $null
     if (-not $NoRestoreBuild) {
         Write-Host "Restored source snapshot; rebuilding baseline candidate..." -ForegroundColor Yellow
-        Invoke-CandidateBuild
+        # Preserve the pre-incremental safety contract: the source restored in
+        # the finally block is followed by one complete candidate rebuild.
+        try {
+            Invoke-CandidateBuild -ForceRebuild
+        } catch {
+            $restoreBuildFailure = $_
+        }
     } else {
         Write-Host "Restored source snapshot. Candidate DLL still reflects the last variant build." -ForegroundColor Yellow
     }
+    # Preserve every completed trial even when the mandatory restoration build
+    # fails. The failure is rethrown after the durable CSV is written.
+    $results | Export-Csv -LiteralPath $ResultCsvPath -NoTypeInformation
+    if ($null -ne $restoreBuildFailure) {
+        throw $restoreBuildFailure
+    }
 }
 
-$results | Export-Csv -LiteralPath $ResultCsvPath -NoTypeInformation
 Write-Host ("Variant results: {0}" -f $ResultCsvPath)
 $results | Sort-Object DiffCount, Variant | Format-Table -AutoSize
+} finally {
+    $sourceLockStream.Dispose()
+}

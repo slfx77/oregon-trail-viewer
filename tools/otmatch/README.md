@@ -4,6 +4,11 @@
 against a rebuilt candidate PE file. It is intentionally manifest-driven so the
 matching contract is explicit and can grow one function at a time.
 
+Original PEs, extracted resources, and licensed VC4 toolchain files are local,
+ignored inputs and must never be committed. Accepted decompiled implementations
+are readable VC4-compatible C++; ASM, `_emit`, and embedded instruction bytes
+are tracked only as cleanup debt and receive no progress credit.
+
 ## Manifest Format
 
 CSV columns:
@@ -75,6 +80,56 @@ powershell -ExecutionPolicy Bypass -File tools\otmatch\build-match-candidates.ps
   -IncludePath C:\MSDEV\INCLUDE `
   -LibPath C:\MSDEV\LIB `
   -OutputDirectory artifacts\otmatch\vc40
+```
+
+### Content-addressed candidate builds
+
+Candidate objects and link outputs are incremental by default. Object keys bind
+the source and transitive include contents, effective compiler flags and include
+search order, forced includes, and the compiler/toolchain fingerprint. Link
+keys bind ordered object contents, linker flags/toolchain, libraries and other
+resolved link inputs, and every required output hash. A cache hit therefore
+means content equivalence, not merely an older timestamp.
+
+VC4 COFF timestamps are canonicalized before objects are published. Cache
+entries and current link outputs are SHA-256 revalidated before reuse; indirect
+dependency modes that cannot be modeled safely, such as response-file or PCH
+inputs, bypass reuse.
+
+Use a stable output directory during a shaping lane. The normal build safely
+detects every changed source/header; `-ChangedSource` additionally forces a
+known TU and is useful for a variant runner:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File tools\otmatch\build-match-candidates.ps1 `
+  -Toolchain LegacyMsvc -VcToolsRoot C:\MSDEV `
+  -OutputDirectory artifacts\otmatch\sessions\55pct\lanes\trail\vc40 `
+  -DefaultOptimization /Od -SemanticOptimization /O1 `
+  -ChangedSource src\otwin\trail\trail_viewport_route_strip.cpp
+```
+
+`-Rebuild` recompiles and relinks everything while repopulating the cache.
+`-CleanObjectCache` first removes only a marker-owned cache beneath the
+repository and then performs that rebuild. `-DisableIncrementalCache` bypasses
+reuse and publication without deleting it. Override `-ObjectCacheDirectory` to
+isolate an experiment; the default shared cache is
+`artifacts\otmatch\.candidate-cache`.
+
+Candidate `-OutputDirectory` is accepted only below a Git-ignored repository
+`a/` or `artifacts/` root and cannot traverse an existing reparse point. This
+guard applies before output creation or stale-output removal.
+
+Normal candidate builds take a shared graph lock and may run concurrently when
+their output directories differ. Source-shape plans take the exclusive graph
+lock across source mutation, incremental build, byte diff, restoration, and the
+final rebuild. Mutable variant sessions are therefore serialized.
+
+The cache and variant-runner contract is asset-free:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File tools\otmatch\test-build-cache-contract.ps1
 ```
 
 Then compare the VC4-specific real-C++ manifest against the legacy-built
@@ -324,8 +379,9 @@ when possible.
 
 ## WIP Residual Prioritization
 
-After building the VC4 candidates, rank the active WIP semantic rows by byte
-residual size and subsystem lane:
+After the recovery-wave matcher, mask/Product audits, and metrics summary have
+passed against the same candidate, build the recovery queue from every
+fail-closed `expected_status=wip` row:
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass `
@@ -334,8 +390,44 @@ powershell -NoProfile -ExecutionPolicy Bypass `
 ```
 
 This writes `artifacts\otmatch\vc40\wip-residual-dashboard.csv` and `.md`.
-Use this dashboard to choose the next source-shaping targets; it only scans
-manifest rows whose notes match `WIP semantic conversion*` by default.
+The scanner requires current schema-3 verifier provenance and the same
+checkpoint's schema-1 `progress-metrics-summary.json`. It validates the
+summary's manifest, verifier, mask-audit, Product-source, metrics-input, and
+reporter hashes, then uses its strict coverage denominator rather than
+reimplementing milestone policy. It joins each WIP row to Ghidra instruction
+counts and Product reachability, computes mask-aware hard residuals, and ranks
+by `(instruction yield × confidence) / effort`. Accepted rows cannot enter
+through note wording. `-NotesPattern` can only narrow the WIP set. Frozen,
+verifier-blocked, non-policy, zero-yield, and Product-unreachable rows remain
+diagnostic but cannot contribute to the portfolio target.
+
+The automatic portfolio target is 150% of the instruction deficit to the next
+five-point checkpoint. Rows in `frozen-wip.csv` remain visible but cannot enter
+the portfolio until their evidence-based revisit condition is satisfied. A
+frozen entry records its freeze date and binds evidence/source paths and hashes,
+the baseline original hash, schema-3 mask-aware per-function candidate hash,
+in `baseline_candidate_function_sha256`, `strict-linked`
+hard-difference/compared-byte counts, and at least eight meaningful variants.
+Evidence/source, original, function-hash, or residual drift--or a
+promotion-ready result--fails closed. `baseline_candidate_sha256` remains
+historical whole-file provenance/diagnostic context only; it may change when
+unrelated functions are promoted. Use
+`-PortfolioTargetInstructions` only to raise the normal target. Reducing the
+five-point/1.5x policy requires the explicit diagnostic-only
+`-AllowNonstandardPortfolioPolicy` switch. A missing frozen ledger or a viable
+queue that falls short of the target is a failure;
+`-DisableFrozenWip` and `-AllowPortfolioShortfall` are explicit diagnostic-only
+overrides. Dashboard output is restricted to Git-ignored repository `a/` or
+`artifacts/` paths with no existing reparse-point ancestor. The CSV and
+Markdown are each replaced atomically after input validation, but are not a
+transactional pair; a write/process failure can leave versions from different
+runs. The deliberate shortfall failure occurs after both files are written and
+retains them for planning. Verify the ranking/frozen/provenance contract with:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File tools\otmatch\test-wip-queue-contract.ps1
+```
 
 For repeatable source-shaping trials, write a JSON plan that points at one WIP
 source file, the original RVA/size, the candidate symbol, and a set of textual
@@ -367,9 +459,67 @@ powershell -NoProfile -ExecutionPolicy Bypass `
 ```
 
 The runner snapshots the source file, applies one variant at a time, rebuilds
-the VC4 candidate DLL, diffs the selected symbol, writes a result CSV, and
-restores the source snapshot in a `finally` block. Use `-NoRestoreBuild` only
-for smoke tests or when the final variant build is intentionally disposable.
+only that changed TU (plus any independently invalidated inputs), diffs the
+selected symbol, writes a result CSV, and restores the source snapshot in a
+`finally` block. The restore receives one complete rebuild as a safety gate.
+Use `-NoRestoreBuild` only for smoke tests or when the final variant build is
+intentionally disposable.
+
+## Recovery-wave gates
+
+`invoke-recovery-wave.ps1` turns the session playbook into three explicit
+phases. It is plan-only by default; `-Execute` is required before any compiler,
+matcher, Product build, or test runs. Outputs are isolated by session and named
+checkpoint under the ignored `artifacts/` or `a/` roots, and the session ledger
+is atomically replaced. Its schema-3 records commands, commit/worktree context,
+durations, logs, pass/fail/skip state, and content hashes for gate scripts and
+the runner, original and metric inputs, manifest/Product list, VC4
+`BIN`/`INCLUDE`/`LIB` and available ATL/MFC payload trees, and the ignored
+Product-resource tree. Output roots must be Git-ignored `a/` or `artifacts/`
+paths and cannot traverse existing reparse points. An exclusive per-session
+lock serializes ledger and checkpoint updates.
+
+```powershell
+# Clean, committed session baseline.
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File tools\otmatch\invoke-recovery-wave.ps1 `
+  -Phase baseline -SessionId 55pct -Execute
+
+# Internal regression/commit boundary after focused row diffs were reviewed.
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File tools\otmatch\invoke-recovery-wave.ps1 `
+  -Phase promotion-wave -SessionId 55pct -CheckpointId wave-1000 -Execute
+
+# Five-point checkpoint; a result below 55% fails even if every test passes.
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File tools\otmatch\invoke-recovery-wave.ps1 `
+  -Phase final -SessionId 55pct -CheckpointId final `
+  -MinimumInstructionPercent 55 -Execute
+```
+
+Baseline and final use `-Rebuild`; promotion waves reuse the content cache. All
+three phases run the complete matcher, strict mask and Product-source audits,
+policy metrics, and strict EXE/DLL links. Final adds whole-PE reports, verifier
+and tooling contracts, host/Viewer tests, staged/unstaged/conflict audits, and
+the original-asset/history boundary check. Executed promotion/final phases
+require a successful baseline in the same session ancestry. They reject changed
+gate semantics, a changed manifest identity universe or coverage denominator,
+and loss of accepted identities/instructions relative to the baseline or latest
+passed ancestral checkpoint. Before a would-be successful execution is
+accepted, the orchestrator recaptures HEAD plus worktree/index/untracked
+content and recomputes the gate/input snapshot; both must exactly equal the
+start state.
+
+After baseline, point `scan-wip-residuals.ps1` at that checkpoint's `vc40`
+candidate, map, and `function-match-results.csv`; do not combine its verifier
+provenance with a candidate from another checkpoint.
+
+Test the plan/ledger safety contract without VC4 or original assets:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File tools\otmatch\test-recovery-wave-contract.ps1
+```
 
 ## Progress Metrics
 
@@ -384,8 +534,14 @@ powershell -ExecutionPolicy Bypass -File tools\ghidra\otwin32\run_function_metri
 powershell -ExecutionPolicy Bypass -File tools\otmatch\report-progress-metrics.ps1 `
   -VerifierResultsPath artifacts\otmatch\vc40\function-match-results.csv `
   -MaskAuditResultsPath artifacts\otmatch\vc40\mask-audit.csv `
-  -RequireProductReachability
+  -RequireProductReachability `
+  -SummaryJsonPath artifacts\otmatch\vc40\progress-metrics-summary.json
 ```
+
+For an executable milestone gate, also pass
+`-RequireInstructionPercent <checkpoint>`. This checks policy-compliant,
+Product-reachable instruction coverage—not manifest membership or raw masked
+matches—and exits nonzero below the requested percentage.
 
 The primary five-point cadence uses provisional policy-compliant masked
 instruction coverage. The report also shows a mask-shape-audited lower bound,
@@ -395,10 +551,20 @@ originals, candidates, and maps, and checks that mask-audit metadata exactly
 covers the current manifest masks. Only whole-PE exact comparison is the final
 identity gate.
 
-The generated mask-audit and Ghidra metric CSVs are not yet independently
-hash-bound to their source images or generator revisions. Regenerate them for
-every checkpoint; their content and joins are validated, but their provenance
-binding remains explicit hardening debt.
+The atomically replaced schema-1 summary content-binds the manifest, verifier,
+mask audit, Product source list, Ghidra metric CSVs, and metrics reporter. It
+also records the ordinal accepted-identity set and strict accepted totals
+against a hash-bound denominator. The mask-audit and Ghidra CSV formats do not
+themselves bind every upstream source image/generator revision, so regenerate
+them for every checkpoint; the summary makes the exact consumed snapshots
+auditable without claiming stronger upstream provenance.
+
+`-SummaryJsonPath` is accepted only below a Git-ignored `a/` or `artifacts/`
+root with no existing reparse-point ancestor. After destination safety/alias
+checks, the reporter deletes any previous summary before report validation. It
+parses immutable in-memory byte snapshots and rehashes all consumed inputs
+before publishing, so later failure cannot preserve an old green summary at
+that path.
 
 Self-check the original binary against itself:
 

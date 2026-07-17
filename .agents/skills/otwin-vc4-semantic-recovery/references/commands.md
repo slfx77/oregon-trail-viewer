@@ -9,8 +9,39 @@ powershell -NoProfile -ExecutionPolicy Bypass `
   -File tools\otmatch\build-match-candidates.ps1 `
   -Toolchain LegacyMsvc -VcToolsRoot C:\msdev `
   -OutputDirectory artifacts\otmatch\vc40 `
-  -DefaultOptimization /Od -SemanticOptimization /O1
+  -DefaultOptimization /Od -SemanticOptimization /O1 `
+  -Rebuild
 ```
+
+`-Rebuild` bypasses object and link reuse for this invocation, recompiles the
+complete candidate graph, and refreshes cache/state entries; it does not delete
+the shared cache. Use this for baseline and final gates. `-OutputDirectory`
+must be beneath a Git-ignored repository `a/` or `artifacts/` root and may not
+traverse an existing reparse point.
+
+Subsequent lane builds are content-addressed. Force the edited TU while still
+allowing every other source/header/flag/toolchain change to invalidate normally:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File tools\otmatch\build-match-candidates.ps1 `
+  -Toolchain LegacyMsvc -VcToolsRoot C:\msdev `
+  -OutputDirectory artifacts\otmatch\vc40 `
+  -DefaultOptimization /Od -SemanticOptimization /O1 `
+  -ChangedSource src\otwin\<subsystem>\<candidate>.cpp
+```
+
+`-ChangedSource` must name a TU in the candidate graph. It forces that TU even
+when its content key is unchanged, while every other TU still invalidates from
+its source/include closure, effective flags/environment, and toolchain content.
+Linking is skipped only when the ordered link inputs and every recorded output
+hash still agree.
+
+Use `-CleanObjectCache` only for an intentional reset: it removes a
+marker-owned repository cache and implies a rebuild. `-DisableIncrementalCache`
+bypasses both object/link reuse and publication without deleting the cache. Run
+the asset-free cache/variant contract with
+`tools\otmatch\test-build-cache-contract.ps1`.
 
 ## Full Manifest Match
 
@@ -72,6 +103,39 @@ powershell -NoProfile -ExecutionPolicy Bypass `
 
 This wraps the byte diff and adds `dumpbin /DISASM` context for the original PE range and candidate object symbol. Use it while shaping semantic C++; keep `match-functions.ps1` as the final authority.
 
+## Ranked WIP Portfolio
+
+After the full matcher, use the exact same candidate/map and verifier results:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File tools\otmatch\scan-wip-residuals.ps1 `
+  -CandidatePath artifacts\otmatch\sessions\55pct\checkpoints\baseline\vc40\otwin-match-candidates.dll `
+  -CandidateMapPath artifacts\otmatch\sessions\55pct\checkpoints\baseline\vc40\otwin-match-candidates.map `
+  -VerifierResultsPath artifacts\otmatch\sessions\55pct\checkpoints\baseline\vc40\function-match-results.csv `
+  -OutputDirectory artifacts\otmatch\sessions\55pct\checkpoints\baseline\vc40 `
+  -Top 40
+```
+
+The queue includes every `expected_status=wip` row, joins Ghidra instruction
+yield to current schema-3 verifier provenance and the checkpoint's schema-1
+metrics summary, excludes frozen rows from selection, and requires a default
+portfolio worth 150% of the next five-point instruction deficit.
+Product-unreachable, verifier-blocked, non-policy, and zero-yield rows also
+cannot contribute. It fails with a retained diagnostic dashboard if the viable
+queue is too small. The frozen ledger is required unless explicitly disabled
+for a diagnostic. Frozen entries record a freeze date and bind evidence/source
+paths/hashes, the original hash, the schema-3 mask-aware per-function candidate
+hash (`baseline_candidate_function_sha256`), `strict-linked`
+hard-difference/compared-byte counts, and at least eight meaningful variants.
+Evidence/source, original, function-hash, or residual drift--or a
+promotion-ready row--fails closed. `baseline_candidate_sha256` is retained only
+as historical whole-file provenance and may change as other functions are
+promoted. Weakening the five-point/1.5x floor requires an
+explicit diagnostic-only override. Dashboard output must stay beneath a
+Git-ignored, non-reparse `a/` or `artifacts/` path. Run
+`tools\otmatch\test-wip-queue-contract.ps1` after scanner changes.
+
 ## Mask Provenance
 
 ```powershell
@@ -96,8 +160,20 @@ the current manifest.
 powershell -NoProfile -ExecutionPolicy Bypass `
   -File tools\otmatch\report-progress-metrics.ps1 `
   -VerifierResultsPath artifacts\otmatch\vc40\function-match-results.csv `
-  -MaskAuditResultsPath artifacts\otmatch\vc40\mask-audit.csv
+  -MaskAuditResultsPath artifacts\otmatch\vc40\mask-audit.csv `
+  -RequireProductReachability `
+  -SummaryJsonPath artifacts\otmatch\vc40\progress-metrics-summary.json
 ```
+
+Add `-RequireInstructionPercent <checkpoint>` for a promotion/final milestone
+gate. The atomically replaced schema-1 summary binds the manifest, verifier,
+mask audit, Product source list, Ghidra metrics, and reporter contents. It also
+records the ordinal accepted-identity set and strict instruction/body-byte
+totals against a hash-bound denominator. Its destination must be a Git-ignored,
+non-reparse `a/` or `artifacts/` path. After destination safety/alias checks,
+the reporter removes any old summary before report validation, parses immutable
+byte snapshots, and rehashes every consumed input before publishing. A later
+failure therefore leaves no old success at that path.
 
 Refresh Ghidra denominators only when function discovery changes:
 
@@ -149,3 +225,42 @@ candidate matches 867,719/3,994,624 whole-file positions (21.722170%) and
 6,495/220,672 `.text` bytes (2.943282%); these layout-sensitive diagnostics
 do not establish byte identity. Add `-RequireExact` to the comparator only for
 the final exact-image gate.
+
+## Session Gate Orchestrator
+
+The orchestrator is plan-only unless `-Execute` is present. Run it only from a
+clean committed tooling checkpoint:
+
+```powershell
+# Full clean baseline and cache population.
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File tools\otmatch\invoke-recovery-wave.ps1 `
+  -Phase baseline -SessionId 55pct -Execute
+
+# Internal reviewed wave; use a distinct durable checkpoint id.
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File tools\otmatch\invoke-recovery-wave.ps1 `
+  -Phase promotion-wave -SessionId 55pct -CheckpointId wave-1000 -Execute
+
+# Final gate cannot pass below the requested five-point milestone.
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File tools\otmatch\invoke-recovery-wave.ps1 `
+  -Phase final -SessionId 55pct -CheckpointId final `
+  -MinimumInstructionPercent 55 -Execute
+```
+
+Use the one-symbol diff for each variant before a wave. Baseline/final rebuild
+the complete graph with `-Rebuild`; promotion waves may reuse cached objects.
+An executed baseline refuses a dirty worktree. Promotion/final executions
+require a passed baseline whose commit is an ancestor of current `HEAD`, the
+same hash-bound gate semantics, and no accepted-coverage regression relative
+to the baseline or latest passed ancestral checkpoint. An exclusive per-session
+lock serializes ledger/checkpoint activity. A would-be successful execution
+recomputes and compares its ending Git content state and gate/input snapshot
+with the start.
+The schema-3 ledger hashes gate scripts, the runner, originals and metrics,
+manifest/Product list, VC4 `BIN`/`INCLUDE`/`LIB` plus available ATL/MFC trees,
+and the ignored Product-resource tree. Output must remain below a Git-ignored,
+non-reparse `a/` or `artifacts/` root. These hashes are evidence, not assets to
+commit. Validate orchestration with
+`tools\otmatch\test-recovery-wave-contract.ps1`.

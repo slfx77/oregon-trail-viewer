@@ -37,6 +37,8 @@ A promoted implementation must satisfy all of these conditions:
 
 Historical probes that violate these rules may remain as research evidence,
 but they are not promotion candidates and receive no progress credit.
+Original PEs, CD assets, extracted resources, compiler files, and generated
+comparison artifacts remain local ignored inputs and are never committed.
 
 ## Function recovery loop
 
@@ -64,6 +66,20 @@ but they are not promotion candidates and receive no progress credit.
 7. Keep an honest WIP row and a concise blocker dossier when the clean source
    does not close. A close-but-hard residual is useful research, but it is not a
    match.
+
+Apply the session stop-loss from
+[recovery-session-playbook.md](recovery-session-playbook.md): stop a lane
+after 30–45 minutes or eight meaningful policy-clean variants without
+structural improvement. Revisit it only when its dossier gains new type,
+layout, ABI, call-context, or original-source evidence. A smaller byte count by
+itself is not new evidence. Stop on either threshold, but set `frozen=true` in
+the queue ledger only after at least eight meaningful variants; a time-only
+stop remains documented as `frozen=false`. Record the freeze date and bind the
+frozen row to the evidence/source paths and hashes, baseline original hash,
+schema-3 mask-aware per-function candidate hash, and `strict-linked`
+hard-difference/compared-byte counts. The whole candidate-file hash is
+historical provenance only. Evidence/source, original, function-hash, or
+residual drift--or a promotion-ready verifier result--makes the freeze stale.
 
 ## Legitimate source choices to test
 
@@ -135,13 +151,19 @@ For each promotion:
 2. Run a focused matcher for the changed row with validated masks required.
 3. Run the full manifest matcher and require zero regressions and zero errors.
 4. Run the mask provenance audit.
-5. Run `audit-vc4-product-sources.ps1` and build the strict Product EXE without
-   recovery objects, unresolved symbols, or `/FORCE`.
-6. Run `git diff --check` and inspect the staged diff.
+5. Run `audit-vc4-product-sources.ps1` and build the strict Product EXE and DLL
+   without recovery objects, unresolved symbols, or `/FORCE`.
+6. Run `git diff HEAD --check`, the recovery-wave repository-boundary audit,
+   and inspect the staged diff.
 7. Report provisional instruction coverage separately from whole-PE comparison.
 
 The authoritative commands and current expected counts live in
 [`../.agents/skills/otwin-vc4-semantic-recovery/references/commands.md`](../.agents/skills/otwin-vc4-semantic-recovery/references/commands.md).
+The phase/gate cadence and artifact-retention policy live in
+[recovery-session-playbook.md](recovery-session-playbook.md).
+Recovery-wave execution serializes a session and accepts a checkpoint only when
+its ending Git content state and recomputed gate/input hashes still equal the
+starting evidence.
 
 ## When a function does not close
 

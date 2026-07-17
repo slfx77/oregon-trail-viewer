@@ -1,0 +1,858 @@
+param(
+    [switch]$KeepFixture
+)
+
+$ErrorActionPreference = "Stop"
+Set-StrictMode -Version Latest
+
+$repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
+$buildScript = Join-Path $PSScriptRoot "build-match-candidates.ps1"
+$variantScript = Join-Path $PSScriptRoot "invoke-source-shape-variants.ps1"
+$fixtureRoot = Join-Path $repoRoot ("a\build-cache-contract-{0}" -f [Guid]::NewGuid().ToString("N"))
+
+function Assert-Contract {
+    param(
+        [bool]$Condition,
+        [string]$Message
+    )
+    if (-not $Condition) {
+        throw "Build-cache contract failure: $Message"
+    }
+}
+
+function Write-Utf8Text {
+    param(
+        [string]$Path,
+        [string]$Text
+    )
+    [void][System.IO.Directory]::CreateDirectory((Split-Path -Parent $Path))
+    [System.IO.File]::WriteAllText(
+        $Path,
+        $Text,
+        (New-Object System.Text.UTF8Encoding($false)))
+}
+
+function Get-LineCount {
+    param([string]$Path)
+    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) {
+        return 0
+    }
+    return @(Get-Content -LiteralPath $Path).Count
+}
+
+function Invoke-ContractBuild {
+    param(
+        [string[]]$AdditionalArguments = @(),
+        [string]$CacheDirectoryOverride = "",
+        [string]$OutputDirectoryOverride = ""
+    )
+    $selectedCacheDirectory = if ([string]::IsNullOrWhiteSpace($CacheDirectoryOverride)) {
+        $cacheRelative
+    } else {
+        $CacheDirectoryOverride
+    }
+    $selectedOutputDirectory = if ([string]::IsNullOrWhiteSpace($OutputDirectoryOverride)) {
+        $outputRelative
+    } else {
+        $OutputDirectoryOverride
+    }
+    $arguments = @(
+        "-NoProfile", "-ExecutionPolicy", "Bypass",
+        "-File", $buildScript,
+        "-Toolchain", "LegacyMsvc",
+        "-ClPath", $fakeCompiler,
+        "-LinkPath", $fakeLinker,
+        "-IncludePath", $includeRoot,
+        "-LibPath", $libRoot,
+        "-OutputDirectory", $selectedOutputDirectory,
+        "-ObjectCacheDirectory", $selectedCacheDirectory,
+        "-CandidateSourceRoot", $sourceRoot,
+        "-DefaultOptimization", "/Od",
+        "-SemanticOptimization", "/O1"
+    )
+    $arguments += $AdditionalArguments
+    $output = & powershell @arguments 2>&1
+    if ($LASTEXITCODE -ne 0) {
+        throw "Contract candidate build failed:`n$($output | Out-String)"
+    }
+    return ($output | Out-String)
+}
+
+[void][System.IO.Directory]::CreateDirectory($fixtureRoot)
+$oldCompilerLog = [Environment]::GetEnvironmentVariable("OTMATCH_FAKE_CL_LOG", "Process")
+$oldLinkerLog = [Environment]::GetEnvironmentVariable("OTMATCH_FAKE_LINK_LOG", "Process")
+$oldCandidatePath = [Environment]::GetEnvironmentVariable("OTMATCH_FAKE_CANDIDATE", "Process")
+$oldMapPath = [Environment]::GetEnvironmentVariable("OTMATCH_FAKE_MAP", "Process")
+$oldVariantBuildLog = [Environment]::GetEnvironmentVariable("OTMATCH_VARIANT_BUILD_LOG", "Process")
+$oldVariantDiffLog = [Environment]::GetEnvironmentVariable("OTMATCH_VARIANT_DIFF_LOG", "Process")
+$oldFakeDiffFail = [Environment]::GetEnvironmentVariable("OTMATCH_FAKE_DIFF_FAIL", "Process")
+$oldFakeRestoreFail = [Environment]::GetEnvironmentVariable("OTMATCH_FAKE_RESTORE_FAIL", "Process")
+$oldFakeSkipMainExp = [Environment]::GetEnvironmentVariable("OTMATCH_FAKE_SKIP_MAIN_EXP", "Process")
+$oldFakeCompileDelay = [Environment]::GetEnvironmentVariable("OTMATCH_FAKE_CL_DELAY_MS", "Process")
+$oldFakeCompileBarrierRoot = [Environment]::GetEnvironmentVariable("OTMATCH_FAKE_CL_BARRIER_ROOT", "Process")
+$oldFakeCompileBarrierSource = [Environment]::GetEnvironmentVariable("OTMATCH_FAKE_CL_BARRIER_SOURCE", "Process")
+$oldContractExitCodePath = [Environment]::GetEnvironmentVariable("OTMATCH_CONTRACT_EXIT_CODE_PATH", "Process")
+$oldExpectedCheckpoint = [Environment]::GetEnvironmentVariable("OTMATCH_EXPECT_CHECKPOINT_PATH", "Process")
+$backgroundProcess = $null
+$escapeSentinelRoot = $null
+
+try {
+    $sourceRoot = Join-Path $fixtureRoot "src"
+    $includeRoot = Join-Path $fixtureRoot "include"
+    $libRoot = Join-Path $fixtureRoot "lib"
+    $toolRoot = Join-Path $fixtureRoot "tools"
+    $compilerToolRoot = Join-Path $toolRoot "compiler"
+    $linkerToolRoot = Join-Path $toolRoot "linker"
+    $compilerLog = Join-Path $fixtureRoot "compiler.log"
+    $linkerLog = Join-Path $fixtureRoot "linker.log"
+    foreach ($directory in @($sourceRoot, $includeRoot, $libRoot, $compilerToolRoot, $linkerToolRoot)) {
+        [void][System.IO.Directory]::CreateDirectory($directory)
+    }
+
+    $headerPath = Join-Path $sourceRoot "fixture_value.h"
+    $sourcePath = Join-Path $sourceRoot "fixture.cpp"
+    $includeHeaderPath = Join-Path $includeRoot "option_value.h"
+    $forcedHeaderPath = Join-Path $includeRoot "forced_value.h"
+    $trackedLibraryPath = Join-Path $libRoot "tracked.lib"
+    Write-Utf8Text $headerPath "#define FIXTURE_VALUE 1`n"
+    Write-Utf8Text $includeHeaderPath "#define OPTION_VALUE 3`n"
+    Write-Utf8Text $forcedHeaderPath "#define FORCED_VALUE 4`n"
+    [System.IO.File]::WriteAllBytes($trackedLibraryPath, [byte[]](1, 2, 3, 4))
+    foreach ($libraryName in @("LIBC.LIB", "LIBCMT.LIB", "KERNEL32.LIB", "COMDLG32.LIB")) {
+        [System.IO.File]::WriteAllBytes((Join-Path $libRoot $libraryName), [byte[]](9, 9, 9, 9))
+    }
+    Write-Utf8Text $sourcePath "#include `"fixture_value.h`"`n#include <option_value.h>`nint OtCacheFixture() { return FIXTURE_VALUE + OPTION_VALUE; }`n"
+
+    $compilerHelper = Join-Path $compilerToolRoot "compiler-helper.bin"
+    [System.IO.File]::WriteAllBytes($compilerHelper, [byte[]](1, 1, 1, 1))
+    $fakeCompilerImpl = Join-Path $compilerToolRoot "fake-cl-impl.ps1"
+    $fakeCompiler = Join-Path $compilerToolRoot "fake-cl.cmd"
+    Write-Utf8Text $fakeCompilerImpl @'
+$ErrorActionPreference = "Stop"
+$objectArgument = @($args | Where-Object { $_ -like '/Fo*' } | Select-Object -Last 1)
+$sourceArgument = @($args | Where-Object { $_ -like '*.cpp' } | Select-Object -Last 1)
+if ($objectArgument.Count -ne 1 -or $sourceArgument.Count -ne 1) { exit 21 }
+$objectPath = [string]$objectArgument[0].Substring(3)
+$sourcePath = [string]$sourceArgument[0]
+[System.IO.File]::AppendAllText($env:OTMATCH_FAKE_CL_LOG, $sourcePath + "`n")
+if (-not [string]::IsNullOrWhiteSpace($env:OTMATCH_FAKE_CL_DELAY_MS)) {
+    Start-Sleep -Milliseconds ([int]$env:OTMATCH_FAKE_CL_DELAY_MS)
+}
+if (-not [string]::IsNullOrWhiteSpace($env:OTMATCH_FAKE_CL_BARRIER_ROOT) -and
+    $sourcePath.Equals(
+        $env:OTMATCH_FAKE_CL_BARRIER_SOURCE,
+        [System.StringComparison]::OrdinalIgnoreCase)) {
+    $readyPath = $env:OTMATCH_FAKE_CL_BARRIER_ROOT + ".ready"
+    $releasePath = $env:OTMATCH_FAKE_CL_BARRIER_ROOT + ".release"
+    [System.IO.File]::WriteAllText($readyPath, "ready")
+    $deadline = [DateTime]::UtcNow.AddSeconds(30)
+    while (-not (Test-Path -LiteralPath $releasePath -PathType Leaf) -and
+        [DateTime]::UtcNow -lt $deadline) {
+        Start-Sleep -Milliseconds 20
+    }
+    if (-not (Test-Path -LiteralPath $releasePath -PathType Leaf)) {
+        Write-Error "timed out waiting for compile barrier release"
+        exit 22
+    }
+}
+$normalizedArguments = @($args | ForEach-Object {
+    if ($_ -like '/Fo*') { "/Fo" + (Split-Path -Leaf ([string]$_.Substring(3))) } else { $_ }
+})
+$material = [System.IO.File]::ReadAllText($sourcePath) + "`n" + ($normalizedArguments -join "`n")
+foreach ($header in @(Get-ChildItem -LiteralPath (Split-Path -Parent $sourcePath) -Filter *.h -File | Sort-Object FullName)) {
+    $material += "`n" + [System.IO.File]::ReadAllText($header.FullName)
+}
+$sha = [System.Security.Cryptography.SHA256]::Create()
+try { $digest = $sha.ComputeHash([System.Text.Encoding]::UTF8.GetBytes($material)) } finally { $sha.Dispose() }
+$bytes = New-Object byte[] (4 + $digest.Length)
+$bytes[0] = 0x4c; $bytes[1] = 0x01; $bytes[2] = 0x01; $bytes[3] = 0x00
+[System.Array]::Copy($digest, 0, $bytes, 4, $digest.Length)
+[void][System.IO.Directory]::CreateDirectory((Split-Path -Parent $objectPath))
+[System.IO.File]::WriteAllBytes($objectPath, $bytes)
+exit 0
+'@
+    Write-Utf8Text $fakeCompiler ("@echo off`r`npowershell -NoProfile -ExecutionPolicy Bypass -File `"{0}`" %*`r`nexit /b %errorlevel%`r`n" -f $fakeCompilerImpl)
+
+    $linkerHelper = Join-Path $linkerToolRoot "linker-helper.bin"
+    [System.IO.File]::WriteAllBytes($linkerHelper, [byte[]](2, 2, 2, 2))
+    $fakeLinkerImpl = Join-Path $linkerToolRoot "fake-link-impl.ps1"
+    $fakeLinker = Join-Path $linkerToolRoot "fake-link.cmd"
+    Write-Utf8Text $fakeLinkerImpl @'
+$ErrorActionPreference = "Stop"
+$material = $args -join "`n"
+foreach ($objectArgument in @($args | Where-Object { $_ -like '*.obj' })) {
+    $objectPath = if ([System.IO.Path]::IsPathRooted($objectArgument)) { $objectArgument } else { Join-Path (Get-Location) $objectArgument }
+    if (Test-Path -LiteralPath $objectPath -PathType Leaf) {
+        $material += "`n" + [Convert]::ToBase64String([System.IO.File]::ReadAllBytes($objectPath))
+    }
+}
+$sha = [System.Security.Cryptography.SHA256]::Create()
+try { $digest = $sha.ComputeHash([System.Text.Encoding]::UTF8.GetBytes($material)) } finally { $sha.Dispose() }
+$linkedOutputPath = ""
+foreach ($argument in $args) {
+    if ($argument -match '^/(?:OUT|MAP|PDB):(.+)$') {
+        $path = $Matches[1]
+        if (-not [System.IO.Path]::IsPathRooted($path)) { $path = Join-Path (Get-Location) $path }
+        [System.IO.File]::WriteAllBytes($path, $digest)
+        if ($argument -match '^/OUT:') { $linkedOutputPath = $path }
+    }
+}
+if ((Split-Path -Leaf $linkedOutputPath) -eq 'otwin-match-candidates.dll') {
+    [System.IO.File]::WriteAllBytes(($linkedOutputPath -replace '\.dll$', '.lib'), $digest)
+    if ($env:OTMATCH_FAKE_SKIP_MAIN_EXP -ne "1") {
+        [System.IO.File]::WriteAllBytes(($linkedOutputPath -replace '\.dll$', '.exp'), $digest)
+    }
+}
+[System.IO.File]::AppendAllText($env:OTMATCH_FAKE_LINK_LOG, ($args -join " ") + "`n")
+exit 0
+'@
+    Write-Utf8Text $fakeLinker ("@echo off`r`npowershell -NoProfile -ExecutionPolicy Bypass -File `"{0}`" %*`r`nexit /b %errorlevel%`r`n" -f $fakeLinkerImpl)
+
+    [Environment]::SetEnvironmentVariable("OTMATCH_FAKE_CL_LOG", $compilerLog, "Process")
+    [Environment]::SetEnvironmentVariable("OTMATCH_FAKE_LINK_LOG", $linkerLog, "Process")
+    $fixtureRelative = $fixtureRoot.Substring($repoRoot.Length).TrimStart('\', '/')
+    $outputRelative = Join-Path $fixtureRelative "out"
+    $cacheRelative = Join-Path $fixtureRelative "cache"
+
+    $escapeSentinelRoot = Join-Path $repoRoot ("output-escape-contract-{0}" -f [Guid]::NewGuid().ToString("N"))
+    [void][System.IO.Directory]::CreateDirectory($escapeSentinelRoot)
+    $escapeSentinel = Join-Path $escapeSentinelRoot "sentinel.txt"
+    Write-Utf8Text $escapeSentinel "preserve me`n"
+    $escapingOutput = Join-Path $fixtureRoot ("..\..\{0}" -f (Split-Path -Leaf $escapeSentinelRoot))
+    $escapingOutputRejected = $false
+    try {
+        [void](Invoke-ContractBuild -OutputDirectoryOverride $escapingOutput)
+    } catch {
+        $escapingOutputRejected = ($_.Exception.Message -match "must be beneath the repository's ignored")
+    }
+    Assert-Contract $escapingOutputRejected "output path traversal outside ignored roots should be rejected"
+    Assert-Contract ([System.IO.File]::ReadAllText($escapeSentinel) -eq "preserve me`n") `
+        "rejected escaping output should preserve an existing sentinel"
+    Assert-Contract (-not (Test-Path -LiteralPath (Join-Path $escapeSentinelRoot ".otmatch-build.lock") -PathType Leaf)) `
+        "escaping output should be rejected before build-lock/output writes"
+
+    $junctionPath = Join-Path $fixtureRoot "output-junction"
+    [void](New-Item -ItemType Junction -Path $junctionPath -Target $escapeSentinelRoot)
+    $junctionOutputRejected = $false
+    try {
+        [void](Invoke-ContractBuild -OutputDirectoryOverride (Join-Path $junctionPath "nested"))
+    } catch {
+        $junctionOutputRejected = ($_.Exception.Message -match 'cannot traverse reparse point')
+    }
+    Assert-Contract $junctionOutputRejected "output paths beneath a junction should be rejected"
+    Assert-Contract ([System.IO.File]::ReadAllText($escapeSentinel) -eq "preserve me`n") `
+        "rejected junction output should preserve its external target sentinel"
+    # Windows PowerShell 5.1 intermittently throws a NullReferenceException
+    # when Remove-Item deletes a directory junction. Directory.Delete removes
+    # the link itself (not its target) without that provider-level flake.
+    [System.IO.Directory]::Delete($junctionPath)
+
+    $foreignCacheRoot = Join-Path $fixtureRoot "foreign-cache"
+    [void][System.IO.Directory]::CreateDirectory($foreignCacheRoot)
+    $foreignSentinel = Join-Path $foreignCacheRoot "do-not-delete.txt"
+    Write-Utf8Text $foreignSentinel "foreign content`n"
+    $foreignCacheRelative = $foreignCacheRoot.Substring($repoRoot.Length).TrimStart('\', '/')
+    $foreignCacheRejected = $false
+    try {
+        [void](Invoke-ContractBuild -CacheDirectoryOverride $foreignCacheRelative)
+    } catch {
+        $foreignCacheRejected = ($_.Exception.Message -match 'Refusing to adopt non-empty unmarked candidate cache')
+    }
+    Assert-Contract $foreignCacheRejected "non-empty unmarked cache directories should be rejected"
+    Assert-Contract (Test-Path -LiteralPath $foreignSentinel -PathType Leaf) `
+        "rejecting an unowned cache directory should preserve its contents"
+
+    $firstOutput = Invoke-ContractBuild
+    Assert-Contract ((Get-LineCount $compilerLog) -eq 4) "first build should compile fixture plus three anchors"
+    Assert-Contract ((Get-LineCount $linkerLog) -eq 3) "first build should link all three candidates"
+    Assert-Contract ($firstOutput -match '2 compile\(s\)') "first main graph should report two compilations"
+
+    $secondOutput = Invoke-ContractBuild
+    Assert-Contract ((Get-LineCount $compilerLog) -eq 4) "unchanged build should compile no objects"
+    Assert-Contract ((Get-LineCount $linkerLog) -eq 3) "unchanged build should link no candidates"
+    Assert-Contract ($secondOutput -match '2 hit\(s\), 0 compile\(s\)') "unchanged main graph should be all cache hits"
+    Assert-Contract ($secondOutput -match 'Reusing LCMT anchor object') "LCMT companion object should be cached"
+    Assert-Contract ($secondOutput -match 'Reusing dllcrt link outputs') "DLLCRT companion link should be cached"
+
+    $compilesBeforeCompilerHelper = Get-LineCount $compilerLog
+    $linksBeforeCompilerHelper = Get-LineCount $linkerLog
+    [System.IO.File]::WriteAllBytes($compilerHelper, [byte[]](1, 1, 1, 2))
+    [void](Invoke-ContractBuild)
+    Assert-Contract ((Get-LineCount $compilerLog) -eq ($compilesBeforeCompilerHelper + 4)) `
+        "compiler sibling payload change should invalidate every object key"
+    Assert-Contract ((Get-LineCount $linkerLog) -eq $linksBeforeCompilerHelper) `
+        "byte-identical objects after compiler helper change should not relink"
+
+    $compilesBeforeLinkerHelper = Get-LineCount $compilerLog
+    $linksBeforeLinkerHelper = Get-LineCount $linkerLog
+    [System.IO.File]::WriteAllBytes($linkerHelper, [byte[]](2, 2, 2, 3))
+    [void](Invoke-ContractBuild)
+    Assert-Contract ((Get-LineCount $compilerLog) -eq $compilesBeforeLinkerHelper) `
+        "linker sibling payload change should not invalidate objects"
+    Assert-Contract ((Get-LineCount $linkerLog) -eq ($linksBeforeLinkerHelper + 3)) `
+        "linker sibling payload change should invalidate every link output"
+
+    $outputFullPath = Join-Path $fixtureRoot "out"
+    $fixtureObject = Get-ChildItem -LiteralPath $outputFullPath -Filter *fixture.obj -File |
+        Select-Object -First 1
+    Assert-Contract ($null -ne $fixtureObject) "fixture object should exist in the candidate directory"
+    [System.IO.File]::SetLastWriteTimeUtc($sourcePath, [DateTime]::UtcNow)
+    [void](Invoke-ContractBuild)
+    $fixtureObject.Refresh()
+    Assert-Contract ($fixtureObject.LastWriteTimeUtc -ge [System.IO.File]::GetLastWriteTimeUtc($sourcePath)) `
+        "cache hits should refresh object mtime for Product stale-object consumers"
+
+    $mainLibPath = Join-Path $outputFullPath "otwin-match-candidates.lib"
+    Remove-Item -LiteralPath $mainLibPath -Force
+    $linksBeforeMissingOutput = Get-LineCount $linkerLog
+    [void](Invoke-ContractBuild)
+    Assert-Contract ((Get-LineCount $linkerLog) -eq ($linksBeforeMissingOutput + 1)) `
+        "missing main import library should invalidate only the main link"
+    Assert-Contract (Test-Path -LiteralPath $mainLibPath -PathType Leaf) `
+        "main import library should be restored by relinking"
+
+    [Environment]::SetEnvironmentVariable("OTMATCH_FAKE_SKIP_MAIN_EXP", "1", "Process")
+    Remove-Item -LiteralPath $mainLibPath -Force
+    $partialLinkRejected = $false
+    try {
+        [void](Invoke-ContractBuild)
+    } catch {
+        $partialLinkRejected = ($_.Exception.Message -match 'did not produce expected output')
+    }
+    Assert-Contract $partialLinkRejected "a nominally successful partial link should fail closed"
+    foreach ($mainOutputName in @(
+            "otwin-match-candidates.dll",
+            "otwin-match-candidates.map",
+            "otwin-match-candidates.pdb",
+            "otwin-match-candidates.lib",
+            "otwin-match-candidates.exp")) {
+        Assert-Contract (-not (Test-Path -LiteralPath (Join-Path $outputFullPath $mainOutputName) -PathType Leaf)) `
+            "failed main link should remove stale/partial output $mainOutputName"
+    }
+    [Environment]::SetEnvironmentVariable("OTMATCH_FAKE_SKIP_MAIN_EXP", $null, "Process")
+    [void](Invoke-ContractBuild)
+
+    $linksBeforeLibraryChange = Get-LineCount $linkerLog
+    [System.IO.File]::WriteAllBytes($trackedLibraryPath, [byte[]](4, 3, 2, 1))
+    [void](Invoke-ContractBuild)
+    Assert-Contract ((Get-LineCount $linkerLog) -eq ($linksBeforeLibraryChange + 3)) `
+        "library content change should invalidate all dependent link outputs"
+
+    $alternateLibRoot = Join-Path $fixtureRoot "alternate-lib"
+    [void][System.IO.Directory]::CreateDirectory($alternateLibRoot)
+    $alternateLibraryPath = Join-Path $alternateLibRoot "shadow.lib"
+    [System.IO.File]::WriteAllBytes($alternateLibraryPath, [byte[]](5, 6, 7, 8))
+    $linksBeforeLibPath = Get-LineCount $linkerLog
+    [void](Invoke-ContractBuild @("-ExtraLinkFlags", "/LIBPATH:$alternateLibRoot"))
+    Assert-Contract ((Get-LineCount $linkerLog) -eq ($linksBeforeLibPath + 3)) `
+        "/LIBPATH should produce a distinct link dependency fingerprint"
+    $linksAfterLibPath = Get-LineCount $linkerLog
+    [void](Invoke-ContractBuild @("-ExtraLinkFlags", "/LIBPATH:$alternateLibRoot"))
+    Assert-Contract ((Get-LineCount $linkerLog) -eq $linksAfterLibPath) `
+        "unchanged /LIBPATH build should reuse link outputs"
+    [System.IO.File]::WriteAllBytes($alternateLibraryPath, [byte[]](8, 7, 6, 5))
+    [void](Invoke-ContractBuild @("-ExtraLinkFlags", "/LIBPATH:$alternateLibRoot"))
+    Assert-Contract ((Get-LineCount $linkerLog) -eq ($linksAfterLibPath + 3)) `
+        "library change under /LIBPATH should invalidate link outputs"
+
+    $externalObjectPath = Join-Path $fixtureRoot "external-input.obj"
+    $externalObjectBytes = [byte[]](0x4c, 0x01, 0x01, 0x00, 0, 0, 0, 0, 1, 2, 3, 4)
+    [System.IO.File]::WriteAllBytes($externalObjectPath, $externalObjectBytes)
+    $linksBeforeExternalObject = Get-LineCount $linkerLog
+    [void](Invoke-ContractBuild @("-ExtraLinkFlags", $externalObjectPath))
+    Assert-Contract ((Get-LineCount $linkerLog) -eq ($linksBeforeExternalObject + 3)) `
+        "explicit external object should participate in every link"
+    $externalObjectBytes[11] = 5
+    [System.IO.File]::WriteAllBytes($externalObjectPath, $externalObjectBytes)
+    [void](Invoke-ContractBuild @("-ExtraLinkFlags", $externalObjectPath))
+    Assert-Contract ((Get-LineCount $linkerLog) -eq ($linksBeforeExternalObject + 6)) `
+        "explicit external object mutation should invalidate every link key"
+
+    $externalExpPath = Join-Path $fixtureRoot "external-input.exp"
+    [System.IO.File]::WriteAllBytes($externalExpPath, [byte[]](6, 6, 6, 6))
+    $linksBeforeExternalExp = Get-LineCount $linkerLog
+    [void](Invoke-ContractBuild @("-ExtraLinkFlags", $externalExpPath))
+    Assert-Contract ((Get-LineCount $linkerLog) -eq ($linksBeforeExternalExp + 3)) `
+        "explicit export input should participate in every link"
+    [System.IO.File]::WriteAllBytes($externalExpPath, [byte[]](6, 6, 6, 7))
+    [void](Invoke-ContractBuild @("-ExtraLinkFlags", $externalExpPath))
+    Assert-Contract ((Get-LineCount $linkerLog) -eq ($linksBeforeExternalExp + 6)) `
+        "explicit export input mutation should invalidate every link key"
+
+    $compilerResponsePath = Join-Path $fixtureRoot "compiler.rsp"
+    Write-Utf8Text $compilerResponsePath "/DRESPONSE_VALUE=1`n"
+    $compilesBeforeCompilerResponse = Get-LineCount $compilerLog
+    $compilerResponseOutput = Invoke-ContractBuild @("-ExtraCompileFlags", "@$compilerResponsePath")
+    [void](Invoke-ContractBuild @("-ExtraCompileFlags", "@$compilerResponsePath"))
+    Assert-Contract ((Get-LineCount $compilerLog) -eq ($compilesBeforeCompilerResponse + 8)) `
+        "compiler response files should bypass all four object-cache entries on every build"
+    Assert-Contract ($compilerResponseOutput -match '2 uncacheable') `
+        "compiler response-file bypass should be visible in the main graph summary"
+
+    $compilesBeforePch = Get-LineCount $compilerLog
+    $pchOutput = Invoke-ContractBuild @("-ExtraCompileFlags", "/Ycfixture.pch")
+    [void](Invoke-ContractBuild @("-ExtraCompileFlags", "/Ycfixture.pch"))
+    Assert-Contract ((Get-LineCount $compilerLog) -eq ($compilesBeforePch + 8)) `
+        "PCH options should bypass all four object-cache entries on every build"
+    Assert-Contract ($pchOutput -match '2 uncacheable') `
+        "PCH bypass should be visible in the main graph summary"
+
+    $linkResponsePath = Join-Path $fixtureRoot "link.rsp"
+    Write-Utf8Text $linkResponsePath "/COMMENT:response`n"
+    $linksBeforeLinkResponse = Get-LineCount $linkerLog
+    $linkResponseOutput = Invoke-ContractBuild @("-ExtraLinkFlags", "@$linkResponsePath")
+    [void](Invoke-ContractBuild @("-ExtraLinkFlags", "@$linkResponsePath"))
+    Assert-Contract ((Get-LineCount $linkerLog) -eq ($linksBeforeLinkResponse + 6)) `
+        "link response files should bypass all three link-cache entries on every build"
+    Assert-Contract ($linkResponseOutput -match 'link cache bypassed') `
+        "link response-file bypass should be reported"
+
+    # Reseed so every cache entry belongs to the current compiler fingerprint;
+    # selecting an arbitrary entry is then deterministic even on coarse-mtime
+    # filesystems. This also contracts the explicit clean/rebuild escape hatch.
+    [void](Invoke-ContractBuild @("-CleanObjectCache"))
+    $currentCachedObjects = @(Get-ChildItem -LiteralPath (Join-Path $fixtureRoot "cache") -Filter *.obj -File -Recurse)
+    Assert-Contract ($currentCachedObjects.Count -eq 4) "clean cache rebuild should publish exactly the active object graph"
+    $cachedObject = $currentCachedObjects | Select-Object -First 1
+    Assert-Contract ($null -ne $cachedObject) "object cache should contain content-addressed entries"
+    [System.IO.File]::WriteAllBytes($cachedObject.FullName, [byte[]](0, 1, 2, 3))
+    $compilesBeforeCorrupt = Get-LineCount $compilerLog
+    $corruptOutput = Invoke-ContractBuild
+    Assert-Contract ((Get-LineCount $compilerLog) -eq ($compilesBeforeCorrupt + 1)) `
+        "corrupt cache entry should force exactly one recompile even when destination object is valid"
+    Assert-Contract ($corruptOutput -match 'Ignoring corrupt candidate-object cache entry') "corruption should be reported"
+
+    Write-Utf8Text $headerPath "#define FIXTURE_VALUE 2`n"
+    $linksBeforeHeader = Get-LineCount $linkerLog
+    $compilesBeforeHeader = Get-LineCount $compilerLog
+    [void](Invoke-ContractBuild)
+    Assert-Contract ((Get-LineCount $compilerLog) -eq ($compilesBeforeHeader + 1)) "header content change should rebuild its TU only"
+    Assert-Contract ((Get-LineCount $linkerLog) -eq ($linksBeforeHeader + 1)) "header content change should relink only the main candidate"
+
+    $alternateIncludeRoot = Join-Path $fixtureRoot "alternate-include"
+    [void][System.IO.Directory]::CreateDirectory($alternateIncludeRoot)
+    $alternateHeaderPath = Join-Path $alternateIncludeRoot "option_value.h"
+    Write-Utf8Text $alternateHeaderPath "#define OPTION_VALUE 7`n"
+    $compilesBeforeIncludeFlag = Get-LineCount $compilerLog
+    [void](Invoke-ContractBuild @("-ExtraCompileFlags", "/I$alternateIncludeRoot"))
+    Assert-Contract ((Get-LineCount $compilerLog) -eq ($compilesBeforeIncludeFlag + 4)) `
+        "/I search-order change should produce distinct keys for all compiled objects"
+    $compilesAfterIncludeFlag = Get-LineCount $compilerLog
+    [void](Invoke-ContractBuild @("-ExtraCompileFlags", "/I$alternateIncludeRoot"))
+    Assert-Contract ((Get-LineCount $compilerLog) -eq $compilesAfterIncludeFlag) `
+        "unchanged /I build should reuse its cache entries"
+    Write-Utf8Text $alternateHeaderPath "#define OPTION_VALUE 8`n"
+    [void](Invoke-ContractBuild @("-ExtraCompileFlags", "/I$alternateIncludeRoot"))
+    Assert-Contract ((Get-LineCount $compilerLog) -eq ($compilesAfterIncludeFlag + 1)) `
+        "content change in the selected /I header should rebuild its dependent TU only"
+
+    $compilesBeforeForcedInclude = Get-LineCount $compilerLog
+    [void](Invoke-ContractBuild @("-ExtraCompileFlags", "/FIforced_value.h"))
+    Assert-Contract ((Get-LineCount $compilerLog) -eq ($compilesBeforeForcedInclude + 4)) `
+        "/FI should participate in every compiled object's dependency closure"
+    $compilesAfterForcedInclude = Get-LineCount $compilerLog
+    [void](Invoke-ContractBuild @("-ExtraCompileFlags", "/FIforced_value.h"))
+    Assert-Contract ((Get-LineCount $compilerLog) -eq $compilesAfterForcedInclude) `
+        "unchanged /FI build should reuse its cache entries"
+    Write-Utf8Text $forcedHeaderPath "#define FORCED_VALUE 5`n"
+    [void](Invoke-ContractBuild @("-ExtraCompileFlags", "/FIforced_value.h"))
+    Assert-Contract ((Get-LineCount $compilerLog) -eq ($compilesAfterForcedInclude + 4)) `
+        "forced-include content change should invalidate every dependent object"
+
+    # Return the link state to the base compile configuration before forcing a
+    # byte-identical TU; the preceding build intentionally used /FI.
+    [void](Invoke-ContractBuild)
+    $compilesBeforeChanged = Get-LineCount $compilerLog
+    $linksBeforeChanged = Get-LineCount $linkerLog
+    [void](Invoke-ContractBuild @("-ChangedSource", $sourcePath))
+    Assert-Contract ((Get-LineCount $compilerLog) -eq ($compilesBeforeChanged + 1)) "ChangedSource should force its selected TU"
+    Assert-Contract ((Get-LineCount $linkerLog) -eq $linksBeforeChanged) "byte-identical forced TU should not relink"
+
+    $compilesBeforeRebuild = Get-LineCount $compilerLog
+    $linksBeforeRebuild = Get-LineCount $linkerLog
+    [void](Invoke-ContractBuild @("-Rebuild"))
+    Assert-Contract ((Get-LineCount $compilerLog) -eq ($compilesBeforeRebuild + 4)) "Rebuild should bypass every object cache entry"
+    Assert-Contract ((Get-LineCount $linkerLog) -eq ($linksBeforeRebuild + 3)) "Rebuild should bypass every link cache entry"
+
+    # A normal build holds a shared cache-root lock. A clean on another output
+    # must time out rather than deleting entries being restored/published.
+    $lockOutputRelative = Join-Path $fixtureRelative "lock-out"
+    $backgroundArguments = @(
+        "-NoProfile", "-ExecutionPolicy", "Bypass",
+        "-File", $buildScript,
+        "-Toolchain", "LegacyMsvc",
+        "-ClPath", $fakeCompiler,
+        "-LinkPath", $fakeLinker,
+        "-IncludePath", $includeRoot,
+        "-LibPath", $libRoot,
+        "-OutputDirectory", $lockOutputRelative,
+        "-ObjectCacheDirectory", $cacheRelative,
+        "-CandidateSourceRoot", $sourceRoot,
+        "-DefaultOptimization", "/Od",
+        "-SemanticOptimization", "/O1",
+        "-Rebuild"
+    )
+    $compilerLinesBeforeLockBuild = Get-LineCount $compilerLog
+    $backgroundStdout = Join-Path $fixtureRoot "background-build.stdout.log"
+    $backgroundStderr = Join-Path $fixtureRoot "background-build.stderr.log"
+    [Environment]::SetEnvironmentVariable("OTMATCH_FAKE_CL_DELAY_MS", "3000", "Process")
+    $backgroundProcess = Start-Process `
+        -FilePath "powershell" `
+        -ArgumentList $backgroundArguments `
+        -PassThru `
+        -WindowStyle Hidden `
+        -RedirectStandardOutput $backgroundStdout `
+        -RedirectStandardError $backgroundStderr
+    $lockReadyDeadline = [DateTime]::UtcNow.AddSeconds(15)
+    while (-not $backgroundProcess.HasExited -and
+        (Get-LineCount $compilerLog) -eq $compilerLinesBeforeLockBuild -and
+        [DateTime]::UtcNow -lt $lockReadyDeadline) {
+        Start-Sleep -Milliseconds 100
+    }
+    Assert-Contract (-not $backgroundProcess.HasExited) `
+        "background rebuild should still hold the shared cache lock"
+    Assert-Contract ((Get-LineCount $compilerLog) -gt $compilerLinesBeforeLockBuild) `
+        "background rebuild should reach compilation before clean contention probe"
+    [Environment]::SetEnvironmentVariable("OTMATCH_FAKE_CL_DELAY_MS", $null, "Process")
+    $concurrentCleanRejected = $false
+    $concurrentCleanFailure = ""
+    try {
+        [void](Invoke-ContractBuild @("-CleanObjectCache", "-BuildLockTimeoutSeconds", "1"))
+    } catch {
+        $concurrentCleanFailure = $_.Exception.Message
+        $concurrentCleanRejected = ($_.Exception.Message -match 'candidate object cache mutation lock')
+    }
+    Assert-Contract $concurrentCleanRejected `
+        "clean cache should fail closed while another output holds a shared cache lock; observed: $concurrentCleanFailure"
+    Assert-Contract (Test-Path -LiteralPath (Join-Path $fixtureRoot "cache\.otmatch-candidate-cache-v1") -PathType Leaf) `
+        "rejected concurrent clean should preserve the marked cache"
+    if (-not $backgroundProcess.WaitForExit(30000)) {
+        Stop-Process -Id $backgroundProcess.Id -Force
+        throw "Background cache-lock contract build did not exit."
+    }
+    # The timed overload can return as soon as the process handle is signaled,
+    # before redirected-stream bookkeeping and the managed ExitCode snapshot
+    # have settled. Complete the parameterless wait and refresh the process
+    # object so this concurrency assertion cannot observe a stale exit code.
+    $backgroundProcess.WaitForExit()
+    $backgroundProcess.Refresh()
+    $backgroundExitCode = [int]$backgroundProcess.ExitCode
+    $backgroundFailureOutput = if ($backgroundExitCode -ne 0) {
+        ((Get-Content -LiteralPath $backgroundStdout, $backgroundStderr -Raw -ErrorAction SilentlyContinue) -join "`n")
+    } else {
+        ""
+    }
+    Assert-Contract ($backgroundExitCode -eq 0) `
+        "background rebuild should complete after concurrent clean is rejected (exit $backgroundExitCode); observed: $backgroundFailureOutput"
+    $backgroundProcess.Dispose()
+    $backgroundProcess = $null
+
+    # Dependency snapshots remain mandatory when incremental reuse is disabled.
+    # Mutate a header after the no-cache build fingerprints its first TU and
+    # prove the delayed compiler cannot produce a nominally successful result.
+    $disabledMutationOutputRelative = Join-Path $fixtureRelative "disabled-mutation-out"
+    $disabledMutationStdout = Join-Path $fixtureRoot "disabled-mutation.stdout.log"
+    $disabledMutationStderr = Join-Path $fixtureRoot "disabled-mutation.stderr.log"
+    $disabledMutationBarrierRoot = Join-Path $fixtureRoot "disabled-mutation-barrier"
+    $disabledMutationBarrierReady = $disabledMutationBarrierRoot + ".ready"
+    $disabledMutationBarrierRelease = $disabledMutationBarrierRoot + ".release"
+    $disabledMutationExitCodePath = Join-Path $fixtureRoot "disabled-mutation.exit-code.txt"
+    $exitCapturingPowerShell = Join-Path $fixtureRoot "invoke-powershell-with-exit-code.cmd"
+    Write-Utf8Text $exitCapturingPowerShell @'
+@echo off
+powershell %*
+set "otmatch_contract_exit=%ERRORLEVEL%"
+>"%OTMATCH_CONTRACT_EXIT_CODE_PATH%" echo %otmatch_contract_exit%
+exit /b %otmatch_contract_exit%
+'@
+    $disabledMutationArguments = @(
+        "-NoProfile", "-ExecutionPolicy", "Bypass",
+        "-File", $buildScript,
+        "-Toolchain", "LegacyMsvc",
+        "-ClPath", $fakeCompiler,
+        "-LinkPath", $fakeLinker,
+        "-IncludePath", $includeRoot,
+        "-LibPath", $libRoot,
+        "-OutputDirectory", $disabledMutationOutputRelative,
+        "-ObjectCacheDirectory", $cacheRelative,
+        "-CandidateSourceRoot", $sourceRoot,
+        "-DefaultOptimization", "/Od",
+        "-SemanticOptimization", "/O1",
+        "-DisableIncrementalCache"
+    )
+    $headerBeforeDisabledMutation = [System.IO.File]::ReadAllBytes($headerPath)
+    $headerTimestampBeforeDisabledMutation =
+        [System.IO.File]::GetLastWriteTimeUtc($headerPath)
+    $compilerLinesBeforeDisabledMutation = Get-LineCount $compilerLog
+    try {
+        [Environment]::SetEnvironmentVariable(
+            "OTMATCH_FAKE_CL_BARRIER_ROOT", $disabledMutationBarrierRoot, "Process")
+        [Environment]::SetEnvironmentVariable(
+            "OTMATCH_FAKE_CL_BARRIER_SOURCE", $sourcePath, "Process")
+        [Environment]::SetEnvironmentVariable(
+            "OTMATCH_CONTRACT_EXIT_CODE_PATH", $disabledMutationExitCodePath, "Process")
+        if (Test-Path -LiteralPath $disabledMutationExitCodePath -PathType Leaf) {
+            Remove-Item -LiteralPath $disabledMutationExitCodePath -Force
+        }
+        $backgroundProcess = Start-Process `
+            -FilePath $exitCapturingPowerShell `
+            -ArgumentList $disabledMutationArguments `
+            -PassThru `
+            -WindowStyle Hidden `
+            -RedirectStandardOutput $disabledMutationStdout `
+            -RedirectStandardError $disabledMutationStderr
+        $mutationReadyDeadline = [DateTime]::UtcNow.AddSeconds(30)
+        while (-not $backgroundProcess.HasExited -and
+            -not (Test-Path -LiteralPath $disabledMutationBarrierReady -PathType Leaf) -and
+            [DateTime]::UtcNow -lt $mutationReadyDeadline) {
+            Start-Sleep -Milliseconds 20
+        }
+        Assert-Contract (-not $backgroundProcess.HasExited) `
+            "cache-disabled mutation build should still be compiling its fingerprinted TU"
+        Assert-Contract ((Get-LineCount $compilerLog) -gt $compilerLinesBeforeDisabledMutation -and
+            (Test-Path -LiteralPath $disabledMutationBarrierReady -PathType Leaf)) `
+            "cache-disabled mutation build should reach the deterministic compile barrier"
+        Write-Utf8Text $headerPath "#define FIXTURE_VALUE 9`n"
+        [System.IO.File]::SetLastWriteTimeUtc(
+            $headerPath, $headerTimestampBeforeDisabledMutation)
+        [System.IO.File]::WriteAllText($disabledMutationBarrierRelease, "release")
+        if (-not $backgroundProcess.WaitForExit(30000)) {
+            Stop-Process -Id $backgroundProcess.Id -Force
+            throw "Cache-disabled mutation contract build did not exit."
+        }
+        $backgroundProcess.WaitForExit()
+        $backgroundProcess.Refresh()
+        Assert-Contract (Test-Path -LiteralPath $disabledMutationExitCodePath -PathType Leaf) `
+            "cache-disabled mutation controller did not record the child exit code"
+        $disabledMutationExitCode = [int]([System.IO.File]::ReadAllText(
+                $disabledMutationExitCodePath).Trim())
+        $disabledMutationOutput = ((Get-Content `
+            -LiteralPath $disabledMutationStdout, $disabledMutationStderr `
+            -Raw `
+            -ErrorAction SilentlyContinue) -join "`n")
+        Assert-Contract ($disabledMutationExitCode -ne 0) `
+            "cache-disabled header mutation should fail the build (exit $disabledMutationExitCode); observed: $disabledMutationOutput"
+        Assert-Contract ($disabledMutationOutput -match 'Dependencies changed while compiling|source/header content changed') `
+            "cache-disabled mutation failure should identify dependency instability; observed: $disabledMutationOutput"
+        $backgroundProcess.Dispose()
+        $backgroundProcess = $null
+    } finally {
+        [Environment]::SetEnvironmentVariable("OTMATCH_FAKE_CL_BARRIER_ROOT", $null, "Process")
+        [Environment]::SetEnvironmentVariable("OTMATCH_FAKE_CL_BARRIER_SOURCE", $null, "Process")
+        [Environment]::SetEnvironmentVariable("OTMATCH_CONTRACT_EXIT_CODE_PATH", $null, "Process")
+        foreach ($barrierPath in @(
+                $disabledMutationBarrierReady,
+                $disabledMutationBarrierRelease)) {
+            if (Test-Path -LiteralPath $barrierPath -PathType Leaf) {
+                Remove-Item -LiteralPath $barrierPath -Force
+            }
+        }
+        [System.IO.File]::WriteAllBytes($headerPath, $headerBeforeDisabledMutation)
+        if ($null -ne $backgroundProcess -and -not $backgroundProcess.HasExited) {
+            Stop-Process -Id $backgroundProcess.Id -Force
+        }
+        if ($null -ne $backgroundProcess) {
+            $backgroundProcess.Dispose()
+            $backgroundProcess = $null
+        }
+    }
+
+    # Variant-runner contract: every trial identifies the changed TU, while
+    # source restoration is followed by one explicit complete rebuild.
+    $variantRoot = Join-Path $fixtureRoot "variants"
+    [void][System.IO.Directory]::CreateDirectory($variantRoot)
+    $variantSource = Join-Path $variantRoot "variant.cpp"
+    $variantOriginal = Join-Path $variantRoot "original.bin"
+    $variantBuildLog = Join-Path $variantRoot "build.log"
+    $variantDiffLog = Join-Path $variantRoot "diff.log"
+    $variantOutputRoot = Join-Path $variantRoot "build"
+    $variantOutputRelative = $variantOutputRoot.Substring($repoRoot.Length).TrimStart('\', '/')
+    $variantCandidate = Join-Path $variantOutputRoot "otwin-match-candidates.dll"
+    $variantMap = Join-Path $variantOutputRoot "otwin-match-candidates.map"
+    $variantResults = Join-Path $variantOutputRoot "source-shape-variants.csv"
+    Write-Utf8Text $variantSource "int ShapeValue() { return 0; }`n"
+    [System.IO.File]::WriteAllBytes($variantOriginal, [byte[]](0, 0, 0, 0))
+
+    $fakeVariantBuild = Join-Path $variantRoot "fake-build.ps1"
+    Write-Utf8Text $fakeVariantBuild @'
+param(
+    [string[]]$ChangedSource = @(),
+    [switch]$Rebuild,
+    [string[]]$ExtraCompileFlags = @(),
+    [string[]]$ExtraLinkFlags = @(),
+    [string]$Toolchain,
+    [string]$OutputDirectory,
+    [string]$DefaultOptimization,
+    [string]$SemanticOptimization,
+    [string]$ObjectCacheDirectory,
+    [switch]$DisableIncrementalCache,
+    [switch]$CandidateGraphLockHeld
+)
+$record = [pscustomobject][ordered]@{
+    changedSource = @($ChangedSource)
+    rebuild = [bool]$Rebuild
+    extraCompileFlags = @($ExtraCompileFlags)
+    extraLinkFlags = @($ExtraLinkFlags)
+    outputDirectory = $OutputDirectory
+    candidateGraphLockHeld = [bool]$CandidateGraphLockHeld
+}
+[System.IO.File]::AppendAllText(
+    $env:OTMATCH_VARIANT_BUILD_LOG,
+    (($record | ConvertTo-Json -Compress) + "`n"))
+if ($env:OTMATCH_FAKE_RESTORE_FAIL -eq "1" -and $Rebuild) {
+    if (-not [string]::IsNullOrWhiteSpace($env:OTMATCH_EXPECT_CHECKPOINT_PATH) -and
+        -not (Test-Path -LiteralPath $env:OTMATCH_EXPECT_CHECKPOINT_PATH -PathType Leaf)) {
+        throw "variant checkpoint missing before restoration build"
+    }
+    throw "forced restoration build failure"
+}
+[void][System.IO.Directory]::CreateDirectory((Split-Path -Parent $env:OTMATCH_FAKE_CANDIDATE))
+[System.IO.File]::WriteAllBytes($env:OTMATCH_FAKE_CANDIDATE, [byte[]](1, 2, 3, 4))
+[System.IO.File]::WriteAllText($env:OTMATCH_FAKE_MAP, "map")
+'@
+    $fakeVariantDiff = Join-Path $variantRoot "fake-diff.ps1"
+    Write-Utf8Text $fakeVariantDiff @'
+param(
+    [string]$OriginalPath,
+    [uint64]$OriginalRva,
+    [int]$Size,
+    [string]$CandidatePath,
+    [string]$CandidateMapPath,
+    [string]$CandidateSymbol
+)
+$record = [pscustomobject][ordered]@{
+    candidatePath = $CandidatePath
+    candidateMapPath = $CandidateMapPath
+}
+[System.IO.File]::AppendAllText(
+    $env:OTMATCH_VARIANT_DIFF_LOG,
+    (($record | ConvertTo-Json -Compress) + "`n"))
+if ($env:OTMATCH_FAKE_DIFF_FAIL -eq "1") {
+    Write-Error "forced diff failure"
+    exit 17
+}
+Write-Output "Original RVA:  0x00000000"
+Write-Output "Candidate RVA: 0x00001000"
+Write-Output "Size:          4 bytes"
+Write-Output "Differences:   1 / 4"
+Write-Output "All diff offsets: 0x0"
+'@
+    $planPath = Join-Path $variantRoot "plan.json"
+    $plan = [pscustomobject][ordered]@{
+        sourcePath = $variantSource
+        originalRva = "0x0"
+        size = "0x4"
+        candidateSymbol = "_ShapeValue"
+        variants = @(
+            [pscustomobject]@{ name = "one"; replacements = @([pscustomobject]@{ old = "return 0"; new = "return 1" }) },
+            [pscustomobject]@{ name = "two"; replacements = @([pscustomobject]@{ old = "return 0"; new = "return 2" }) }
+        )
+    }
+    Write-Utf8Text $planPath (($plan | ConvertTo-Json -Depth 8) + "`n")
+    [Environment]::SetEnvironmentVariable("OTMATCH_VARIANT_BUILD_LOG", $variantBuildLog, "Process")
+    [Environment]::SetEnvironmentVariable("OTMATCH_VARIANT_DIFF_LOG", $variantDiffLog, "Process")
+    [Environment]::SetEnvironmentVariable("OTMATCH_FAKE_CANDIDATE", $variantCandidate, "Process")
+    [Environment]::SetEnvironmentVariable("OTMATCH_FAKE_MAP", $variantMap, "Process")
+
+    $variantParameters = @{
+        PlanPath = $planPath
+        OriginalPath = $variantOriginal
+        BuildOutputDirectory = $variantOutputRelative
+        BuildScriptOverride = $fakeVariantBuild
+        DiffScriptOverride = $fakeVariantDiff
+        ExtraCompileFlags = @("/DVARIANT_ALPHA=1", "/DVARIANT_BETA=2")
+        ExtraLinkFlags = @("/ALIGN:4096", "/COMMENT:variant-contract")
+    }
+    $variantOutput = & $variantScript @variantParameters 2>&1
+    $buildCalls = @(Get-Content -LiteralPath $variantBuildLog | ForEach-Object { $_ | ConvertFrom-Json })
+    Assert-Contract ($buildCalls.Count -eq 3) "two variants plus restoration should perform three builds"
+    Assert-Contract (@($buildCalls[0].changedSource) -contains $variantSource) "first variant should identify changed TU"
+    Assert-Contract (@($buildCalls[1].changedSource) -contains $variantSource) "second variant should identify changed TU"
+    Assert-Contract ([bool]$buildCalls[2].rebuild) "restored source should receive a complete rebuild"
+    foreach ($call in $buildCalls) {
+        Assert-Contract (@($call.extraCompileFlags).Count -eq 2) "every build should receive both compile flags"
+        Assert-Contract (@($call.extraCompileFlags) -contains "/DVARIANT_ALPHA=1") "first compile flag should survive native array binding"
+        Assert-Contract (@($call.extraCompileFlags) -contains "/DVARIANT_BETA=2") "second compile flag should survive native array binding"
+        Assert-Contract (@($call.extraLinkFlags).Count -eq 2) "every build should receive both link flags"
+        Assert-Contract (@($call.extraLinkFlags) -contains "/ALIGN:4096") "first link flag should survive native array binding"
+        Assert-Contract (@($call.extraLinkFlags) -contains "/COMMENT:variant-contract") "second link flag should survive native array binding"
+        Assert-Contract ([bool]$call.candidateGraphLockHeld) `
+            "nested variant builds should inherit the exclusive candidate-graph lock"
+    }
+    $diffCalls = @(Get-Content -LiteralPath $variantDiffLog | ForEach-Object { $_ | ConvertFrom-Json })
+    Assert-Contract ($diffCalls.Count -eq 2) "each variant should run one byte diff"
+    Assert-Contract ($diffCalls[0].candidatePath -eq $variantCandidate) `
+        "default candidate path should derive from BuildOutputDirectory"
+    Assert-Contract ($diffCalls[0].candidateMapPath -eq $variantMap) `
+        "default candidate map should derive from BuildOutputDirectory"
+    Assert-Contract ([System.IO.File]::ReadAllText($variantSource) -eq "int ShapeValue() { return 0; }`n") "variant source bytes should be restored"
+    Assert-Contract (Test-Path -LiteralPath $variantResults -PathType Leaf) `
+        "default variant CSV should use a stable path under BuildOutputDirectory"
+    Assert-Contract (@(Import-Csv -LiteralPath $variantResults).Count -eq 2) "variant results should retain both trials"
+
+    [Environment]::SetEnvironmentVariable("OTMATCH_FAKE_DIFF_FAIL", "1", "Process")
+    Remove-Item -LiteralPath $variantBuildLog, $variantDiffLog -Force
+    [void](& $variantScript @variantParameters -NoRestoreBuild 2>&1)
+    $failedDiffRows = @(Import-Csv -LiteralPath $variantResults)
+    Assert-Contract (@($failedDiffRows | Where-Object { $_.Status -notmatch '^FAIL:.*exit code 17' }).Count -eq 0) `
+        ("nonzero byte-diff exits should mark every affected variant as failed; observed: " +
+            (@($failedDiffRows | ForEach-Object {
+                "{0}={1}" -f $_.Variant, (($_.Status -replace '[\r\n]+', ' ').Trim())
+            }) -join "; "))
+
+    [Environment]::SetEnvironmentVariable("OTMATCH_FAKE_DIFF_FAIL", $null, "Process")
+    [Environment]::SetEnvironmentVariable("OTMATCH_FAKE_RESTORE_FAIL", "1", "Process")
+    $explicitVariantResults = Join-Path $variantRoot "explicit\nested\results.csv"
+    $restoreVariantParameters = @{}
+    foreach ($key in $variantParameters.Keys) {
+        $restoreVariantParameters[$key] = $variantParameters[$key]
+    }
+    $restoreVariantParameters.ResultCsvPath = $explicitVariantResults
+    [Environment]::SetEnvironmentVariable("OTMATCH_EXPECT_CHECKPOINT_PATH", $explicitVariantResults, "Process")
+    $restoreFailureObserved = $false
+    try {
+        [void](& $variantScript @restoreVariantParameters 2>&1)
+    } catch {
+        $restoreFailureObserved = ($_.Exception.Message -match 'forced restoration build failure')
+    }
+    Assert-Contract $restoreFailureObserved "restoration build failure should propagate to the caller"
+    Assert-Contract (@(Import-Csv -LiteralPath $explicitVariantResults).Count -eq 2) `
+        "completed variant rows should persist before restoration build failure propagates"
+    Assert-Contract ([System.IO.File]::ReadAllText($variantSource) -eq "int ShapeValue() { return 0; }`n") `
+        "source bytes should remain restored when the restoration build fails"
+    [Environment]::SetEnvironmentVariable("OTMATCH_FAKE_RESTORE_FAIL", $null, "Process")
+    [Environment]::SetEnvironmentVariable("OTMATCH_EXPECT_CHECKPOINT_PATH", $null, "Process")
+
+    Write-Host "Build-cache and source-shape variant contract: PASS"
+} finally {
+    [Environment]::SetEnvironmentVariable("OTMATCH_FAKE_CL_LOG", $oldCompilerLog, "Process")
+    [Environment]::SetEnvironmentVariable("OTMATCH_FAKE_LINK_LOG", $oldLinkerLog, "Process")
+    [Environment]::SetEnvironmentVariable("OTMATCH_FAKE_CANDIDATE", $oldCandidatePath, "Process")
+    [Environment]::SetEnvironmentVariable("OTMATCH_FAKE_MAP", $oldMapPath, "Process")
+    [Environment]::SetEnvironmentVariable("OTMATCH_VARIANT_BUILD_LOG", $oldVariantBuildLog, "Process")
+    [Environment]::SetEnvironmentVariable("OTMATCH_VARIANT_DIFF_LOG", $oldVariantDiffLog, "Process")
+    [Environment]::SetEnvironmentVariable("OTMATCH_FAKE_DIFF_FAIL", $oldFakeDiffFail, "Process")
+    [Environment]::SetEnvironmentVariable("OTMATCH_FAKE_RESTORE_FAIL", $oldFakeRestoreFail, "Process")
+    [Environment]::SetEnvironmentVariable("OTMATCH_FAKE_SKIP_MAIN_EXP", $oldFakeSkipMainExp, "Process")
+    [Environment]::SetEnvironmentVariable("OTMATCH_FAKE_CL_DELAY_MS", $oldFakeCompileDelay, "Process")
+    [Environment]::SetEnvironmentVariable("OTMATCH_FAKE_CL_BARRIER_ROOT", $oldFakeCompileBarrierRoot, "Process")
+    [Environment]::SetEnvironmentVariable("OTMATCH_FAKE_CL_BARRIER_SOURCE", $oldFakeCompileBarrierSource, "Process")
+    [Environment]::SetEnvironmentVariable("OTMATCH_CONTRACT_EXIT_CODE_PATH", $oldContractExitCodePath, "Process")
+    [Environment]::SetEnvironmentVariable("OTMATCH_EXPECT_CHECKPOINT_PATH", $oldExpectedCheckpoint, "Process")
+    if ($null -ne $backgroundProcess -and -not $backgroundProcess.HasExited) {
+        Stop-Process -Id $backgroundProcess.Id -Force
+    }
+    if (-not [string]::IsNullOrWhiteSpace($escapeSentinelRoot) -and
+        (Test-Path -LiteralPath $escapeSentinelRoot -PathType Container)) {
+        $resolvedEscapeRoot = [System.IO.Path]::GetFullPath($escapeSentinelRoot)
+        $repoPrefix = $repoRoot.TrimEnd('\') + '\'
+        if (-not $resolvedEscapeRoot.StartsWith($repoPrefix, [System.StringComparison]::OrdinalIgnoreCase) -or
+            (Split-Path -Leaf $resolvedEscapeRoot) -notlike 'output-escape-contract-*') {
+            throw "Refusing to clean unexpected output-escape fixture '$resolvedEscapeRoot'."
+        }
+        Remove-Item -LiteralPath $resolvedEscapeRoot -Recurse -Force
+    }
+    if (-not $KeepFixture -and (Test-Path -LiteralPath $fixtureRoot -PathType Container)) {
+        Remove-Item -LiteralPath $fixtureRoot -Recurse -Force
+    }
+}

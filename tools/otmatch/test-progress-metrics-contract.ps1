@@ -6,10 +6,26 @@ Set-StrictMode -Version Latest
 
 $matcherPath = (Resolve-Path (Join-Path $PSScriptRoot "match-functions.ps1")).Path
 $metricsReporterPath = (Resolve-Path (Join-Path $PSScriptRoot "report-progress-metrics.ps1")).Path
+$repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
 $shellPath = (Get-Process -Id $PID).Path
 $fixturePath = $shellPath
-$workPath = Join-Path ([System.IO.Path]::GetTempPath()) ("otmatch-metrics-contract-" + [guid]::NewGuid().ToString("N"))
+$contractParent = [System.IO.Path]::GetFullPath((Join-Path $repoRoot "a"))
+$workPath = Join-Path $contractParent `
+    ("otmatch-metrics-contract-" + [guid]::NewGuid().ToString("N"))
 [void][System.IO.Directory]::CreateDirectory($workPath)
+$externalSentinelRoot = ""
+$junctionPath = ""
+
+function Assert-True {
+    param(
+        [bool]$Condition,
+        [string]$Message
+    )
+
+    if (-not $Condition) {
+        throw $Message
+    }
+}
 
 function Invoke-MetricsCase {
     param(
@@ -19,9 +35,17 @@ function Invoke-MetricsCase {
         [string]$MetricsPath,
         [string]$MaskAuditPath,
         [int]$ExpectedExitCode,
-        [string]$ExpectedOutput
+        [string]$ExpectedOutput,
+        [double]$RequireInstructionPercent = 0.0,
+        [int]$ExpectedAcceptedCount = -1,
+        [int64]$ExpectedAcceptedInstructions = -1,
+        [int64]$ExpectedDenominatorInstructions = -1
     )
 
+    $summaryPath = Join-Path $workPath ("{0}-summary.json" -f $Name)
+    # Every invocation begins with an obsolete success artifact. The reporter
+    # must remove it before validation so no failed run can leave stale proof.
+    [System.IO.File]::WriteAllText($summaryPath, '{"stale":true}')
     $previousErrorActionPreference = $ErrorActionPreference
     $ErrorActionPreference = "Continue"
     try {
@@ -30,7 +54,9 @@ function Invoke-MetricsCase {
             -ManifestPath $ManifestPath `
             -VerifierResultsPath $ResultsPath `
             -MaskAuditResultsPath $MaskAuditPath `
-            -FunctionMetricsPath $MetricsPath 2>&1
+            -FunctionMetricsPath $MetricsPath `
+            -RequireInstructionPercent $RequireInstructionPercent `
+            -SummaryJsonPath $summaryPath 2>&1
         $exitCode = $LASTEXITCODE
     }
     finally {
@@ -44,6 +70,66 @@ function Invoke-MetricsCase {
     if ($outputText -notmatch [regex]::Escape($ExpectedOutput)) {
         throw ("{0}: output did not contain '{1}'. Output: {2}" -f
             $Name, $ExpectedOutput, $outputText)
+    }
+
+    if ($ExpectedExitCode -eq 0) {
+        if (-not (Test-Path -LiteralPath $summaryPath -PathType Leaf)) {
+            throw "${Name}: successful metrics run did not write its JSON summary."
+        }
+        $summary = Get-Content -LiteralPath $summaryPath -Raw | ConvertFrom-Json
+        if ([int]$summary.schema_version -ne 1) {
+            throw "${Name}: metrics summary has the wrong schema."
+        }
+        $identities = @($summary.strict.accepted_identities)
+        if ([uint64]$summary.strict.accepted_identity_count -ne
+            [uint64]$identities.Count) {
+            throw "${Name}: metrics summary identity count is inconsistent."
+        }
+        if ([string]$summary.strict.accepted_identity_sha256 -notmatch
+            '^[0-9a-f]{64}$' -or
+            [string]$summary.denominator.identity_sha256 -notmatch
+            '^[0-9a-f]{64}$' -or
+            [string]$summary.inputs.manifest.identity_universe_sha256 -notmatch
+            '^[0-9a-f]{64}$') {
+            throw "${Name}: metrics summary is missing identity fingerprints."
+        }
+        if ([int]$summary.inputs.manifest.identity_count -ne 2) {
+            throw "${Name}: metrics summary has the wrong manifest identity universe."
+        }
+        $expectedInputHashes = @{
+            manifest = (Get-FileHash -LiteralPath $ManifestPath -Algorithm SHA256).Hash.ToLowerInvariant()
+            verifier_results = (Get-FileHash -LiteralPath $ResultsPath -Algorithm SHA256).Hash.ToLowerInvariant()
+            mask_audit_results = (Get-FileHash -LiteralPath $MaskAuditPath -Algorithm SHA256).Hash.ToLowerInvariant()
+        }
+        foreach ($inputName in $expectedInputHashes.Keys) {
+            if ([string]$summary.inputs.$inputName.sha256 -cne
+                [string]$expectedInputHashes[$inputName]) {
+                throw "${Name}: metrics summary did not bind the parsed '$inputName' bytes."
+            }
+        }
+        $expectedMetricsHash =
+            (Get-FileHash -LiteralPath $MetricsPath -Algorithm SHA256).Hash.ToLowerInvariant()
+        if ([string]@($summary.inputs.function_metrics)[0].sha256 -cne
+            $expectedMetricsHash) {
+            throw "${Name}: metrics summary did not bind the parsed function metrics bytes."
+        }
+        if ($ExpectedAcceptedCount -ge 0 -and
+            [int]$summary.strict.accepted_identity_count -ne $ExpectedAcceptedCount) {
+            throw "${Name}: unexpected strict accepted identity count."
+        }
+        if ($ExpectedAcceptedInstructions -ge 0 -and
+            [int64]$summary.strict.accepted_instructions -ne
+            $ExpectedAcceptedInstructions) {
+            throw "${Name}: unexpected strict accepted instruction count."
+        }
+        if ($ExpectedDenominatorInstructions -ge 0 -and
+            [int64]$summary.denominator.instruction_count -ne
+            $ExpectedDenominatorInstructions) {
+            throw "${Name}: unexpected instruction denominator."
+        }
+    }
+    elseif (Test-Path -LiteralPath $summaryPath -PathType Leaf) {
+        throw "${Name}: failed metrics run left a success summary."
     }
 
     Write-Host ("PASS {0}: exit={1}" -f $Name, $exitCode)
@@ -168,10 +254,77 @@ try {
         throw "Fixture matcher failed: $($matcherOutput -join [Environment]::NewLine)"
     }
 
+    $externalSentinelRoot = Join-Path ([System.IO.Path]::GetTempPath()) `
+        ("otmatch-metrics-sentinel-" + [guid]::NewGuid().ToString("N"))
+    [void][System.IO.Directory]::CreateDirectory($externalSentinelRoot)
+    $externalSentinelPath =
+        Join-Path $externalSentinelRoot "stale-summary.json"
+    [System.IO.File]::WriteAllText(
+        $externalSentinelPath, '{"external_sentinel":true}')
+    $junctionPath = Join-Path $workPath "reparse-output"
+    [void](New-Item -ItemType Junction -Path $junctionPath `
+        -Target $externalSentinelRoot -Force)
+    $reparseSummaryPath = Join-Path $junctionPath "stale-summary.json"
+    $previousErrorActionPreference = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    try {
+        $reparseOutput = & $shellPath -NoProfile -ExecutionPolicy Bypass `
+            -File $metricsReporterPath `
+            -ManifestPath $manifestPath `
+            -VerifierResultsPath $resultsPath `
+            -MaskAuditResultsPath $maskAuditPath `
+            -FunctionMetricsPath $metricsPath `
+            -SummaryJsonPath $reparseSummaryPath 2>&1
+        $reparseExitCode = $LASTEXITCODE
+    }
+    finally {
+        $ErrorActionPreference = $previousErrorActionPreference
+    }
+    Assert-True ($reparseExitCode -ne 0 -and
+        ($reparseOutput -join [Environment]::NewLine) -match
+        'reparse-point ancestor') `
+        "Metrics reporter did not reject a reparse-point summary ancestor."
+    Assert-True ((Get-Content -LiteralPath $externalSentinelPath -Raw) -ceq
+        '{"external_sentinel":true}') `
+        "Metrics reporter deleted or rewrote an external reparse target."
+    [System.IO.Directory]::Delete($junctionPath)
+    $junctionPath = ""
+
     Invoke-MetricsCase -Name "fresh-contract" `
         -ManifestPath $manifestPath -ResultsPath $resultsPath `
         -MetricsPath $metricsPath -MaskAuditPath $maskAuditPath `
-        -ExpectedExitCode 0 -ExpectedOutput "Matched EXE C++ rows outside the Product graph: 2"
+        -ExpectedExitCode 0 -ExpectedOutput "Matched EXE C++ rows outside the Product graph: 2" `
+        -ExpectedAcceptedCount 0 -ExpectedAcceptedInstructions 0 `
+        -ExpectedDenominatorInstructions 3
+
+    $thresholdResultsPath = Join-Path $workPath "threshold-results.csv"
+    Export-MutatedResults $resultsPath $thresholdResultsPath {
+        param($rows)
+        foreach ($row in $rows) {
+            $row.candidate_object = "src_otwin_app_general_helpers.obj"
+        }
+    }
+    Invoke-MetricsCase -Name "instruction-threshold-pass" `
+        -ManifestPath $manifestPath -ResultsPath $thresholdResultsPath `
+        -MetricsPath $metricsPath -MaskAuditPath $maskAuditPath `
+        -RequireInstructionPercent 100 `
+        -ExpectedExitCode 0 -ExpectedOutput "Required instruction threshold passed" `
+        -ExpectedAcceptedCount 2 -ExpectedAcceptedInstructions 3 `
+        -ExpectedDenominatorInstructions 3
+
+    $partialThresholdResultsPath = Join-Path $workPath "partial-threshold-results.csv"
+    Export-MutatedResults $thresholdResultsPath $partialThresholdResultsPath {
+        param($rows)
+        $rows[1].status = "mismatch"
+        $rows[1].actual_status = "mismatch"
+        $rows[1].verification_status = "regression"
+        $rows[1].raw_match = "False"
+    }
+    Invoke-MetricsCase -Name "instruction-threshold-fail" `
+        -ManifestPath $manifestPath -ResultsPath $partialThresholdResultsPath `
+        -MetricsPath $metricsPath -MaskAuditPath $maskAuditPath `
+        -RequireInstructionPercent 100 `
+        -ExpectedExitCode 1 -ExpectedOutput "below the required 100.0000%"
 
     $casePath = Join-Path $workPath "obsolete-schema-results.csv"
     Export-MutatedResults $resultsPath $casePath { param($rows) $rows[0].result_schema_version = "2" }
@@ -280,7 +433,33 @@ try {
     Write-Host "Progress metrics verification contract: PASS"
 }
 finally {
+    if (-not [string]::IsNullOrWhiteSpace($junctionPath) -and
+        (Test-Path -LiteralPath $junctionPath)) {
+        [System.IO.Directory]::Delete($junctionPath)
+    }
     if (Test-Path -LiteralPath $workPath -PathType Container) {
+        $resolvedWorkPath = (Resolve-Path -LiteralPath $workPath).Path
+        $contractPrefix = $contractParent.TrimEnd('\', '/') +
+            [System.IO.Path]::DirectorySeparatorChar
+        if (-not $resolvedWorkPath.StartsWith(
+                $contractPrefix,
+                [System.StringComparison]::OrdinalIgnoreCase)) {
+            throw "Refusing to clean unexpected metrics-contract path '$resolvedWorkPath'."
+        }
         Remove-Item -LiteralPath $workPath -Recurse -Force
+    }
+    if (-not [string]::IsNullOrWhiteSpace($externalSentinelRoot) -and
+        (Test-Path -LiteralPath $externalSentinelRoot -PathType Container)) {
+        $resolvedSentinelRoot =
+            (Resolve-Path -LiteralPath $externalSentinelRoot).Path
+        $tempPrefix = [System.IO.Path]::GetFullPath(
+            [System.IO.Path]::GetTempPath()).TrimEnd('\', '/') +
+            [System.IO.Path]::DirectorySeparatorChar
+        if (-not $resolvedSentinelRoot.StartsWith(
+                $tempPrefix,
+                [System.StringComparison]::OrdinalIgnoreCase)) {
+            throw "Refusing to clean unexpected sentinel path '$resolvedSentinelRoot'."
+        }
+        Remove-Item -LiteralPath $externalSentinelRoot -Recurse -Force
     }
 }

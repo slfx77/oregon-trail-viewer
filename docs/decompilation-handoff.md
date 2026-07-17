@@ -99,6 +99,46 @@ and modernization separate. This handoff is about the matching track.
 
 ## Workflows
 
+Percentage pushes follow
+[recovery-session-playbook.md](recovery-session-playbook.md). Start from a
+clean tooling checkpoint, plan 150% of the required instruction yield, use the
+incremental changed-TU/one-symbol loop for source shaping, and, after the clean
+baseline, reserve complete matcher/Product gates for promotion waves and the
+final checkpoint. Whole-PE and repository test gates run at the final
+five-point checkpoint. Infrastructure changes are committed separately from
+recovered source.
+
+The executed baseline refuses a dirty worktree. Its schema-3 ledger and
+schema-1 metrics summary bind the gate tools, compiler/linker, original and
+metric inputs, manifest/Product policy inputs, accepted identity set, and
+coverage denominator by content hash. Promotion/final runs must descend from
+that baseline and cannot lose accepted identities or instructions relative to
+it or the latest passed ancestral checkpoint. An exclusive per-session lock
+protects the ledger/checkpoints. A successful run must end with the same Git
+content snapshot and recomputed gate/input snapshot; that evidence includes the
+VC4 `BIN`/`INCLUDE`/`LIB` and available ATL/MFC trees plus the ignored Product
+resources.
+
+Normal candidate builds reuse content-addressed objects and valid link outputs.
+`-ChangedSource` forces the named TU while every other TU still follows normal
+source/header/flag/toolchain invalidation. `-Rebuild` forces the whole graph and
+refreshes cache state without deleting the cache; reserve it for baseline/final
+gates. `-CleanObjectCache` is the explicit marker-owned cache reset. Candidate
+and recovery-wave outputs must be Git-ignored `a/` or `artifacts/` paths with no
+existing reparse-point ancestor.
+
+Internal promotion waves near +1,000 and +2,000 instructions provide small
+regression and commit boundaries without changing the user-facing five-point
+review cadence. Stop a non-improving lane after 30–45 minutes or eight
+meaningful clean variants; do not revisit it without the new evidence recorded
+in its revisit condition. A time-only stop remains `frozen=false`; queue
+exclusion requires at least eight meaningful variants. The frozen ledger
+records the freeze date and binds evidence/source hashes, the original hash,
+the schema-3 mask-aware per-function candidate hash, the `strict-linked`
+residual, and the meaningful-variant count. Its whole candidate-file hash is
+historical provenance only. Stale stable bindings or newly promotion-ready
+freezes must be reviewed before the WIP scanner will continue.
+
 ### Adding a new match-candidate function
 
 1. **Find the function.** Pull RVA + decompile from Ghidra:
@@ -233,7 +273,8 @@ powershell -NoProfile -ExecutionPolicy Bypass `
   -File tools\otmatch\report-progress-metrics.ps1 `
   -VerifierResultsPath artifacts\otmatch\vc40\function-match-results.csv `
   -MaskAuditResultsPath artifacts\otmatch\vc40\mask-audit.csv `
-  -RequireProductReachability
+  -RequireProductReachability `
+  -SummaryJsonPath artifacts\otmatch\vc40\progress-metrics-summary.json
 
 # Enforce the canonical Product source policy and strict symbol closure
 powershell -NoProfile -ExecutionPolicy Bypass `
@@ -252,7 +293,10 @@ powershell -NoProfile -ExecutionPolicy Bypass `
 the manifest, original PEs, candidate PEs, and maps. Always run build, match,
 mask audit, then metrics in that order. The metrics command rejects a changed
 manifest, rebuilt fixture/map, missing row, or metadata mismatch instead of
-reporting stale progress.
+reporting stale progress. A requested summary must be under a Git-ignored,
+non-reparse `a/` or `artifacts/` path. After checking that destination, the
+reporter removes any prior summary, parses immutable input-byte snapshots, and
+rehashes them before atomically publishing a replacement.
 
 ## Open follow-ups
 
@@ -285,6 +329,10 @@ Follow-ups that surfaced during the reorg:
   `_emit` bodies still exist in `_exact/` and a few recovery files, but they
   are a measured cleanup queue. New work stays as readable pure C++ even when
   it does not yet match.
+- **No original assets are committed.** Original PEs, CD contents, extracted
+  resources, comparison outputs, and licensed VC4 files remain in ignored local
+  paths. The recovery-wave repository-boundary gate checks tracked paths,
+  history, staged content, and conflict markers before a checkpoint is accepted.
 - **`_notes.cpp` files are NOT compiled by the matching pipeline.** They're
   documentation. The build script excludes them via `-notlike '*_notes.cpp'`.
 - **Don't mechanically move code out of `_exact/`.** Promotion requires a
