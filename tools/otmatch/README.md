@@ -125,6 +125,18 @@ their output directories differ. Source-shape plans take the exclusive graph
 lock across source mutation, incremental build, byte diff, restoration, and the
 final rebuild. Mutable variant sessions are therefore serialized.
 
+Inspect the live exclusive lock without changing it:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File tools\otmatch\get-candidate-graph-lock-status.ps1
+```
+
+The default report shows lock state, owner, active `-PlanPath`, and process age.
+Add `-AsJson` for machine-readable output or `-LockPath <path>` for a contract
+fixture. A persistent lock file is not itself a held lock; this helper probes
+the file handle and may conservatively report an unresolved owner.
+
 The cache and variant-runner contract is asset-free:
 
 ```powershell
@@ -371,13 +383,28 @@ powershell -NoProfile -ExecutionPolicy Bypass `
   -OriginalRva 0x<rva> -Size <size> `
   -CandidatePath artifacts\otmatch\vc40\otwin-match-candidates.dll `
   -CandidateMapPath artifacts\otmatch\vc40\otwin-match-candidates.map `
-  -CandidateSymbol _SymbolName
+  -CandidateSymbol _SymbolName `
+  -ResultsJsonPath artifacts\otmatch\vc40\symbol-instruction-shape.json `
+  -SummaryOnly
 ```
 
-This helper keeps `diff-symbol-bytes.ps1` as the authoritative comparison,
-then uses VC4 `dumpbin /DISASM` to print the original PE range and candidate
-object function. It auto-resolves the candidate `.obj` from the MSVC map file
-when possible.
+This helper runs `diff-symbol-bytes.ps1` first as the authoritative raw focused
+comparison, then uses VC4 `dumpbin /DISASM` to classify instruction alignment,
+paired same-offset address operands, and structural mismatch islands. It
+auto-resolves the candidate `.obj` from the MSVC map file when possible.
+`-ResultsJsonPath` retains the input hashes, raw offsets and child-diff output,
+instructions, alignment, and islands as schema-1 diagnostic evidence;
+`-SummaryOnly` shortens only the console. Normalized instruction shape grants
+zero acceptance credit and never changes a raw difference count. The schema-4
+`match-functions.ps1` result remains the full acceptance authority.
+
+Exercise the parser, address-pairing, raw-evidence, output-safety, and
+fail-closed coverage rules without original assets:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File tools\otmatch\test-diff-symbol-disasm-contract.ps1
+```
 
 ## WIP Residual Prioritization
 
@@ -452,58 +479,116 @@ powershell -NoProfile -ExecutionPolicy Bypass `
   -File tools\otmatch\find-wip-alternate-candidates.ps1 -SelfTest
 ```
 
-For repeatable source-shaping trials, write a JSON plan that binds the intended
-promotion identity and boundary, points at one WIP source file, the original
-RVA/size and candidate symbol, and records meaningful hypotheses:
+For repeatable source-shaping trials, first write only the policy-clean variant
+specification. Batch four to eight meaningful hypotheses so the graph setup and
+restoration costs are amortized; do not pad a batch with spelling-only changes:
 
 ```json
 {
-  "program": "Oregon32.exe",
-  "name": "OtUpdateTrailViewportRouteStripState",
-  "checkpointId": "wave-1000",
-  "priorBoundaryRunId": "<run_id from the prior passed boundary>",
-  "sourcePath": "src/otwin/trail/trail_viewport_route_strip.cpp",
-  "originalRva": "0x00006f70",
-  "size": "0x00000087",
-  "candidateSymbol": "?OtUpdateTrailViewportRouteStripStateAlt14_00406f70_RealCpp@TrailTravelViewport_00406f70@@QAEXPAXH@Z",
+  "schemaVersion": 1,
   "variants": [
     {
-      "name": "Example",
-      "hypothesis": "The original declaration order controls VC4 register allocation.",
+      "name": "owner-before-count",
+      "hypothesis": "Declaration order controls VC4 register allocation.",
       "meaningful": true,
       "replacements": [
-        { "old": "existing source text", "new": "trial source text" }
+        { "old": "existing source text", "new": "first trial text" }
+      ]
+    },
+    {
+      "name": "count-before-owner",
+      "hypothesis": "The alternate lifetime order changes the scheduling island.",
+      "meaningful": true,
+      "replacements": [
+        { "old": "existing source text", "new": "second trial text" }
       ]
     }
   ]
 }
 ```
 
-Run the plan with:
+The example abbreviates the batch; add two to six more evidence-driven variants.
+Generate the executable plan from the current manifest row and exact source
+snapshot rather than hand-copying RVA, size, symbol, mask, or source hashes:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File tools\otmatch\new-source-shape-plan.ps1 `
+  -Program Oregon32.exe `
+  -FunctionName OtUpdateTrailViewportRouteStripState `
+  -SourcePath src\otwin\trail\trail_viewport_route_strip.cpp `
+  -CheckpointId wave-1000 `
+  -PriorBoundaryRunId <run_id-from-prior-passed-boundary> `
+  -VariantSpecPath artifacts\otmatch\sessions\55pct\lanes\trail\variant-spec.json `
+  -OutputPath artifacts\otmatch\sessions\55pct\lanes\trail\source-shape-plan.json
+```
+
+The generator resolves exactly one manifest identity and emits a schema-1 plan
+bound to the generator, manifest, candidate object, source bytes, and exact
+one-occurrence replacement anchors. Its output must be an ignored `.json` below
+`a/` or `artifacts/`. `-OriginalRva` may replace or accompany `-FunctionName`;
+`-SourcePath` can be omitted when `candidate_object` maps uniquely. For a single
+replacement, use the direct `-VariantName`, `-Hypothesis`, `-OldText`, and
+`-NewText` parameters instead of `-VariantSpecPath`. Add `-Force` only when
+intentionally regenerating the same output path.
+
+Run the generated plan with:
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass `
   -File tools\otmatch\invoke-source-shape-variants.ps1 `
-  -PlanPath artifacts\otmatch\vc40\route-strip-variants.json
+  -PlanPath artifacts\otmatch\sessions\55pct\lanes\trail\source-shape-plan.json `
+  -BuildOutputDirectory artifacts\otmatch\sessions\55pct\lanes\trail\vc40 `
+  -ResultCsvPath artifacts\otmatch\sessions\55pct\lanes\trail\focused-results.csv `
+  -WarmBaselineProofPath artifacts\otmatch\sessions\55pct\lanes\trail\warm-baseline.json `
+  -StopLossMinutes 45 -MaxNoImprovementVariants 8
 ```
 
-The runner snapshots the source file, seeds and validates the full candidate
-graph once, then applies one variant at a time. Each trial compiles only the
-changed TU, reuses validated untouched objects, relinks only the main candidate
-when needed, diffs the selected symbol, and checkpoints timings/residuals to
-CSV. A `finally` block restores the exact source bytes and performs one
-non-trusting focused validation. The boundary requires the exact restored
-object hash and canonical DLL/map content; only documented VC4 linker timestamp
-fields and the three reserved bytes of validated `IMAGE_DEBUG_MISC` records are
-normalized. Use `-NoRestoreBuild` only for disposable diagnostics,
-never promotion evidence. By default the runner replaces the result CSV's
-extension with `.evidence.json` (for example,
-`focused-results.csv` produces `focused-results.evidence.json`). That schema-1
-artifact binds the exact identity/checkpoint/source, current runner provenance,
-a selected trial, and the restoration boundary. Promotion requires a meaningful
-trial with a nonblank hypothesis and zero hard residual, plus passing
-non-trusting source/object/canonical-DLL/map restoration. The CSV and generic
-JSON remain diagnostic only.
+After taking the exclusive graph lock, the runner automatically reruns generated
+plan preflight before deleting old evidence or starting a build. Manifest,
+generator, source, or anchor drift therefore fails closed and requires a newly
+generated plan. It then snapshots the source file, validates the candidate
+graph, and applies one variant at a time. Each trial compiles only the changed
+TU, reuses validated untouched objects, conditionally relinks only the main
+candidate, diffs the selected symbol, and checkpoints the complete record to
+CSV. Interactive output is intentionally compact; the durable CSV retains the
+full hypothesis, symbol/RVA, raw and hard offset lists, hashes, and timings.
+
+`-WarmBaselineProofPath` is optional. When the named ignored `.json` does not
+exist, the cold setup performs three build calls--the normal seed and two
+fixed-point relinks--and publishes the proof only after successful non-trusting
+restoration. A subsequent run with the same source, configuration, graph state,
+outputs, runner/build scripts, and originals validates those bindings and uses
+one non-trusting focused setup call. The asset-free contract measured three cold
+setup calls versus one warm call. A corrupt or stale existing proof fails
+closed; it never silently falls back to cold setup. After an intentional source
+or configuration boundary change, archive/remove the ignored proof or select a
+new proof path, then allow a cold run to publish the replacement.
+
+A `finally` block restores the exact source bytes and performs the non-trusting
+focused validation. The boundary requires the exact restored object hash and
+canonical DLL/map content; only documented VC4 linker timestamp fields and the
+three reserved bytes of validated `IMAGE_DEBUG_MISC` records are normalized.
+Use `-NoRestoreBuild` only for disposable diagnostics, never promotion evidence.
+By default the runner replaces the result CSV's extension with `.evidence.json`
+(for example, `focused-results.csv` produces
+`focused-results.evidence.json`). That schema-1 artifact binds the exact
+identity/checkpoint/source, current runner provenance, a selected trial, and the
+restoration boundary. Promotion requires a meaningful trial with a nonblank
+hypothesis and zero hard residual, plus passing non-trusting
+source/object/canonical-DLL/map restoration. The CSV, warm proof, and
+instruction-shape JSON remain diagnostic/support artifacts, not promotion
+evidence.
+
+Exercise generated-plan/preflight/lock safety and cold-versus-warm runner
+behavior without VC4 or original assets:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File tools\otmatch\test-source-shape-plan-contract.ps1
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File tools\otmatch\test-source-shape-warm-baseline-contract.ps1
+```
 
 Before promotion, regenerate `generate-function-dossier.ps1` output against the
 current accepted schema-4 verifier result and current metrics/binaries. The

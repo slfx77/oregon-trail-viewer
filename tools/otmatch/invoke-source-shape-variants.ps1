@@ -16,6 +16,7 @@ param(
     [switch]$DisableIncrementalCache,
     [string]$ResultCsvPath = "",
     [string]$EvidenceJsonPath = "",
+    [string]$WarmBaselineProofPath = "",
     [switch]$NoRestoreBuild,
     [ValidateRange(1, 240)]
     [int]$StopLossMinutes = 45,
@@ -27,7 +28,9 @@ param(
     [Parameter(DontShow = $true)]
     [string]$BuildScriptOverride = "",
     [Parameter(DontShow = $true)]
-    [string]$DiffScriptOverride = ""
+    [string]$DiffScriptOverride = "",
+    [Parameter(DontShow = $true)]
+    [string]$PlanPreflightScriptOverride = ""
 )
 
 $ErrorActionPreference = "Stop"
@@ -49,6 +52,12 @@ $diffScript = if ([string]::IsNullOrWhiteSpace($DiffScriptOverride)) {
     Join-Path $PSScriptRoot "diff-symbol-bytes.ps1"
 } else {
     (Resolve-Path -LiteralPath $DiffScriptOverride).Path
+}
+$generatedPlanPreflightScript = if (
+    [string]::IsNullOrWhiteSpace($PlanPreflightScriptOverride)) {
+    Join-Path $PSScriptRoot "new-source-shape-plan.ps1"
+} else {
+    (Resolve-Path -LiteralPath $PlanPreflightScriptOverride).Path
 }
 
 function Resolve-RepoPath([string]$Path) {
@@ -122,6 +131,7 @@ function Assert-SafeRunnerOutputPaths {
     param(
         [string]$ResultPath,
         [string]$EvidencePath,
+        [string]$WarmProofPath = "",
         [hashtable]$ReservedPaths
     )
 
@@ -129,10 +139,18 @@ function Assert-SafeRunnerOutputPaths {
         result_csv = [System.IO.Path]::GetFullPath($ResultPath)
         evidence_json = [System.IO.Path]::GetFullPath($EvidencePath)
     }
-    if ($outputPaths.result_csv.Equals(
-            $outputPaths.evidence_json,
-            [System.StringComparison]::OrdinalIgnoreCase)) {
-        throw "ResultCsvPath and EvidenceJsonPath must be distinct files."
+    if (-not [string]::IsNullOrWhiteSpace($WarmProofPath)) {
+        $outputPaths.warm_baseline_proof =
+            [System.IO.Path]::GetFullPath($WarmProofPath)
+    }
+    $seenOutputPaths = @{}
+    foreach ($entry in $outputPaths.GetEnumerator()) {
+        $outputKey = ([string]$entry.Value).ToLowerInvariant()
+        if ($seenOutputPaths.ContainsKey($outputKey)) {
+            throw ("Runner outputs '{0}' and '{1}' must be distinct files." -f
+                $seenOutputPaths[$outputKey], $entry.Key)
+        }
+        $seenOutputPaths[$outputKey] = $entry.Key
     }
 
     $allowedRoots = @(
@@ -171,6 +189,12 @@ function Assert-SafeRunnerOutputPaths {
                 throw ("Runner output '$($entry.Key)' aliases reserved " +
                     "$($reserved.Key) path '$reservedPath'.")
             }
+        }
+        if ($entry.Key -eq "warm_baseline_proof" -and
+            -not [System.IO.Path]::GetExtension($path).Equals(
+                ".json",
+                [System.StringComparison]::OrdinalIgnoreCase)) {
+            throw "Runner output 'warm_baseline_proof' must name a .json file: '$path'."
         }
     }
 }
@@ -425,6 +449,28 @@ function Get-FileSha256Hex([string]$Path) {
     return Get-BytesSha256Hex ([System.IO.File]::ReadAllBytes((Resolve-Path -LiteralPath $Path).Path))
 }
 
+function Convert-TextBytesToString([byte[]]$Bytes) {
+    $memory = New-Object System.IO.MemoryStream
+    $reader = $null
+    try {
+        $memory.Write($Bytes, 0, $Bytes.Length)
+        $memory.Position = 0
+        # Match Windows PowerShell's file decoding: recognize a BOM and use
+        # the process ANSI code page for legacy no-BOM plans.
+        $reader = New-Object System.IO.StreamReader(
+            $memory,
+            [System.Text.Encoding]::Default,
+            $true)
+        return $reader.ReadToEnd()
+    } finally {
+        if ($null -ne $reader) {
+            $reader.Dispose()
+        } else {
+            $memory.Dispose()
+        }
+    }
+}
+
 function Clear-ByteRange([byte[]]$Bytes, [int]$Offset, [int]$Length) {
     if ($Offset -lt 0 -or $Length -lt 0 -or $Offset + $Length -gt $Bytes.Length) {
         throw "Cannot normalize byte range $Offset..$($Offset + $Length - 1) in a $($Bytes.Length)-byte file."
@@ -621,6 +667,280 @@ function Write-JsonAtomically {
     }
 }
 
+function Get-StringSha256Hex([string]$Text) {
+    return Get-BytesSha256Hex ([System.Text.Encoding]::UTF8.GetBytes($Text))
+}
+
+function Get-JsonValueSha256Hex($Value) {
+    return Get-StringSha256Hex ($Value | ConvertTo-Json -Depth 12 -Compress)
+}
+
+function Assert-Sha256Value {
+    param(
+        [string]$Value,
+        [string]$Description
+    )
+
+    if ($Value -cnotmatch '^[0-9a-f]{64}$') {
+        throw "$Description is not a canonical lowercase SHA256 value."
+    }
+}
+
+function Get-WarmBaselineConfigurationSha256 {
+    param(
+        [string]$RunnerSha256,
+        [string]$BuildScriptSha256,
+        [string]$SourcePath,
+        [string]$OriginalFilePath,
+        [string]$OutputDirectory,
+        [string]$CandidateFilePath,
+        [string]$CandidateMapFilePath,
+        [string]$FocusedStatePath,
+        [string]$ObjectCachePath
+    )
+
+    $fields = @(
+        "schema=otmatch-source-shape-warm-configuration-v1",
+        "runner=$RunnerSha256",
+        "build_script=$BuildScriptSha256",
+        "source=$($SourcePath.ToLowerInvariant())",
+        "original=$($OriginalFilePath.ToLowerInvariant())",
+        "output=$($OutputDirectory.ToLowerInvariant())",
+        "candidate=$($CandidateFilePath.ToLowerInvariant())",
+        "candidate_map=$($CandidateMapFilePath.ToLowerInvariant())",
+        "focused_state=$($FocusedStatePath.ToLowerInvariant())",
+        "toolchain=$Toolchain",
+        "default_optimization=$DefaultOptimization",
+        "semantic_optimization=$SemanticOptimization",
+        "extra_compile=$($ExtraCompileFlags -join [char]0x1f)",
+        "extra_link=$($ExtraLinkFlags -join [char]0x1f)",
+        "object_cache=$($ObjectCachePath.ToLowerInvariant())",
+        "disable_incremental_cache=$([bool]$DisableIncrementalCache)"
+    )
+    return Get-StringSha256Hex ($fields -join "`n")
+}
+
+function Read-FocusedBuildStateBinding {
+    param(
+        [string]$StatePath,
+        [string]$ExpectedSourcePath,
+        [string]$ExpectedObjectName,
+        [string]$ExpectedCandidatePath,
+        [string]$ExpectedMapPath
+    )
+
+    if (-not (Test-Path -LiteralPath $StatePath -PathType Leaf)) {
+        throw "Warm baseline requires focused build state '$StatePath'."
+    }
+    try {
+        $state = [System.IO.File]::ReadAllText($StatePath) | ConvertFrom-Json
+    } catch {
+        throw "Warm baseline focused build state is invalid: $($_.Exception.Message)"
+    }
+    if ([int]$state.schema_version -ne 1 -or
+        [string]::IsNullOrWhiteSpace([string]$state.context_fingerprint) -or
+        [string]::IsNullOrWhiteSpace([string]$state.graph_fingerprint)) {
+        throw "Warm baseline focused build state is not supported schema 1."
+    }
+    Assert-Sha256Value ([string]$state.context_fingerprint) `
+        "Warm baseline focused context fingerprint"
+    Assert-Sha256Value ([string]$state.graph_fingerprint) `
+        "Warm baseline candidate graph fingerprint"
+
+    $sourceRecords = @($state.sources)
+    $targetRecords = @($sourceRecords | Where-Object {
+            ([string]$_.source).Equals(
+                $ExpectedSourcePath,
+                [System.StringComparison]::OrdinalIgnoreCase)
+        })
+    if ($targetRecords.Count -ne 1 -or
+        -not ([string]$targetRecords[0].object_name).Equals(
+            $ExpectedObjectName,
+            [System.StringComparison]::OrdinalIgnoreCase)) {
+        throw "Warm baseline focused state does not bind the expected source/object identity."
+    }
+    Assert-Sha256Value ([string]$targetRecords[0].object_sha256) `
+        "Warm baseline focused object SHA256"
+
+    $mainOutputs = @($state.main_outputs)
+    if ($sourceRecords.Count -eq 0 -or $mainOutputs.Count -eq 0) {
+        throw "Warm baseline focused state must bind source records and main outputs."
+    }
+    foreach ($expectedOutputPath in @($ExpectedCandidatePath, $ExpectedMapPath)) {
+        if (@($mainOutputs | Where-Object {
+                    ([string]$_.path).Equals(
+                        $expectedOutputPath,
+                        [System.StringComparison]::OrdinalIgnoreCase)
+                }).Count -ne 1) {
+            throw "Warm baseline focused state does not bind expected main output '$expectedOutputPath'."
+        }
+    }
+    foreach ($output in $mainOutputs) {
+        $outputPath = [string]$output.path
+        if ([string]::IsNullOrWhiteSpace($outputPath) -or
+            -not (Test-Path -LiteralPath $outputPath -PathType Leaf)) {
+            throw "Warm baseline main output is missing: '$outputPath'."
+        }
+        Assert-Sha256Value ([string]$output.sha256) `
+            "Warm baseline main output SHA256"
+        $file = Get-Item -LiteralPath $outputPath
+        if ([long]$file.Length -ne [long]$output.length -or
+            (Get-FileSha256Hex $outputPath) -cne [string]$output.sha256) {
+            throw "Warm baseline main output is stale: '$outputPath'."
+        }
+    }
+
+    return [pscustomobject][ordered]@{
+        StateSha256 = Get-FileSha256Hex $StatePath
+        ContextFingerprint = [string]$state.context_fingerprint
+        GraphFingerprint = [string]$state.graph_fingerprint
+        SourceGraphSha256 = Get-JsonValueSha256Hex $state.sources
+        MainOutputsSha256 = Get-JsonValueSha256Hex $state.main_outputs
+        FocusedObjectSha256 = [string]$targetRecords[0].object_sha256
+    }
+}
+
+function Read-WarmBaselineProof([string]$Path) {
+    try {
+        $proof = [System.IO.File]::ReadAllText($Path) | ConvertFrom-Json
+    } catch {
+        throw "Warm baseline proof is invalid: $($_.Exception.Message)"
+    }
+    $requiredProperties = @(
+        "schema_version", "artifact_type", "created_utc", "runner_sha256",
+        "build_script_sha256", "configuration_sha256", "source_path",
+        "source_sha256", "original_path", "original_sha256",
+        "focused_state_path", "focused_state_sha256",
+        "focused_context_fingerprint", "candidate_graph_fingerprint",
+        "source_graph_sha256", "main_outputs_sha256",
+        "candidate_normalized_sha256", "map_normalized_sha256",
+        "focused_object_sha256")
+    $actualProperties = @($proof.PSObject.Properties | ForEach-Object {
+            [string]$_.Name
+        })
+    $missing = @($requiredProperties | Where-Object {
+            -not ($actualProperties -ccontains $_)
+        })
+    $extra = @($actualProperties | Where-Object {
+            -not ($requiredProperties -ccontains $_)
+        })
+    if ($missing.Count -ne 0 -or $extra.Count -ne 0 -or
+        [int]$proof.schema_version -ne 1 -or
+        [string]$proof.artifact_type -cne
+            "otmatch-source-shape-warm-baseline") {
+        throw "Warm baseline proof is not the canonical schema-1 artifact."
+    }
+    foreach ($propertyName in @(
+            "runner_sha256", "build_script_sha256", "configuration_sha256",
+            "source_sha256", "original_sha256", "focused_state_sha256",
+            "focused_context_fingerprint", "candidate_graph_fingerprint",
+            "source_graph_sha256", "main_outputs_sha256",
+            "candidate_normalized_sha256", "map_normalized_sha256",
+            "focused_object_sha256")) {
+        Assert-Sha256Value ([string]$proof.PSObject.Properties[$propertyName].Value) `
+            "Warm baseline proof $propertyName"
+    }
+    return $proof
+}
+
+function Assert-WarmBaselineProofBinding {
+    param(
+        $Proof,
+        $StateBinding,
+        [string]$ConfigurationSha256,
+        [string]$RunnerSha256,
+        [string]$BuildScriptSha256,
+        [string]$SourcePath,
+        [string]$SourceSha256,
+        [string]$OriginalFilePath,
+        [string]$OriginalSha256,
+        [string]$FocusedStatePath,
+        [string]$CandidateNormalizedSha256,
+        [string]$MapNormalizedSha256,
+        [string]$FocusedObjectSha256,
+        [switch]$IgnoreStateFileSha256
+    )
+
+    $mismatches = @()
+    $bindings = [ordered]@{
+        runner_sha256 = @([string]$Proof.runner_sha256, $RunnerSha256)
+        build_script_sha256 = @([string]$Proof.build_script_sha256, $BuildScriptSha256)
+        configuration_sha256 = @([string]$Proof.configuration_sha256, $ConfigurationSha256)
+        source_sha256 = @([string]$Proof.source_sha256, $SourceSha256)
+        original_sha256 = @([string]$Proof.original_sha256, $OriginalSha256)
+        focused_context_fingerprint = @([string]$Proof.focused_context_fingerprint, [string]$StateBinding.ContextFingerprint)
+        candidate_graph_fingerprint = @([string]$Proof.candidate_graph_fingerprint, [string]$StateBinding.GraphFingerprint)
+        source_graph_sha256 = @([string]$Proof.source_graph_sha256, [string]$StateBinding.SourceGraphSha256)
+        main_outputs_sha256 = @([string]$Proof.main_outputs_sha256, [string]$StateBinding.MainOutputsSha256)
+        candidate_normalized_sha256 = @([string]$Proof.candidate_normalized_sha256, $CandidateNormalizedSha256)
+        map_normalized_sha256 = @([string]$Proof.map_normalized_sha256, $MapNormalizedSha256)
+        focused_object_sha256 = @([string]$Proof.focused_object_sha256, $FocusedObjectSha256)
+    }
+    if (-not $IgnoreStateFileSha256) {
+        $bindings["focused_state_sha256"] = @(
+            [string]$Proof.focused_state_sha256,
+            [string]$StateBinding.StateSha256)
+    }
+    foreach ($entry in $bindings.GetEnumerator()) {
+        if ([string]$entry.Value[0] -cne [string]$entry.Value[1]) {
+            $mismatches += [string]$entry.Key
+        }
+    }
+    foreach ($pathBinding in @(
+            @("source_path", [string]$Proof.source_path, $SourcePath),
+            @("original_path", [string]$Proof.original_path, $OriginalFilePath),
+            @("focused_state_path", [string]$Proof.focused_state_path, $FocusedStatePath))) {
+        if (-not ([string]$pathBinding[1]).Equals(
+                [string]$pathBinding[2],
+                [System.StringComparison]::OrdinalIgnoreCase)) {
+            $mismatches += [string]$pathBinding[0]
+        }
+    }
+    if ($mismatches.Count -ne 0) {
+        throw ("Warm baseline proof is stale; mismatched binding(s): {0}." -f
+            ($mismatches -join ", "))
+    }
+}
+
+function New-WarmBaselineProof {
+    param(
+        $StateBinding,
+        [string]$ConfigurationSha256,
+        [string]$RunnerSha256,
+        [string]$BuildScriptSha256,
+        [string]$SourcePath,
+        [string]$SourceSha256,
+        [string]$OriginalFilePath,
+        [string]$OriginalSha256,
+        [string]$FocusedStatePath,
+        [string]$CandidateNormalizedSha256,
+        [string]$MapNormalizedSha256,
+        [string]$FocusedObjectSha256
+    )
+
+    return [pscustomobject][ordered]@{
+        schema_version = 1
+        artifact_type = "otmatch-source-shape-warm-baseline"
+        created_utc = [DateTime]::UtcNow.ToString("o")
+        runner_sha256 = $RunnerSha256
+        build_script_sha256 = $BuildScriptSha256
+        configuration_sha256 = $ConfigurationSha256
+        source_path = $SourcePath
+        source_sha256 = $SourceSha256
+        original_path = $OriginalFilePath
+        original_sha256 = $OriginalSha256
+        focused_state_path = $FocusedStatePath
+        focused_state_sha256 = [string]$StateBinding.StateSha256
+        focused_context_fingerprint = [string]$StateBinding.ContextFingerprint
+        candidate_graph_fingerprint = [string]$StateBinding.GraphFingerprint
+        source_graph_sha256 = [string]$StateBinding.SourceGraphSha256
+        main_outputs_sha256 = [string]$StateBinding.MainOutputsSha256
+        candidate_normalized_sha256 = $CandidateNormalizedSha256
+        map_normalized_sha256 = $MapNormalizedSha256
+        focused_object_sha256 = $FocusedObjectSha256
+    }
+}
+
 function Get-CanonicalIdentityKey {
     param(
         [string]$Program,
@@ -657,7 +977,10 @@ function Apply-Replacements([string]$Text, $Replacements) {
 }
 
 $planFullPath = Resolve-RepoPath $PlanPath
-$plan = Get-Content -LiteralPath $planFullPath -Raw | ConvertFrom-Json
+$parsedPlanBytes = [System.IO.File]::ReadAllBytes($planFullPath)
+$parsedPlanSha256 = Get-BytesSha256Hex $parsedPlanBytes
+$plan = Convert-TextBytesToString $parsedPlanBytes | ConvertFrom-Json
+$generatedPlanSchema = $plan.PSObject.Properties["planSchemaVersion"]
 $runnerScriptSha256 = Get-FileSha256Hex $PSCommandPath
 $sourceFullPath = Resolve-RepoPath ([string]$plan.sourcePath)
 Assert-SafeSourceShapePath $sourceFullPath
@@ -674,19 +997,40 @@ if ([string]::IsNullOrWhiteSpace($EvidenceJsonPath)) {
 } else {
     $EvidenceJsonPath = Get-ConfiguredFullPath $EvidenceJsonPath
 }
+$WarmBaselineProofPath = if ([string]::IsNullOrWhiteSpace($WarmBaselineProofPath)) {
+    ""
+} else {
+    Get-ConfiguredFullPath $WarmBaselineProofPath
+}
+$resolvedBuildOutputDirectory = Get-ConfiguredFullPath $BuildOutputDirectory
+$resolvedCandidatePath = Get-ConfiguredFullPath $CandidatePath
+$resolvedCandidateMapPath = Get-ConfiguredFullPath $CandidateMapPath
+$resolvedOriginalPath = Resolve-RepoPath $OriginalPath
+$focusedBuildStatePath = Join-Path $resolvedBuildOutputDirectory `
+    ".otmatch-focused-build-state.json"
+$relativeSourcePath = $sourceFullPath.Substring($repoRoot.Length).
+    TrimStart('\', '/')
+$candidateObjectName = (($relativeSourcePath -replace '[\\/]', '_') -replace
+    '\.cpp$', '.obj')
+$candidateObjectPath = Join-Path $resolvedBuildOutputDirectory `
+    $candidateObjectName
 $reservedRunnerPaths = @{
     plan = $planFullPath
     source = $sourceFullPath
-    original = Get-ConfiguredFullPath $OriginalPath
-    candidate = Get-ConfiguredFullPath $CandidatePath
-    candidate_map = Get-ConfiguredFullPath $CandidateMapPath
-    build_output = Get-ConfiguredFullPath $BuildOutputDirectory
+    original = $resolvedOriginalPath
+    candidate = $resolvedCandidatePath
+    candidate_map = $resolvedCandidateMapPath
+    build_output = $resolvedBuildOutputDirectory
+    focused_build_state = $focusedBuildStatePath
+    focused_object = $candidateObjectPath
     build_script = $buildScript
     diff_script = $diffScript
+    plan_preflight_script = $generatedPlanPreflightScript
 }
 Assert-SafeRunnerOutputPaths `
     -ResultPath $ResultCsvPath `
     -EvidencePath $EvidenceJsonPath `
+    -WarmProofPath $WarmBaselineProofPath `
     -ReservedPaths $reservedRunnerPaths
 $sourceLockStream = Enter-CandidateGraphLock
 try {
@@ -694,7 +1038,62 @@ Assert-SafeSourceShapePath $sourceFullPath
 Assert-SafeRunnerOutputPaths `
     -ResultPath $ResultCsvPath `
     -EvidencePath $EvidenceJsonPath `
+    -WarmProofPath $WarmBaselineProofPath `
     -ReservedPaths $reservedRunnerPaths
+if ($null -ne $generatedPlanSchema) {
+    if (-not (Test-Path -LiteralPath $generatedPlanPreflightScript -PathType Leaf)) {
+        throw ("Generated source-shape plan requires preflight helper '{0}'." -f
+            $generatedPlanPreflightScript)
+    }
+
+    # Generated plans bind their generator, manifest row, source bytes, and
+    # exact replacement anchors. Re-run that fail-closed preflight while the
+    # exclusive graph lock is held, before deleting old evidence or paying for
+    # any candidate build. Legacy hand-authored plans remain supported.
+    $previousErrorActionPreference = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    try {
+        $preflightOutput = & powershell `
+            -NoProfile `
+            -ExecutionPolicy Bypass `
+            -File $generatedPlanPreflightScript `
+            -PreflightOnly `
+            -PlanPath $planFullPath 2>&1
+        $preflightExitCode = $LASTEXITCODE
+    } finally {
+        $ErrorActionPreference = $previousErrorActionPreference
+    }
+    if ($preflightExitCode -ne 0) {
+        throw ("Generated source-shape plan preflight failed before build " +
+            "or evidence mutation (exit $preflightExitCode):`n" +
+            ($preflightOutput | Out-String))
+    }
+    if ((Get-FileSha256Hex $planFullPath) -cne $parsedPlanSha256) {
+        throw ("Generated source-shape plan bytes changed across graph-lock " +
+            "acquisition or external preflight; retry with the current plan.")
+    }
+    Write-Host ($preflightOutput | Out-String).TrimEnd()
+}
+$sourceEncoding = [System.Text.Encoding]::Default
+$originalBytes = [System.IO.File]::ReadAllBytes($sourceFullPath)
+$originalText = [System.IO.File]::ReadAllText($sourceFullPath, $sourceEncoding)
+$baselineSourceSha256 = Get-BytesSha256Hex $originalBytes
+if ($null -ne $generatedPlanSchema) {
+    $sourcePreflight = Get-OptionalJsonValue $plan "sourcePreflight" $null
+    if ($null -eq $sourcePreflight) {
+        throw "Generated source-shape plan is missing sourcePreflight."
+    }
+    $plannedSourceSha256 = [string](Get-OptionalJsonValue `
+        $sourcePreflight "sourceSha256" "")
+    $plannedSourceLength = [long](Get-OptionalJsonValue `
+        $sourcePreflight "sourceLength" -1)
+    if ($plannedSourceSha256 -cnotmatch '^[0-9a-f]{64}$' -or
+        $plannedSourceSha256 -cne $baselineSourceSha256 -or
+        $plannedSourceLength -ne $originalBytes.LongLength) {
+        throw ("Generated source-shape plan source binding changed after " +
+            "preflight; regenerate the plan before running variants.")
+    }
+}
 [void][System.IO.Directory]::CreateDirectory((Split-Path -Parent $ResultCsvPath))
 [void][System.IO.Directory]::CreateDirectory((Split-Path -Parent $EvidenceJsonPath))
 foreach ($staleOutputPath in @($ResultCsvPath, $EvidenceJsonPath)) {
@@ -702,10 +1101,6 @@ foreach ($staleOutputPath in @($ResultCsvPath, $EvidenceJsonPath)) {
         Remove-Item -LiteralPath $staleOutputPath -Force
     }
 }
-$sourceEncoding = [System.Text.Encoding]::Default
-$originalBytes = [System.IO.File]::ReadAllBytes($sourceFullPath)
-$originalText = [System.IO.File]::ReadAllText($sourceFullPath, $sourceEncoding)
-$baselineSourceSha256 = Get-BytesSha256Hex $originalBytes
 $planProgram = [string](Get-OptionalJsonValue $plan "program" "")
 $planName = [string](Get-OptionalJsonValue $plan "name" "")
 $planOriginalRvaText = [string](Get-OptionalJsonValue $plan "originalRva" "")
@@ -726,73 +1121,164 @@ $defaultSymbol = [string](Get-OptionalJsonValue $plan "candidateSymbol" "")
 $symbolTemplate = [string](Get-OptionalJsonValue $plan "candidateSymbolTemplate" "")
 $mask = [string](Get-OptionalJsonValue $plan "mask" "")
 
-$baselineBuildWatch = [System.Diagnostics.Stopwatch]::StartNew()
-Invoke-CandidateBuild
-$resolvedCandidatePath = Resolve-RepoPath $CandidatePath
-$resolvedCandidateMapPath = Resolve-RepoPath $CandidateMapPath
-$relativeSourcePath = $sourceFullPath.Substring($repoRoot.Length).TrimStart('\', '/')
 $evidenceSourcePath = $relativeSourcePath.Replace('\', '/')
-$candidateObjectName = (($relativeSourcePath -replace '[\\/]', '_') -replace '\.cpp$', '.obj')
-$resolvedBuildOutputDirectory = if ([System.IO.Path]::IsPathRooted($BuildOutputDirectory)) {
-    [System.IO.Path]::GetFullPath($BuildOutputDirectory)
-} else {
-    [System.IO.Path]::GetFullPath((Join-Path $repoRoot $BuildOutputDirectory))
+$buildScriptSha256 = ""
+$originalFileSha256 = ""
+$warmConfigurationSha256 = ""
+if (-not [string]::IsNullOrWhiteSpace($WarmBaselineProofPath)) {
+    $buildScriptSha256 = Get-FileSha256Hex $buildScript
+    $originalFileSha256 = Get-FileSha256Hex $resolvedOriginalPath
+    $resolvedObjectCachePath = if ([string]::IsNullOrWhiteSpace($ObjectCacheDirectory)) {
+        "<build-default>"
+    } else {
+        Get-ConfiguredFullPath $ObjectCacheDirectory
+    }
+    $warmConfigurationSha256 = Get-WarmBaselineConfigurationSha256 `
+        -RunnerSha256 $runnerScriptSha256 `
+        -BuildScriptSha256 $buildScriptSha256 `
+        -SourcePath $sourceFullPath `
+        -OriginalFilePath $resolvedOriginalPath `
+        -OutputDirectory $resolvedBuildOutputDirectory `
+        -CandidateFilePath $resolvedCandidatePath `
+        -CandidateMapFilePath $resolvedCandidateMapPath `
+        -FocusedStatePath $focusedBuildStatePath `
+        -ObjectCachePath $resolvedObjectCachePath
 }
-$candidateObjectPath = Join-Path $resolvedBuildOutputDirectory $candidateObjectName
+
+$baselineBuildWatch = [System.Diagnostics.Stopwatch]::StartNew()
 $baselineObjectSha256 = ""
-if (Test-Path -LiteralPath $candidateObjectPath -PathType Leaf) {
+$baselineCandidateNormalizedSha256 = ""
+$baselineMapNormalizedSha256 = ""
+$warmBaselineReused = $false
+if (-not [string]::IsNullOrWhiteSpace($WarmBaselineProofPath) -and
+    (Test-Path -LiteralPath $WarmBaselineProofPath -PathType Leaf)) {
+    $warmProof = Read-WarmBaselineProof $WarmBaselineProofPath
+    $preWarmState = Read-FocusedBuildStateBinding `
+        -StatePath $focusedBuildStatePath `
+        -ExpectedSourcePath $sourceFullPath `
+        -ExpectedObjectName $candidateObjectName `
+        -ExpectedCandidatePath $resolvedCandidatePath `
+        -ExpectedMapPath $resolvedCandidateMapPath
+    if (-not (Test-Path -LiteralPath $candidateObjectPath -PathType Leaf)) {
+        throw "Warm baseline focused object is missing: '$candidateObjectPath'."
+    }
+    $preWarmCandidateSha256 = Get-NormalizedPeSha256Hex $resolvedCandidatePath
+    $preWarmMapSha256 = Get-NormalizedMapSha256Hex $resolvedCandidateMapPath
+    $preWarmObjectSha256 = Get-FileSha256Hex $candidateObjectPath
+    Assert-WarmBaselineProofBinding `
+        -Proof $warmProof `
+        -StateBinding $preWarmState `
+        -ConfigurationSha256 $warmConfigurationSha256 `
+        -RunnerSha256 $runnerScriptSha256 `
+        -BuildScriptSha256 $buildScriptSha256 `
+        -SourcePath $sourceFullPath `
+        -SourceSha256 $baselineSourceSha256 `
+        -OriginalFilePath $resolvedOriginalPath `
+        -OriginalSha256 $originalFileSha256 `
+        -FocusedStatePath $focusedBuildStatePath `
+        -CandidateNormalizedSha256 $preWarmCandidateSha256 `
+        -MapNormalizedSha256 $preWarmMapSha256 `
+        -FocusedObjectSha256 $preWarmObjectSha256
+
+    # Reuse is still guarded by a complete, non-trusting focused validation.
+    # The build script recomputes the current toolchain/context and graph
+    # fingerprints, hashes every untouched object and dependency, recompiles
+    # the focused source, and refreshes the state before any source mutation.
+    Write-Host ("Warm baseline proof bindings accepted; validating: {0}" -f
+        $WarmBaselineProofPath) -ForegroundColor Green
+    Invoke-CandidateBuild `
+        -ChangedSources @($sourceFullPath) `
+        -Focused
+
+    $postWarmState = Read-FocusedBuildStateBinding `
+        -StatePath $focusedBuildStatePath `
+        -ExpectedSourcePath $sourceFullPath `
+        -ExpectedObjectName $candidateObjectName `
+        -ExpectedCandidatePath $resolvedCandidatePath `
+        -ExpectedMapPath $resolvedCandidateMapPath
+    $baselineCandidateNormalizedSha256 =
+        Get-NormalizedPeSha256Hex $resolvedCandidatePath
+    $baselineMapNormalizedSha256 =
+        Get-NormalizedMapSha256Hex $resolvedCandidateMapPath
     $baselineObjectSha256 = Get-FileSha256Hex $candidateObjectPath
-} elseif ([string]::IsNullOrWhiteSpace($BuildScriptOverride)) {
-    throw "Baseline build did not produce the focused candidate object '$candidateObjectPath'."
-}
-
-# A normal seed can inherit VC4 PDB/link state from an older boundary. Prove a
-# fixed point before mutating source by forcing two byte-identical main relinks
-# through the same focused path used by trials and restoration. Unknown
-# non-time differences remain fail-closed; no additional PE bytes are masked.
-Invoke-CandidateBuild `
-    -ChangedSources @($sourceFullPath) `
-    -Focused `
-    -TrustValidatedGraph `
-    -ForceMainRelink
-$stabilizedCandidateSha256 = Get-NormalizedPeSha256Hex $resolvedCandidatePath
-$stabilizedMapSha256 = Get-NormalizedMapSha256Hex $resolvedCandidateMapPath
-$stabilizedObjectSha256 = if ([string]::IsNullOrWhiteSpace($baselineObjectSha256)) {
-    ""
+    Assert-WarmBaselineProofBinding `
+        -Proof $warmProof `
+        -StateBinding $postWarmState `
+        -ConfigurationSha256 $warmConfigurationSha256 `
+        -RunnerSha256 $runnerScriptSha256 `
+        -BuildScriptSha256 $buildScriptSha256 `
+        -SourcePath $sourceFullPath `
+        -SourceSha256 (Get-FileSha256Hex $sourceFullPath) `
+        -OriginalFilePath $resolvedOriginalPath `
+        -OriginalSha256 (Get-FileSha256Hex $resolvedOriginalPath) `
+        -FocusedStatePath $focusedBuildStatePath `
+        -CandidateNormalizedSha256 $baselineCandidateNormalizedSha256 `
+        -MapNormalizedSha256 $baselineMapNormalizedSha256 `
+        -FocusedObjectSha256 $baselineObjectSha256 `
+        -IgnoreStateFileSha256
+    $warmBaselineReused = $true
 } else {
-    Get-FileSha256Hex $candidateObjectPath
-}
+    Invoke-CandidateBuild
+    if (Test-Path -LiteralPath $candidateObjectPath -PathType Leaf) {
+        $baselineObjectSha256 = Get-FileSha256Hex $candidateObjectPath
+    } elseif ([string]::IsNullOrWhiteSpace($BuildScriptOverride)) {
+        throw "Baseline build did not produce the focused candidate object '$candidateObjectPath'."
+    }
 
-Invoke-CandidateBuild `
-    -ChangedSources @($sourceFullPath) `
-    -Focused `
-    -TrustValidatedGraph `
-    -ForceMainRelink
-$baselineCandidateNormalizedSha256 = Get-NormalizedPeSha256Hex $resolvedCandidatePath
-$baselineMapNormalizedSha256 = Get-NormalizedMapSha256Hex $resolvedCandidateMapPath
-$baselineObjectSha256 = if ([string]::IsNullOrWhiteSpace($baselineObjectSha256)) {
-    ""
-} else {
-    Get-FileSha256Hex $candidateObjectPath
-}
-$fixedPointMismatches = @()
-if ($baselineCandidateNormalizedSha256 -ne $stabilizedCandidateSha256) {
-    $fixedPointMismatches += ("DLL normalized relink1={0} relink2={1}" -f
-        $stabilizedCandidateSha256, $baselineCandidateNormalizedSha256)
-}
-if ($baselineMapNormalizedSha256 -ne $stabilizedMapSha256) {
-    $fixedPointMismatches += ("map normalized relink1={0} relink2={1}" -f
-        $stabilizedMapSha256, $baselineMapNormalizedSha256)
-}
-if ($baselineObjectSha256 -ne $stabilizedObjectSha256) {
-    $fixedPointMismatches += ("focused object relink1={0} relink2={1}" -f
-        $stabilizedObjectSha256, $baselineObjectSha256)
-}
-if ($fixedPointMismatches.Count -gt 0) {
-    throw ("Focused baseline did not reach a reproducible two-relink fixed point " +
-        "before source mutation: " + ($fixedPointMismatches -join '; ') + ".")
+    # A normal seed can inherit VC4 PDB/link state from an older boundary.
+    # Prove a fixed point before mutating source by forcing two byte-identical
+    # main relinks through the same focused path used by trials/restoration.
+    Invoke-CandidateBuild `
+        -ChangedSources @($sourceFullPath) `
+        -Focused `
+        -TrustValidatedGraph `
+        -ForceMainRelink
+    $stabilizedCandidateSha256 = Get-NormalizedPeSha256Hex $resolvedCandidatePath
+    $stabilizedMapSha256 = Get-NormalizedMapSha256Hex $resolvedCandidateMapPath
+    $stabilizedObjectSha256 = if ([string]::IsNullOrWhiteSpace($baselineObjectSha256)) {
+        ""
+    } else {
+        Get-FileSha256Hex $candidateObjectPath
+    }
+
+    Invoke-CandidateBuild `
+        -ChangedSources @($sourceFullPath) `
+        -Focused `
+        -TrustValidatedGraph `
+        -ForceMainRelink
+    $baselineCandidateNormalizedSha256 = Get-NormalizedPeSha256Hex $resolvedCandidatePath
+    $baselineMapNormalizedSha256 = Get-NormalizedMapSha256Hex $resolvedCandidateMapPath
+    $baselineObjectSha256 = if ([string]::IsNullOrWhiteSpace($baselineObjectSha256)) {
+        ""
+    } else {
+        Get-FileSha256Hex $candidateObjectPath
+    }
+    $fixedPointMismatches = @()
+    if ($baselineCandidateNormalizedSha256 -ne $stabilizedCandidateSha256) {
+        $fixedPointMismatches += ("DLL normalized relink1={0} relink2={1}" -f
+            $stabilizedCandidateSha256, $baselineCandidateNormalizedSha256)
+    }
+    if ($baselineMapNormalizedSha256 -ne $stabilizedMapSha256) {
+        $fixedPointMismatches += ("map normalized relink1={0} relink2={1}" -f
+            $stabilizedMapSha256, $baselineMapNormalizedSha256)
+    }
+    if ($baselineObjectSha256 -ne $stabilizedObjectSha256) {
+        $fixedPointMismatches += ("focused object relink1={0} relink2={1}" -f
+            $stabilizedObjectSha256, $baselineObjectSha256)
+    }
+    if ($fixedPointMismatches.Count -gt 0) {
+        throw ("Focused baseline did not reach a reproducible two-relink fixed point " +
+            "before source mutation: " + ($fixedPointMismatches -join '; ') + ".")
+    }
 }
 $baselineBuildWatch.Stop()
+Write-Host ("Baseline setup mode: {0} ({1} ms)." -f
+    $(if ($warmBaselineReused) {
+            "warm proof reuse (one non-trusting focused validation)"
+        } else {
+            "cold seed plus two-relink fixed point"
+        }),
+    [long]$baselineBuildWatch.ElapsedMilliseconds)
 $bestHardDiffCount = [int]::MaxValue
 if (-not [string]::IsNullOrWhiteSpace($defaultSymbol)) {
     try {
@@ -917,7 +1403,12 @@ try {
         # Checkpoint after every completed trial so a later process/build/diff
         # failure cannot discard earlier measurements from a long plan.
         $results | Export-Csv -LiteralPath $ResultCsvPath -NoTypeInformation
-        $result | Format-List
+        # Keep interactive output compact; the durable CSV retains the full
+        # raw and hard offset lists for later structural analysis.
+        $result | Select-Object `
+            Variant, Status, Meaningful, RawDiffCount, HardDiffCount,
+            HardComparedBytes, BaselineBuildDurationMs, BuildDurationMs,
+            DiffDurationMs, TotalDurationMs, SourceSha256 | Format-List
     }
 } finally {
     $stopLossWatch.Stop()
@@ -960,6 +1451,47 @@ try {
     # Preserve every completed trial even when the mandatory restoration build
     # fails. The failure is rethrown after the durable CSV is written.
     $results | Export-Csv -LiteralPath $ResultCsvPath -NoTypeInformation
+
+    $warmProofPublishFailure = $null
+    if (-not [string]::IsNullOrWhiteSpace($WarmBaselineProofPath) -and
+        $restorationPassed) {
+        try {
+            if ((Get-FileSha256Hex $PSCommandPath) -cne $runnerScriptSha256 -or
+                (Get-FileSha256Hex $buildScript) -cne $buildScriptSha256) {
+                throw "Runner or build script changed during the source-shape session."
+            }
+            $restoredStateBinding = Read-FocusedBuildStateBinding `
+                -StatePath $focusedBuildStatePath `
+                -ExpectedSourcePath $sourceFullPath `
+                -ExpectedObjectName $candidateObjectName `
+                -ExpectedCandidatePath $resolvedCandidatePath `
+                -ExpectedMapPath $resolvedCandidateMapPath
+            if ([string]$restoredStateBinding.FocusedObjectSha256 -cne
+                    $restoredObjectSha256 -or
+                (Get-FileSha256Hex $resolvedOriginalPath) -cne
+                    $originalFileSha256) {
+                throw "Warm baseline inputs changed after restoration validation."
+            }
+            $newWarmProof = New-WarmBaselineProof `
+                -StateBinding $restoredStateBinding `
+                -ConfigurationSha256 $warmConfigurationSha256 `
+                -RunnerSha256 $runnerScriptSha256 `
+                -BuildScriptSha256 $buildScriptSha256 `
+                -SourcePath $sourceFullPath `
+                -SourceSha256 $restoredSourceSha256 `
+                -OriginalFilePath $resolvedOriginalPath `
+                -OriginalSha256 $originalFileSha256 `
+                -FocusedStatePath $focusedBuildStatePath `
+                -CandidateNormalizedSha256 $restoredCandidateNormalizedSha256 `
+                -MapNormalizedSha256 $restoredMapNormalizedSha256 `
+                -FocusedObjectSha256 $restoredObjectSha256
+            Write-JsonAtomically $WarmBaselineProofPath $newWarmProof
+            Write-Host ("Warm baseline proof refreshed: {0}" -f
+                $WarmBaselineProofPath) -ForegroundColor Green
+        } catch {
+            $warmProofPublishFailure = $_
+        }
+    }
 
     $successfulResult = @($results | Where-Object {
             $_.Status -eq "OK" -and
@@ -1057,6 +1589,9 @@ try {
     if ($null -ne $restoreBuildFailure) {
         throw $restoreBuildFailure
     }
+    if ($null -ne $warmProofPublishFailure) {
+        throw $warmProofPublishFailure
+    }
 }
 
 if (-not [string]::IsNullOrWhiteSpace($stopReason)) {
@@ -1064,7 +1599,10 @@ if (-not [string]::IsNullOrWhiteSpace($stopReason)) {
 }
 Write-Host ("Variant results: {0}" -f $ResultCsvPath)
 Write-Host ("Variant evidence: {0}" -f $EvidenceJsonPath)
-$results | Sort-Object HardDiffCount, RawDiffCount, Variant | Format-Table -AutoSize
+$results | Sort-Object HardDiffCount, RawDiffCount, Variant |
+    Select-Object Variant, Status, Meaningful, RawDiffCount, HardDiffCount,
+        HardComparedBytes, BuildDurationMs, DiffDurationMs, TotalDurationMs |
+    Format-Table -AutoSize
 } finally {
     $sourceLockStream.Dispose()
 }

@@ -133,18 +133,29 @@ disposition of every warning. Its nested original PE, candidate PE, and map
 path/hash/length provenance must remain current. The Markdown rendering is for
 humans and never substitutes for the reviewed JSON, focused evidence, or match.
 
-Keep each partial candidate in an isolated TU. For a planned set of meaningful
-hypotheses, use the source-shape variant runner: it validates the complete
-candidate graph once, then compiles exactly the changed TU, reuses the verified
-untouched objects, and relinks only the main candidate per trial. The runner
-plan identifies `program`, exact manifest `name`, `checkpointId`, and
-`priorBoundaryRunId`; every promotion candidate records a nonblank hypothesis
-and `meaningful=true`. It checkpoints a diagnostic CSV after every variant with
-hypothesis, meaningfulness, source hash, resolved symbol/RVA, raw and mask-aware
-hard residuals/offsets, and baseline/build/diff/total durations. Beside it, the
-runner emits a schema-1 `*.evidence.json` file (derived from the CSV path by
-default) with its current script provenance and identity/checkpoint/source
-bindings. The complete matcher is not an inner-loop tool.
+Keep each partial candidate in an isolated TU. Batch four to eight meaningful,
+policy-clean hypotheses so candidate setup and restoration are amortized; never
+pad a batch with spelling-only permutations. Put those variants in a schema-1
+variant spec, then generate the executable plan with
+`new-source-shape-plan.ps1`. The generator resolves the exact manifest identity
+and binds its own hash, the manifest/row, source bytes, candidate object, and
+one-occurrence replacement anchors. The plan identifies `program`, exact
+manifest `name`, `checkpointId`, and `priorBoundaryRunId`; every promotion
+candidate records a nonblank hypothesis and `meaningful=true`.
+
+Run the generated plan with `invoke-source-shape-variants.ps1`. After taking
+the exclusive candidate-graph lock, the runner automatically repeats generated
+plan preflight before deleting previous evidence or starting a build. Any
+generator, manifest, source, or anchor drift fails closed and requires a newly
+generated plan. It then validates the candidate graph and compiles exactly the
+changed TU, reuses verified untouched objects, and relinks only the main
+candidate per trial. Interactive output deliberately shows a compact status,
+residual, hash, and timing record. The checkpointed diagnostic CSV remains the
+complete record, including hypothesis, resolved symbol/RVA, and raw/mask-aware
+hard offset lists. Beside it, the runner emits a schema-1 `*.evidence.json` file
+(derived from the CSV path by default) with current script provenance and
+identity/checkpoint/source bindings. The complete matcher is not an inner-loop
+tool.
 
 The focused runner holds the exclusive candidate-graph lock throughout its
 temporary source changes. At the boundary it restores the original source bytes,
@@ -159,6 +170,18 @@ diagnostic only. Its elapsed and
 no-improvement stop-losses default to 45 minutes and eight meaningful variants.
 `-NoRestoreBuild` is diagnostic only; do not use it for evidence or promotion.
 
+Use one stable `-WarmBaselineProofPath` per lane boundary. If that ignored
+`.json` is absent, the runner performs the cold normal seed plus two fixed-point
+relinks and publishes the proof only after successful non-trusting restoration.
+If it exists, every source/configuration/graph/output/runner/build/original
+binding must still agree; the runner then performs one non-trusting focused
+setup validation.
+A corrupt or stale proof fails closed rather than silently taking the cold path.
+After an intentional retained-source or configuration change, archive/remove
+the old proof or use a new path, then let the next cold run publish its
+replacement. Omitting the parameter disables proof reuse and publication. The
+proof is acceleration state, not promotion evidence.
+
 The final 2026-07-17 real-VC4 timing probe over the 523-TU candidate graph
 measured 32.21 seconds for the one-time normal seed plus two fixed-point
 relinks, 3.295 seconds for one hypothesis (2.876 seconds to compile/relink and
@@ -167,6 +190,11 @@ restoration. The complete one-variant smoke took 41.9 seconds; a cold rebuild
 after tooling changes measured 78.57 seconds. Treat a sustained focused-trial
 time above 15 seconds as a cache/graph regression to investigate before
 spending a recovery session on more hypotheses.
+
+The asset-free warm-baseline contract separately measured setup call count:
+three calls for the cold seed/fixed-point path versus one call for a valid warm
+proof, a two-call (67%) reduction before trial compilation. This is a call-count
+contract, not a replacement for the real-VC4 timing probe.
 
 Object reuse is content-addressed over the source/include closure, effective
 compiler options, relevant toolchain binaries, link inputs, and output hashes.
@@ -191,6 +219,14 @@ original HIGHLOW import identity. It does not prove non-import HIGHLOW/data
 target identity or compare non-import rel32 target identity; review those
 targets explicitly from the dossier/disassembly. The original-side mask audit
 remains independently required.
+
+When instruction scheduling or address operands are difficult to localize, run
+`diff-symbol-disasm.ps1 -ResultsJsonPath <ignored-lane-path>.json -SummaryOnly`.
+The JSON preserves input hashes, the raw child diff/offsets, instructions,
+alignment, and structural mismatch islands. It is diagnostic evidence with zero
+acceptance credit: `diff-symbol-bytes.ps1` remains the authoritative raw focused
+comparison and schema-4 `match-functions.ps1` remains the full acceptance
+authority.
 
 ### 4. Promotion waves
 
@@ -314,6 +350,12 @@ restoration focused validation/relink. Those mutation windows are deliberately
 serialized so one lane cannot measure a candidate containing another lane's
 temporary variant.
 
+Inspect a wait with
+`tools\otmatch\get-candidate-graph-lock-status.ps1` (add `-AsJson` for machine
+output). It reports lock state, owner/PID, active plan when recoverable, and
+process age without changing the lock. The lock file can persist while no handle
+is held, so do not delete it or infer ownership from its presence.
+
 The main integrator owns:
 
 - manifest/status/mask changes;
@@ -338,6 +380,12 @@ Retain only:
 - reviewed readiness/session ledgers, diagnostic focused result CSVs, and
   promotion dossier/focused `*.evidence.json` artifacts needed to reproduce
   accepted wave decisions.
+
+Retain a warm-baseline proof only while its exact lane boundary remains useful;
+it and instruction-shape JSON are ignored diagnostic/acceleration artifacts and
+are not promotion evidence. The focused CSV retains more detail than the compact
+runner console and should accompany any failed-lane analysis that cites exact
+offsets or timings.
 
 Scratch objects, maps, binaries, and duplicate full result CSVs are regenerable
 and remain ignored. Existing historical artifacts are not deleted implicitly;

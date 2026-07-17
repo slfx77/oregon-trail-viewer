@@ -132,12 +132,36 @@ existing reparse-point ancestor.
 Use `generate-function-dossier.ps1` and reviewed readiness/session ledgers
 before opening a lane. The queue defaults every unreviewed WIP row to
 `needs-implementation`/`incomplete`, so an empty portfolio is safer than a
-heuristic placeholder. Run source-shape plans through
-`invoke-source-shape-variants.ps1`: after one full-graph seed, each hypothesis
-compiles the changed TU only, conditionally relinks the main DLL, records timing
-and hard residuals, and ends with exact source/object plus canonical DLL/map
-restoration validation. TU-specific `/GX` and `/Oy-` flags live only in
-`tools/otmatch/vc4-tu-metadata.csv`.
+heuristic placeholder. Batch four to eight meaningful source hypotheses in a
+variant spec and create the executable plan with
+`new-source-shape-plan.ps1`; do not hand-copy the manifest identity, RVA, size,
+symbol, mask, or source hash. Run that generated plan through
+`invoke-source-shape-variants.ps1`. While holding the exclusive graph lock, the
+runner automatically checks the generator, manifest row, source snapshot, and
+replacement anchors before it removes old evidence or starts a build. Drift
+fails closed and requires plan regeneration.
+
+After setup, each hypothesis compiles the changed TU only, conditionally
+relinks the main DLL, records timing and hard residuals, and ends with exact
+source/object plus canonical DLL/map restoration validation. The console is a
+compact progress view; the focused result CSV retains the full hypotheses,
+resolved symbols/RVAs, raw/hard offset lists, hashes, and timings. Use one
+ignored `-WarmBaselineProofPath` per stable lane boundary: an absent proof takes
+the three-call cold seed/fixed-point path and is published after successful
+restoration, while a current proof takes one non-trusting focused setup call.
+An existing stale proof fails instead of silently falling back; archive/remove
+it or choose a new path only after an intentional source/configuration boundary
+change. The warm proof and CSV are diagnostics, not promotion evidence.
+
+Use `get-candidate-graph-lock-status.ps1` (optionally `-AsJson`) to inspect a
+waiting runner's owner, plan, and age without changing the lock. For structural
+analysis, run `diff-symbol-disasm.ps1` with
+`-ResultsJsonPath <ignored-path>.json -SummaryOnly`; it retains raw offsets,
+input hashes, instruction alignment, and mismatch islands. That JSON grants no
+acceptance credit:
+`diff-symbol-bytes.ps1` remains the raw focused authority and the schema-4 full
+matcher remains the acceptance authority. TU-specific `/GX` and `/Oy-` flags
+live only in `tools/otmatch/vc4-tu-metadata.csv`.
 
 Internal promotion waves near +1,000 and +2,000 instructions provide small
 regression and commit boundaries without changing the user-facing five-point
@@ -304,7 +328,7 @@ powershell -NoProfile -ExecutionPolicy Bypass `
   -File tools\otresdump\dump-otwin32.ps1
 ```
 
-`match-functions.ps1` writes schema-v3 results containing SHA-256 hashes of
+`match-functions.ps1` writes schema-v4 results containing SHA-256 hashes of
 the manifest, original PEs, candidate PEs, and maps. Always run build, match,
 mask audit, then metrics in that order. The metrics command rejects a changed
 manifest, rebuilt fixture/map, missing row, or metadata mismatch instead of

@@ -1,0 +1,430 @@
+[CmdletBinding()]
+param()
+
+$ErrorActionPreference = "Stop"
+Set-StrictMode -Version Latest
+
+$toolPath = (Resolve-Path (Join-Path $PSScriptRoot "diff-symbol-disasm.ps1")).Path
+$shellPath = (Get-Process -Id $PID).Path
+$dumpbinPath = "C:\msdev\bin\DUMPBIN.EXE"
+$repoRoot = [System.IO.Path]::GetFullPath((Join-Path $PSScriptRoot "..\.."))
+$contractRoot = Join-Path $repoRoot "artifacts\otmatch\contracts"
+$workPath = Join-Path $contractRoot (
+    "otmatch-disasm-contract-" + [guid]::NewGuid().ToString("N"))
+[void][System.IO.Directory]::CreateDirectory($workPath)
+
+function Assert-True([bool]$Condition, [string]$Context) {
+    if (-not $Condition) { throw $Context }
+}
+
+function Assert-Equal($Actual, $Expected, [string]$Context) {
+    if ([string]$Actual -cne [string]$Expected) {
+        throw "$Context expected '$Expected', got '$Actual'."
+    }
+}
+
+function Set-U16([byte[]]$Bytes, [int]$Offset, [uint16]$Value) {
+    $Bytes[$Offset] = [byte]($Value -band 0xff)
+    $Bytes[$Offset + 1] = [byte](($Value -shr 8) -band 0xff)
+}
+
+function Set-U32([byte[]]$Bytes, [int]$Offset, [uint32]$Value) {
+    $Bytes[$Offset] = [byte]($Value -band 0xff)
+    $Bytes[$Offset + 1] = [byte](($Value -shr 8) -band 0xff)
+    $Bytes[$Offset + 2] = [byte](($Value -shr 16) -band 0xff)
+    $Bytes[$Offset + 3] = [byte](($Value -shr 24) -band 0xff)
+}
+
+function Set-Ascii([byte[]]$Bytes, [int]$Offset, [string]$Value, [int]$Width) {
+    $encoded = [System.Text.Encoding]::ASCII.GetBytes($Value)
+    if ($encoded.Length -gt $Width) { throw "ASCII fixture value is too wide." }
+    [System.Array]::Copy($encoded, 0, $Bytes, $Offset, $encoded.Length)
+}
+
+function New-PeFixture(
+    [string]$Path,
+    [uint32]$ImageBase,
+    [byte[]]$FunctionBytes) {
+
+    $bytes = New-Object byte[] 0x800
+    $peOffset = 0x80
+    $coffOffset = $peOffset + 4
+    $optionalOffset = $coffOffset + 20
+    $sectionOffset = $optionalOffset + 0xe0
+    $sectionRaw = 0x200
+
+    $bytes[0] = 0x4d
+    $bytes[1] = 0x5a
+    Set-U32 $bytes 0x3c $peOffset
+    $bytes[$peOffset] = 0x50
+    $bytes[$peOffset + 1] = 0x45
+    Set-U16 $bytes $coffOffset 0x014c
+    Set-U16 $bytes ($coffOffset + 2) 1
+    Set-U16 $bytes ($coffOffset + 16) 0x00e0
+    Set-U16 $bytes ($coffOffset + 18) 0x0102
+
+    Set-U16 $bytes $optionalOffset 0x010b
+    Set-U32 $bytes ($optionalOffset + 4) 0x00000600
+    Set-U32 $bytes ($optionalOffset + 16) 0x00001000
+    Set-U32 $bytes ($optionalOffset + 20) 0x00001000
+    Set-U32 $bytes ($optionalOffset + 24) 0x00001000
+    Set-U32 $bytes ($optionalOffset + 28) $ImageBase
+    Set-U32 $bytes ($optionalOffset + 32) 0x00001000
+    Set-U32 $bytes ($optionalOffset + 36) 0x00000200
+    Set-U16 $bytes ($optionalOffset + 40) 4
+    Set-U16 $bytes ($optionalOffset + 48) 4
+    Set-U32 $bytes ($optionalOffset + 56) 0x00002000
+    Set-U32 $bytes ($optionalOffset + 60) 0x00000200
+    Set-U16 $bytes ($optionalOffset + 68) 3
+    Set-U32 $bytes ($optionalOffset + 72) 0x00100000
+    Set-U32 $bytes ($optionalOffset + 76) 0x00001000
+    Set-U32 $bytes ($optionalOffset + 80) 0x00100000
+    Set-U32 $bytes ($optionalOffset + 84) 0x00001000
+    Set-U32 $bytes ($optionalOffset + 92) 16
+    Set-U32 $bytes ($optionalOffset + 136) 0x00001200
+    Set-U32 $bytes ($optionalOffset + 140) 0x0000000c
+
+    Set-Ascii $bytes $sectionOffset ".text" 8
+    Set-U32 $bytes ($sectionOffset + 8) 0x00000600
+    Set-U32 $bytes ($sectionOffset + 12) 0x00001000
+    Set-U32 $bytes ($sectionOffset + 16) 0x00000600
+    Set-U32 $bytes ($sectionOffset + 20) $sectionRaw
+    Set-U32 $bytes ($sectionOffset + 36) 0x60000020
+
+    [System.Array]::Copy($FunctionBytes, 0, $bytes, $sectionRaw,
+        $FunctionBytes.Length)
+    $relocationOffset = $sectionRaw + 0x200
+    Set-U32 $bytes $relocationOffset 0x00001000
+    Set-U32 $bytes ($relocationOffset + 4) 12
+    Set-U16 $bytes ($relocationOffset + 8) 0x3002
+    Set-U16 $bytes ($relocationOffset + 10) 0
+    [System.IO.File]::WriteAllBytes($Path, $bytes)
+}
+
+function Set-CoffSymbol(
+    [byte[]]$Bytes,
+    [int]$Offset,
+    [string]$Name,
+    [uint32]$Value,
+    [uint16]$SectionNumber,
+    [uint16]$Type) {
+
+    Set-Ascii $Bytes $Offset $Name 8
+    Set-U32 $Bytes ($Offset + 8) $Value
+    Set-U16 $Bytes ($Offset + 12) $SectionNumber
+    Set-U16 $Bytes ($Offset + 14) $Type
+    $Bytes[$Offset + 16] = 2
+    $Bytes[$Offset + 17] = 0
+}
+
+function New-CoffFixture(
+    [string]$Path,
+    [byte[]]$FunctionBytes,
+    [switch]$WithoutAbsoluteRelocation) {
+
+    $rawPointer = 0x3c
+    $relocationPointer = $rawPointer + $FunctionBytes.Length
+    $symbolPointer = $relocationPointer + 20
+    $stringPointer = $symbolPointer + (3 * 18)
+    $bytes = New-Object byte[] ($stringPointer + 4)
+    Set-U16 $bytes 0 0x014c
+    Set-U16 $bytes 2 1
+    Set-U32 $bytes 8 $symbolPointer
+    Set-U32 $bytes 12 3
+
+    Set-Ascii $bytes 20 ".text" 8
+    Set-U32 $bytes (20 + 16) $FunctionBytes.Length
+    Set-U32 $bytes (20 + 20) $rawPointer
+    Set-U32 $bytes (20 + 24) $relocationPointer
+    Set-U16 $bytes (20 + 32) 2
+    Set-U32 $bytes (20 + 36) 0x60500020
+    [System.Array]::Copy($FunctionBytes, 0, $bytes, $rawPointer,
+        $FunctionBytes.Length)
+
+    Set-U32 $bytes $relocationPointer 2
+    Set-U32 $bytes ($relocationPointer + 4) 1
+    Set-U16 $bytes ($relocationPointer + 8) $(if (
+        $WithoutAbsoluteRelocation.IsPresent) { 0 } else { 0x0006 })
+    Set-U32 $bytes ($relocationPointer + 10) 7
+    Set-U32 $bytes ($relocationPointer + 14) 2
+    Set-U16 $bytes ($relocationPointer + 18) 0x0014
+
+    Set-CoffSymbol $bytes $symbolPointer "_probe" 0 1 0x20
+    Set-CoffSymbol $bytes ($symbolPointer + 18) "_target" 0 0 0
+    Set-CoffSymbol $bytes ($symbolPointer + 36) "_callee" 0 0 0
+    Set-U32 $bytes $stringPointer 4
+    [System.IO.File]::WriteAllBytes($Path, $bytes)
+}
+
+function Invoke-Case(
+    [string]$Name,
+    [string]$OriginalPath,
+    [string]$CandidatePath,
+    [string]$MapPath,
+    [string]$ObjectPath) {
+
+    $jsonPath = Join-Path $workPath "$Name.json"
+    $oldPreference = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    try {
+        $output = @(& $shellPath -NoProfile -ExecutionPolicy Bypass `
+            -File $toolPath `
+            -OriginalPath $OriginalPath `
+            -OriginalRva 0x1000 `
+            -Size 16 `
+            -CandidatePath $CandidatePath `
+            -CandidateMapPath $MapPath `
+            -CandidateSymbol _probe `
+            -CandidateObjectPath $ObjectPath `
+            -DumpbinPath $dumpbinPath `
+            -ResultsJsonPath $jsonPath `
+            -SummaryOnly 2>&1)
+        $exitCode = $LASTEXITCODE
+    } finally {
+        $ErrorActionPreference = $oldPreference
+    }
+    if ($exitCode -ne 0) {
+        throw "$Name failed: $($output -join [Environment]::NewLine)"
+    }
+    Assert-True (Test-Path -LiteralPath $jsonPath -PathType Leaf) `
+        "$Name did not write JSON evidence."
+    return [pscustomobject]@{
+        output = @($output | ForEach-Object { [string]$_ })
+        evidence = Get-Content -LiteralPath $jsonPath -Raw | ConvertFrom-Json
+    }
+}
+
+function Invoke-ExpectedFailure(
+    [string]$Name,
+    [string]$OriginalPath,
+    [string]$CandidatePath,
+    [string]$MapPath,
+    [string]$ObjectPath,
+    [string]$ResultsPath,
+    [string]$ExpectedPattern,
+    [bool]$MustFailBeforeByteDiff) {
+
+    $oldPreference = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    try {
+        $output = @(& $shellPath -NoProfile -ExecutionPolicy Bypass `
+            -File $toolPath `
+            -OriginalPath $OriginalPath `
+            -OriginalRva 0x1000 `
+            -Size 16 `
+            -CandidatePath $CandidatePath `
+            -CandidateMapPath $MapPath `
+            -CandidateSymbol _probe `
+            -CandidateObjectPath $ObjectPath `
+            -DumpbinPath $dumpbinPath `
+            -ResultsJsonPath $ResultsPath `
+            -SummaryOnly 2>&1)
+        $exitCode = $LASTEXITCODE
+    } finally {
+        $ErrorActionPreference = $oldPreference
+    }
+    $text = $output -join [Environment]::NewLine
+    Assert-True ($exitCode -ne 0) "$Name unexpectedly succeeded."
+    Assert-True ($text -match $ExpectedPattern) `
+        "$Name did not fail for the expected reason: $text"
+    if ($MustFailBeforeByteDiff) {
+        Assert-True ($text -notmatch '== Byte diff') `
+            "$Name read/diffed inputs before rejecting ResultsJsonPath."
+    }
+    return @($output | ForEach-Object { [string]$_ })
+}
+
+try {
+    Assert-True (Test-Path -LiteralPath $dumpbinPath -PathType Leaf) `
+        "VC4 dumpbin is required for this contract test."
+
+    [byte[]]$originalCode = @(
+        0x55,
+        0xa1, 0x00, 0x20, 0x40, 0x00,
+        0xe8, 0xf5, 0x0f, 0x00, 0x00,
+        0x75, 0x02,
+        0x33, 0xc0,
+        0xc3)
+    [byte[]]$candidateCode = @(
+        0x55,
+        0xa1, 0x00, 0x30, 0x00, 0x10,
+        0xe8, 0xf5, 0x1f, 0x00, 0x00,
+        0x75, 0x02,
+        0x33, 0xc9,
+        0xc3)
+    [byte[]]$objectCode = @(
+        0x55,
+        0xa1, 0, 0, 0, 0,
+        0xe8, 0, 0, 0, 0,
+        0x75, 0x02,
+        0x33, 0xc9,
+        0xc3)
+
+    $originalPath = Join-Path $workPath "original.exe"
+    $candidatePath = Join-Path $workPath "candidate.dll"
+    $pairedObjectPath = Join-Path $workPath "paired.obj"
+    $unpairedObjectPath = Join-Path $workPath "unpaired.obj"
+    $shortObjectPath = Join-Path $workPath "short.obj"
+    $mapPath = Join-Path $workPath "candidate.map"
+    New-PeFixture $originalPath 0x00400000 $originalCode
+    New-PeFixture $candidatePath 0x10000000 $candidateCode
+    New-CoffFixture $pairedObjectPath $objectCode
+    # The unpaired object still matches the linked candidate bytes. Omitting
+    # only its absolute relocation proves that the differing operand remains
+    # structural without simulating a stale/wrong object file.
+    New-CoffFixture $unpairedObjectPath $candidateCode -WithoutAbsoluteRelocation
+    New-CoffFixture $shortObjectPath ([byte[]]$objectCode[0..14])
+    [System.IO.File]::WriteAllText($mapPath,
+        " 0001:00000000 _probe 10001000 f paired.obj`r`n",
+        (New-Object System.Text.UTF8Encoding($false)))
+
+    $outsidePath = Join-Path ([System.IO.Path]::GetTempPath()) (
+        "otmatch-disasm-outside-" + [guid]::NewGuid().ToString("N") + ".json")
+    [void](Invoke-ExpectedFailure "outside-results" $originalPath $candidatePath `
+        $mapPath $pairedObjectPath $outsidePath `
+        'must be below.*(?:a|artifacts)' $true)
+    Assert-True (-not (Test-Path -LiteralPath $outsidePath)) `
+        "outside ResultsJsonPath was created."
+
+    $originalHash = (Get-FileHash -LiteralPath $originalPath -Algorithm SHA256).Hash
+    [void](Invoke-ExpectedFailure "protected-input-results" $originalPath `
+        $candidatePath $mapPath $pairedObjectPath $originalPath `
+        'must not overwrite an input or tool file' $true)
+    Assert-Equal (Get-FileHash -LiteralPath $originalPath -Algorithm SHA256).Hash `
+        $originalHash "protected original hash"
+
+    $shortResultsPath = Join-Path $workPath "short.json"
+    [void](Invoke-ExpectedFailure "partial-disassembly" $originalPath `
+        $candidatePath $mapPath $shortObjectPath $shortResultsPath `
+        'disassembly covers 0x[fF] of 0x10 function bytes' $false)
+    Assert-True (-not (Test-Path -LiteralPath $shortResultsPath)) `
+        "partial disassembly wrote JSON evidence."
+
+    $pairedJsonPath = Join-Path $workPath "paired.json"
+    [System.IO.File]::WriteAllText($pairedJsonPath, '{"sentinel":true}',
+        (New-Object System.Text.UTF8Encoding($false)))
+
+    $paired = Invoke-Case "paired" $originalPath $candidatePath $mapPath `
+        $pairedObjectPath
+    $evidence = $paired.evidence
+    Assert-Equal $evidence.schema_version 1 "schema version"
+    Assert-Equal $evidence.artifact_type `
+        "otmatch-focused-instruction-shape-evidence" "artifact type"
+    Assert-True ([bool]$evidence.authority.diagnostic_only) `
+        "normalization must be labeled diagnostic-only."
+    Assert-True (-not [bool]$evidence.authority.grants_acceptance_credit) `
+        "normalization must grant zero acceptance credit."
+    Assert-True (-not [bool]$evidence.authority.normalized_match_is_exact_match) `
+        "a normalized match must not be represented as exact."
+    Assert-Equal $evidence.raw_exact.difference_count 5 "raw difference count"
+    Assert-Equal $evidence.raw_exact.compared_bytes 16 "raw compared bytes"
+    Assert-Equal $evidence.raw_exact.difference_offsets.Count 5 `
+        "raw difference offset count"
+    Assert-True (($evidence.raw_exact.child_diff_output -join "`n") -match
+        'Differences:\s+5 / 16') "raw child diff evidence was not preserved."
+    Assert-True (($paired.output -join "`n") -notmatch
+        '(?m)^All (?:hard )?diff offsets:') `
+        "SummaryOnly leaked full raw offset lists to the console."
+
+    Assert-Equal $evidence.summary.original_instruction_count 6 `
+        "original instruction count"
+    Assert-Equal $evidence.summary.candidate_instruction_count 6 `
+        "candidate instruction count"
+    Assert-Equal $evidence.summary.exact_instruction_count 3 `
+        "exact instruction count"
+    Assert-Equal $evidence.summary.paired_address_only_instruction_count 2 `
+        "paired address-only count"
+    Assert-Equal $evidence.summary.structural_instruction_count 1 `
+        "structural instruction count"
+    Assert-Equal $evidence.summary.paired_same_offset_address_operand_count 2 `
+        "paired same-offset operand count"
+    Assert-Equal $evidence.summary.mismatch_island_count 1 `
+        "mismatch island count"
+    Assert-Equal $evidence.summary.max_absolute_offset_drift 0 `
+        "offset drift"
+    Assert-Equal $evidence.mismatch_islands[0].original_start_offset 13 `
+        "original mismatch island start"
+    Assert-Equal $evidence.mismatch_islands[0].original_end_offset_exclusive 15 `
+        "original mismatch island end-exclusive"
+    Assert-Equal $evidence.mismatch_islands[0].candidate_start_offset 13 `
+        "candidate mismatch island start"
+    Assert-Equal $evidence.mismatch_islands[0].candidate_end_offset_exclusive 15 `
+        "candidate mismatch island end-exclusive"
+    $atomicTemps = @(Get-ChildItem -LiteralPath $workPath -Force -Filter `
+        '.paired.json.*.tmp' -ErrorAction SilentlyContinue)
+    Assert-Equal $atomicTemps.Count 0 "atomic JSON temporary-file cleanup"
+
+    $originalMov = @($evidence.instructions.original | Where-Object {
+        $_.offset -eq 1 })[0]
+    $candidateMov = @($evidence.instructions.candidate | Where-Object {
+        $_.offset -eq 1 })[0]
+    Assert-Equal $originalMov.size 5 "original mov size"
+    Assert-Equal $originalMov.mnemonic "mov" "normalized mnemonic"
+    Assert-Equal $originalMov.operand_classes[0] "register" `
+        "destination operand class"
+    Assert-Equal $originalMov.operand_classes[1] "memory_address" `
+        "source operand class"
+    Assert-Equal $originalMov.address_operands[0].function_offset 2 `
+        "original address operand offset"
+    Assert-Equal $originalMov.address_operands[0].instruction_offset 1 `
+        "instruction-relative address operand offset"
+    Assert-Equal $originalMov.address_operands[0].width 4 `
+        "address operand width"
+    Assert-Equal $originalMov.address_operands[0].kind "pe_highlow" `
+        "original address operand kind"
+    Assert-Equal $candidateMov.address_operands[0].kind "coff_dir32" `
+        "candidate address operand kind"
+    Assert-Equal $candidateMov.raw_bytes "a100300010" `
+        "linked candidate bytes"
+    Assert-Equal $candidateMov.dumpbin_bytes "a100000000" `
+        "raw object bytes"
+    Assert-True ($candidateMov.normalized_bytes_pattern -match
+        '<absolute_address_32:4>') "normalized address pattern is absent."
+    Assert-True ($candidateMov.normalized_text -match
+        '<address:absolute_address_32>') "normalized operand text is absent."
+    Assert-True ($candidateMov.block_index -ge 0 -and
+        $candidateMov.block_start_offset -ge 0) `
+        "candidate basic-block metadata is absent."
+
+    $movAlignment = @($evidence.alignment | Where-Object {
+        $_.original_offset -eq 1 -and $_.candidate_offset -eq 1 })[0]
+    Assert-Equal $movAlignment.category "paired_address_only" `
+        "paired address classification"
+    Assert-Equal $movAlignment.paired_same_offset_operands.Count 1 `
+        "mov paired operand count"
+    Assert-Equal $movAlignment.offset_drift 0 "mov instruction offset drift"
+    Assert-Equal $movAlignment.block_start_drift 0 "mov block-start drift"
+    Assert-Equal $movAlignment.paired_same_offset_operands[0].original_kind `
+        "pe_highlow" "paired original kind"
+    Assert-Equal $movAlignment.paired_same_offset_operands[0].candidate_kind `
+        "coff_dir32" "paired candidate kind"
+
+    $candidateCall = @($evidence.instructions.candidate | Where-Object {
+        $_.offset -eq 6 })[0]
+    Assert-Equal $candidateCall.address_operands[0].symbol "_callee" `
+        "COFF rel32 target symbol"
+    Assert-Equal $candidateCall.address_operands[0].target_scope `
+        "external_relocation" "COFF rel32 target scope"
+    $xorAlignment = @($evidence.alignment | Where-Object {
+        $_.original_offset -eq 13 -and $_.candidate_offset -eq 13 })[0]
+    Assert-True ($xorAlignment.category -ne "paired_address_only" -and
+        $xorAlignment.category -ne "exact") `
+        "register/opcode bytes were hidden by address normalization."
+
+    $unpaired = Invoke-Case "unpaired" $originalPath $candidatePath $mapPath `
+        $unpairedObjectPath
+    Assert-Equal $unpaired.evidence.summary.paired_address_only_instruction_count 1 `
+        "unpaired address-only count"
+    Assert-Equal $unpaired.evidence.summary.structural_instruction_count 2 `
+        "unpaired structural count"
+    $unpairedMov = @($unpaired.evidence.alignment | Where-Object {
+        $_.original_offset -eq 1 -and $_.candidate_offset -eq 1 })[0]
+    Assert-True ($unpairedMov.category -ne "paired_address_only") `
+        "an unpaired relocation was incorrectly normalized as address-only."
+
+    Write-Host "PASS diff-symbol-disasm contract: raw evidence retained; paired address spans normalize; opcode and unpaired spans stay structural."
+} finally {
+    if (Test-Path -LiteralPath $workPath -PathType Container) {
+        Remove-Item -LiteralPath $workPath -Recurse -Force
+    }
+}

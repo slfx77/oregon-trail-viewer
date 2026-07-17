@@ -117,10 +117,20 @@ powershell -NoProfile -ExecutionPolicy Bypass `
   -OriginalRva 0x<rva> -Size <size> `
   -CandidatePath artifacts\otmatch\vc40\otwin-match-candidates.dll `
   -CandidateMapPath artifacts\otmatch\vc40\otwin-match-candidates.map `
-  -CandidateSymbol _SymbolName
+  -CandidateSymbol _SymbolName `
+  -ResultsJsonPath artifacts\otmatch\sessions\55pct\lanes\<lane>\instruction-shape.json `
+  -SummaryOnly
 ```
 
-This wraps the byte diff and adds `dumpbin /DISASM` context for the original PE range and candidate object symbol. Use it while shaping semantic C++; keep `match-functions.ps1` as the final authority.
+This runs the authoritative raw focused `diff-symbol-bytes.ps1` comparison and
+adds `dumpbin /DISASM` instruction alignment and mismatch-island context for the
+original PE range and candidate object symbol. `-ResultsJsonPath` preserves a
+schema-1 diagnostic artifact with input hashes, raw offsets/child output,
+instructions, alignment, and islands; `-SummaryOnly` affects only console
+verbosity. Instruction-shape normalization grants no acceptance credit and
+never changes the raw count. Keep schema-4 `match-functions.ps1` as the full
+acceptance authority. Validate this contract with
+`tools\otmatch\test-diff-symbol-disasm-contract.ps1`.
 
 ## Function Dossier
 
@@ -165,20 +175,14 @@ are rehashed by the promotion gate. The Markdown rendering cannot be promoted.
 
 ## Focused Source-Shape Variants
 
-Store a hypothesis-driven plan in the ignored session directory. `mask` is
-optional; `meaningful` defaults to true:
+Prepare four to eight meaningful, policy-clean hypotheses per batch so setup and
+restoration are amortized. Store only their schema-1 variant specification in
+the ignored lane directory; do not hand-copy identity, RVA, size, mask, symbol,
+or source hashes into the executable plan:
 
 ```json
 {
-  "program": "Oregon32.exe",
-  "name": "<exact manifest function name>",
-  "checkpointId": "wave-1000",
-  "priorBoundaryRunId": "<run_id from the prior passed boundary>",
-  "sourcePath": "src/otwin/<subsystem>/<candidate>.cpp",
-  "originalRva": "0x<rva>",
-  "size": "0x<size>",
-  "candidateSymbol": "_SymbolName",
-  "mask": "<manifest mask>",
+  "schemaVersion": 1,
   "variants": [
     {
       "name": "typed-owner-before-count",
@@ -192,39 +196,110 @@ optional; `meaningful` defaults to true:
 }
 ```
 
-Run the plan against one stable candidate directory:
+The snippet shows one entry for brevity; add three to seven independently
+justified entries. Generate the plan against the exact current manifest and
+source snapshot:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File tools\otmatch\new-source-shape-plan.ps1 `
+  -Program Oregon32.exe `
+  -FunctionName <exact-manifest-function-name> `
+  -SourcePath src\otwin\<subsystem>\<candidate>.cpp `
+  -CheckpointId wave-1000 `
+  -PriorBoundaryRunId <run_id-from-prior-passed-boundary> `
+  -VariantSpecPath artifacts\otmatch\sessions\55pct\lanes\<lane>\variant-spec.json `
+  -OutputPath artifacts\otmatch\sessions\55pct\lanes\<lane>\source-shape-plan.json
+```
+
+`-OriginalRva` may replace or accompany `-FunctionName`. Omit `-SourcePath` when
+the manifest's `candidate_object` maps uniquely. For a single replacement,
+omit `-VariantSpecPath` and pass `-VariantName`, `-Hypothesis`, `-OldText` (or
+`-OldTextPath`), and `-NewText` (or `-NewTextPath`). The output must be an
+ignored `.json` beneath repository `a/` or `artifacts/`. The generator binds its
+own hash, the current manifest and row, source bytes, and exact one-occurrence
+anchors. Add `-Force` only when intentionally regenerating the same output path.
+Manual preflight is available for a fast check:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File tools\otmatch\new-source-shape-plan.ps1 `
+  -PreflightOnly `
+  -PlanPath artifacts\otmatch\sessions\55pct\lanes\<lane>\source-shape-plan.json
+```
+
+Run the generated plan against one stable candidate directory:
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass `
   -File tools\otmatch\invoke-source-shape-variants.ps1 `
-  -PlanPath artifacts\otmatch\sessions\55pct\lanes\<lane>\variants.json `
+  -PlanPath artifacts\otmatch\sessions\55pct\lanes\<lane>\source-shape-plan.json `
   -OriginalPath "Sample\Oregon Trail CD\OTWIN32\Oregon32.exe" `
   -BuildOutputDirectory artifacts\otmatch\sessions\55pct\lanes\<lane>\vc40 `
   -ResultCsvPath artifacts\otmatch\sessions\55pct\lanes\<lane>\focused-results.csv `
+  -WarmBaselineProofPath artifacts\otmatch\sessions\55pct\lanes\<lane>\warm-baseline.json `
   -Toolchain LegacyMsvc `
   -StopLossMinutes 45 -MaxNoImprovementVariants 8
 ```
 
-The runner takes the exclusive candidate-graph lock, performs an initial normal
-build/validation, then compiles exactly the plan's TU and relinks only the main
-candidate for each trial. It checkpoints each result with hypothesis,
-meaningfulness, source hash, resolved symbol/RVA, raw/hard residuals and
-offsets, plus baseline/build/diff/total timings. At exit it restores the exact
-source bytes, runs a non-trusting focused build, and requires the exact focused
-object hash plus canonical candidate DLL/map content to reproduce the initial
-boundary. Canonicalization ignores only documented VC4 linker timestamp fields
-and the three reserved bytes of validated `IMAGE_DEBUG_MISC` records.
-`-NoRestoreBuild` is diagnostic only and must not be used for promotion
-evidence. Do not invoke the build script's hidden focused switches directly.
-Keep the plan and result CSV under the ignored session directory for lane
-diagnostics. By default the runner also replaces the result extension with
+The runner takes the exclusive candidate-graph lock and automatically reruns
+generated-plan preflight while holding it, before deleting old evidence or
+starting a build. Generator, manifest/row, source, or anchor drift fails closed;
+regenerate the plan. It then compiles exactly the plan's TU and relinks only the
+main candidate for each trial. Interactive output stays compact. The
+checkpointed CSV is the full diagnostic record: hypothesis, meaningfulness,
+source hash, resolved symbol/RVA, raw/hard residuals and offset lists, plus
+baseline/build/diff/total timings.
+
+With `-WarmBaselineProofPath`, a missing proof selects the cold path: one normal
+seed plus two fixed-point focused relinks (three setup build calls). After
+successful non-trusting restoration the runner atomically publishes the
+schema-1 proof. A later run at the same exact source/configuration/graph/output/
+runner/build/original boundary validates the proof and uses one non-trusting
+focused setup call. The asset-free contract measured three cold calls versus one warm
+call. An existing corrupt or stale proof fails closed and does not fall back to
+cold. After an intentional retained-source or configuration change, archive or
+remove the ignored proof (or choose a new path) and let the next cold run publish
+its replacement. The proof path must be a distinct ignored `.json` under `a/`
+or `artifacts/`; publication requires successful restoration. Omitting the
+parameter disables proof reuse/publication.
+
+At exit the runner restores the exact source bytes, runs a non-trusting focused
+build, and requires the exact focused object hash plus canonical candidate
+DLL/map content to reproduce the initial boundary. Canonicalization ignores only
+documented VC4 linker timestamp fields and the three reserved bytes of validated
+`IMAGE_DEBUG_MISC` records. `-NoRestoreBuild` is diagnostic only and must not be
+used for promotion evidence. Do not invoke the build script's hidden focused
+switches directly. By default the runner replaces the result extension with
 `.evidence.json`; the example above therefore emits
 `focused-results.evidence.json`. Only this schema-1 JSON can be bound as a
 focused promotion result. It records current runner script provenance, exact
 identity and checkpoint/prior-boundary bindings, the selected source hash, a
 meaningful nonblank-hypothesis trial with zero hard residual, and the passing
-non-trusting source/object/canonical-DLL/map restoration boundary. A generic
-JSON file or the CSV itself is not acceptance evidence.
+non-trusting source/object/canonical-DLL/map restoration boundary. The CSV,
+warm proof, disassembly JSON, or another generic JSON file is not acceptance
+evidence. Validate the plan/lock and warm-proof paths with
+`tools\otmatch\test-source-shape-plan-contract.ps1` and
+`tools\otmatch\test-source-shape-warm-baseline-contract.ps1`.
+
+## Candidate-Graph Lock Status
+
+When a source-shape runner is waiting for the exclusive graph lock, inspect the
+current holder without mutating the lock:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File tools\otmatch\get-candidate-graph-lock-status.ps1
+
+# Machine-readable form:
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File tools\otmatch\get-candidate-graph-lock-status.ps1 -AsJson
+```
+
+The default lock path is `artifacts\otmatch\.candidate-graph.lock`. The report
+includes status, owner/PID, active plan when recoverable, process age, and owner
+resolution. The file may persist while unlocked; do not infer ownership from
+its existence or delete it as an unlock mechanism.
 
 ## Ranked WIP Portfolio
 

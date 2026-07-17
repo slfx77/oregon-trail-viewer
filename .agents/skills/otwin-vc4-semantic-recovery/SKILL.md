@@ -88,15 +88,21 @@ Core sources of truth:
      but keep the full schema-4 matcher as the authoritative mask verifier.
    - Reuse the content-addressed candidate cache. Force the edited TU with
      `-ChangedSource`, or preferably use `invoke-source-shape-variants.ps1` for
-     a hypothesis-driven plan. A promotion-producing plan identifies the exact
-     `program` and manifest `name`, the intended `checkpointId`, and its
+     a hypothesis-driven plan. Batch four to eight meaningful policy-clean
+     variants, then generate the executable plan with
+     `new-source-shape-plan.ps1`; do not hand-copy manifest identity, source, or
+     anchor metadata. A promotion-producing plan identifies the exact `program`
+     and manifest `name`, the intended `checkpointId`, and its
      `priorBoundaryRunId`; each attempted spelling records a nonblank hypothesis
-     and whether it is meaningful. The variant runner validates the full graph
-     once,
+     and whether it is meaningful. While holding the exclusive candidate-graph
+     lock, the variant runner automatically reruns generated-plan preflight
+     before deleting evidence or building. Generator/manifest/source/anchor
+     drift fails closed. The runner validates the full graph once,
      then compiles exactly one changed TU and relinks only the main candidate for
      each variant. It checkpoints hypothesis, meaningfulness, source/candidate
      identity, raw/hard residuals, offsets, and build/diff/total timings after
-     every trial. It stops at the configured time or no-improvement boundary,
+     every trial to the full CSV while keeping console output compact. It stops
+     at the configured time or no-improvement boundary,
      restores the exact source bytes, performs a non-trusting focused rebuild,
      and requires the exact focused-object hash plus canonical candidate
      DLL/map content to reproduce the initial boundary. Canonicalization
@@ -108,12 +114,30 @@ Core sources of truth:
      nonblank-hypothesis trial at zero hard residual and a passing non-trusting
      restoration. `-NoRestoreBuild` is diagnostic only. Do not call the build
      script's hidden focused switches directly.
+   - Use one ignored `-WarmBaselineProofPath` per stable lane boundary. A missing
+     proof takes the cold normal seed plus two fixed-point relinks (three setup
+     calls) and is published only after successful restoration. A current proof
+     validates every source/configuration/graph/output/runner/build/original
+     binding and uses one non-trusting focused setup call. A stale or corrupt
+     existing proof fails closed; after an intentional boundary change,
+     archive/remove it or choose a new path and run cold. Omitting the parameter
+     disables proof reuse and publication. The warm proof is not promotion
+     evidence.
    - Other sources still invalidate from their own contents and dependencies.
      Use `-Rebuild` for full gates, not as an inner-loop cache deletion. Do not
      run the full matcher for every source spelling. Candidate/checkpoint
      outputs belong only under Git-ignored, non-reparse `a/` or `artifacts/`
      paths.
-   - When raw byte offsets are hard to reason about, use `diff-symbol-disasm.ps1` to pair the byte diff with `dumpbin /DISASM` snippets for the original RVA and candidate object symbol.
+   - When raw byte offsets are hard to reason about, use
+     `diff-symbol-disasm.ps1 -ResultsJsonPath <ignored-path>.json -SummaryOnly`
+     to retain input hashes, raw offsets, instructions, alignment, and mismatch
+     islands. This is diagnostic evidence with zero acceptance credit;
+     `diff-symbol-bytes.ps1` remains the raw focused authority and the schema-4
+     matcher remains the full acceptance authority.
+   - If a lane is waiting for the exclusive graph lock, inspect it with
+     `get-candidate-graph-lock-status.ps1` (add `-AsJson` for machine output).
+     The helper reports owner, active plan, and age without changing the lock;
+     do not infer a held lock from the lock file's existence.
    - Use masks only for complete relocation/IAT/direct-call or branch address
      operands, not for real semantic or instruction-shape mismatches. Schema 4
      requires an operand with the same offset, width, and kind in original and
