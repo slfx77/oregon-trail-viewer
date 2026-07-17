@@ -83,11 +83,17 @@ a 0x647-byte body, three bytes longer than the original 0x644-byte body. The
 clear itself is a 13-byte, four-instruction operation whose result is never
 read.
 
-The current schema-4 snapshot is 383/1604 with no mask, candidate
+The current schema-4 snapshot is 384/1604 with no mask, candidate
 function SHA-256
-`3f2ef4ec41f0be6b33ab9ff0aac61e04ab4a3b2571809209b70acd07edf6e1ff`.
+`aef657e73ba073bf75cd759c323b364f7fa896d313a1eb955a4be7a1d6cf07ee`.
 The source is unchanged. With twelve distinct compiled forms and no new
 semantic closure hypothesis, the lane is frozen. Revisit only with authentic evidence
 for a different helper boundary, buffer lifetime, or owner allocation that
 naturally explains both the late clear and tail schedule; do not retry the
 exhausted direct, inline-helper, or member-helper families.
+
+The `55pct-v3` refresh changed the linked count from 383 to 384 while retaining
+a byte-identical VC4 object. Three moved address/call operands account for the
+net change: `_strncpy` and the party-health helper each lost one incidental
+matching byte, while the motion string gained one. This is relocation drift,
+not a source-shape regression or a reason to reopen the lane.

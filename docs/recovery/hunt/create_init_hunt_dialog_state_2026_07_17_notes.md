@@ -8,7 +8,7 @@ The retained Product source is
 with `/O1 /GX`.  It models the authentic `0x1cc` state, four nontrivial
 positioned-bitmap members, resource loads, target selection, and twenty
 sprite allocations.  The candidate main body is `0x427` bytes and 287
-instructions.  The strict linked verifier reports 526/1064 differences with
+instructions.  The current strict linked verifier reports 522/1064 differences with
 no mask; most earlier differences are authentic address, call, import, and EH
 operands, followed by a one-byte suffix shift.
 
@@ -38,9 +38,12 @@ both `ecx` and `edi` array bases.
 
 The 2026-07-17 semantic-cleanup link changed this maskless function's linked
 snapshot hash after an authentic Hunt member-ABI correction elsewhere in the
-Product graph. A fresh extraction confirms the residual is still exactly
-526/1064 and the retained source hash is unchanged. The current candidate PE
-is `cd618227a7b757051455063969a47937262c8a8b375fe2d8389b4d33aa0f940c`;
+Product graph. The later `55pct-v3` Product additions moved linked targets
+again. The retained VC4 object remains byte-identical, while four constructor
+REL32 operands each gained one incidental matching byte. The strict count is
+therefore 522/1064 rather than 526/1064; this is relocation coincidence, not a
+source or structural improvement. The current candidate PE is
+`2e1f25963d750e1670a71edb7f7e7eb04718b48d81a47e643d108ff8fc8e148c`;
 the current function SHA-256 is
-`dc2b2bde1b5e4fa5a8fbf177433dbf9e87a2038d124430ee971a0a729322ddb3`.
+`cbbba92d1a5e00b3e62c4d7d4c5f6cb20edb0fcdda026eb7f1730f314619c6b0`.
 This refresh changes freeze provenance only, not the disposition or source.

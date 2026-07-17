@@ -11,7 +11,7 @@ arms. Its 15 direct semantic helpers are accepted Product matches. The source
 contains no ASM, `_emit`, naked function, volatile shaping, fake dependency,
 dead work, or embedded original data.
 
-The current maskless schema-4 boundary has 1,451 hard differences across all
+The current maskless schema-4 boundary has 1,454 hard differences across all
 2,620 compared bytes. Major branch entries remain aligned through dialog
 initialization, so the residual does not indicate missing game behavior.
 
@@ -42,9 +42,14 @@ Bound hashes:
 
 - source: `8886a49011e297464829fe69a4a199951fbff20372c6f52c72dc68d21ca78f2e`
 - retained VC4 object: `8a8542ef92db3523cd714c517aa44dd3c659d44d6c623555fd93f1b2e95b3f61`
-- linked candidate PE: `cd618227a7b757051455063969a47937262c8a8b375fe2d8389b4d33aa0f940c`
-- linked candidate function: `fd6f6ed87ea00dcd916f90d716e57742b6fdbbcfef4ac83337d553fdcac5c2fc`
+- linked candidate PE: `2e1f25963d750e1670a71edb7f7e7eb04718b48d81a47e643d108ff8fc8e148c`
+- linked candidate function: `7fdcf3ce5c7229c903dab9834f0a8b80ba0d6af0dac428f348b80fe7b2ce08ca`
 - original PE: `c81585430a7918f64e4f1af13177c4b533a42179b508c43bb2ab5bcced24c35f`
+
+The `55pct-v3` refresh changed the strict count from 1,451 to 1,454 solely
+through linked relocation values at `LoadSavedDialogPlacement`, `LoadStringA`,
+and `GetDlgItem`. The Product source and retained VC4 object are byte-identical,
+so the freeze and revisit condition remain unchanged.
 
 Detailed ignored dossier and runner evidence live under
 `artifacts/otmatch/sessions/55pct-v2/implementation-plans/talk-dialog`.

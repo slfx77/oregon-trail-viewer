@@ -10,8 +10,8 @@ Win32 imports and canonical Product globals. It contains no ASM, `_emit`, naked
 function, volatile shaping, fake dependency, dead work, or embedded original
 data.
 
-The current linked comparison is 68 hard differences across 196 maskless
-bytes. This is not a structural improvement over the earlier 70-byte result:
+The current linked comparison is 70 hard differences across 196 maskless
+bytes. The earlier 68-byte result was not a structural improvement:
 the helper's 196-byte VC4 COMDAT and all twelve COFF relocations are byte-for-
 byte identical. Adjacent Guide Book edits and relinks merely changed incidental
 equality inside linked address operands.
@@ -32,9 +32,13 @@ function-pointer, volatile, or translation-unit-context probes.
 Bound hashes:
 
 - source: `2fc01d4477c903b9bb40c34eb996f3c7fc2b937085c58cf4986e85c2d0759a26`
-- linked candidate PE: `cd618227a7b757051455063969a47937262c8a8b375fe2d8389b4d33aa0f940c`
-- linked candidate function: `340fbf3547bc6a480b5a60859856da10995d71e98374a7da997d3a5e7940026c`
+- linked candidate PE: `2e1f25963d750e1670a71edb7f7e7eb04718b48d81a47e643d108ff8fc8e148c`
+- linked candidate function: `278d3e25db7c1a6fcb72db570ec29209c8ffb9d93cedb818222b26739a017563`
 - original PE: `c81585430a7918f64e4f1af13177c4b533a42179b508c43bb2ab5bcced24c35f`
+
+The `55pct-v3` refresh restored the 70/196 count because the linked DIR32
+values for the Guide Book title prefix and resource module each lost one
+incidental matching byte. The helper COMDAT and Product source are unchanged.
 
 Detailed ignored audit evidence lives under
 `artifacts/otmatch/sessions/55pct-v2/dossiers/fun-40ad80-current`.
