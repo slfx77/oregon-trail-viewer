@@ -47,3 +47,16 @@ source or structural improvement. The current candidate PE is
 the current function SHA-256 is
 `cbbba92d1a5e00b3e62c4d7d4c5f6cb20edb0fcdda026eb7f1730f314619c6b0`.
 This refresh changes freeze provenance only, not the disposition or source.
+
+## `55pct-v4` linked-provenance refresh
+
+The retained source and VC4 object
+(`846c090989ed0446ee725ce2220ed7dfcbb563c1399105be261d61411a4a76d8`)
+are byte-identical to `55pct-v3`. Relinking changed the four constructor REL32
+operands at `+0x2c`, `+0x3a`, `+0x49`, and `+0x58`; their first bytes no
+longer match incidentally, returning the strict result from 522/1064 to
+526/1064 without structural change. The refreshed candidate PE is
+`1b627c36c75942dbd447b32fcce2c2128c2f436ec67eb1bcd62267428c0b7a4d`,
+and the mask-aware function SHA-256 is
+`39e7be836fda82c0a61fd08573ee0445c9142fc3a3b9491ade49f2924b2930b1`.
+This is provenance-only rebinding; the freeze disposition is unchanged.

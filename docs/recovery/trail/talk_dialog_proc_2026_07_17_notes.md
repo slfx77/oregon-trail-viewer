@@ -53,3 +53,16 @@ so the freeze and revisit condition remain unchanged.
 
 Detailed ignored dossier and runner evidence live under
 `artifacts/otmatch/sessions/55pct-v2/implementation-plans/talk-dialog`.
+
+## `55pct-v4` linked-provenance refresh
+
+The retained source and VC4 object
+(`8a8542ef92db3523cd714c517aa44dd3c659d44d6c623555fd93f1b2e95b3f61`)
+are byte-identical to `55pct-v3`. Relinking made byte `+0xb1` of the
+`OtPersistDialogPlacement` REL32 operand match incidentally, moving the strict
+result from 1454/2620 to 1453/2620 without structural change. The refreshed
+candidate PE is
+`1b627c36c75942dbd447b32fcce2c2128c2f436ec67eb1bcd62267428c0b7a4d`,
+and the mask-aware function SHA-256 is
+`0cf40dca6bbfe29463dff519cd66311b3213f1198373e0baaf0b406053ed6614`.
+This is provenance-only rebinding; the freeze disposition is unchanged.

@@ -97,3 +97,14 @@ a byte-identical VC4 object. Three moved address/call operands account for the
 net change: `_strncpy` and the party-health helper each lost one incidental
 matching byte, while the motion string gained one. This is relocation drift,
 not a source-shape regression or a reason to reopen the lane.
+
+## `55pct-v4` linked-provenance refresh
+
+Unrelated semantic store-dialog changes relinked the Product image without
+changing this source or its VC4 object (`f1a87ad764fb58d1695a58c895fff7cea6ccbacd453dd30c545b68f2a352bf64`).
+The hard-offset set remains 384/1604; only linked operand values changed. The
+refreshed candidate PE is
+`1b627c36c75942dbd447b32fcce2c2128c2f436ec67eb1bcd62267428c0b7a4d`,
+and the mask-aware function SHA-256 is
+`d89006a1f875c091789b1af7c206d1ce7bd7a2acd74bb0b5e5c955e87634d490`.
+This is provenance-only rebinding; the freeze disposition is unchanged.

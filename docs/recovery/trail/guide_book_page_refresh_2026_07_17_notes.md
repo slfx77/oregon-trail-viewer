@@ -42,3 +42,14 @@ incidental matching byte. The helper COMDAT and Product source are unchanged.
 
 Detailed ignored audit evidence lives under
 `artifacts/otmatch/sessions/55pct-v2/dossiers/fun-40ad80-current`.
+
+## `55pct-v4` linked-provenance refresh
+
+Unrelated semantic store-dialog changes relinked the Product image without
+changing this source or its VC4 object (`c06a122dec98b9a2a2daf059ad1b090a43ea0ad26717683b232b37fed455594f`).
+The hard-offset set remains 70/196; only linked operand values changed. The
+refreshed candidate PE is
+`1b627c36c75942dbd447b32fcce2c2128c2f436ec67eb1bcd62267428c0b7a4d`,
+and the mask-aware function SHA-256 is
+`f3172b011830da72a83ee0f6389a28f174eb3a5a415f3743348e994d28dd46c3`.
+This is provenance-only rebinding; the freeze disposition is unchanged.

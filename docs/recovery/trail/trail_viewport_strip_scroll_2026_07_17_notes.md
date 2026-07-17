@@ -37,3 +37,14 @@ The isolated audit proves that the historical 41/157 result was TU-context
 shaping, not stable promotion evidence.  Revisit only if new field-layout or
 source-level alias evidence naturally changes the width/span/multiply/origin
 schedule and the final memory-reload clamp.
+
+## `55pct-v4` linked-provenance refresh
+
+Unrelated semantic store-dialog changes relinked the Product image without
+changing this source or its VC4 object (`b321068e1dd0edd7689a421fe039ed733de0fbb5ec8558e5bb49007dbc8df24f`).
+The hard-offset set remains 62/157; only linked operand values changed. The
+refreshed candidate PE is
+`1b627c36c75942dbd447b32fcce2c2128c2f436ec67eb1bcd62267428c0b7a4d`,
+and the mask-aware function SHA-256 is
+`1f12c1e39cb641bee39381f5925b65cdefc7fd40fe9be2b59e4e688e0757f5d6`.
+This is provenance-only rebinding; the freeze disposition is unchanged.

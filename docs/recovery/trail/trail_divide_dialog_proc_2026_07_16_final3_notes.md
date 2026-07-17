@@ -111,3 +111,14 @@ correction is retained, while the code-generation plateau is unchanged.
 Closing the row from here would require masking ModR/M bytes or introducing a
 prohibited allocator nudge, so this function should remain frozen until new
 source-level evidence appears.
+
+## `55pct-v4` linked-provenance refresh
+
+Unrelated semantic store-dialog changes relinked the Product image without
+changing this source or its VC4 object (`b9b7d702ad567726a879fcb8e1c3c015decc214389f20cc38a2e93c0b820e446`).
+The hard-offset set remains 389/1714; only linked operand values changed. The
+refreshed candidate PE is
+`1b627c36c75942dbd447b32fcce2c2128c2f436ec67eb1bcd62267428c0b7a4d`,
+and the mask-aware function SHA-256 is
+`3eba941fa04b55a88467577f165ae6cdcc949f7dea9cef5fb5f3c35786e20e3e`.
+This is provenance-only rebinding; the freeze disposition is unchanged.

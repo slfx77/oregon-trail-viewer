@@ -111,3 +111,14 @@ Further work needs evidence of an authentic higher-level control or type shape
 that makes VC4 retain `blue` as the left comparison operand without changing
 the block layout. The 14 hard bytes cannot be resolved honestly by expanding
 the mask.
+
+## `55pct-v4` linked-provenance refresh
+
+Unrelated semantic store-dialog changes relinked the Product image without
+changing this source or its VC4 object (`8eb57f18bbc201ba1df7002309c2373247fa124125f31f81a4d5f2677ce98d00`).
+The hard-offset set remains 22/609 (78/665 raw); only linked operand values
+changed. The refreshed candidate PE is
+`1b627c36c75942dbd447b32fcce2c2128c2f436ec67eb1bcd62267428c0b7a4d`,
+and the mask-aware function SHA-256 is
+`3964ffa4bd716b226b3d04d3e1f4c7ac69b2ecc44df675faeeef527ccc04d60d`.
+This is provenance-only rebinding; the freeze disposition is unchanged.

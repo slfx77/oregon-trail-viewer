@@ -77,3 +77,14 @@ only the legitimate `171-174` IAT mask. No partial code mask or promotion is
 proposed. A future retry needs new evidence about the original high-level
 coordinate abstraction or a policy-compliant VC4 allocation mechanism; cycling
 more scalar declaration orders is unlikely to improve this row.
+
+## `55pct-v4` linked-provenance refresh
+
+Unrelated semantic store-dialog changes relinked the Product image without
+changing this source or its VC4 object (`6437887d0b6f241c9c966686cf09e95c2d2a6a091293514acbde436b2fe41c7a`).
+The hard-offset set remains 36/183 (40/187 raw); only linked operand values
+changed. The refreshed candidate PE is
+`1b627c36c75942dbd447b32fcce2c2128c2f436ec67eb1bcd62267428c0b7a4d`,
+and the mask-aware function SHA-256 is
+`b61c9f18c63d59df3714d70a71d9aabc7c3d808533f9bc9cb2082db072d7ca34`.
+This is provenance-only rebinding; the freeze disposition is unchanged.

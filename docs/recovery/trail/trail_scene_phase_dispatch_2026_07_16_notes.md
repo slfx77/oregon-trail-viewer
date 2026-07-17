@@ -44,3 +44,14 @@ documented aliasing options. They produced either the plateau above, a
 store/result/callback-load order, or extra real instructions. Further closure
 would currently require a prohibited scheduling hint, artificial dependency,
 redundant branch/work, or dishonest mask.
+
+## `55pct-v4` linked-provenance refresh
+
+Unrelated semantic store-dialog changes relinked the Product image without
+changing this source or its VC4 object (`fe91f7689f043c42c61138635482c154637abe3804ab6da9d3efd7ede0cec96d`).
+The hard-offset set remains 12/103 (28/119 raw); only linked operand values
+changed. The refreshed candidate PE is
+`1b627c36c75942dbd447b32fcce2c2128c2f436ec67eb1bcd62267428c0b7a4d`,
+and the mask-aware function SHA-256 is
+`0993590b6535cf99c0cac216a012647ed8478bd688cdbc2530d785fe9ccd1e57`.
+This is provenance-only rebinding; the freeze disposition is unchanged.

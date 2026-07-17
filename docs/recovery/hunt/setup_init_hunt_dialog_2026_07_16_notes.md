@@ -97,3 +97,14 @@ original Hunt-state class declaration or another authentic ownership form that
 changes VC4's allocation lowering. Repeating local declaration churn is
 unlikely to help: the destructor trait alone deterministically selects the
 current register coloring.
+
+## `55pct-v4` linked-provenance refresh
+
+Unrelated semantic store-dialog changes relinked the Product image without
+changing this source or its VC4 object (`6082de8f260250eef3eac23d9f9f31fdc91e501b73ead09d0adb4d1114543c2f`).
+The hard-offset set remains 21/400 (140/536 raw); only linked operand values
+changed. The refreshed candidate PE is
+`1b627c36c75942dbd447b32fcce2c2128c2f436ec67eb1bcd62267428c0b7a4d`,
+and the mask-aware function SHA-256 is
+`a62a69487de920e5a4c4d0db29fcb0ffc39d2ab8e8bc3989b77af51138f9ebac`.
+This is provenance-only rebinding; the freeze disposition is unchanged.

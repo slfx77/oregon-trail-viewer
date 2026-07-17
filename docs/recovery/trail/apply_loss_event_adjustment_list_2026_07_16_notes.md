@@ -101,3 +101,14 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools\otmatch\audit-vc4-prod
 The exhaustive VC4 candidate graph linked successfully, the matcher reported
 no verifier errors, the strict mask audit reported zero mask debt, and the
 Product source-policy audit reported zero prohibited constructs.
+
+## `55pct-v4` linked-provenance refresh
+
+Unrelated semantic store-dialog changes relinked the Product image without
+changing this source or its VC4 object (`8658034434a0057ffd474fe715e62548bcbf944325a2c90368dff31c45c5da2f`).
+The hard-offset set remains 140/680 (228/768 raw); only linked operand values
+changed. The refreshed candidate PE is
+`1b627c36c75942dbd447b32fcce2c2128c2f436ec67eb1bcd62267428c0b7a4d`,
+and the mask-aware function SHA-256 is
+`b1cd90d9e6e3cfa9f2f873f11806258c51714980572cdbc778b3cf22f6e6316a`.
+This is provenance-only rebinding; the freeze disposition is unchanged.

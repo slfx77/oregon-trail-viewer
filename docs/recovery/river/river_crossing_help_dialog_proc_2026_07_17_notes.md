@@ -36,3 +36,14 @@ Bound hashes:
 
 Detailed ignored dossier and runner evidence live under
 `artifacts/otmatch/sessions/55pct-v2/implementation-plans/river-choice-help-dialog`.
+
+## `55pct-v4` linked-provenance refresh
+
+Unrelated semantic store-dialog changes relinked the Product image without
+changing this source or its VC4 object (`6e35e0b8e6a4155344aca0cab52e26f05c1aca4590be8fc925f12dd18f9d981c`).
+The hard-offset set remains 908/1304; only linked operand values changed. The
+refreshed candidate PE is
+`1b627c36c75942dbd447b32fcce2c2128c2f436ec67eb1bcd62267428c0b7a4d`,
+and the mask-aware function SHA-256 is
+`1590a3c96cffcb5906a091008b92ecf06c1b40f3de9810461c8e1a4ee0bfae0d`.
+This is provenance-only rebinding; the freeze disposition is unchanged.

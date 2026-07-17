@@ -74,3 +74,14 @@ the current readable Product source and manifest WIP status are retained.
 - Focused mask audit: `a/wave50_game_message_text/focused-mask-audit.csv`
 - Stable linked candidate used for the focused check:
   `a/checkpoint50_product_eh_dialog_states_final`
+
+## `55pct-v4` linked-provenance refresh
+
+Unrelated semantic store-dialog changes relinked the Product image without
+changing this source or its VC4 object (`057fb61f30ced06cd61b582620c96a6002e4f33bc1bdac98766847c7b1b5d653`).
+The hard-offset set remains 63/609 (121/669 raw); only linked operand values
+changed. The refreshed candidate PE is
+`1b627c36c75942dbd447b32fcce2c2128c2f436ec67eb1bcd62267428c0b7a4d`,
+and the mask-aware function SHA-256 is
+`4c86deb97257473d5d8d72c506d5c4de18dacfcba1c9611f5d7261d435cae3ee`.
+This is provenance-only rebinding; the freeze disposition is unchanged.

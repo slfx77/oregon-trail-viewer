@@ -54,3 +54,14 @@ Focused evidence is under
 `artifacts/otmatch/sessions/55pct-v2/lanes/route-strip-canonical-loader`, and
 the schema-4 boundary is
 `artifacts/otmatch/sessions/55pct-v2/working-wave/vc40/function-match-results-canonical-route.csv`.
+
+## `55pct-v4` linked-provenance refresh
+
+Unrelated semantic store-dialog changes relinked the Product image without
+changing this source or its VC4 object (`3ac25778ae593fa3b20c413c8d0b61b479b4d7e085df80b327bdb9acb1181545`).
+The hard-offset set remains 13/131 (16/135 raw); only linked operand values
+changed. The refreshed candidate PE is
+`1b627c36c75942dbd447b32fcce2c2128c2f436ec67eb1bcd62267428c0b7a4d`,
+and the mask-aware function SHA-256 is
+`5d112dabc36337ab999158859c1a36786f73ba89e183f73088f5e721aaa87c49`.
+This is provenance-only rebinding; the freeze disposition is unchanged.

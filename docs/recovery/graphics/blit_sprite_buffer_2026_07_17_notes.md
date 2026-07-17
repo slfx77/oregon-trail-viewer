@@ -40,3 +40,14 @@ meaningful-variant count to 18 and closes the owner-TU revisit condition.
 Revisit only with new evidence for an authentic coordinate abstraction or
 API-level type that naturally produces the original argument lifetime graph;
 do not retry function-order changes or use unrelated TU context.
+
+## `55pct-v4` linked-provenance refresh
+
+Unrelated semantic store-dialog changes relinked the Product image without
+changing this source or its VC4 object (`cd56fa66a98b1462f9297ca4a5037edc77818b4deea01ceef630309c4db5574c`).
+The hard-offset set remains 39/199; only linked operand values changed. The
+refreshed candidate PE is
+`1b627c36c75942dbd447b32fcce2c2128c2f436ec67eb1bcd62267428c0b7a4d`,
+and the mask-aware function SHA-256 is
+`329f80180eedf7aff187b4ede8d88a0f0f28146f0aff82ed267ece1087992cb6`.
+This is provenance-only rebinding; the freeze disposition is unchanged.
