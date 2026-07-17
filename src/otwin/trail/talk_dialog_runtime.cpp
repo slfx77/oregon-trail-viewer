@@ -301,27 +301,10 @@ extern "C" long __stdcall OtTalkDialogProc_00421020_ProductWip(
     unsigned int wparam,
     long lparam)
 {
-    char text[500];
-    OtTalkPaintStruct_00421020 paint;
-    OtTalkRect_00421020 saved_rect;
-    OtTalkRect_00421020 parent_client_rect;
-    OtTalkRect_00421020 dialog_rect;
-    OtTalkRect_00421020 update_rect;
-    OtTalkPoint_00421020 parent_center;
-    TalkDialogRuntimeState_00421020* state;
-    TalkRouteDescriptor_00421020* route;
-    OtTalkDrawItemStruct_00421020* draw_item;
-    OtTalkHandle_00421020 dc;
-    unsigned int horizontal_base_units;
-    unsigned int vertical_base_units;
-    unsigned int command;
-    unsigned int string_id;
-    int talk_variant;
-    int dialog_left;
-    int dialog_top;
-
     switch (message) {
-    case 0x0002: // WM_DESTROY
+    case 0x0002: { // WM_DESTROY
+        OtTalkRect_00421020 dialog_rect;
+        TalkDialogRuntimeState_00421020* state;
         state = reinterpret_cast<TalkDialogRuntimeState_00421020*>(
             GetWindowLongA(dialog, 8));
         GetWindowRect(dialog, &dialog_rect);
@@ -334,8 +317,12 @@ extern "C" long __stdcall OtTalkDialogProc_00421020_ProductWip(
         g_appBusyCursorActive_Product_004034d0 = 0;
         SetCursor(LoadCursorA(0, reinterpret_cast<const void*>(0x7f00)));
         return 1;
+    }
 
-    case 0x000f: // WM_PAINT
+    case 0x000f: { // WM_PAINT
+        OtTalkPaintStruct_00421020 paint;
+        TalkDialogRuntimeState_00421020* state;
+        OtTalkHandle_00421020 dc;
         g_appBusyCursorActive_Product_004034d0 = 1;
         SetCursor(LoadCursorA(0, reinterpret_cast<const void*>(0x7f02)));
         dc = BeginPaint(dialog, &paint);
@@ -354,8 +341,11 @@ extern "C" long __stdcall OtTalkDialogProc_00421020_ProductWip(
         g_appBusyCursorActive_Product_004034d0 = 0;
         SetCursor(LoadCursorA(0, reinterpret_cast<const void*>(0x7f00)));
         return 1;
+    }
 
-    case 0x0014: // WM_ERASEBKGND
+    case 0x0014: { // WM_ERASEBKGND
+        OtTalkRect_00421020 update_rect;
+        OtTalkHandle_00421020 dc;
         dc = reinterpret_cast<OtTalkHandle_00421020>(wparam);
         SelectPalette(dc, g_gamePalette, 0);
         RealizePalette(dc);
@@ -363,20 +353,24 @@ extern "C" long __stdcall OtTalkDialogProc_00421020_ProductWip(
             FillRect(dc, &update_rect, g_sharedDialogBackgroundBrush_004390c0);
         }
         return 1;
+    }
 
     case 0x0020: // WM_SETCURSOR
         return OtSelectDialogCursor_0040d530_RealCpp(
             g_appBusyCursorActive_Product_004034d0,
             reinterpret_cast<OtTalkHandle_00421020>(wparam));
 
-    case 0x002b: // WM_DRAWITEM
+    case 0x002b: { // WM_DRAWITEM
+        TalkDialogRuntimeState_00421020* state;
+        OtTalkDrawItemStruct_00421020* draw_item;
         draw_item = reinterpret_cast<OtTalkDrawItemStruct_00421020*>(lparam);
         state = reinterpret_cast<TalkDialogRuntimeState_00421020*>(
             GetWindowLongA(dialog, 8));
         SelectPalette(draw_item->dc, g_gamePalette, 0);
         RealizePalette(draw_item->dc);
 
-        if (draw_item->item_action == 1) {
+        switch (draw_item->item_action) {
+        case 1:
             switch (wparam) {
             case 0x12c:
                 reinterpret_cast<PositionedBitmap_0040b7b0_Semantic*>(
@@ -399,9 +393,8 @@ extern "C" long __stdcall OtTalkDialogProc_00421020_ProductWip(
             default:
                 return 1;
             }
-        }
 
-        if (draw_item->item_action == 2) {
+        case 2:
             if ((draw_item->item_state & 1) != 0) {
                 switch (wparam) {
                 case 0x12c:
@@ -449,10 +442,24 @@ extern "C" long __stdcall OtTalkDialogProc_00421020_ProductWip(
             default:
                 return 1;
             }
-        }
-        return 1;
 
-    case 0x0110: // WM_INITDIALOG
+        default:
+            return 1;
+        }
+    }
+
+    case 0x0110: { // WM_INITDIALOG
+        char text[500];
+        OtTalkRect_00421020 saved_rect;
+        OtTalkRect_00421020 parent_client_rect;
+        OtTalkRect_00421020 dialog_rect;
+        OtTalkPoint_00421020 parent_center;
+        TalkDialogRuntimeState_00421020* state;
+        TalkRouteDescriptor_00421020* route;
+        unsigned int horizontal_base_units;
+        unsigned int vertical_base_units;
+        unsigned int string_id;
+        int talk_variant;
         g_appBusyCursorActive_Product_004034d0 = 1;
         SetCursor(LoadCursorA(0, reinterpret_cast<const void*>(0x7f02)));
 
@@ -476,22 +483,26 @@ extern "C" long __stdcall OtTalkDialogProc_00421020_ProductWip(
             parent_center.y = parent_client_rect.top +
                 (parent_client_rect.bottom - parent_client_rect.top) / 2;
             ClientToScreen(GetParent(dialog), &parent_center);
-            dialog_left = parent_center.x +
-                (dialog_rect.left - dialog_rect.right) / 2;
-            dialog_top = parent_center.y +
-                (dialog_rect.top - dialog_rect.bottom) / 2;
+            SetWindowPos(
+                dialog,
+                0,
+                parent_center.x +
+                    (dialog_rect.left - dialog_rect.right) / 2,
+                parent_center.y +
+                    (dialog_rect.top - dialog_rect.bottom) / 2,
+                dialog_rect.right - dialog_rect.left,
+                dialog_rect.bottom - dialog_rect.top,
+                4);
         } else {
-            dialog_left = saved_rect.left;
-            dialog_top = saved_rect.top;
+            SetWindowPos(
+                dialog,
+                0,
+                saved_rect.left,
+                saved_rect.top,
+                dialog_rect.right - dialog_rect.left,
+                dialog_rect.bottom - dialog_rect.top,
+                4);
         }
-        SetWindowPos(
-            dialog,
-            0,
-            dialog_left,
-            dialog_top,
-            dialog_rect.right - dialog_rect.left,
-            dialog_rect.bottom - dialog_rect.top,
-            4);
 
         if (g_cdMediaMode_00439108 != 0) {
             OtScaleDialogChildFromDialogUnits_00401290_DirectImport(
@@ -598,8 +609,14 @@ extern "C" long __stdcall OtTalkDialogProc_00421020_ProductWip(
         SetFocus(GetDlgItem(dialog, 0x12c));
         SendMessageA(dialog, 0x401, 0x12c, 0);
         return 0;
+    }
 
-    case 0x0111: // WM_COMMAND
+    case 0x0111: { // WM_COMMAND
+        char text[500];
+        TalkDialogRuntimeState_00421020* state;
+        TalkRouteDescriptor_00421020* route;
+        unsigned int command;
+        unsigned int string_id;
         state = reinterpret_cast<TalkDialogRuntimeState_00421020*>(
             GetWindowLongA(dialog, 8));
         command = wparam & 0xffff;
@@ -638,8 +655,10 @@ extern "C" long __stdcall OtTalkDialogProc_00421020_ProductWip(
         default:
             return 1;
         }
+    }
 
-    case 0x0138: // WM_CTLCOLORSTATIC
+    case 0x0138: { // WM_CTLCOLORSTATIC
+        OtTalkHandle_00421020 dc;
         dc = reinterpret_cast<OtTalkHandle_00421020>(wparam);
         SelectPalette(dc, g_gamePalette, 0);
         RealizePalette(dc);
@@ -647,6 +666,7 @@ extern "C" long __stdcall OtTalkDialogProc_00421020_ProductWip(
         SetTextColor(dc, 0);
         SelectObject(dc, g_dialogFont_004390d8_00405320);
         return reinterpret_cast<long>(g_sharedDialogBackgroundBrush_004390c0);
+    }
 
     case 0x03b9:
         return 0;

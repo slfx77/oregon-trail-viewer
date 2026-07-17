@@ -290,11 +290,24 @@ OtRiverCrossingChoiceDialogProc_004229e0_ProductWip(
     unsigned int wparam,
     long lparam)
 {
+    RiverChoicePaint_004229e0 paint;
+    char text[200];
+    RiverChoiceRect_004229e0 update_rect;
+    RiverChoiceRect_004229e0 parent_rect;
+    RiverChoiceRect_004229e0 dialog_rect;
+    RiverChoicePoint_004229e0 center;
+    unsigned int dialog_units;
+    unsigned int dialog_unit_width;
+    unsigned int dialog_unit_height;
+    RiverCrossingChoiceDialogState_004229e0_ProductWip* state;
+    RiverChoiceDrawItem_004229e0* draw_item;
+    void* dc;
+    int control_id;
+
     switch (message) {
     case 0x0002: {
-        RiverCrossingChoiceDialogState_004229e0_ProductWip* state =
-            (RiverCrossingChoiceDialogState_004229e0_ProductWip*)
-                GetWindowLongA(dialog, 8);
+        state = (RiverCrossingChoiceDialogState_004229e0_ProductWip*)
+            GetWindowLongA(dialog, 8);
 
         if (state != 0) {
             delete state;
@@ -305,9 +318,6 @@ OtRiverCrossingChoiceDialogProc_004229e0_ProductWip(
     }
 
     case 0x000f: {
-        RiverChoicePaint_004229e0 paint;
-        void* dc;
-
         g_appBusyCursorActive_Product_004034d0 = 1;
         SetCursor(LoadCursorA(0, (const void*)0x7f02));
         dc = BeginPaint(dialog, &paint);
@@ -321,8 +331,7 @@ OtRiverCrossingChoiceDialogProc_004229e0_ProductWip(
     }
 
     case 0x0014: {
-        RiverChoiceRect_004229e0 update_rect;
-        void* dc = (void*)wparam;
+        dc = (void*)wparam;
 
         SelectPalette(dc, g_gamePalette, 0);
         RealizePalette(dc);
@@ -341,16 +350,15 @@ OtRiverCrossingChoiceDialogProc_004229e0_ProductWip(
             (void*)wparam);
 
     case 0x002b: {
-        RiverCrossingChoiceDialogState_004229e0_ProductWip* state =
-            (RiverCrossingChoiceDialogState_004229e0_ProductWip*)
-                GetWindowLongA(dialog, 8);
-        RiverChoiceDrawItem_004229e0* draw_item =
-            (RiverChoiceDrawItem_004229e0*)lparam;
+        draw_item = (RiverChoiceDrawItem_004229e0*)lparam;
+        state = (RiverCrossingChoiceDialogState_004229e0_ProductWip*)
+            GetWindowLongA(dialog, 8);
 
         SelectPalette(draw_item->dc, g_gamePalette, 0);
         RealizePalette(draw_item->dc);
 
-        if (draw_item->item_action == 1) {
+        switch (draw_item->item_action) {
+        case 1:
             switch (wparam) {
             case 0x12d:
                 ((PositionedBitmap_0040b7b0_Semantic*)&state->cancel_up)
@@ -387,17 +395,12 @@ OtRiverCrossingChoiceDialogProc_004229e0_ProductWip(
                     ->OtBlitWrappedPositionedBitmap_0040b7b0_Semantic(
                         draw_item->dc, 0, 0);
                 return 1;
-            default:
-                return 1;
             }
-        }
+            break;
 
-        if (draw_item->item_action != 2) {
-            return 1;
-        }
-
-        if ((draw_item->item_state & 1) != 0) {
-            switch (wparam) {
+        case 2:
+            if ((draw_item->item_state & 1) != 0) {
+                switch (wparam) {
             case 0x12d:
                 ((PositionedBitmap_0040b7b0_Semantic*)&state->cancel_down)
                     ->OtBlitWrappedPositionedBitmap_0040b7b0_Semantic(
@@ -433,12 +436,9 @@ OtRiverCrossingChoiceDialogProc_004229e0_ProductWip(
                     ->OtBlitWrappedPositionedBitmap_0040b7b0_Semantic(
                         draw_item->dc, 0, 0);
                 return 1;
-            default:
-                return 1;
-            }
-        }
-
-        switch (wparam) {
+                }
+            } else {
+                switch (wparam) {
         case 0x12d:
             ((PositionedBitmap_0040b7b0_Semantic*)&state->cancel_up)
                 ->OtBlitWrappedPositionedBitmap_0040b7b0_Semantic(
@@ -474,26 +474,19 @@ OtRiverCrossingChoiceDialogProc_004229e0_ProductWip(
                 ->OtBlitWrappedPositionedBitmap_0040b7b0_Semantic(
                     draw_item->dc, 0, 0);
             return 1;
-        default:
-            return 1;
+                }
+            }
+            break;
         }
+
+        return 1;
     }
 
     case 0x0110: {
-        RiverCrossingChoiceDialogState_004229e0_ProductWip* state;
-        RiverChoiceRect_004229e0 dialog_rect;
-        RiverChoiceRect_004229e0 parent_rect;
-        RiverChoicePoint_004229e0 center;
         RiverChoiceRoute_004229e0* route =
             (RiverChoiceRoute_004229e0*)g_activeRouteDescriptor;
         RiverChoiceJourney_004229e0* journey =
             (RiverChoiceJourney_004229e0*)g_journeyState;
-        unsigned int dialog_unit_width;
-        unsigned int dialog_unit_height;
-        unsigned int dialog_units;
-        int control_id;
-        char text[200];
-
         g_appBusyCursorActive_Product_004034d0 = 1;
         SetCursor(LoadCursorA(0, (const void*)0x7f02));
 
@@ -627,9 +620,8 @@ OtRiverCrossingChoiceDialogProc_004229e0_ProductWip(
     }
 
     case 0x0111: {
-        RiverCrossingChoiceDialogState_004229e0_ProductWip* state =
-            (RiverCrossingChoiceDialogState_004229e0_ProductWip*)
-                GetWindowLongA(dialog, 8);
+        state = (RiverCrossingChoiceDialogState_004229e0_ProductWip*)
+            GetWindowLongA(dialog, 8);
 
         switch ((unsigned short)wparam) {
         case 0x12d:
@@ -670,7 +662,7 @@ OtRiverCrossingChoiceDialogProc_004229e0_ProductWip(
     }
 
     case 0x0138: {
-        void* dc = (void*)wparam;
+        dc = (void*)wparam;
 
         SelectPalette(dc, g_gamePalette, 0);
         RealizePalette(dc);

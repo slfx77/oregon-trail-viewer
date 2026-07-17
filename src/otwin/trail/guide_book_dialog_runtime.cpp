@@ -845,9 +845,16 @@ extern "C" long __stdcall OtGuideBookIndexDialogProc_0040ae50_RealCpp(
     unsigned int wparam,
     long lparam)
 {
+    GuideBookIndexDialogState_0040ae50_Proposal* state;
+    OtGuidePoint parent_center;
+    OtGuideRect dialog_rect;
+    OtGuideRect parent_rect;
+    char page_title[50];
+    OtGuidePaintStruct paint;
+
     switch (message) {
     case 2: {
-        GuideBookIndexDialogState_0040ae50_Proposal* state =
+        state =
             (GuideBookIndexDialogState_0040ae50_Proposal*)GetWindowLongA(
                 dialog,
                 8);
@@ -858,8 +865,6 @@ extern "C" long __stdcall OtGuideBookIndexDialogProc_0040ae50_RealCpp(
     }
 
     case 0x0f: {
-        OtGuidePaintStruct paint;
-
         g_appBusyCursorActive_Product_004034d0 = 1;
         SetCursor(LoadCursorA(0, (OtGuideResourceName)0x7f02));
         BeginPaint(dialog, &paint);
@@ -885,11 +890,11 @@ extern "C" long __stdcall OtGuideBookIndexDialogProc_0040ae50_RealCpp(
     }
 
     case 0x2b: {
-        GuideBookIndexDialogState_0040ae50_Proposal* state =
+        OtGuideDrawItemStruct* draw = (OtGuideDrawItemStruct*)lparam;
+        state =
             (GuideBookIndexDialogState_0040ae50_Proposal*)GetWindowLongA(
                 dialog,
                 8);
-        OtGuideDrawItemStruct* draw = (OtGuideDrawItemStruct*)lparam;
 
         SelectPalette(draw->dc, g_gamePalette, 0);
         RealizePalette(draw->dc);
@@ -897,14 +902,17 @@ extern "C" long __stdcall OtGuideBookIndexDialogProc_0040ae50_RealCpp(
         if (draw->item_action == 1) {
             if (wparam == kGuideBookClose) {
                 OtBlitGuideBookBitmap_Proposal(&state->close_up, draw->dc);
-            } else if (wparam == 0x12d) {
+            }
+            if (wparam == 0x12d) {
                 OtBlitGuideBookBitmap_Proposal(&state->cancel_up, draw->dc);
             }
-        } else if (draw->item_action == 2) {
+        }
+        if (draw->item_action == 2) {
             if ((draw->item_state & 1) != 0) {
                 if (wparam == kGuideBookClose) {
                     OtBlitGuideBookBitmap_Proposal(&state->close_down, draw->dc);
-                } else if (wparam == 0x12d) {
+                }
+                if (wparam == 0x12d) {
                     OtBlitGuideBookBitmap_Proposal(
                         &state->cancel_down,
                         draw->dc);
@@ -912,7 +920,8 @@ extern "C" long __stdcall OtGuideBookIndexDialogProc_0040ae50_RealCpp(
             } else {
                 if (wparam == kGuideBookClose) {
                     OtBlitGuideBookBitmap_Proposal(&state->close_up, draw->dc);
-                } else if (wparam == 0x12d) {
+                }
+                if (wparam == 0x12d) {
                     OtBlitGuideBookBitmap_Proposal(&state->cancel_up, draw->dc);
                 }
             }
@@ -921,13 +930,8 @@ extern "C" long __stdcall OtGuideBookIndexDialogProc_0040ae50_RealCpp(
     }
 
     case 0x110: {
-        OtGuideRect dialog_rect;
-        OtGuideRect parent_rect;
-        OtGuidePoint parent_center;
         unsigned int dialog_unit_width;
         unsigned int dialog_unit_height;
-        GuideBookIndexDialogState_0040ae50_Proposal* state;
-        char page_title[50];
         int page_index;
 
         g_appBusyCursorActive_Product_004034d0 = 1;
