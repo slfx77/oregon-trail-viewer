@@ -849,6 +849,7 @@ extern "C" long __stdcall OtGuideBookIndexDialogProc_0040ae50_RealCpp(
     OtGuidePoint parent_center;
     OtGuideRect dialog_rect;
     OtGuideRect parent_rect;
+    OtGuideRect update_rect;
     char page_title[50];
     OtGuidePaintStruct paint;
 
@@ -875,7 +876,6 @@ extern "C" long __stdcall OtGuideBookIndexDialogProc_0040ae50_RealCpp(
     }
 
     case 0x14: {
-        OtGuideRect update_rect;
         OtGuideHandle dc = (OtGuideHandle)wparam;
 
         SelectPalette(dc, g_gamePalette, 0);

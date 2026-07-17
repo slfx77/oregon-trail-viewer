@@ -77,8 +77,10 @@ src/otwin/hunt/paint_hunt_results_text.cpp
 src/otwin/hunt/record_hunt_outcome_message.cpp
 src/otwin/hunt/resolve_hunt_shot_hit.cpp
 src/otwin/hunt/roll_hunt_target_spawn_chance.cpp
+src/otwin/hunt/run_hunt_round_loop.cpp
 src/otwin/hunt/setup_init_hunt_dialog.cpp
 src/otwin/hunt/should_remove_falling_hunt_target.cpp
+src/otwin/hunt/spawn_random_hunt_target.cpp
 src/otwin/river/commit_accepted_trade_offer.cpp
 src/otwin/river/construct_river_crossing_choice_dialog_state.cpp
 src/otwin/river/destroy_rafting_dialog_state.cpp

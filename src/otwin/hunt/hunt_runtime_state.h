@@ -5,6 +5,8 @@
 #error "This recovered runtime requires 32-bit MSVC."
 #endif
 
+#include <stddef.h>
+
 typedef unsigned long OtHuntTick;
 
 #pragma pack(push, 1)
@@ -85,10 +87,12 @@ struct HuntRuntimeState_004122b0_Product {
     }
 
     int OtChooseHuntSceneResourceId_Product();
+    void OtSpawnRandomHuntTarget_004129d0_Product();
     void OtRemoveHuntSpriteSlot_Product(int slot_index);
     int OtAdvanceHuntTargetPathing_00413030_Product(int slot_index);
     void OtAdvanceHuntTargets_00413d20_Product(void* draw_context);
     void OtAdvanceHuntProjectile_00414450_Product(void* draw_context);
+    int OtRunHuntRoundLoop_00414ba0_Product(void* dialog);
     void OtResolveHuntShotHit_Product();
     void OtRedrawHuntSceneWithoutSpriteSlot_Product(
         void* draw_context,
@@ -100,5 +104,34 @@ struct HuntRuntimeState_004122b0_Product {
 
 typedef char HuntRuntimeState_004122b0_Product_size_must_be_0x1cc[
     sizeof(HuntRuntimeState_004122b0_Product) == 0x1cc ? 1 : -1];
+typedef char HuntSprite_004122b0_Product_size_must_be_0x38[
+    sizeof(HuntSprite_004122b0_Product) == 0x38 ? 1 : -1];
+typedef char HuntSprite_state_offset_must_be_0x1e[
+    offsetof(HuntSprite_004122b0_Product, state) == 0x1e ? 1 : -1];
+typedef char HuntSprite_position_offset_must_be_0x28[
+    offsetof(HuntSprite_004122b0_Product, x) == 0x28 ? 1 : -1];
+typedef char HuntSprite_draw_order_offset_must_be_0x36[
+    offsetof(HuntSprite_004122b0_Product, draw_order_key) == 0x36 ? 1 : -1];
+typedef char HuntRuntime_target_pixels_offset_must_be_0x38[
+    offsetof(HuntRuntimeState_004122b0_Product, target_sprite_pixels) ==
+        0x38 ? 1 : -1];
+typedef char HuntRuntime_target_types_offset_must_be_0x60[
+    offsetof(HuntRuntimeState_004122b0_Product, target_types) == 0x60 ?
+        1 : -1];
+typedef char HuntRuntime_target_side_offset_must_be_0x70[
+    offsetof(HuntRuntimeState_004122b0_Product, target_side) == 0x70 ?
+        1 : -1];
+typedef char HuntRuntime_last_spawn_offset_must_be_0x7c[
+    offsetof(HuntRuntimeState_004122b0_Product, last_spawn_tick) == 0x7c ?
+        1 : -1];
+typedef char HuntRuntime_round_flags_offset_must_be_0xa8[
+    offsetof(HuntRuntimeState_004122b0_Product, active_round) == 0xa8 ?
+        1 : -1];
+typedef char HuntRuntime_render_context_offset_must_be_0xb8[
+    offsetof(HuntRuntimeState_004122b0_Product, render_context) == 0xb8 ?
+        1 : -1];
+typedef char HuntRuntime_sprite_slots_offset_must_be_0x17c[
+    offsetof(HuntRuntimeState_004122b0_Product, sprite_slots) == 0x17c ?
+        1 : -1];
 
 #endif
