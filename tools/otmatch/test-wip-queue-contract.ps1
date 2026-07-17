@@ -6,7 +6,6 @@ Set-StrictMode -Version Latest
 
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
 $scannerPath = (Resolve-Path (Join-Path $PSScriptRoot "scan-wip-residuals.ps1")).Path
-$shellPath = (Get-Process -Id $PID).Path
 $contractId = [guid]::NewGuid().ToString("N")
 $workPath = Join-Path ([System.IO.Path]::GetTempPath()) (
     "otmatch-wip-queue-contract-" + $contractId)
@@ -111,6 +110,10 @@ function Invoke-ScannerCase(
     [string]$CaseVerifierPath = "",
     [string]$CaseProgressSummaryPath = "",
     [string]$CaseFrozenPath = "",
+    [string]$CaseSessionLaneLedgerPath = "",
+    [string]$CaseReadinessLedgerPath = "",
+    [switch]$CaseRequireExplicitReadiness,
+    [switch]$CaseAllowIncompleteAssignments,
     [int]$CasePortfolioTargetInstructions = 0,
     [switch]$CaseAllowPortfolioShortfall,
     [double]$CaseCheckpointStepPercent = 5.0,
@@ -130,50 +133,84 @@ function Invoke-ScannerCase(
         $CaseProgressSummaryPath = $progressSummaryPath
     }
 
-    $arguments = @(
-        "-NoProfile", "-ExecutionPolicy", "Bypass",
-        "-File", $scannerPath,
-        "-ManifestPath", $CaseManifestPath,
-        "-OriginalPath", $originalPath,
-        "-OriginalDllPath", $originalPath,
-        "-CandidatePath", $CaseCandidatePath,
-        "-CandidateMapPath", $mapPath,
-        "-OutputDirectory", $CaseOutputPath,
-        "-FunctionMetricsPath", $CaseMetricsPath,
-        "-VerifierResultsPath", $CaseVerifierPath,
-        "-ProgressMetricsSummaryPath", $CaseProgressSummaryPath,
-        "-ExeProductSourceManifestPath", $productSourcesPath,
-        "-FrozenWipPath", $CaseFrozenPath,
-        "-CheckpointStepPercent", $CaseCheckpointStepPercent.ToString(
-            "0.################",
-            [System.Globalization.CultureInfo]::InvariantCulture),
-        "-PortfolioMultiplier", $CasePortfolioMultiplier.ToString(
-            "0.################",
-            [System.Globalization.CultureInfo]::InvariantCulture),
-        "-Top", "10")
+    $scannerParameters = [ordered]@{
+        ManifestPath = $CaseManifestPath
+        OriginalPath = $originalPath
+        OriginalDllPath = $originalPath
+        CandidatePath = $CaseCandidatePath
+        CandidateMapPath = $mapPath
+        OutputDirectory = $CaseOutputPath
+        FunctionMetricsPath = [string[]]@($CaseMetricsPath)
+        VerifierResultsPath = $CaseVerifierPath
+        ProgressMetricsSummaryPath = $CaseProgressSummaryPath
+        ExeProductSourceManifestPath = $productSourcesPath
+        FrozenWipPath = $CaseFrozenPath
+        CheckpointStepPercent = $CaseCheckpointStepPercent
+        PortfolioMultiplier = $CasePortfolioMultiplier
+        Top = 10
+    }
     if ($CasePortfolioTargetInstructions -gt 0) {
-        $arguments += @(
-            "-PortfolioTargetInstructions",
-            [string]$CasePortfolioTargetInstructions)
+        $scannerParameters["PortfolioTargetInstructions"] = `
+            $CasePortfolioTargetInstructions
     }
     if ($CaseAllowPortfolioShortfall) {
-        $arguments += "-AllowPortfolioShortfall"
+        $scannerParameters["AllowPortfolioShortfall"] = $true
+    }
+    if (-not [string]::IsNullOrWhiteSpace($CaseSessionLaneLedgerPath)) {
+        $scannerParameters["SessionLaneLedgerPath"] = $CaseSessionLaneLedgerPath
+    }
+    if (-not [string]::IsNullOrWhiteSpace($CaseReadinessLedgerPath)) {
+        $scannerParameters["ReadinessLedgerPath"] = $CaseReadinessLedgerPath
+    } elseif (-not $CaseRequireExplicitReadiness) {
+        # Every legacy scenario opts into the old heuristic deliberately. The
+        # main contract below supplies an explicit readiness ledger.
+        $scannerParameters["AllowHeuristicReadiness"] = $true
+    }
+    if ($CaseAllowIncompleteAssignments) {
+        $scannerParameters["AllowIncompleteAssignments"] = $true
     }
     if ($CaseAllowNonstandardPortfolioPolicy) {
-        $arguments += "-AllowNonstandardPortfolioPolicy"
+        $scannerParameters["AllowNonstandardPortfolioPolicy"] = $true
     }
 
-    $previousErrorActionPreference = $ErrorActionPreference
-    $ErrorActionPreference = "Continue"
+    # A fresh in-process runspace preserves case isolation without paying for
+    # a new powershell.exe process on every negative contract scenario.
+    $runner = [powershell]::Create()
     try {
-        $output = & $shellPath @arguments 2>&1
-        $exitCode = $LASTEXITCODE
+        [void]$runner.AddCommand("Set-Location")
+        [void]$runner.AddParameter("LiteralPath", $repoRoot)
+        [void]$runner.AddStatement()
+        [void]$runner.AddCommand($scannerPath)
+        foreach ($parameterName in $scannerParameters.Keys) {
+            [void]$runner.AddParameter(
+                $parameterName, $scannerParameters[$parameterName])
+        }
+
+        $output = @($runner.Invoke())
+        $exitCode = if ($runner.HadErrors) { 1 } else { 0 }
+        $outputFragments = New-Object System.Collections.Generic.List[string]
+        foreach ($informationRecord in @($runner.Streams.Information)) {
+            $outputFragments.Add([string]$informationRecord.MessageData)
+        }
+        foreach ($warningRecord in @($runner.Streams.Warning)) {
+            $outputFragments.Add([string]$warningRecord.Message)
+        }
+        foreach ($errorRecord in @($runner.Streams.Error)) {
+            $outputFragments.Add([string]$errorRecord.Exception.Message)
+            $outputFragments.Add([string]$errorRecord)
+        }
+        foreach ($outputRecord in $output) {
+            if ($null -ne $outputRecord -and
+                $outputRecord -is [string]) {
+                $outputFragments.Add([string]$outputRecord)
+            }
+        }
     }
     finally {
-        $ErrorActionPreference = $previousErrorActionPreference
+        $runner.Dispose()
     }
 
-    $outputText = $output -join [Environment]::NewLine
+    $outputText = $outputFragments -join [Environment]::NewLine
     if ($exitCode -ne $ExpectedExitCode) {
         throw ("{0}: expected exit {1}, got {2}. Output: {3}" -f
             $Name, $ExpectedExitCode, $exitCode, $outputText)
@@ -199,6 +236,11 @@ try {
     $frozenPath = Join-Path $workPath "frozen.csv"
     $frozenEvidencePath = Join-Path $workPath "frozen-evidence.md"
     $frozenSourcePath = Join-Path $workPath "frozen-source.cpp"
+    $sessionLaneLedgerPath = Join-Path $workPath "session-lanes.json"
+    $sessionEvidencePath = Join-Path $workPath "session-evidence.md"
+    $sessionSourcePath = Join-Path $workPath "session-source.cpp"
+    $readinessLedgerPath = Join-Path $workPath "readiness.json"
+    $readinessEvidencePath = Join-Path $workPath "readiness-evidence.md"
     $outputPath = Join-Path $outputRoot "output"
 
     New-TestPe $originalPath @{
@@ -207,6 +249,7 @@ try {
         0x1020 = [byte[]](5, 6, 7, 8)
         0x1030 = [byte[]](9, 10, 11, 12)
         0x1040 = [byte[]](1, 1, 1, 1)
+        0x1050 = [byte[]](7, 7, 7, 7)
     }
     New-TestPe $candidatePath @{
         0x1000 = [byte[]](11, 99, 30, 40)
@@ -214,6 +257,7 @@ try {
         0x1020 = [byte[]](5, 6, 7, 9)
         0x1030 = [byte[]](9, 10, 11, 12)
         0x1040 = [byte[]](2, 2, 2, 2)
+        0x1050 = [byte[]](7, 7, 8, 7)
     }
     [System.IO.File]::WriteAllText($mapPath, " Preferred load address is 00400000")
 
@@ -298,6 +342,22 @@ try {
             mask = ""
             notes = "A lower-confidence fallback."
         }
+        [pscustomobject][ordered]@{
+            name = "OtSessionPaused"
+            program = "Oregon32.exe"
+            original_va = ""
+            original_rva = "0x00001050"
+            size = "0x00000004"
+            candidate_va = ""
+            candidate_rva = "0x00001050"
+            candidate_symbol = ""
+            candidate_dll = ""
+            candidate_object = "src_otwin_app_general_helpers.obj"
+            expected_status = "wip"
+            implementation_kind = "cpp"
+            mask = ""
+            notes = "A viable row paused only for this recovery session."
+        }
     )
     $manifest | Export-Csv -LiteralPath $manifestPath -NoTypeInformation -Encoding UTF8
 
@@ -317,7 +377,7 @@ try {
         [pscustomobject][ordered]@{
             program = "Oregon32.exe"; name = "FUN_00401020"
             original_va = "0x00401020"; original_rva = "0x00001020"
-            size = "0x4"; instruction_count = "300"; body_bytes = "4"
+            size = "0x4"; instruction_count = "220"; body_bytes = "4"
             block = ".text"; notes = ""
         }
         [pscustomobject][ordered]@{
@@ -332,6 +392,12 @@ try {
             size = "0x4"; instruction_count = "100"; body_bytes = "4"
             block = ".text"; notes = ""
         }
+        [pscustomobject][ordered]@{
+            program = "Oregon32.exe"; name = "FUN_00401050"
+            original_va = "0x00401050"; original_rva = "0x00001050"
+            size = "0x4"; instruction_count = "80"; body_bytes = "4"
+            block = ".text"; notes = ""
+        }
     ) | Export-Csv -LiteralPath $metricsPath -NoTypeInformation -Encoding UTF8
 
     [System.IO.File]::WriteAllLines(
@@ -344,6 +410,15 @@ try {
     [System.IO.File]::WriteAllText(
         $frozenSourcePath,
         "int OtFrozenResidual() { return 1; }`n")
+    [System.IO.File]::WriteAllText(
+        $sessionEvidencePath,
+        "Four meaningful variants recorded before this session pause.`n")
+    [System.IO.File]::WriteAllText(
+        $sessionSourcePath,
+        "int OtSessionPaused() { return 8; }`n")
+    [System.IO.File]::WriteAllText(
+        $readinessEvidencePath,
+        "Synthetic implementation and dependency readiness review.`n")
 
     $manifestSha = Get-FileSha256 $manifestPath
     $originalSha = Get-FileSha256 $originalPath
@@ -351,12 +426,16 @@ try {
     $mapSha = Get-FileSha256 $mapPath
     $frozenEvidenceSha = Get-FileSha256 $frozenEvidencePath
     $frozenSourceSha = Get-FileSha256 $frozenSourcePath
+    $sessionEvidenceSha = Get-FileSha256 $sessionEvidencePath
+    $sessionSourceSha = Get-FileSha256 $sessionSourcePath
+    $readinessEvidenceSha = Get-FileSha256 $readinessEvidencePath
     $candidateFunctionHashes = @{
         "OtHighYieldTiny" = Get-ByteArraySha256 ([byte[]](11, 0, 30, 40))
         "OtMediumNear" = Get-ByteArraySha256 ([byte[]](1, 9, 8, 4))
         "OtFrozenResidual" = Get-ByteArraySha256 ([byte[]](5, 6, 7, 9))
         "OtAcceptedBaseline" = Get-ByteArraySha256 ([byte[]](9, 10, 11, 12))
         "OtBroadFallback" = Get-ByteArraySha256 ([byte[]](2, 2, 2, 2))
+        "OtSessionPaused" = Get-ByteArraySha256 ([byte[]](7, 7, 8, 7))
     }
 
     @(
@@ -425,7 +504,7 @@ try {
 
     $verifierRows = @(
         [pscustomobject][ordered]@{
-            result_schema_version = "3"; manifest_sha256 = $manifestSha
+            result_schema_version = "4"; manifest_sha256 = $manifestSha
             name = "OtHighYieldTiny"; program = "Oregon32.exe"
             original_rva = "0x00001000"; expected_status = "wip"
             actual_status = "mismatch"; status = "mismatch"
@@ -435,7 +514,7 @@ try {
             masked_import_identity_error = ""; raw_match = "False"
         }
         [pscustomobject][ordered]@{
-            result_schema_version = "3"; manifest_sha256 = $manifestSha
+            result_schema_version = "4"; manifest_sha256 = $manifestSha
             name = "OtMediumNear"; program = "Oregon32.exe"
             original_rva = "0x00001010"; expected_status = "wip"
             actual_status = "mismatch"; status = "mismatch"
@@ -445,7 +524,7 @@ try {
             masked_import_identity_error = ""; raw_match = "False"
         }
         [pscustomobject][ordered]@{
-            result_schema_version = "3"; manifest_sha256 = $manifestSha
+            result_schema_version = "4"; manifest_sha256 = $manifestSha
             name = "OtFrozenResidual"; program = "Oregon32.exe"
             original_rva = "0x00001020"; expected_status = "wip"
             actual_status = "mismatch"; status = "mismatch"
@@ -455,7 +534,7 @@ try {
             masked_import_identity_error = ""; raw_match = "False"
         }
         [pscustomobject][ordered]@{
-            result_schema_version = "3"; manifest_sha256 = $manifestSha
+            result_schema_version = "4"; manifest_sha256 = $manifestSha
             name = "OtAcceptedBaseline"; program = "Oregon32.exe"
             original_rva = "0x00001030"; expected_status = "match"
             actual_status = "match"; status = "match"
@@ -465,7 +544,7 @@ try {
             masked_import_identity_error = ""; raw_match = "True"
         }
         [pscustomobject][ordered]@{
-            result_schema_version = "3"; manifest_sha256 = $manifestSha
+            result_schema_version = "4"; manifest_sha256 = $manifestSha
             name = "OtBroadFallback"; program = "Oregon32.exe"
             original_rva = "0x00001040"; expected_status = "wip"
             actual_status = "mismatch"; status = "mismatch"
@@ -473,6 +552,16 @@ try {
             candidate_object = ""; first_diff = "0x00000000"
             error_message = ""; masked_import_identity_error = ""
             raw_match = "False"
+        }
+        [pscustomobject][ordered]@{
+            result_schema_version = "4"; manifest_sha256 = $manifestSha
+            name = "OtSessionPaused"; program = "Oregon32.exe"
+            original_rva = "0x00001050"; expected_status = "wip"
+            actual_status = "mismatch"; status = "mismatch"
+            verification_status = "allowed_wip"; promotion_ready = "False"
+            candidate_object = "src_otwin_app_general_helpers.obj"
+            first_diff = "0x00000002"; error_message = ""
+            masked_import_identity_error = ""; raw_match = "False"
         }
     )
     foreach ($verifierRow in $verifierRows) {
@@ -500,6 +589,10 @@ try {
             -NotePropertyValue $resolvedCandidateRva
         $verifierRow | Add-Member -NotePropertyName candidate_sha256 `
             -NotePropertyValue $candidateFunctionHashes[$verifierRow.name]
+        $verifierRow | Add-Member -NotePropertyName mask_shape_valid `
+            -NotePropertyValue "True"
+        $verifierRow | Add-Member -NotePropertyName masked_operand_shape_error `
+            -NotePropertyValue ""
     }
     $verifierRows | Export-Csv -LiteralPath $verifierPath -NoTypeInformation -Encoding UTF8
 
@@ -509,13 +602,15 @@ try {
         "oregon32.exe|0x1010",
         "oregon32.exe|0x1020",
         "oregon32.exe|0x1030",
-        "oregon32.exe|0x1040")
+        "oregon32.exe|0x1040",
+        "oregon32.exe|0x1050")
     $denominatorLines = [string[]]@(
         "oregon32.exe|0x1000|instructions=60|body_bytes=4|size=4",
         "oregon32.exe|0x1010|instructions=40|body_bytes=4|size=4",
-        "oregon32.exe|0x1020|instructions=300|body_bytes=4|size=4",
+        "oregon32.exe|0x1020|instructions=220|body_bytes=4|size=4",
         "oregon32.exe|0x1030|instructions=500|body_bytes=4|size=4",
-        "oregon32.exe|0x1040|instructions=100|body_bytes=4|size=4")
+        "oregon32.exe|0x1040|instructions=100|body_bytes=4|size=4",
+        "oregon32.exe|0x1050|instructions=80|body_bytes=4|size=4")
     $acceptedIdentities = [string[]]@("oregon32.exe|0x1030")
     $metricsReporterPath = Join-Path (Split-Path -Parent $scannerPath) `
         "report-progress-metrics.ps1"
@@ -532,7 +627,7 @@ try {
                 path = $manifestPath
                 sha256 = Get-FileSha256 $manifestPath
                 identity_universe_sha256 = Get-TextSha256 $manifestIdentities
-                identity_count = 5
+                identity_count = 6
             }
             verifier_results = [pscustomobject][ordered]@{
                 path = $verifierPath
@@ -557,9 +652,9 @@ try {
         }
         denominator = [pscustomobject][ordered]@{
             identity_sha256 = Get-TextSha256 $denominatorLines
-            function_count = 5
+            function_count = 6
             instruction_count = 1000
-            body_byte_count = 20
+            body_byte_count = 24
         }
         strict = [pscustomobject][ordered]@{
             accepted_identity_sha256 = Get-TextSha256 $acceptedIdentities
@@ -573,15 +668,123 @@ try {
     $progressSummary | ConvertTo-Json -Depth 12 |
         Set-Content -LiteralPath $progressSummaryPath -Encoding UTF8
 
+    $checkpointInputs = [pscustomobject][ordered]@{
+        manifest_sha256 = Get-FileSha256 $manifestPath
+        verifier_results_sha256 = Get-FileSha256 $verifierPath
+        progress_metrics_summary_sha256 = Get-FileSha256 $progressSummaryPath
+        candidate_file_sha256 = Get-FileSha256 $candidatePath
+        candidate_map_sha256 = Get-FileSha256 $mapPath
+        original_exe_sha256 = Get-FileSha256 $originalPath
+        original_dll_sha256 = Get-FileSha256 $originalPath
+    }
+    $sessionLedger = [pscustomobject][ordered]@{
+        schema_version = 1
+        session_id = "contract-session"
+        inputs = $checkpointInputs
+        rows = @([pscustomobject][ordered]@{
+            program = "Oregon32.exe"
+            original_rva = "0x00001050"
+            name = "OtSessionPaused"
+            state = "paused"
+            hypothesis = "The remaining byte is controlled by local expression shape."
+            started_utc = "2026-07-17T12:00:00Z"
+            updated_utc = "2026-07-17T12:35:00Z"
+            active_recovery_minutes = 35
+            tool_time_ms = 14000
+            meaningful_variant_count = 4
+            evidence_path = $sessionEvidencePath
+            evidence_sha256 = $sessionEvidenceSha
+            source_path = $sessionSourcePath
+            source_sha256 = $sessionSourceSha
+            residual = [pscustomobject][ordered]@{
+                kind = "strict-linked"
+                hard_diff_count = 1
+                compared_bytes = 4
+                candidate_function_sha256 = `
+                    $candidateFunctionHashes["OtSessionPaused"]
+            }
+        })
+    }
+    $sessionLedger | ConvertTo-Json -Depth 12 |
+        Set-Content -LiteralPath $sessionLaneLedgerPath -Encoding UTF8
+
+    $readinessRows = @(
+        [pscustomobject][ordered]@{
+            program = "Oregon32.exe"; original_rva = "0x00001000"
+            name = "OtHighYieldTiny"; readiness = "ready"
+            dependency_state = "ready"
+            reason = "Implementation exists and all dependencies are linked."
+            evidence_path = $readinessEvidencePath
+            evidence_sha256 = $readinessEvidenceSha
+            confidence = 0.90; effort = 1
+            candidate_body_bytes = 4; candidate_instruction_count = 60
+        }
+        [pscustomobject][ordered]@{
+            program = "Oregon32.exe"; original_rva = "0x00001010"
+            name = "OtMediumNear"; readiness = "ready"
+            dependency_state = "ready"
+            reason = "Implementation exists and all dependencies are linked."
+            evidence_path = $readinessEvidencePath
+            evidence_sha256 = $readinessEvidenceSha
+            confidence = 0.80; effort = 1
+            candidate_body_bytes = 4; candidate_instruction_count = 40
+        }
+        [pscustomobject][ordered]@{
+            program = "Oregon32.exe"; original_rva = "0x00001020"
+            name = "OtFrozenResidual"; readiness = "blocked"
+            dependency_state = "blocked"
+            reason = "Durable stop-loss evidence blocks recovery."
+            evidence_path = $readinessEvidencePath
+            evidence_sha256 = $readinessEvidenceSha
+            confidence = 0.10; effort = 8
+            candidate_body_bytes = 4; candidate_instruction_count = 220
+        }
+        [pscustomobject][ordered]@{
+            program = "Oregon32.exe"; original_rva = "0x00001040"
+            name = "OtBroadFallback"; readiness = "needs-implementation"
+            dependency_state = "incomplete"
+            reason = "No Product-linked implementation exists."
+            evidence_path = $readinessEvidencePath
+            evidence_sha256 = $readinessEvidenceSha
+            confidence = 0.05; effort = 10
+            candidate_body_bytes = 0; candidate_instruction_count = 0
+        }
+        [pscustomobject][ordered]@{
+            program = "Oregon32.exe"; original_rva = "0x00001050"
+            name = "OtSessionPaused"; readiness = "ready"
+            dependency_state = "ready"
+            reason = "Implementation is linked but this session lane is paused."
+            evidence_path = $readinessEvidencePath
+            evidence_sha256 = $readinessEvidenceSha
+            confidence = 0.70; effort = 2
+            candidate_body_bytes = 4; candidate_instruction_count = 80
+        }
+    )
+    $readinessLedger = [pscustomobject][ordered]@{
+        schema_version = 1
+        session_id = "contract-session"
+        inputs = $checkpointInputs
+        rows = $readinessRows
+    }
+    $readinessLedger | ConvertTo-Json -Depth 12 |
+        Set-Content -LiteralPath $readinessLedgerPath -Encoding UTF8
+
     Invoke-ScannerCase -Name "ranked-portfolio" `
         -CaseManifestPath $manifestPath -CaseMetricsPath $metricsPath `
+        -CaseSessionLaneLedgerPath $sessionLaneLedgerPath `
+        -CaseReadinessLedgerPath $readinessLedgerPath `
         -CaseOutputPath $outputPath -ExpectedExitCode 0 `
         -ExpectedOutput "Portfolio target:      75 instructions"
 
     $dashboardPath = Join-Path $outputPath "wip-residual-dashboard.csv"
     $markdownPath = Join-Path $outputPath "wip-residual-dashboard.md"
+    $assignmentsPath = Join-Path $outputPath "wip-lane-assignments.csv"
+    $sessionTemplatePath = Join-Path $outputPath `
+        "session-lane-ledger.template.json"
+    $readinessTemplatePath = Join-Path $outputPath `
+        "readiness-ledger.template.json"
     $dashboard = @(Import-Csv -LiteralPath $dashboardPath)
-    Assert-Equal $dashboard.Count 4 "Fail-closed WIP row selection"
+    Assert-Equal $dashboard.Count 5 "Fail-closed WIP row selection"
     Assert-True (-not ($dashboard.Name -contains "OtAcceptedBaseline")) `
         "A match row with WIP-looking notes entered the queue."
 
@@ -593,14 +796,26 @@ try {
     Assert-Equal $high.ProductReachable "True" "Product reachability join"
     Assert-Equal $high.Confidence "0.9" "Confidence metadata override"
     Assert-Equal $high.Effort 1 "Effort metadata override"
+    Assert-Equal $high.ConfidenceSource "readiness-ledger" `
+        "Readiness confidence provenance"
+    Assert-Equal $high.Readiness "ready" "Explicit readiness join"
+    Assert-Equal $high.ReadinessSource "readiness-ledger" `
+        "Explicit readiness source"
+    Assert-Equal $high.MaskShapeValid "True" "Schema-4 mask-shape state"
     Assert-Equal $high.PortfolioSelected "True" "First portfolio selection"
     Assert-Equal $high.PortfolioOrder 1 "First portfolio order"
+    Assert-Equal $high.AssignmentId "A001" "Primary assignment identity"
+    Assert-Equal $high.AssignmentRole "primary" "Primary assignment role"
 
     $medium = $dashboard | Where-Object { $_.Name -eq "OtMediumNear" }
     Assert-Equal $medium.ProductReachable "True" "Second Product reachability join"
     Assert-Equal $medium.PortfolioEligible "True" "Second portfolio eligibility"
     Assert-Equal $medium.PortfolioSelected "True" "Second portfolio selection"
     Assert-Equal $medium.PortfolioOrder 2 "Second portfolio order"
+    Assert-Equal $medium.AssignmentId "A001" "Alternate assignment identity"
+    Assert-Equal $medium.AssignmentRole "alternate" "Alternate assignment role"
+    Assert-Equal $medium.AssignmentPrimaryName "OtHighYieldTiny" `
+        "Alternate primary reference"
     Assert-Equal $medium.PortfolioCumulativeInstructions 100 `
         "Portfolio cumulative instruction yield"
 
@@ -625,6 +840,7 @@ try {
     Assert-Equal $frozen.BaselineCandidateFileMatches "True" `
         "Initial whole-file provenance diagnostic"
     Assert-Equal $frozen.PortfolioSelected "False" "Frozen portfolio exclusion"
+    Assert-Equal $frozen.Readiness "blocked" "Frozen readiness diagnostic"
     Assert-True (-not [string]::IsNullOrWhiteSpace($frozen.RevisitCondition)) `
         "Frozen row lost its revisit condition."
 
@@ -638,6 +854,89 @@ try {
         "Product-unreachable WIP was selected for milestone yield"
     Assert-True ($fallback.PortfolioExclusionReason -match 'outside the strict Product graph') `
         "Product-unreachable WIP lost its exclusion reason."
+    Assert-Equal $fallback.Readiness "needs-implementation" `
+        "Implementation readiness classification"
+
+    $paused = $dashboard | Where-Object { $_.Name -eq "OtSessionPaused" }
+    Assert-Equal $paused.Frozen "False" `
+        "Session pause must not masquerade as durable frozen-WIP state"
+    Assert-Equal $paused.SessionLaneState "paused" "Session pause join"
+    Assert-Equal $paused.SessionLaneMeaningfulVariantCount 4 `
+        "Session meaningful-variant evidence"
+    Assert-Equal $paused.SessionLaneSourceSha256 $sessionSourceSha `
+        "Session source binding"
+    Assert-Equal $paused.Readiness "ready" "Paused row retains readiness diagnostic"
+    Assert-Equal $paused.PortfolioEligible "False" "Paused session lane exclusion"
+    Assert-Equal $paused.PortfolioSelected "False" "Paused session lane selection"
+    Assert-True ($paused.PortfolioExclusionReason -match 'session lane is paused') `
+        "Paused session lane lost its distinct exclusion reason."
+
+    $assignments = @(Import-Csv -LiteralPath $assignmentsPath)
+    Assert-Equal $assignments.Count 1 "Paired lane assignment count"
+    Assert-Equal $assignments[0].PrimaryName "OtHighYieldTiny" `
+        "Lane assignment primary"
+    Assert-Equal $assignments[0].AlternateName "OtMediumNear" `
+        "Lane assignment alternate"
+    Assert-Equal $assignments[0].Complete "True" `
+        "Lane assignment completeness"
+
+    $sessionTemplate = Get-Content -LiteralPath $sessionTemplatePath -Raw |
+        ConvertFrom-Json
+    $readinessTemplate = Get-Content -LiteralPath $readinessTemplatePath -Raw |
+        ConvertFrom-Json
+    Assert-Equal $sessionTemplate.schema_version 1 `
+        "Session seed template schema"
+    Assert-Equal $readinessTemplate.schema_version 1 `
+        "Readiness seed template schema"
+    Assert-Equal $sessionTemplate.session_id $readinessTemplate.session_id `
+        "Seed template session identity"
+    Assert-True ($sessionTemplate.session_id -match '^checkpoint-[0-9a-f]{12}-[0-9a-f]{12}$') `
+        "Seed template session identity is not deterministic and hash-derived."
+    Assert-Equal @($sessionTemplate.rows).Count 0 `
+        "Session seed rows must start empty"
+    Assert-True ($null -ne $sessionTemplate.row_template.residual) `
+        "Session seed lost its editable row schema."
+    foreach ($checkpointInputProperty in $checkpointInputs.PSObject.Properties) {
+        $inputName = $checkpointInputProperty.Name
+        Assert-Equal $sessionTemplate.inputs.$inputName `
+            $checkpointInputProperty.Value `
+            "Session seed checkpoint input $inputName"
+        Assert-Equal $readinessTemplate.inputs.$inputName `
+            $checkpointInputProperty.Value `
+            "Readiness seed checkpoint input $inputName"
+    }
+    Assert-Equal @($readinessTemplate.rows).Count 5 `
+        "Readiness seed must cover every WIP identity"
+    Assert-True (-not (@($readinessTemplate.rows.name) -contains
+            "OtAcceptedBaseline")) `
+        "Readiness seed included a manifest match identity."
+    foreach ($seedReadinessRow in @($readinessTemplate.rows)) {
+        Assert-Equal $seedReadinessRow.readiness "needs-implementation" `
+            "Conservative readiness seed for $($seedReadinessRow.name)"
+        Assert-Equal $seedReadinessRow.dependency_state "incomplete" `
+            "Conservative dependency seed for $($seedReadinessRow.name)"
+        Assert-Equal $seedReadinessRow.template_default "True" `
+            "Explicit fail-closed template marker for $($seedReadinessRow.name)"
+        Assert-Equal $seedReadinessRow.evidence_path "" `
+            "Seed evidence must remain an explicit fill-in field"
+    }
+
+    $templateReplayOutput = Join-Path $outputRoot "template-replay-output"
+    Invoke-ScannerCase -Name "deterministic-ledger-seed-templates" `
+        -CaseManifestPath $manifestPath -CaseMetricsPath $metricsPath `
+        -CaseOutputPath $templateReplayOutput `
+        -CaseSessionLaneLedgerPath $sessionTemplatePath `
+        -CaseReadinessLedgerPath $readinessTemplatePath `
+        -CaseAllowPortfolioShortfall `
+        -ExpectedExitCode 0 -ExpectedOutput "Portfolio selected:    0 rows / 0 instructions"
+    Assert-Equal (Get-FileSha256 $sessionTemplatePath) `
+        (Get-FileSha256 (Join-Path $templateReplayOutput `
+            "session-lane-ledger.template.json")) `
+        "Deterministic session seed template"
+    Assert-Equal (Get-FileSha256 $readinessTemplatePath) `
+        (Get-FileSha256 (Join-Path $templateReplayOutput `
+            "readiness-ledger.template.json")) `
+        "Deterministic readiness seed template"
 
     $markdown = [System.IO.File]::ReadAllText($markdownPath)
     Assert-True ($markdown.Contains('- NextCheckpointPercent: `55`')) `
@@ -648,7 +947,332 @@ try {
         "Default portfolio was not 150 percent of the checkpoint deficit."
     Assert-True ($markdown.Contains('- PortfolioSelectedInstructions: `100`')) `
         "Portfolio did not stop after crossing the target."
-    Write-Host "PASS queue columns, ranking, frozen gate, and automatic portfolio"
+    Assert-True ($markdown.Contains('## Primary and Alternate Lane Assignments')) `
+        "Markdown lost primary/alternate assignments."
+    Assert-True ($markdown.Contains('- IncompleteAssignments: `0`')) `
+        "Summary lost assignment completeness."
+    Write-Host ("PASS queue columns, readiness, session pause, paired " +
+        "assignments, frozen gate, and automatic portfolio")
+
+    $missingReadinessOutput = Join-Path $outputRoot "missing-readiness-output"
+    Invoke-ScannerCase -Name "missing-required-readiness" `
+        -CaseManifestPath $manifestPath -CaseMetricsPath $metricsPath `
+        -CaseOutputPath $missingReadinessOutput `
+        -CaseSessionLaneLedgerPath $sessionLaneLedgerPath `
+        -CaseRequireExplicitReadiness `
+        -ExpectedExitCode 1 `
+        -ExpectedOutput "Checkpoint-bound readiness metadata is required for 2 viable WIP row(s)"
+    Assert-True (Test-Path -LiteralPath (
+            Join-Path $missingReadinessOutput "wip-residual-dashboard.csv") `
+            -PathType Leaf) `
+        "Missing readiness did not preserve its diagnostic dashboard."
+    Assert-True (Test-Path -LiteralPath (
+            Join-Path $missingReadinessOutput "readiness-ledger.template.json") `
+            -PathType Leaf) `
+        "Fail-closed readiness did not emit its checkpoint-bound seed template."
+
+    $incompleteReadinessPath = Join-Path $workPath "incomplete-readiness.json"
+    $incompleteReadiness = Get-Content -LiteralPath $readinessLedgerPath -Raw |
+        ConvertFrom-Json
+    $incompleteReadiness.rows = @($incompleteReadiness.rows | Where-Object {
+        $_.name -cne "OtMediumNear"
+    })
+    $incompleteReadiness | ConvertTo-Json -Depth 12 |
+        Set-Content -LiteralPath $incompleteReadinessPath -Encoding UTF8
+    Invoke-ScannerCase -Name "incomplete-readiness-ledger" `
+        -CaseManifestPath $manifestPath -CaseMetricsPath $metricsPath `
+        -CaseOutputPath (Join-Path $outputRoot "incomplete-readiness-output") `
+        -CaseSessionLaneLedgerPath $sessionLaneLedgerPath `
+        -CaseReadinessLedgerPath $incompleteReadinessPath `
+        -ExpectedExitCode 1 `
+        -ExpectedOutput "Checkpoint-bound readiness metadata is required for 1 viable WIP row(s)"
+
+    $staleReadinessInputPath = Join-Path $workPath "stale-readiness-input.json"
+    $staleReadinessInput = Get-Content -LiteralPath $readinessLedgerPath -Raw |
+        ConvertFrom-Json
+    $staleReadinessInput.inputs.manifest_sha256 = "0" * 64
+    $staleReadinessInput | ConvertTo-Json -Depth 12 |
+        Set-Content -LiteralPath $staleReadinessInputPath -Encoding UTF8
+    Invoke-ScannerCase -Name "stale-readiness-checkpoint" `
+        -CaseManifestPath $manifestPath -CaseMetricsPath $metricsPath `
+        -CaseOutputPath (Join-Path $outputRoot "stale-readiness-input-output") `
+        -CaseSessionLaneLedgerPath $sessionLaneLedgerPath `
+        -CaseReadinessLedgerPath $staleReadinessInputPath `
+        -ExpectedExitCode 1 `
+        -ExpectedOutput "Readiness ledger input 'manifest_sha256' does not match"
+
+    $duplicateReadinessPath = Join-Path $workPath "duplicate-readiness.json"
+    $duplicateReadiness = Get-Content -LiteralPath $readinessLedgerPath -Raw |
+        ConvertFrom-Json
+    $duplicateReadiness.rows = @($duplicateReadiness.rows) +
+        @($duplicateReadiness.rows[0])
+    $duplicateReadiness | ConvertTo-Json -Depth 12 |
+        Set-Content -LiteralPath $duplicateReadinessPath -Encoding UTF8
+    Invoke-ScannerCase -Name "duplicate-readiness-identity" `
+        -CaseManifestPath $manifestPath -CaseMetricsPath $metricsPath `
+        -CaseOutputPath (Join-Path $outputRoot "duplicate-readiness-output") `
+        -CaseReadinessLedgerPath $duplicateReadinessPath `
+        -ExpectedExitCode 1 -ExpectedOutput "Duplicate readiness row"
+
+    $invalidReadinessPath = Join-Path $workPath "invalid-readiness.json"
+    $invalidReadiness = Get-Content -LiteralPath $readinessLedgerPath -Raw |
+        ConvertFrom-Json
+    $invalidReadiness.rows[0].readiness = "queued"
+    $invalidReadiness | ConvertTo-Json -Depth 12 |
+        Set-Content -LiteralPath $invalidReadinessPath -Encoding UTF8
+    Invoke-ScannerCase -Name "invalid-readiness-classification" `
+        -CaseManifestPath $manifestPath -CaseMetricsPath $metricsPath `
+        -CaseOutputPath (Join-Path $outputRoot "invalid-readiness-output") `
+        -CaseReadinessLedgerPath $invalidReadinessPath `
+        -ExpectedExitCode 1 -ExpectedOutput "has invalid readiness 'queued'"
+
+    $invalidReadinessEvidencePath = Join-Path $workPath `
+        "invalid-readiness-evidence.json"
+    $invalidReadinessEvidence = Get-Content -LiteralPath $readinessLedgerPath -Raw |
+        ConvertFrom-Json
+    $invalidReadinessEvidence.rows[0].evidence_sha256 = "0" * 64
+    $invalidReadinessEvidence | ConvertTo-Json -Depth 12 |
+        Set-Content -LiteralPath $invalidReadinessEvidencePath -Encoding UTF8
+    Invoke-ScannerCase -Name "stale-readiness-evidence" `
+        -CaseManifestPath $manifestPath -CaseMetricsPath $metricsPath `
+        -CaseOutputPath (Join-Path $outputRoot "invalid-readiness-evidence-output") `
+        -CaseReadinessLedgerPath $invalidReadinessEvidencePath `
+        -ExpectedExitCode 1 `
+        -ExpectedOutput "Readiness row 'OtHighYieldTiny' recorded evidence SHA-256 changed"
+
+    $singleReadyPath = Join-Path $workPath "single-ready.json"
+    $singleReady = Get-Content -LiteralPath $readinessLedgerPath -Raw |
+        ConvertFrom-Json
+    $singleReadyMedium = $singleReady.rows | Where-Object {
+        $_.name -ceq "OtMediumNear"
+    }
+    $singleReadyMedium.readiness = "blocked"
+    $singleReadyMedium.dependency_state = "blocked"
+    $singleReadyMedium.reason = "Synthetic blocker for assignment contract."
+    $singleReady | ConvertTo-Json -Depth 12 |
+        Set-Content -LiteralPath $singleReadyPath -Encoding UTF8
+    $singleReadyOutput = Join-Path $outputRoot "single-ready-output"
+    Invoke-ScannerCase -Name "incomplete-primary-alternate-assignment" `
+        -CaseManifestPath $manifestPath -CaseMetricsPath $metricsPath `
+        -CaseOutputPath $singleReadyOutput `
+        -CaseSessionLaneLedgerPath $sessionLaneLedgerPath `
+        -CaseReadinessLedgerPath $singleReadyPath `
+        -ExpectedExitCode 1 `
+        -ExpectedOutput "1 incomplete primary/alternate lane assignment(s)"
+    $singleAssignment = @(Import-Csv -LiteralPath (
+        Join-Path $singleReadyOutput "wip-lane-assignments.csv"))
+    Assert-Equal $singleAssignment.Count 1 "Incomplete assignment diagnostic count"
+    Assert-Equal $singleAssignment[0].Complete "False" `
+        "Incomplete assignment diagnostic state"
+    Invoke-ScannerCase -Name "incomplete-assignment-explicit-diagnostic" `
+        -CaseManifestPath $manifestPath -CaseMetricsPath $metricsPath `
+        -CaseOutputPath (Join-Path $outputRoot "single-ready-allowed-output") `
+        -CaseSessionLaneLedgerPath $sessionLaneLedgerPath `
+        -CaseReadinessLedgerPath $singleReadyPath `
+        -CaseAllowIncompleteAssignments -CaseAllowPortfolioShortfall `
+        -ExpectedExitCode 0 -ExpectedOutput "Lane assignments:      1 (1 incomplete)"
+
+    $staleSessionInputPath = Join-Path $workPath "stale-session-input.json"
+    $staleSessionInput = Get-Content -LiteralPath $sessionLaneLedgerPath -Raw |
+        ConvertFrom-Json
+    $staleSessionInput.inputs.candidate_file_sha256 = "0" * 64
+    $staleSessionInput | ConvertTo-Json -Depth 12 |
+        Set-Content -LiteralPath $staleSessionInputPath -Encoding UTF8
+    Invoke-ScannerCase -Name "stale-session-checkpoint" `
+        -CaseManifestPath $manifestPath -CaseMetricsPath $metricsPath `
+        -CaseOutputPath (Join-Path $outputRoot "stale-session-input-output") `
+        -CaseSessionLaneLedgerPath $staleSessionInputPath `
+        -CaseReadinessLedgerPath $readinessLedgerPath `
+        -ExpectedExitCode 1 `
+        -ExpectedOutput "Session lane ledger input 'candidate_file_sha256' does not match"
+
+    $duplicateSessionPath = Join-Path $workPath "duplicate-session.json"
+    $duplicateSession = Get-Content -LiteralPath $sessionLaneLedgerPath -Raw |
+        ConvertFrom-Json
+    $duplicateSession.rows = @($duplicateSession.rows) + @($duplicateSession.rows[0])
+    $duplicateSession | ConvertTo-Json -Depth 12 |
+        Set-Content -LiteralPath $duplicateSessionPath -Encoding UTF8
+    Invoke-ScannerCase -Name "duplicate-session-identity" `
+        -CaseManifestPath $manifestPath -CaseMetricsPath $metricsPath `
+        -CaseOutputPath (Join-Path $outputRoot "duplicate-session-output") `
+        -CaseSessionLaneLedgerPath $duplicateSessionPath `
+        -CaseReadinessLedgerPath $readinessLedgerPath `
+        -ExpectedExitCode 1 -ExpectedOutput "Duplicate session lane row"
+
+    $invalidSessionStatePath = Join-Path $workPath "invalid-session-state.json"
+    $invalidSessionState = Get-Content -LiteralPath $sessionLaneLedgerPath -Raw |
+        ConvertFrom-Json
+    $invalidSessionState.rows[0].state = "stopped"
+    $invalidSessionState | ConvertTo-Json -Depth 12 |
+        Set-Content -LiteralPath $invalidSessionStatePath -Encoding UTF8
+    Invoke-ScannerCase -Name "invalid-session-state" `
+        -CaseManifestPath $manifestPath -CaseMetricsPath $metricsPath `
+        -CaseOutputPath (Join-Path $outputRoot "invalid-session-state-output") `
+        -CaseSessionLaneLedgerPath $invalidSessionStatePath `
+        -CaseReadinessLedgerPath $readinessLedgerPath `
+        -ExpectedExitCode 1 -ExpectedOutput "has invalid state 'stopped'"
+
+    $staleSessionResidualPath = Join-Path $workPath "stale-session-residual.json"
+    $staleSessionResidual = Get-Content -LiteralPath $sessionLaneLedgerPath -Raw |
+        ConvertFrom-Json
+    $staleSessionResidual.rows[0].residual.hard_diff_count = 2
+    $staleSessionResidual | ConvertTo-Json -Depth 12 |
+        Set-Content -LiteralPath $staleSessionResidualPath -Encoding UTF8
+    Invoke-ScannerCase -Name "stale-session-residual" `
+        -CaseManifestPath $manifestPath -CaseMetricsPath $metricsPath `
+        -CaseOutputPath (Join-Path $outputRoot "stale-session-residual-output") `
+        -CaseSessionLaneLedgerPath $staleSessionResidualPath `
+        -CaseReadinessLedgerPath $readinessLedgerPath `
+        -ExpectedExitCode 1 `
+        -ExpectedOutput "strict residual changed: recorded 2/4, current 1/4"
+
+    $staleSessionSourcePath = Join-Path $workPath "stale-session-source.json"
+    $staleSessionSource = Get-Content -LiteralPath $sessionLaneLedgerPath -Raw |
+        ConvertFrom-Json
+    $staleSessionSource.rows[0].source_sha256 = "0" * 64
+    $staleSessionSource | ConvertTo-Json -Depth 12 |
+        Set-Content -LiteralPath $staleSessionSourcePath -Encoding UTF8
+    Invoke-ScannerCase -Name "stale-session-source" `
+        -CaseManifestPath $manifestPath -CaseMetricsPath $metricsPath `
+        -CaseOutputPath (Join-Path $outputRoot "stale-session-source-output") `
+        -CaseSessionLaneLedgerPath $staleSessionSourcePath `
+        -CaseReadinessLedgerPath $readinessLedgerPath `
+        -ExpectedExitCode 1 `
+        -ExpectedOutput "Session lane row 'OtSessionPaused' recorded source SHA-256 changed"
+
+    $invalidSessionTimingPath = Join-Path $workPath "invalid-session-timing.json"
+    $invalidSessionTiming = Get-Content -LiteralPath $sessionLaneLedgerPath -Raw |
+        ConvertFrom-Json
+    $invalidSessionTiming.rows[0].updated_utc = "2026-07-17T11:00:00Z"
+    $invalidSessionTiming | ConvertTo-Json -Depth 12 |
+        Set-Content -LiteralPath $invalidSessionTimingPath -Encoding UTF8
+    Invoke-ScannerCase -Name "invalid-session-timing" `
+        -CaseManifestPath $manifestPath -CaseMetricsPath $metricsPath `
+        -CaseOutputPath (Join-Path $outputRoot "invalid-session-timing-output") `
+        -CaseSessionLaneLedgerPath $invalidSessionTimingPath `
+        -CaseReadinessLedgerPath $readinessLedgerPath `
+        -ExpectedExitCode 1 -ExpectedOutput "updated_utc precedes started_utc"
+
+    $invalidSessionFreezePath = Join-Path $workPath "invalid-session-freeze.json"
+    $invalidSessionFreeze = Get-Content -LiteralPath $sessionLaneLedgerPath -Raw |
+        ConvertFrom-Json
+    $invalidSessionFreeze.rows[0].state = "frozen"
+    $invalidSessionFreeze | ConvertTo-Json -Depth 12 |
+        Set-Content -LiteralPath $invalidSessionFreezePath -Encoding UTF8
+    Invoke-ScannerCase -Name "session-freeze-stop-loss" `
+        -CaseManifestPath $manifestPath -CaseMetricsPath $metricsPath `
+        -CaseOutputPath (Join-Path $outputRoot "invalid-session-freeze-output") `
+        -CaseSessionLaneLedgerPath $invalidSessionFreezePath `
+        -CaseReadinessLedgerPath $readinessLedgerPath `
+        -ExpectedExitCode 1 `
+        -ExpectedOutput "requires at least eight meaningful variants"
+
+    $differentSessionIdPath = Join-Path $workPath "different-session-id.json"
+    $differentSessionId = Get-Content -LiteralPath $sessionLaneLedgerPath -Raw |
+        ConvertFrom-Json
+    $differentSessionId.session_id = "different-session"
+    $differentSessionId | ConvertTo-Json -Depth 12 |
+        Set-Content -LiteralPath $differentSessionIdPath -Encoding UTF8
+    Invoke-ScannerCase -Name "ledger-session-id-mismatch" `
+        -CaseManifestPath $manifestPath -CaseMetricsPath $metricsPath `
+        -CaseOutputPath (Join-Path $outputRoot "session-id-mismatch-output") `
+        -CaseSessionLaneLedgerPath $differentSessionIdPath `
+        -CaseReadinessLedgerPath $readinessLedgerPath `
+        -ExpectedExitCode 1 `
+        -ExpectedOutput "different session_id values"
+
+    $schemaThreeVerifierPath = Join-Path $workPath "schema-three-verifier.csv"
+    $schemaThreeVerifier = @(Import-Csv -LiteralPath $verifierPath)
+    $schemaThreeVerifier[0].result_schema_version = "3"
+    $schemaThreeVerifier | Export-Csv -LiteralPath $schemaThreeVerifierPath `
+        -NoTypeInformation -Encoding UTF8
+    Invoke-ScannerCase -Name "legacy-verifier-schema-rejected" `
+        -CaseManifestPath $manifestPath -CaseMetricsPath $metricsPath `
+        -CaseOutputPath (Join-Path $outputRoot "schema-three-output") `
+        -CaseVerifierPath $schemaThreeVerifierPath `
+        -ExpectedExitCode 1 `
+        -ExpectedOutput "Unsupported verifier result_schema_version '3'; expected 4"
+
+    $missingMaskShapeVerifierPath = Join-Path $workPath `
+        "missing-mask-shape-verifier.csv"
+    $missingMaskShapeVerifier = @(Import-Csv -LiteralPath $verifierPath)
+    $missingMaskShapeVerifier[0].mask_shape_valid = ""
+    $missingMaskShapeVerifier | Export-Csv `
+        -LiteralPath $missingMaskShapeVerifierPath -NoTypeInformation -Encoding UTF8
+    Invoke-ScannerCase -Name "missing-schema-four-mask-shape" `
+        -CaseManifestPath $manifestPath -CaseMetricsPath $metricsPath `
+        -CaseOutputPath (Join-Path $outputRoot "missing-mask-shape-output") `
+        -CaseVerifierPath $missingMaskShapeVerifierPath `
+        -ExpectedExitCode 1 `
+        -ExpectedOutput "Missing required Boolean field 'verifier.mask_shape_valid'"
+
+    $missingOperandShapeVerifierPath = Join-Path $workPath `
+        "missing-operand-shape-verifier.csv"
+    $missingOperandShapeVerifier = @(Import-Csv -LiteralPath $verifierPath)
+    foreach ($missingOperandShapeRow in $missingOperandShapeVerifier) {
+        $missingOperandShapeRow.PSObject.Properties.Remove(
+            "masked_operand_shape_error")
+    }
+    $missingOperandShapeVerifier | Export-Csv `
+        -LiteralPath $missingOperandShapeVerifierPath `
+        -NoTypeInformation -Encoding UTF8
+    Invoke-ScannerCase -Name "missing-schema-four-operand-shape-field" `
+        -CaseManifestPath $manifestPath -CaseMetricsPath $metricsPath `
+        -CaseOutputPath (Join-Path $outputRoot "missing-operand-shape-output") `
+        -CaseVerifierPath $missingOperandShapeVerifierPath `
+        -ExpectedExitCode 1 `
+        -ExpectedOutput "missing required field 'masked_operand_shape_error'"
+
+    $staleMaskShapeVerifierPath = Join-Path $workPath `
+        "stale-mask-shape-verifier.csv"
+    $staleMaskShapeVerifier = @(Import-Csv -LiteralPath $verifierPath)
+    $staleMaskShapeVerifier[0].masked_operand_shape_error = "stale diagnostic"
+    $staleMaskShapeVerifier | Export-Csv `
+        -LiteralPath $staleMaskShapeVerifierPath -NoTypeInformation -Encoding UTF8
+    Invoke-ScannerCase -Name "inconsistent-schema-four-mask-shape" `
+        -CaseManifestPath $manifestPath -CaseMetricsPath $metricsPath `
+        -CaseOutputPath (Join-Path $outputRoot "stale-mask-shape-output") `
+        -CaseVerifierPath $staleMaskShapeVerifierPath `
+        -ExpectedExitCode 1 `
+        -ExpectedOutput "mask_shape_valid=true with a masked operand-shape diagnostic"
+
+    $blockedMaskShapeVerifierPath = Join-Path $workPath `
+        "blocked-mask-shape-verifier.csv"
+    $blockedMaskShapeVerifier = @(Import-Csv -LiteralPath $verifierPath)
+    $blockedMaskShapeVerifier[0].mask_shape_valid = "False"
+    $blockedMaskShapeVerifier[0].masked_operand_shape_error = `
+        "Synthetic paired operand-shape mismatch."
+    $blockedMaskShapeVerifier | Export-Csv `
+        -LiteralPath $blockedMaskShapeVerifierPath -NoTypeInformation -Encoding UTF8
+    $blockedMaskShapeSummaryPath = Join-Path $workPath `
+        "blocked-mask-shape-summary.json"
+    $blockedMaskShapeSummary = Get-Content -LiteralPath $progressSummaryPath -Raw |
+        ConvertFrom-Json
+    $blockedMaskShapeSummary.inputs.verifier_results.path = `
+        $blockedMaskShapeVerifierPath
+    $blockedMaskShapeSummary.inputs.verifier_results.sha256 = `
+        Get-FileSha256 $blockedMaskShapeVerifierPath
+    $blockedMaskShapeSummary | ConvertTo-Json -Depth 12 |
+        Set-Content -LiteralPath $blockedMaskShapeSummaryPath -Encoding UTF8
+    $blockedMaskShapeOutput = Join-Path $outputRoot "blocked-mask-shape-output"
+    Invoke-ScannerCase -Name "invalid-mask-shape-is-verifier-blocked" `
+        -CaseManifestPath $manifestPath -CaseMetricsPath $metricsPath `
+        -CaseOutputPath $blockedMaskShapeOutput `
+        -CaseVerifierPath $blockedMaskShapeVerifierPath `
+        -CaseProgressSummaryPath $blockedMaskShapeSummaryPath `
+        -ExpectedExitCode 0 -ExpectedOutput "Portfolio selected:"
+    $blockedMaskShapeRow = Import-Csv -LiteralPath (
+        Join-Path $blockedMaskShapeOutput "wip-residual-dashboard.csv") |
+        Where-Object { $_.name -ceq "OtHighYieldTiny" }
+    Assert-Equal $blockedMaskShapeRow.MaskShapeValid "False" `
+        "Invalid mask-shape state diagnostic"
+    Assert-Equal $blockedMaskShapeRow.VerifierBlocked "True" `
+        "Invalid mask shape must block queue selection"
+    Assert-Equal $blockedMaskShapeRow.PortfolioEligible "False" `
+        "Invalid mask shape entered the ready portfolio"
+    Assert-True ($blockedMaskShapeRow.PortfolioExclusionReason -match
+            'verifier blocked') `
+        "Invalid mask shape lost its queue exclusion reason."
 
     $invalidManifestPath = Join-Path $workPath "invalid-status-manifest.csv"
     $invalidManifest = @($manifest | ForEach-Object { $_.PSObject.Copy() })
@@ -843,6 +1467,7 @@ try {
         -CaseManifestPath $manifestPath -CaseMetricsPath $metricsPath `
         -CaseOutputPath $shortfallOutput `
         -CasePortfolioTargetInstructions 1000 `
+        -CaseAllowIncompleteAssignments `
         -ExpectedExitCode 1 -ExpectedOutput "Recovery portfolio is short by"
     Assert-True (Test-Path -LiteralPath (
             Join-Path $shortfallOutput "wip-residual-dashboard.csv") -PathType Leaf) `
@@ -852,6 +1477,7 @@ try {
         -CaseManifestPath $manifestPath -CaseMetricsPath $metricsPath `
         -CaseOutputPath (Join-Path $outputRoot "shortfall-allowed-output") `
         -CasePortfolioTargetInstructions 1000 `
+        -CaseAllowIncompleteAssignments `
         -CaseAllowPortfolioShortfall `
         -ExpectedExitCode 0 -ExpectedOutput "Portfolio selected:"
 

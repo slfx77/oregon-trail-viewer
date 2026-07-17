@@ -29,6 +29,19 @@ param(
     [string]$ExeProductSourceManifestPath = "tools\otmatch\vc4-exe-product-sources.txt",
     [string]$FrozenWipPath = "tools\otmatch\frozen-wip.csv",
     [switch]$DisableFrozenWip,
+    # Optional, checkpoint-bound state for lanes attempted during the current
+    # percentage session. Session pauses are deliberately separate from the
+    # durable frozen-WIP policy above.
+    [string]$SessionLaneLedgerPath = "",
+    # Explicit semantic/readiness review for WIP rows. Normal portfolio
+    # planning is fail-closed: only rows classified ready may contribute.
+    [string]$ReadinessLedgerPath = "",
+    # Compatibility/diagnostic escape hatch. Missing readiness rows use the
+    # historical residual heuristic only when this switch is explicit.
+    [switch]$AllowHeuristicReadiness,
+    # Diagnostics may retain an otherwise sufficient portfolio with an
+    # unpaired primary. Normal planning requires primary+alternate pairs.
+    [switch]$AllowIncompleteAssignments,
     [string]$ExeProductProgram = "Oregon32.exe",
     [switch]$IncludeNonText,
 
@@ -155,6 +168,11 @@ function Write-LinesAtomically([string[]]$Lines, [string]$Path) {
             Remove-Item -LiteralPath $temporaryPath -Force
         }
     }
+}
+
+function Write-JsonAtomically($Value, [string]$Path) {
+    $json = $Value | ConvertTo-Json -Depth 12
+    Write-LinesAtomically -Lines ([string[]]@($json)) -Path $Path
 }
 
 function Read-U16([byte[]]$Bytes, [int]$Offset) {
@@ -311,6 +329,156 @@ function Convert-FrozenNonnegativeInt64(
     }
 
     return $parsed
+}
+
+function Convert-LedgerNonnegativeInt64(
+    [string]$Value,
+    [string]$FieldName,
+    [string]$Description) {
+
+    $parsed = [int64]0
+    if ([string]::IsNullOrWhiteSpace($Value) -or
+        -not [int64]::TryParse(
+            $Value.Trim(),
+            [System.Globalization.NumberStyles]::Integer,
+            [System.Globalization.CultureInfo]::InvariantCulture,
+            [ref]$parsed) -or
+        $parsed -lt 0) {
+        throw "$Description has an invalid nonnegative $FieldName."
+    }
+    return $parsed
+}
+
+function Convert-LedgerNonnegativeDouble(
+    [string]$Value,
+    [string]$FieldName,
+    [string]$Description,
+    [bool]$AllowEmpty = $false) {
+
+    if ([string]::IsNullOrWhiteSpace($Value)) {
+        if ($AllowEmpty) {
+            return $null
+        }
+        throw "$Description is missing $FieldName."
+    }
+
+    $parsed = [double]0.0
+    if (-not [double]::TryParse(
+            $Value.Trim(),
+            [System.Globalization.NumberStyles]::Float,
+            [System.Globalization.CultureInfo]::InvariantCulture,
+            [ref]$parsed) -or
+        [double]::IsNaN($parsed) -or
+        [double]::IsInfinity($parsed) -or
+        $parsed -lt 0.0) {
+        throw "$Description has an invalid nonnegative $FieldName."
+    }
+    return $parsed
+}
+
+function Convert-LedgerUtcTimestamp(
+    [string]$Value,
+    [string]$FieldName,
+    [string]$Description) {
+
+    $parsed = [DateTimeOffset]::MinValue
+    if ([string]::IsNullOrWhiteSpace($Value) -or
+        -not [DateTimeOffset]::TryParse(
+            $Value.Trim(),
+            [System.Globalization.CultureInfo]::InvariantCulture,
+            [System.Globalization.DateTimeStyles]::AssumeUniversal,
+            [ref]$parsed)) {
+        throw "$Description has an invalid $FieldName timestamp."
+    }
+    return $parsed.ToUniversalTime()
+}
+
+function Resolve-LedgerEvidenceFile(
+    [string]$RecordedPath,
+    [string]$RecordedSha256,
+    [string]$FieldName,
+    [string]$Description,
+    [bool]$AllowEmpty = $false) {
+
+    if ([string]::IsNullOrWhiteSpace($RecordedPath) -and
+        [string]::IsNullOrWhiteSpace($RecordedSha256) -and $AllowEmpty) {
+        return $null
+    }
+    if ([string]::IsNullOrWhiteSpace($RecordedPath)) {
+        throw "$Description is missing its $FieldName path."
+    }
+    $normalizedSha256 = $RecordedSha256.Trim().ToLowerInvariant()
+    if ($normalizedSha256 -notmatch '^[0-9a-f]{64}$') {
+        throw "$Description has an invalid $FieldName SHA-256."
+    }
+
+    $resolvedPath = if ([System.IO.Path]::IsPathRooted($RecordedPath)) {
+        [System.IO.Path]::GetFullPath($RecordedPath)
+    } else {
+        [System.IO.Path]::GetFullPath((Join-Path $repoRoot $RecordedPath))
+    }
+    if (-not (Test-Path -LiteralPath $resolvedPath -PathType Leaf)) {
+        throw "$Description $FieldName file does not exist: '$resolvedPath'."
+    }
+    $cacheKey = $resolvedPath.ToLowerInvariant()
+    if (-not $resultFileHashCache.ContainsKey($cacheKey)) {
+        $resultFileHashCache[$cacheKey] = Get-FileSha256Hex $resolvedPath
+    }
+    if ([string]$resultFileHashCache[$cacheKey] -cne $normalizedSha256) {
+        throw "$Description recorded $FieldName SHA-256 changed."
+    }
+
+    return [pscustomobject]@{
+        RecordedPath = $RecordedPath
+        ResolvedPath = $resolvedPath
+        Sha256 = $normalizedSha256
+    }
+}
+
+function Assert-RecoveryLedgerInputs(
+    $Ledger,
+    [hashtable]$ExpectedInputs,
+    [string]$Description) {
+
+    if ($null -eq $Ledger.PSObject.Properties["inputs"]) {
+        throw "$Description is missing hash-bound inputs."
+    }
+    $inputs = $Ledger.inputs
+    foreach ($fieldName in @($ExpectedInputs.Keys | Sort-Object)) {
+        $recorded = (Get-CsvField $inputs $fieldName).Trim().ToLowerInvariant()
+        if ($recorded -notmatch '^[0-9a-f]{64}$') {
+            throw "$Description has an invalid $fieldName SHA-256."
+        }
+        if ($recorded -cne [string]$ExpectedInputs[$fieldName]) {
+            throw "$Description input '$fieldName' does not match the selected checkpoint."
+        }
+    }
+}
+
+function Read-RecoveryLedgerJson([string]$Path, [string]$Description) {
+    $resolvedPath = Resolve-RepoPath $Path
+    try {
+        $ledger = Get-Content -LiteralPath $resolvedPath -Raw | ConvertFrom-Json
+    } catch {
+        throw ("Invalid {0} '{1}': {2}" -f
+            $Description, $resolvedPath, $_.Exception.Message)
+    }
+    if ([int](Get-CsvField $ledger "schema_version") -ne 1) {
+        throw "$Description has an unsupported schema_version; expected 1."
+    }
+    $sessionId = (Get-CsvField $ledger "session_id").Trim()
+    if ([string]::IsNullOrWhiteSpace($sessionId) -or
+        $sessionId -notmatch '^[A-Za-z0-9][A-Za-z0-9._-]*$') {
+        throw "$Description has an invalid session_id."
+    }
+    if ($null -eq $ledger.PSObject.Properties["rows"]) {
+        throw "$Description is missing its rows array."
+    }
+    return [pscustomobject]@{
+        Path = $resolvedPath
+        SessionId = $sessionId
+        Ledger = $ledger
+    }
 }
 
 function Get-TextSha256Hex([string[]]$Lines) {
@@ -833,8 +1001,16 @@ foreach ($diagnostic in @(Import-Csv -LiteralPath $verifierFullPath)) {
         }
 
         $schemaVersion = (Get-CsvField $diagnostic "result_schema_version").Trim()
-        if ($schemaVersion -ne "3") {
-            throw "Unsupported verifier result_schema_version '$schemaVersion'; expected 3."
+        if ($schemaVersion -ne "4") {
+            throw "Unsupported verifier result_schema_version '$schemaVersion'; expected 4."
+        }
+        foreach ($requiredSchemaFourField in @(
+                "mask_shape_valid", "masked_operand_shape_error")) {
+            if ($null -eq $diagnostic.PSObject.Properties[
+                    $requiredSchemaFourField]) {
+                throw ("Schema-4 verifier diagnostics are missing required " +
+                    "field '$requiredSchemaFourField'.")
+            }
         }
         $recordedManifestSha = (Get-CsvField $diagnostic "manifest_sha256").Trim().ToLowerInvariant()
         if ($recordedManifestSha -cne $manifestSha256) {
@@ -878,6 +1054,61 @@ foreach ($diagnostic in @(Import-Csv -LiteralPath $verifierFullPath)) {
         if ($diagnosticCandidateFunctionSha256 -notmatch '^[0-9a-f]{64}$') {
             throw ("Verifier candidate_sha256 is missing or invalid for " +
                 "manifest row '$($manifestState.Name)'.")
+        }
+
+        $diagnosticMaskShapeValid = [bool](Convert-ToBoolean `
+            (Get-CsvField $diagnostic "mask_shape_valid") `
+            "verifier.mask_shape_valid" $false)
+        $diagnosticMaskedOperandShapeError = (
+            Get-CsvField $diagnostic "masked_operand_shape_error").Trim()
+        $diagnosticMaskedImportIdentityError = (
+            Get-CsvField $diagnostic "masked_import_identity_error").Trim()
+        if ($diagnosticMaskShapeValid -and
+            -not [string]::IsNullOrWhiteSpace(
+                $diagnosticMaskedOperandShapeError)) {
+            throw ("Verifier reports mask_shape_valid=true with a masked " +
+                "operand-shape diagnostic for '$($manifestState.Name)'.")
+        }
+        if (-not $diagnosticMaskShapeValid -and
+            [string]::IsNullOrWhiteSpace(
+                $diagnosticMaskedOperandShapeError)) {
+            throw ("Verifier reports mask_shape_valid=false without a masked " +
+                "operand-shape diagnostic for '$($manifestState.Name)'.")
+        }
+        $diagnosticActualStatus = Normalize-ActualStatus (
+            Get-CsvField $diagnostic "actual_status")
+        if ($diagnosticActualStatus -eq "unavailable") {
+            $diagnosticActualStatus = Normalize-ActualStatus (
+                Get-CsvField $diagnostic "status")
+        }
+        $diagnosticMask = Read-Mask `
+            (Get-CsvField $manifestByKey[$key] "mask") `
+            $manifestState.Size $manifestState.Name
+        $diagnosticMaskBytes = @($diagnosticMask | Where-Object { $_ }).Count
+        if (-not $diagnosticMaskShapeValid -and
+            ($diagnosticActualStatus -ne "mismatch" -or
+                $diagnosticMaskBytes -eq 0)) {
+            throw ("Verifier reports inconsistent paired mask-shape metadata " +
+                "for '$($manifestState.Name)'.")
+        }
+        if ($diagnosticActualStatus -eq "match" -and
+            -not $diagnosticMaskShapeValid) {
+            throw ("Verifier reports an impossible match with invalid paired " +
+                "mask shape for '$($manifestState.Name)'.")
+        }
+        if (-not [string]::IsNullOrWhiteSpace(
+                $diagnosticMaskedImportIdentityError) -and
+            -not $diagnosticMaskedImportIdentityError.StartsWith(
+                "Masked import ", [System.StringComparison]::Ordinal)) {
+            throw ("Verifier reports an invalid masked_import_identity_error " +
+                "for '$($manifestState.Name)'.")
+        }
+        if (-not [string]::IsNullOrWhiteSpace(
+                $diagnosticMaskedImportIdentityError) -and
+            $diagnosticMaskedImportIdentityError -cne
+                $diagnosticMaskedOperandShapeError) {
+            throw ("Verifier masked import and operand-shape diagnostics " +
+                "disagree for '$($manifestState.Name)'.")
         }
 
         $verifierByKey[$key] = $diagnostic
@@ -1201,6 +1432,248 @@ $scannerOriginalDllSha256 = Get-FileSha256Hex $originalDllFullPath
 $scannerCandidateSha256 = Get-FileSha256Hex $candidateFullPath
 $scannerCandidateMapSha256 = Get-FileSha256Hex $candidateMapFullPath
 
+$checkpointInputHashes = @{
+    manifest_sha256 = $manifestSha256
+    verifier_results_sha256 = Get-FileSha256Hex $verifierFullPath
+    progress_metrics_summary_sha256 = Get-FileSha256Hex $progressMetricsSummaryFullPath
+    candidate_file_sha256 = $scannerCandidateSha256
+    candidate_map_sha256 = $scannerCandidateMapSha256
+    original_exe_sha256 = $scannerOriginalExeSha256
+    original_dll_sha256 = $scannerOriginalDllSha256
+}
+
+$sessionLaneLedgerFullPath = $null
+$sessionLaneSessionId = ""
+$sessionLaneByKey = @{}
+if (-not [string]::IsNullOrWhiteSpace($SessionLaneLedgerPath)) {
+    $sessionLaneRecord = Read-RecoveryLedgerJson `
+        $SessionLaneLedgerPath "Session lane ledger"
+    $sessionLaneLedgerFullPath = $sessionLaneRecord.Path
+    $sessionLaneSessionId = $sessionLaneRecord.SessionId
+    Assert-RecoveryLedgerInputs `
+        $sessionLaneRecord.Ledger $checkpointInputHashes "Session lane ledger"
+
+    foreach ($laneRow in @($sessionLaneRecord.Ledger.rows)) {
+        $program = Get-Program $laneRow
+        $rva = Convert-Number `
+            (Get-CsvField $laneRow "original_rva") "session lane original_rva"
+        $key = New-FunctionKey $program $rva
+        if ($sessionLaneByKey.ContainsKey($key)) {
+            throw ("Duplicate session lane row for {0} RVA 0x{1:x}." -f
+                $program, $rva)
+        }
+        if (-not $manifestByKey.ContainsKey($key)) {
+            throw "Session lane row '$key' has no manifest identity."
+        }
+        $manifestState = $manifestStateByKey[$key]
+        if ($manifestState.ExpectedStatus -ne "wip") {
+            throw "Session lane row '$($manifestState.Name)' is not expected_status=wip."
+        }
+        $rowName = (Get-CsvField $laneRow "name").Trim()
+        if ($rowName -cne $manifestState.Name) {
+            throw "Session lane name '$rowName' does not match '$($manifestState.Name)'."
+        }
+        $description = "Session lane row '$rowName'"
+        $state = (Get-CsvField $laneRow "state").Trim().ToLowerInvariant()
+        if ($state -notin @("active", "paused", "frozen", "closed")) {
+            throw "$description has invalid state '$state'."
+        }
+        $hypothesis = (Get-CsvField $laneRow "hypothesis").Trim()
+        if ([string]::IsNullOrWhiteSpace($hypothesis)) {
+            throw "$description is missing its hypothesis."
+        }
+
+        $startedUtc = Convert-LedgerUtcTimestamp `
+            (Get-CsvField $laneRow "started_utc") "started_utc" $description
+        $updatedUtc = Convert-LedgerUtcTimestamp `
+            (Get-CsvField $laneRow "updated_utc") "updated_utc" $description
+        if ($updatedUtc -lt $startedUtc) {
+            throw "$description updated_utc precedes started_utc."
+        }
+        $activeRecoveryMinutes = Convert-LedgerNonnegativeDouble `
+            (Get-CsvField $laneRow "active_recovery_minutes") `
+            "active_recovery_minutes" $description
+        $toolTimeMs = Convert-LedgerNonnegativeInt64 `
+            (Get-CsvField $laneRow "tool_time_ms") "tool_time_ms" $description
+        $meaningfulVariantCount = Convert-LedgerNonnegativeInt64 `
+            (Get-CsvField $laneRow "meaningful_variant_count") `
+            "meaningful_variant_count" $description
+        if ($state -eq "frozen" -and $meaningfulVariantCount -lt 8) {
+            throw "$description requires at least eight meaningful variants for session state frozen."
+        }
+
+        $evidence = Resolve-LedgerEvidenceFile `
+            (Get-CsvField $laneRow "evidence_path").Trim() `
+            (Get-CsvField $laneRow "evidence_sha256") `
+            "evidence" $description ($state -eq "active")
+        $source = Resolve-LedgerEvidenceFile `
+            (Get-CsvField $laneRow "source_path").Trim() `
+            (Get-CsvField $laneRow "source_sha256") `
+            "source" $description $false
+
+        if ($null -eq $laneRow.PSObject.Properties["residual"]) {
+            throw "$description is missing its residual record."
+        }
+        $residual = $laneRow.residual
+        $residualKind = (Get-CsvField $residual "kind").Trim().ToLowerInvariant()
+        if ($residualKind -ne "strict-linked") {
+            throw "$description has unsupported residual kind '$residualKind'."
+        }
+        $hardDiffCount = Convert-LedgerNonnegativeInt64 `
+            (Get-CsvField $residual "hard_diff_count") `
+            "residual hard_diff_count" $description
+        $comparedBytes = Convert-LedgerNonnegativeInt64 `
+            (Get-CsvField $residual "compared_bytes") `
+            "residual compared_bytes" $description
+        if ($comparedBytes -le 0 -or $hardDiffCount -gt $comparedBytes) {
+            throw "$description has an invalid strict-linked residual range."
+        }
+        if ($state -eq "closed" -and $hardDiffCount -ne 0) {
+            throw "$description state closed requires a zero hard residual."
+        }
+        if ($state -ne "closed" -and $hardDiffCount -eq 0) {
+            throw "$description with a zero hard residual must use state closed."
+        }
+        $candidateFunctionSha256 = (
+            Get-CsvField $residual "candidate_function_sha256").Trim().ToLowerInvariant()
+        if ($candidateFunctionSha256 -notmatch '^[0-9a-f]{64}$') {
+            throw "$description has an invalid residual candidate_function_sha256."
+        }
+
+        $sessionLaneByKey[$key] = [pscustomobject]@{
+            State = $state
+            Hypothesis = $hypothesis
+            StartedUtc = $startedUtc.ToString("o")
+            UpdatedUtc = $updatedUtc.ToString("o")
+            ActiveRecoveryMinutes = $activeRecoveryMinutes
+            ToolTimeMs = $toolTimeMs
+            MeaningfulVariantCount = $meaningfulVariantCount
+            EvidencePath = if ($null -ne $evidence) { $evidence.RecordedPath } else { "" }
+            EvidenceSha256 = if ($null -ne $evidence) { $evidence.Sha256 } else { "" }
+            SourcePath = $source.RecordedPath
+            SourceSha256 = $source.Sha256
+            ResidualKind = $residualKind
+            HardDiffCount = $hardDiffCount
+            ComparedBytes = $comparedBytes
+            CandidateFunctionSha256 = $candidateFunctionSha256
+        }
+    }
+}
+
+$readinessLedgerFullPath = $null
+$readinessSessionId = ""
+$readinessByKey = @{}
+if (-not [string]::IsNullOrWhiteSpace($ReadinessLedgerPath)) {
+    $readinessRecord = Read-RecoveryLedgerJson `
+        $ReadinessLedgerPath "Readiness ledger"
+    $readinessLedgerFullPath = $readinessRecord.Path
+    $readinessSessionId = $readinessRecord.SessionId
+    if (-not [string]::IsNullOrWhiteSpace($sessionLaneSessionId) -and
+        $readinessSessionId -cne $sessionLaneSessionId) {
+        throw "Readiness and session lane ledgers have different session_id values."
+    }
+    Assert-RecoveryLedgerInputs `
+        $readinessRecord.Ledger $checkpointInputHashes "Readiness ledger"
+
+    foreach ($readinessRow in @($readinessRecord.Ledger.rows)) {
+        $program = Get-Program $readinessRow
+        $rva = Convert-Number `
+            (Get-CsvField $readinessRow "original_rva") "readiness original_rva"
+        $key = New-FunctionKey $program $rva
+        if ($readinessByKey.ContainsKey($key)) {
+            throw ("Duplicate readiness row for {0} RVA 0x{1:x}." -f
+                $program, $rva)
+        }
+        if (-not $manifestByKey.ContainsKey($key)) {
+            throw "Readiness row '$key' has no manifest identity."
+        }
+        $manifestState = $manifestStateByKey[$key]
+        if ($manifestState.ExpectedStatus -ne "wip") {
+            throw "Readiness row '$($manifestState.Name)' is not expected_status=wip."
+        }
+        $rowName = (Get-CsvField $readinessRow "name").Trim()
+        if ($rowName -cne $manifestState.Name) {
+            throw "Readiness name '$rowName' does not match '$($manifestState.Name)'."
+        }
+        $description = "Readiness row '$rowName'"
+        $classification = (
+            Get-CsvField $readinessRow "readiness").Trim().ToLowerInvariant()
+        if ($classification -notin @("ready", "needs-implementation", "blocked")) {
+            throw "$description has invalid readiness '$classification'."
+        }
+        $dependencyState = (
+            Get-CsvField $readinessRow "dependency_state").Trim().ToLowerInvariant()
+        if ($dependencyState -notin @("ready", "incomplete", "blocked")) {
+            throw "$description has invalid dependency_state '$dependencyState'."
+        }
+        if ($classification -eq "ready" -and $dependencyState -ne "ready") {
+            throw "$description cannot be ready while dependencies are '$dependencyState'."
+        }
+        $reason = (Get-CsvField $readinessRow "reason").Trim()
+        if ([string]::IsNullOrWhiteSpace($reason)) {
+            throw "$description is missing its reason."
+        }
+        $templateDefaultValue = Convert-ToBoolean `
+            (Get-CsvField $readinessRow "template_default") `
+            "readiness.template_default" $true
+        $templateDefault = $null -ne $templateDefaultValue -and
+            [bool]$templateDefaultValue
+        if ($templateDefault -and
+            ($classification -ne "needs-implementation" -or
+                $dependencyState -ne "incomplete")) {
+            throw ("$description may use template_default only for " +
+                "needs-implementation/incomplete fail-closed state.")
+        }
+        $evidence = Resolve-LedgerEvidenceFile `
+            (Get-CsvField $readinessRow "evidence_path").Trim() `
+            (Get-CsvField $readinessRow "evidence_sha256") `
+            "evidence" $description $templateDefault
+
+        $confidence = Convert-LedgerNonnegativeDouble `
+            (Get-CsvField $readinessRow "confidence") `
+            "confidence" $description $true
+        if ($null -ne $confidence -and $confidence -gt 1.0) {
+            throw "$description confidence must be at most one."
+        }
+        $effort = Convert-LedgerNonnegativeDouble `
+            (Get-CsvField $readinessRow "effort") `
+            "effort" $description $true
+        if ($null -ne $effort -and $effort -le 0.0) {
+            throw "$description effort must be greater than zero."
+        }
+        $candidateBodyBytesText = (Get-CsvField `
+            $readinessRow "candidate_body_bytes").Trim()
+        $candidateBodyBytes = if ([string]::IsNullOrWhiteSpace($candidateBodyBytesText)) {
+            $null
+        } else {
+            Convert-LedgerNonnegativeInt64 `
+                $candidateBodyBytesText "candidate_body_bytes" $description
+        }
+        $candidateInstructionText = (Get-CsvField `
+            $readinessRow "candidate_instruction_count").Trim()
+        $candidateInstructionCount = if (
+            [string]::IsNullOrWhiteSpace($candidateInstructionText)) {
+            $null
+        } else {
+            Convert-LedgerNonnegativeInt64 `
+                $candidateInstructionText "candidate_instruction_count" $description
+        }
+
+        $readinessByKey[$key] = [pscustomobject]@{
+            Classification = $classification
+            DependencyState = $dependencyState
+            Reason = $reason
+            TemplateDefault = $templateDefault
+            EvidencePath = if ($null -ne $evidence) { $evidence.RecordedPath } else { "" }
+            EvidenceSha256 = if ($null -ne $evidence) { $evidence.Sha256 } else { "" }
+            Confidence = $confidence
+            Effort = $effort
+            CandidateBodyBytes = $candidateBodyBytes
+            CandidateInstructionCount = $candidateInstructionCount
+        }
+    }
+}
+
 function Get-ProductReachability(
     $ManifestRow,
     $VerifierRow,
@@ -1230,6 +1703,7 @@ function Get-ProductReachability(
 }
 
 $results = @()
+$missingRequiredReadiness = New-Object System.Collections.Generic.List[string]
 foreach ($row in $wipRows) {
     $program = Get-Program $row
     $originalRva = Convert-Number (Get-CsvField $row "original_rva") "manifest.original_rva"
@@ -1240,6 +1714,16 @@ foreach ($row in $wipRows) {
     $yieldInstructions = [int]$metric.Instructions
     $verifier = if ($verifierByKey.ContainsKey($key)) { $verifierByKey[$key] } else { $null }
     $frozenMetadata = if ($frozenByKey.ContainsKey($key)) { $frozenByKey[$key] } else { $null }
+    $sessionLaneMetadata = if ($sessionLaneByKey.ContainsKey($key)) {
+        $sessionLaneByKey[$key]
+    } else {
+        $null
+    }
+    $readinessMetadata = if ($readinessByKey.ContainsKey($key)) {
+        $readinessByKey[$key]
+    } else {
+        $null
+    }
 
     $implementationKind = (Get-CsvField $row "implementation_kind").Trim().ToLowerInvariant()
     if ([string]::IsNullOrWhiteSpace($implementationKind)) {
@@ -1272,10 +1756,17 @@ foreach ($row in $wipRows) {
         (Get-CsvField $verifier "promotion_ready")) "verifier.promotion_ready" $true
     $promotionReady = $null -ne $promotionReadyValue -and [bool]$promotionReadyValue
     $verifierError = (Get-CsvField $verifier "error_message").Trim()
+    $maskShapeValid = [bool](Convert-ToBoolean (
+        Get-CsvField $verifier "mask_shape_valid") `
+        "verifier.mask_shape_valid" $false)
+    $maskedOperandShapeError = (
+        Get-CsvField $verifier "masked_operand_shape_error").Trim()
     $maskedImportIdentityError = (
         Get-CsvField $verifier "masked_import_identity_error").Trim()
     $verifierBlocked = $verifierActualStatus -eq "error" -or
         -not [string]::IsNullOrWhiteSpace($verifierError) -or
+        -not $maskShapeValid -or
+        -not [string]::IsNullOrWhiteSpace($maskedOperandShapeError) -or
         -not [string]::IsNullOrWhiteSpace($maskedImportIdentityError)
 
     $status = "OK"
@@ -1372,6 +1863,68 @@ foreach ($row in $wipRows) {
                 $hardComparedBytes)
         }
     }
+    if ($null -ne $sessionLaneMetadata) {
+        if ($status -ne "OK") {
+            throw ("Session lane row '$name' could not reproduce its strict " +
+                "linked residual: $status")
+        }
+        if ($sessionLaneMetadata.CandidateFunctionSha256 -cne
+                $candidateFunctionSha256) {
+            throw ("Session lane row '$name' candidate function SHA-256 " +
+                "changed; refresh or close the session evidence.")
+        }
+        if ([int64]$sessionLaneMetadata.HardDiffCount -ne
+                [int64]$hardDiffCount -or
+            [int64]$sessionLaneMetadata.ComparedBytes -ne
+                [int64]$hardComparedBytes) {
+            throw (("Session lane row '$name' strict residual changed: " +
+                "recorded {0}/{1}, current {2}/{3}. Refresh or close the " +
+                "session evidence.") -f
+                $sessionLaneMetadata.HardDiffCount,
+                $sessionLaneMetadata.ComparedBytes,
+                $hardDiffCount,
+                $hardComparedBytes)
+        }
+        if ($sessionLaneMetadata.State -eq "closed" -and
+            $hardDiffCount -ne 0) {
+            throw "Session lane row '$name' is closed but is not a strict match."
+        }
+        if ($sessionLaneMetadata.State -ne "closed" -and
+            $hardDiffCount -eq 0) {
+            throw ("Session lane row '$name' is now a strict match and must " +
+                "use state closed.")
+        }
+    }
+
+    $readinessClassification = if ($null -ne $readinessMetadata) {
+        $readinessMetadata.Classification
+    } elseif ($AllowHeuristicReadiness) {
+        "ready"
+    } else {
+        "unclassified"
+    }
+    $readinessSource = if ($null -ne $readinessMetadata) {
+        "readiness-ledger"
+    } elseif ($AllowHeuristicReadiness) {
+        "heuristic-diagnostic"
+    } else {
+        "missing"
+    }
+    $readinessDependencyState = if ($null -ne $readinessMetadata) {
+        $readinessMetadata.DependencyState
+    } elseif ($AllowHeuristicReadiness) {
+        "ready"
+    } else {
+        ""
+    }
+    $readinessReason = if ($null -ne $readinessMetadata) {
+        $readinessMetadata.Reason
+    } elseif ($AllowHeuristicReadiness) {
+        "Explicit compatibility override: historical residual heuristic."
+    } else {
+        "No checkpoint-bound readiness review was supplied."
+    }
+
     $confidence = Get-DefaultConfidence `
         $name $hardResidualClass $status $verifierActualStatus $promotionReady `
         $productReachable $verifierBlocked
@@ -1386,6 +1939,16 @@ foreach ($row in $wipRows) {
     if ($null -ne $frozenMetadata -and $null -ne $frozenMetadata.Effort) {
         $effort = [double]$frozenMetadata.Effort
         $effortSource = "metadata"
+    }
+    if ($null -ne $readinessMetadata -and
+        $null -ne $readinessMetadata.Confidence) {
+        $confidence = [double]$readinessMetadata.Confidence
+        $confidenceSource = "readiness-ledger"
+    }
+    if ($null -ne $readinessMetadata -and
+        $null -ne $readinessMetadata.Effort) {
+        $effort = [double]$readinessMetadata.Effort
+        $effortSource = "readiness-ledger"
     }
 
     $opportunityScore = if ($effort -gt 0.0) {
@@ -1412,6 +1975,24 @@ foreach ($row in $wipRows) {
     }
     if ($yieldInstructions -le 0) {
         $portfolioExclusions += "zero instruction yield"
+    }
+    if ($null -ne $sessionLaneMetadata -and
+        $sessionLaneMetadata.State -in @("paused", "frozen", "closed")) {
+        $portfolioExclusions += ("session lane is {0}" -f
+            $sessionLaneMetadata.State)
+    }
+    $readinessRequired = ($portfolioExclusions.Count -eq 0)
+    if ($readinessClassification -ne "ready") {
+        if ($readinessClassification -eq "unclassified") {
+            $portfolioExclusions += "checkpoint-bound readiness metadata is required"
+            if ($readinessRequired) {
+                $missingRequiredReadiness.Add(("{0} {1} ({2})" -f
+                    $program, ("0x{0:x}" -f $originalRva), $name))
+            }
+        } else {
+            $portfolioExclusions += ("readiness is {0}" -f
+                $readinessClassification)
+        }
     }
     $portfolioEligible = ($portfolioExclusions.Count -eq 0)
     $queueScore = if ($portfolioEligible) { $opportunityScore } else { [double]0.0 }
@@ -1462,8 +2043,123 @@ foreach ($row in $wipRows) {
         PortfolioSelected = $false
         PortfolioOrder = ""
         PortfolioCumulativeInstructions = ""
+        AssignmentId = ""
+        AssignmentRole = ""
+        AssignmentPrimaryName = ""
+        AssignmentPrimaryLane = ""
+        AssignmentAlternateName = ""
+        AssignmentAlternateLane = ""
         PortfolioEligible = $portfolioEligible
         PortfolioExclusionReason = $portfolioExclusions -join "; "
+
+        Readiness = $readinessClassification
+        ReadinessSource = $readinessSource
+        ReadinessDependencyState = $readinessDependencyState
+        ReadinessReason = $readinessReason
+        ReadinessTemplateDefault = if ($null -ne $readinessMetadata) {
+            $readinessMetadata.TemplateDefault
+        } else {
+            ""
+        }
+        ReadinessEvidencePath = if ($null -ne $readinessMetadata) {
+            $readinessMetadata.EvidencePath
+        } else {
+            ""
+        }
+        ReadinessEvidenceSha256 = if ($null -ne $readinessMetadata) {
+            $readinessMetadata.EvidenceSha256
+        } else {
+            ""
+        }
+        ReadinessCandidateBodyBytes = if ($null -ne $readinessMetadata -and
+            $null -ne $readinessMetadata.CandidateBodyBytes) {
+            $readinessMetadata.CandidateBodyBytes
+        } else {
+            ""
+        }
+        ReadinessCandidateInstructionCount = if (
+            $null -ne $readinessMetadata -and
+            $null -ne $readinessMetadata.CandidateInstructionCount) {
+            $readinessMetadata.CandidateInstructionCount
+        } else {
+            ""
+        }
+
+        SessionLaneState = if ($null -ne $sessionLaneMetadata) {
+            $sessionLaneMetadata.State
+        } else {
+            ""
+        }
+        SessionLaneHypothesis = if ($null -ne $sessionLaneMetadata) {
+            $sessionLaneMetadata.Hypothesis
+        } else {
+            ""
+        }
+        SessionLaneStartedUtc = if ($null -ne $sessionLaneMetadata) {
+            $sessionLaneMetadata.StartedUtc
+        } else {
+            ""
+        }
+        SessionLaneUpdatedUtc = if ($null -ne $sessionLaneMetadata) {
+            $sessionLaneMetadata.UpdatedUtc
+        } else {
+            ""
+        }
+        SessionLaneActiveRecoveryMinutes = if ($null -ne $sessionLaneMetadata) {
+            $sessionLaneMetadata.ActiveRecoveryMinutes
+        } else {
+            ""
+        }
+        SessionLaneToolTimeMs = if ($null -ne $sessionLaneMetadata) {
+            $sessionLaneMetadata.ToolTimeMs
+        } else {
+            ""
+        }
+        SessionLaneMeaningfulVariantCount = if ($null -ne $sessionLaneMetadata) {
+            $sessionLaneMetadata.MeaningfulVariantCount
+        } else {
+            ""
+        }
+        SessionLaneEvidencePath = if ($null -ne $sessionLaneMetadata) {
+            $sessionLaneMetadata.EvidencePath
+        } else {
+            ""
+        }
+        SessionLaneEvidenceSha256 = if ($null -ne $sessionLaneMetadata) {
+            $sessionLaneMetadata.EvidenceSha256
+        } else {
+            ""
+        }
+        SessionLaneSourcePath = if ($null -ne $sessionLaneMetadata) {
+            $sessionLaneMetadata.SourcePath
+        } else {
+            ""
+        }
+        SessionLaneSourceSha256 = if ($null -ne $sessionLaneMetadata) {
+            $sessionLaneMetadata.SourceSha256
+        } else {
+            ""
+        }
+        SessionLaneResidualKind = if ($null -ne $sessionLaneMetadata) {
+            $sessionLaneMetadata.ResidualKind
+        } else {
+            ""
+        }
+        SessionLaneBoundHardDiffCount = if ($null -ne $sessionLaneMetadata) {
+            $sessionLaneMetadata.HardDiffCount
+        } else {
+            ""
+        }
+        SessionLaneBoundComparedBytes = if ($null -ne $sessionLaneMetadata) {
+            $sessionLaneMetadata.ComparedBytes
+        } else {
+            ""
+        }
+        SessionLaneCandidateFunctionSha256 = if ($null -ne $sessionLaneMetadata) {
+            $sessionLaneMetadata.CandidateFunctionSha256
+        } else {
+            ""
+        }
 
         Frozen = $frozen
         FreezeDate = if ($null -ne $frozenMetadata) { $frozenMetadata.FreezeDate } else { "" }
@@ -1533,6 +2229,8 @@ foreach ($row in $wipRows) {
         VerificationStatus = $verificationStatus
         PromotionReady = $promotionReady
         VerifierBlocked = $verifierBlocked
+        MaskShapeValid = $maskShapeValid
+        MaskedOperandShapeError = $maskedOperandShapeError
         VerifierFirstDiff = Get-CsvField $verifier "first_diff"
         VerifierError = $verifierError
         MaskedImportIdentityError = $maskedImportIdentityError
@@ -1591,19 +2289,104 @@ $portfolioTarget = if ($PortfolioTargetInstructions -gt 0) {
 
 $portfolioInstructions = 0
 $portfolioCount = 0
+$portfolioSelectionOrder = 0
+$assignments = @()
+$incompleteAssignmentCount = 0
 if ($portfolioTarget -gt 0) {
-    foreach ($item in $queue) {
-        if ($portfolioInstructions -ge $portfolioTarget) {
-            break
+    $remainingQueue = New-Object 'System.Collections.Generic.List[object]'
+    foreach ($queueItem in $queue) {
+        $remainingQueue.Add($queueItem)
+    }
+
+    while ($portfolioInstructions -lt $portfolioTarget -and
+        $remainingQueue.Count -gt 0) {
+        $primary = $remainingQueue[0]
+        $remainingQueue.RemoveAt(0)
+
+        $alternate = $null
+        $alternateIndex = -1
+        for ($index = 0; $index -lt $remainingQueue.Count; $index++) {
+            if ($remainingQueue[$index].Lane -ceq $primary.Lane) {
+                $alternateIndex = $index
+                break
+            }
+        }
+        if ($alternateIndex -lt 0 -and $remainingQueue.Count -gt 0) {
+            $alternateIndex = 0
+        }
+        if ($alternateIndex -ge 0) {
+            $alternate = $remainingQueue[$alternateIndex]
+            $remainingQueue.RemoveAt($alternateIndex)
         }
 
-        $portfolioCount++
-        $portfolioInstructions += [int]$item.YieldInstructions
-        $item.PortfolioSelected = $true
-        $item.PortfolioOrder = $portfolioCount
-        $item.PortfolioCumulativeInstructions = $portfolioInstructions
+        $assignmentNumber = $assignments.Count + 1
+        $assignmentId = "A{0:d3}" -f $assignmentNumber
+        $alternateName = if ($null -ne $alternate) { $alternate.Name } else { "" }
+        $alternateLane = if ($null -ne $alternate) { $alternate.Lane } else { "" }
+
+        $portfolioSelectionOrder++
+        $portfolioInstructions += [int]$primary.YieldInstructions
+        $primary.PortfolioSelected = $true
+        $primary.PortfolioOrder = $portfolioSelectionOrder
+        $primary.PortfolioCumulativeInstructions = $portfolioInstructions
+        $primary.AssignmentId = $assignmentId
+        $primary.AssignmentRole = "primary"
+        $primary.AssignmentPrimaryName = $primary.Name
+        $primary.AssignmentPrimaryLane = $primary.Lane
+        $primary.AssignmentAlternateName = $alternateName
+        $primary.AssignmentAlternateLane = $alternateLane
+
+        if ($null -ne $alternate) {
+            $portfolioSelectionOrder++
+            $portfolioInstructions += [int]$alternate.YieldInstructions
+            $alternate.PortfolioSelected = $true
+            $alternate.PortfolioOrder = $portfolioSelectionOrder
+            $alternate.PortfolioCumulativeInstructions = $portfolioInstructions
+            $alternate.AssignmentId = $assignmentId
+            $alternate.AssignmentRole = "alternate"
+            $alternate.AssignmentPrimaryName = $primary.Name
+            $alternate.AssignmentPrimaryLane = $primary.Lane
+            $alternate.AssignmentAlternateName = $alternate.Name
+            $alternate.AssignmentAlternateLane = $alternate.Lane
+        } else {
+            $incompleteAssignmentCount++
+        }
+
+        $assignmentInstructions = [int]$primary.YieldInstructions
+        if ($null -ne $alternate) {
+            $assignmentInstructions += [int]$alternate.YieldInstructions
+        }
+        $assignments += [pscustomobject][ordered]@{
+            AssignmentId = $assignmentId
+            PrimaryQueueRank = $primary.QueueRank
+            PrimaryName = $primary.Name
+            PrimaryLane = $primary.Lane
+            PrimaryOriginalRva = $primary.OriginalRva
+            PrimaryYieldInstructions = $primary.YieldInstructions
+            AlternateQueueRank = if ($null -ne $alternate) {
+                $alternate.QueueRank
+            } else {
+                ""
+            }
+            AlternateName = $alternateName
+            AlternateLane = $alternateLane
+            AlternateOriginalRva = if ($null -ne $alternate) {
+                $alternate.OriginalRva
+            } else {
+                ""
+            }
+            AlternateYieldInstructions = if ($null -ne $alternate) {
+                $alternate.YieldInstructions
+            } else {
+                ""
+            }
+            AssignmentInstructions = $assignmentInstructions
+            PortfolioCumulativeInstructions = $portfolioInstructions
+            Complete = $null -ne $alternate
+        }
     }
 }
+$portfolioCount = $portfolioSelectionOrder
 
 $sorted = @($results | Sort-Object `
     @{ Expression = "Frozen"; Ascending = $true },
@@ -1613,6 +2396,79 @@ $sorted = @($results | Sort-Object `
     @{ Expression = "Name"; Ascending = $true })
 $csvPath = Join-Path $outputFullPath "wip-residual-dashboard.csv"
 $mdPath = Join-Path $outputFullPath "wip-residual-dashboard.md"
+$assignmentsCsvPath = Join-Path $outputFullPath "wip-lane-assignments.csv"
+$sessionLaneTemplatePath = Join-Path $outputFullPath `
+    "session-lane-ledger.template.json"
+$readinessTemplatePath = Join-Path $outputFullPath `
+    "readiness-ledger.template.json"
+
+$templateSessionId = "checkpoint-{0}-{1}" -f
+    $checkpointInputHashes.progress_metrics_summary_sha256.Substring(0, 12),
+    $checkpointInputHashes.candidate_file_sha256.Substring(0, 12)
+$templateInputs = [pscustomobject][ordered]@{
+    manifest_sha256 = $checkpointInputHashes.manifest_sha256
+    verifier_results_sha256 = $checkpointInputHashes.verifier_results_sha256
+    progress_metrics_summary_sha256 = `
+        $checkpointInputHashes.progress_metrics_summary_sha256
+    candidate_file_sha256 = $checkpointInputHashes.candidate_file_sha256
+    candidate_map_sha256 = $checkpointInputHashes.candidate_map_sha256
+    original_exe_sha256 = $checkpointInputHashes.original_exe_sha256
+    original_dll_sha256 = $checkpointInputHashes.original_dll_sha256
+}
+$sessionLaneTemplate = [pscustomobject][ordered]@{
+    schema_version = 1
+    session_id = $templateSessionId
+    inputs = $templateInputs
+    row_template = [pscustomobject][ordered]@{
+        program = ""
+        original_rva = ""
+        name = ""
+        state = "active"
+        hypothesis = ""
+        started_utc = ""
+        updated_utc = ""
+        active_recovery_minutes = 0
+        tool_time_ms = 0
+        meaningful_variant_count = 0
+        evidence_path = ""
+        evidence_sha256 = ""
+        source_path = ""
+        source_sha256 = ""
+        residual = [pscustomobject][ordered]@{
+            kind = "strict-linked"
+            hard_diff_count = 0
+            compared_bytes = 0
+            candidate_function_sha256 = ""
+        }
+    }
+    rows = @()
+}
+$readinessTemplateRows = @()
+foreach ($templateState in @($manifestStateByKey.Values |
+        Where-Object { $_.ExpectedStatus -eq "wip" } |
+        Sort-Object Key)) {
+    $readinessTemplateRows += [pscustomobject][ordered]@{
+        program = $templateState.Program
+        original_rva = "0x{0:x}" -f $templateState.OriginalRva
+        name = $templateState.Name
+        readiness = "needs-implementation"
+        dependency_state = "incomplete"
+        reason = "Template default: evidence-backed readiness review is incomplete."
+        template_default = $true
+        evidence_path = ""
+        evidence_sha256 = ""
+        confidence = ""
+        effort = ""
+        candidate_body_bytes = ""
+        candidate_instruction_count = ""
+    }
+}
+$readinessTemplate = [pscustomobject][ordered]@{
+    schema_version = 1
+    session_id = $templateSessionId
+    inputs = $templateInputs
+    rows = $readinessTemplateRows
+}
 
 $topRows = @($sorted | Select-Object -First $Top)
 $summary = [ordered]@{
@@ -1627,6 +2483,31 @@ $summary = [ordered]@{
     NearRows = @($results | Where-Object { $_.HardResidualClass -eq "near" }).Count
     SmallRows = @($results | Where-Object { $_.HardResidualClass -eq "small" }).Count
     FrozenRows = @($results | Where-Object { $_.Frozen }).Count
+    SessionActiveRows = @($results | Where-Object {
+        $_.SessionLaneState -eq "active"
+    }).Count
+    SessionPausedRows = @($results | Where-Object {
+        $_.SessionLaneState -eq "paused"
+    }).Count
+    SessionFrozenRows = @($results | Where-Object {
+        $_.SessionLaneState -eq "frozen"
+    }).Count
+    SessionClosedRows = @($results | Where-Object {
+        $_.SessionLaneState -eq "closed"
+    }).Count
+    ReadinessReadyRows = @($results | Where-Object {
+        $_.Readiness -eq "ready"
+    }).Count
+    ReadinessNeedsImplementationRows = @($results | Where-Object {
+        $_.Readiness -eq "needs-implementation"
+    }).Count
+    ReadinessBlockedRows = @($results | Where-Object {
+        $_.Readiness -eq "blocked"
+    }).Count
+    ReadinessUnclassifiedRows = @($results | Where-Object {
+        $_.Readiness -eq "unclassified"
+    }).Count
+    MissingRequiredReadinessRows = $missingRequiredReadiness.Count
     PortfolioEligibleRows = @($results | Where-Object {
         $_.PortfolioEligible
     }).Count
@@ -1643,6 +2524,9 @@ $summary = [ordered]@{
     PortfolioTargetInstructions = $portfolioTarget
     PortfolioSelectedRows = $portfolioCount
     PortfolioSelectedInstructions = $portfolioInstructions
+    PortfolioAssignments = @($assignments).Count
+    CompleteAssignments = @($assignments | Where-Object { $_.Complete }).Count
+    IncompleteAssignments = $incompleteAssignmentCount
     PortfolioShortfallInstructions = [System.Math]::Max(
         0, $portfolioTarget - $portfolioInstructions)
     VerifierDiagnostics = if ($null -ne $verifierFullPath) { $verifierFullPath } else { "unavailable" }
@@ -1652,6 +2536,20 @@ $summary = [ordered]@{
         "unavailable"
     }
     FrozenMetadata = if ($null -ne $frozenFullPath) { $frozenFullPath } else { "unavailable" }
+    SessionLaneMetadata = if ($null -ne $sessionLaneLedgerFullPath) {
+        $sessionLaneLedgerFullPath
+    } else {
+        "unavailable"
+    }
+    ReadinessMetadata = if ($null -ne $readinessLedgerFullPath) {
+        $readinessLedgerFullPath
+    } elseif ($AllowHeuristicReadiness) {
+        "heuristic-diagnostic override"
+    } else {
+        "unavailable"
+    }
+    SessionLaneSeedTemplate = $sessionLaneTemplatePath
+    ReadinessSeedTemplate = $readinessTemplatePath
 }
 
 $markdown = New-Object System.Collections.Generic.List[string]
@@ -1666,6 +2564,22 @@ $markdown.Add("## Summary")
 $markdown.Add("")
 foreach ($summaryKey in $summary.Keys) {
     $markdown.Add(("- {0}: ``{1}``" -f $summaryKey, $summary[$summaryKey]))
+}
+$markdown.Add("")
+$markdown.Add("## Primary and Alternate Lane Assignments")
+$markdown.Add("")
+$markdown.Add("| Assignment | Primary | Primary lane | Alternate | Alternate lane | Instructions | Cumulative |")
+$markdown.Add("|---|---|---|---|---|---:|---:|")
+foreach ($assignment in $assignments) {
+    $markdown.Add((
+        "| {0} | ``{1}`` | {2} | ``{3}`` | {4} | {5} | {6} |" -f
+        $assignment.AssignmentId,
+        $assignment.PrimaryName,
+        $assignment.PrimaryLane,
+        $assignment.AlternateName,
+        $assignment.AlternateLane,
+        $assignment.AssignmentInstructions,
+        $assignment.PortfolioCumulativeInstructions))
 }
 $markdown.Add("")
 $markdown.Add(("## Top {0} Ranked Targets" -f $Top))
@@ -1694,9 +2608,13 @@ foreach ($item in $topRows) {
 }
 $markdown.Add("")
 $markdown.Add(("CSV output: ``{0}``" -f $csvPath))
+$markdown.Add(("Assignment CSV output: ``{0}``" -f $assignmentsCsvPath))
 
 [void][System.IO.Directory]::CreateDirectory($outputFullPath)
 Export-CsvAtomically -Rows $sorted -Path $csvPath
+Export-CsvAtomically -Rows @($assignments) -Path $assignmentsCsvPath
+Write-JsonAtomically -Value $sessionLaneTemplate -Path $sessionLaneTemplatePath
+Write-JsonAtomically -Value $readinessTemplate -Path $readinessTemplatePath
 Write-LinesAtomically -Lines $markdown.ToArray() -Path $mdPath
 
 Write-Host "WIP residual dashboard"
@@ -1710,7 +2628,12 @@ Write-Host ("  Portfolio target:      {0} instructions ({1:n2}x)" -f
     $portfolioTarget, $PortfolioMultiplier)
 Write-Host ("  Portfolio selected:    {0} rows / {1} instructions" -f
     $portfolioCount, $portfolioInstructions)
+Write-Host ("  Lane assignments:      {0} ({1} incomplete)" -f
+    @($assignments).Count, $incompleteAssignmentCount)
 Write-Host ("  CSV:                   {0}" -f $csvPath)
+Write-Host ("  Assignments:           {0}" -f $assignmentsCsvPath)
+Write-Host ("  Session seed:          {0}" -f $sessionLaneTemplatePath)
+Write-Host ("  Readiness seed:        {0}" -f $readinessTemplatePath)
 Write-Host ("  Markdown:              {0}" -f $mdPath)
 Write-Host ""
 $topRows |
@@ -1719,12 +2642,27 @@ $topRows |
         Frozen, PortfolioSelected |
     Format-Table -AutoSize
 
+if ($missingRequiredReadiness.Count -gt 0) {
+    throw (("Checkpoint-bound readiness metadata is required for {0} viable " +
+        "WIP row(s): {1}. Supply -ReadinessLedgerPath, or use " +
+        "-AllowHeuristicReadiness for explicit compatibility diagnostics " +
+        "only.") -f
+        $missingRequiredReadiness.Count,
+        ($missingRequiredReadiness -join "; "))
+}
+if ($incompleteAssignmentCount -gt 0 -and
+    -not $AllowIncompleteAssignments) {
+    throw (("Recovery portfolio contains {0} incomplete primary/alternate " +
+        "lane assignment(s). Add another ready row or use " +
+        "-AllowIncompleteAssignments for diagnostics only.") -f
+        $incompleteAssignmentCount)
+}
 if ($summary.PortfolioShortfallInstructions -gt 0 -and
     -not $AllowPortfolioShortfall) {
-    throw ("Recovery portfolio is short by {0} instruction(s): selected {1} " +
+    throw (("Recovery portfolio is short by {0} instruction(s): selected {1} " +
         "of the required {2}. Add viable WIP rows, revisit a lane only with " +
         "its required evidence, or use -AllowPortfolioShortfall for " +
-        "diagnostics only." -f
+        "diagnostics only.") -f
         $summary.PortfolioShortfallInstructions,
         $portfolioInstructions,
         $portfolioTarget)
