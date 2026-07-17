@@ -91,6 +91,7 @@ src/otwin/river/river_choice_loss_summary_20260605.cpp
 src/otwin/river/river_crossing_backdrop_dispatch.cpp
 src/otwin/river/river_crossing_choice_dialog_runtime.cpp
 src/otwin/river/river_crossing_choice_runtime.cpp
+src/otwin/river/river_crossing_help_dialog_runtime.cpp
 src/otwin/river/river_crossing_outcomes_runtime.cpp
 src/otwin/river/river_crossing_overlay_update.cpp
 src/otwin/river/river_crossing_progress.cpp

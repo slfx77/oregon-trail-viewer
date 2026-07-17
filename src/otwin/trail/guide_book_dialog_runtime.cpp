@@ -1,201 +1,220 @@
-// Product semantic WIP for OtGuideBookDialogProc @ 0x00409e50.
+// Compile-oriented semantic proposal for the original Guide Book translation
+// unit at Oregon32.exe 0x00409e50..0x0040b4b0.
 //
-// The original callback owns twelve positioned bitmaps, presents one of 73
-// guide-book pages, and coordinates the optional spoken-page controls.  This
-// source keeps that real dialog state machine and its Win32 stdcall ABI in
-// ordinary C++; source-shape and window-placement recovery remain future work.
+// This is an ignored planning artifact.  It deliberately contains no ASM,
+// _emit, naked functions, embedded instruction bytes, raw-address calls, or
+// storage-class codegen shaping.  It has not been
+// installed into the Product graph or built while the shared runner is active.
 
 #if !defined(_MSC_VER) || !defined(_M_IX86)
-#error "This product source must be compiled with 32-bit MSVC."
+#error "This Product proposal requires 32-bit Visual C++."
 #endif
 
 #include <stdlib.h>
 #include <string.h>
 
-#pragma intrinsic(strlen, strcat)
+#pragma intrinsic(memset, strcpy, strcat, strlen)
 
-extern "C" void* g_appInstance;
-extern "C" void* g_resourceModule;
-extern "C" void* g_gamePalette;
-extern "C" void* g_sharedDialogBackgroundBrush_004390c0;
-extern "C" void* g_optionMenuFont_004390d4_00405320;
-extern "C" void* g_dialogFont_004390d8_00405320;
-extern "C" int g_appBusyCursorActive_Product_004034d0;
-extern "C" int g_waveAudioEnabled;
-extern "C" int g_waveAudioAvailable;
+typedef void* OtGuideHandle;
+typedef const void* OtGuideResourceName;
 
-extern "C" __declspec(dllimport) void* __stdcall BeginPaint(
-    void* window,
-    void* paint);
-extern "C" __declspec(dllimport) int __stdcall EndPaint(
-    void* window,
-    const void* paint);
-extern "C" __declspec(dllimport) void* __stdcall SelectPalette(
-    void* dc,
-    void* palette,
-    int force_background);
-extern "C" __declspec(dllimport) unsigned int __stdcall RealizePalette(
-    void* dc);
-extern "C" __declspec(dllimport) void* __stdcall LoadCursorA(
-    void* instance,
-    const void* cursor_name);
-extern "C" __declspec(dllimport) void* __stdcall SetCursor(void* cursor);
-extern "C" __declspec(dllimport) int __stdcall GetUpdateRect(
-    void* window,
-    void* rect,
-    int erase);
-extern "C" __declspec(dllimport) int __stdcall FillRect(
-    void* dc,
-    const void* rect,
-    void* brush);
-extern "C" __declspec(dllimport) int __stdcall GetClientRect(
-    void* window,
-    void* rect);
+struct OtGuidePoint {
+    long x;
+    long y;
+};
+
+struct OtGuideRect {
+    long left;
+    long top;
+    long right;
+    long bottom;
+};
+
+struct OtGuidePaintStruct {
+    char bytes[0x40];
+};
+
+struct OtGuideDrawItemStruct {
+    unsigned int control_type;
+    unsigned int control_id;
+    unsigned int item_id;
+    unsigned int item_action;
+    unsigned int item_state;
+    OtGuideHandle item_window;
+    OtGuideHandle dc;
+    OtGuideRect item_rect;
+    unsigned long item_data;
+};
+
+extern "C" __declspec(dllimport) unsigned int __stdcall GetDialogBaseUnits();
+extern "C" __declspec(dllimport) OtGuideHandle __stdcall GetParent(
+    OtGuideHandle window);
 extern "C" __declspec(dllimport) int __stdcall GetWindowRect(
-    void* window,
-    void* rect);
-extern "C" __declspec(dllimport) void* __stdcall GetParent(void* window);
+    OtGuideHandle window,
+    OtGuideRect* rect);
+extern "C" __declspec(dllimport) int __stdcall GetClientRect(
+    OtGuideHandle window,
+    OtGuideRect* rect);
 extern "C" __declspec(dllimport) int __stdcall ClientToScreen(
-    void* window,
-    void* point);
+    OtGuideHandle window,
+    OtGuidePoint* point);
 extern "C" __declspec(dllimport) int __stdcall SetWindowPos(
-    void* window,
-    void* insert_after,
+    OtGuideHandle window,
+    OtGuideHandle insert_after,
     int x,
     int y,
     int width,
     int height,
     unsigned int flags);
 extern "C" __declspec(dllimport) long __stdcall GetWindowLongA(
-    void* window,
+    OtGuideHandle window,
     int index);
 extern "C" __declspec(dllimport) long __stdcall SetWindowLongA(
-    void* window,
+    OtGuideHandle window,
     int index,
     long value);
-extern "C" __declspec(dllimport) void* __stdcall GetDlgItem(
-    void* dialog,
+extern "C" __declspec(dllimport) OtGuideHandle __stdcall GetDlgItem(
+    OtGuideHandle dialog,
     int control_id);
-extern "C" __declspec(dllimport) int __stdcall SetWindowTextA(
-    void* window,
-    const char* text);
-extern "C" __declspec(dllimport) int __stdcall LoadStringA(
-    void* instance,
-    unsigned int resource_id,
-    char* text,
-    int text_count);
-extern "C" __declspec(dllimport) void* __stdcall SetFocus(void* window);
+extern "C" __declspec(dllimport) int __stdcall ShowWindow(
+    OtGuideHandle window,
+    int show_command);
+extern "C" __declspec(dllimport) OtGuideHandle __stdcall SetFocus(
+    OtGuideHandle window);
 extern "C" __declspec(dllimport) long __stdcall SendMessageA(
-    void* window,
+    OtGuideHandle window,
     unsigned int message,
     unsigned int wparam,
     long lparam);
+extern "C" __declspec(dllimport) long __stdcall SendDlgItemMessageA(
+    OtGuideHandle dialog,
+    int control_id,
+    unsigned int message,
+    unsigned int wparam,
+    long lparam);
+extern "C" __declspec(dllimport) int __stdcall SetWindowTextA(
+    OtGuideHandle window,
+    const char* text);
+extern "C" __declspec(dllimport) int __stdcall LoadStringA(
+    OtGuideHandle module,
+    unsigned int string_id,
+    char* text,
+    int text_capacity);
 extern "C" __declspec(dllimport) int __stdcall EndDialog(
-    void* dialog,
+    OtGuideHandle dialog,
     int result);
+extern "C" __declspec(dllimport) int __stdcall DialogBoxParamA(
+    OtGuideHandle module,
+    const char* template_name,
+    OtGuideHandle parent,
+    void* dialog_proc,
+    long init_parameter);
 extern "C" __declspec(dllimport) int __stdcall MessageBoxA(
-    void* owner,
+    OtGuideHandle owner,
     const char* text,
     const char* caption,
     unsigned int type);
-extern "C" __declspec(dllimport) void __stdcall PostQuitMessage(
-    int exit_code);
-extern "C" __declspec(dllimport) int __stdcall ShowWindow(
-    void* window,
-    int command_show);
-extern "C" __declspec(dllimport) void* __stdcall SelectObject(
-    void* dc,
-    void* object);
+extern "C" __declspec(dllimport) void __stdcall PostQuitMessage(int exit_code);
+
+extern "C" __declspec(dllimport) OtGuideHandle __stdcall LoadCursorA(
+    OtGuideHandle instance,
+    OtGuideResourceName cursor_name);
+extern "C" __declspec(dllimport) OtGuideHandle __stdcall SetCursor(
+    OtGuideHandle cursor);
+extern "C" __declspec(dllimport) OtGuideHandle __stdcall BeginPaint(
+    OtGuideHandle window,
+    OtGuidePaintStruct* paint);
+extern "C" __declspec(dllimport) int __stdcall EndPaint(
+    OtGuideHandle window,
+    const OtGuidePaintStruct* paint);
+extern "C" __declspec(dllimport) int __stdcall GetUpdateRect(
+    OtGuideHandle window,
+    OtGuideRect* rect,
+    int erase);
+extern "C" __declspec(dllimport) int __stdcall FillRect(
+    OtGuideHandle dc,
+    const OtGuideRect* rect,
+    OtGuideHandle brush);
+
+extern "C" __declspec(dllimport) OtGuideHandle __stdcall SelectPalette(
+    OtGuideHandle dc,
+    OtGuideHandle palette,
+    int force_background);
+extern "C" __declspec(dllimport) unsigned int __stdcall RealizePalette(
+    OtGuideHandle dc);
 extern "C" __declspec(dllimport) int __stdcall SetBkMode(
-    void* dc,
+    OtGuideHandle dc,
     int mode);
 extern "C" __declspec(dllimport) unsigned long __stdcall SetTextColor(
-    void* dc,
+    OtGuideHandle dc,
     unsigned long color);
-extern "C" __declspec(dllimport) void* __stdcall FindResourceA(
-    void* module,
-    const void* resource_name,
-    const void* resource_type);
-extern "C" __declspec(dllimport) void* __stdcall LoadResource(
-    void* module,
-    void* resource_info);
+extern "C" __declspec(dllimport) OtGuideHandle __stdcall SelectObject(
+    OtGuideHandle dc,
+    OtGuideHandle object);
+
+extern "C" __declspec(dllimport) OtGuideHandle __stdcall FindResourceA(
+    OtGuideHandle module,
+    OtGuideResourceName resource_name,
+    OtGuideResourceName resource_type);
+extern "C" __declspec(dllimport) OtGuideHandle __stdcall LoadResource(
+    OtGuideHandle module,
+    OtGuideHandle resource_info);
 extern "C" __declspec(dllimport) void* __stdcall LockResource(
-    void* resource_data);
+    OtGuideHandle resource_data);
 extern "C" __declspec(dllimport) int __stdcall FreeResource(
-    void* resource_data);
+    OtGuideHandle resource_data);
 
 #pragma comment(lib, "gdi32.lib")
 #pragma comment(lib, "kernel32.lib")
 #pragma comment(lib, "user32.lib")
 
-struct PositionedBitmap_0040b720;
-extern "C" PositionedBitmap_0040b720* __fastcall
-OtInitPositionedBitmap_RealCpp(PositionedBitmap_0040b720* bitmap);
+extern void* __cdecl operator new(unsigned int bytes);
+extern void __cdecl operator delete(void* block);
 
-struct PositionedBitmapDescriptorState_0040ba40 {
-    int OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
-        void* module,
-        short descriptor_id);
-};
-
-struct PositionedBitmap_0040b7b0_Semantic {
-    int OtBlitWrappedPositionedBitmap_0040b7b0_Semantic(
-        void* dc,
-        int source_x,
-        int source_y);
-};
-
-struct PositionedBitmapFree_0040b760_42pct {
-    void OtFreePositionedBitmapAlt5_0040b760_42pct();
-};
-
+extern "C" void __cdecl OtScaleWindowToDialogCoords_00401370_Product(
+    OtGuideHandle parent,
+    OtGuideHandle child,
+    int width_scale,
+    int height_scale);
+extern "C" int __cdecl OtLoadSavedDialogPlacement_00401110_RealCpp(
+    const char* section,
+    OtGuideRect* persisted_rect);
+extern "C" void __cdecl
+OtScaleDialogChildFromDialogUnits_00401290_DirectImport(
+    OtGuideHandle dialog,
+    int control_id,
+    int dialog_unit_width,
+    int dialog_unit_height);
+extern "C" void __cdecl OtPersistDialogPlacement_00401430_RealCpp(
+    const char* section,
+    const OtGuideRect* rect);
 extern "C" void __cdecl OtResizeControl_RealCpp(
-    void* dialog,
+    OtGuideHandle dialog,
     int control_id,
     int width,
     int height);
+extern "C" int __cdecl OtSelectDialogCursor_0040d530_RealCpp(
+    int force_busy_cursor,
+    OtGuideHandle window);
+
 extern "C" void __cdecl OtCloseWaveAudioDevice_0040d0a0_RealCpp();
 extern "C" void __cdecl OtOpenWaveAudioFile_0000d110_RealCpp(
-    void* owner,
+    OtGuideHandle owner,
     char* logical_name);
 extern "C" void __cdecl OtPlayWaveAudioDirectImport_0040d3e0_RealCpp();
 extern "C" void __cdecl OtStopWaveAudioDirectImport_0040d480_RealCpp();
 
-void* __cdecl operator new(unsigned int size);
-void __cdecl operator delete(void* block);
+struct PositionedBitmap_0040b7b0_Semantic {
+    int OtBlitWrappedPositionedBitmap_0040b7b0_Semantic(
+        OtGuideHandle dc,
+        int source_x,
+        int source_y);
+};
 
 #pragma pack(push, 1)
-struct GuideBookRect_00409e50 {
-    int left;
-    int top;
-    int right;
-    int bottom;
-};
-
-struct GuideBookPoint_00409e50 {
-    int x;
-    int y;
-};
-
-struct GuideBookPaint_00409e50 {
-    char data[0x40];
-};
-
-struct GuideBookDrawItem_00409e50 {
-    unsigned int control_type;
-    unsigned int control_id;
-    unsigned int item_id;
-    unsigned int item_action;
-    unsigned int item_state;
-    void* item_window;
-    void* dc;
-    GuideBookRect_00409e50 item_rect;
-    unsigned long item_data;
-};
-
-struct GuideBookPositionedBitmap_00409e50 {
-    unsigned long bitmap_info_handle;
-    unsigned long indexed_pixels_handle;
+struct PositionedBitmapDescriptorState_0040ba40 {
+    OtGuideHandle bitmap_info_handle;
+    OtGuideHandle indexed_pixels_handle;
     void* bitmap_info;
     void* indexed_pixels;
     short left;
@@ -206,432 +225,566 @@ struct GuideBookPositionedBitmap_00409e50 {
     int top_int;
     int right;
     int bottom;
+
+    PositionedBitmapDescriptorState_0040ba40();
+    ~PositionedBitmapDescriptorState_0040ba40();
+
+    int OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
+        OtGuideHandle module,
+        short descriptor_id);
 };
 
-struct GuideBookDialogState_00409e50 {
-    GuideBookPositionedBitmap_00409e50 bitmaps[12];
+struct GuideBookDialogState_00409e50_Proposal {
+    PositionedBitmapDescriptorState_0040ba40 previous_page_up;
+    PositionedBitmapDescriptorState_0040ba40 previous_page_down;
+    PositionedBitmapDescriptorState_0040ba40 next_page_up;
+    PositionedBitmapDescriptorState_0040ba40 next_page_down;
+    PositionedBitmapDescriptorState_0040ba40 contents_up;
+    PositionedBitmapDescriptorState_0040ba40 contents_down;
+    PositionedBitmapDescriptorState_0040ba40 play_audio_up;
+    PositionedBitmapDescriptorState_0040ba40 play_audio_down;
+    PositionedBitmapDescriptorState_0040ba40 stop_audio_up;
+    PositionedBitmapDescriptorState_0040ba40 stop_audio_down;
+    PositionedBitmapDescriptorState_0040ba40 close_up;
+    PositionedBitmapDescriptorState_0040ba40 close_down;
+};
+
+struct GuideBookIndexDialogState_0040ae50_Proposal {
+    PositionedBitmapDescriptorState_0040ba40 close_up;
+    PositionedBitmapDescriptorState_0040ba40 close_down;
+    PositionedBitmapDescriptorState_0040ba40 cancel_up;
+    PositionedBitmapDescriptorState_0040ba40 cancel_down;
 };
 #pragma pack(pop)
 
-typedef char GuideBookBitmapSizeMustBe40_00409e50[
-    sizeof(GuideBookPositionedBitmap_00409e50) == 0x28 ? 1 : -1];
-typedef char GuideBookStateSizeMustBe480_00409e50[
-    sizeof(GuideBookDialogState_00409e50) == 0x1e0 ? 1 : -1];
+typedef char OtGuideDrawItemSizeMustBe30[
+    sizeof(OtGuideDrawItemStruct) == 0x30 ? 1 : -1];
+typedef char OtGuideBitmapSizeMustBe28[
+    sizeof(PositionedBitmapDescriptorState_0040ba40) == 0x28 ? 1 : -1];
+typedef char OtGuideDialogStateSizeMustBe1e0[
+    sizeof(GuideBookDialogState_00409e50_Proposal) == 0x1e0 ? 1 : -1];
+typedef char OtGuideIndexStateSizeMustBeA0[
+    sizeof(GuideBookIndexDialogState_0040ae50_Proposal) == 0xa0 ? 1 : -1];
 
-static const char kGuideBookAllocationFailure_00409e50[] =
+extern "C" OtGuideHandle g_appInstance;
+extern "C" OtGuideHandle g_resourceModule;
+extern "C" OtGuideHandle g_gamePalette;
+extern "C" OtGuideHandle g_sharedDialogBackgroundBrush_004390c0;
+extern "C" OtGuideHandle g_optionMenuFont_004390d4_00405320;
+extern "C" OtGuideHandle g_dialogFont_004390d8_00405320;
+extern "C" int g_appBusyCursorActive_Product_004034d0;
+extern "C" int g_waveAudioAvailable;
+extern "C" int g_waveAudioEnabled;
+
+// Both are real shared globals in the original image.  The current Product WIP
+// incorrectly makes the page index TU-local and does not model the shared
+// modeless-dialog handle at all.
+extern "C" OtGuideHandle g_sharedModelessDialogWindow_004390cc = 0;
+extern "C" int g_guideBookCurrentPage_0043b5a0 = 0;
+
+extern "C" const char g_guideBookAllocationFailure_00439068[] =
     "Can't allocate local memory";
-static const char kGuideBookProcedureName_00409e50[] = "GuideBookDlgProc";
-static const char kGuideBookTitlePrefix_00409e50[] = "Guide book: ";
-static const char kGuideBookWavePrefix_00409e50[] = "gb";
-static const char kGuideBookWaveSuffix_00409e50[] = ".wav";
+extern "C" const char g_guideBookPlacementWriteKey_004395f0[] = "Guide Book";
+extern "C" const char g_guideBookDialogCaption_004395fc[] =
+    "GuideBookDlgProc";
+extern "C" const char g_guideBookPlacementReadKey_00439610[] = "Guide book";
+extern "C" const char g_guideBookTitlePrefix_0043961c[] = "Guide book: ";
+extern "C" const char g_guideBookIndexTitle_0043962c[] = "Guide Book Index";
 
-static int g_guideBookCurrentPage_00409e50 = 0;
+enum OtGuideBookControlId {
+    kGuideBookClose = 0x12c,
+    kGuideBookPlay = 0x132,
+    kGuideBookStop = 0x133,
+    kGuideBookContents = 0x136,
+    kGuideBookPrevious = 0x13b,
+    kGuideBookNext = 0x13c,
+    kGuideBookBody = 0x59d8,
+    kGuideBookIndexList = 0x59d9
+};
 
-#pragma code_seg(".otsem")
+#define OtBlitGuideBookBitmap_Proposal(bitmap, dc)                         \
+    (((PositionedBitmap_0040b7b0_Semantic*)(bitmap))                      \
+         ->OtBlitWrappedPositionedBitmap_0040b7b0_Semantic((dc), 0, 0))
+
+extern "C" void __cdecl OtRefreshGuideBookPage_0040ad80_RealCpp(
+    OtGuideHandle dialog,
+    int page_argument);
+extern "C" long __stdcall OtGuideBookIndexDialogProc_0040ae50_RealCpp(
+    OtGuideHandle dialog,
+    unsigned int message,
+    unsigned int wparam,
+    long lparam);
+
 #pragma optimize("s", off)
 #pragma optimize("t", on)
 
-static void OtSetGuideBookBusyCursor_00409e50(int busy)
-{
-    g_appBusyCursorActive_Product_004034d0 = busy;
-    SetCursor(LoadCursorA(
-        0,
-        (const void*)(busy != 0 ? 0x7f02 : 0x7f00)));
-}
-
-static void OtCenterGuideBookDialog_00409e50(void* dialog)
-{
-    GuideBookRect_00409e50 dialog_rect;
-    GuideBookRect_00409e50 parent_rect;
-    GuideBookPoint_00409e50 center;
-    void* parent = GetParent(dialog);
-
-    GetWindowRect(dialog, &dialog_rect);
-    GetClientRect(parent, &parent_rect);
-    center.x = parent_rect.left +
-        (parent_rect.right - parent_rect.left) / 2;
-    center.y = parent_rect.top +
-        (parent_rect.bottom - parent_rect.top) / 2;
-    ClientToScreen(parent, &center);
-
-    SetWindowPos(
-        dialog,
-        0,
-        center.x + (dialog_rect.left - dialog_rect.right) / 2,
-        center.y + (dialog_rect.top - dialog_rect.bottom) / 2,
-        dialog_rect.right - dialog_rect.left,
-        dialog_rect.bottom - dialog_rect.top,
-        4);
-}
-
-static void OtLoadGuideBookBitmap_00409e50(
-    GuideBookPositionedBitmap_00409e50* bitmap,
-    void* module,
-    short descriptor_id)
-{
-    ((PositionedBitmapDescriptorState_0040ba40*)bitmap)
-        ->OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
-            module,
-            descriptor_id);
-}
-
-static void OtBlitGuideBookBitmap_00409e50(
-    GuideBookPositionedBitmap_00409e50* bitmap,
-    void* dc)
-{
-    ((PositionedBitmap_0040b7b0_Semantic*)bitmap)
-        ->OtBlitWrappedPositionedBitmap_0040b7b0_Semantic(dc, 0, 0);
-}
-
-static void OtRefreshGuideBookPage_00409e50(void* dialog)
-{
-    char title[52];
-    void* resource_info;
-    void* resource_data;
-    const char* page_text;
-
-    strcpy(title, kGuideBookTitlePrefix_00409e50);
-    LoadStringA(
-        g_resourceModule,
-        2000 + g_guideBookCurrentPage_00409e50,
-        title + strlen(title),
-        30);
-    SetWindowTextA(dialog, title);
-
-    resource_info = FindResourceA(
-        g_resourceModule,
-        (const void*)(0x5654 + g_guideBookCurrentPage_00409e50),
-        (const void*)10);
-    resource_data = LoadResource(g_resourceModule, resource_info);
-    if (resource_data != 0) {
-        page_text = (const char*)LockResource(resource_data);
-        if (page_text != 0) {
-            SetWindowTextA(GetDlgItem(dialog, 23000), page_text);
-        }
-        FreeResource(resource_data);
-    }
-}
-
-static void OtRefreshGuideBookPageControls_00409e50(void* dialog)
-{
-    ShowWindow(
-        GetDlgItem(dialog, 0x13b),
-        g_guideBookCurrentPage_00409e50 == 0 ? 0 : 5);
-    ShowWindow(
-        GetDlgItem(dialog, 0x13c),
-        g_guideBookCurrentPage_00409e50 == 0x48 ? 0 : 5);
-    OtRefreshGuideBookPage_00409e50(dialog);
-}
-
-static GuideBookDialogState_00409e50*
-OtCreateGuideBookState_00409e50(void* dialog)
-{
-    GuideBookDialogState_00409e50* state =
-        (GuideBookDialogState_00409e50*)operator new(
-            sizeof(GuideBookDialogState_00409e50));
-    int index;
-
-    if (state == 0) {
-        MessageBoxA(
-            GetParent(dialog),
-            kGuideBookAllocationFailure_00409e50,
-            kGuideBookProcedureName_00409e50,
-            0);
-        PostQuitMessage(0);
-        return 0;
-    }
-
-    memset(state, 0, sizeof(*state));
-    for (index = 0; index < 12; ++index) {
-        OtInitPositionedBitmap_RealCpp(
-            (PositionedBitmap_0040b720*)&state->bitmaps[index]);
-    }
-
-    if (g_waveAudioEnabled != 0) {
-        OtLoadGuideBookBitmap_00409e50(&state->bitmaps[6], g_appInstance, 0x282c);
-        OtLoadGuideBookBitmap_00409e50(&state->bitmaps[7], g_appInstance, 0x282d);
-        OtLoadGuideBookBitmap_00409e50(&state->bitmaps[8], g_appInstance, 0x282e);
-        OtLoadGuideBookBitmap_00409e50(&state->bitmaps[9], g_appInstance, 0x282f);
-    }
-
-    OtLoadGuideBookBitmap_00409e50(&state->bitmaps[0], g_appInstance, 0x2830);
-    OtLoadGuideBookBitmap_00409e50(&state->bitmaps[1], g_appInstance, 0x2831);
-    OtLoadGuideBookBitmap_00409e50(&state->bitmaps[2], g_appInstance, 0x2832);
-    OtLoadGuideBookBitmap_00409e50(&state->bitmaps[3], g_appInstance, 0x2833);
-    OtLoadGuideBookBitmap_00409e50(&state->bitmaps[4], g_appInstance, 0x2834);
-    OtLoadGuideBookBitmap_00409e50(&state->bitmaps[5], g_appInstance, 0x2835);
-    OtLoadGuideBookBitmap_00409e50(&state->bitmaps[10], g_appInstance, 0x2826);
-    OtLoadGuideBookBitmap_00409e50(&state->bitmaps[11], g_appInstance, 0x2827);
-
-    return state;
-}
-
-static void OtDestroyGuideBookState_00409e50(
-    GuideBookDialogState_00409e50* state)
-{
-    int index;
-
-    if (state == 0) {
-        return;
-    }
-
-    for (index = 11; index >= 0; --index) {
-        ((PositionedBitmapFree_0040b760_42pct*)&state->bitmaps[index])
-            ->OtFreePositionedBitmapAlt5_0040b760_42pct();
-    }
-    operator delete(state);
-}
-
-static int OtGuideBookControlBitmapIndex_00409e50(unsigned int control_id)
-{
-    switch (control_id) {
-    case 0x12c:
-        return 10;
-    case 0x132:
-        return 6;
-    case 0x133:
-        return 8;
-    case 0x136:
-        return 4;
-    case 0x13b:
-        return 0;
-    case 0x13c:
-        return 2;
-    }
-    return -1;
-}
-
-static long OtDrawGuideBookControl_00409e50(
-    void* dialog,
-    unsigned int control_id,
-    GuideBookDrawItem_00409e50* draw_item)
-{
-    GuideBookDialogState_00409e50* state =
-        (GuideBookDialogState_00409e50*)GetWindowLongA(dialog, 8);
-    int bitmap_index;
-
-    if (state == 0 || draw_item == 0) {
-        return 1;
-    }
-
-    SelectPalette(draw_item->dc, g_gamePalette, 0);
-    RealizePalette(draw_item->dc);
-
-    if (draw_item->item_action != 1 && draw_item->item_action != 2) {
-        return 1;
-    }
-
-    bitmap_index = OtGuideBookControlBitmapIndex_00409e50(control_id);
-    if (bitmap_index >= 0) {
-        if ((draw_item->item_state & 1) != 0) {
-            ++bitmap_index;
-        }
-        OtBlitGuideBookBitmap_00409e50(
-            &state->bitmaps[bitmap_index],
-            draw_item->dc);
-    }
-    return 1;
-}
-
-static long OtInitializeGuideBookDialog_00409e50(
-    void* dialog,
-    long init_page)
-{
-    GuideBookDialogState_00409e50* state;
-
-    OtSetGuideBookBusyCursor_00409e50(1);
-    OtCenterGuideBookDialog_00409e50(dialog);
-    state = OtCreateGuideBookState_00409e50(dialog);
-    if (state == 0) {
-        OtSetGuideBookBusyCursor_00409e50(0);
-        return 0;
-    }
-
-    SetWindowLongA(dialog, 8, (long)state);
-    if (g_waveAudioEnabled != 0) {
-        OtResizeControl_RealCpp(
-            dialog, 0x132, state->bitmaps[6].width, state->bitmaps[6].height);
-        OtResizeControl_RealCpp(
-            dialog, 0x133, state->bitmaps[8].width, state->bitmaps[8].height);
-    }
-    OtResizeControl_RealCpp(
-        dialog, 0x13b, state->bitmaps[0].width, state->bitmaps[0].height);
-    OtResizeControl_RealCpp(
-        dialog, 0x13c, state->bitmaps[2].width, state->bitmaps[2].height);
-    OtResizeControl_RealCpp(
-        dialog, 0x136, state->bitmaps[4].width, state->bitmaps[4].height);
-    OtResizeControl_RealCpp(
-        dialog, 300, state->bitmaps[10].width, state->bitmaps[10].height);
-
-    g_guideBookCurrentPage_00409e50 = (int)init_page;
-    if (g_guideBookCurrentPage_00409e50 < 0) {
-        g_guideBookCurrentPage_00409e50 = 0;
-    } else if (g_guideBookCurrentPage_00409e50 > 0x48) {
-        g_guideBookCurrentPage_00409e50 = 0x48;
-    }
-    OtRefreshGuideBookPageControls_00409e50(dialog);
-    SetFocus(GetDlgItem(dialog, 300));
-    SendMessageA(dialog, 0x401, 300, 0);
-    OtSetGuideBookBusyCursor_00409e50(0);
-    return 0;
-}
-
-static void OtPlayGuideBookPageAudio_00409e50(void* dialog)
-{
-    char clip_name[20];
-    char page_number[12];
-
-    if (g_waveAudioEnabled == 0 || g_waveAudioAvailable == 0) {
-        return;
-    }
-
-    strcpy(clip_name, kGuideBookWavePrefix_00409e50);
-    _itoa(g_guideBookCurrentPage_00409e50 + 1, page_number, 10);
-    strcat(clip_name, page_number);
-    strcat(clip_name, kGuideBookWaveSuffix_00409e50);
-    OtOpenWaveAudioFile_0000d110_RealCpp(dialog, clip_name);
-    OtPlayWaveAudioDirectImport_0040d3e0_RealCpp();
-}
-
-static long OtHandleGuideBookCommand_00409e50(
-    void* dialog,
-    unsigned int control_id)
-{
-    switch (control_id) {
-    case 300:
-        if (g_waveAudioEnabled != 0 && g_waveAudioAvailable != 0) {
-            OtCloseWaveAudioDevice_0040d0a0_RealCpp();
-        }
-        EndDialog(dialog, 1);
-        break;
-
-    case 0x132:
-        OtPlayGuideBookPageAudio_00409e50(dialog);
-        break;
-
-    case 0x133:
-        if (g_waveAudioEnabled != 0 && g_waveAudioAvailable != 0) {
-            OtStopWaveAudioDirectImport_0040d480_RealCpp();
-        }
-        break;
-
-    case 0x136:
-        if (g_waveAudioEnabled != 0 && g_waveAudioAvailable != 0) {
-            OtStopWaveAudioDirectImport_0040d480_RealCpp();
-        }
-        // The original opens a second modal page chooser here.  Keeping the
-        // current page and refreshing it is deliberate until that callback is
-        // promoted into Product code too.
-        OtRefreshGuideBookPageControls_00409e50(dialog);
-        break;
-
-    case 0x13b:
-        if (g_waveAudioEnabled != 0 && g_waveAudioAvailable != 0) {
-            OtStopWaveAudioDirectImport_0040d480_RealCpp();
-        }
-        if (g_guideBookCurrentPage_00409e50 > 0) {
-            --g_guideBookCurrentPage_00409e50;
-        }
-        OtRefreshGuideBookPageControls_00409e50(dialog);
-        break;
-
-    case 0x13c:
-        if (g_waveAudioEnabled != 0 && g_waveAudioAvailable != 0) {
-            OtStopWaveAudioDirectImport_0040d480_RealCpp();
-        }
-        if (g_guideBookCurrentPage_00409e50 < 0x48) {
-            ++g_guideBookCurrentPage_00409e50;
-        }
-        OtRefreshGuideBookPageControls_00409e50(dialog);
-        break;
-    }
-    return 1;
-}
-
-extern "C" long __stdcall OtGuideBookDialogProc_00409e50_ProductWip(
-    void* dialog,
+extern "C" long __stdcall OtGuideBookDialogProc_00409e50_RealCpp(
+    OtGuideHandle dialog,
     unsigned int message,
     unsigned int wparam,
     long lparam)
 {
-    GuideBookPaint_00409e50 paint;
-    GuideBookRect_00409e50 update_rect;
-    GuideBookDialogState_00409e50* state;
-
     switch (message) {
-    case 2:
-        state = (GuideBookDialogState_00409e50*)GetWindowLongA(dialog, 8);
-        SetWindowLongA(dialog, 8, 0);
-        OtDestroyGuideBookState_00409e50(state);
+    case 2: {
+        GuideBookDialogState_00409e50_Proposal* state =
+            (GuideBookDialogState_00409e50_Proposal*)GetWindowLongA(dialog, 8);
+        OtGuideRect dialog_rect;
+
+        GetWindowRect(dialog, &dialog_rect);
+        g_sharedModelessDialogWindow_004390cc = 0;
+        GetWindowRect(dialog, &dialog_rect);
+        OtPersistDialogPlacement_00401430_RealCpp(
+            g_guideBookPlacementWriteKey_004395f0,
+            &dialog_rect);
+
+        if (state != 0) {
+            delete state;
+        }
         return 1;
+    }
 
     case 6:
-        if ((wparam & 0xffff) == 0 &&
+        if ((short)wparam == 0 &&
             g_waveAudioEnabled != 0 &&
             g_waveAudioAvailable != 0) {
             OtCloseWaveAudioDevice_0040d0a0_RealCpp();
         }
         return 1;
 
-    case 0x0f:
-        OtSetGuideBookBusyCursor_00409e50(1);
+    case 0x0f: {
+        OtGuidePaintStruct paint;
+
+        g_appBusyCursorActive_Product_004034d0 = 1;
+        SetCursor(LoadCursorA(0, (OtGuideResourceName)0x7f02));
         BeginPaint(dialog, &paint);
         EndPaint(dialog, &paint);
-        OtSetGuideBookBusyCursor_00409e50(0);
+        g_appBusyCursorActive_Product_004034d0 = 0;
+        SetCursor(LoadCursorA(0, (OtGuideResourceName)0x7f00));
         return 1;
+    }
 
-    case 0x14:
-        SelectPalette((void*)wparam, g_gamePalette, 0);
-        RealizePalette((void*)wparam);
+    case 0x14: {
+        OtGuideRect update_rect;
+        OtGuideHandle dc = (OtGuideHandle)wparam;
+
+        SelectPalette(dc, g_gamePalette, 0);
+        RealizePalette(dc);
         if (GetUpdateRect(dialog, &update_rect, 0) != 0) {
             FillRect(
-                (void*)wparam,
+                dc,
                 &update_rect,
                 g_sharedDialogBackgroundBrush_004390c0);
         }
         return 1;
+    }
 
     case 0x20:
-        SetCursor(LoadCursorA(
-            0,
-            (const void*)(
-                g_appBusyCursorActive_Product_004034d0 != 0
-                    ? 0x7f02
-                    : 0x7f00)));
+        return OtSelectDialogCursor_0040d530_RealCpp(
+            g_appBusyCursorActive_Product_004034d0,
+            (OtGuideHandle)wparam);
+
+    case 0x2b: {
+        GuideBookDialogState_00409e50_Proposal* state =
+            (GuideBookDialogState_00409e50_Proposal*)GetWindowLongA(dialog, 8);
+        OtGuideDrawItemStruct* draw = (OtGuideDrawItemStruct*)lparam;
+
+        SelectPalette(draw->dc, g_gamePalette, 0);
+        RealizePalette(draw->dc);
+
+        if (draw->item_action == 1) {
+            switch (wparam) {
+            case kGuideBookClose:
+                OtBlitGuideBookBitmap_Proposal(&state->close_up, draw->dc);
+                break;
+            case kGuideBookPlay:
+                OtBlitGuideBookBitmap_Proposal(&state->play_audio_up, draw->dc);
+                break;
+            case kGuideBookStop:
+                OtBlitGuideBookBitmap_Proposal(&state->stop_audio_up, draw->dc);
+                break;
+            case kGuideBookContents:
+                OtBlitGuideBookBitmap_Proposal(&state->contents_up, draw->dc);
+                break;
+            case kGuideBookPrevious:
+                OtBlitGuideBookBitmap_Proposal(&state->previous_page_up, draw->dc);
+                break;
+            case kGuideBookNext:
+                OtBlitGuideBookBitmap_Proposal(&state->next_page_up, draw->dc);
+                break;
+            }
+        } else if (draw->item_action == 2) {
+            if ((draw->item_state & 1) != 0) {
+                switch (wparam) {
+                case kGuideBookClose:
+                    OtBlitGuideBookBitmap_Proposal(&state->close_down, draw->dc);
+                    break;
+                case kGuideBookPlay:
+                    OtBlitGuideBookBitmap_Proposal(
+                        &state->play_audio_down,
+                        draw->dc);
+                    break;
+                case kGuideBookStop:
+                    OtBlitGuideBookBitmap_Proposal(
+                        &state->stop_audio_down,
+                        draw->dc);
+                    break;
+                case kGuideBookContents:
+                    OtBlitGuideBookBitmap_Proposal(&state->contents_down, draw->dc);
+                    break;
+                case kGuideBookPrevious:
+                    OtBlitGuideBookBitmap_Proposal(
+                        &state->previous_page_down,
+                        draw->dc);
+                    break;
+                case kGuideBookNext:
+                    OtBlitGuideBookBitmap_Proposal(
+                        &state->next_page_down,
+                        draw->dc);
+                    break;
+                }
+            } else {
+                switch (wparam) {
+                case kGuideBookClose:
+                    OtBlitGuideBookBitmap_Proposal(&state->close_up, draw->dc);
+                    break;
+                case kGuideBookPlay:
+                    OtBlitGuideBookBitmap_Proposal(&state->play_audio_up, draw->dc);
+                    break;
+                case kGuideBookStop:
+                    OtBlitGuideBookBitmap_Proposal(&state->stop_audio_up, draw->dc);
+                    break;
+                case kGuideBookContents:
+                    OtBlitGuideBookBitmap_Proposal(&state->contents_up, draw->dc);
+                    break;
+                case kGuideBookPrevious:
+                    OtBlitGuideBookBitmap_Proposal(
+                        &state->previous_page_up,
+                        draw->dc);
+                    break;
+                case kGuideBookNext:
+                    OtBlitGuideBookBitmap_Proposal(&state->next_page_up, draw->dc);
+                    break;
+                }
+            }
+        }
         return 1;
+    }
 
-    case 0x2b:
-        return OtDrawGuideBookControl_00409e50(
+    case 0x110: {
+        OtGuideRect dialog_rect;
+        OtGuideRect saved_rect;
+        OtGuideRect parent_rect;
+        OtGuidePoint parent_center;
+        unsigned int dialog_unit_width;
+        unsigned int dialog_unit_height;
+        GuideBookDialogState_00409e50_Proposal* state;
+
+        g_appBusyCursorActive_Product_004034d0 = 1;
+        SetCursor(LoadCursorA(0, (OtGuideResourceName)0x7f02));
+
+        dialog_unit_width = (unsigned short)GetDialogBaseUnits();
+        dialog_unit_height = (unsigned short)(GetDialogBaseUnits() >> 16);
+
+        OtScaleWindowToDialogCoords_00401370_Product(
+            GetParent(dialog),
             dialog,
-            wparam & 0xffff,
-            (GuideBookDrawItem_00409e50*)lparam);
+            dialog_unit_width,
+            dialog_unit_height);
 
-    case 0x110:
-        return OtInitializeGuideBookDialog_00409e50(dialog, lparam);
+        GetWindowRect(dialog, &dialog_rect);
+        if (OtLoadSavedDialogPlacement_00401110_RealCpp(
+                g_guideBookPlacementReadKey_00439610,
+                &saved_rect) == 0) {
+            GetClientRect(GetParent(dialog), &parent_rect);
+            parent_center.x = parent_rect.left +
+                (parent_rect.right - parent_rect.left) / 2;
+            parent_center.y = parent_rect.top +
+                (parent_rect.bottom - parent_rect.top) / 2;
+            ClientToScreen(GetParent(dialog), &parent_center);
+            SetWindowPos(
+                dialog,
+                0,
+                parent_center.x +
+                    (dialog_rect.left - dialog_rect.right) / 2,
+                parent_center.y +
+                    (dialog_rect.top - dialog_rect.bottom) / 2,
+                dialog_rect.right - dialog_rect.left,
+                dialog_rect.bottom - dialog_rect.top,
+                4);
+        } else {
+            SetWindowPos(
+                dialog,
+                0,
+                saved_rect.left,
+                saved_rect.top,
+                dialog_rect.right - dialog_rect.left,
+                dialog_rect.bottom - dialog_rect.top,
+                4);
+        }
+
+        if (g_waveAudioEnabled != 0) {
+            OtScaleDialogChildFromDialogUnits_00401290_DirectImport(
+                dialog,
+                kGuideBookPlay,
+                dialog_unit_width,
+                dialog_unit_height);
+            OtScaleDialogChildFromDialogUnits_00401290_DirectImport(
+                dialog,
+                kGuideBookStop,
+                dialog_unit_width,
+                dialog_unit_height);
+        }
+        OtScaleDialogChildFromDialogUnits_00401290_DirectImport(
+            dialog,
+            kGuideBookBody,
+            dialog_unit_width,
+            dialog_unit_height);
+        OtScaleDialogChildFromDialogUnits_00401290_DirectImport(
+            dialog,
+            kGuideBookClose,
+            dialog_unit_width,
+            dialog_unit_height);
+        OtScaleDialogChildFromDialogUnits_00401290_DirectImport(
+            dialog,
+            kGuideBookContents,
+            dialog_unit_width,
+            dialog_unit_height);
+        OtScaleDialogChildFromDialogUnits_00401290_DirectImport(
+            dialog,
+            kGuideBookPrevious,
+            dialog_unit_width,
+            dialog_unit_height);
+        OtScaleDialogChildFromDialogUnits_00401290_DirectImport(
+            dialog,
+            kGuideBookNext,
+            dialog_unit_width,
+            dialog_unit_height);
+
+        state = new GuideBookDialogState_00409e50_Proposal;
+        if (state == 0) {
+            MessageBoxA(
+                GetParent(dialog),
+                g_guideBookAllocationFailure_00439068,
+                g_guideBookDialogCaption_004395fc,
+                0);
+            PostQuitMessage(0);
+            return 0;
+        }
+
+        if (g_waveAudioEnabled != 0) {
+            state->play_audio_up.
+                OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
+                    g_appInstance,
+                    0x282c);
+            state->play_audio_down.
+                OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
+                    g_appInstance,
+                    0x282d);
+            state->stop_audio_up.
+                OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
+                    g_appInstance,
+                    0x282e);
+            state->stop_audio_down.
+                OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
+                    g_appInstance,
+                    0x282f);
+
+            OtResizeControl_RealCpp(
+                dialog,
+                kGuideBookPlay,
+                state->play_audio_up.width,
+                state->play_audio_up.height);
+            OtResizeControl_RealCpp(
+                dialog,
+                kGuideBookStop,
+                state->stop_audio_up.width,
+                state->stop_audio_up.height);
+        }
+
+        state->previous_page_up.
+            OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
+                g_appInstance,
+                0x2830);
+        state->previous_page_down.
+            OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
+                g_appInstance,
+                0x2831);
+        state->next_page_up.
+            OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
+                g_appInstance,
+                0x2832);
+        state->next_page_down.
+            OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
+                g_appInstance,
+                0x2833);
+        state->contents_up.
+            OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
+                g_appInstance,
+                0x2834);
+        state->contents_down.
+            OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
+                g_appInstance,
+                0x2835);
+        state->close_up.OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
+            g_appInstance,
+            0x2826);
+        state->close_down.OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
+            g_appInstance,
+            0x2827);
+
+        SetWindowLongA(dialog, 8, (long)state);
+
+        OtResizeControl_RealCpp(
+            dialog,
+            kGuideBookClose,
+            state->close_up.width,
+            state->close_up.height);
+        OtResizeControl_RealCpp(
+            dialog,
+            kGuideBookContents,
+            state->contents_up.width,
+            state->contents_up.height);
+        OtResizeControl_RealCpp(
+            dialog,
+            kGuideBookPrevious,
+            state->previous_page_up.width,
+            state->previous_page_up.height);
+        OtResizeControl_RealCpp(
+            dialog,
+            kGuideBookNext,
+            state->next_page_up.width,
+            state->next_page_up.height);
+
+        g_guideBookCurrentPage_0043b5a0 = (int)lparam;
+        ShowWindow(
+            GetDlgItem(dialog, kGuideBookPrevious),
+            g_guideBookCurrentPage_0043b5a0 == 0 ? 0 : 5);
+        ShowWindow(
+            GetDlgItem(dialog, kGuideBookNext),
+            g_guideBookCurrentPage_0043b5a0 == 0x48 ? 0 : 5);
+        OtRefreshGuideBookPage_0040ad80_RealCpp(
+            dialog,
+            g_guideBookCurrentPage_0043b5a0);
+        SetFocus(GetDlgItem(dialog, kGuideBookClose));
+        SendMessageA(dialog, 0x401, kGuideBookClose, 0);
+
+        // The original leaves the busy flag set here.  Its paint path clears
+        // the flag and restores the arrow cursor.
+        return 0;
+    }
 
     case 0x111:
-        return OtHandleGuideBookCommand_00409e50(
-            dialog,
-            wparam & 0xffff);
+        switch (wparam & 0xffff) {
+        case kGuideBookClose:
+            if (g_waveAudioEnabled != 0 && g_waveAudioAvailable != 0) {
+                OtCloseWaveAudioDevice_0040d0a0_RealCpp();
+            }
+            EndDialog(dialog, 1);
+            break;
 
-    case 0x136:
-        SelectPalette((void*)wparam, g_gamePalette, 0);
-        RealizePalette((void*)wparam);
-        SetBkMode((void*)wparam, 1);
-        SetTextColor((void*)wparam, 0);
-        SelectObject((void*)wparam, g_optionMenuFont_004390d4_00405320);
-        return (long)g_sharedDialogBackgroundBrush_004390c0;
+        case kGuideBookPlay:
+            if (g_waveAudioEnabled != 0 && g_waveAudioAvailable != 0) {
+                char wave_name[21] = "gb";
+                char wave_suffix[5] = ".wav";
+                char page_number[15];
 
-    case 0x138:
-        SelectPalette((void*)wparam, g_gamePalette, 0);
-        RealizePalette((void*)wparam);
-        SetBkMode((void*)wparam, 1);
-        SetTextColor((void*)wparam, 0);
-        SelectObject((void*)wparam, g_dialogFont_004390d8_00405320);
+                _itoa(
+                    g_guideBookCurrentPage_0043b5a0 + 1,
+                    page_number,
+                    10);
+                strcat(wave_name, page_number);
+                strcat(wave_name, wave_suffix);
+                OtOpenWaveAudioFile_0000d110_RealCpp(dialog, wave_name);
+                OtPlayWaveAudioDirectImport_0040d3e0_RealCpp();
+            }
+            break;
+
+        case kGuideBookStop:
+            if (g_waveAudioEnabled != 0 && g_waveAudioAvailable != 0) {
+                OtStopWaveAudioDirectImport_0040d480_RealCpp();
+            }
+            break;
+
+        case kGuideBookContents:
+            if (g_waveAudioEnabled != 0 && g_waveAudioAvailable != 0) {
+                OtStopWaveAudioDirectImport_0040d480_RealCpp();
+            }
+            DialogBoxParamA(
+                g_resourceModule,
+                (const char*)0xfb,
+                dialog,
+                (void*)OtGuideBookIndexDialogProc_0040ae50_RealCpp,
+                0);
+            ShowWindow(
+                GetDlgItem(dialog, kGuideBookPrevious),
+                g_guideBookCurrentPage_0043b5a0 == 0 ? 0 : 5);
+            ShowWindow(
+                GetDlgItem(dialog, kGuideBookNext),
+                g_guideBookCurrentPage_0043b5a0 == 0x48 ? 0 : 5);
+            OtRefreshGuideBookPage_0040ad80_RealCpp(
+                dialog,
+                g_guideBookCurrentPage_0043b5a0);
+            break;
+
+        case kGuideBookPrevious:
+            if (g_waveAudioEnabled != 0 && g_waveAudioAvailable != 0) {
+                OtStopWaveAudioDirectImport_0040d480_RealCpp();
+            }
+            if (g_guideBookCurrentPage_0043b5a0 > 0) {
+                --g_guideBookCurrentPage_0043b5a0;
+            }
+            ShowWindow(
+                GetDlgItem(dialog, kGuideBookPrevious),
+                g_guideBookCurrentPage_0043b5a0 == 0 ? 0 : 5);
+            ShowWindow(
+                GetDlgItem(dialog, kGuideBookNext),
+                g_guideBookCurrentPage_0043b5a0 == 0x48 ? 0 : 5);
+            OtRefreshGuideBookPage_0040ad80_RealCpp(
+                dialog,
+                g_guideBookCurrentPage_0043b5a0);
+            break;
+
+        case kGuideBookNext:
+            if (g_waveAudioEnabled != 0 && g_waveAudioAvailable != 0) {
+                OtStopWaveAudioDirectImport_0040d480_RealCpp();
+            }
+            if (g_guideBookCurrentPage_0043b5a0 < 0x48) {
+                ++g_guideBookCurrentPage_0043b5a0;
+            }
+            ShowWindow(
+                GetDlgItem(dialog, kGuideBookPrevious),
+                g_guideBookCurrentPage_0043b5a0 == 0 ? 0 : 5);
+            ShowWindow(
+                GetDlgItem(dialog, kGuideBookNext),
+                g_guideBookCurrentPage_0043b5a0 == 0x48 ? 0 : 5);
+            OtRefreshGuideBookPage_0040ad80_RealCpp(
+                dialog,
+                g_guideBookCurrentPage_0043b5a0);
+            break;
+        }
+        return 1;
+
+    case 0x136: {
+        OtGuideHandle dc = (OtGuideHandle)wparam;
+        SelectPalette(dc, g_gamePalette, 0);
+        RealizePalette(dc);
+        SetBkMode(dc, 1);
+        SetTextColor(dc, 0);
+        SelectObject(dc, g_optionMenuFont_004390d4_00405320);
         return (long)g_sharedDialogBackgroundBrush_004390c0;
+    }
+
+    case 0x138: {
+        OtGuideHandle dc = (OtGuideHandle)wparam;
+        SelectPalette(dc, g_gamePalette, 0);
+        RealizePalette(dc);
+        SetBkMode(dc, 1);
+        SetTextColor(dc, 0);
+        SelectObject(dc, g_dialogFont_004390d8_00405320);
+        return (long)g_sharedDialogBackgroundBrush_004390c0;
+    }
 
     case 0x3b9:
-    case 0x466:
         return 1;
 
     case 0x464:
@@ -639,10 +792,295 @@ extern "C" long __stdcall OtGuideBookDialogProc_00409e50_ProductWip(
             OtCloseWaveAudioDevice_0040d0a0_RealCpp();
         }
         return 1;
+
+    case 0x466:
+        OtRefreshGuideBookPage_0040ad80_RealCpp(
+            dialog,
+            g_guideBookCurrentPage_0043b5a0);
+        return 1;
     }
 
     return 0;
 }
 
-#pragma code_seg()
+// 0x0040ad80.  Callers pass the current page as a second cdecl argument, but
+// the original body reads the shared page global.  Retaining the ABI and the
+// shared read is evidence-based, not an artificial dependency.
+extern "C" void __cdecl OtRefreshGuideBookPage_0040ad80_RealCpp(
+    OtGuideHandle dialog,
+    int page_argument)
+{
+    char title[52];
+    OtGuideHandle module = g_resourceModule;
+    OtGuideHandle resource_info = FindResourceA(
+        g_resourceModule,
+        (OtGuideResourceName)(g_guideBookCurrentPage_0043b5a0 + 0x5654),
+        (OtGuideResourceName)10);
+    OtGuideHandle resource_data = LoadResource(module, resource_info);
+
+    // The second argument is part of the observed two-argument caller ABI.
+    // The original implementation intentionally uses the shared global.
+    (void)page_argument;
+
+    memset(title, 0, 50);
+    strcpy(title, g_guideBookTitlePrefix_0043961c);
+    LoadStringA(
+        g_resourceModule,
+        g_guideBookCurrentPage_0043b5a0 + 2000,
+        title + strlen(title),
+        30);
+    SetWindowTextA(dialog, title);
+    SetWindowTextA(
+        GetDlgItem(dialog, kGuideBookBody),
+        (const char*)LockResource(resource_data));
+    FreeResource(resource_data);
+}
+
+// 0x0040ae50.  This callback is the Guide Book Index dialog, not a bitmap
+// array loader.  It fills a 73-row list with the page-title string resources,
+// selects the current page, and writes LB_GETCURSEL back to the shared page.
+extern "C" long __stdcall OtGuideBookIndexDialogProc_0040ae50_RealCpp(
+    OtGuideHandle dialog,
+    unsigned int message,
+    unsigned int wparam,
+    long lparam)
+{
+    switch (message) {
+    case 2: {
+        GuideBookIndexDialogState_0040ae50_Proposal* state =
+            (GuideBookIndexDialogState_0040ae50_Proposal*)GetWindowLongA(
+                dialog,
+                8);
+        if (state != 0) {
+            delete state;
+        }
+        return 1;
+    }
+
+    case 0x0f: {
+        OtGuidePaintStruct paint;
+
+        g_appBusyCursorActive_Product_004034d0 = 1;
+        SetCursor(LoadCursorA(0, (OtGuideResourceName)0x7f02));
+        BeginPaint(dialog, &paint);
+        EndPaint(dialog, &paint);
+        g_appBusyCursorActive_Product_004034d0 = 0;
+        SetCursor(LoadCursorA(0, (OtGuideResourceName)0x7f00));
+        return 1;
+    }
+
+    case 0x14: {
+        OtGuideRect update_rect;
+        OtGuideHandle dc = (OtGuideHandle)wparam;
+
+        SelectPalette(dc, g_gamePalette, 0);
+        RealizePalette(dc);
+        if (GetUpdateRect(dialog, &update_rect, 0) != 0) {
+            FillRect(
+                dc,
+                &update_rect,
+                g_sharedDialogBackgroundBrush_004390c0);
+        }
+        return 1;
+    }
+
+    case 0x2b: {
+        GuideBookIndexDialogState_0040ae50_Proposal* state =
+            (GuideBookIndexDialogState_0040ae50_Proposal*)GetWindowLongA(
+                dialog,
+                8);
+        OtGuideDrawItemStruct* draw = (OtGuideDrawItemStruct*)lparam;
+
+        SelectPalette(draw->dc, g_gamePalette, 0);
+        RealizePalette(draw->dc);
+
+        if (draw->item_action == 1) {
+            if (wparam == kGuideBookClose) {
+                OtBlitGuideBookBitmap_Proposal(&state->close_up, draw->dc);
+            } else if (wparam == 0x12d) {
+                OtBlitGuideBookBitmap_Proposal(&state->cancel_up, draw->dc);
+            }
+        } else if (draw->item_action == 2) {
+            if ((draw->item_state & 1) != 0) {
+                if (wparam == kGuideBookClose) {
+                    OtBlitGuideBookBitmap_Proposal(&state->close_down, draw->dc);
+                } else if (wparam == 0x12d) {
+                    OtBlitGuideBookBitmap_Proposal(
+                        &state->cancel_down,
+                        draw->dc);
+                }
+            } else {
+                if (wparam == kGuideBookClose) {
+                    OtBlitGuideBookBitmap_Proposal(&state->close_up, draw->dc);
+                } else if (wparam == 0x12d) {
+                    OtBlitGuideBookBitmap_Proposal(&state->cancel_up, draw->dc);
+                }
+            }
+        }
+        return 1;
+    }
+
+    case 0x110: {
+        OtGuideRect dialog_rect;
+        OtGuideRect parent_rect;
+        OtGuidePoint parent_center;
+        unsigned int dialog_unit_width;
+        unsigned int dialog_unit_height;
+        GuideBookIndexDialogState_0040ae50_Proposal* state;
+        char page_title[50];
+        int page_index;
+
+        g_appBusyCursorActive_Product_004034d0 = 1;
+        SetCursor(LoadCursorA(0, (OtGuideResourceName)0x7f02));
+
+        dialog_unit_width = (unsigned short)GetDialogBaseUnits();
+        dialog_unit_height = (unsigned short)(GetDialogBaseUnits() >> 16);
+        OtScaleWindowToDialogCoords_00401370_Product(
+            GetParent(dialog),
+            dialog,
+            dialog_unit_width,
+            dialog_unit_height);
+
+        GetWindowRect(dialog, &dialog_rect);
+        GetClientRect(GetParent(dialog), &parent_rect);
+        parent_center.x = parent_rect.left +
+            (parent_rect.right - parent_rect.left) / 2;
+        parent_center.y = parent_rect.top +
+            (parent_rect.bottom - parent_rect.top) / 2;
+        ClientToScreen(GetParent(dialog), &parent_center);
+        SetWindowPos(
+            dialog,
+            0,
+            parent_center.x + (dialog_rect.left - dialog_rect.right) / 2,
+            parent_center.y + (dialog_rect.top - dialog_rect.bottom) / 2,
+            dialog_rect.right - dialog_rect.left,
+            dialog_rect.bottom - dialog_rect.top,
+            4);
+
+        OtScaleDialogChildFromDialogUnits_00401290_DirectImport(
+            dialog,
+            kGuideBookIndexList,
+            dialog_unit_width,
+            dialog_unit_height);
+        OtScaleDialogChildFromDialogUnits_00401290_DirectImport(
+            dialog,
+            kGuideBookClose,
+            dialog_unit_width,
+            dialog_unit_height);
+        OtScaleDialogChildFromDialogUnits_00401290_DirectImport(
+            dialog,
+            0x12d,
+            dialog_unit_width,
+            dialog_unit_height);
+
+        SendDlgItemMessageA(
+            dialog,
+            kGuideBookIndexList,
+            0x30,
+            (unsigned int)g_optionMenuFont_004390d4_00405320,
+            0);
+        for (page_index = 0; page_index < 73; ++page_index) {
+            LoadStringA(
+                g_resourceModule,
+                page_index + 2000,
+                page_title,
+                30);
+            SendDlgItemMessageA(
+                dialog,
+                kGuideBookIndexList,
+                0x180,
+                0,
+                (long)page_title);
+        }
+        SetWindowTextA(dialog, g_guideBookIndexTitle_0043962c);
+        SendDlgItemMessageA(
+            dialog,
+            kGuideBookIndexList,
+            0x186,
+            g_guideBookCurrentPage_0043b5a0,
+            0);
+
+        state = new GuideBookIndexDialogState_0040ae50_Proposal;
+        if (state == 0) {
+            MessageBoxA(
+                GetParent(dialog),
+                g_guideBookAllocationFailure_00439068,
+                g_guideBookDialogCaption_004395fc,
+                0);
+            PostQuitMessage(0);
+            return 0;
+        }
+
+        state->close_up.OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
+            g_appInstance,
+            0x2826);
+        state->close_down.OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
+            g_appInstance,
+            0x2827);
+        state->cancel_up.OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
+            g_appInstance,
+            0x2828);
+        state->cancel_down.OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
+            g_appInstance,
+            0x2829);
+
+        OtResizeControl_RealCpp(
+            dialog,
+            kGuideBookClose,
+            state->close_up.width,
+            state->close_up.height);
+        OtResizeControl_RealCpp(
+            dialog,
+            0x12d,
+            state->cancel_up.width,
+            state->cancel_up.height);
+        SetWindowLongA(dialog, 8, (long)state);
+        SetFocus(GetDlgItem(dialog, kGuideBookClose));
+        SendMessageA(dialog, 0x401, kGuideBookClose, 0);
+        return 0;
+    }
+
+    case 0x111:
+        switch (wparam & 0xffff) {
+        case kGuideBookClose:
+            g_guideBookCurrentPage_0043b5a0 = (int)SendDlgItemMessageA(
+                dialog,
+                kGuideBookIndexList,
+                0x188,
+                0,
+                0);
+            EndDialog(dialog, 1);
+            break;
+
+        case 0x12d:
+            EndDialog(dialog, 1);
+            break;
+        }
+        return 1;
+
+    case 0x136: {
+        OtGuideHandle dc = (OtGuideHandle)wparam;
+        SetBkMode(dc, 1);
+        SetTextColor(dc, 0);
+        SelectObject(dc, g_optionMenuFont_004390d4_00405320);
+        return (long)g_sharedDialogBackgroundBrush_004390c0;
+    }
+
+    case 0x138: {
+        OtGuideHandle dc = (OtGuideHandle)wparam;
+        SetBkMode(dc, 1);
+        SetTextColor(dc, 0);
+        SelectObject(dc, g_dialogFont_004390d8_00405320);
+        return (long)g_sharedDialogBackgroundBrush_004390c0;
+    }
+
+    case 0x3b9:
+        return 1;
+    }
+
+    return 0;
+}
+
 #pragma optimize("", on)
+
+#undef OtBlitGuideBookBitmap_Proposal

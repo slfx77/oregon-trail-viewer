@@ -108,7 +108,7 @@ extern "C" char g_trailEventMessageBuffer[0x22] = {0};
 extern "C" void* g_trailEventDialogWindow = 0;
 extern "C" char g_trailEventTempText[0x1d] = {0};
 extern "C" void* g_graveSiteRuntime = 0;
-extern "C" long __stdcall OtGuideBookDialogProc_00409e50_ProductWip(
+extern "C" long __stdcall OtGuideBookDialogProc_00409e50_RealCpp(
     void* dialog,
     unsigned int message,
     unsigned int wparam,
@@ -512,7 +512,7 @@ void TrailUiState_0042b370::OtOpenGuideBookDialog_RealCpp(
     OtRunModalDialogAndRefreshParentAlt1_00401530_38pct(
         g_resourceModule,
         owner,
-        reinterpret_cast<void*>(OtGuideBookDialogProc_00409e50_ProductWip),
+        reinterpret_cast<void*>(OtGuideBookDialogProc_00409e50_RealCpp),
         reinterpret_cast<const char*>(0xfa),
         guide_page);
 

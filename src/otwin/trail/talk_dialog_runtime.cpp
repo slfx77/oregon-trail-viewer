@@ -1,203 +1,214 @@
-// Product semantic WIP for OtTalkDialogProc @ 0x00421020.
+// Compile-ready semantic proposal for OtTalkDialogProc @ 0x00421020.
 //
-// This is the trail landmark's modal conversation callback.  It loads the
-// route/variant portrait and strings, owns the eight positioned bitmaps used
-// by the dialog, and drives the optional spoken-dialog controls with the
-// original four-argument Win32 stdcall ABI.
+// This file is an ignored implementation-plan artifact.  It is intentionally
+// monolithic: the original VC4 callback owns the message topology, the
+// positioned-bitmap construction/destruction unwind graph, and the allocation
+// cleanup funclet in one /GX translation unit.
 
 #if !defined(_MSC_VER) || !defined(_M_IX86)
-#error "This product source must be compiled with 32-bit MSVC."
+#error "This Product source must be compiled with 32-bit Microsoft C++."
 #endif
 
 #include <string.h>
 
-extern "C" void* g_appInstance;
-extern "C" void* g_resourceModule;
-extern "C" void* g_gamePalette;
-extern "C" void* g_activeRouteDescriptor;
-extern "C" void* g_sharedDialogBackgroundBrush_004390c0;
-extern "C" void* g_dialogFont_004390d8_00405320;
-extern "C" int g_appBusyCursorActive_Product_004034d0;
-extern "C" int g_waveAudioEnabled;
-extern "C" int g_waveAudioAvailable;
-extern "C" void* g_activeScreenDialogWindow_00404dd0;
+typedef void* OtTalkHandle_00421020;
 
-extern "C" __declspec(dllimport) void* __stdcall BeginPaint(
-    void* window,
-    void* paint);
+struct OtTalkRect_00421020 {
+    long left;
+    long top;
+    long right;
+    long bottom;
+};
+
+struct OtTalkPoint_00421020 {
+    long x;
+    long y;
+};
+
+struct OtTalkPaintStruct_00421020 {
+    char bytes[0x40];
+};
+
+struct OtTalkDrawItemStruct_00421020 {
+    unsigned int control_type;
+    unsigned int control_id;
+    unsigned int item_id;
+    unsigned int item_action;
+    unsigned int item_state;
+    OtTalkHandle_00421020 item_window;
+    OtTalkHandle_00421020 dc;
+    OtTalkRect_00421020 item_rect;
+    unsigned long item_data;
+};
+
+extern "C" __declspec(dllimport) OtTalkHandle_00421020 __stdcall BeginPaint(
+    OtTalkHandle_00421020 window,
+    OtTalkPaintStruct_00421020* paint);
 extern "C" __declspec(dllimport) int __stdcall EndPaint(
-    void* window,
-    const void* paint);
-extern "C" __declspec(dllimport) void* __stdcall SelectPalette(
-    void* dc,
-    void* palette,
+    OtTalkHandle_00421020 window,
+    const OtTalkPaintStruct_00421020* paint);
+extern "C" __declspec(dllimport) OtTalkHandle_00421020 __stdcall SelectPalette(
+    OtTalkHandle_00421020 dc,
+    OtTalkHandle_00421020 palette,
     int force_background);
-extern "C" __declspec(dllimport) int __stdcall UnrealizeObject(void* object);
+extern "C" __declspec(dllimport) int __stdcall UnrealizeObject(
+    OtTalkHandle_00421020 object);
 extern "C" __declspec(dllimport) unsigned int __stdcall RealizePalette(
-    void* dc);
-extern "C" __declspec(dllimport) void* __stdcall LoadCursorA(
-    void* instance,
+    OtTalkHandle_00421020 dc);
+extern "C" __declspec(dllimport) OtTalkHandle_00421020 __stdcall LoadCursorA(
+    OtTalkHandle_00421020 instance,
     const void* cursor_name);
-extern "C" __declspec(dllimport) void* __stdcall SetCursor(void* cursor);
+extern "C" __declspec(dllimport) OtTalkHandle_00421020 __stdcall SetCursor(
+    OtTalkHandle_00421020 cursor);
 extern "C" __declspec(dllimport) int __stdcall GetUpdateRect(
-    void* window,
-    void* rect,
+    OtTalkHandle_00421020 window,
+    OtTalkRect_00421020* rect,
     int erase);
 extern "C" __declspec(dllimport) int __stdcall FillRect(
-    void* dc,
-    const void* rect,
-    void* brush);
+    OtTalkHandle_00421020 dc,
+    const OtTalkRect_00421020* rect,
+    OtTalkHandle_00421020 brush);
 extern "C" __declspec(dllimport) unsigned int __stdcall GetDialogBaseUnits();
-extern "C" __declspec(dllimport) int __stdcall GetClientRect(
-    void* window,
-    void* rect);
+extern "C" __declspec(dllimport) OtTalkHandle_00421020 __stdcall GetParent(
+    OtTalkHandle_00421020 window);
 extern "C" __declspec(dllimport) int __stdcall GetWindowRect(
-    void* window,
-    void* rect);
-extern "C" __declspec(dllimport) void* __stdcall GetParent(void* window);
+    OtTalkHandle_00421020 window,
+    OtTalkRect_00421020* rect);
+extern "C" __declspec(dllimport) int __stdcall GetClientRect(
+    OtTalkHandle_00421020 window,
+    OtTalkRect_00421020* rect);
 extern "C" __declspec(dllimport) int __stdcall ClientToScreen(
-    void* window,
-    void* point);
+    OtTalkHandle_00421020 window,
+    OtTalkPoint_00421020* point);
 extern "C" __declspec(dllimport) int __stdcall SetWindowPos(
-    void* window,
-    void* insert_after,
+    OtTalkHandle_00421020 window,
+    OtTalkHandle_00421020 insert_after,
     int x,
     int y,
     int width,
     int height,
     unsigned int flags);
 extern "C" __declspec(dllimport) long __stdcall GetWindowLongA(
-    void* window,
+    OtTalkHandle_00421020 window,
     int index);
 extern "C" __declspec(dllimport) long __stdcall SetWindowLongA(
-    void* window,
+    OtTalkHandle_00421020 window,
     int index,
     long value);
-extern "C" __declspec(dllimport) void* __stdcall GetDlgItem(
-    void* dialog,
+extern "C" __declspec(dllimport) OtTalkHandle_00421020 __stdcall GetDlgItem(
+    OtTalkHandle_00421020 dialog,
     int control_id);
 extern "C" __declspec(dllimport) int __stdcall SetWindowTextA(
-    void* window,
+    OtTalkHandle_00421020 window,
     const char* text);
 extern "C" __declspec(dllimport) int __stdcall LoadStringA(
-    void* instance,
+    OtTalkHandle_00421020 instance,
     unsigned int resource_id,
     char* text,
     int text_count);
-extern "C" __declspec(dllimport) void* __stdcall SetFocus(void* window);
+extern "C" __declspec(dllimport) OtTalkHandle_00421020 __stdcall SetFocus(
+    OtTalkHandle_00421020 window);
 extern "C" __declspec(dllimport) long __stdcall SendMessageA(
-    void* window,
+    OtTalkHandle_00421020 window,
     unsigned int message,
     unsigned int wparam,
     long lparam);
 extern "C" __declspec(dllimport) int __stdcall EndDialog(
-    void* dialog,
+    OtTalkHandle_00421020 dialog,
     int result);
 extern "C" __declspec(dllimport) int __stdcall MessageBoxA(
-    void* owner,
+    OtTalkHandle_00421020 owner,
     const char* text,
     const char* caption,
     unsigned int type);
-extern "C" __declspec(dllimport) void __stdcall PostQuitMessage(
-    int exit_code);
-extern "C" __declspec(dllimport) void* __stdcall SelectObject(
-    void* dc,
-    void* object);
+extern "C" __declspec(dllimport) void __stdcall PostQuitMessage(int exit_code);
+extern "C" __declspec(dllimport) OtTalkHandle_00421020 __stdcall SelectObject(
+    OtTalkHandle_00421020 dc,
+    OtTalkHandle_00421020 object);
 extern "C" __declspec(dllimport) int __stdcall SetBkMode(
-    void* dc,
+    OtTalkHandle_00421020 dc,
     int mode);
 extern "C" __declspec(dllimport) unsigned long __stdcall SetTextColor(
-    void* dc,
+    OtTalkHandle_00421020 dc,
     unsigned long color);
 
 #pragma comment(lib, "gdi32.lib")
 #pragma comment(lib, "user32.lib")
 
-struct PositionedBitmap_0040b720;
-extern "C" PositionedBitmap_0040b720* __fastcall
-OtInitPositionedBitmap_RealCpp(PositionedBitmap_0040b720* bitmap);
+extern "C" void __cdecl OtScaleWindowToDialogCoords_00401370_Product(
+    OtTalkHandle_00421020 parent,
+    OtTalkHandle_00421020 child,
+    int horizontal_base_units,
+    int vertical_base_units);
+extern "C" int __cdecl OtLoadSavedDialogPlacement_00401110_RealCpp(
+    const char* section,
+    OtTalkRect_00421020* persisted_rect);
+extern "C" void __cdecl
+OtScaleDialogChildFromDialogUnits_00401290_DirectImport(
+    OtTalkHandle_00421020 dialog,
+    int control_id,
+    int horizontal_base_units,
+    int vertical_base_units);
+extern "C" void __cdecl OtPersistDialogPlacement_00401430_RealCpp(
+    const char* section,
+    const OtTalkRect_00421020* rect);
+extern "C" void __cdecl OtResizeControl_RealCpp(
+    OtTalkHandle_00421020 dialog,
+    int control_id,
+    int width,
+    int height);
+extern "C" int __cdecl OtSelectDialogCursor_0040d530_RealCpp(
+    int busy,
+    OtTalkHandle_00421020 window);
+extern "C" void __cdecl OtCloseWaveAudioDevice_0040d0a0_RealCpp();
+extern "C" void __cdecl OtOpenWaveAudioFile_0000d110_RealCpp(
+    OtTalkHandle_00421020 owner,
+    const char* logical_name);
+extern "C" void __cdecl OtPlayWaveAudioDirectImport_0040d3e0_RealCpp();
+extern "C" void __cdecl OtStopWaveAudioDirectImport_0040d480_RealCpp();
 
-struct PositionedBitmapDescriptorState_0040ba40 {
-    int OtLoadIndexedBitmapFromResource_0040b870_ProductWip(
-        void* module,
-        short bitmap_resource_id,
-        short left,
-        short top,
-        short width,
-        short height);
-    int OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
-        void* module,
-        short descriptor_id);
-};
-
-struct PositionedBitmap_0040b7b0_Semantic {
-    int OtBlitWrappedPositionedBitmap_0040b7b0_Semantic(
-        void* dc,
-        int source_x,
-        int source_y);
-};
+extern "C" void* __fastcall OtInitPositionedBitmap_RealCpp(void* bitmap);
 
 struct PositionedBitmapFree_0040b760_42pct {
     void OtFreePositionedBitmapAlt5_0040b760_42pct();
 };
 
-extern "C" void __cdecl OtResizeControl_RealCpp(
-    void* dialog,
-    int control_id,
-    int width,
-    int height);
-extern "C" void __cdecl OtScaleDialogChildFromDialogUnits_00401290_DirectImport(
-    void* dialog,
-    int control_id,
-    int horizontal_base_units,
-    int vertical_base_units);
-extern "C" void __cdecl OtScaleWindowToDialogCoords_00401370_Product(
-    void* parent,
-    void* child,
-    int horizontal_base_units,
-    int vertical_base_units);
-extern "C" int __cdecl OtSelectDialogCursor_0040d530_RealCpp(
-    int busy,
-    void* window);
-extern "C" void __cdecl OtCloseWaveAudioDevice_0040d0a0_RealCpp();
-extern "C" void __cdecl OtOpenWaveAudioFile_0000d110_RealCpp(
-    void* owner,
-    char* logical_name);
-extern "C" void __cdecl OtPlayWaveAudioDirectImport_0040d3e0_RealCpp();
-extern "C" void __cdecl OtStopWaveAudioDirectImport_0040d480_RealCpp();
+struct PositionedBitmap_0040b7b0_Semantic {
+    int OtBlitWrappedPositionedBitmap_0040b7b0_Semantic(
+        OtTalkHandle_00421020 dc,
+        int source_x,
+        int source_y);
+};
 
-void* __cdecl operator new(unsigned int size);
-void __cdecl operator delete(void* block);
+struct PositionedBitmapDescriptorState_0040ba40 {
+    int OtLoadIndexedBitmapFromResource_0040b870_ProductWip(
+        OtTalkHandle_00421020 module,
+        unsigned short bitmap_resource_id,
+        short left,
+        short top,
+        short width,
+        short height);
+    int OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
+        OtTalkHandle_00421020 module,
+        short descriptor_id);
+};
+
+extern void* __cdecl operator new(unsigned int bytes);
+extern void __cdecl operator delete(void* block);
+
+extern "C" OtTalkHandle_00421020
+    g_applicationModule_00405a40_20260603;
+extern "C" OtTalkHandle_00421020 g_resourceModule;
+extern "C" OtTalkHandle_00421020 g_gamePalette;
+extern "C" OtTalkHandle_00421020 g_sharedDialogBackgroundBrush_004390c0;
+extern "C" OtTalkHandle_00421020 g_dialogFont_004390d8_00405320;
+extern "C" OtTalkHandle_00421020 g_activeScreenDialogWindow_00404dd0;
+extern "C" void* g_activeRouteDescriptor;
+extern "C" int g_appBusyCursorActive_Product_004034d0;
+extern "C" int g_cdMediaMode_00439108;
+extern "C" int g_waveAudioAvailable;
 
 #pragma pack(push, 1)
-struct TalkDialogRect_00421020 {
-    int left;
-    int top;
-    int right;
-    int bottom;
-};
-
-struct TalkDialogPoint_00421020 {
-    int x;
-    int y;
-};
-
-struct TalkDialogPaint_00421020 {
-    char data[0x40];
-};
-
-struct TalkDialogDrawItem_00421020 {
-    unsigned int control_type;
-    unsigned int control_id;
-    unsigned int item_id;
-    unsigned int item_action;
-    unsigned int item_state;
-    void* item_window;
-    void* dc;
-    TalkDialogRect_00421020 item_rect;
-    unsigned long item_data;
-};
-
 struct TalkDialogPositionedBitmap_00421020 {
     unsigned long bitmap_info_handle;
     unsigned long indexed_pixels_handle;
@@ -211,11 +222,37 @@ struct TalkDialogPositionedBitmap_00421020 {
     int top_int;
     int right;
     int bottom;
+
+    TalkDialogPositionedBitmap_00421020()
+    {
+        OtInitPositionedBitmap_RealCpp(this);
+    }
+
+    ~TalkDialogPositionedBitmap_00421020()
+    {
+        reinterpret_cast<PositionedBitmapFree_0040b760_42pct*>(this)->
+            OtFreePositionedBitmapAlt5_0040b760_42pct();
+    }
 };
 
-struct TalkDialogState_00421020 {
-    TalkDialogPositionedBitmap_00421020 bitmaps[8];
+// A distinct proposal-only type name keeps the currently accepted standalone
+// constructor object linkable while the callback's own inline EH graph is
+// validated.  The final promotion may unify the owner after re-anchoring the
+// eight accepted cleanup rows.
+struct TalkDialogRuntimeState_00421020 {
+    TalkDialogPositionedBitmap_00421020 play_audio_up;
+    TalkDialogPositionedBitmap_00421020 play_audio_down;
+    TalkDialogPositionedBitmap_00421020 stop_audio_up;
+    TalkDialogPositionedBitmap_00421020 stop_audio_down;
+    TalkDialogPositionedBitmap_00421020 close_up;
+    TalkDialogPositionedBitmap_00421020 close_down;
+    TalkDialogPositionedBitmap_00421020 dialog_backdrop;
+    TalkDialogPositionedBitmap_00421020 speaker_portrait;
     int talk_variant;
+
+    TalkDialogRuntimeState_00421020()
+    {
+    }
 };
 
 struct TalkRouteDescriptor_00421020 {
@@ -225,390 +262,398 @@ struct TalkRouteDescriptor_00421020 {
 };
 #pragma pack(pop)
 
-typedef char TalkBitmapSizeMustBe40_00421020[
+typedef char OtTalkBitmapSizeMustBe028_00421020[
     sizeof(TalkDialogPositionedBitmap_00421020) == 0x28 ? 1 : -1];
-typedef char TalkStateSizeMustBe324_00421020[
-    sizeof(TalkDialogState_00421020) == 0x144 ? 1 : -1];
+typedef char OtTalkBackdropOffsetMustBe0f0_00421020[
+    (unsigned int)&(((TalkDialogRuntimeState_00421020*)0)->dialog_backdrop) ==
+            0x0f0
+        ? 1
+        : -1];
+typedef char OtTalkPortraitOffsetMustBe118_00421020[
+    (unsigned int)&(((TalkDialogRuntimeState_00421020*)0)->speaker_portrait) ==
+            0x118
+        ? 1
+        : -1];
+typedef char OtTalkVariantOffsetMustBe140_00421020[
+    (unsigned int)&(((TalkDialogRuntimeState_00421020*)0)->talk_variant) ==
+            0x140
+        ? 1
+        : -1];
+typedef char OtTalkStateSizeMustBe144_00421020[
+    sizeof(TalkDialogRuntimeState_00421020) == 0x144 ? 1 : -1];
+typedef char OtTalkRouteBitmapIdsOffsetMustBe132_00421020[
+    (unsigned int)&(((TalkRouteDescriptor_00421020*)0)->
+        talk_bitmap_resource_ids) == 0x132
+        ? 1
+        : -1];
 
+static const char kTalkDialogPlacementKey_00421020[] = "Talk Dialog";
 static const char kTalkDialogAllocationFailure_00421020[] =
     "Can't allocate local memory";
 static const char kTalkDialogProcedureName_00421020[] = "TalkDlgProc";
 
-#pragma code_seg(".otsem")
 #pragma optimize("s", off)
 #pragma optimize("t", on)
 
-static void OtSetTalkDialogBusyCursor_00421020(int busy)
-{
-    g_appBusyCursorActive_Product_004034d0 = busy;
-    SetCursor(LoadCursorA(
-        0,
-        (const void*)(busy != 0 ? 0x7f02 : 0x7f00)));
-}
-
-static void OtCenterTalkDialog_00421020(void* dialog)
-{
-    TalkDialogRect_00421020 dialog_rect;
-    TalkDialogRect_00421020 parent_rect;
-    TalkDialogPoint_00421020 center;
-    void* parent = GetParent(dialog);
-
-    GetWindowRect(dialog, &dialog_rect);
-    GetClientRect(parent, &parent_rect);
-    center.x = parent_rect.left +
-        (parent_rect.right - parent_rect.left) / 2;
-    center.y = parent_rect.top +
-        (parent_rect.bottom - parent_rect.top) / 2;
-    ClientToScreen(parent, &center);
-
-    SetWindowPos(
-        dialog,
-        0,
-        center.x + (dialog_rect.left - dialog_rect.right) / 2,
-        center.y + (dialog_rect.top - dialog_rect.bottom) / 2,
-        dialog_rect.right - dialog_rect.left,
-        dialog_rect.bottom - dialog_rect.top,
-        4);
-}
-
-static void OtLoadTalkDialogBitmap_00421020(
-    TalkDialogPositionedBitmap_00421020* bitmap,
-    void* module,
-    short descriptor_id)
-{
-    ((PositionedBitmapDescriptorState_0040ba40*)bitmap)
-        ->OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
-            module,
-            descriptor_id);
-}
-
-static void OtBlitTalkDialogBitmap_00421020(
-    TalkDialogPositionedBitmap_00421020* bitmap,
-    void* dc)
-{
-    ((PositionedBitmap_0040b7b0_Semantic*)bitmap)
-        ->OtBlitWrappedPositionedBitmap_0040b7b0_Semantic(dc, 0, 0);
-}
-
-static TalkDialogState_00421020* OtCreateTalkDialogState_00421020(
-    void* dialog,
-    int talk_variant)
-{
-    TalkDialogState_00421020* state =
-        (TalkDialogState_00421020*)operator new(
-            sizeof(TalkDialogState_00421020));
-    TalkRouteDescriptor_00421020* route =
-        (TalkRouteDescriptor_00421020*)g_activeRouteDescriptor;
-    int index;
-
-    if (state == 0) {
-        MessageBoxA(
-            GetParent(dialog),
-            kTalkDialogAllocationFailure_00421020,
-            kTalkDialogProcedureName_00421020,
-            0);
-        PostQuitMessage(0);
-        return 0;
-    }
-
-    memset(state, 0, sizeof(*state));
-    for (index = 0; index < 8; ++index) {
-        OtInitPositionedBitmap_RealCpp(
-            (PositionedBitmap_0040b720*)&state->bitmaps[index]);
-    }
-    state->talk_variant = talk_variant;
-
-    OtLoadTalkDialogBitmap_00421020(&state->bitmaps[6], g_resourceModule, 0x1272);
-    OtLoadTalkDialogBitmap_00421020(&state->bitmaps[7], g_resourceModule, 0x1271);
-    if (route != 0 && talk_variant >= 0 && talk_variant < 3) {
-        ((PositionedBitmapDescriptorState_0040ba40*)&state->bitmaps[7])
-            ->OtLoadIndexedBitmapFromResource_0040b870_ProductWip(
-                g_resourceModule,
-                route->talk_bitmap_resource_ids[talk_variant],
-                0,
-                0,
-                0,
-                0);
-    }
-
-    if (g_waveAudioEnabled != 0) {
-        OtLoadTalkDialogBitmap_00421020(&state->bitmaps[0], g_appInstance, 0x282c);
-        OtLoadTalkDialogBitmap_00421020(&state->bitmaps[1], g_appInstance, 0x282d);
-        OtLoadTalkDialogBitmap_00421020(&state->bitmaps[2], g_appInstance, 0x282e);
-        OtLoadTalkDialogBitmap_00421020(&state->bitmaps[3], g_appInstance, 0x282f);
-    }
-    OtLoadTalkDialogBitmap_00421020(&state->bitmaps[4], g_appInstance, 0x2826);
-    OtLoadTalkDialogBitmap_00421020(&state->bitmaps[5], g_appInstance, 0x2827);
-
-    return state;
-}
-
-static void OtDestroyTalkDialogState_00421020(
-    TalkDialogState_00421020* state)
-{
-    int index;
-
-    if (state == 0) {
-        return;
-    }
-
-    for (index = 7; index >= 0; --index) {
-        ((PositionedBitmapFree_0040b760_42pct*)&state->bitmaps[index])
-            ->OtFreePositionedBitmapAlt5_0040b760_42pct();
-    }
-    operator delete(state);
-}
-
-static void OtPopulateTalkDialogText_00421020(
-    void* dialog,
-    int talk_variant)
-{
-    TalkRouteDescriptor_00421020* route =
-        (TalkRouteDescriptor_00421020*)g_activeRouteDescriptor;
-    char text[500];
-    unsigned int resource_base;
-
-    if (route == 0) {
-        return;
-    }
-
-    resource_base =
-        (unsigned int)route->route_id * 0x10 +
-        (unsigned int)talk_variant * 3;
-    text[0] = '\0';
-    LoadStringA(g_resourceModule, resource_base + 0xd2, text, sizeof(text));
-    SetWindowTextA(dialog, text);
-
-    memset(text, 0, sizeof(text));
-    LoadStringA(g_resourceModule, resource_base + 0xd3, text, sizeof(text));
-    SetWindowTextA(GetDlgItem(dialog, 0x1270), text);
-}
-
-static long OtInitializeTalkDialog_00421020(
-    void* dialog,
-    long init_param)
-{
-    int talk_variant = (short)init_param;
-    unsigned int horizontal_base_units;
-    unsigned int vertical_base_units;
-    TalkDialogState_00421020* state;
-
-    OtSetTalkDialogBusyCursor_00421020(1);
-    horizontal_base_units = GetDialogBaseUnits() & 0xffff;
-    vertical_base_units = GetDialogBaseUnits() >> 16;
-    OtScaleWindowToDialogCoords_00401370_Product(
-        GetParent(dialog),
-        dialog,
-        horizontal_base_units,
-        vertical_base_units);
-    OtCenterTalkDialog_00421020(dialog);
-
-    if (g_waveAudioEnabled != 0) {
-        OtScaleDialogChildFromDialogUnits_00401290_DirectImport(
-            dialog, 0x132, horizontal_base_units, vertical_base_units);
-        OtScaleDialogChildFromDialogUnits_00401290_DirectImport(
-            dialog, 0x133, horizontal_base_units, vertical_base_units);
-    }
-    OtScaleDialogChildFromDialogUnits_00401290_DirectImport(
-        dialog, 0x1270, horizontal_base_units, vertical_base_units);
-    OtScaleDialogChildFromDialogUnits_00401290_DirectImport(
-        dialog, 300, horizontal_base_units, vertical_base_units);
-
-    state = OtCreateTalkDialogState_00421020(dialog, talk_variant);
-    if (state == 0) {
-        OtSetTalkDialogBusyCursor_00421020(0);
-        return 0;
-    }
-
-    OtPopulateTalkDialogText_00421020(dialog, talk_variant);
-    SetWindowLongA(dialog, 8, (long)state);
-
-    if (g_waveAudioEnabled != 0) {
-        OtResizeControl_RealCpp(
-            dialog, 0x132, state->bitmaps[0].width, state->bitmaps[0].height);
-        OtResizeControl_RealCpp(
-            dialog, 0x133, state->bitmaps[2].width, state->bitmaps[2].height);
-    }
-    OtResizeControl_RealCpp(
-        dialog, 300, state->bitmaps[4].width, state->bitmaps[4].height);
-
-    SetFocus(GetDlgItem(dialog, 300));
-    SendMessageA(dialog, 0x401, 300, 0);
-    OtSetTalkDialogBusyCursor_00421020(0);
-    return 0;
-}
-
-static int OtTalkDialogControlBitmapIndex_00421020(unsigned int control_id)
-{
-    switch (control_id) {
-    case 0x12c:
-        return 4;
-    case 0x132:
-        return 0;
-    case 0x133:
-        return 2;
-    }
-    return -1;
-}
-
-static long OtDrawTalkDialogControl_00421020(
-    void* dialog,
-    unsigned int control_id,
-    TalkDialogDrawItem_00421020* draw_item)
-{
-    TalkDialogState_00421020* state =
-        (TalkDialogState_00421020*)GetWindowLongA(dialog, 8);
-    int bitmap_index;
-
-    if (state == 0 || draw_item == 0) {
-        return 1;
-    }
-
-    SelectPalette(draw_item->dc, g_gamePalette, 0);
-    RealizePalette(draw_item->dc);
-    if (draw_item->item_action != 1 && draw_item->item_action != 2) {
-        return 1;
-    }
-
-    bitmap_index = OtTalkDialogControlBitmapIndex_00421020(control_id);
-    if (bitmap_index >= 0) {
-        if ((draw_item->item_state & 1) != 0) {
-            ++bitmap_index;
-        }
-        OtBlitTalkDialogBitmap_00421020(
-            &state->bitmaps[bitmap_index],
-            draw_item->dc);
-    }
-    return 1;
-}
-
-static void OtPlayTalkDialogAudio_00421020(
-    void* dialog,
-    TalkDialogState_00421020* state)
-{
-    TalkRouteDescriptor_00421020* route =
-        (TalkRouteDescriptor_00421020*)g_activeRouteDescriptor;
-    char clip_name[20];
-    unsigned int resource_id;
-
-    if (state == 0 || route == 0 ||
-        g_waveAudioEnabled == 0 || g_waveAudioAvailable == 0) {
-        return;
-    }
-
-    memset(clip_name, 0, sizeof(clip_name));
-    resource_id =
-        (unsigned int)route->route_id * 0x10 +
-        (unsigned int)state->talk_variant * 3 + 0xd4;
-    LoadStringA(g_resourceModule, resource_id, clip_name, 0x13);
-    OtOpenWaveAudioFile_0000d110_RealCpp(
-        g_activeScreenDialogWindow_00404dd0,
-        clip_name);
-    OtPlayWaveAudioDirectImport_0040d3e0_RealCpp();
-}
-
-static long OtHandleTalkDialogCommand_00421020(
-    void* dialog,
-    unsigned int control_id)
-{
-    TalkDialogState_00421020* state =
-        (TalkDialogState_00421020*)GetWindowLongA(dialog, 8);
-
-    switch (control_id) {
-    case 300:
-        if (g_waveAudioEnabled != 0 && g_waveAudioAvailable != 0) {
-            OtCloseWaveAudioDevice_0040d0a0_RealCpp();
-        }
-        EndDialog(dialog, 1);
-        break;
-
-    case 0x132:
-        OtPlayTalkDialogAudio_00421020(dialog, state);
-        break;
-
-    case 0x133:
-        if (g_waveAudioEnabled != 0 && g_waveAudioAvailable != 0) {
-            OtStopWaveAudioDirectImport_0040d480_RealCpp();
-        }
-        break;
-    }
-    return 1;
-}
-
 extern "C" long __stdcall OtTalkDialogProc_00421020_ProductWip(
-    void* dialog,
+    OtTalkHandle_00421020 dialog,
     unsigned int message,
     unsigned int wparam,
     long lparam)
 {
-    TalkDialogPaint_00421020 paint;
-    TalkDialogRect_00421020 update_rect;
-    TalkDialogState_00421020* state;
-    void* dc;
+    char text[500];
+    OtTalkPaintStruct_00421020 paint;
+    OtTalkRect_00421020 saved_rect;
+    OtTalkRect_00421020 parent_client_rect;
+    OtTalkRect_00421020 dialog_rect;
+    OtTalkRect_00421020 update_rect;
+    OtTalkPoint_00421020 parent_center;
+    TalkDialogRuntimeState_00421020* state;
+    TalkRouteDescriptor_00421020* route;
+    OtTalkDrawItemStruct_00421020* draw_item;
+    OtTalkHandle_00421020 dc;
+    unsigned int horizontal_base_units;
+    unsigned int vertical_base_units;
+    unsigned int command;
+    unsigned int string_id;
+    int talk_variant;
+    int dialog_left;
+    int dialog_top;
 
     switch (message) {
-    case 2:
-        state = (TalkDialogState_00421020*)GetWindowLongA(dialog, 8);
-        OtDestroyTalkDialogState_00421020(state);
-        OtSetTalkDialogBusyCursor_00421020(0);
+    case 0x0002: // WM_DESTROY
+        state = reinterpret_cast<TalkDialogRuntimeState_00421020*>(
+            GetWindowLongA(dialog, 8));
+        GetWindowRect(dialog, &dialog_rect);
+        OtPersistDialogPlacement_00401430_RealCpp(
+            kTalkDialogPlacementKey_00421020,
+            &dialog_rect);
+        if (state != 0) {
+            delete state;
+        }
+        g_appBusyCursorActive_Product_004034d0 = 0;
+        SetCursor(LoadCursorA(0, reinterpret_cast<const void*>(0x7f00)));
         return 1;
 
-    case 0x0f:
-        OtSetTalkDialogBusyCursor_00421020(1);
+    case 0x000f: // WM_PAINT
+        g_appBusyCursorActive_Product_004034d0 = 1;
+        SetCursor(LoadCursorA(0, reinterpret_cast<const void*>(0x7f02)));
         dc = BeginPaint(dialog, &paint);
         SelectPalette(dc, g_gamePalette, 0);
         UnrealizeObject(g_gamePalette);
         RealizePalette(dc);
-        state = (TalkDialogState_00421020*)GetWindowLongA(dialog, 8);
-        if (state != 0) {
-            OtBlitTalkDialogBitmap_00421020(&state->bitmaps[6], dc);
-            OtBlitTalkDialogBitmap_00421020(&state->bitmaps[7], dc);
-        }
+        state = reinterpret_cast<TalkDialogRuntimeState_00421020*>(
+            GetWindowLongA(dialog, 8));
+        reinterpret_cast<PositionedBitmap_0040b7b0_Semantic*>(
+            &state->speaker_portrait)->
+                OtBlitWrappedPositionedBitmap_0040b7b0_Semantic(dc, 0, 0);
+        reinterpret_cast<PositionedBitmap_0040b7b0_Semantic*>(
+            &state->dialog_backdrop)->
+                OtBlitWrappedPositionedBitmap_0040b7b0_Semantic(dc, 0, 0);
         EndPaint(dialog, &paint);
-        OtSetTalkDialogBusyCursor_00421020(0);
+        g_appBusyCursorActive_Product_004034d0 = 0;
+        SetCursor(LoadCursorA(0, reinterpret_cast<const void*>(0x7f00)));
         return 1;
 
-    case 0x14:
-        SelectPalette((void*)wparam, g_gamePalette, 0);
-        RealizePalette((void*)wparam);
+    case 0x0014: // WM_ERASEBKGND
+        dc = reinterpret_cast<OtTalkHandle_00421020>(wparam);
+        SelectPalette(dc, g_gamePalette, 0);
+        RealizePalette(dc);
         if (GetUpdateRect(dialog, &update_rect, 0) != 0) {
-            FillRect(
-                (void*)wparam,
-                &update_rect,
-                g_sharedDialogBackgroundBrush_004390c0);
+            FillRect(dc, &update_rect, g_sharedDialogBackgroundBrush_004390c0);
         }
         return 1;
 
-    case 0x20:
+    case 0x0020: // WM_SETCURSOR
         return OtSelectDialogCursor_0040d530_RealCpp(
             g_appBusyCursorActive_Product_004034d0,
-            (void*)wparam);
+            reinterpret_cast<OtTalkHandle_00421020>(wparam));
 
-    case 0x2b:
-        return OtDrawTalkDialogControl_00421020(
+    case 0x002b: // WM_DRAWITEM
+        draw_item = reinterpret_cast<OtTalkDrawItemStruct_00421020*>(lparam);
+        state = reinterpret_cast<TalkDialogRuntimeState_00421020*>(
+            GetWindowLongA(dialog, 8));
+        SelectPalette(draw_item->dc, g_gamePalette, 0);
+        RealizePalette(draw_item->dc);
+
+        if (draw_item->item_action == 1) {
+            switch (wparam) {
+            case 0x12c:
+                reinterpret_cast<PositionedBitmap_0040b7b0_Semantic*>(
+                    &state->close_up)->
+                        OtBlitWrappedPositionedBitmap_0040b7b0_Semantic(
+                            draw_item->dc, 0, 0);
+                return 1;
+            case 0x132:
+                reinterpret_cast<PositionedBitmap_0040b7b0_Semantic*>(
+                    &state->play_audio_up)->
+                        OtBlitWrappedPositionedBitmap_0040b7b0_Semantic(
+                            draw_item->dc, 0, 0);
+                return 1;
+            case 0x133:
+                reinterpret_cast<PositionedBitmap_0040b7b0_Semantic*>(
+                    &state->stop_audio_up)->
+                        OtBlitWrappedPositionedBitmap_0040b7b0_Semantic(
+                            draw_item->dc, 0, 0);
+                return 1;
+            default:
+                return 1;
+            }
+        }
+
+        if (draw_item->item_action == 2) {
+            if ((draw_item->item_state & 1) != 0) {
+                switch (wparam) {
+                case 0x12c:
+                    reinterpret_cast<PositionedBitmap_0040b7b0_Semantic*>(
+                        &state->close_down)->
+                            OtBlitWrappedPositionedBitmap_0040b7b0_Semantic(
+                                draw_item->dc, 0, 0);
+                    return 1;
+                case 0x132:
+                    reinterpret_cast<PositionedBitmap_0040b7b0_Semantic*>(
+                        &state->play_audio_down)->
+                            OtBlitWrappedPositionedBitmap_0040b7b0_Semantic(
+                                draw_item->dc, 0, 0);
+                    return 1;
+                case 0x133:
+                    reinterpret_cast<PositionedBitmap_0040b7b0_Semantic*>(
+                        &state->stop_audio_down)->
+                            OtBlitWrappedPositionedBitmap_0040b7b0_Semantic(
+                                draw_item->dc, 0, 0);
+                    return 1;
+                default:
+                    return 1;
+                }
+            }
+
+            switch (wparam) {
+            case 0x12c:
+                reinterpret_cast<PositionedBitmap_0040b7b0_Semantic*>(
+                    &state->close_up)->
+                        OtBlitWrappedPositionedBitmap_0040b7b0_Semantic(
+                            draw_item->dc, 0, 0);
+                return 1;
+            case 0x132:
+                reinterpret_cast<PositionedBitmap_0040b7b0_Semantic*>(
+                    &state->play_audio_up)->
+                        OtBlitWrappedPositionedBitmap_0040b7b0_Semantic(
+                            draw_item->dc, 0, 0);
+                return 1;
+            case 0x133:
+                reinterpret_cast<PositionedBitmap_0040b7b0_Semantic*>(
+                    &state->stop_audio_up)->
+                        OtBlitWrappedPositionedBitmap_0040b7b0_Semantic(
+                            draw_item->dc, 0, 0);
+                return 1;
+            default:
+                return 1;
+            }
+        }
+        return 1;
+
+    case 0x0110: // WM_INITDIALOG
+        g_appBusyCursorActive_Product_004034d0 = 1;
+        SetCursor(LoadCursorA(0, reinterpret_cast<const void*>(0x7f02)));
+
+        horizontal_base_units =
+            static_cast<unsigned short>(GetDialogBaseUnits());
+        vertical_base_units = static_cast<unsigned short>(
+            GetDialogBaseUnits() >> 16);
+        OtScaleWindowToDialogCoords_00401370_Product(
+            GetParent(dialog),
             dialog,
-            wparam & 0xffff,
-            (TalkDialogDrawItem_00421020*)lparam);
+            horizontal_base_units,
+            vertical_base_units);
 
-    case 0x110:
-        return OtInitializeTalkDialog_00421020(dialog, lparam);
-
-    case 0x111:
-        return OtHandleTalkDialogCommand_00421020(
+        GetWindowRect(dialog, &dialog_rect);
+        if (OtLoadSavedDialogPlacement_00401110_RealCpp(
+                kTalkDialogPlacementKey_00421020,
+                &saved_rect) == 0) {
+            GetClientRect(GetParent(dialog), &parent_client_rect);
+            parent_center.x = parent_client_rect.left +
+                (parent_client_rect.right - parent_client_rect.left) / 2;
+            parent_center.y = parent_client_rect.top +
+                (parent_client_rect.bottom - parent_client_rect.top) / 2;
+            ClientToScreen(GetParent(dialog), &parent_center);
+            dialog_left = parent_center.x +
+                (dialog_rect.left - dialog_rect.right) / 2;
+            dialog_top = parent_center.y +
+                (dialog_rect.top - dialog_rect.bottom) / 2;
+        } else {
+            dialog_left = saved_rect.left;
+            dialog_top = saved_rect.top;
+        }
+        SetWindowPos(
             dialog,
-            wparam & 0xffff);
+            0,
+            dialog_left,
+            dialog_top,
+            dialog_rect.right - dialog_rect.left,
+            dialog_rect.bottom - dialog_rect.top,
+            4);
 
-    case 0x138:
-        SelectPalette((void*)wparam, g_gamePalette, 0);
-        RealizePalette((void*)wparam);
-        SetBkMode((void*)wparam, 1);
-        SetTextColor((void*)wparam, 0);
-        SelectObject((void*)wparam, g_dialogFont_004390d8_00405320);
-        return (long)g_sharedDialogBackgroundBrush_004390c0;
+        if (g_cdMediaMode_00439108 != 0) {
+            OtScaleDialogChildFromDialogUnits_00401290_DirectImport(
+                dialog, 0x132, horizontal_base_units, vertical_base_units);
+            OtScaleDialogChildFromDialogUnits_00401290_DirectImport(
+                dialog, 0x133, horizontal_base_units, vertical_base_units);
+        }
+        OtScaleDialogChildFromDialogUnits_00401290_DirectImport(
+            dialog, 0x1270, horizontal_base_units, vertical_base_units);
+        OtScaleDialogChildFromDialogUnits_00401290_DirectImport(
+            dialog, 0x12c, horizontal_base_units, vertical_base_units);
+
+        state = new TalkDialogRuntimeState_00421020;
+        if (state == 0) {
+            MessageBoxA(
+                GetParent(dialog),
+                kTalkDialogAllocationFailure_00421020,
+                kTalkDialogProcedureName_00421020,
+                0);
+            PostQuitMessage(0);
+            return 0;
+        }
+
+        memset(state, 0, sizeof(*state));
+        reinterpret_cast<PositionedBitmapDescriptorState_0040ba40*>(
+            &state->dialog_backdrop)->
+                OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
+                    g_resourceModule, 0x1272);
+        reinterpret_cast<PositionedBitmapDescriptorState_0040ba40*>(
+            &state->speaker_portrait)->
+                OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
+                    g_resourceModule, 0x1271);
+
+        route = reinterpret_cast<TalkRouteDescriptor_00421020*>(
+            g_activeRouteDescriptor);
+        talk_variant = static_cast<short>(lparam);
+        reinterpret_cast<PositionedBitmapDescriptorState_0040ba40*>(
+            &state->speaker_portrait)->
+                OtLoadIndexedBitmapFromResource_0040b870_ProductWip(
+                    g_resourceModule,
+                    static_cast<unsigned short>(
+                        route->talk_bitmap_resource_ids[talk_variant]),
+                    0,
+                    0,
+                    0,
+                    0);
+        state->talk_variant = lparam;
+
+        string_id = static_cast<unsigned int>(route->route_id) * 0x10 +
+            talk_variant * 3 + 0xd2;
+        LoadStringA(g_resourceModule, string_id, text, sizeof(text));
+        SetWindowTextA(dialog, text);
+
+        memset(text, 0, sizeof(text));
+        string_id = static_cast<unsigned int>(route->route_id) * 0x10 +
+            talk_variant * 3 + 0xd3;
+        LoadStringA(g_resourceModule, string_id, text, sizeof(text));
+        SetWindowTextA(GetDlgItem(dialog, 0x1270), text);
+
+        if (g_cdMediaMode_00439108 != 0) {
+            reinterpret_cast<PositionedBitmapDescriptorState_0040ba40*>(
+                &state->play_audio_up)->
+                    OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
+                        g_applicationModule_00405a40_20260603, 0x282c);
+            reinterpret_cast<PositionedBitmapDescriptorState_0040ba40*>(
+                &state->play_audio_down)->
+                    OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
+                        g_applicationModule_00405a40_20260603, 0x282d);
+            reinterpret_cast<PositionedBitmapDescriptorState_0040ba40*>(
+                &state->stop_audio_up)->
+                    OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
+                        g_applicationModule_00405a40_20260603, 0x282e);
+            reinterpret_cast<PositionedBitmapDescriptorState_0040ba40*>(
+                &state->stop_audio_down)->
+                    OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
+                        g_applicationModule_00405a40_20260603, 0x282f);
+            OtResizeControl_RealCpp(
+                dialog,
+                0x132,
+                state->play_audio_up.width,
+                state->play_audio_up.height);
+            OtResizeControl_RealCpp(
+                dialog,
+                0x133,
+                state->stop_audio_up.width,
+                state->stop_audio_up.height);
+        }
+
+        reinterpret_cast<PositionedBitmapDescriptorState_0040ba40*>(
+            &state->close_up)->
+                OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
+                    g_applicationModule_00405a40_20260603, 0x2826);
+        reinterpret_cast<PositionedBitmapDescriptorState_0040ba40*>(
+            &state->close_down)->
+                OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
+                    g_applicationModule_00405a40_20260603, 0x2827);
+        OtResizeControl_RealCpp(
+            dialog,
+            0x12c,
+            state->close_up.width,
+            state->close_up.height);
+
+        SetWindowLongA(dialog, 8, reinterpret_cast<long>(state));
+        SetFocus(GetDlgItem(dialog, 0x12c));
+        SendMessageA(dialog, 0x401, 0x12c, 0);
+        return 0;
+
+    case 0x0111: // WM_COMMAND
+        state = reinterpret_cast<TalkDialogRuntimeState_00421020*>(
+            GetWindowLongA(dialog, 8));
+        command = wparam & 0xffff;
+        switch (command) {
+        case 0x12c:
+            if (g_cdMediaMode_00439108 != 0 &&
+                g_waveAudioAvailable != 0) {
+                OtCloseWaveAudioDevice_0040d0a0_RealCpp();
+            }
+            EndDialog(dialog, 1);
+            return 1;
+
+        case 0x132:
+            if (g_cdMediaMode_00439108 != 0 &&
+                g_waveAudioAvailable != 0) {
+                memset(text, 0, 20);
+                route = reinterpret_cast<TalkRouteDescriptor_00421020*>(
+                    g_activeRouteDescriptor);
+                string_id = static_cast<unsigned int>(route->route_id) * 0x10 +
+                    static_cast<short>(state->talk_variant) * 3 + 0xd4;
+                LoadStringA(g_resourceModule, string_id, text, 0x13);
+                OtOpenWaveAudioFile_0000d110_RealCpp(
+                    g_activeScreenDialogWindow_00404dd0,
+                    text);
+                OtPlayWaveAudioDirectImport_0040d3e0_RealCpp();
+            }
+            return 1;
+
+        case 0x133:
+            if (g_cdMediaMode_00439108 != 0 &&
+                g_waveAudioAvailable != 0) {
+                OtStopWaveAudioDirectImport_0040d480_RealCpp();
+            }
+            return 1;
+
+        default:
+            return 1;
+        }
+
+    case 0x0138: // WM_CTLCOLORSTATIC
+        dc = reinterpret_cast<OtTalkHandle_00421020>(wparam);
+        SelectPalette(dc, g_gamePalette, 0);
+        RealizePalette(dc);
+        SetBkMode(dc, 1);
+        SetTextColor(dc, 0);
+        SelectObject(dc, g_dialogFont_004390d8_00405320);
+        return reinterpret_cast<long>(g_sharedDialogBackgroundBrush_004390c0);
+
+    case 0x03b9:
+        return 0;
+
+    default:
+        return 0;
     }
-
-    return 0;
 }
 
-#pragma code_seg()
 #pragma optimize("", on)
