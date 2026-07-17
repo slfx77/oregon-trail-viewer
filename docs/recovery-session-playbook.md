@@ -56,9 +56,15 @@ Do not combine these activities with a percentage push:
 
 Run one clean candidate build and the complete matcher. An executed baseline
 refuses a dirty worktree, so commit the tooling checkpoint first. Record the
-accepted/WIP split, instruction score, mask audit, Product audit, and strict
-Product EXE/DLL links. Store it under the session's `baseline` checkpoint. Do
-not start worker lanes if the baseline regresses.
+accepted/WIP split, schema-4 verifier result, instruction score, mask audit,
+Product audit, and strict Product EXE/DLL links. Store it under the session's
+`baseline` checkpoint. Do not start worker lanes if the baseline regresses.
+
+The candidate build consumes `tools/otmatch/vc4-tu-metadata.csv` for the small,
+reviewed set of per-TU `/GX` and `/Oy-` exceptions. The build validates every
+metadata row against the default candidate graph and includes the metadata hash
+in focused-build and cache boundaries. Keep exceptions there instead of adding
+source pragmas or broad session flags.
 
 ### 2. Portfolio
 
@@ -68,15 +74,37 @@ count or raw byte residual alone. The dashboard must consume the baseline's
 hash-bound metrics summary; it does not independently reinterpret accepted
 coverage or Product/mask policy.
 
+The first scan always emits deterministic schema-1 templates for two distinct
+checkpoint-bound ledgers:
+
+- the readiness ledger covers every WIP identity and defaults to
+  `readiness=needs-implementation`, `dependency_state=incomplete`, and
+  `template_default=true`; and
+- the session-lane ledger records attempted-lane state, hypothesis, active/tool
+  time, meaningful variant count, evidence/source hashes, and a
+  `strict-linked` residual.
+
+Both ledgers bind the manifest, verifier, metrics summary, candidate DLL/map,
+and original EXE/DLL hashes. Review and fill the readiness ledger before normal
+planning. Only a row with `readiness=ready` and `dependency_state=ready` is
+eligible; every unresolved, blocked, non-policy, Product-unreachable,
+zero-yield, frozen, paused, or closed row receives a zero queue score and an
+exclusion reason. Replaying the conservative template therefore queues zero
+work. `-AllowHeuristicReadiness` is an explicit compatibility diagnostic, not
+permission to start a session without semantic/dependency review.
+
 Plan at least 150% of the required instruction gain. At the 50.21% checkpoint,
 55% requires 3,092 instructions, so the initial portfolio must contain at least
 4,638 instructions. Every worker receives a primary candidate and an alternate
 before editing begins.
 
-Portfolio generation fails if the viable, unfrozen queue cannot supply that
-target. Keep the emitted shortfall dashboard as a planning diagnostic, but do
-not begin the percentage push until the portfolio is replenished or the session
-scope is explicitly reconsidered.
+Portfolio generation also requires complete primary/alternate assignments and
+fails if the viable queue cannot supply the instruction target. Keep the
+emitted dashboard, assignment CSV, and seed templates as planning diagnostics,
+but do not begin the percentage push until readiness is reviewed and the
+portfolio is replenished or the session scope is explicitly reconsidered.
+`-AllowIncompleteAssignments` and `-AllowPortfolioShortfall` retain diagnostic
+output only; they do not make the queue session-ready.
 
 The normal policy is a five-point step and a multiplier of at least 1.5. An
 explicit instruction target may raise, but not lower, the automatic floor.
@@ -92,10 +120,53 @@ targets.
 
 ### 3. Fast shaping loop
 
-Keep each partial candidate in an isolated TU. Rebuild only the changed TU and
-reuse verified objects for the remainder of the candidate graph. Use the
-one-symbol byte/disassembly diff for every variant; the complete matcher is not
-an inner-loop tool.
+Generate a hash-bound function dossier before editing. The repository dossier
+generator resolves the exact program/name identity and gathers the schema-4
+verifier row, metrics/mask state, Product reachability, effective TU flags,
+candidate sources, Ghidra anchors and direct-call hints, prior notes, and
+frozen/session/readiness state. Its generated schema-1 JSON is a fail-closed
+template, not a match result: the `promotion_review` starts pending. After a
+candidate closes, regenerate it against the current accepted result and finish
+every checklist item in a reviewed JSON copy. Bind the exact source path/hash,
+reviewer/time, nonblank semantic/type-layout/ABI/mask notes, and an exact
+disposition of every warning. Its nested original PE, candidate PE, and map
+path/hash/length provenance must remain current. The Markdown rendering is for
+humans and never substitutes for the reviewed JSON, focused evidence, or match.
+
+Keep each partial candidate in an isolated TU. For a planned set of meaningful
+hypotheses, use the source-shape variant runner: it validates the complete
+candidate graph once, then compiles exactly the changed TU, reuses the verified
+untouched objects, and relinks only the main candidate per trial. The runner
+plan identifies `program`, exact manifest `name`, `checkpointId`, and
+`priorBoundaryRunId`; every promotion candidate records a nonblank hypothesis
+and `meaningful=true`. It checkpoints a diagnostic CSV after every variant with
+hypothesis, meaningfulness, source hash, resolved symbol/RVA, raw and mask-aware
+hard residuals/offsets, and baseline/build/diff/total durations. Beside it, the
+runner emits a schema-1 `*.evidence.json` file (derived from the CSV path by
+default) with its current script provenance and identity/checkpoint/source
+bindings. The complete matcher is not an inner-loop tool.
+
+The focused runner holds the exclusive candidate-graph lock throughout its
+temporary source changes. At the boundary it restores the original source bytes,
+runs a non-trusting focused rebuild, and requires the exact focused-object hash
+plus canonical candidate DLL/map content to reproduce the initial validated
+baseline. Canonicalization ignores only documented VC4 linker timestamp fields
+and the three reserved bytes of validated `IMAGE_DEBUG_MISC` records.
+Promotion accepts only the runner JSON whose selected meaningful,
+nonblank-hypothesis trial has zero hard residual and whose non-trusting
+source/object/candidate/map restoration passed; the CSV and generic JSON are
+diagnostic only. Its elapsed and
+no-improvement stop-losses default to 45 minutes and eight meaningful variants.
+`-NoRestoreBuild` is diagnostic only; do not use it for evidence or promotion.
+
+The final 2026-07-17 real-VC4 timing probe over the 523-TU candidate graph
+measured 32.21 seconds for the one-time normal seed plus two fixed-point
+relinks, 3.295 seconds for one hypothesis (2.876 seconds to compile/relink and
+0.418 seconds to diff), and 4.866 seconds for the mandatory non-trusting
+restoration. The complete one-variant smoke took 41.9 seconds; a cold rebuild
+after tooling changes measured 78.57 seconds. Treat a sustained focused-trial
+time above 15 seconds as a cache/graph regression to investigate before
+spending a recovery session on more hypotheses.
 
 Object reuse is content-addressed over the source/include closure, effective
 compiler options, relevant toolchain binaries, link inputs, and output hashes.
@@ -110,6 +181,16 @@ anything. Candidate output must be below a Git-ignored repository `a/` or
 Workers do not edit the manifest, shared backlog, Product source list, or
 checkpoint documents. The main integrator serializes promotions after reviewing
 source readability, masks, and dependencies.
+
+When a manifest mask is present, pass it to the focused byte diff so raw and
+hard residuals remain visible. This is telemetry, not the acceptance oracle.
+The full schema-4 matcher requires every masked range to cover complete paired
+operands at the same offsets with the same kinds in original and candidate
+bytes, and rel32 targets must land in executable sections. It also preserves
+original HIGHLOW import identity. It does not prove non-import HIGHLOW/data
+target identity or compare non-import rel32 target identity; review those
+targets explicitly from the dossier/disassembly. The original-side mask audit
+remains independently required.
 
 ### 4. Promotion waves
 
@@ -133,6 +214,23 @@ universe and metrics denominator must remain fixed, and its accepted identity
 set/instruction total cannot regress relative to either the baseline or latest
 passed ancestral checkpoint.
 
+Every promotion wave supplies a positive `-MinimumInstructionGain`; the
+orchestrator measures it against the latest passed ancestral boundary after the
+metrics step. If the accepted set gains identities, a repository-relative
+schema-1 promotion-evidence JSON file is mandatory. Its identity set must
+exactly equal that delta. Each entry binds by SHA-256 a generated dossier, the
+reviewed source under `src/`, and the current runner's schema-1
+`*.evidence.json`. The dossier must be a reviewed schema-1 JSON that binds the
+current accepted pure-C++ row, completed checklist, passed `promotion_review`,
+exact warning disposition, current source/Product/TU state, and current nested
+original/candidate/map provenance. The focused artifact must bind this
+identity/checkpoint/prior boundary/source and dossier symbol, a meaningful
+zero-hard trial, and passing non-trusting restoration. The outer entry still
+records `semantic_review_passed`, `type_review_passed`, `abi_review_passed`, and
+`mask_review_passed` as true; those required booleans do not replace the
+structured dossier review. The schema-4 recovery-wave ledger records the
+measured delta and evidence bindings and revalidates them at execution end.
+
 ### 5. Final checkpoint
 
 At or above the five-point threshold, run the final gate once:
@@ -148,7 +246,9 @@ At or above the five-point threshold, run the final gate once:
 
 The final automation must receive the requested instruction percentage as an
 explicit minimum. A green test suite below that threshold is not a completed
-five-point checkpoint.
+five-point checkpoint. Unlike a promotion wave, a final run may leave
+`-MinimumInstructionGain` at zero. Any newly accepted identity still requires
+the same exact promotion evidence as an internal wave.
 
 ## Gate matrix
 
@@ -156,6 +256,7 @@ five-point checkpoint.
 |---|---:|---:|---:|
 | Changed-TU compile/link | yes | yes | clean rebuild |
 | One-symbol byte/disassembly diff | yes | changed rows | as needed |
+| Dossier and semantic/type/ABI/mask review | before editing | bound for new identities | bound for new identities |
 | Complete manifest matcher | no | yes | yes |
 | Mask audit and policy metrics | no | yes | yes |
 | Product audit/link | no | yes | yes |
@@ -184,7 +285,7 @@ a lane, record:
 
 The `frozen-wip.csv` entry also records `freeze_date`, diagnostic note, reason,
 and revisit condition, then binds that record to evidence/source paths and
-SHA-256 hashes, the baseline original hash, the schema-3 mask-aware
+SHA-256 hashes, the baseline original hash, the schema-4 mask-aware
 per-function candidate hash (`baseline_candidate_function_sha256`),
 `strict-linked` hard-difference and compared-byte counts, and at least eight
 meaningful variants. `baseline_candidate_sha256` is historical whole-file
@@ -209,8 +310,9 @@ candidate directory or promote rows independently.
 Dossier analysis and builds against an unchanged source graph may run in
 parallel. A source-shape plan that temporarily rewrites a TU holds the exclusive
 candidate-graph lock through build, focused diff, source restoration, and the
-restoration build. Those mutation windows are deliberately serialized so one
-lane cannot measure a candidate containing another lane's temporary variant.
+restoration focused validation/relink. Those mutation windows are deliberately
+serialized so one lane cannot measure a candidate containing another lane's
+temporary variant.
 
 The main integrator owns:
 
@@ -231,26 +333,31 @@ Retain only:
 
 - the clean session baseline;
 - accepted promotion-wave results;
-- the final checkpoint results; and
-- concise failed-lane dossiers containing the best source and residual.
+- the final checkpoint results;
+- concise failed-lane dossiers containing the best source and residual; and
+- reviewed readiness/session ledgers, diagnostic focused result CSVs, and
+  promotion dossier/focused `*.evidence.json` artifacts needed to reproduce
+  accepted wave decisions.
 
 Scratch objects, maps, binaries, and duplicate full result CSVs are regenerable
 and remain ignored. Existing historical artifacts are not deleted implicitly;
 cleanup is a separate, explicit operation.
 
-The session ledger and metrics summary are each atomically replaced files. The
-WIP dashboard CSV and Markdown are also replaced atomically one file at a time;
-the two-file dashboard is not a transactional pair, so a write/process failure
-can leave versions from different runs. The deliberate portfolio-shortfall
-failure happens after both files are written and retains them as diagnostics.
-Checkpoint, candidate, dashboard, and metrics-summary destinations must be
+The recovery-wave ledger and metrics summary are each atomically replaced
+files. The WIP dashboard CSV, Markdown, assignments, and ledger templates are
+also replaced atomically one file at a time; the group is not a transactional
+unit, so a write/process failure can leave versions from different runs. The
+deliberate readiness, assignment, or portfolio-shortfall failure happens after
+diagnostics and templates are written. Checkpoint, candidate, dashboard,
+dossier, focused-result, evidence, and metrics-summary destinations must be
 Git-ignored `a/` or `artifacts/` paths with no existing reparse-point ancestor.
 
 ## Machine-readable boundaries
 
 An exclusive per-session lock serializes ledger/checkpoint updates. The
-schema-3 ledger records commands, logs, durations, Git state, and hashes for the
-gate scripts/runner, originals and metrics, manifest/Product list, VC4
+schema-4 recovery-wave ledger records commands, logs, durations, Git state,
+promotion deltas/evidence, and hashes for the gate scripts/runner, originals
+and metrics, manifest/Product list, VC4
 `BIN`/`INCLUDE`/`LIB` and available ATL/MFC payload trees, and the ignored
 Product-resource tree. Promotion/final runs require the clean baseline commit
 to be an ancestor of current `HEAD` and reject changed gate semantics. Before
@@ -258,7 +365,7 @@ an executed run may pass, it must reproduce its starting HEAD plus worktree,
 index, and untracked-file content snapshot, then recompute the same gate and
 input hashes.
 
-The schema-1 metrics summary binds the exact manifest, schema-3 verifier CSV,
+The schema-1 metrics summary binds the exact manifest, schema-4 verifier CSV,
 mask-audit CSV, Product source list, Ghidra metric CSVs, and metrics reporter by
 content hash. It records a deterministic accepted-identity set and accepted
 instruction/body-byte totals plus the denominator identity/count/totals. This
@@ -266,6 +373,15 @@ is the evidence used at session boundaries: the orchestrator holds the
 universe/denominator fixed and enforces accepted-identity and instruction
 monotonicity, while retaining body-byte totals for the record. Console
 percentages alone are not a checkpoint.
+
+The verifier's schema-4 masked result is deliberately narrower than semantic
+target proof: paired operand shape and original HIGHLOW import identity are
+machine-checked, while non-import data/rel32 target identity remains
+provisional until reviewed. Record that review in the dossier's completed
+checklist and passed `promotion_review`; the promotion gate verifies that
+structured review, its warning disposition and current nested binary/map
+provenance, plus the current runner's schema-1 focused artifact, instead of
+treating a mask-only pass or generic result file as self-explanatory.
 
 After validating a summary destination, the reporter deletes any previous
 summary before report validation. It parses immutable in-memory byte snapshots

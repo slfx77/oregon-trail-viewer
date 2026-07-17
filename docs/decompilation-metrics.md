@@ -100,13 +100,15 @@ exact 1,428-byte VC4 body. Near matches such as `OtTrailDivideDialogProc` remain
 honest WIPs rather than using ASM, `volatile`, fake dependencies, or invalid
 register masks.
 
-The strict mask audit validates all 4,793 ranges and all 19,272 masked bytes
-across 691 masked manifest rows. There are zero partial or unexplained ranges,
-zero rows with mask debt, and no full-function masks. Across the 727 actual
+The strict original-side mask audit validates all 4,774 ranges and all 19,196
+masked bytes across 685 masked manifest rows. There are zero partial or
+unexplained ranges and no full-function masks. Schema-4 paired validation
+rejects one WIP row's candidate operand shape, so it receives no credit. Across the 727 actual
 matcher matches, 82,796 of 101,552 accepted range bytes are compared directly
 (81.53%); the other 18,756 bytes are normalized address/control operands. This
-proves operand shape only, not that every candidate operand resolves to the
-same semantic target, so the headline remains provisional.
+proves complete paired operand shape and import identity only; non-import data
+and rel32 target identity still require review, so the headline remains
+provisional.
 
 ## Five-point cadence
 

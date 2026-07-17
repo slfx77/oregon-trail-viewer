@@ -873,6 +873,8 @@ $resultColumns = @{
     MaskBytes = Resolve-CsvColumn $exampleResult "masked-byte count" @("mask_bytes", "masked_bytes")
     ComparedBytes = Resolve-CsvColumn $exampleResult "compared-byte count" @("compared_bytes", "evidence_bytes")
     RawMatch = Resolve-CsvColumn $exampleResult "raw-match state" @("raw_match", "is_raw_match")
+    MaskShapeValid = Resolve-CsvColumn $exampleResult "paired mask-shape state" @("mask_shape_valid")
+    MaskedOperandShapeError = Resolve-CsvColumn $exampleResult "masked operand-shape diagnostic" @("masked_operand_shape_error")
     MaskedImportIdentityError = Resolve-CsvColumn $exampleResult "masked import-identity diagnostic" @("masked_import_identity_error")
 }
 
@@ -923,8 +925,8 @@ function Assert-ValidatedFilesUnchanged {
 $resultsByKey = @{}
 foreach ($result in $verifierResults) {
     $schemaVersion = Parse-Number (Get-CsvField $result $resultColumns.SchemaVersion) "verifier.result_schema_version"
-    if ($schemaVersion -ne 3) {
-        throw "Unsupported verifier result_schema_version '$schemaVersion'; expected 3."
+    if ($schemaVersion -ne 4) {
+        throw "Unsupported verifier result_schema_version '$schemaVersion'; expected 4."
     }
     $resultManifestSha256 = (Get-CsvField $result $resultColumns.ManifestSha256).Trim().ToLowerInvariant()
     if ($resultManifestSha256 -cne $manifestSha256) {
@@ -1073,8 +1075,25 @@ foreach ($key in $manifestByKey.Keys) {
     }
     $rawMatch = Parse-Boolean (Get-CsvField $result $resultColumns.RawMatch) "verifier.raw_match"
     $maskedMatch = $actualStatus -eq "match"
+    $maskShapeValid = Parse-Boolean (
+        Get-CsvField $result $resultColumns.MaskShapeValid) "verifier.mask_shape_valid"
+    $maskedOperandShapeError = (
+        Get-CsvField $result $resultColumns.MaskedOperandShapeError).Trim()
     $maskedImportIdentityError = (
         Get-CsvField $result $resultColumns.MaskedImportIdentityError).Trim()
+    if ($maskShapeValid -and -not [string]::IsNullOrWhiteSpace($maskedOperandShapeError)) {
+        throw "Verifier reports mask_shape_valid=true with a masked operand-shape diagnostic for '$manifestName'."
+    }
+    if (-not $maskShapeValid -and [string]::IsNullOrWhiteSpace($maskedOperandShapeError)) {
+        throw "Verifier reports mask_shape_valid=false without a masked operand-shape diagnostic for '$manifestName'."
+    }
+    if (-not $maskShapeValid -and
+        ($actualStatus -ne "mismatch" -or $manifestMaskBytes -eq 0)) {
+        throw "Verifier reports inconsistent paired mask-shape metadata for '$manifestName'."
+    }
+    if ($actualStatus -eq "match" -and -not $maskShapeValid) {
+        throw "Verifier reports an impossible match with invalid paired mask shape for '$manifestName'."
+    }
     if (-not [string]::IsNullOrWhiteSpace($maskedImportIdentityError) -and
         -not $maskedImportIdentityError.StartsWith(
             "Masked import ", [System.StringComparison]::Ordinal)) {
@@ -1084,9 +1103,16 @@ foreach ($key in $manifestByKey.Keys) {
         ($actualStatus -ne "mismatch" -or $manifestMaskBytes -eq 0)) {
         throw "Verifier reports inconsistent masked import-identity metadata for '$manifestName'."
     }
+    if (-not [string]::IsNullOrWhiteSpace($maskedImportIdentityError) -and
+        $maskedImportIdentityError -cne $maskedOperandShapeError) {
+        throw "Verifier masked import and operand-shape diagnostics disagree for '$manifestName'."
+    }
+    $pairedMaskShapeDefect = -not $maskShapeValid -and
+        -not [string]::IsNullOrWhiteSpace($maskedOperandShapeError)
     if ($rawMatch -and $actualStatus -eq "mismatch" -and
-        [string]::IsNullOrWhiteSpace($maskedImportIdentityError)) {
-        throw "Verifier reports raw_match=true but actual_status='mismatch' for '$manifestName'."
+        -not $pairedMaskShapeDefect) {
+        throw ("Verifier reports raw_match=true but actual_status='mismatch' " +
+            "without a diagnosed invalid paired mask for '$manifestName'.")
     }
     if ($actualStatus -eq "match" -and $manifestMaskBytes -eq 0 -and -not $rawMatch) {
         throw "Verifier reports an impossible maskless match with raw_match=false for '$manifestName'."
@@ -1104,7 +1130,7 @@ foreach ($key in $manifestByKey.Keys) {
     $manifestAccepted = $manifestExpectedStatus -eq "match"
     $strictMatch = $maskedMatch -and $manifestAccepted -and
         $policyCompliant -and $evidenceBearing
-    $maskShapeAudited = [bool]$maskAuditCleanByKey[$key]
+    $maskShapeAudited = [bool]$maskAuditCleanByKey[$key] -and $maskShapeValid
     $maskShapeAuditedMatch = $strictMatch -and $maskShapeAudited
 
     $joinedByKey[$key] = [pscustomobject]@{
@@ -1113,6 +1139,8 @@ foreach ($key in $manifestByKey.Keys) {
         MaskedMatch = $maskedMatch
         StrictMatch = $strictMatch
         MaskShapeAudited = $maskShapeAudited
+        CandidateMaskShapeValid = $maskShapeValid
+        MaskedOperandShapeError = $maskedOperandShapeError
         MaskShapeAuditedMatch = $maskShapeAuditedMatch
         RawMatch = $rawMatch
         ActualStatus = $actualStatus
@@ -1227,7 +1255,7 @@ Write-Host ("Actual verifier status: match={0}, mismatch={1}, error={2}" -f
     @($joinedByKey.Values | Where-Object { $_.ActualStatus -eq "error" }).Count)
 
 Write-Host ""
-Write-Host "Provisional masked coverage (actual verifier status; HIGHLOW imports identity-checked, other masked targets not proven)"
+Write-Host "Provisional masked coverage (actual verifier status; paired operand shape and HIGHLOW import identity checked; other masked targets not proven)"
 $maskedCoverage |
     Select-Object program,
         @{Name="functions"; Expression={ "{0}/{1}" -f $_.matched_functions, $_.total_functions }}, function_pct,
@@ -1246,7 +1274,7 @@ $strictCoverage |
 
 Write-Host ""
 Write-Host "Mask-shape-audited lower bound (accepted Product-reachable cpp + toolchain-lib; WIP and mask-debt rows excluded)"
-Write-Host "Audit scope: original-image operand-shape heuristic; matcher also validates paired HIGHLOW import identity, not rel32/data targets."
+Write-Host "Audit scope: original-image operand evidence plus same-offset candidate HIGHLOW/rel32 class; imports are identity-checked, non-import rel32/data target identity remains provisional."
 $maskShapeAuditedCoverage |
     Select-Object program,
         @{Name="functions"; Expression={ "{0}/{1}" -f $_.matched_functions, $_.total_functions }}, function_pct,

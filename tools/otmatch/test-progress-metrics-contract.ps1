@@ -8,11 +8,11 @@ $matcherPath = (Resolve-Path (Join-Path $PSScriptRoot "match-functions.ps1")).Pa
 $metricsReporterPath = (Resolve-Path (Join-Path $PSScriptRoot "report-progress-metrics.ps1")).Path
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
 $shellPath = (Get-Process -Id $PID).Path
-$fixturePath = $shellPath
 $contractParent = [System.IO.Path]::GetFullPath((Join-Path $repoRoot "a"))
 $workPath = Join-Path $contractParent `
     ("otmatch-metrics-contract-" + [guid]::NewGuid().ToString("N"))
 [void][System.IO.Directory]::CreateDirectory($workPath)
+$fixturePath = Join-Path $workPath "original.exe"
 $externalSentinelRoot = ""
 $junctionPath = ""
 
@@ -147,6 +147,79 @@ function Export-MutatedResults {
     $rows | Export-Csv -LiteralPath $DestinationPath -NoTypeInformation -Encoding UTF8
 }
 
+function Set-U16([byte[]]$Bytes, [int]$Offset, [uint16]$Value) {
+    $Bytes[$Offset] = [byte]($Value -band 0xff)
+    $Bytes[$Offset + 1] = [byte](($Value -shr 8) -band 0xff)
+}
+
+function Set-U32([byte[]]$Bytes, [int]$Offset, [uint32]$Value) {
+    $Bytes[$Offset] = [byte]($Value -band 0xff)
+    $Bytes[$Offset + 1] = [byte](($Value -shr 8) -band 0xff)
+    $Bytes[$Offset + 2] = [byte](($Value -shr 16) -band 0xff)
+    $Bytes[$Offset + 3] = [byte](($Value -shr 24) -band 0xff)
+}
+
+function Set-AsciiZ([byte[]]$Bytes, [int]$Offset, [string]$Value) {
+    $encoded = [System.Text.Encoding]::ASCII.GetBytes($Value)
+    [System.Array]::Copy($encoded, 0, $Bytes, $Offset, $encoded.Length)
+    $Bytes[$Offset + $encoded.Length] = 0
+}
+
+function New-MaskShapeFixture([string]$Path) {
+    $bytes = New-Object byte[] 0x800
+    $peOffset = 0x80
+    $coffOffset = $peOffset + 4
+    $optionalOffset = $coffOffset + 20
+    $sectionOffset = $optionalOffset + 0xe0
+    $sectionRaw = 0x200
+
+    $bytes[0] = 0x4d
+    $bytes[1] = 0x5a
+    Set-U32 $bytes 0x3c $peOffset
+    Set-AsciiZ $bytes $peOffset "PE"
+    Set-U16 $bytes $coffOffset 0x014c
+    Set-U16 $bytes ($coffOffset + 2) 1
+    Set-U16 $bytes ($coffOffset + 16) 0x00e0
+    Set-U16 $bytes ($coffOffset + 18) 0x0102
+
+    Set-U16 $bytes $optionalOffset 0x010b
+    Set-U32 $bytes ($optionalOffset + 4) 0x00000600
+    Set-U32 $bytes ($optionalOffset + 16) 0x00001000
+    Set-U32 $bytes ($optionalOffset + 20) 0x00001000
+    Set-U32 $bytes ($optionalOffset + 24) 0x00001000
+    Set-U32 $bytes ($optionalOffset + 28) 0x00400000
+    Set-U32 $bytes ($optionalOffset + 32) 0x00001000
+    Set-U32 $bytes ($optionalOffset + 36) 0x00000200
+    Set-U32 $bytes ($optionalOffset + 56) 0x00002000
+    Set-U32 $bytes ($optionalOffset + 60) 0x00000200
+    Set-U16 $bytes ($optionalOffset + 68) 3
+    Set-U32 $bytes ($optionalOffset + 92) 16
+    # IMAGE_DIRECTORY_ENTRY_BASERELOC
+    Set-U32 $bytes ($optionalOffset + 136) 0x00001200
+    Set-U32 $bytes ($optionalOffset + 140) 0x0000000c
+
+    Set-AsciiZ $bytes $sectionOffset ".text"
+    Set-U32 $bytes ($sectionOffset + 8) 0x00000600
+    Set-U32 $bytes ($sectionOffset + 12) 0x00001000
+    Set-U32 $bytes ($sectionOffset + 16) 0x00000600
+    Set-U32 $bytes ($sectionOffset + 20) $sectionRaw
+    Set-U32 $bytes ($sectionOffset + 36) 0x60000020
+
+    # mov eax, 0x00401300; ret -- the immediate is a complete HIGHLOW field.
+    $bytes[$sectionRaw] = 0xb8
+    Set-U32 $bytes ($sectionRaw + 1) 0x00401300
+    $bytes[$sectionRaw + 5] = 0xc3
+    $bytes[$sectionRaw + 6] = 0xc3
+
+    $relocationOffset = $sectionRaw + 0x200
+    Set-U32 $bytes $relocationOffset 0x00001000
+    Set-U32 $bytes ($relocationOffset + 4) 12
+    Set-U16 $bytes ($relocationOffset + 8) 0x3001
+    Set-U16 $bytes ($relocationOffset + 10) 0
+
+    [System.IO.File]::WriteAllBytes($Path, $bytes)
+}
+
 try {
     $candidatePath = Join-Path $workPath "candidate.exe"
     $mapPath = Join-Path $workPath "candidate.map"
@@ -154,6 +227,7 @@ try {
     $resultsPath = Join-Path $workPath "results.csv"
     $metricsPath = Join-Path $workPath "metrics.csv"
     $maskAuditPath = Join-Path $workPath "mask-audit.csv"
+    New-MaskShapeFixture $fixturePath
     [System.IO.File]::Copy($fixturePath, $candidatePath)
     [System.IO.File]::WriteAllText($mapPath, "self-contained candidate map fixture")
 
@@ -162,26 +236,26 @@ try {
             name = "masked_probe"
             program = "Oregon32.exe"
             original_va = ""
-            original_rva = "0x00000002"
-            size = "0x00000002"
+            original_rva = "0x00001000"
+            size = "0x00000006"
             candidate_va = ""
-            candidate_rva = "0x00000002"
+            candidate_rva = "0x00001000"
             candidate_symbol = ""
             candidate_dll = ""
             candidate_object = ""
             expected_status = "match"
             implementation_kind = "cpp"
-            mask = "0"
+            mask = "1-4"
             notes = "Metrics contract masked probe."
         }
         [pscustomobject][ordered]@{
             name = "maskless_probe"
             program = "Oregon32.exe"
             original_va = ""
-            original_rva = "0x00000004"
+            original_rva = "0x00001006"
             size = "0x00000001"
             candidate_va = ""
-            candidate_rva = "0x00000004"
+            candidate_rva = "0x00001006"
             candidate_symbol = ""
             candidate_dll = ""
             candidate_object = ""
@@ -196,19 +270,19 @@ try {
         [pscustomobject][ordered]@{
             program = "Oregon32.exe"
             name = "FUN_00000002"
-            original_va = "0x00000002"
-            original_rva = "0x00000002"
-            size = "0x00000002"
+            original_va = "0x00401000"
+            original_rva = "0x00001000"
+            size = "0x00000006"
             instruction_count = "2"
-            body_bytes = "2"
+            body_bytes = "6"
             block = ".text"
             notes = ""
         }
         [pscustomobject][ordered]@{
             program = "Oregon32.exe"
             name = "FUN_00000004"
-            original_va = "0x00000004"
-            original_rva = "0x00000004"
+            original_va = "0x00401006"
+            original_rva = "0x00001006"
             size = "0x00000001"
             instruction_count = "1"
             body_bytes = "1"
@@ -221,22 +295,22 @@ try {
         [pscustomobject][ordered]@{
             name = "masked_probe"
             program = "Oregon32.exe"
-            original_rva = "0x00000002"
-            function_size = "2"
+            original_rva = "0x00001000"
+            function_size = "6"
             expected_status = "match"
             implementation_kind = "cpp"
-            mask = "0"
-            range_start = "0"
-            range_end = "0"
-            range_length = "1"
+            mask = "1-4"
+            range_start = "1"
+            range_end = "4"
+            range_length = "4"
             classification = "full_known_address_operand"
             issue = ""
-            validated_bytes = "1"
+            validated_bytes = "4"
             partial_known_bytes = "0"
             unexplained_bytes = "0"
             operand_count = "1"
             operand_kinds = "highlow"
-            operand_ranges = "0-0:highlow"
+            operand_ranges = "1-4:highlow"
             full_function_mask = "False"
             notes = "Synthetic original-image shape result."
         }
@@ -327,11 +401,11 @@ try {
         -ExpectedExitCode 1 -ExpectedOutput "below the required 100.0000%"
 
     $casePath = Join-Path $workPath "obsolete-schema-results.csv"
-    Export-MutatedResults $resultsPath $casePath { param($rows) $rows[0].result_schema_version = "2" }
+    Export-MutatedResults $resultsPath $casePath { param($rows) $rows[0].result_schema_version = "3" }
     Invoke-MetricsCase -Name "obsolete-verifier-schema" `
         -ManifestPath $manifestPath -ResultsPath $casePath `
         -MetricsPath $metricsPath -MaskAuditPath $maskAuditPath `
-        -ExpectedExitCode 1 -ExpectedOutput "expected 3"
+        -ExpectedExitCode 1 -ExpectedOutput "expected 4"
 
     $casePath = Join-Path $workPath "stale-manifest-results.csv"
     Export-MutatedResults $resultsPath $casePath { param($rows) $rows[0].manifest_sha256 = ("0" * 64) }
@@ -379,13 +453,72 @@ try {
         $rows[0].status = "mismatch"
         $rows[0].actual_status = "mismatch"
         $rows[0].verification_status = "regression"
-        $rows[0].masked_import_identity_error = `
-            "Masked import identity mismatch at function offset 0x00000000: synthetic contract probe."
+        $diagnostic = "Masked import identity mismatch at function offset 0x00000000: synthetic contract probe."
+        $rows[0].mask_shape_valid = "False"
+        $rows[0].masked_operand_shape_error = $diagnostic
+        $rows[0].masked_import_identity_error = $diagnostic
     }
     Invoke-MetricsCase -Name "masked-import-identity-mismatch" `
         -ManifestPath $manifestPath -ResultsPath $casePath `
         -MetricsPath $metricsPath -MaskAuditPath $maskAuditPath `
         -ExpectedExitCode 0 -ExpectedOutput "Actual verifier status: match=1, mismatch=1, error=0"
+
+    $casePath = Join-Path $workPath "raw-identical-non-import-shape-defect.csv"
+    Export-MutatedResults $resultsPath $casePath {
+        param($rows)
+        $rows[0].status = "mismatch"
+        $rows[0].actual_status = "mismatch"
+        $rows[0].verification_status = "regression"
+        $rows[0].first_diff = "0x00000001"
+        $rows[0].mask_shape_valid = "False"
+        $rows[0].masked_operand_shape_error =
+            "Masked operand shape mismatch at function range 0x00000001-0x00000004: synthetic contract probe."
+        $rows[0].masked_import_identity_error = ""
+    }
+    Invoke-MetricsCase -Name "raw-identical-non-import-shape-defect" `
+        -ManifestPath $manifestPath -ResultsPath $casePath `
+        -MetricsPath $metricsPath -MaskAuditPath $maskAuditPath `
+        -ExpectedExitCode 0 `
+        -ExpectedOutput "Actual verifier status: match=1, mismatch=1, error=0"
+
+    $casePath = Join-Path $workPath "invalid-shape-without-diagnostic.csv"
+    Export-MutatedResults $resultsPath $casePath {
+        param($rows)
+        $rows[0].status = "mismatch"
+        $rows[0].actual_status = "mismatch"
+        $rows[0].verification_status = "regression"
+        $rows[0].mask_shape_valid = "False"
+        $rows[0].masked_operand_shape_error = ""
+    }
+    Invoke-MetricsCase -Name "invalid-shape-without-diagnostic" `
+        -ManifestPath $manifestPath -ResultsPath $casePath `
+        -MetricsPath $metricsPath -MaskAuditPath $maskAuditPath `
+        -ExpectedExitCode 1 -ExpectedOutput "mask_shape_valid=false without"
+
+    $casePath = Join-Path $workPath "valid-shape-with-diagnostic.csv"
+    Export-MutatedResults $resultsPath $casePath {
+        param($rows)
+        $rows[0].masked_operand_shape_error = "synthetic stale diagnostic"
+    }
+    Invoke-MetricsCase -Name "valid-shape-with-diagnostic" `
+        -ManifestPath $manifestPath -ResultsPath $casePath `
+        -MetricsPath $metricsPath -MaskAuditPath $maskAuditPath `
+        -ExpectedExitCode 1 -ExpectedOutput "mask_shape_valid=true"
+
+    $casePath = Join-Path $workPath "maskless-invalid-shape.csv"
+    Export-MutatedResults $resultsPath $casePath {
+        param($rows)
+        $rows[1].status = "mismatch"
+        $rows[1].actual_status = "mismatch"
+        $rows[1].verification_status = "regression"
+        $rows[1].raw_match = "False"
+        $rows[1].mask_shape_valid = "False"
+        $rows[1].masked_operand_shape_error = "synthetic maskless diagnostic"
+    }
+    Invoke-MetricsCase -Name "maskless-invalid-shape" `
+        -ManifestPath $manifestPath -ResultsPath $casePath `
+        -MetricsPath $metricsPath -MaskAuditPath $maskAuditPath `
+        -ExpectedExitCode 1 -ExpectedOutput "inconsistent paired mask-shape metadata"
 
     $oversizedMetricsPath = Join-Path $workPath "oversized-metrics.csv"
     $oversizedMetrics = @(Import-Csv -LiteralPath $metricsPath)

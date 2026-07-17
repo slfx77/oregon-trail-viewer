@@ -34,7 +34,8 @@ call dword ptr [eax+4]
 
 The dispatch-flag address is a legitimate operand only when its store occupies
 the original instruction position. It cannot make this reordered block a
-match, so the row remains WIP.
+match, so mask `82-85` was removed. The honest linked residual is 12 hard
+differences across 103 compared bytes, and the row remains WIP.
 
 Clean probes covered direct and explicit-vtable virtual calls, combined and
 split gate control flow, declaration and statement order, separate and

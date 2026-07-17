@@ -93,8 +93,13 @@ $oldFakeCompileBarrierRoot = [Environment]::GetEnvironmentVariable("OTMATCH_FAKE
 $oldFakeCompileBarrierSource = [Environment]::GetEnvironmentVariable("OTMATCH_FAKE_CL_BARRIER_SOURCE", "Process")
 $oldContractExitCodePath = [Environment]::GetEnvironmentVariable("OTMATCH_CONTRACT_EXIT_CODE_PATH", "Process")
 $oldExpectedCheckpoint = [Environment]::GetEnvironmentVariable("OTMATCH_EXPECT_CHECKPOINT_PATH", "Process")
+$oldVariantSource = [Environment]::GetEnvironmentVariable("OTMATCH_VARIANT_SOURCE", "Process")
+$oldVariantRepoRoot = [Environment]::GetEnvironmentVariable("OTMATCH_VARIANT_REPO_ROOT", "Process")
+$oldFakeNonTimeRestore = [Environment]::GetEnvironmentVariable("OTMATCH_FAKE_NON_TIME_RESTORE", "Process")
+$oldFakeNonconvergingStability = [Environment]::GetEnvironmentVariable("OTMATCH_FAKE_NONCONVERGING_STABILITY", "Process")
 $backgroundProcess = $null
 $escapeSentinelRoot = $null
+$externalVariantRoot = $null
 
 try {
     $sourceRoot = Join-Path $fixtureRoot "src"
@@ -273,6 +278,92 @@ exit 0
     Assert-Contract ($secondOutput -match '2 hit\(s\), 0 compile\(s\)') "unchanged main graph should be all cache hits"
     Assert-Contract ($secondOutput -match 'Reusing LCMT anchor object') "LCMT companion object should be cached"
     Assert-Contract ($secondOutput -match 'Reusing dllcrt link outputs') "DLLCRT companion link should be cached"
+
+    # Central TU metadata must affect only the named source's compile key, and
+    # every metadata edit (including review rationale) must invalidate a seeded
+    # focused-build boundary.
+    $metadataPath = Join-Path $fixtureRoot "vc4-tu-metadata.csv"
+    $metadataRelative = $metadataPath.Substring($repoRoot.Length).TrimStart('\', '/')
+    $metadataSourceRelative = $sourcePath.Substring($repoRoot.Length).
+        TrimStart('\', '/').Replace('\', '/')
+    $metadataOutputRelative = Join-Path $fixtureRelative "metadata-out"
+    $metadataCacheRelative = Join-Path $fixtureRelative "metadata-cache"
+    [void](Invoke-ContractBuild `
+        -OutputDirectoryOverride $metadataOutputRelative `
+        -CacheDirectoryOverride $metadataCacheRelative)
+    $metadataOutputFullPath = Join-Path $repoRoot $metadataOutputRelative
+    $metadataObject = Get-ChildItem -LiteralPath $metadataOutputFullPath `
+        -Filter *fixture.obj -File | Select-Object -First 1
+    Assert-Contract ($null -ne $metadataObject) `
+        "metadata fixture object should exist before applying a TU exception"
+    $objectWithoutMetadata = (Get-FileHash -LiteralPath $metadataObject.FullName `
+        -Algorithm SHA256).Hash
+
+    $validMetadata = @"
+"source_path","extra_compile_flags","reason"
+"$metadataSourceRelative","/GX","contract exception-unwind requirement"
+"@
+    Write-Utf8Text $metadataPath $validMetadata
+    $compilesBeforeMetadata = Get-LineCount $compilerLog
+    [void](Invoke-ContractBuild `
+        -AdditionalArguments @("-TuMetadataPath", $metadataRelative) `
+        -OutputDirectoryOverride $metadataOutputRelative `
+        -CacheDirectoryOverride $metadataCacheRelative)
+    Assert-Contract ((Get-LineCount $compilerLog) -eq ($compilesBeforeMetadata + 1)) `
+        "adding TU metadata should invalidate only the named source object"
+    $objectWithMetadata = (Get-FileHash -LiteralPath $metadataObject.FullName `
+        -Algorithm SHA256).Hash
+    Assert-Contract ($objectWithMetadata -cne $objectWithoutMetadata) `
+        "the reviewed TU flag should participate in the object fingerprint"
+    $compilesAfterMetadata = Get-LineCount $compilerLog
+    [void](Invoke-ContractBuild `
+        -AdditionalArguments @("-TuMetadataPath", $metadataRelative) `
+        -OutputDirectoryOverride $metadataOutputRelative `
+        -CacheDirectoryOverride $metadataCacheRelative)
+    Assert-Contract ((Get-LineCount $compilerLog) -eq $compilesAfterMetadata) `
+        "unchanged TU metadata should reuse candidate objects"
+
+    $reasonOnlyMetadata = $validMetadata.Replace(
+        "contract exception-unwind requirement",
+        "review rationale changed without changing flags")
+    Write-Utf8Text $metadataPath $reasonOnlyMetadata
+    $metadataContextRejected = $false
+    try {
+        [void](Invoke-ContractBuild `
+            -AdditionalArguments @(
+                "-TuMetadataPath", $metadataRelative,
+                "-ChangedSource", $sourcePath,
+                "-FocusedChangedSource",
+                "-CandidateGraphLockHeld") `
+            -OutputDirectoryOverride $metadataOutputRelative `
+            -CacheDirectoryOverride $metadataCacheRelative)
+    }
+    catch {
+        $metadataContextRejected = ($_.Exception.Message -match
+            'Focused candidate build context changed')
+    }
+    Assert-Contract $metadataContextRejected `
+        "any TU metadata edit should invalidate the focused-build boundary"
+
+    $invalidMetadata = $validMetadata.Replace('"/GX"', '"/FA"')
+    Write-Utf8Text $metadataPath $invalidMetadata
+    $unsupportedMetadataRejected = $false
+    $unsupportedMetadataError = ""
+    try {
+        [void](Invoke-ContractBuild `
+            -AdditionalArguments @("-TuMetadataPath", $metadataRelative) `
+            -OutputDirectoryOverride $metadataOutputRelative `
+            -CacheDirectoryOverride $metadataCacheRelative)
+    }
+    catch {
+        $unsupportedMetadataError = $_.Exception.Message
+        $unsupportedMetadataRejected = ($unsupportedMetadataError -match
+            "uses\s+unsupported\s+flag")
+    }
+    Assert-Contract $unsupportedMetadataRejected `
+        ("TU metadata should reject unreviewed compiler flags; observed: " +
+            (($unsupportedMetadataError -replace '[\r\n]+', ' ').Trim()))
+    Write-Utf8Text $metadataPath $validMetadata
 
     $compilesBeforeCompilerHelper = Get-LineCount $compilerLog
     $linksBeforeCompilerHelper = Get-LineCount $linkerLog
@@ -467,6 +558,104 @@ exit 0
     [void](Invoke-ContractBuild @("-ChangedSource", $sourcePath))
     Assert-Contract ((Get-LineCount $compilerLog) -eq ($compilesBeforeChanged + 1)) "ChangedSource should force its selected TU"
     Assert-Contract ((Get-LineCount $linkerLog) -eq $linksBeforeChanged) "byte-identical forced TU should not relink"
+
+    # A seeded focused build must validate the complete graph and every
+    # untouched object, compile only its named TU, and link only the main image.
+    $focusedBaselineDll = Join-Path $outputFullPath "otwin-match-candidates.dll"
+    $focusedBaselineMap = Join-Path $outputFullPath "otwin-match-candidates.map"
+    $focusedBaselineDllBytes = [System.IO.File]::ReadAllBytes($focusedBaselineDll)
+    $focusedBaselineMapBytes = [System.IO.File]::ReadAllBytes($focusedBaselineMap)
+    $sourceBeforeFocused = [System.IO.File]::ReadAllBytes($sourcePath)
+    Write-Utf8Text $sourcePath "#include `"fixture_value.h`"`n#include <option_value.h>`nint OtCacheFixture() { return FIXTURE_VALUE + OPTION_VALUE + 1; }`n"
+    $compilesBeforeFocused = Get-LineCount $compilerLog
+    $linksBeforeFocused = Get-LineCount $linkerLog
+    $focusedOutput = Invoke-ContractBuild @(
+        "-ChangedSource", $sourcePath,
+        "-FocusedChangedSource",
+        "-FocusedGraphAlreadyValidated",
+        "-CandidateGraphLockHeld")
+    Assert-Contract ((Get-LineCount $compilerLog) -eq ($compilesBeforeFocused + 1)) `
+        "focused mode should compile only its selected TU"
+    Assert-Contract ((Get-LineCount $linkerLog) -eq ($linksBeforeFocused + 1)) `
+        "focused mode should link only the main candidate"
+    Assert-Contract ($focusedOutput -match 'Focused candidate mode skipped LCMT and DLLCRT') `
+        "focused mode should report skipped companion candidates"
+    [System.IO.File]::WriteAllBytes($sourcePath, $sourceBeforeFocused)
+    [void](Invoke-ContractBuild @(
+        "-ChangedSource", $sourcePath,
+        "-FocusedChangedSource",
+        "-CandidateGraphLockHeld"))
+    Assert-Contract ([Convert]::ToBase64String([System.IO.File]::ReadAllBytes($focusedBaselineDll)) -eq
+        [Convert]::ToBase64String($focusedBaselineDllBytes)) `
+        "focused restoration should reproduce the seeded main DLL"
+    Assert-Contract ([Convert]::ToBase64String([System.IO.File]::ReadAllBytes($focusedBaselineMap)) -eq
+        [Convert]::ToBase64String($focusedBaselineMapBytes)) `
+        "focused restoration should reproduce the seeded main map"
+
+    $focusWithoutGraphLockRejected = $false
+    try {
+        [void](Invoke-ContractBuild @(
+            "-ChangedSource", $sourcePath,
+            "-FocusedChangedSource"))
+    } catch {
+        $focusWithoutGraphLockRejected = ($_.Exception.Message -match 'exclusive candidate-graph lock')
+    }
+    Assert-Contract $focusWithoutGraphLockRejected `
+        "focused mode should require its caller to hold the candidate-graph lock"
+
+    $unseededFocusedOutput = Join-Path $fixtureRelative "unseeded-focused"
+    $unseededFocusedRejected = $false
+    try {
+        [void](Invoke-ContractBuild `
+            -OutputDirectoryOverride $unseededFocusedOutput `
+            -AdditionalArguments @(
+                "-ChangedSource", $sourcePath,
+                "-FocusedChangedSource",
+                "-CandidateGraphLockHeld"))
+    } catch {
+        $unseededFocusedRejected = ($_.Exception.Message -match 'requires a seeded full candidate build state')
+    }
+    Assert-Contract $unseededFocusedRejected `
+        "focused mode should fail closed without a seeded output state"
+
+    $untouchedObject = Get-Item -LiteralPath (Join-Path $outputFullPath "tools_otmatch_match_dll_anchors.obj")
+    $untouchedObjectBytes = [System.IO.File]::ReadAllBytes($untouchedObject.FullName)
+    $untouchedObjectTimestamp = $untouchedObject.LastWriteTimeUtc
+    $tamperedObjectBytes = [byte[]]$untouchedObjectBytes.Clone()
+    $tamperedObjectBytes[$tamperedObjectBytes.Length - 1] =
+        $tamperedObjectBytes[$tamperedObjectBytes.Length - 1] -bxor 0xff
+    [System.IO.File]::WriteAllBytes($untouchedObject.FullName, $tamperedObjectBytes)
+    [System.IO.File]::SetLastWriteTimeUtc($untouchedObject.FullName, $untouchedObjectTimestamp)
+    $tamperedUntouchedObjectRejected = $false
+    try {
+        [void](Invoke-ContractBuild @(
+            "-ChangedSource", $sourcePath,
+            "-FocusedChangedSource",
+            "-FocusedGraphAlreadyValidated",
+            "-CandidateGraphLockHeld"))
+    } catch {
+        $tamperedUntouchedObjectRejected = ($_.Exception.Message -match 'object changed or is missing')
+    }
+    Assert-Contract $tamperedUntouchedObjectRejected `
+        "trusted focused mode should exact-hash untouched objects even when length and mtime are preserved"
+    [System.IO.File]::WriteAllBytes($untouchedObject.FullName, $untouchedObjectBytes)
+    [System.IO.File]::SetLastWriteTimeUtc($untouchedObject.FullName, $untouchedObjectTimestamp)
+
+    $addedSourcePath = Join-Path $sourceRoot "focused_graph_change.cpp"
+    Write-Utf8Text $addedSourcePath "int OtFocusedGraphChange() { return 1; }`n"
+    $focusedGraphChangeRejected = $false
+    try {
+        [void](Invoke-ContractBuild @(
+            "-ChangedSource", $sourcePath,
+            "-FocusedChangedSource",
+            "-CandidateGraphLockHeld"))
+    } catch {
+        $focusedGraphChangeRejected = ($_.Exception.Message -match 'source graph changed')
+    } finally {
+        Remove-Item -LiteralPath $addedSourcePath -Force
+    }
+    Assert-Contract $focusedGraphChangeRejected `
+        "focused mode should reject source graph additions"
 
     $compilesBeforeRebuild = Get-LineCount $compilerLog
     $linksBeforeRebuild = Get-LineCount $linkerLog
@@ -670,6 +859,7 @@ exit /b %otmatch_contract_exit%
     $variantCandidate = Join-Path $variantOutputRoot "otwin-match-candidates.dll"
     $variantMap = Join-Path $variantOutputRoot "otwin-match-candidates.map"
     $variantResults = Join-Path $variantOutputRoot "source-shape-variants.csv"
+    $variantEvidence = Join-Path $variantOutputRoot "source-shape-variants.evidence.json"
     Write-Utf8Text $variantSource "int ShapeValue() { return 0; }`n"
     [System.IO.File]::WriteAllBytes($variantOriginal, [byte[]](0, 0, 0, 0))
 
@@ -686,11 +876,17 @@ param(
     [string]$SemanticOptimization,
     [string]$ObjectCacheDirectory,
     [switch]$DisableIncrementalCache,
+    [switch]$FocusedChangedSource,
+    [switch]$FocusedGraphAlreadyValidated,
+    [switch]$ForceMainRelink,
     [switch]$CandidateGraphLockHeld
 )
 $record = [pscustomobject][ordered]@{
     changedSource = @($ChangedSource)
     rebuild = [bool]$Rebuild
+    focused = [bool]$FocusedChangedSource
+    trustedGraph = [bool]$FocusedGraphAlreadyValidated
+    forceMainRelink = [bool]$ForceMainRelink
     extraCompileFlags = @($ExtraCompileFlags)
     extraLinkFlags = @($ExtraLinkFlags)
     outputDirectory = $OutputDirectory
@@ -699,7 +895,11 @@ $record = [pscustomobject][ordered]@{
 [System.IO.File]::AppendAllText(
     $env:OTMATCH_VARIANT_BUILD_LOG,
     (($record | ConvertTo-Json -Compress) + "`n"))
-if ($env:OTMATCH_FAKE_RESTORE_FAIL -eq "1" -and $Rebuild) {
+if ($env:OTMATCH_FAKE_RESTORE_FAIL -eq "1" -and
+    $FocusedChangedSource -and
+    -not $ForceMainRelink -and
+    @($ChangedSource).Count -eq 1 -and
+    [System.IO.File]::ReadAllText([string]$ChangedSource[0]) -match 'return 0') {
     if (-not [string]::IsNullOrWhiteSpace($env:OTMATCH_EXPECT_CHECKPOINT_PATH) -and
         -not (Test-Path -LiteralPath $env:OTMATCH_EXPECT_CHECKPOINT_PATH -PathType Leaf)) {
         throw "variant checkpoint missing before restoration build"
@@ -707,8 +907,92 @@ if ($env:OTMATCH_FAKE_RESTORE_FAIL -eq "1" -and $Rebuild) {
     throw "forced restoration build failure"
 }
 [void][System.IO.Directory]::CreateDirectory((Split-Path -Parent $env:OTMATCH_FAKE_CANDIDATE))
-[System.IO.File]::WriteAllBytes($env:OTMATCH_FAKE_CANDIDATE, [byte[]](1, 2, 3, 4))
-[System.IO.File]::WriteAllText($env:OTMATCH_FAKE_MAP, "map")
+$callNumber = [uint32]([System.IO.File]::ReadAllLines($env:OTMATCH_VARIANT_BUILD_LOG).Count)
+$sourcePath = $env:OTMATCH_VARIANT_SOURCE
+$relativeSource = $sourcePath.Substring($env:OTMATCH_VARIANT_REPO_ROOT.Length).
+    TrimStart('\', '/')
+$candidateObjectName = (($relativeSource -replace '[\\/]', '_') -replace '\.cpp$', '.obj')
+$outputRoot = if ([System.IO.Path]::IsPathRooted($OutputDirectory)) {
+    $OutputDirectory
+} else {
+    Join-Path $env:OTMATCH_VARIANT_REPO_ROOT $OutputDirectory
+}
+[void][System.IO.Directory]::CreateDirectory($outputRoot)
+[System.IO.File]::WriteAllBytes(
+    (Join-Path $outputRoot $candidateObjectName),
+    [System.Text.Encoding]::UTF8.GetBytes([System.IO.File]::ReadAllText($sourcePath)))
+
+$peBytes = New-Object byte[] 768
+$peBytes[0] = 0x4d
+$peBytes[1] = 0x5a
+[BitConverter]::GetBytes([int]0x80).CopyTo($peBytes, 0x3c)
+$peBytes[0x80] = 0x50
+$peBytes[0x81] = 0x45
+[BitConverter]::GetBytes([uint16]1).CopyTo($peBytes, 0x86)
+[BitConverter]::GetBytes($callNumber).CopyTo($peBytes, 0x88)
+[BitConverter]::GetBytes([uint16]224).CopyTo($peBytes, 0x94)
+[BitConverter]::GetBytes([uint16]0x10b).CopyTo($peBytes, 0x98)
+[BitConverter]::GetBytes([uint32]16).CopyTo($peBytes, 0xf4)
+[BitConverter]::GetBytes([uint32]0x1000).CopyTo($peBytes, 0xf8)
+[BitConverter]::GetBytes([uint32]40).CopyTo($peBytes, 0xfc)
+[BitConverter]::GetBytes([uint32]0x1040).CopyTo($peBytes, 0x128)
+    [BitConverter]::GetBytes([uint32]56).CopyTo($peBytes, 0x12c)
+[BitConverter]::GetBytes([uint32]0x100).CopyTo($peBytes, 0x180)
+[BitConverter]::GetBytes([uint32]0x1000).CopyTo($peBytes, 0x184)
+[BitConverter]::GetBytes([uint32]0x100).CopyTo($peBytes, 0x188)
+[BitConverter]::GetBytes([uint32]0x200).CopyTo($peBytes, 0x18c)
+[BitConverter]::GetBytes($callNumber).CopyTo($peBytes, 0x204)
+[BitConverter]::GetBytes($callNumber).CopyTo($peBytes, 0x244)
+[BitConverter]::GetBytes([uint32]2).CopyTo($peBytes, 0x24c)
+[BitConverter]::GetBytes([uint32]16).CopyTo($peBytes, 0x250)
+    [BitConverter]::GetBytes([uint32]0x280).CopyTo($peBytes, 0x258)
+    [BitConverter]::GetBytes($callNumber).CopyTo($peBytes, 0x260)
+    [BitConverter]::GetBytes([uint32]4).CopyTo($peBytes, 0x268)
+    [BitConverter]::GetBytes([uint32]16).CopyTo($peBytes, 0x26c)
+    [BitConverter]::GetBytes([uint32]0x2a0).CopyTo($peBytes, 0x274)
+$peBytes[0x280] = 0x4e
+$peBytes[0x281] = 0x42
+$peBytes[0x282] = 0x31
+$peBytes[0x283] = 0x30
+    [BitConverter]::GetBytes($callNumber).CopyTo($peBytes, 0x288)
+    [BitConverter]::GetBytes([uint32]1).CopyTo($peBytes, 0x2a0)
+    [BitConverter]::GetBytes([uint32]16).CopyTo($peBytes, 0x2a4)
+    $peBytes[0x2a8] = 0
+    $peBytes[0x2a9] = [byte]($callNumber -band 0xff)
+    $peBytes[0x2aa] = [byte](($callNumber -shr 8) -band 0xff)
+    $peBytes[0x2ab] = [byte](($callNumber -shr 16) -band 0xff)
+    $peBytes[0x2ac] = if ($env:OTMATCH_FAKE_NON_TIME_RESTORE -eq "1" -and
+        $FocusedChangedSource -and
+        -not $ForceMainRelink -and
+        [System.IO.File]::ReadAllText($sourcePath) -match 'return 0') {
+        0x5b
+    } else {
+        0x5a
+    }
+$peBytes[0x2c0] = if ($env:OTMATCH_FAKE_NONCONVERGING_STABILITY -eq "1" -and
+    $ForceMainRelink) {
+    [byte]($callNumber -band 0xff)
+} elseif ($env:OTMATCH_FAKE_NON_TIME_RESTORE -eq "1" -and
+    $FocusedChangedSource -and
+    -not $ForceMainRelink -and
+    [System.IO.File]::ReadAllText($sourcePath) -match 'return 0') {
+    0x5b
+} else {
+    0x5a
+}
+[System.IO.File]::WriteAllBytes($env:OTMATCH_FAKE_CANDIDATE, $peBytes)
+$mapMarker = if ($env:OTMATCH_FAKE_NON_TIME_RESTORE -eq "1" -and
+    $FocusedChangedSource -and
+    -not $ForceMainRelink -and
+    [System.IO.File]::ReadAllText($sourcePath) -match 'return 0') {
+    "contract-mutated"
+} else {
+    "contract"
+}
+[System.IO.File]::WriteAllText(
+    $env:OTMATCH_FAKE_MAP,
+    ((" Timestamp is {0:x8} (Thu Jul 16 14:17:07 2026)`n" -f $callNumber) +
+        " Non-time marker is $mapMarker`n"))
 '@
     $fakeVariantDiff = Join-Path $variantRoot "fake-diff.ps1"
     Write-Utf8Text $fakeVariantDiff @'
@@ -718,11 +1002,13 @@ param(
     [int]$Size,
     [string]$CandidatePath,
     [string]$CandidateMapPath,
-    [string]$CandidateSymbol
+    [string]$CandidateSymbol,
+    [string]$Mask = ""
 )
 $record = [pscustomobject][ordered]@{
     candidatePath = $CandidatePath
     candidateMapPath = $CandidateMapPath
+    mask = $Mask
 }
 [System.IO.File]::AppendAllText(
     $env:OTMATCH_VARIANT_DIFF_LOG,
@@ -734,18 +1020,25 @@ if ($env:OTMATCH_FAKE_DIFF_FAIL -eq "1") {
 Write-Output "Original RVA:  0x00000000"
 Write-Output "Candidate RVA: 0x00001000"
 Write-Output "Size:          4 bytes"
-Write-Output "Differences:   1 / 4"
-Write-Output "All diff offsets: 0x0"
+Write-Output "Differences:   2 / 4"
+Write-Output "Masked bytes:  2"
+Write-Output "Hard differences: 0 / 2"
+Write-Output "All diff offsets: 0x1, 0x2"
 '@
     $planPath = Join-Path $variantRoot "plan.json"
     $plan = [pscustomobject][ordered]@{
+        program = "Oregon32.exe"
+        name = "ShapeValue"
         sourcePath = $variantSource
         originalRva = "0x0"
+        checkpointId = "contract-checkpoint-1"
+        priorBoundaryRunId = "contract-boundary-1"
         size = "0x4"
         candidateSymbol = "_ShapeValue"
+        mask = "1-2"
         variants = @(
-            [pscustomobject]@{ name = "one"; replacements = @([pscustomobject]@{ old = "return 0"; new = "return 1" }) },
-            [pscustomobject]@{ name = "two"; replacements = @([pscustomobject]@{ old = "return 0"; new = "return 2" }) }
+            [pscustomobject]@{ name = "one"; hypothesis = "non-meaningful control"; meaningful = $false; replacements = @([pscustomobject]@{ old = "return 0"; new = "return 1" }) },
+            [pscustomobject]@{ name = "two"; hypothesis = "promotion shape"; meaningful = $true; replacements = @([pscustomobject]@{ old = "return 0"; new = "return 2" }) }
         )
     }
     Write-Utf8Text $planPath (($plan | ConvertTo-Json -Depth 8) + "`n")
@@ -753,6 +1046,8 @@ Write-Output "All diff offsets: 0x0"
     [Environment]::SetEnvironmentVariable("OTMATCH_VARIANT_DIFF_LOG", $variantDiffLog, "Process")
     [Environment]::SetEnvironmentVariable("OTMATCH_FAKE_CANDIDATE", $variantCandidate, "Process")
     [Environment]::SetEnvironmentVariable("OTMATCH_FAKE_MAP", $variantMap, "Process")
+    [Environment]::SetEnvironmentVariable("OTMATCH_VARIANT_SOURCE", $variantSource, "Process")
+    [Environment]::SetEnvironmentVariable("OTMATCH_VARIANT_REPO_ROOT", $repoRoot, "Process")
 
     $variantParameters = @{
         PlanPath = $planPath
@@ -763,12 +1058,245 @@ Write-Output "All diff offsets: 0x0"
         ExtraCompileFlags = @("/DVARIANT_ALPHA=1", "/DVARIANT_BETA=2")
         ExtraLinkFlags = @("/ALIGN:4096", "/COMMENT:variant-contract")
     }
+
+    # Source safety is checked before the graph lock, any build, or mutation.
+    # Overrides may use only ignored fixtures inside this repository; they may
+    # not escape through absolute paths or directory junctions.
+    $externalVariantRoot = Join-Path ([System.IO.Path]::GetTempPath()) (
+        "otmatch-source-contract-{0}" -f [Guid]::NewGuid().ToString("N"))
+    [void][System.IO.Directory]::CreateDirectory($externalVariantRoot)
+    $externalVariantSource = Join-Path $externalVariantRoot "external.cpp"
+    Write-Utf8Text $externalVariantSource "int ExternalShape() { return 0; }`n"
+
+    # Result/evidence files are mutation-capable outputs. Reject every unsafe
+    # target before acquiring the graph lock or deleting/writing any path.
+    $sourceBytesBeforeOutputChecks = [System.IO.File]::ReadAllBytes($variantSource)
+    $planBytesBeforeOutputChecks = [System.IO.File]::ReadAllBytes($planPath)
+    $safeOutputResult = Join-Path $variantRoot "output-safety.csv"
+    $safeOutputEvidence = Join-Path $variantRoot "output-safety.evidence.json"
+
+    $evidenceSourceParameters = @{}
+    foreach ($key in $variantParameters.Keys) {
+        $evidenceSourceParameters[$key] = $variantParameters[$key]
+    }
+    $evidenceSourceParameters.ResultCsvPath = $safeOutputResult
+    $evidenceSourceParameters.EvidenceJsonPath = $variantSource
+    $evidenceSourceRejected = $false
+    try {
+        [void](& $variantScript @evidenceSourceParameters 2>&1)
+    } catch {
+        $evidenceSourceRejected = ($_.Exception.Message -match 'aliases reserved source path')
+    }
+    Assert-Contract $evidenceSourceRejected `
+        "evidence output should not alias and overwrite the restored source"
+    Assert-Contract ([Convert]::ToBase64String([System.IO.File]::ReadAllBytes($variantSource)) -eq
+        [Convert]::ToBase64String($sourceBytesBeforeOutputChecks)) `
+        "rejected evidence/source alias should preserve source bytes"
+
+    $resultPlanParameters = @{}
+    foreach ($key in $variantParameters.Keys) {
+        $resultPlanParameters[$key] = $variantParameters[$key]
+    }
+    $resultPlanParameters.ResultCsvPath = $planPath
+    $resultPlanParameters.EvidenceJsonPath = $safeOutputEvidence
+    $resultPlanRejected = $false
+    try {
+        [void](& $variantScript @resultPlanParameters 2>&1)
+    } catch {
+        $resultPlanRejected = ($_.Exception.Message -match 'aliases reserved plan path')
+    }
+    Assert-Contract $resultPlanRejected `
+        "result output should not alias and overwrite its input plan"
+    Assert-Contract ([Convert]::ToBase64String([System.IO.File]::ReadAllBytes($planPath)) -eq
+        [Convert]::ToBase64String($planBytesBeforeOutputChecks)) `
+        "rejected result/plan alias should preserve plan bytes"
+
+    $outputAliasParameters = @{}
+    foreach ($key in $variantParameters.Keys) {
+        $outputAliasParameters[$key] = $variantParameters[$key]
+    }
+    $outputAliasParameters.ResultCsvPath = $safeOutputResult
+    $outputAliasParameters.EvidenceJsonPath = $safeOutputResult
+    $outputAliasRejected = $false
+    try {
+        [void](& $variantScript @outputAliasParameters 2>&1)
+    } catch {
+        $outputAliasRejected = ($_.Exception.Message -match 'must be distinct files')
+    }
+    Assert-Contract $outputAliasRejected `
+        "result and evidence outputs should not alias one another"
+
+    $trackedOutputParameters = @{}
+    foreach ($key in $variantParameters.Keys) {
+        $trackedOutputParameters[$key] = $variantParameters[$key]
+    }
+    $trackedOutputParameters.ResultCsvPath = Join-Path $repoRoot "tools\otmatch\unsafe-runner-output.csv"
+    $trackedOutputParameters.EvidenceJsonPath = $safeOutputEvidence
+    $trackedOutputRejected = $false
+    try {
+        [void](& $variantScript @trackedOutputParameters 2>&1)
+    } catch {
+        $trackedOutputRejected = ($_.Exception.Message -match 'ignored a/ or artifacts/ roots')
+    }
+    Assert-Contract $trackedOutputRejected `
+        "tracked-tree runner outputs should fail closed"
+
+    $externalOutputParameters = @{}
+    foreach ($key in $variantParameters.Keys) {
+        $externalOutputParameters[$key] = $variantParameters[$key]
+    }
+    $externalOutputParameters.ResultCsvPath = Join-Path $externalVariantRoot "external.csv"
+    $externalOutputParameters.EvidenceJsonPath = $safeOutputEvidence
+    $externalOutputRejected = $false
+    try {
+        [void](& $variantScript @externalOutputParameters 2>&1)
+    } catch {
+        $externalOutputRejected = ($_.Exception.Message -match 'ignored a/ or artifacts/ roots')
+    }
+    Assert-Contract $externalOutputRejected `
+        "external runner outputs should fail closed"
+
+    $outputJunction = Join-Path $variantRoot "output-junction"
+    [void](New-Item -ItemType Junction -Path $outputJunction -Target $externalVariantRoot)
+    $reparseOutputParameters = @{}
+    foreach ($key in $variantParameters.Keys) {
+        $reparseOutputParameters[$key] = $variantParameters[$key]
+    }
+    $reparseOutputParameters.ResultCsvPath = Join-Path $outputJunction "nested.csv"
+    $reparseOutputParameters.EvidenceJsonPath = $safeOutputEvidence
+    $reparseOutputRejected = $false
+    try {
+        [void](& $variantScript @reparseOutputParameters 2>&1)
+    } catch {
+        $reparseOutputRejected = ($_.Exception.Message -match 'cannot traverse reparse point')
+    } finally {
+        [System.IO.Directory]::Delete($outputJunction)
+    }
+    Assert-Contract $reparseOutputRejected `
+        "runner outputs should not escape through a directory junction"
+    Assert-Contract (-not (Test-Path -LiteralPath $safeOutputResult) -and
+        -not (Test-Path -LiteralPath $safeOutputEvidence)) `
+        "invalid output checks should not create or delete unrelated safe targets"
+
+    $unsafePlanPath = Join-Path $variantRoot "unsafe-plan.json"
+    $unsafePlan = [pscustomobject][ordered]@{
+        sourcePath = $externalVariantSource
+        originalRva = "0x0"
+        size = "0x4"
+        candidateSymbol = "_ExternalShape"
+        variants = @([pscustomobject]@{
+                name = "unsafe"
+                replacements = @()
+            })
+    }
+    Write-Utf8Text $unsafePlanPath (($unsafePlan | ConvertTo-Json -Depth 8) + "`n")
+    $unsafeParameters = @{}
+    foreach ($key in $variantParameters.Keys) {
+        $unsafeParameters[$key] = $variantParameters[$key]
+    }
+    $unsafeParameters.PlanPath = $unsafePlanPath
+    $externalSourceRejected = $false
+    try {
+        [void](& $variantScript @unsafeParameters 2>&1)
+    } catch {
+        $externalSourceRejected = ($_.Exception.Message -match 'must remain inside the repository')
+    }
+    Assert-Contract $externalSourceRejected `
+        "variant runner should reject external sources before locking or building"
+
+    $sourceJunction = Join-Path $variantRoot "source-junction"
+    [void](New-Item -ItemType Junction -Path $sourceJunction -Target $externalVariantRoot)
+    $unsafePlan.sourcePath = Join-Path $sourceJunction "external.cpp"
+    Write-Utf8Text $unsafePlanPath (($unsafePlan | ConvertTo-Json -Depth 8) + "`n")
+    $reparseSourceRejected = $false
+    try {
+        [void](& $variantScript @unsafeParameters 2>&1)
+    } catch {
+        $reparseSourceRejected = ($_.Exception.Message -match 'cannot traverse reparse point')
+    } finally {
+        [System.IO.Directory]::Delete($sourceJunction)
+    }
+    Assert-Contract $reparseSourceRejected `
+        "variant runner should reject source paths beneath a reparse point"
+
+    $productionParameters = @{}
+    foreach ($key in $variantParameters.Keys) {
+        if ($key -ne "BuildScriptOverride") {
+            $productionParameters[$key] = $variantParameters[$key]
+        }
+    }
+    $productionFixtureRejected = $false
+    try {
+        [void](& $variantScript @productionParameters 2>&1)
+    } catch {
+        $productionFixtureRejected = ($_.Exception.Message -match
+            'not part of the default.*candidate graph')
+    }
+    Assert-Contract $productionFixtureRejected `
+        "production variant sessions should accept only the default src/otwin graph"
+    Assert-Contract (-not (Test-Path -LiteralPath $variantBuildLog -PathType Leaf)) `
+        "unsafe source plans should be rejected before invoking a build"
+
+    # A pre-variant fixed-point failure must invalidate any stale prior success
+    # rather than leaving promotion evidence at the requested output paths.
+    Write-Utf8Text $variantResults "stale result`n"
+    Write-Utf8Text $variantEvidence '{"promotion_eligible":true}'
+    [Environment]::SetEnvironmentVariable(
+        "OTMATCH_FAKE_NONCONVERGING_STABILITY", "1", "Process")
+    $nonconvergingBoundaryRejected = $false
+    $nonconvergingBoundaryMessage = ""
+    try {
+        [void](& $variantScript @variantParameters 2>&1)
+    } catch {
+        $nonconvergingBoundaryMessage = $_.Exception.Message
+        $nonconvergingBoundaryRejected = ($_.Exception.Message -match
+            'did not reach a reproducible two-relink fixed point')
+    } finally {
+        [Environment]::SetEnvironmentVariable(
+            "OTMATCH_FAKE_NONCONVERGING_STABILITY", $null, "Process")
+    }
+    Assert-Contract $nonconvergingBoundaryRejected `
+        "nonconverging focused relinks should fail before variant mutation"
+    Assert-Contract ($nonconvergingBoundaryMessage -match
+        'DLL normalized relink1=[0-9a-f]{64} relink2=[0-9a-f]{64}') `
+        "fixed-point failures should name the mismatched boundary and both hashes"
+    Assert-Contract ([Convert]::ToBase64String([System.IO.File]::ReadAllBytes($variantSource)) -eq
+        [Convert]::ToBase64String($sourceBytesBeforeOutputChecks)) `
+        "fixed-point failure should preserve the original source"
+    Assert-Contract (-not (Test-Path -LiteralPath $variantResults) -and
+        -not (Test-Path -LiteralPath $variantEvidence)) `
+        "pre-variant failure should remove stale result and promotion evidence"
+    Assert-Contract ((Get-LineCount $variantBuildLog) -eq 3 -and
+        -not (Test-Path -LiteralPath $variantDiffLog -PathType Leaf)) `
+        "fixed-point failure should stop after the normal seed and two relinks"
+    Remove-Item -LiteralPath $variantBuildLog -Force
+
     $variantOutput = & $variantScript @variantParameters 2>&1
     $buildCalls = @(Get-Content -LiteralPath $variantBuildLog | ForEach-Object { $_ | ConvertFrom-Json })
-    Assert-Contract ($buildCalls.Count -eq 3) "two variants plus restoration should perform three builds"
-    Assert-Contract (@($buildCalls[0].changedSource) -contains $variantSource) "first variant should identify changed TU"
-    Assert-Contract (@($buildCalls[1].changedSource) -contains $variantSource) "second variant should identify changed TU"
-    Assert-Contract ([bool]$buildCalls[2].rebuild) "restored source should receive a complete rebuild"
+    Assert-Contract ($buildCalls.Count -eq 6) `
+        "baseline, two stability relinks, two variants, and restoration should perform six builds"
+    Assert-Contract (@($buildCalls[0].changedSource).Count -eq 0 -and -not [bool]$buildCalls[0].focused) `
+        "variant runner should seed a normal baseline build"
+    foreach ($stabilityCall in @($buildCalls[1], $buildCalls[2])) {
+        Assert-Contract (@($stabilityCall.changedSource) -contains $variantSource -and
+            [bool]$stabilityCall.focused -and
+            [bool]$stabilityCall.trustedGraph -and
+            [bool]$stabilityCall.forceMainRelink) `
+            "baseline stabilization should force two trusted focused relinks"
+    }
+    Assert-Contract (@($buildCalls[3].changedSource) -contains $variantSource -and
+        [bool]$buildCalls[3].focused -and [bool]$buildCalls[3].trustedGraph -and
+        -not [bool]$buildCalls[3].forceMainRelink) `
+        "first variant should use focused mode for its changed TU"
+    Assert-Contract (@($buildCalls[4].changedSource) -contains $variantSource -and
+        [bool]$buildCalls[4].focused -and [bool]$buildCalls[4].trustedGraph -and
+        -not [bool]$buildCalls[4].forceMainRelink) `
+        "second variant should use focused mode for its changed TU"
+    Assert-Contract (@($buildCalls[5].changedSource) -contains $variantSource -and
+        [bool]$buildCalls[5].focused -and -not [bool]$buildCalls[5].rebuild -and
+        -not [bool]$buildCalls[5].trustedGraph -and
+        -not [bool]$buildCalls[5].forceMainRelink) `
+        "restored source should receive a focused rebuild"
     foreach ($call in $buildCalls) {
         Assert-Contract (@($call.extraCompileFlags).Count -eq 2) "every build should receive both compile flags"
         Assert-Contract (@($call.extraCompileFlags) -contains "/DVARIANT_ALPHA=1") "first compile flag should survive native array binding"
@@ -780,15 +1308,154 @@ Write-Output "All diff offsets: 0x0"
             "nested variant builds should inherit the exclusive candidate-graph lock"
     }
     $diffCalls = @(Get-Content -LiteralPath $variantDiffLog | ForEach-Object { $_ | ConvertFrom-Json })
-    Assert-Contract ($diffCalls.Count -eq 2) "each variant should run one byte diff"
-    Assert-Contract ($diffCalls[0].candidatePath -eq $variantCandidate) `
+    Assert-Contract ($diffCalls.Count -eq 3) "baseline and each variant should run one byte diff"
+    Assert-Contract ($diffCalls[1].candidatePath -eq $variantCandidate) `
         "default candidate path should derive from BuildOutputDirectory"
-    Assert-Contract ($diffCalls[0].candidateMapPath -eq $variantMap) `
+    Assert-Contract ($diffCalls[1].candidateMapPath -eq $variantMap) `
         "default candidate map should derive from BuildOutputDirectory"
+    Assert-Contract (@($diffCalls | Where-Object { $_.mask -ne "1-2" }).Count -eq 0) `
+        "baseline and variant diffs should receive the plan mask"
     Assert-Contract ([System.IO.File]::ReadAllText($variantSource) -eq "int ShapeValue() { return 0; }`n") "variant source bytes should be restored"
     Assert-Contract (Test-Path -LiteralPath $variantResults -PathType Leaf) `
         "default variant CSV should use a stable path under BuildOutputDirectory"
     Assert-Contract (@(Import-Csv -LiteralPath $variantResults).Count -eq 2) "variant results should retain both trials"
+    $variantRows = @(Import-Csv -LiteralPath $variantResults)
+    Assert-Contract (@($variantRows | Where-Object {
+                [string]::IsNullOrWhiteSpace($_.SourceSha256) -or
+                [string]::IsNullOrWhiteSpace($_.BuildDurationMs) -or
+                [string]::IsNullOrWhiteSpace($_.DiffDurationMs) -or
+                [string]::IsNullOrWhiteSpace($_.HardDiffCount)
+            }).Count -eq 0) `
+        "variant rows should retain hashes, timings, and hard residuals"
+    Assert-Contract ($variantRows[0].Hypothesis -eq "non-meaningful control" -and
+        $variantRows[0].Meaningful -eq "False" -and
+        $variantRows[1].Hypothesis -eq "promotion shape" -and
+        $variantRows[1].Meaningful -eq "True") `
+        "variant rows should retain hypothesis and meaningful-trial evidence"
+    Assert-Contract (Test-Path -LiteralPath $variantEvidence -PathType Leaf) `
+        "successful restored sessions should emit schema-1 evidence beside the CSV"
+    $evidence = Get-Content -LiteralPath $variantEvidence -Raw | ConvertFrom-Json
+    Assert-Contract ([int]$evidence.schema_version -eq 1 -and
+        $evidence.artifact_type -eq "otwin-source-shape-evidence") `
+        "variant evidence should use the strict source-shape schema"
+    $expectedRunnerSha256 = (Get-FileHash -LiteralPath $variantScript `
+        -Algorithm SHA256).Hash.ToLowerInvariant()
+    Assert-Contract ($evidence.runner.name -eq "otmatch-source-shape-runner" -and
+        [int]$evidence.runner.schema_version -eq 1 -and
+        $evidence.runner.script_path -eq
+            "tools/otmatch/invoke-source-shape-variants.ps1" -and
+        $evidence.runner.script_sha256 -eq $expectedRunnerSha256) `
+        "variant evidence should bind the current source-shape runner"
+    Assert-Contract ($evidence.identity.key -eq "oregon32.exe|0x0" -and
+        $evidence.identity.program -eq "Oregon32.exe" -and
+        $evidence.identity.name -eq "ShapeValue" -and
+        $evidence.identity.original_rva -eq "0x0") `
+        "variant evidence should bind canonical plan identity"
+    Assert-Contract ($evidence.checkpoint.checkpoint_id -eq "contract-checkpoint-1" -and
+        $evidence.checkpoint.prior_boundary_run_id -eq "contract-boundary-1") `
+        "variant evidence should bind checkpoint and prior boundary IDs"
+    Assert-Contract ($evidence.successful_trial.variant -eq "two" -and
+        [int]$evidence.successful_trial.hard_diff_count -eq 0 -and
+        [int]$evidence.successful_trial.hard_compared_bytes -eq 2) `
+        "variant evidence should select the first meaningful hypothesized zero-hard trial"
+    Assert-Contract ([bool]$evidence.restoration.attempted -and
+        [bool]$evidence.restoration.passed -and
+        -not [bool]$evidence.restoration.used_trusted_graph -and
+        $evidence.restoration.baseline_candidate_normalized_sha256 -eq
+            $evidence.restoration.restored_candidate_normalized_sha256 -and
+        $evidence.restoration.baseline_map_normalized_sha256 -eq
+            $evidence.restoration.restored_map_normalized_sha256 -and
+        $evidence.restoration.baseline_object_sha256 -eq
+            $evidence.restoration.restored_object_sha256) `
+        "evidence should retain successful non-trusting restoration hashes"
+    Assert-Contract ([bool]$evidence.promotion_eligible) `
+        "identity-bound zero-hard evidence should become eligible only after restoration"
+
+    $stopLossPlanPath = Join-Path $variantRoot "stop-loss-plan.json"
+    $stopLossVariants = @()
+    foreach ($variantNumber in 1..4) {
+        $stopLossVariants += [pscustomobject]@{
+            name = "stop-$variantNumber"
+            meaningful = $true
+            replacements = @([pscustomobject]@{
+                    old = "return 0"
+                    new = "return $variantNumber"
+                })
+        }
+    }
+    $stopLossPlan = [pscustomobject][ordered]@{
+        sourcePath = $variantSource
+        originalRva = "0x0"
+        size = "0x4"
+        candidateSymbol = "_ShapeValue"
+        mask = "1-2"
+        variants = $stopLossVariants
+    }
+    Write-Utf8Text $stopLossPlanPath (($stopLossPlan | ConvertTo-Json -Depth 8) + "`n")
+    $stopLossResults = Join-Path $variantRoot "stop-loss-results.csv"
+    $stopLossParameters = @{}
+    foreach ($key in $variantParameters.Keys) {
+        $stopLossParameters[$key] = $variantParameters[$key]
+    }
+    $stopLossParameters.PlanPath = $stopLossPlanPath
+    $stopLossParameters.ResultCsvPath = $stopLossResults
+    $stopLossParameters.MaxNoImprovementVariants = 2
+    [void](& $variantScript @stopLossParameters -NoRestoreBuild 2>&1)
+    Assert-Contract (@(Import-Csv -LiteralPath $stopLossResults).Count -eq 2) `
+        "the configured non-improvement limit should stop a longer plan"
+    $stopLossEvidencePath = [System.IO.Path]::ChangeExtension(
+        $stopLossResults,
+        "evidence.json")
+    $stopLossEvidence = Get-Content -LiteralPath $stopLossEvidencePath -Raw |
+        ConvertFrom-Json
+    Assert-Contract (-not [bool]$stopLossEvidence.promotion_eligible -and
+        -not [bool]$stopLossEvidence.restoration.attempted -and
+        [string]::IsNullOrWhiteSpace([string]$stopLossEvidence.identity.key) -and
+        $null -eq $stopLossEvidence.successful_trial) `
+        "identity-free, hypothesis-free, or unrestored diagnostic plans must fail closed for promotion"
+
+    # The fake PE changes every documented VC4 time field and the validated
+    # IMAGE_DEBUG_MISC.Reserved[3] bytes on every link. A restoration passes
+    # when only those and the exact map timestamp change, but the adjacent first
+    # data byte at IMAGE_DEBUG_MISC +12 must remain hash-significant.
+    $nonTimePlanPath = Join-Path $variantRoot "non-time-plan.json"
+    $nonTimePlan = [pscustomobject][ordered]@{}
+    foreach ($property in $plan.PSObject.Properties) {
+        $nonTimePlan | Add-Member -NotePropertyName $property.Name `
+            -NotePropertyValue $property.Value
+    }
+    $nonTimePlan.variants = @($plan.variants | Select-Object -First 1)
+    Write-Utf8Text $nonTimePlanPath (($nonTimePlan | ConvertTo-Json -Depth 8) + "`n")
+    $nonTimeResults = Join-Path $variantRoot "non-time-results.csv"
+    $nonTimeParameters = @{}
+    foreach ($key in $variantParameters.Keys) {
+        $nonTimeParameters[$key] = $variantParameters[$key]
+    }
+    $nonTimeParameters.PlanPath = $nonTimePlanPath
+    $nonTimeParameters.ResultCsvPath = $nonTimeResults
+    [Environment]::SetEnvironmentVariable("OTMATCH_FAKE_NON_TIME_RESTORE", "1", "Process")
+    $nonTimeMutationRejected = $false
+    try {
+        [void](& $variantScript @nonTimeParameters 2>&1)
+    } catch {
+        $nonTimeMutationRejected = ($_.Exception.Message -match
+            'normalizing VC4 linker timestamps')
+    } finally {
+        [Environment]::SetEnvironmentVariable("OTMATCH_FAKE_NON_TIME_RESTORE", $null, "Process")
+    }
+    Assert-Contract $nonTimeMutationRejected `
+        "PE normalization should retain a non-time negative-control mutation"
+    $nonTimeEvidence = Get-Content -LiteralPath (
+        [System.IO.Path]::ChangeExtension($nonTimeResults, "evidence.json")) -Raw |
+        ConvertFrom-Json
+    Assert-Contract ([bool]$nonTimeEvidence.restoration.attempted -and
+        -not [bool]$nonTimeEvidence.restoration.passed -and
+        -not [bool]$nonTimeEvidence.promotion_eligible -and
+        $nonTimeEvidence.restoration.baseline_candidate_normalized_sha256 -ne
+            $nonTimeEvidence.restoration.restored_candidate_normalized_sha256 -and
+        $nonTimeEvidence.restoration.baseline_map_normalized_sha256 -ne
+            $nonTimeEvidence.restoration.restored_map_normalized_sha256) `
+        "non-time restoration mismatches should remain durable and ineligible"
 
     [Environment]::SetEnvironmentVariable("OTMATCH_FAKE_DIFF_FAIL", "1", "Process")
     Remove-Item -LiteralPath $variantBuildLog, $variantDiffLog -Force
@@ -839,6 +1506,10 @@ Write-Output "All diff offsets: 0x0"
     [Environment]::SetEnvironmentVariable("OTMATCH_FAKE_CL_BARRIER_SOURCE", $oldFakeCompileBarrierSource, "Process")
     [Environment]::SetEnvironmentVariable("OTMATCH_CONTRACT_EXIT_CODE_PATH", $oldContractExitCodePath, "Process")
     [Environment]::SetEnvironmentVariable("OTMATCH_EXPECT_CHECKPOINT_PATH", $oldExpectedCheckpoint, "Process")
+    [Environment]::SetEnvironmentVariable("OTMATCH_VARIANT_SOURCE", $oldVariantSource, "Process")
+    [Environment]::SetEnvironmentVariable("OTMATCH_VARIANT_REPO_ROOT", $oldVariantRepoRoot, "Process")
+    [Environment]::SetEnvironmentVariable("OTMATCH_FAKE_NON_TIME_RESTORE", $oldFakeNonTimeRestore, "Process")
+    [Environment]::SetEnvironmentVariable("OTMATCH_FAKE_NONCONVERGING_STABILITY", $oldFakeNonconvergingStability, "Process")
     if ($null -ne $backgroundProcess -and -not $backgroundProcess.HasExited) {
         Stop-Process -Id $backgroundProcess.Id -Force
     }
@@ -851,6 +1522,19 @@ Write-Output "All diff offsets: 0x0"
             throw "Refusing to clean unexpected output-escape fixture '$resolvedEscapeRoot'."
         }
         Remove-Item -LiteralPath $resolvedEscapeRoot -Recurse -Force
+    }
+    if (-not [string]::IsNullOrWhiteSpace($externalVariantRoot) -and
+        (Test-Path -LiteralPath $externalVariantRoot -PathType Container)) {
+        $resolvedExternalRoot = [System.IO.Path]::GetFullPath($externalVariantRoot)
+        $temporaryPrefix = [System.IO.Path]::GetFullPath(
+            [System.IO.Path]::GetTempPath()).TrimEnd('\') + '\'
+        if (-not $resolvedExternalRoot.StartsWith(
+                $temporaryPrefix,
+                [System.StringComparison]::OrdinalIgnoreCase) -or
+            (Split-Path -Leaf $resolvedExternalRoot) -notlike 'otmatch-source-contract-*') {
+            throw "Refusing to clean unexpected external source fixture '$resolvedExternalRoot'."
+        }
+        Remove-Item -LiteralPath $resolvedExternalRoot -Recurse -Force
     }
     if (-not $KeepFixture -and (Test-Path -LiteralPath $fixtureRoot -PathType Container)) {
         Remove-Item -LiteralPath $fixtureRoot -Recurse -Force

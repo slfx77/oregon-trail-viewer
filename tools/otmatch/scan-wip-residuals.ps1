@@ -1280,7 +1280,7 @@ if ($null -ne $frozenFullPath) {
             }
             if ($baselineCandidateFunctionSha256 -notmatch '^[0-9a-f]{64}$') {
                 throw ("Frozen-WIP row '$metadataName' must bind a valid " +
-                    "baseline_candidate_function_sha256 from schema-3 " +
+                    "baseline_candidate_function_sha256 from schema-4 " +
                     "verifier candidate_sha256 evidence.")
             }
         }
@@ -1785,7 +1785,7 @@ foreach ($row in $wipRows) {
     try {
         $verifierCandidateRva = (Get-CsvField $verifier "candidate_rva").Trim()
         if ([string]::IsNullOrWhiteSpace($verifierCandidateRva)) {
-            throw "Schema-3 verifier did not resolve a candidate RVA."
+            throw "Schema-4 verifier did not resolve a candidate RVA."
         }
         $candidateRva = Convert-Number `
             $verifierCandidateRva "verifier.candidate_rva"

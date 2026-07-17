@@ -161,11 +161,13 @@ diagnostic is recorded in `masked_import_identity_error`, and an accepted row
 therefore becomes a failing `regression`; an expected-WIP row remains WIP and
 cannot become `promotion_ready` until the import target agrees.
 
-Metadata-aware results use schema version 3. Every row records the SHA-256 of
+Metadata-aware results use schema version 4. Every row records the SHA-256 of
 the manifest, original PE, selected candidate PE, and candidate map, plus the
-exact manifest locator/mask metadata used for the comparison. Schema 3 also
-requires masked-import identity diagnostics, so pre-hardening schema-2 results
-cannot retain coverage credit. Re-run the matcher after rebuilding a fixture
+exact manifest locator/mask metadata used for the comparison. Schema 4 also
+requires complete same-offset operand shapes in both original and candidate
+for every mask, plus masked-import identity diagnostics. Older results cannot
+retain coverage credit. Non-import HIGHLOW/data and rel32 target identity remain
+explicit review items. Re-run the matcher after rebuilding a fixture
 or editing the manifest. The progress
 reporter hashes the files currently on disk and rejects stale or inconsistent
 results.
@@ -390,7 +392,7 @@ powershell -NoProfile -ExecutionPolicy Bypass `
 ```
 
 This writes `artifacts\otmatch\vc40\wip-residual-dashboard.csv` and `.md`.
-The scanner requires current schema-3 verifier provenance and the same
+The scanner requires current schema-4 verifier provenance and the same
 checkpoint's schema-1 `progress-metrics-summary.json`. It validates the
 summary's manifest, verifier, mask-audit, Product-source, metrics-input, and
 reporter hashes, then uses its strict coverage denominator rather than
@@ -405,7 +407,7 @@ The automatic portfolio target is 150% of the instruction deficit to the next
 five-point checkpoint. Rows in `frozen-wip.csv` remain visible but cannot enter
 the portfolio until their evidence-based revisit condition is satisfied. A
 frozen entry records its freeze date and binds evidence/source paths and hashes,
-the baseline original hash, schema-3 mask-aware per-function candidate hash,
+the baseline original hash, schema-4 mask-aware per-function candidate hash,
 in `baseline_candidate_function_sha256`, `strict-linked`
 hard-difference/compared-byte counts, and at least eight meaningful variants.
 Evidence/source, original, function-hash, or residual drift--or a
@@ -429,12 +431,16 @@ powershell -NoProfile -ExecutionPolicy Bypass `
   -File tools\otmatch\test-wip-queue-contract.ps1
 ```
 
-For repeatable source-shaping trials, write a JSON plan that points at one WIP
-source file, the original RVA/size, the candidate symbol, and a set of textual
-variants:
+For repeatable source-shaping trials, write a JSON plan that binds the intended
+promotion identity and boundary, points at one WIP source file, the original
+RVA/size and candidate symbol, and records meaningful hypotheses:
 
 ```json
 {
+  "program": "Oregon32.exe",
+  "name": "OtUpdateTrailViewportRouteStripState",
+  "checkpointId": "wave-1000",
+  "priorBoundaryRunId": "<run_id from the prior passed boundary>",
   "sourcePath": "src/otwin/trail/trail_viewport_route_strip.cpp",
   "originalRva": "0x00006f70",
   "size": "0x00000087",
@@ -442,6 +448,8 @@ variants:
   "variants": [
     {
       "name": "Example",
+      "hypothesis": "The original declaration order controls VC4 register allocation.",
+      "meaningful": true,
       "replacements": [
         { "old": "existing source text", "new": "trial source text" }
       ]
@@ -458,12 +466,33 @@ powershell -NoProfile -ExecutionPolicy Bypass `
   -PlanPath artifacts\otmatch\vc40\route-strip-variants.json
 ```
 
-The runner snapshots the source file, applies one variant at a time, rebuilds
-only that changed TU (plus any independently invalidated inputs), diffs the
-selected symbol, writes a result CSV, and restores the source snapshot in a
-`finally` block. The restore receives one complete rebuild as a safety gate.
-Use `-NoRestoreBuild` only for smoke tests or when the final variant build is
-intentionally disposable.
+The runner snapshots the source file, seeds and validates the full candidate
+graph once, then applies one variant at a time. Each trial compiles only the
+changed TU, reuses validated untouched objects, relinks only the main candidate
+when needed, diffs the selected symbol, and checkpoints timings/residuals to
+CSV. A `finally` block restores the exact source bytes and performs one
+non-trusting focused validation. The boundary requires the exact restored
+object hash and canonical DLL/map content; only documented VC4 linker timestamp
+fields and the three reserved bytes of validated `IMAGE_DEBUG_MISC` records are
+normalized. Use `-NoRestoreBuild` only for disposable diagnostics,
+never promotion evidence. By default the runner replaces the result CSV's
+extension with `.evidence.json` (for example,
+`focused-results.csv` produces `focused-results.evidence.json`). That schema-1
+artifact binds the exact identity/checkpoint/source, current runner provenance,
+a selected trial, and the restoration boundary. Promotion requires a meaningful
+trial with a nonblank hypothesis and zero hard residual, plus passing
+non-trusting source/object/canonical-DLL/map restoration. The CSV and generic
+JSON remain diagnostic only.
+
+Before promotion, regenerate `generate-function-dossier.ps1` output against the
+current accepted schema-4 verifier result and current metrics/binaries. The
+generated schema-1 JSON starts with a pending, fail-closed `promotion_review`.
+In a reviewed JSON copy, complete every checklist item, bind the current source
+path/hash and reviewer/time, add nonblank semantic/type-layout/ABI/mask notes,
+and resolve exactly every generated warning. The dossier's current generator
+provenance and nested verifier `original_file`, `candidate_file`, and
+`candidate_map` path/hash/length records are rehashed by the promotion gate.
+The generated Markdown is not promotion evidence.
 
 ## Recovery-wave gates
 
@@ -471,7 +500,7 @@ intentionally disposable.
 phases. It is plan-only by default; `-Execute` is required before any compiler,
 matcher, Product build, or test runs. Outputs are isolated by session and named
 checkpoint under the ignored `artifacts/` or `a/` roots, and the session ledger
-is atomically replaced. Its schema-3 records commands, commit/worktree context,
+is atomically replaced. Its schema-4 records commands, commit/worktree context,
 durations, logs, pass/fail/skip state, and content hashes for gate scripts and
 the runner, original and metric inputs, manifest/Product list, VC4
 `BIN`/`INCLUDE`/`LIB` and available ATL/MFC payload trees, and the ignored
@@ -483,19 +512,35 @@ lock serializes ledger and checkpoint updates.
 # Clean, committed session baseline.
 powershell -NoProfile -ExecutionPolicy Bypass `
   -File tools\otmatch\invoke-recovery-wave.ps1 `
-  -Phase baseline -SessionId 55pct -Execute
+  -Phase baseline -SessionId 55pct-v2 -Execute
 
 # Internal regression/commit boundary after focused row diffs were reviewed.
 powershell -NoProfile -ExecutionPolicy Bypass `
   -File tools\otmatch\invoke-recovery-wave.ps1 `
-  -Phase promotion-wave -SessionId 55pct -CheckpointId wave-1000 -Execute
+  -Phase promotion-wave -SessionId 55pct-v2 -CheckpointId wave-1000 `
+  -MinimumInstructionGain 1000 `
+  -PromotionEvidencePath artifacts\otmatch\sessions\55pct-v2\wave-1000-evidence.json `
+  -Execute
 
 # Five-point checkpoint; a result below 55% fails even if every test passes.
 powershell -NoProfile -ExecutionPolicy Bypass `
   -File tools\otmatch\invoke-recovery-wave.ps1 `
-  -Phase final -SessionId 55pct -CheckpointId final `
+  -Phase final -SessionId 55pct-v2 -CheckpointId final `
   -MinimumInstructionPercent 55 -Execute
 ```
+
+Every promotion wave requires a positive instruction gain relative to the
+latest passed ancestral boundary. Its schema-1 evidence must list exactly the
+newly accepted identities, bind each reviewed schema-1 dossier JSON/current
+source/current-runner schema-1 `*.evidence.json` by SHA-256, and affirm
+semantic, type/layout, ABI, and mask review through the still-required outer
+booleans. The gate also validates the dossier's completed checklist, passed
+`promotion_review`, exact warning disposition and current nested binary/map
+provenance, plus the focused artifact's identity/boundary/source/symbol,
+meaningful zero-hard trial and non-trusting restoration. Markdown, CSV, and
+generic JSON cannot satisfy those roles. A final run may use the default zero
+gain only when no identities changed since that boundary; new final-run
+identities still require `-PromotionEvidencePath`.
 
 Baseline and final use `-Rebuild`; promotion waves reuse the content cache. All
 three phases run the complete matcher, strict mask and Product-source audits,
@@ -546,7 +591,7 @@ matches—and exits nonzero below the requested percentage.
 The primary five-point cadence uses provisional policy-compliant masked
 instruction coverage. The report also shows a mask-shape-audited lower bound,
 raw matches, ASM debt, mask debt, program splits, and the next three five-point
-thresholds. It validates schema-v3 hashes against the current manifest,
+thresholds. It validates schema-4 hashes against the current manifest,
 originals, candidates, and maps, and checks that mask-audit metadata exactly
 covers the current manifest masks. Only whole-PE exact comparison is the final
 identity gate.

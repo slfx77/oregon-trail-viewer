@@ -16,9 +16,11 @@ param(
     [string]$SemanticOptimization = "",
     [string[]]$ExtraCompileFlags = @(),
     [string[]]$ExtraLinkFlags = @(),
+    [string]$TuMetadataPath = "tools\otmatch\vc4-tu-metadata.csv",
 
     [string]$ObjectCacheDirectory = "artifacts\otmatch\.candidate-cache",
     [string[]]$ChangedSource = @(),
+    [switch]$FocusedChangedSource,
     [switch]$Rebuild,
     [Alias("CleanCache")]
     [switch]$CleanObjectCache,
@@ -34,7 +36,19 @@ param(
     # Source-shape sessions hold the exclusive graph lock across mutation,
     # build, diff, and restoration, so their nested builds must not reacquire.
     [Parameter(DontShow = $true)]
-    [switch]$CandidateGraphLockHeld
+    [switch]$CandidateGraphLockHeld,
+
+    # A source-shape runner may validate a seeded state once while holding the
+    # exclusive graph lock, then request cheap diagnostic iterations. The
+    # runner must finish with one non-trusting focused restoration build.
+    [Parameter(DontShow = $true)]
+    [switch]$FocusedGraphAlreadyValidated,
+
+    # The source-shape runner uses two byte-identical focused relinks to prove
+    # that VC4/PDB state has reached a reproducible lane boundary before source
+    # mutation. This never enables companion links or a graph rebuild.
+    [Parameter(DontShow = $true)]
+    [switch]$ForceMainRelink
 )
 
 $ErrorActionPreference = "Stop"
@@ -43,6 +57,8 @@ Set-StrictMode -Version Latest
 $compileWorkingDirectory = (Get-Location).Path
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
 $outputPath = $null
+$tuMetadataSha256 = ""
+$tuMetadataBySource = @{}
 # Match-candidate sources live in three trees:
 #   src/otwin/<subsystem>/          readable product-shaped recovered code
 #   src/otwin/_recovery/<subsystem>/ recovery-only WIP/probe/hybrid candidates
@@ -57,6 +73,12 @@ $sourceRoot = if ([string]::IsNullOrWhiteSpace($CandidateSourceRoot)) {
     (Resolve-Path -LiteralPath $CandidateSourceRoot).Path
 } else {
     (Resolve-Path -LiteralPath (Join-Path $repoRoot $CandidateSourceRoot)).Path
+}
+if (-not [string]::IsNullOrWhiteSpace($CandidateSourceRoot) -and
+    -not $PSBoundParameters.ContainsKey("TuMetadataPath")) {
+    # Asset-free contract fixtures use a custom graph and must opt into their
+    # own metadata instead of consuming the production graph's TU exceptions.
+    $TuMetadataPath = ""
 }
 $anchorFile = Join-Path $PSScriptRoot "match_dll_anchors.cpp"
 $lcmtAnchorFile = Join-Path $PSScriptRoot "match_dll_anchors_lcmt.cpp"
@@ -231,6 +253,36 @@ function Get-FileSha256Hex {
         return [System.BitConverter]::ToString($sha.ComputeHash($stream)).Replace("-", "").ToLowerInvariant()
     } finally {
         $sha.Dispose()
+        $stream.Dispose()
+    }
+}
+
+function Test-FileMatchesSha256 {
+    param(
+        [string]$Path,
+        [long]$ExpectedLength,
+        [string]$ExpectedSha256,
+        [System.Security.Cryptography.HashAlgorithm]$Hasher
+    )
+
+    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) {
+        return $false
+    }
+    $file = Get-Item -LiteralPath $Path
+    if ([long]$file.Length -ne $ExpectedLength) {
+        return $false
+    }
+
+    $stream = [System.IO.File]::Open(
+        $file.FullName,
+        [System.IO.FileMode]::Open,
+        [System.IO.FileAccess]::Read,
+        [System.IO.FileShare]::Read)
+    try {
+        $actual = [System.BitConverter]::ToString(
+            $Hasher.ComputeHash($stream)).Replace("-", "").ToLowerInvariant()
+        return $actual -eq $ExpectedSha256
+    } finally {
         $stream.Dispose()
     }
 }
@@ -613,6 +665,8 @@ function Get-DirectDependencyInfo {
     $fileAfterRead = Get-Item -LiteralPath $resolvedPath
     $text = [System.Text.Encoding]::Default.GetString($fileBytes)
     $dependencies = @()
+    $pragmaLibraries = @()
+    $pragmaLinkerOptions = @()
     $cacheable = ($text -notmatch '__(DATE|TIME|TIMESTAMP)__')
     $reasons = @()
     if (-not $cacheable) {
@@ -654,12 +708,16 @@ function Get-DirectDependencyInfo {
     foreach ($pragmaLibrary in [regex]::Matches(
             $text,
             '(?im)^\s*#\s*pragma\s+comment\s*\(\s*lib\s*,\s*"([^"]+)"')) {
-        $discoveredPragmaLibraries[$pragmaLibrary.Groups[1].Value] = $true
+        $value = $pragmaLibrary.Groups[1].Value
+        $discoveredPragmaLibraries[$value] = $true
+        $pragmaLibraries += $value
     }
     foreach ($pragmaLinkerOption in [regex]::Matches(
             $text,
             '(?im)^\s*#\s*pragma\s+comment\s*\(\s*linker\s*,\s*"([^"]+)"')) {
-        $discoveredPragmaLinkerOptions[$pragmaLinkerOption.Groups[1].Value] = $true
+        $value = $pragmaLinkerOption.Groups[1].Value
+        $discoveredPragmaLinkerOptions[$value] = $true
+        $pragmaLinkerOptions += $value
     }
 
     $info = [pscustomobject]@{
@@ -668,6 +726,8 @@ function Get-DirectDependencyInfo {
         Length = $fileAfterRead.Length
         LastWriteTimeUtcTicks = $fileAfterRead.LastWriteTimeUtc.Ticks
         Dependencies = @($dependencies)
+        PragmaLibraries = @($pragmaLibraries | Select-Object -Unique)
+        PragmaLinkerOptions = @($pragmaLinkerOptions | Select-Object -Unique)
         Cacheable = $cacheable
         Reasons = @($reasons)
     }
@@ -702,6 +762,8 @@ function Get-SourceClosureFingerprint {
     $seen = @{}
     $entries = @()
     $snapshots = @()
+    $pragmaLibraries = @()
+    $pragmaLinkerOptions = @()
     while ($queue.Count -ne 0) {
         $current = $queue[0]
         if ($queue.Count -eq 1) {
@@ -730,6 +792,8 @@ function Get-SourceClosureFingerprint {
             Length = [long]$info.Length
             LastWriteTimeUtcTicks = [long]$info.LastWriteTimeUtcTicks
         }
+        $pragmaLibraries += @($info.PragmaLibraries)
+        $pragmaLinkerOptions += @($info.PragmaLinkerOptions)
         foreach ($dependency in $info.Dependencies) {
             if (-not $seen.ContainsKey($dependency)) {
                 $queue += $dependency
@@ -743,6 +807,8 @@ function Get-SourceClosureFingerprint {
         Fingerprint = Get-StringSha256Hex $closureText
         FileCount = $entries.Count
         DependencySnapshots = @($snapshots)
+        PragmaLibraries = @($pragmaLibraries | Sort-Object -Unique)
+        PragmaLinkerOptions = @($pragmaLinkerOptions | Sort-Object -Unique)
         Reasons = @($reasons | Select-Object -Unique)
     }
 }
@@ -803,6 +869,8 @@ function Get-CompileFingerprint {
         Fingerprint = Get-StringSha256Hex ($fields -join "`n")
         DependencyFileCount = $closure.FileCount
         DependencySnapshots = @($dependencySnapshots)
+        PragmaLibraries = @($closure.PragmaLibraries)
+        PragmaLinkerOptions = @($closure.PragmaLinkerOptions)
     }
 }
 
@@ -1152,6 +1220,7 @@ function Get-LinkFingerprint {
         [string]$Kind,
         [string[]]$Arguments,
         [string[]]$ObjectPaths,
+        [hashtable]$PrecomputedObjectHashes = @{},
         [switch]$FreshDependencies
     )
 
@@ -1166,7 +1235,12 @@ function Get-LinkFingerprint {
     )
     $dependencySnapshots = @($dependencyFingerprint.DependencySnapshots)
     foreach ($objectPath in $ObjectPaths) {
-        $objectHash = Get-FileSha256Hex $objectPath
+        $objectKey = (Resolve-Path -LiteralPath $objectPath).Path.ToLowerInvariant()
+        $objectHash = if ($PrecomputedObjectHashes.ContainsKey($objectKey)) {
+            [string]$PrecomputedObjectHashes[$objectKey]
+        } else {
+            Get-FileSha256Hex $objectPath
+        }
         $entries += ((Split-Path -Leaf $objectPath) + "=" + $objectHash)
         $object = Get-Item -LiteralPath $objectPath
         $dependencySnapshots += [pscustomobject]@{
@@ -1250,16 +1324,27 @@ function Invoke-CachedLink {
         [string]$Kind,
         [string[]]$Arguments,
         [string[]]$ObjectPaths,
-        [string[]]$OutputFiles
+        [string[]]$OutputFiles,
+        [hashtable]$PrecomputedObjectHashes = @{},
+        [switch]$TrustPrecomputedObjectHashes,
+        [switch]$Force
     )
 
     $statePath = Join-Path $outputPath ".otmatch-$Kind-link-cache.json"
-    $fingerprintInfo = Get-LinkFingerprint $Kind $Arguments $ObjectPaths
-    if ($fingerprintInfo.Cacheable -and -not $forceRebuild -and
+    $fingerprintInfo = Get-LinkFingerprint `
+        $Kind $Arguments $ObjectPaths $PrecomputedObjectHashes
+    $stabilitySnapshots = if ($TrustPrecomputedObjectHashes) {
+        @($fingerprintInfo.DependencySnapshots | Where-Object {
+                -not $PrecomputedObjectHashes.ContainsKey(([string]$_.Path).ToLowerInvariant())
+            })
+    } else {
+        @($fingerprintInfo.DependencySnapshots)
+    }
+    if ($fingerprintInfo.Cacheable -and -not $forceRebuild -and -not $Force -and
         -not $DisableIncrementalCache -and
         (Test-LinkCacheState $statePath $fingerprintInfo.Fingerprint $OutputFiles)) {
         $currentLinkerFingerprint = Get-DirectoryPayloadFingerprint $resolvedLinkerPath -Fresh
-        if (-not (Test-DependencySnapshotsUnchanged $fingerprintInfo.DependencySnapshots -VerifyContent) -or
+        if (-not (Test-DependencySnapshotsUnchanged $stabilitySnapshots -VerifyContent) -or
             $currentLinkerFingerprint -ne $linkerFingerprint) {
             throw "$Kind link inputs changed while cached outputs were being validated."
         }
@@ -1289,7 +1374,7 @@ function Invoke-CachedLink {
             }
         }
         $currentLinkerFingerprint = Get-DirectoryPayloadFingerprint $resolvedLinkerPath -Fresh
-        if (-not (Test-DependencySnapshotsUnchanged $fingerprintInfo.DependencySnapshots -VerifyContent) -or
+        if (-not (Test-DependencySnapshotsUnchanged $stabilitySnapshots -VerifyContent) -or
             $currentLinkerFingerprint -ne $linkerFingerprint) {
             throw "$Kind link inputs changed while the linker was running."
         }
@@ -1496,6 +1581,186 @@ function New-SourceRecord {
     }
 }
 
+function Get-CandidateObjectName {
+    param([System.IO.FileInfo]$SourceFile)
+
+    $relative = $SourceFile.FullName.Substring($repoRoot.Length).TrimStart('\','/')
+    return (($relative -replace '[\\/]','_') -replace '\.cpp$','.obj')
+}
+
+function Get-FocusedBuildContextFingerprint {
+    $fields = @(
+        "schema=otmatch-focused-build-context-v1",
+        "script=$(Get-FileSha256Hex $PSCommandPath)",
+        "source_root=$($sourceRoot.ToLowerInvariant())",
+        "toolchain=$Toolchain",
+        "compiler_path=$($resolvedCompilerPath.ToLowerInvariant())",
+        "compiler=$compilerFingerprint",
+        "linker_path=$($resolvedLinkerPath.ToLowerInvariant())",
+        "linker=$linkerFingerprint",
+        "default_optimization=$DefaultOptimization",
+        "semantic_optimization=$SemanticOptimization",
+        "extra_compile=$($ExtraCompileFlags -join [char]0x1f)",
+        "extra_link=$($ExtraLinkFlags -join [char]0x1f)",
+        "tu_metadata=$tuMetadataSha256",
+        "include_path=$($IncludePath -join [char]0x1f)",
+        "lib_path=$($LibPath -join [char]0x1f)",
+        "include=$([Environment]::GetEnvironmentVariable('INCLUDE', 'Process'))",
+        "lib=$([Environment]::GetEnvironmentVariable('LIB', 'Process'))",
+        "cl=$([Environment]::GetEnvironmentVariable('CL', 'Process'))",
+        "_cl_=$([Environment]::GetEnvironmentVariable('_CL_', 'Process'))",
+        "link=$([Environment]::GetEnvironmentVariable('LINK', 'Process'))",
+        "_link_=$([Environment]::GetEnvironmentVariable('_LINK_', 'Process'))"
+    )
+    return Get-StringSha256Hex ($fields -join "`n")
+}
+
+function Initialize-TuMetadata {
+    if ([string]::IsNullOrWhiteSpace($TuMetadataPath)) {
+        return
+    }
+
+    $resolvedMetadataPath = if ([System.IO.Path]::IsPathRooted($TuMetadataPath)) {
+        (Resolve-Path -LiteralPath $TuMetadataPath).Path
+    } else {
+        (Resolve-Path -LiteralPath (Join-Path $repoRoot $TuMetadataPath)).Path
+    }
+    $repoPrefix = $repoRoot.TrimEnd('\', '/') +
+        [System.IO.Path]::DirectorySeparatorChar
+    if (-not $resolvedMetadataPath.StartsWith(
+            $repoPrefix,
+            [System.StringComparison]::OrdinalIgnoreCase)) {
+        throw "TU metadata must remain inside the repository: '$resolvedMetadataPath'."
+    }
+
+    $script:tuMetadataSha256 = Get-FileSha256Hex $resolvedMetadataPath
+    $rows = @(Import-Csv -LiteralPath $resolvedMetadataPath)
+    foreach ($row in $rows) {
+        $sourcePath = ([string]$row.source_path).Trim().Replace('\', '/')
+        $flagsText = ([string]$row.extra_compile_flags).Trim()
+        $reason = ([string]$row.reason).Trim()
+        if ([string]::IsNullOrWhiteSpace($sourcePath) -or
+            [System.IO.Path]::IsPathRooted($sourcePath) -or
+            $sourcePath -notmatch '^.+\.cpp$' -or
+            $sourcePath -match '(^|/)\.\.(/|$)') {
+            throw "TU metadata contains an invalid repository source path: '$sourcePath'."
+        }
+        if ([string]::IsNullOrWhiteSpace($CandidateSourceRoot) -and
+            $sourcePath -notmatch '^src/otwin/.+\.cpp$') {
+            throw "Default-graph TU metadata must name src/otwin/**/*.cpp: '$sourcePath'."
+        }
+        if ([string]::IsNullOrWhiteSpace($flagsText) -or
+            [string]::IsNullOrWhiteSpace($reason)) {
+            throw "TU metadata row '$sourcePath' requires flags and a reason."
+        }
+
+        $sourceFullPath = [System.IO.Path]::GetFullPath(
+            (Join-Path $repoRoot $sourcePath))
+        $sourceRootPrefix = $sourceRoot.TrimEnd('\', '/') +
+            [System.IO.Path]::DirectorySeparatorChar
+        if (-not $sourceFullPath.StartsWith(
+                $repoPrefix,
+                [System.StringComparison]::OrdinalIgnoreCase) -or
+            -not $sourceFullPath.StartsWith(
+                $sourceRootPrefix,
+                [System.StringComparison]::OrdinalIgnoreCase) -or
+            -not (Test-Path -LiteralPath $sourceFullPath -PathType Leaf)) {
+            throw "TU metadata source does not exist inside the candidate source root: '$sourcePath'."
+        }
+        $key = $sourceFullPath.ToLowerInvariant()
+        if ($script:tuMetadataBySource.ContainsKey($key)) {
+            throw "TU metadata contains duplicate source '$sourcePath'."
+        }
+
+        $flags = @($flagsText -split '\s+' | Where-Object {
+                -not [string]::IsNullOrWhiteSpace($_)
+            })
+        foreach ($flag in $flags) {
+            if ($flag -notin @('/GX', '/Oy-')) {
+                throw "TU metadata source '$sourcePath' uses unsupported flag '$flag'."
+            }
+        }
+        $script:tuMetadataBySource[$key] = [pscustomobject]@{
+            SourcePath = $sourcePath
+            Flags = @($flags)
+            Reason = $reason
+        }
+    }
+}
+
+function Get-CandidateGraphFingerprint {
+    param([object[]]$Records)
+
+    $entries = foreach ($record in $Records) {
+        @(
+            ([string]$record.File.FullName).ToLowerInvariant(),
+            [string]$record.Kind,
+            [string]$record.SortKey,
+            (Get-CandidateObjectName $record.File)
+        ) -join [char]0x1f
+    }
+    return Get-StringSha256Hex ($entries -join "`n")
+}
+
+function Read-FocusedBuildState {
+    param([string]$Path)
+
+    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) {
+        throw "Focused changed-source mode requires a seeded full candidate build state at '$Path'."
+    }
+    try {
+        $state = [System.IO.File]::ReadAllText($Path) | ConvertFrom-Json
+    } catch {
+        throw "Focused candidate build state is invalid: $($_.Exception.Message)"
+    }
+    if ([int]$state.schema_version -ne 1) {
+        throw "Unsupported focused candidate build state schema at '$Path'."
+    }
+    return $state
+}
+
+function Get-OutputHashRecords {
+    param([string[]]$Paths)
+
+    $records = @()
+    foreach ($path in $Paths) {
+        if (-not (Test-Path -LiteralPath $path -PathType Leaf)) {
+            throw "Expected candidate output is missing: '$path'."
+        }
+        $records += [pscustomobject][ordered]@{
+            path = (Resolve-Path -LiteralPath $path).Path
+            length = [long](Get-Item -LiteralPath $path).Length
+            sha256 = Get-FileSha256Hex $path
+        }
+    }
+    return $records
+}
+
+function New-CandidateBuildStateRecord {
+    param(
+        $SourceRecord,
+        [string]$ObjectName,
+        [string]$ObjectPath,
+        $FingerprintInfo
+    )
+
+    return [pscustomobject][ordered]@{
+        source = [string]$SourceRecord.File.FullName
+        kind = [string]$SourceRecord.Kind
+        sort_key = [string]$SourceRecord.SortKey
+        object_name = $ObjectName
+        object_length = [long](Get-Item -LiteralPath $ObjectPath).Length
+        object_sha256 = Get-FileSha256Hex $ObjectPath
+        has_sections = [bool](Test-CoffObjectHasSections $ObjectPath)
+        compile_fingerprint = [string]$FingerprintInfo.Fingerprint
+        dependency_snapshots = @($FingerprintInfo.DependencySnapshots)
+        pragma_libraries = @($FingerprintInfo.PragmaLibraries)
+        pragma_linker_options = @($FingerprintInfo.PragmaLinkerOptions)
+    }
+}
+
+Initialize-TuMetadata
+
 $candidateGraphLockPath = Join-Path $repoRoot "artifacts\otmatch\.candidate-graph.lock"
 $candidateGraphLockStream = $null
 if (-not $CandidateGraphLockHeld) {
@@ -1547,6 +1812,17 @@ $sourceRecords = $sourceRecords | Sort-Object SortKey, { $_.File.FullName }
 
 if ($sourceRecords.Count -eq 0) {
     throw "No match candidate source files were found under src/otwin/."
+}
+
+$candidateSourceSet = @{}
+foreach ($sourceRecord in $sourceRecords) {
+    $candidateSourceSet[$sourceRecord.File.FullName.ToLowerInvariant()] = $true
+}
+foreach ($metadataKey in $tuMetadataBySource.Keys) {
+    if (-not $candidateSourceSet.ContainsKey($metadataKey)) {
+        throw ("TU metadata source is not part of the candidate graph: '{0}'." -f
+            $tuMetadataBySource[$metadataKey].SourcePath)
+    }
 }
 
 New-Item -ItemType Directory -Force -Path $outputPath | Out-Null
@@ -1649,11 +1925,122 @@ if ($changedSourceSet.Count -ne 0) {
     }
 }
 
+$focusedBuildStatePath = Join-Path $outputPath ".otmatch-focused-build-state.json"
+$focusedBuildState = $null
+$focusedRecordBySource = @{}
+$focusedTargetPath = ""
+$focusedContextFingerprint = Get-FocusedBuildContextFingerprint
+$candidateGraphFingerprint = Get-CandidateGraphFingerprint @($sourceRecords)
+$mainPdbPath = $dllPath -replace '\.dll$', '.pdb'
+$mainLibPath = $dllPath -replace '\.dll$', '.lib'
+$mainExpPath = $dllPath -replace '\.dll$', '.exp'
+$mainOutputPaths = @($dllPath, $mapPath, $mainPdbPath, $mainLibPath, $mainExpPath)
+
+if ($FocusedChangedSource) {
+    if (-not $CandidateGraphLockHeld) {
+        throw "Focused changed-source mode is available only while the caller holds the exclusive candidate-graph lock."
+    }
+    if ($Rebuild -or $CleanObjectCache -or $DisableIncrementalCache) {
+        throw "Focused changed-source mode cannot be combined with rebuild, cache cleaning, or cache disabling."
+    }
+    if ($changedSourceSet.Count -ne 1) {
+        throw "Focused changed-source mode requires exactly one ChangedSource entry."
+    }
+    $focusedTargetPath = [string]@($changedSourceSet.Keys)[0]
+    $focusedBuildState = Read-FocusedBuildState $focusedBuildStatePath
+    if ([string]$focusedBuildState.context_fingerprint -ne $focusedContextFingerprint) {
+        throw "Focused candidate build context changed; run a normal full-graph candidate build to reseed the focused state."
+    }
+    if ([string]$focusedBuildState.graph_fingerprint -ne $candidateGraphFingerprint -or
+        @($focusedBuildState.sources).Count -ne @($sourceRecords).Count) {
+        throw "Focused candidate source graph changed; run a normal full-graph candidate build to reseed the focused state."
+    }
+
+    $untouchedSnapshots = @{}
+    $trustedObjectHasher = if ($FocusedGraphAlreadyValidated) {
+        [System.Security.Cryptography.SHA256]::Create()
+    } else {
+        $null
+    }
+    try {
+        foreach ($stateRecord in @($focusedBuildState.sources)) {
+            $stateSource = [string]$stateRecord.source
+            $stateKey = $stateSource.ToLowerInvariant()
+            if ($focusedRecordBySource.ContainsKey($stateKey)) {
+                throw "Focused candidate build state contains duplicate source '$stateSource'."
+            }
+            $focusedRecordBySource[$stateKey] = $stateRecord
+            if ($stateSource.Equals($focusedTargetPath, [System.StringComparison]::OrdinalIgnoreCase)) {
+                continue
+            }
+
+            $stateObjectPath = Join-Path $outputPath ([string]$stateRecord.object_name)
+            $stateObjectValid = if ($FocusedGraphAlreadyValidated) {
+                Test-FileMatchesSha256 `
+                    -Path $stateObjectPath `
+                    -ExpectedLength ([long]$stateRecord.object_length) `
+                    -ExpectedSha256 ([string]$stateRecord.object_sha256) `
+                    -Hasher $trustedObjectHasher
+            } elseif (Test-Path -LiteralPath $stateObjectPath -PathType Leaf) {
+                (Get-FileSha256Hex $stateObjectPath) -eq
+                    [string]$stateRecord.object_sha256
+            } else {
+                $false
+            }
+            if (-not $stateObjectValid) {
+                throw "Focused candidate object changed or is missing for untouched source '$stateSource'."
+            }
+            if (-not $FocusedGraphAlreadyValidated) {
+                foreach ($snapshot in @($stateRecord.dependency_snapshots)) {
+                    $snapshotPath = [string]$snapshot.Path
+                    if ($snapshotPath.Equals($focusedTargetPath, [System.StringComparison]::OrdinalIgnoreCase)) {
+                        throw "Focused source '$focusedTargetPath' is included by untouched source '$stateSource'; a focused build would be unsafe."
+                    }
+                    $snapshotKey = $snapshotPath.ToLowerInvariant()
+                    if ($untouchedSnapshots.ContainsKey($snapshotKey) -and
+                        [string]$untouchedSnapshots[$snapshotKey].Hash -ne [string]$snapshot.Hash) {
+                        throw "Focused candidate state has conflicting dependency hashes for '$snapshotPath'."
+                    }
+                    $untouchedSnapshots[$snapshotKey] = $snapshot
+                }
+            }
+            foreach ($library in @($stateRecord.pragma_libraries)) {
+                $discoveredPragmaLibraries[[string]$library] = $true
+            }
+            foreach ($option in @($stateRecord.pragma_linker_options)) {
+                $discoveredPragmaLinkerOptions[[string]$option] = $true
+            }
+        }
+    } finally {
+        if ($null -ne $trustedObjectHasher) {
+            $trustedObjectHasher.Dispose()
+        }
+    }
+    if (-not $focusedRecordBySource.ContainsKey($focusedTargetPath.ToLowerInvariant())) {
+        throw "Focused source '$focusedTargetPath' is missing from the seeded candidate state."
+    }
+    if (-not $FocusedGraphAlreadyValidated -and
+        -not (Test-DependencySnapshotsUnchanged @($untouchedSnapshots.Values) -VerifyContent)) {
+        throw "An untouched candidate source/header changed; focused mode refuses to reuse the seeded graph."
+    }
+    if (@($focusedBuildState.main_outputs).Count -ne $mainOutputPaths.Count) {
+        throw "Focused candidate state does not bind every main link output."
+    }
+    Write-Host ("Focused candidate mode: validating and compiling only {0}" -f
+        (Get-RepoRelativePath (Get-Item -LiteralPath $focusedTargetPath)))
+} elseif ($FocusedGraphAlreadyValidated) {
+    throw "FocusedGraphAlreadyValidated is valid only with FocusedChangedSource."
+} elseif ($ForceMainRelink) {
+    throw "ForceMainRelink is valid only with FocusedChangedSource."
+}
+
 $cacheHitCount = 0
 $compiledCount = 0
 $forcedCompileCount = 0
 $uncacheableCount = 0
+$focusedObjectReuseCount = 0
 $compileDependencyRecords = @()
+$candidateBuildStateRecords = @()
 
 $objectPaths = @()
 foreach ($sourceRecord in $sourceRecords) {
@@ -1662,10 +2049,23 @@ foreach ($sourceRecord in $sourceRecords) {
     # _exact/app/exact_promotions.cpp and _exact/graphics/exact_promotions.cpp),
     # so derive the .obj name from the path relative to the repo root with
     # separators flattened to underscores.
-    $relative = $sourceFile.FullName.Substring($repoRoot.Length).TrimStart('\','/')
-    $objectName = ($relative -replace '[\\/]','_') -replace '\.cpp$','.obj'
+    $objectName = Get-CandidateObjectName $sourceFile
     $objectPath = Join-Path $outputPath $objectName
     $objectPaths += $objectPath
+
+    if ($FocusedChangedSource -and
+        -not $sourceFile.FullName.Equals($focusedTargetPath, [System.StringComparison]::OrdinalIgnoreCase)) {
+        $stateRecord = $focusedRecordBySource[$sourceFile.FullName.ToLowerInvariant()]
+        if (-not $FocusedGraphAlreadyValidated) {
+            $compileDependencyRecords += [pscustomobject]@{
+                Source = $sourceFile.FullName
+                Snapshots = @($stateRecord.dependency_snapshots)
+            }
+        }
+        $candidateBuildStateRecords += $stateRecord
+        $focusedObjectReuseCount++
+        continue
+    }
 
     # Opt selection: scaffolds with __declspec(naked) + _emit byte sequences
     # (the auto-generated coverage/small-stub files under _exact/generated/)
@@ -1682,146 +2082,9 @@ foreach ($sourceRecord in $sourceRecords) {
     $compileArgs = @()
     $compileArgs += $toolchainConfig.CompileFlags
     $compileArgs += $optimizationFlag
-    if ($sourceFile.Name -eq "positioned_bitmap_eh_recovery.cpp") {
-        $compileArgs += "/GX"
-    }
-    if ($sourceFile.FullName -like "*\src\otwin\app\application_runtime_lifecycle.cpp") {
-        $compileArgs += "/GX"
-    }
-    if ($sourceFile.Name -eq "mfc_seh_unwind_recovery.cpp") {
-        $compileArgs += "/GX"
-    }
-    if ($sourceFile.FullName -like "*\src\otwin\trail\destroy_trail_travel_viewport.cpp") {
-        $compileArgs += "/GX"
-    }
-    if ($sourceFile.FullName -like "*\src\otwin\river\commit_accepted_trade_offer.cpp") {
-        $compileArgs += "/GX"
-    }
-    if ($sourceFile.FullName -like "*\src\otwin\river\river_crossing_state_runtime.cpp") {
-        $compileArgs += "/GX"
-    }
-    if ($sourceFile.Name -eq "ford_float_crossing_outcomes.cpp") {
-        $compileArgs += "/GX"
-    }
-    if ($sourceFile.Name -eq "ferry_crossing_outcome.cpp") {
-        $compileArgs += "/GX"
-    }
-    if ($sourceFile.FullName -like "*\src\otwin\trail\river_crossing_decision_runtime.cpp") {
-        $compileArgs += "/GX"
-    }
-    if ($sourceFile.Name -eq "resolve_ferry_crossing_outcome_wip.cpp") {
-        $compileArgs += "/GX"
-    }
-    if ($sourceFile.Name -eq "resolve_ford_float_crossing_outcome_wip.cpp") {
-        $compileArgs += "/GX"
-    }
-    if ($sourceFile.Name -eq "main_window_owned_resource_eh_probe.cpp") {
-        $compileArgs += "/GX"
-    }
-    if ($sourceFile.Name -eq "destroy_hunt_dialog_state_20260602_wip.cpp") {
-        $compileArgs += "/GX"
-    }
-    if ($sourceFile.Name -eq "destroy_hunt_dialog_state.cpp") {
-        $compileArgs += "/GX"
-    }
-    if ($sourceFile.Name -eq "create_init_hunt_dialog_state.cpp") {
-        $compileArgs += "/GX"
-    }
-    if ($sourceFile.Name -eq "init_trail_event_dialog.cpp") {
-        $compileArgs += "/GX"
-    }
-    if ($sourceFile.Name -eq "init_trail_game_dialog.cpp") {
-        $compileArgs += "/GX"
-    }
-    if ($sourceFile.Name -eq "construct_trail_game_dialog_state.cpp") {
-        $compileArgs += "/GX"
-    }
-    if ($sourceFile.Name -eq "construct_guide_book_dialog_state.cpp") {
-        $compileArgs += "/GX"
-    }
-    if ($sourceFile.Name -eq "construct_talk_dialog_state.cpp") {
-        $compileArgs += "/GX"
-    }
-    if ($sourceFile.Name -eq "construct_start_date_dialog_state.cpp") {
-        $compileArgs += "/GX"
-    }
-    if ($sourceFile.Name -eq "construct_river_crossing_choice_dialog_state.cpp") {
-        $compileArgs += "/GX"
-    }
-    if ($sourceFile.Name -eq "construct_change_rations_dialog_state.cpp") {
-        $compileArgs += "/GX"
-    }
-    if ($sourceFile.Name -eq "construct_change_pace_dialog_state.cpp") {
-        $compileArgs += "/GX"
-    }
-    if ($sourceFile.Name -eq "construct_rest_dialog_state.cpp") {
-        $compileArgs += "/GX"
-    }
-    if ($sourceFile.Name -eq "construct_store_dialog_states.cpp") {
-        $compileArgs += "/GX"
-    }
-    if ($sourceFile.Name -eq "construct_dialog_bitmap_owner_states.cpp") {
-        $compileArgs += "/GX"
-    }
-    if ($sourceFile.Name -eq "construct_death_dialog_state.cpp") {
-        $compileArgs += "/GX"
-    }
-    if ($sourceFile.Name -eq "trail_divide_dialog_runtime.cpp") {
-        $compileArgs += "/GX"
-    }
-    if ($sourceFile.Name -eq "runtime_dialog_dispatch.cpp") {
-        $compileArgs += "/GX"
-    }
-    if ($sourceFile.Name -eq "init_welcome_dialog.cpp") {
-        $compileArgs += "/GX"
-    }
-    if ($sourceFile.Name -eq "init_title_dialog.cpp") {
-        $compileArgs += "/GX"
-    }
-    if ($sourceFile.Name -eq "init_who_am_i_dialog.cpp") {
-        $compileArgs += "/GX"
-    }
-    if ($sourceFile.Name -eq "setup_init_hunt_dialog_20260605_wip.cpp") {
-        $compileArgs += "/GX"
-    }
-    if ($sourceFile.Name -eq "setup_init_hunt_dialog.cpp") {
-        $compileArgs += "/GX"
-    }
-    if ($sourceFile.Name -eq "init_landmark_display_20260603b_wip.cpp") {
-        $compileArgs += "/GX"
-    }
-    if ($sourceFile.Name -eq "init_landmark_display_20260603.cpp") {
-        $compileArgs += "/GX"
-    }
-    if ($sourceFile.Name -eq "string_resource_group_load_20260603.cpp") {
-        $compileArgs += "/GX"
-    }
-    if ($sourceFile.Name -eq "window_object_attach_dispatch_20260603.cpp") {
-        $compileArgs += "/GX"
-    }
-    if ($sourceFile.Name -eq "wagon_fire_event_20260604.cpp") {
-        $compileArgs += "/GX"
-    }
-    if ($sourceFile.Name -eq "abandoned_wagon_event.cpp") {
-        $compileArgs += "/GX"
-    }
-    if ($sourceFile.Name -eq "trail_event_roll_table_cursor_20260605.cpp") {
-        $compileArgs += "/GX"
-    }
-    if ($sourceFile.Name -eq "trade_offer_list_cursor_20260605.cpp") {
-        $compileArgs += "/GX"
-    }
-    if ($sourceFile.Name -eq "river_choice_loss_summary_20260605.cpp") {
-        $compileArgs += "/GX"
-    }
-    if ($sourceFile.Name -eq "welcome_loss_event_setup_20260605.cpp") {
-        $compileArgs += "/GX"
-    }
-    if ($sourceFile.Name -eq "run_theft_event_20260605.cpp") {
-        $compileArgs += "/GX"
-    }
-    if ($sourceFile.Name -eq "scaffold_drain_to_50_wip.cpp") {
-        $compileArgs += "/Oy-"
+    $tuMetadataKey = $sourceFile.FullName.ToLowerInvariant()
+    if ($tuMetadataBySource.ContainsKey($tuMetadataKey)) {
+        $compileArgs += @($tuMetadataBySource[$tuMetadataKey].Flags)
     }
     $compileArgs += $ExtraCompileFlags
     $compileArgs += "/Fo$objectPath"
@@ -1847,6 +2110,8 @@ foreach ($sourceRecord in $sourceRecords) {
 
     if ($restoredFromCache) {
         $cacheHitCount++
+        $candidateBuildStateRecords += New-CandidateBuildStateRecord `
+            $sourceRecord $objectName $objectPath $compileFingerprintInfo
         continue
     }
     if ($forceSourceCompile) {
@@ -1880,15 +2145,23 @@ foreach ($sourceRecord in $sourceRecords) {
             Publish-CachedObject $compileFingerprintInfo.Fingerprint $objectPath
         }
     }
+    $candidateBuildStateRecords += New-CandidateBuildStateRecord `
+        $sourceRecord $objectName $objectPath $compileFingerprintInfo
 }
 
 Write-Host ("Candidate object cache: {0} hit(s), {1} compile(s), {2} forced, {3} uncacheable." -f
     $cacheHitCount, $compiledCount, $forcedCompileCount, $uncacheableCount)
+if ($FocusedChangedSource) {
+    Write-Host ("Focused candidate objects: {0} validated local reuse, {1} compile." -f
+        $focusedObjectReuseCount, $compiledCount)
+}
 
 # Detect graph edits made after an early cache hit and before link. This matters
 # in multi-agent sessions where another process can modify a TU during the
 # 500-object scan even though source-shape runners cooperate via the graph lock.
-Assert-CandidateCompileInputsStable
+if (-not $FocusedGraphAlreadyValidated) {
+    Assert-CandidateCompileInputsStable
+}
 
 # A large recovery tree contains intentionally disabled probe translation units
 # that compile to sectionless COFF files (only a .file debug symbol). They make
@@ -1897,11 +2170,25 @@ Assert-CandidateCompileInputsStable
 # compilation coverage while omitting only objects that provably have zero
 # COFF sections from the link input list.
 $linkObjectPaths = @(
-    $objectPaths | Where-Object { Test-CoffObjectHasSections $_ }
+    foreach ($stateRecord in $candidateBuildStateRecords) {
+        if ([bool]$stateRecord.has_sections) {
+            Join-Path $outputPath ([string]$stateRecord.object_name)
+        }
+    }
 )
 $sectionlessObjectCount = $objectPaths.Count - $linkObjectPaths.Count
 Write-Host ("Omitting {0} sectionless COFF object(s) from the link input list." -f
     $sectionlessObjectCount)
+$focusedLinkObjectHashes = @{}
+if ($FocusedChangedSource) {
+    foreach ($stateRecord in $candidateBuildStateRecords) {
+        if (-not [bool]$stateRecord.has_sections) {
+            continue
+        }
+        $stateObjectPath = (Resolve-Path -LiteralPath (Join-Path $outputPath ([string]$stateRecord.object_name))).Path
+        $focusedLinkObjectHashes[$stateObjectPath.ToLowerInvariant()] = [string]$stateRecord.object_sha256
+    }
+}
 
 $linkArgs = @()
 $linkArgs += $toolchainConfig.LinkFlags
@@ -1926,13 +2213,17 @@ Invoke-CachedLink `
     -Kind "main" `
     -Arguments $linkArgs `
     -ObjectPaths $linkObjectPaths `
-    -OutputFiles @($dllPath, $mapPath, $mainPdbPath, $mainLibPath, $mainExpPath)
+    -OutputFiles @($dllPath, $mapPath, $mainPdbPath, $mainLibPath, $mainExpPath) `
+    -PrecomputedObjectHashes $focusedLinkObjectHashes `
+    -TrustPrecomputedObjectHashes:$FocusedGraphAlreadyValidated `
+    -Force:$ForceMainRelink
 
 Write-Host "Match candidate PE:"
 Write-Host "  $dllPath"
 Write-Host "Map file:"
 Write-Host "  $mapPath"
 
+if (-not $FocusedChangedSource) {
 # Companion LCMT match-candidate DLL: just the LIBCMT anchor file. Built
 # separately because LIBC.LIB and LIBCMT.LIB export the same symbols with
 # different bytes, so they cannot coexist in one link image. Manifest rows
@@ -2009,7 +2300,34 @@ Write-Host "DLLCRT match candidate PE:"
 Write-Host "  $dllcrtDllPath"
 Write-Host "Map file:"
 Write-Host "  $dllcrtMapPath"
-Assert-CandidateCompileInputsStable
+} else {
+    Write-Host "Focused candidate mode skipped LCMT and DLLCRT companion builds."
+}
+if ($FocusedGraphAlreadyValidated) {
+    $focusedTargetSnapshots = @()
+    foreach ($record in $compileDependencyRecords) {
+        $focusedTargetSnapshots += @($record.Snapshots)
+    }
+    if (-not (Test-DependencySnapshotsUnchanged $focusedTargetSnapshots -VerifyContent)) {
+        throw "Focused source/header content changed during the diagnostic build."
+    }
+} else {
+    Assert-CandidateCompileInputsStable
+}
+
+if (-not $FocusedGraphAlreadyValidated) {
+    $focusedState = [pscustomobject][ordered]@{
+        schema_version = 1
+        context_fingerprint = $focusedContextFingerprint
+        graph_fingerprint = $candidateGraphFingerprint
+        generated_utc = [DateTime]::UtcNow.ToString("o")
+        sources = @($candidateBuildStateRecords)
+        main_outputs = @(Get-OutputHashRecords $mainOutputPaths)
+    }
+    Write-TextAtomically $focusedBuildStatePath (($focusedState | ConvertTo-Json -Depth 8) + "`n")
+} else {
+    Write-Host "Focused diagnostic iteration retained the immutable lane-boundary state."
+}
 } finally {
     if ($null -ne $buildLockStream) {
         $buildLockStream.Dispose()

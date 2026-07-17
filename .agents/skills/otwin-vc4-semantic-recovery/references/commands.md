@@ -9,6 +9,7 @@ powershell -NoProfile -ExecutionPolicy Bypass `
   -File tools\otmatch\build-match-candidates.ps1 `
   -Toolchain LegacyMsvc -VcToolsRoot C:\msdev `
   -OutputDirectory artifacts\otmatch\vc40 `
+  -TuMetadataPath tools\otmatch\vc4-tu-metadata.csv `
   -DefaultOptimization /Od -SemanticOptimization /O1 `
   -Rebuild
 ```
@@ -19,6 +20,13 @@ the shared cache. Use this for baseline and final gates. `-OutputDirectory`
 must be beneath a Git-ignored repository `a/` or `artifacts/` root and may not
 traverse an existing reparse point.
 
+`tools/otmatch/vc4-tu-metadata.csv` is the centralized source of reviewed
+per-TU `/GX` and `/Oy-` exceptions. Each row must name an existing
+`src/otwin/**/*.cpp` in the default candidate graph and include a reason. Its
+hash participates in the focused-build context and recovery gate, while each
+row's flags participate in that TU's object-cache fingerprint. Do not replace
+it with scattered pragmas or broad `-ExtraCompileFlags` exceptions.
+
 Subsequent lane builds are content-addressed. Force the edited TU while still
 allowing every other source/header/flag/toolchain change to invalidate normally:
 
@@ -27,6 +35,7 @@ powershell -NoProfile -ExecutionPolicy Bypass `
   -File tools\otmatch\build-match-candidates.ps1 `
   -Toolchain LegacyMsvc -VcToolsRoot C:\msdev `
   -OutputDirectory artifacts\otmatch\vc40 `
+  -TuMetadataPath tools\otmatch\vc4-tu-metadata.csv `
   -DefaultOptimization /Od -SemanticOptimization /O1 `
   -ChangedSource src\otwin\<subsystem>\<candidate>.cpp
 ```
@@ -69,10 +78,16 @@ nonzero if a row expected to match regresses. All passing rows are either
 receives progress credit. This baseline is 32,383/64,499 instructions, or
 50.21% provisional policy-compliant masked instruction coverage.
 
-The result CSV uses schema version 3 and binds every row to SHA-256 hashes of
+The result CSV uses schema version 4 and binds every row to SHA-256 hashes of
 the manifest, original PE, selected candidate PE, and candidate map. Re-run the
 matcher after any build or manifest change. The metrics reporter checks those
 hashes against the files currently on disk and rejects stale results.
+
+For masked rows, schema 4 also requires complete operands at matching function
+offsets with the same kind in the original and candidate. It validates
+original-side HIGHLOW import identity when the original target is an import.
+Non-import HIGHLOW/data target identity and non-import rel32 target identity are
+not proven by this check; they remain dossier/disassembly review items.
 
 ## One-Symbol Diff
 
@@ -84,10 +99,14 @@ powershell -NoProfile -ExecutionPolicy Bypass `
   -CandidatePath artifacts\otmatch\vc40\otwin-match-candidates.dll `
   -CandidateMapPath artifacts\otmatch\vc40\otwin-match-candidates.map `
   -CandidateSymbol _SymbolName `
+  -Mask "<manifest mask, if any>" `
   -DumpHex
 ```
 
-`diff-symbol-bytes.ps1` does not apply manifest masks. Use it to identify raw byte drift, then decide whether remaining differences are real codegen issues or legitimate relocation bytes.
+Omit `-Mask` for an unmasked row. With a mask, the command reports raw and hard
+difference counts, compared bytes, and hard offsets. This is focused telemetry;
+it does not perform the schema-4 paired-operand/import checks and therefore
+cannot replace `match-functions.ps1`.
 
 ## One-Symbol Diff With Disassembly
 
@@ -103,6 +122,110 @@ powershell -NoProfile -ExecutionPolicy Bypass `
 
 This wraps the byte diff and adds `dumpbin /DISASM` context for the original PE range and candidate object symbol. Use it while shaping semantic C++; keep `match-functions.ps1` as the final authority.
 
+## Function Dossier
+
+Generate one exact-identity dossier from the baseline checkpoint before editing:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File tools\otmatch\generate-function-dossier.ps1 `
+  -FunctionName <FunctionName> -Program Oregon32.exe `
+  -ManifestPath tools\otmatch\functions.vc40-real-cpp.csv `
+  -VerifierResultsPath artifacts\otmatch\sessions\55pct\checkpoints\baseline\vc40\function-match-results.csv `
+  -ProgressMetricsSummaryPath artifacts\otmatch\sessions\55pct\checkpoints\baseline\vc40\progress-metrics-summary.json `
+  -MaskAuditResultsPath artifacts\otmatch\sessions\55pct\checkpoints\baseline\vc40\mask-audit.csv `
+  -FrozenWipPath tools\otmatch\frozen-wip.csv `
+  -ExeProductSourceManifestPath tools\otmatch\vc4-exe-product-sources.txt `
+  -TuMetadataPath tools\otmatch\vc4-tu-metadata.csv `
+  -OutputDirectory artifacts\otmatch\sessions\55pct\dossiers
+```
+
+Use `-Program Oregon32.dll` for a DLL identity. Add
+`-SessionLaneLedgerPath` and `-ReadinessLedgerPath` only for reviewed ledgers
+bound to this checkpoint; do not pass untouched seed templates as evidence.
+The generator publishes hash-bound schema-1 JSON and Markdown under an ignored,
+non-reparse `a/` or `artifacts/` directory. It consumes text metadata only,
+never original PE/resource bytes, and records verifier/mask state, source and
+Product/TU context, Ghidra anchors/calls, prior notes, recovery state, warnings,
+and a semantic/type/ABI/mask checklist. It is a planning/review artifact, not a
+match result. Validate changes with
+`tools\otmatch\test-function-dossier-contract.ps1`.
+
+The generated JSON deliberately fails closed: its `promotion_review` is
+`pending`, review booleans are false, and warning disposition is unresolved.
+After a candidate closes, regenerate the dossier against the current accepted
+schema-4 result and current metrics, original PE, candidate PE, and candidate
+map. In a reviewed copy, finish every checklist entry (the mask-target item may
+be `not-applicable` only for a maskless row), set `promotion_review.status` to
+`passed`, bind the current source path/SHA-256, record reviewer/time and nonblank
+semantic/type-layout/ABI/mask notes, and resolve exactly the generated warning
+set. The JSON's current dossier-generator provenance and nested verifier
+`original_file`, `candidate_file`, and `candidate_map` path/hash/length evidence
+are rehashed by the promotion gate. The Markdown rendering cannot be promoted.
+
+## Focused Source-Shape Variants
+
+Store a hypothesis-driven plan in the ignored session directory. `mask` is
+optional; `meaningful` defaults to true:
+
+```json
+{
+  "program": "Oregon32.exe",
+  "name": "<exact manifest function name>",
+  "checkpointId": "wave-1000",
+  "priorBoundaryRunId": "<run_id from the prior passed boundary>",
+  "sourcePath": "src/otwin/<subsystem>/<candidate>.cpp",
+  "originalRva": "0x<rva>",
+  "size": "0x<size>",
+  "candidateSymbol": "_SymbolName",
+  "mask": "<manifest mask>",
+  "variants": [
+    {
+      "name": "typed-owner-before-count",
+      "hypothesis": "The original local declaration order controls VC4 register allocation.",
+      "meaningful": true,
+      "replacements": [
+        { "old": "<exact current text>", "new": "<policy-clean variant text>" }
+      ]
+    }
+  ]
+}
+```
+
+Run the plan against one stable candidate directory:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File tools\otmatch\invoke-source-shape-variants.ps1 `
+  -PlanPath artifacts\otmatch\sessions\55pct\lanes\<lane>\variants.json `
+  -OriginalPath "Sample\Oregon Trail CD\OTWIN32\Oregon32.exe" `
+  -BuildOutputDirectory artifacts\otmatch\sessions\55pct\lanes\<lane>\vc40 `
+  -ResultCsvPath artifacts\otmatch\sessions\55pct\lanes\<lane>\focused-results.csv `
+  -Toolchain LegacyMsvc `
+  -StopLossMinutes 45 -MaxNoImprovementVariants 8
+```
+
+The runner takes the exclusive candidate-graph lock, performs an initial normal
+build/validation, then compiles exactly the plan's TU and relinks only the main
+candidate for each trial. It checkpoints each result with hypothesis,
+meaningfulness, source hash, resolved symbol/RVA, raw/hard residuals and
+offsets, plus baseline/build/diff/total timings. At exit it restores the exact
+source bytes, runs a non-trusting focused build, and requires the exact focused
+object hash plus canonical candidate DLL/map content to reproduce the initial
+boundary. Canonicalization ignores only documented VC4 linker timestamp fields
+and the three reserved bytes of validated `IMAGE_DEBUG_MISC` records.
+`-NoRestoreBuild` is diagnostic only and must not be used for promotion
+evidence. Do not invoke the build script's hidden focused switches directly.
+Keep the plan and result CSV under the ignored session directory for lane
+diagnostics. By default the runner also replaces the result extension with
+`.evidence.json`; the example above therefore emits
+`focused-results.evidence.json`. Only this schema-1 JSON can be bound as a
+focused promotion result. It records current runner script provenance, exact
+identity and checkpoint/prior-boundary bindings, the selected source hash, a
+meaningful nonblank-hypothesis trial with zero hard residual, and the passing
+non-trusting source/object/canonical-DLL/map restoration boundary. A generic
+JSON file or the CSV itself is not acceptance evidence.
+
 ## Ranked WIP Portfolio
 
 After the full matcher, use the exact same candidate/map and verifier results:
@@ -117,15 +240,50 @@ powershell -NoProfile -ExecutionPolicy Bypass `
   -Top 40
 ```
 
+This first pass deliberately fails closed after publishing the dashboard,
+assignments, `session-lane-ledger.template.json`, and
+`readiness-ledger.template.json`. Review the readiness rows, copy the reviewed
+documents to stable session names, and rerun with their checkpoint bindings:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File tools\otmatch\scan-wip-residuals.ps1 `
+  -CandidatePath artifacts\otmatch\sessions\55pct\checkpoints\baseline\vc40\otwin-match-candidates.dll `
+  -CandidateMapPath artifacts\otmatch\sessions\55pct\checkpoints\baseline\vc40\otwin-match-candidates.map `
+  -VerifierResultsPath artifacts\otmatch\sessions\55pct\checkpoints\baseline\vc40\function-match-results.csv `
+  -OutputDirectory artifacts\otmatch\sessions\55pct\checkpoints\baseline\vc40 `
+  -ReadinessLedgerPath artifacts\otmatch\sessions\55pct\readiness-ledger.json `
+  -SessionLaneLedgerPath artifacts\otmatch\sessions\55pct\session-lane-ledger.json `
+  -Top 40
+```
+
+The session ledger is optional until a lane has been attempted; an empty
+checkpoint-bound template is valid. The readiness template covers every WIP
+identity but defaults to `needs-implementation` with incomplete dependencies,
+so replaying it selects zero rows and zero instructions. Mark a row `ready`
+only with `dependency_state=ready`, a reason, and hash-bound text evidence.
+
 The queue includes every `expected_status=wip` row, joins Ghidra instruction
-yield to current schema-3 verifier provenance and the checkpoint's schema-1
-metrics summary, excludes frozen rows from selection, and requires a default
-portfolio worth 150% of the next five-point instruction deficit.
-Product-unreachable, verifier-blocked, non-policy, and zero-yield rows also
-cannot contribute. It fails with a retained diagnostic dashboard if the viable
-queue is too small. The frozen ledger is required unless explicitly disabled
-for a diagnostic. Frozen entries record a freeze date and bind evidence/source
-paths/hashes, the original hash, the schema-3 mask-aware per-function candidate
+yield to current schema-4 verifier provenance and the checkpoint's schema-1
+metrics summary, and admits only explicitly ready rows. Product-unreachable,
+verifier-blocked (including an invalid paired mask), non-policy, zero-yield,
+durably frozen, or session-paused/frozen/closed rows receive a zero queue score
+and cannot contribute. Normal output requires primary/alternate pairs and a
+portfolio worth 150% of the next five-point instruction deficit. It fails with
+retained diagnostics if readiness is missing, assignments are incomplete, or
+the viable queue is too small. `-AllowHeuristicReadiness`,
+`-AllowIncompleteAssignments`, and `-AllowPortfolioShortfall` are explicit
+diagnostic-only escapes; they do not establish a session-ready portfolio.
+
+Both schema-1 session ledgers bind the manifest, verifier, metrics summary,
+candidate DLL/map, and original EXE/DLL hashes and must share a session ID.
+Session rows bind hypothesis, active/tool time, meaningful variants,
+evidence/source, and the current schema-4 `strict-linked` residual. Keep these
+current-session states separate from durable `frozen-wip.csv` entries.
+
+The frozen ledger is required unless explicitly disabled for a diagnostic.
+Frozen entries record a freeze date and bind evidence/source paths/hashes, the
+original hash, the schema-4 mask-aware per-function candidate
 hash (`baseline_candidate_function_sha256`), `strict-linked`
 hard-difference/compared-byte counts, and at least eight meaningful variants.
 Evidence/source, original, function-hash, or residual drift--or a
@@ -149,6 +307,16 @@ powershell -NoProfile -ExecutionPolicy Bypass `
 
 Review all partial or unexplained ranges. Use `-RequireValidated` only when the
 known partial-mask debt has been drained; full-function masks always fail.
+
+This audit validates the original-side operand provenance. It does not replace
+schema-4 paired validation in the full matcher. Every manifest range must fully
+cover a recognized four-byte operand on both sides at the same offset with the
+same kind; partial, shifted, missing, ambiguous, or kind-mismatched operands
+fail, and every recognized rel32 target must land in an executable section. For
+an original HIGHLOW operand that resolves through the import table, the
+candidate must resolve to the same DLL and symbol/ordinal. Non-import
+HIGHLOW/data target identity and non-import rel32 target identity remain
+unproven and require manual dossier/disassembly review.
 
 ## Metrics
 
@@ -240,7 +408,10 @@ powershell -NoProfile -ExecutionPolicy Bypass `
 # Internal reviewed wave; use a distinct durable checkpoint id.
 powershell -NoProfile -ExecutionPolicy Bypass `
   -File tools\otmatch\invoke-recovery-wave.ps1 `
-  -Phase promotion-wave -SessionId 55pct -CheckpointId wave-1000 -Execute
+  -Phase promotion-wave -SessionId 55pct -CheckpointId wave-1000 `
+  -MinimumInstructionGain 1000 `
+  -PromotionEvidencePath artifacts/otmatch/sessions/55pct/wave-1000-evidence.json `
+  -Execute
 
 # Final gate cannot pass below the requested five-point milestone.
 powershell -NoProfile -ExecutionPolicy Bypass `
@@ -248,6 +419,56 @@ powershell -NoProfile -ExecutionPolicy Bypass `
   -Phase final -SessionId 55pct -CheckpointId final `
   -MinimumInstructionPercent 55 -Execute
 ```
+
+Every promotion wave requires a positive `-MinimumInstructionGain`, measured
+against the latest passed ancestral checkpoint. If the current strict accepted
+set adds identities, `-PromotionEvidencePath` is mandatory for a promotion wave
+or final run. Use a repository-relative schema-1 JSON document with the exact
+new identity set and no extra properties:
+
+```json
+{
+  "schema_version": 1,
+  "checkpoint_id": "wave-1000",
+  "prior_boundary_run_id": "<run_id from the prior passed boundary>",
+  "promotions": [
+    {
+      "identity": "oregon32.exe|0x<lowercase-rva>",
+      "dossier_path": "artifacts/otmatch/sessions/55pct/dossiers/<function>-dossier.json",
+      "dossier_sha256": "<64 lowercase hex characters>",
+      "source_path": "src/otwin/<subsystem>/<source>.cpp",
+      "source_sha256": "<64 lowercase hex characters>",
+      "focused_result_path": "artifacts/otmatch/sessions/55pct/lanes/<lane>/focused-results.evidence.json",
+      "focused_result_sha256": "<64 lowercase hex characters>",
+      "semantic_review_passed": true,
+      "type_review_passed": true,
+      "abi_review_passed": true,
+      "mask_review_passed": true
+    }
+  ]
+}
+```
+
+Identities use canonical lowercase `<program>|0x<rva>` form with minimal RVA
+hex (no leading zero except `0x0`). The dossier, source, and focused result must
+be distinct, repository-contained files; the source must remain under `src/`.
+The dossier must be a reviewed schema-1 generator JSON with a current accepted
+pure-C++ manifest/verifier row, completed checklist, passed `promotion_review`,
+exact warning disposition, current source/TU/Product evidence, and current
+nested original/candidate/map provenance. The focused result must be the
+schema-1 `otwin-source-shape-evidence` JSON from the current runner, for this
+identity, checkpoint, prior boundary, source, and dossier candidate symbol; it
+must contain a meaningful zero-hard-residual trial and passing non-trusting
+restoration. The orchestrator verifies those contents, all hashes, the exact
+identity delta, and every outer review boolean, then revalidates the bindings
+at the end boundary. The four outer `*_review_passed` booleans shown above are
+still mandatory even though the dossier carries the detailed review. Manual
+review and the automated match/Product gates remain authoritative. Evidence is
+unnecessary only when the phase adds no accepted identities. Unlike a promotion
+wave, a final run may use zero instruction gain; if it carries new promotions,
+provide exact evidence and set an intentional gain threshold. Baseline rejects
+a promotion-evidence path, and plan mode does not validate evidence contents
+until `-Execute`.
 
 Use the one-symbol diff for each variant before a wave. Baseline/final rebuild
 the complete graph with `-Rebuild`; promotion waves may reuse cached objects.
@@ -258,9 +479,12 @@ to the baseline or latest passed ancestral checkpoint. An exclusive per-session
 lock serializes ledger/checkpoint activity. A would-be successful execution
 recomputes and compares its ending Git content state and gate/input snapshot
 with the start.
-The schema-3 ledger hashes gate scripts, the runner, originals and metrics,
+The schema-4 ledger also records the requested/measured instruction gain, exact
+new identity set, promotion-evidence document and file bindings, and end
+revalidation. It hashes gate scripts, the runner, originals and metrics,
 manifest/Product list, VC4 `BIN`/`INCLUDE`/`LIB` plus available ATL/MFC trees,
-and the ignored Product-resource tree. Output must remain below a Git-ignored,
-non-reparse `a/` or `artifacts/` root. These hashes are evidence, not assets to
-commit. Validate orchestration with
+and the ignored Product-resource tree. Older ledgers are rejected; start a new
+session ID at a clean baseline after a schema change. Output must remain below
+a Git-ignored, non-reparse `a/` or `artifacts/` root. These hashes are evidence,
+not assets to commit. Validate orchestration with
 `tools\otmatch\test-recovery-wave-contract.ps1`.

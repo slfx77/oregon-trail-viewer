@@ -6,9 +6,11 @@ Target: `Oregon32.exe` RVA `0x00006f70`, size `0x87` (135 bytes,
 The current Product implementation in
 `src/otwin/trail/trail_viewport_route_strip.cpp` remains the best policy-clean
 VC4 `/O1` candidate. It preserves the original function size and instruction
-count. A linked comparison reports 12 raw differing bytes. Seven belong to the
-known loader-call and journey-state address regions; after the row's existing
-`25-28 79-82` operand masks, five structural bytes remain.
+count. A linked comparison reports 12 raw differing bytes. The direct loader
+call remains a same-offset operand at `25-28`, but the journey-state operand
+moved in the candidate and cannot be normalized at original offsets `79-82`.
+After the one paired operand mask, nine hard bytes remain across 131 compared
+bytes.
 
 The residual is one independent-instruction scheduling choice:
 
@@ -41,7 +43,8 @@ to the five-byte plateau or changed already-matching arithmetic scheduling.
 No `register`, `volatile`, inline assembly, dummy dependency, dead operation,
 or translation-unit entropy was retained.
 
-The source and manifest row were therefore left unchanged. Isolated probe
+The source was left unchanged. The manifest later removed `79-82` when paired
+candidate-side operand validation exposed that stale mask. Isolated probe
 objects and the baseline disassembly are under
 `a/route_strip_clean_lifetime`; the linked comparison used
 `a/wave50_hunt_spawn/product`.

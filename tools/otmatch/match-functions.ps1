@@ -90,6 +90,15 @@ function Read-U32([byte[]]$Bytes, [int]$Offset) {
         (([uint64]$Bytes[($Offset + 3)]) -shl 24))
 }
 
+function Read-I32([byte[]]$Bytes, [int]$Offset) {
+    $value = [uint64](Read-U32 $Bytes $Offset)
+    if ($value -ge [uint64]2147483648) {
+        return [int64]($value - [uint64]4294967296)
+    }
+
+    return [int64]$value
+}
+
 function Read-U64([byte[]]$Bytes, [int]$Offset) {
     $low = [uint64](Read-U32 $Bytes $Offset)
     $high = [uint64](Read-U32 $Bytes ($Offset + 4))
@@ -195,6 +204,7 @@ function Get-PeImage([string]$Path) {
             VirtualAddress = [uint64](Read-U32 $bytes ($sectionOffset + 12))
             RawSize = [uint64](Read-U32 $bytes ($sectionOffset + 16))
             RawPointer = [uint64](Read-U32 $bytes ($sectionOffset + 20))
+            Characteristics = [uint32](Read-U32 $bytes ($sectionOffset + 36))
         }
     }
 
@@ -683,6 +693,40 @@ function Test-FullyMaskedField([bool[]]$Mask, [int]$Start, [int]$Length) {
     return $true
 }
 
+function Test-RangeIntersectsMask([bool[]]$Mask, [int]$Start, [int]$Length) {
+    if ($Start -lt 0 -or $Length -lt 1 -or $Start -ge $Mask.Length) {
+        return $false
+    }
+
+    $end = [System.Math]::Min(($Mask.Length - 1), ($Start + $Length - 1))
+    for ($offset = $Start; $offset -le $end; $offset++) {
+        if ($Mask[$offset]) {
+            return $true
+        }
+    }
+    return $false
+}
+
+function Test-RvaInExecutableSection($Image, [int64]$Rva) {
+    if ($Rva -lt 0) {
+        return $false
+    }
+
+    $unsignedRva = [uint64]$Rva
+    foreach ($section in $Image.Sections) {
+        if (([uint32]$section.Characteristics -band [uint32]0x20000000) -eq 0) {
+            continue
+        }
+
+        $sectionStart = [uint64]$section.VirtualAddress
+        $sectionSpan = [System.Math]::Max([uint64]$section.VirtualSize, [uint64]$section.RawSize)
+        if ($unsignedRva -ge $sectionStart -and $unsignedRva -lt ($sectionStart + $sectionSpan)) {
+            return $true
+        }
+    }
+    return $false
+}
+
 function Resolve-ImportFromAbsoluteOperand($Image, [byte[]]$FunctionBytes, [int]$OperandOffset) {
     $absoluteVa = [uint64](Read-U32 $FunctionBytes $OperandOffset)
     if ($absoluteVa -lt [uint64]$Image.ImageBase) {
@@ -707,7 +751,114 @@ function Test-SameImportIdentity($Left, $Right) {
     return ([string]$Left.Symbol -ceq [string]$Right.Symbol)
 }
 
-function Find-MaskedImportIdentityMismatch(
+function Get-MaskedOperandEvidence(
+    $Image,
+    [uint64]$FunctionRva,
+    [byte[]]$FunctionBytes,
+    [bool[]]$Mask) {
+
+    $operandsByRange = @{}
+    for ($operandOffset = 0; $operandOffset -le ($FunctionBytes.Length - 4); $operandOffset++) {
+        if (-not (Test-RangeIntersectsMask $Mask $operandOffset 4)) {
+            continue
+        }
+
+        $operandRva = $FunctionRva + [uint64]$operandOffset
+        if (-not $Image.HighLowRelocationIndex.ContainsKey([string]$operandRva)) {
+            continue
+        }
+
+        $key = "{0}:{1}" -f $operandOffset, ($operandOffset + 3)
+        $operandsByRange[$key] = [pscustomobject]@{
+            Start = $operandOffset
+            End = $operandOffset + 3
+            Kind = "highlow"
+            Ambiguous = $false
+            Import = Resolve-ImportFromAbsoluteOperand $Image $FunctionBytes $operandOffset
+            TargetRva = ""
+        }
+    }
+
+    # rel32 fields have no PE base relocation. Recognize the three encodings
+    # accepted by the manifest policy and require their decoded targets to stay
+    # in executable image sections. This mirrors the conservative original-side
+    # mask audit while applying the same evidence rule to the candidate.
+    for ($opcodeOffset = 0; $opcodeOffset -lt $FunctionBytes.Length; $opcodeOffset++) {
+        $operandOffset = -1
+        $instructionLength = 0
+        $kind = ""
+        $opcode = [int]$FunctionBytes[$opcodeOffset]
+        if (($opcode -eq 0xe8 -or $opcode -eq 0xe9) -and
+            ($opcodeOffset + 5) -le $FunctionBytes.Length) {
+            $operandOffset = $opcodeOffset + 1
+            $instructionLength = 5
+            $kind = if ($opcode -eq 0xe8) { "rel32_call" } else { "rel32_jmp" }
+        }
+        elseif ($opcode -eq 0x0f -and ($opcodeOffset + 6) -le $FunctionBytes.Length) {
+            $secondOpcode = [int]$FunctionBytes[($opcodeOffset + 1)]
+            if ($secondOpcode -ge 0x80 -and $secondOpcode -le 0x8f) {
+                $operandOffset = $opcodeOffset + 2
+                $instructionLength = 6
+                $kind = "rel32_jcc"
+            }
+        }
+
+        if ($operandOffset -lt 0 -or
+            -not (Test-RangeIntersectsMask $Mask $operandOffset 4)) {
+            continue
+        }
+
+        $opcodeInsideHighLow = $false
+        foreach ($existing in $operandsByRange.Values) {
+            if ($existing.Kind -eq "highlow" -and
+                $opcodeOffset -ge $existing.Start -and $opcodeOffset -le $existing.End) {
+                $opcodeInsideHighLow = $true
+                break
+            }
+        }
+        if ($opcodeInsideHighLow) {
+            continue
+        }
+
+        $displacement = Read-I32 $FunctionBytes $operandOffset
+        $nextInstructionRva = [int64]$FunctionRva + [int64]$opcodeOffset + [int64]$instructionLength
+        $targetRva = $nextInstructionRva + $displacement
+        if (-not (Test-RvaInExecutableSection $Image $targetRva)) {
+            continue
+        }
+
+        $key = "{0}:{1}" -f $operandOffset, ($operandOffset + 3)
+        if ($operandsByRange.ContainsKey($key)) {
+            $operandsByRange[$key].Ambiguous = $true
+            $operandsByRange[$key].Kind = $operandsByRange[$key].Kind + "+" + $kind
+            continue
+        }
+
+        $operandsByRange[$key] = [pscustomobject]@{
+            Start = $operandOffset
+            End = $operandOffset + 3
+            Kind = $kind
+            Ambiguous = $false
+            Import = $null
+            TargetRva = Format-OtHex ([uint64]$targetRva)
+        }
+    }
+
+    return @($operandsByRange.Values | Sort-Object Start, End)
+}
+
+function New-MaskedOperandMismatch(
+    [int]$Offset,
+    [string]$Message,
+    [bool]$ImportIdentityError = $false) {
+    return [pscustomobject]@{
+        Offset = $Offset
+        Message = $Message
+        ImportIdentityError = $ImportIdentityError
+    }
+}
+
+function Find-MaskedOperandShapeMismatch(
     $OriginalImage,
     [uint64]$OriginalRva,
     [byte[]]$OriginalBytes,
@@ -716,53 +867,131 @@ function Find-MaskedImportIdentityMismatch(
     [byte[]]$CandidateBytes,
     [bool[]]$Mask) {
 
-    # A PE32 import call/jump through the IAT carries an absolute address whose
-    # four-byte field is covered by IMAGE_REL_BASED_HIGHLOW. Address masking is
-    # still necessary when the two images lay out their IATs differently, but
-    # it must not erase which API the field names.
-    for ($operandOffset = 0; $operandOffset -le ($OriginalBytes.Length - 4); $operandOffset++) {
-        if (-not (Test-FullyMaskedField $Mask $operandOffset 4)) {
+    $originalOperands = @(Get-MaskedOperandEvidence `
+        $OriginalImage $OriginalRva $OriginalBytes $Mask)
+    $candidateOperands = @(Get-MaskedOperandEvidence `
+        $CandidateImage $CandidateRva $CandidateBytes $Mask)
+    $originalByRange = @{}
+    $candidateByRange = @{}
+    $originalCoverage = New-Object bool[] $Mask.Length
+    $candidateCoverage = New-Object bool[] $Mask.Length
+
+    foreach ($operand in $originalOperands) {
+        $rangeText = "{0}-{1}" -f
+            (Format-OtHex ([uint64]$operand.Start)),
+            (Format-OtHex ([uint64]$operand.End))
+        if ($operand.Ambiguous) {
+            return New-MaskedOperandMismatch $operand.Start `
+                "Masked operand evidence is ambiguous in the original at function range $rangeText."
+        }
+        if (-not (Test-FullyMaskedField $Mask $operand.Start 4)) {
+            return New-MaskedOperandMismatch $operand.Start `
+                "Mask partially covers the original $($operand.Kind) operand at function range $rangeText."
+        }
+        $key = "{0}:{1}" -f $operand.Start, $operand.End
+        $originalByRange[$key] = $operand
+        for ($offset = $operand.Start; $offset -le $operand.End; $offset++) {
+            $originalCoverage[$offset] = $true
+        }
+    }
+
+    foreach ($operand in $candidateOperands) {
+        $rangeText = "{0}-{1}" -f
+            (Format-OtHex ([uint64]$operand.Start)),
+            (Format-OtHex ([uint64]$operand.End))
+        if ($operand.Ambiguous) {
+            return New-MaskedOperandMismatch $operand.Start `
+                "Masked operand evidence is ambiguous in the candidate at function range $rangeText."
+        }
+        if (-not (Test-FullyMaskedField $Mask $operand.Start 4)) {
+            return New-MaskedOperandMismatch $operand.Start `
+                "Mask partially covers the candidate $($operand.Kind) operand at function range $rangeText."
+        }
+        $key = "{0}:{1}" -f $operand.Start, $operand.End
+        $candidateByRange[$key] = $operand
+        for ($offset = $operand.Start; $offset -le $operand.End; $offset++) {
+            $candidateCoverage[$offset] = $true
+        }
+    }
+
+    for ($offset = 0; $offset -lt $Mask.Length; $offset++) {
+        if (-not $Mask[$offset]) {
             continue
         }
+        if (-not $originalCoverage[$offset]) {
+            return New-MaskedOperandMismatch $offset `
+                ("Masked byte at function offset {0} is not covered by a complete original HIGHLOW or rel32 operand." -f
+                    (Format-OtHex ([uint64]$offset)))
+        }
+    }
 
-        $originalOperandRva = $OriginalRva + [uint64]$operandOffset
-        if (-not $OriginalImage.HighLowRelocationIndex.ContainsKey([string]$originalOperandRva)) {
-            continue
+    foreach ($key in @($originalByRange.Keys | Sort-Object)) {
+        $originalOperand = $originalByRange[$key]
+        $offsetText = Format-OtHex ([uint64]$originalOperand.Start)
+        $rangeText = "{0}-{1}" -f $offsetText,
+            (Format-OtHex ([uint64]$originalOperand.End))
+        $originalImport = $originalOperand.Import
+        if (-not $candidateByRange.ContainsKey($key)) {
+            if ($null -ne $originalImport) {
+                return New-MaskedOperandMismatch $originalOperand.Start `
+                    (("Masked import relocation mismatch at function offset {0}: original targets {1}, " +
+                        "but the candidate operand is not a HIGHLOW relocation.") -f
+                        $offsetText, $originalImport.Display) $true
+            }
+            return New-MaskedOperandMismatch $originalOperand.Start `
+                "Masked operand shape mismatch at function range ${rangeText}: original is $($originalOperand.Kind), but the candidate has no same-offset maskable operand."
         }
 
-        $originalImport = Resolve-ImportFromAbsoluteOperand $OriginalImage $OriginalBytes $operandOffset
-        if ($null -eq $originalImport) {
-            # Keep existing handling for absolute non-import data operands.
-            continue
+        $candidateOperand = $candidateByRange[$key]
+        if ($candidateOperand.Kind -cne $originalOperand.Kind) {
+            if ($null -ne $originalImport) {
+                return New-MaskedOperandMismatch $originalOperand.Start `
+                    (("Masked import relocation mismatch at function offset {0}: original targets {1}, " +
+                        "but the candidate operand is not a HIGHLOW relocation.") -f
+                        $offsetText, $originalImport.Display) $true
+            }
+            return New-MaskedOperandMismatch $originalOperand.Start `
+                "Masked operand kind mismatch at function range ${rangeText}: original is $($originalOperand.Kind), candidate is $($candidateOperand.Kind)."
         }
 
-        $candidateOperandRva = $CandidateRva + [uint64]$operandOffset
-        $offsetText = Format-OtHex ([uint64]$operandOffset)
-        if (-not $CandidateImage.HighLowRelocationIndex.ContainsKey([string]$candidateOperandRva)) {
-            return [pscustomobject]@{
-                Offset = $operandOffset
-                Message = (("Masked import relocation mismatch at function offset {0}: original targets {1}, " +
-                    "but the candidate operand is not a HIGHLOW relocation.") -f
-                    $offsetText, $originalImport.Display)
+        if ($originalOperand.Kind -eq "highlow") {
+            $candidateImport = $candidateOperand.Import
+            # Import identity is enforceable when the original PE import table
+            # names the target. Some original CRT IAT slots are not represented
+            # there, so a candidate-side import alone cannot reclassify the
+            # original HIGHLOW as invalid.
+            if ($null -ne $originalImport -and $null -eq $candidateImport) {
+                return New-MaskedOperandMismatch $originalOperand.Start `
+                    (("Masked import target mismatch at function offset {0}: original targets {1}, " +
+                        "but the candidate operand does not resolve to an import-address-table entry.") -f
+                        $offsetText, $originalImport.Display) $true
+            }
+            if ($null -ne $originalImport -and
+                -not (Test-SameImportIdentity $originalImport $candidateImport)) {
+                return New-MaskedOperandMismatch $originalOperand.Start `
+                    (("Masked import identity mismatch at function offset {0}: original targets {1}, " +
+                        "candidate targets {2}.") -f
+                        $offsetText, $originalImport.Display, $candidateImport.Display) $true
             }
         }
+    }
 
-        $candidateImport = Resolve-ImportFromAbsoluteOperand $CandidateImage $CandidateBytes $operandOffset
-        if ($null -eq $candidateImport) {
-            return [pscustomobject]@{
-                Offset = $operandOffset
-                Message = (("Masked import target mismatch at function offset {0}: original targets {1}, " +
-                    "but the candidate operand does not resolve to an import-address-table entry.") -f
-                    $offsetText, $originalImport.Display)
-            }
+    for ($offset = 0; $offset -lt $Mask.Length; $offset++) {
+        if ($Mask[$offset] -and -not $candidateCoverage[$offset]) {
+            return New-MaskedOperandMismatch $offset `
+                ("Masked byte at function offset {0} is not covered by a complete same-offset candidate HIGHLOW or rel32 operand." -f
+                    (Format-OtHex ([uint64]$offset)))
         }
-        if (-not (Test-SameImportIdentity $originalImport $candidateImport)) {
-            return [pscustomobject]@{
-                Offset = $operandOffset
-                Message = (("Masked import identity mismatch at function offset {0}: original targets {1}, " +
-                    "candidate targets {2}.") -f
-                    $offsetText, $originalImport.Display, $candidateImport.Display)
-            }
+    }
+
+    foreach ($key in @($candidateByRange.Keys)) {
+        if (-not $originalByRange.ContainsKey($key)) {
+            $candidateOperand = $candidateByRange[$key]
+            $rangeText = "{0}-{1}" -f
+                (Format-OtHex ([uint64]$candidateOperand.Start)),
+                (Format-OtHex ([uint64]$candidateOperand.End))
+            return New-MaskedOperandMismatch $candidateOperand.Start `
+                "Masked candidate $($candidateOperand.Kind) operand at function range $rangeText has no same-offset original operand."
         }
     }
 
@@ -919,6 +1148,8 @@ foreach ($row in $manifest) {
     $candidateRawSha256 = ""
     $originalSha256 = ""
     $candidateSha256 = ""
+    $maskShapeValid = $false
+    $maskedOperandShapeError = ""
     $maskedImportIdentityError = ""
     $errorMessage = ""
 
@@ -982,14 +1213,18 @@ foreach ($row in $manifest) {
         $originalSha256 = Get-Sha256Hex $originalComparable
         $candidateSha256 = Get-Sha256Hex $candidateComparable
 
-        if ($null -eq $firstDifference) {
-            $importIdentityMismatch = Find-MaskedImportIdentityMismatch `
-                $rowOriginalImage $originalRva $originalBytes `
-                $rowCandidateImage $candidateRva $candidateBytes $mask
-            if ($null -ne $importIdentityMismatch) {
-                $firstDifference = [int]$importIdentityMismatch.Offset
+        $operandShapeMismatch = Find-MaskedOperandShapeMismatch `
+            $rowOriginalImage $originalRva $originalBytes `
+            $rowCandidateImage $candidateRva $candidateBytes $mask
+        $maskShapeValid = ($null -eq $operandShapeMismatch)
+        if ($null -ne $operandShapeMismatch) {
+            $maskedOperandShapeError = [string]$operandShapeMismatch.Message
+            if ([bool]$operandShapeMismatch.ImportIdentityError) {
+                $maskedImportIdentityError = [string]$operandShapeMismatch.Message
+            }
+            if ($null -eq $firstDifference) {
+                $firstDifference = [int]$operandShapeMismatch.Offset
                 $firstDifferenceForResult = Format-OtHex ([uint64]$firstDifference)
-                $maskedImportIdentityError = [string]$importIdentityMismatch.Message
             }
         }
         $actualStatus = if ($null -eq $firstDifference) { "match" } else { "mismatch" }
@@ -1018,7 +1253,7 @@ foreach ($row in $manifest) {
     }
 
     $results += [pscustomobject][ordered]@{
-        result_schema_version = 3
+        result_schema_version = 4
         manifest_path = $resolvedManifestPath
         manifest_sha256 = $manifestSha256
         row_index = $rowIndex
@@ -1055,6 +1290,8 @@ foreach ($row in $manifest) {
         candidate_raw_sha256 = $candidateRawSha256
         original_sha256 = $originalSha256
         candidate_sha256 = $candidateSha256
+        mask_shape_valid = $maskShapeValid
+        masked_operand_shape_error = $maskedOperandShapeError
         masked_import_identity_error = $maskedImportIdentityError
         error_message = $errorMessage
         notes = Get-CsvField $row "notes"
@@ -1095,9 +1332,9 @@ else {
 if ($regressions.Count -ne 0) {
     Write-Host ("Unexpected match regressions: {0}" -f $regressions.Count)
     foreach ($regression in $regressions) {
-        if (-not [string]::IsNullOrWhiteSpace($regression.masked_import_identity_error)) {
+        if (-not [string]::IsNullOrWhiteSpace($regression.masked_operand_shape_error)) {
             Write-Host ("  {0} ({1}): {2}" -f
-                $regression.name, $regression.original_rva, $regression.masked_import_identity_error)
+                $regression.name, $regression.original_rva, $regression.masked_operand_shape_error)
         }
         else {
             Write-Host ("  {0} ({1}): first difference {2}" -f

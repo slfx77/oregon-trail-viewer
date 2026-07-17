@@ -17,6 +17,8 @@ param(
     [Parameter(Mandatory = $true)]
     [string]$CandidateSymbol,
 
+    [string]$Mask = "",
+
     [switch]$DumpHex
 )
 
@@ -96,17 +98,54 @@ function Resolve-MapSymbolRva([string]$MapPath, [string]$Symbol) {
     throw "Symbol not found in map: $baseSymbol"
 }
 
+function Get-MaskedOffsets([string]$MaskText, [int]$ByteCount) {
+    $masked = New-Object bool[] $ByteCount
+    if ([string]::IsNullOrWhiteSpace($MaskText)) {
+        return $masked
+    }
+
+    foreach ($part in @($MaskText -split '[;,\s]+' | Where-Object { -not [string]::IsNullOrWhiteSpace($_) })) {
+        $start = 0
+        $end = 0
+        if ($part -match '^(\d+)-(\d+)$') {
+            $start = [int]$Matches[1]
+            $end = [int]$Matches[2]
+        } elseif ($part -match '^\d+$') {
+            $start = [int]$part
+            $end = $start
+        } else {
+            throw "Invalid mask component '$part'. Expected decimal offsets such as '12-15 41-44'."
+        }
+        if ($start -lt 0 -or $end -lt $start -or $end -ge $ByteCount) {
+            throw "Mask component '$part' is outside the $ByteCount-byte comparison range."
+        }
+        for ($offset = $start; $offset -le $end; $offset++) {
+            $masked[$offset] = $true
+        }
+    }
+    return $masked
+}
+
 $origImg = Get-PeImage $OriginalPath
 $candImg = Get-PeImage $CandidatePath
 $candRva = Resolve-MapSymbolRva $CandidateMapPath $CandidateSymbol
 
 $origBytes = Read-RvaBytes $origImg $OriginalRva $Size
 $candBytes = Read-RvaBytes $candImg $candRva $Size
+$maskedOffsets = Get-MaskedOffsets $Mask $Size
 
 $diffs = @()
+$hardDiffs = @()
+$maskedByteCount = 0
 for ($i = 0; $i -lt $Size; $i++) {
+    if ($maskedOffsets[$i]) {
+        $maskedByteCount++
+    }
     if ($origBytes[$i] -ne $candBytes[$i]) {
         $diffs += $i
+        if (-not $maskedOffsets[$i]) {
+            $hardDiffs += $i
+        }
     }
 }
 
@@ -114,6 +153,8 @@ Write-Host ("Original RVA:  0x{0:x8}" -f $OriginalRva)
 Write-Host ("Candidate RVA: 0x{0:x8}" -f $candRva)
 Write-Host ("Size:          {0} bytes" -f $Size)
 Write-Host ("Differences:   {0} / {1}" -f $diffs.Count, $Size)
+Write-Host ("Masked bytes:  {0}" -f $maskedByteCount)
+Write-Host ("Hard differences: {0} / {1}" -f $hardDiffs.Count, ($Size - $maskedByteCount))
 
 if ($DumpHex) {
     Write-Host ""
@@ -140,4 +181,8 @@ if ($DumpHex) {
 if ($diffs.Count -gt 0) {
     Write-Host ""
     Write-Host ("All diff offsets: " + (($diffs | ForEach-Object { "0x{0:x}" -f $_ }) -join ", "))
+}
+
+if ($hardDiffs.Count -gt 0) {
+    Write-Host ("All hard diff offsets: " + (($hardDiffs | ForEach-Object { "0x{0:x}" -f $_ }) -join ", "))
 }

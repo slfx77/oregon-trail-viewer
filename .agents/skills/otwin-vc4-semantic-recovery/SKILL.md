@@ -11,8 +11,9 @@ Use this skill for the OTWINRe exact-to-semantic cleanup track: replace exact/sc
 
 Original game binaries and extracted resources are local, ignored verification
 inputs; never add them to a commit. Accepted decompiled source is ordinary,
-readable Visual C++ 4.0-compatible C++; never ASM, `_emit`, or embedded
-instruction bytes.
+readable Visual C++ 4.0-compatible C++; never ASM, naked functions, `_emit`,
+or embedded instruction bytes. Do not manufacture dependencies, dead work,
+`volatile` shaping, or translation-unit entropy to steer code generation.
 
 Core sources of truth:
 
@@ -22,23 +23,50 @@ Core sources of truth:
 - `docs/decompilation-handoff.md`: repo workflow and constraints.
 - `src/otwin/_exact/README.md`: exact-staging policy.
 - `tools/otmatch/functions.vc40-real-cpp.csv`: accepted match manifest.
+- `tools/otmatch/vc4-tu-metadata.csv`: reviewed per-TU VC4 flag exceptions.
 
 ## Workflow
 
 1. Establish the baseline before semantic edits.
    - Check `git status --short --branch`; preserve and classify existing user changes, but do not begin a percentage push until tooling is committed and clean.
    - Execute the recovery-wave baseline: clean candidate build, full matcher, strict masks/metrics/Product audit, and strict Product links. See `references/commands.md`.
-   - Treat the baseline ledger and schema-1 metrics summary as the session
-     boundary. Promotion and final phases must descend from that clean commit,
-     retain the same gate semantics, manifest universe, and denominator, and
+   - Treat the schema-4 verifier CSV, baseline ledger, and schema-1 metrics
+     summary as the session boundary. Promotion and final phases must descend
+     from that clean commit, retain the same gate semantics, manifest universe,
+     and denominator, and
      never lose an accepted identity or accepted instruction.
    - Use one session ID at a time. The orchestrator locks it exclusively and a
      successful execution must finish with the same Git content state and the
      same recomputed gate/input snapshot with which it began.
-   - Generate the WIP portfolio from every `expected_status=wip` row. Plan at least 150% of the instruction deficit to the next five-point checkpoint and exclude rows frozen in `tools/otmatch/frozen-wip.csv`.
+   - Generate the WIP portfolio from every `expected_status=wip` row. The first
+     scan emits hash-bound session-lane and readiness ledger templates. Review
+     readiness and dependencies before queueing: normal planning admits only
+     `readiness=ready` plus `dependency_state=ready`, assigns primary/alternate
+     pairs, and gives every ineligible or unresolved row a zero queue score.
+     `-AllowHeuristicReadiness` and `-AllowIncompleteAssignments` are diagnostic
+     compatibility switches, not session policy.
+   - Plan at least 150% of the instruction deficit to the next five-point
+     checkpoint and exclude rows frozen in `tools/otmatch/frozen-wip.csv` or
+     paused/frozen/closed in the current session ledger.
 
 2. Prepare a function dossier before editing.
-   - Identify manifest row, original RVA/size, current exact symbol, scaffold location, Ghidra decompile output, existing trial source, dependencies, masks, and prior residual notes.
+   - Run `generate-function-dossier.ps1` for the exact program/name identity.
+     Supply the checkpoint verifier and, when available, its metrics summary,
+     mask audit, reviewed session/readiness ledgers, Product source manifest,
+     frozen ledger, and TU metadata. Keep its JSON/Markdown output under an
+     ignored `a/` or `artifacts/` directory.
+   - Review the dossier's manifest row, original RVA/size, current exact symbol,
+     source candidates, Ghidra anchors/call hints, Product reachability,
+     dependencies, masks, prior residual notes, and semantic/type/ABI/mask
+     checklist. It is hash-bound planning evidence, not proof of a match.
+   - The generated schema-1 JSON deliberately has a pending, fail-closed
+     `promotion_review`. For promotion, regenerate it against the current
+     accepted schema-4 verifier result, complete every checklist item, and make
+     a reviewed JSON copy that binds the exact source path/hash, reviewer and
+     review time, nonblank semantic/type-layout/ABI/mask findings, and an exact
+     disposition of every generated warning. Its nested original PE, candidate
+     PE, and candidate-map path/hash/length provenance must still name the
+     current files; Markdown output is never promotion evidence.
    - Prefer named `Ot*` rows with clear behavior. Defer anonymous `FUN_*`, `switchD_*`, big dialog procs, and Audio/MCI rows unless explicitly directed.
    - Use `references/subagent-lanes.md` for the initial lane-to-Ghidra-output index; extend it when a new lane is investigated.
 
@@ -46,26 +74,62 @@ Core sources of truth:
    - Put partial attempts in one-function WIP TUs or `_notes.cpp` files until they byte-close.
    - Do not add partial functions to shared subsystem TUs that already contain matching functions; VC4 may change sibling codegen at translation-unit scope.
    - Never hand-edit generated scaffold files under `src/otwin/_exact/generated/` except when intentionally regenerating them; accepted promotion rows usually point at exact promotion TUs or generated symbols through the manifest.
+   - Keep reviewed TU-specific `/GX` and `/Oy-` requirements centralized in
+     `tools/otmatch/vc4-tu-metadata.csv`. Do not scatter new pragma or global
+     flag exceptions through the source. The build validates that metadata
+     against the default candidate graph and includes its hash in build/cache
+     boundaries.
 
 4. Shape semantic C++ against bytes.
    - Write readable C++ in the owning subsystem when possible.
    - Use VC4-friendly C++ only; keep source compatible with old MSVC.
-   - Compare one symbol at a time with `diff-symbol-bytes.ps1`.
+   - Compare one symbol at a time with `diff-symbol-bytes.ps1`. Pass the
+     manifest mask when present so the result reports raw and hard residuals,
+     but keep the full schema-4 matcher as the authoritative mask verifier.
    - Reuse the content-addressed candidate cache. Force the edited TU with
-     `-ChangedSource`, or use `invoke-source-shape-variants.ps1`; other sources
-     still invalidate from their own contents and dependencies. Use `-Rebuild`
-     for full gates, not as an inner-loop cache deletion. Do not run the full
-     matcher for every source spelling. Candidate/checkpoint outputs belong only
-     under Git-ignored, non-reparse `a/` or `artifacts/` paths.
+     `-ChangedSource`, or preferably use `invoke-source-shape-variants.ps1` for
+     a hypothesis-driven plan. A promotion-producing plan identifies the exact
+     `program` and manifest `name`, the intended `checkpointId`, and its
+     `priorBoundaryRunId`; each attempted spelling records a nonblank hypothesis
+     and whether it is meaningful. The variant runner validates the full graph
+     once,
+     then compiles exactly one changed TU and relinks only the main candidate for
+     each variant. It checkpoints hypothesis, meaningfulness, source/candidate
+     identity, raw/hard residuals, offsets, and build/diff/total timings after
+     every trial. It stops at the configured time or no-improvement boundary,
+     restores the exact source bytes, performs a non-trusting focused rebuild,
+     and requires the exact focused-object hash plus canonical candidate
+     DLL/map content to reproduce the initial boundary. Canonicalization
+     ignores only documented VC4 linker timestamp fields and the three reserved
+     bytes of validated `IMAGE_DEBUG_MISC` records. Beside the diagnostic
+     result CSV it emits a schema-1 `*.evidence.json` artifact (derived from the
+     CSV path by default). Promotion accepts only that JSON from the current
+     runner, bound to the exact identity/checkpoint/source, with a meaningful
+     nonblank-hypothesis trial at zero hard residual and a passing non-trusting
+     restoration. `-NoRestoreBuild` is diagnostic only. Do not call the build
+     script's hidden focused switches directly.
+   - Other sources still invalidate from their own contents and dependencies.
+     Use `-Rebuild` for full gates, not as an inner-loop cache deletion. Do not
+     run the full matcher for every source spelling. Candidate/checkpoint
+     outputs belong only under Git-ignored, non-reparse `a/` or `artifacts/`
+     paths.
    - When raw byte offsets are hard to reason about, use `diff-symbol-disasm.ps1` to pair the byte diff with `dumpbin /DISASM` snippets for the original RVA and candidate object symbol.
-   - Use masks only for relocation/IAT/direct-call address bytes, not for real semantic or instruction-shape mismatches.
+   - Use masks only for complete relocation/IAT/direct-call or branch address
+     operands, not for real semantic or instruction-shape mismatches. Schema 4
+     requires an operand with the same offset, width, and kind in original and
+     candidate bytes, requires rel32 targets to land in executable sections,
+     and verifies original-side HIGHLOW import identities.
+     It does **not** prove non-import HIGHLOW/data target identity or compare
+     non-import rel32 target identity; those remain explicit dossier/manual
+     review items even when paired operand shape passes. The original-side mask
+     audit remains a separate required gate.
    - See `references/vc4-patterns.md` before changing expression structure, variable order, globals, branches, or pragmas.
    - Stop a lane after 30–45 focused minutes or eight meaningful policy-clean
      variants without structural improvement. A queue-excluding `frozen=true`
      entry requires at least eight meaningful variants; record a time-only stop
      as `frozen=false` until that evidence threshold is honestly met. Record the
      freeze date and bind a true freeze to its dossier and best-source hashes,
-     baseline original hash, schema-3 mask-aware per-function candidate hash,
+     baseline original hash, schema-4 mask-aware per-function candidate hash,
      and `strict-linked` hard-difference/compared-byte counts. Keep the full
      baseline candidate-file hash as historical provenance only. Record a
      diagnostic note plus a concrete evidence-based revisit condition. A stale
@@ -76,7 +140,22 @@ Core sources of truth:
    - Main agent owns promotion edits: manifest row, scaffold removal or dereference, backlog update, and full verification.
    - A promoted row must still pass the full manifest match. In the active WIP-drain phase, the expected full result is not necessarily `856/856`; verify that the only failures are deliberate `WIP semantic conversion*` rows and that the WIP count decreases by exactly the number of promoted rows.
    - If it cannot close, preserve the readable understanding in a `_notes.cpp` file or backlog note and keep the exact scaffold as the accepted target.
-   - Integrate reviewed closures in named promotion waves, run the complete wave gate, and commit each passing wave. The final phase must receive and satisfy the requested instruction-percentage threshold.
+   - Integrate reviewed closures in named promotion waves, run the complete wave
+     gate, and commit each passing wave. Every promotion wave declares a
+     positive `-MinimumInstructionGain` against the prior passed ancestral
+     boundary. When new accepted identities are introduced, bind the exact set
+     with `-PromotionEvidencePath`: each schema-1 outer entry must hash a
+     reviewed schema-1 dossier JSON, the current source file, and the current
+     runner's schema-1 `*.evidence.json`. The outer semantic, type, ABI, and mask
+     booleans remain required, while the gate also validates the dossier's
+     completed checklist/review/warning disposition, current nested binary/map
+     provenance, and the focused artifact's zero-hard trial and restoration.
+     Generic text, Markdown, and CSV results are not promotion evidence. The
+     schema-4 recovery-wave ledger revalidates all bindings at execution end.
+   - The final phase must receive and satisfy the requested
+     instruction-percentage threshold. Unlike a promotion wave, it may use a
+     zero minimum gain; any newly accepted identity still requires the same
+     exact promotion evidence as a wave.
 
 ## Subagents
 

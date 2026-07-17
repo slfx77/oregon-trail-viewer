@@ -3,7 +3,7 @@
 This backlog tracks the accepted VC4 byte-matched rows that still rely on
 low-level exact C++ promotions instead of readable semantic C++.
 
-Current denominator (after the 2026-07-16 verification and provenance audit):
+Current denominator (after the 2026-07-17 schema-4 tooling audit):
 
 - Total functions: `788` (EXE) + `69` (DLL) = `857`.
 - Fresh matcher baseline: **`727/857`** actual matches and `130/857` expected
@@ -18,10 +18,11 @@ Current denominator (after the 2026-07-16 verification and provenance audit):
   instructions (`50.21%`)** and `100,287/207,728` body bytes (`48.28%`) across
   726 accepted rows. The 50% checkpoint is complete; the 55% checkpoint is
   `3,092` accepted instructions away.
-- The strict mask audit validates all `4,793` ranges and `19,272` masked bytes
-  across 691 rows. There are zero partial/unexplained ranges, zero debt rows,
-  and no full-function masks. Operand identity remains a separate verifier-
-  hardening task, so this metric is still provisional.
+- The original-side mask audit validates all `4,774` ranges and `19,196`
+  masked bytes across 685 rows, with no partial/unexplained or full-function
+  masks. Schema-4 paired validation rejects one WIP row's candidate operand
+  shape and verifies import identity; non-import data/rel32 target identity
+  remains an explicit review item, so this metric is still provisional.
 - The canonical no-ASM Product EXE now links under VC4 without `/FORCE` from
   `225` Product objects plus the synthetic CRT anchor, with zero recovery
   objects and zero unresolved symbols. This proves strict symbol closure, not
@@ -44,7 +45,7 @@ Current denominator (after the 2026-07-16 verification and provenance audit):
 ## Historical session log
 
 All dated counts below describe the named session and are retained as recovery
-provenance. They do not supersede the current 2026-07-16 baseline above.
+provenance. They do not supersede the current 2026-07-17 baseline above.
 
 - 50% Product-semantic checkpoint (2026-07-16): policy coverage increased by
   254 rows, 3,271 instructions, and 11,317 body bytes over the reviewed 45%

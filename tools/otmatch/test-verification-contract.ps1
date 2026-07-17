@@ -56,6 +56,7 @@ function Invoke-ContractCase {
         [int]$ExpectedExitCode,
         [string]$ExpectedVerificationStatus,
         [string]$ExpectedDiagnosticText = "",
+        [string]$ExpectedMaskShapeValid = "",
         [string]$OriginalRva = "0x00000002",
         [string]$CandidateRva = "0x00000002",
         [string]$Size = "0x00000001",
@@ -99,16 +100,28 @@ function Invoke-ContractCase {
         throw ("{0}: expected verification_status '{1}', got '{2}'." -f
             $Name, $ExpectedVerificationStatus, $results[0].verification_status)
     }
-    if ($results[0].result_schema_version -cne "3") {
-        throw "${Name}: matcher did not emit result schema version 3."
+    if ($results[0].result_schema_version -cne "4") {
+        throw "${Name}: matcher did not emit result schema version 4."
+    }
+    if ($null -eq $results[0].PSObject.Properties["mask_shape_valid"] -or
+        $null -eq $results[0].PSObject.Properties["masked_operand_shape_error"]) {
+        throw "${Name}: matcher omitted symmetric mask-shape result fields."
+    }
+    if (-not [string]::IsNullOrWhiteSpace($ExpectedMaskShapeValid) -and
+        $results[0].mask_shape_valid -cne $ExpectedMaskShapeValid) {
+        throw ("{0}: expected mask_shape_valid '{1}', got '{2}'." -f
+            $Name, $ExpectedMaskShapeValid, $results[0].mask_shape_valid)
     }
     if (-not [string]::IsNullOrWhiteSpace($ExpectedDiagnosticText) -and
         $results[0].error_message.IndexOf($ExpectedDiagnosticText, [System.StringComparison]::Ordinal) -lt 0 -and
         $results[0].masked_import_identity_error.IndexOf(
+            $ExpectedDiagnosticText, [System.StringComparison]::Ordinal) -lt 0 -and
+        $results[0].masked_operand_shape_error.IndexOf(
             $ExpectedDiagnosticText, [System.StringComparison]::Ordinal) -lt 0) {
         throw ("{0}: expected diagnostic containing '{1}', got '{2}'." -f
             $Name, $ExpectedDiagnosticText,
-            ($results[0].error_message + $results[0].masked_import_identity_error))
+            ($results[0].error_message + $results[0].masked_import_identity_error +
+                $results[0].masked_operand_shape_error))
     }
     $expectedManifestHash = (Get-FileHash -LiteralPath $manifestPath -Algorithm SHA256).Hash.ToLowerInvariant()
     if ($results[0].manifest_sha256 -cne $expectedManifestHash) {
@@ -248,6 +261,54 @@ function New-ImportFixture {
     [System.IO.File]::WriteAllBytes($Path, $bytes)
 }
 
+function New-HighLowFixture {
+    param(
+        [string]$Path,
+        [uint32]$TargetRva,
+        [int]$RelocationOffset = 2,
+        [switch]$WithoutRelocation
+    )
+
+    New-ImportFixture -Path $Path `
+        -Dll "KERNEL32.dll" -Import "WritePrivateProfileStringA"
+    $bytes = [System.IO.File]::ReadAllBytes($Path)
+    Set-U32 $bytes 0x202 ([uint32](0x00400000 + $TargetRva))
+    if ($WithoutRelocation.IsPresent) {
+        Set-U16 $bytes 0x408 0
+    }
+    else {
+        Set-U16 $bytes 0x408 ([uint16](0x3000 + $RelocationOffset))
+    }
+    [System.IO.File]::WriteAllBytes($Path, $bytes)
+}
+
+function New-Rel32Fixture {
+    param(
+        [string]$Path,
+        [byte]$Opcode,
+        [uint32]$TargetRva,
+        [byte]$SecondOpcode = 0x84
+    )
+
+    New-ImportFixture -Path $Path `
+        -Dll "KERNEL32.dll" -Import "WritePrivateProfileStringA"
+    $bytes = [System.IO.File]::ReadAllBytes($Path)
+    $bytes[0x200] = $Opcode
+    if ($Opcode -eq 0x0f) {
+        $bytes[0x201] = $SecondOpcode
+        $displacement = [uint32]([uint64]$TargetRva - [uint64]0x00001006)
+        Set-U32 $bytes 0x202 $displacement
+        $bytes[0x206] = 0xc3
+    }
+    else {
+        $displacement = [uint32]([uint64]$TargetRva - [uint64]0x00001005)
+        Set-U32 $bytes 0x201 $displacement
+        $bytes[0x205] = 0xc3
+    }
+    Set-U16 $bytes 0x408 0
+    [System.IO.File]::WriteAllBytes($Path, $bytes)
+}
+
 try {
     $differentFixturePath = Join-Path $workPath "fixture-different.exe"
     [System.IO.File]::Copy($fixturePath, $differentFixturePath)
@@ -301,12 +362,13 @@ try {
     Invoke-ContractCase -Name "masked-import-identity-pass" `
         -CandidatePath $sameImportFixturePath -ExpectedStatus match -ImplementationKind cpp `
         -Mask "2-5" -OriginalRva "0x00001000" -CandidateRva "0x00001000" -Size "7" `
-        -ExpectedExitCode 0 -ExpectedVerificationStatus pass
+        -ExpectedExitCode 0 -ExpectedVerificationStatus pass -ExpectedMaskShapeValid "True"
 
     Invoke-ContractCase -Name "masked-import-symbol-mismatch-rejected" `
         -CandidatePath $wrongImportFixturePath -ExpectedStatus match -ImplementationKind cpp `
         -Mask "2-5" -OriginalRva "0x00001000" -CandidateRva "0x00001000" -Size "7" `
         -ExpectedExitCode 1 -ExpectedVerificationStatus regression `
+        -ExpectedMaskShapeValid "False" `
         -ExpectedDiagnosticText "original targets KERNEL32.dll!WritePrivateProfileStringA, candidate targets USER32.dll!MessageBoxA"
 
     $missingRelocationFixturePath = Join-Path $workPath "import-missing-relocation.exe"
@@ -320,6 +382,7 @@ try {
         -CandidatePath $missingRelocationFixturePath -ExpectedStatus match -ImplementationKind cpp `
         -Mask "2-5" -OriginalRva "0x00001000" -CandidateRva "0x00001000" -Size "7" `
         -ExpectedExitCode 1 -ExpectedVerificationStatus regression `
+        -ExpectedMaskShapeValid "False" `
         -ExpectedDiagnosticText "candidate operand is not a HIGHLOW relocation"
 
     $originalOrdinalFixturePath = Join-Path $workPath "import-ordinal-original.exe"
@@ -331,7 +394,71 @@ try {
         -CandidatePath $wrongOrdinalFixturePath -ExpectedStatus match -ImplementationKind cpp `
         -Mask "2-5" -OriginalRva "0x00001000" -CandidateRva "0x00001000" -Size "7" `
         -ExpectedExitCode 1 -ExpectedVerificationStatus regression `
+        -ExpectedMaskShapeValid "False" `
         -ExpectedDiagnosticText "original targets ORDINAL.dll!#17, candidate targets ORDINAL.dll!#18"
+
+    $originalHighLowFixturePath = Join-Path $workPath "highlow-original.exe"
+    $sameOffsetHighLowFixturePath = Join-Path $workPath "highlow-same-offset.exe"
+    $missingHighLowFixturePath = Join-Path $workPath "highlow-missing.exe"
+    $shiftedHighLowFixturePath = Join-Path $workPath "highlow-shifted.exe"
+    New-HighLowFixture -Path $originalHighLowFixturePath -TargetRva 0x1300
+    New-HighLowFixture -Path $sameOffsetHighLowFixturePath -TargetRva 0x1310
+    New-HighLowFixture -Path $missingHighLowFixturePath -TargetRva 0x1310 -WithoutRelocation
+    New-HighLowFixture -Path $shiftedHighLowFixturePath -TargetRva 0x1310 -RelocationOffset 3
+
+    $fixturePath = $originalHighLowFixturePath
+    Invoke-ContractCase -Name "masked-highlow-same-offset-pass" `
+        -CandidatePath $sameOffsetHighLowFixturePath -ExpectedStatus match -ImplementationKind cpp `
+        -Mask "2-5" -OriginalRva "0x00001000" -CandidateRva "0x00001000" -Size "7" `
+        -ExpectedExitCode 0 -ExpectedVerificationStatus pass -ExpectedMaskShapeValid "True"
+
+    Invoke-ContractCase -Name "masked-highlow-missing-rejected" `
+        -CandidatePath $missingHighLowFixturePath -ExpectedStatus match -ImplementationKind cpp `
+        -Mask "2-5" -OriginalRva "0x00001000" -CandidateRva "0x00001000" -Size "7" `
+        -ExpectedExitCode 1 -ExpectedVerificationStatus regression `
+        -ExpectedMaskShapeValid "False" `
+        -ExpectedDiagnosticText "candidate has no same-offset maskable operand"
+
+    Invoke-ContractCase -Name "masked-highlow-shifted-rejected" `
+        -CandidatePath $shiftedHighLowFixturePath -ExpectedStatus match -ImplementationKind cpp `
+        -Mask "2-5" -OriginalRva "0x00001000" -CandidateRva "0x00001000" -Size "7" `
+        -ExpectedExitCode 1 -ExpectedVerificationStatus regression `
+        -ExpectedMaskShapeValid "False" `
+        -ExpectedDiagnosticText "partially covers the candidate highlow operand"
+
+    $originalRel32FixturePath = Join-Path $workPath "rel32-original.exe"
+    $sameClassRel32FixturePath = Join-Path $workPath "rel32-same-class.exe"
+    $wrongClassRel32FixturePath = Join-Path $workPath "rel32-wrong-class.exe"
+    New-Rel32Fixture -Path $originalRel32FixturePath -Opcode 0xe8 -TargetRva 0x1300
+    New-Rel32Fixture -Path $sameClassRel32FixturePath -Opcode 0xe8 -TargetRva 0x1310
+    New-Rel32Fixture -Path $wrongClassRel32FixturePath -Opcode 0xe9 -TargetRva 0x1310
+
+    $fixturePath = $originalRel32FixturePath
+    Invoke-ContractCase -Name "masked-rel32-same-class-pass" `
+        -CandidatePath $sameClassRel32FixturePath -ExpectedStatus match -ImplementationKind cpp `
+        -Mask "1-4" -OriginalRva "0x00001000" -CandidateRva "0x00001000" -Size "6" `
+        -ExpectedExitCode 0 -ExpectedVerificationStatus pass -ExpectedMaskShapeValid "True"
+
+    # Expected-WIP rows must retain the shape diagnostic even though an
+    # independent unmasked opcode difference already keeps the row open.
+    Invoke-ContractCase -Name "masked-rel32-class-mismatch-wip-diagnosed" `
+        -CandidatePath $wrongClassRel32FixturePath -ExpectedStatus wip -ImplementationKind cpp `
+        -Mask "1-4" -OriginalRva "0x00001000" -CandidateRva "0x00001000" -Size "6" `
+        -ExpectedExitCode 0 -ExpectedVerificationStatus allowed_wip `
+        -ExpectedMaskShapeValid "False" `
+        -ExpectedDiagnosticText "original is rel32_call, candidate is rel32_jmp"
+
+    $originalJccFixturePath = Join-Path $workPath "rel32-jcc-original.exe"
+    $sameClassJccFixturePath = Join-Path $workPath "rel32-jcc-same-class.exe"
+    New-Rel32Fixture -Path $originalJccFixturePath -Opcode 0x0f -SecondOpcode 0x84 -TargetRva 0x1300
+    New-Rel32Fixture -Path $sameClassJccFixturePath -Opcode 0x0f -SecondOpcode 0x85 -TargetRva 0x1310
+
+    $fixturePath = $originalJccFixturePath
+    Invoke-ContractCase -Name "masked-rel32-jcc-class-pass" `
+        -CandidatePath $sameClassJccFixturePath -ExpectedStatus wip -ImplementationKind cpp `
+        -Mask "2-5" -OriginalRva "0x00001000" -CandidateRva "0x00001000" -Size "7" `
+        -ExpectedExitCode 0 -ExpectedVerificationStatus allowed_wip `
+        -ExpectedMaskShapeValid "True"
 
     Write-Host "Matcher verification contract: PASS"
 }

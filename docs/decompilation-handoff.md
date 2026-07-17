@@ -1,6 +1,6 @@
 # Decompilation + Matching Handoff
 
-State after the 2026-07-16 50% checkpoint and strict-link verification. This doc
+State after the 2026-07-17 post-50% tooling checkpoint and strict-link verification. This doc
 explains how to keep advancing the byte-matching decompilation of
 `Oregon32.exe` / `OREGON32.DLL` within the current tree structure.
 
@@ -25,10 +25,12 @@ explains how to keep advancing the byte-matching decompilation of
   genuine VC4 toolchain-library rows. Product-unreachable C++, ASM, WIP rows,
   and zero-byte comparisons receive no credit. The function percentage is a
   queue metric; the instruction percentage is the five-point cadence headline.
-- The mask audit validates all 4,793 ranges and 19,272 masked bytes across 691
-  masked rows. It reports zero partial/unexplained ranges, zero debt rows, and
-  no full-function masks. This is operand-shape evidence, not proof that every
-  normalized candidate operand names the same target.
+- The original-side mask audit validates all 4,774 ranges and 19,196 masked
+  bytes across 685 masked rows, with no partial/unexplained or full-function
+  masks. Schema-4 verification also requires complete same-offset candidate
+  operands and matching import identities. One WIP row has paired-shape debt
+  and receives no credit. Non-import data/rel32 target identity remains a
+  dossier/manual review item.
 - The last scaffold-backed byte-perfect checkpoint was **856/856** on
   2026-05-21, against the then-856-row manifest. That number describes byte
   coverage, not completed semantic C++.
@@ -108,7 +110,7 @@ final checkpoint. Whole-PE and repository test gates run at the final
 five-point checkpoint. Infrastructure changes are committed separately from
 recovered source.
 
-The executed baseline refuses a dirty worktree. Its schema-3 ledger and
+The executed baseline refuses a dirty worktree. Its schema-4 ledger and
 schema-1 metrics summary bind the gate tools, compiler/linker, original and
 metric inputs, manifest/Product policy inputs, accepted identity set, and
 coverage denominator by content hash. Promotion/final runs must descend from
@@ -127,14 +129,27 @@ gates. `-CleanObjectCache` is the explicit marker-owned cache reset. Candidate
 and recovery-wave outputs must be Git-ignored `a/` or `artifacts/` paths with no
 existing reparse-point ancestor.
 
+Use `generate-function-dossier.ps1` and reviewed readiness/session ledgers
+before opening a lane. The queue defaults every unreviewed WIP row to
+`needs-implementation`/`incomplete`, so an empty portfolio is safer than a
+heuristic placeholder. Run source-shape plans through
+`invoke-source-shape-variants.ps1`: after one full-graph seed, each hypothesis
+compiles the changed TU only, conditionally relinks the main DLL, records timing
+and hard residuals, and ends with exact source/object plus canonical DLL/map
+restoration validation. TU-specific `/GX` and `/Oy-` flags live only in
+`tools/otmatch/vc4-tu-metadata.csv`.
+
 Internal promotion waves near +1,000 and +2,000 instructions provide small
 regression and commit boundaries without changing the user-facing five-point
-review cadence. Stop a non-improving lane after 30–45 minutes or eight
+review cadence. Every wave requires a positive `-MinimumInstructionGain` and
+exact SHA-bound dossier/source/focused-result evidence for every newly accepted
+identity, including semantic, type/layout, ABI, and mask review. Stop a
+non-improving lane after 30–45 minutes or eight
 meaningful clean variants; do not revisit it without the new evidence recorded
 in its revisit condition. A time-only stop remains `frozen=false`; queue
 exclusion requires at least eight meaningful variants. The frozen ledger
 records the freeze date and binds evidence/source hashes, the original hash,
-the schema-3 mask-aware per-function candidate hash, the `strict-linked`
+the schema-4 mask-aware per-function candidate hash, the `strict-linked`
 residual, and the meaningful-variant count. Its whole candidate-file hash is
 historical provenance only. Stale stable bindings or newly promotion-ready
 freezes must be reviewed before the WIP scanner will continue.

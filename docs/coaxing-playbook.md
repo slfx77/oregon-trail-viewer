@@ -76,7 +76,7 @@ itself is not new evidence. Stop on either threshold, but set `frozen=true` in
 the queue ledger only after at least eight meaningful variants; a time-only
 stop remains documented as `frozen=false`. Record the freeze date and bind the
 frozen row to the evidence/source paths and hashes, baseline original hash,
-schema-3 mask-aware per-function candidate hash, and `strict-linked`
+schema-4 mask-aware per-function candidate hash, and `strict-linked`
 hard-difference/compared-byte counts. The whole candidate-file hash is
 historical provenance only. Evidence/source, original, function-hash, or
 residual drift--or a promotion-ready verifier result--makes the freeze stale.

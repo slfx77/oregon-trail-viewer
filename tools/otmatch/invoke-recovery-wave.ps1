@@ -11,6 +11,9 @@ param(
     [string]$CheckpointId = "",
     [ValidateRange(0.0, 100.0)]
     [double]$MinimumInstructionPercent = 0.0,
+    [ValidateRange(0, [long]::MaxValue)]
+    [long]$MinimumInstructionGain = 0,
+    [string]$PromotionEvidencePath = "",
     [string]$OutputRoot = "artifacts\otmatch\sessions",
     [string]$VcToolsRoot = "C:\MSDEV",
     [string]$OriginalExePath = "Sample\Oregon Trail CD\OTWIN32\Oregon32.exe",
@@ -35,6 +38,13 @@ if ([double]::IsNaN($MinimumInstructionPercent) -or
 }
 if ($Phase -eq "final" -and $MinimumInstructionPercent -le 0.0) {
     throw "The final phase requires -MinimumInstructionPercent greater than zero."
+}
+if ($Phase -eq "promotion-wave" -and $MinimumInstructionGain -le 0) {
+    throw "The promotion-wave phase requires -MinimumInstructionGain greater than zero."
+}
+if ($Phase -eq "baseline" -and
+    -not [string]::IsNullOrWhiteSpace($PromotionEvidencePath)) {
+    throw "PromotionEvidencePath is only valid for promotion-wave or final phases."
 }
 
 if ([string]::IsNullOrWhiteSpace($CheckpointId)) {
@@ -356,7 +366,10 @@ function Get-GateSemanticsSnapshot {
         (New-FileHashRecord "manifest" $ManifestPath "Function manifest"),
         (New-FileHashRecord "exe_product_sources" `
             "tools\otmatch\vc4-exe-product-sources.txt" `
-            "EXE Product source manifest")
+            "EXE Product source manifest"),
+        (New-FileHashRecord "vc4_tu_metadata" `
+            "tools\otmatch\vc4-tu-metadata.csv" `
+            "VC4 translation-unit metadata")
     )
     $payloadTrees = @(
         (New-DirectoryTreeHashRecord "vc4_bin" `
@@ -768,6 +781,1203 @@ function Assert-MetricsBoundary {
     }
 }
 
+function Assert-JsonObjectShape {
+    param(
+        $Value,
+        [string[]]$RequiredProperties,
+        [string]$Description
+    )
+
+    if ($null -eq $Value -or
+        -not ($Value -is [System.Management.Automation.PSCustomObject])) {
+        throw "$Description must be a JSON object."
+    }
+
+    $actual = @($Value.PSObject.Properties | ForEach-Object {
+        [string]$_.Name
+    })
+    $missing = @($RequiredProperties | Where-Object {
+        -not ($actual -ccontains $_)
+    })
+    $extra = @($actual | Where-Object {
+        -not ($RequiredProperties -ccontains $_)
+    })
+    if ($missing.Count -ne 0 -or $extra.Count -ne 0) {
+        throw ("{0} has the wrong property set (missing: {1}; extra: {2})." -f
+            $Description,
+            $(if ($missing.Count -eq 0) { "none" } else { $missing -join ", " }),
+            $(if ($extra.Count -eq 0) { "none" } else { $extra -join ", " }))
+    }
+}
+
+function Assert-CanonicalPromotionIdentity {
+    param(
+        [string]$Identity,
+        [string]$Description
+    )
+
+    if ([string]::IsNullOrWhiteSpace($Identity) -or
+        $Identity -cnotmatch '^(oregon32\.exe|oregon32\.dll)\|0x(0|[1-9a-f][0-9a-f]*)$') {
+        throw ("{0} is ambiguous or noncanonical: '{1}'. Expected " +
+            "'<lowercase program>|0x<lowercase RVA>'.") -f
+            $Description, $Identity
+    }
+}
+
+function Get-SafePromotionEvidenceFile {
+    param(
+        [string]$RelativePath,
+        [string]$Role,
+        [string]$ExpectedSha256 = ""
+    )
+
+    if ([string]::IsNullOrWhiteSpace($RelativePath)) {
+        throw "Promotion evidence $Role path is empty."
+    }
+    if ([System.IO.Path]::IsPathRooted($RelativePath)) {
+        throw "Promotion evidence $Role path must be repository-relative: '$RelativePath'."
+    }
+    $pathSegments = @($RelativePath.Replace('\', '/').Split('/') |
+        Where-Object { $_ -ne "" })
+    if ($pathSegments.Count -eq 0 -or
+        @($pathSegments | Where-Object { $_ -eq "." -or $_ -eq ".." }).Count -ne 0) {
+        throw "Promotion evidence $Role path is not canonical: '$RelativePath'."
+    }
+
+    $absolute = Get-ContainedRepoPath $RelativePath "Promotion evidence $Role"
+    if (-not (Test-Path -LiteralPath $absolute -PathType Leaf)) {
+        throw "Promotion evidence $Role file was not found: '$absolute'."
+    }
+
+    $repoPrefix = $repoRoot.TrimEnd('\', '/') +
+        [System.IO.Path]::DirectorySeparatorChar
+    $normalized = $absolute.Substring($repoPrefix.Length).Replace('\', '/')
+    $normalizedLower = $normalized.ToLowerInvariant()
+    if ($normalizedLower -match '^(sample|originals|vc4|build)/' -or
+        ($normalizedLower -match '^resources/otwin32/' -and
+            $normalizedLower -cne 'resources/otwin32/readme.md')) {
+        throw "Promotion evidence $Role points into an original/generated payload tree: '$normalized'."
+    }
+
+    $extension = [System.IO.Path]::GetExtension($normalized).ToLowerInvariant()
+    [string[]]$allowedExtensions = switch ($Role) {
+        "document" { @(".json") }
+        "dossier" { @(".json") }
+        "source" { @(".c", ".cc", ".cpp", ".cxx", ".h", ".hpp", ".inl") }
+        "focused result" { @(".json") }
+        default { throw "Unknown promotion evidence file role '$Role'." }
+    }
+    if (-not ($allowedExtensions -ccontains $extension)) {
+        throw ("Promotion evidence {0} must be a regular text/evidence file; " +
+            "extension '{1}' is not allowed for '{2}'.") -f
+            $Role, $extension, $normalized
+    }
+    if ($Role -eq "source" -and $normalizedLower -notmatch '^src/') {
+        throw "Promotion evidence source must remain beneath src/: '$normalized'."
+    }
+
+    $current = $absolute
+    while (-not $current.Equals(
+            $repoRoot,
+            [System.StringComparison]::OrdinalIgnoreCase)) {
+        if (-not (Test-Path -LiteralPath $current)) {
+            throw "Promotion evidence $Role path changed during validation: '$current'."
+        }
+        $item = Get-Item -LiteralPath $current -Force
+        if (($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+            throw "Promotion evidence $Role has a reparse-point path component: '$current'."
+        }
+        if ($current -ceq $absolute -and $item.PSIsContainer) {
+            throw "Promotion evidence $Role is not a regular file: '$absolute'."
+        }
+        $parent = [System.IO.Path]::GetDirectoryName($current)
+        if ([string]::IsNullOrWhiteSpace($parent) -or $parent -ceq $current) {
+            throw "Could not validate promotion evidence $Role ancestry: '$absolute'."
+        }
+        $current = $parent
+    }
+
+    $bytes = [System.IO.File]::ReadAllBytes($absolute)
+    if ($bytes -contains [byte]0) {
+        throw "Promotion evidence $Role is not a UTF-8 text file (NUL byte found): '$normalized'."
+    }
+    try {
+        $strictUtf8 = [System.Text.UTF8Encoding]::new($false, $true)
+        [void]$strictUtf8.GetString($bytes)
+    }
+    catch {
+        throw "Promotion evidence $Role is not valid UTF-8 text: '$normalized'."
+    }
+
+    $sha256 = Get-FileSha256Hex $absolute
+    if (-not [string]::IsNullOrWhiteSpace($ExpectedSha256)) {
+        $expected = $ExpectedSha256.Trim().ToLowerInvariant()
+        if ($expected -notmatch '^[0-9a-f]{64}$') {
+            throw "Promotion evidence $Role SHA256 is invalid for '$normalized'."
+        }
+        if ($sha256 -cne $expected) {
+            throw ("Promotion evidence {0} SHA256 is stale for '{1}' " +
+                "(expected {2}, actual {3}).") -f
+                $Role, $normalized, $expected, $sha256
+        }
+    }
+
+    return [pscustomobject][ordered]@{
+        path = $normalized
+        absolute_path = $absolute
+        sha256 = $sha256
+    }
+}
+
+function Get-SafePromotionProvenanceFile {
+    param(
+        [string]$RelativePath,
+        [string]$ExpectedSha256,
+        [long]$ExpectedLength,
+        [ValidateSet("original file", "candidate file", "candidate map")]
+        [string]$Role
+    )
+
+    if ([string]::IsNullOrWhiteSpace($RelativePath) -or
+        [System.IO.Path]::IsPathRooted($RelativePath)) {
+        throw "Promotion dossier verifier $Role path must be repository-relative."
+    }
+    $segments = @($RelativePath.Replace('\', '/').Split('/') |
+        Where-Object { $_ -ne "" })
+    if ($segments.Count -eq 0 -or
+        @($segments | Where-Object {
+            $_ -eq "." -or $_ -eq ".."
+        }).Count -ne 0) {
+        throw "Promotion dossier verifier $Role path is not canonical: '$RelativePath'."
+    }
+    if ($ExpectedLength -le 0) {
+        throw "Promotion dossier verifier $Role length must be positive."
+    }
+    $expectedHash = Assert-Sha256Value $ExpectedSha256 `
+        "Promotion dossier verifier $Role sha256"
+    $absolute = Get-ContainedRepoPath $RelativePath `
+        "Promotion dossier verifier $Role"
+    if (-not (Test-Path -LiteralPath $absolute -PathType Leaf)) {
+        throw "Promotion dossier verifier $Role file was not found: '$absolute'."
+    }
+
+    $repoPrefix = $repoRoot.TrimEnd('\', '/') +
+        [System.IO.Path]::DirectorySeparatorChar
+    $normalized = $absolute.Substring($repoPrefix.Length).Replace('\', '/')
+    $extension = [System.IO.Path]::GetExtension($normalized).ToLowerInvariant()
+    $allowedExtensions = switch ($Role) {
+        "original file" { @(".exe", ".dll") }
+        "candidate file" { @(".dll") }
+        "candidate map" { @(".map") }
+    }
+    if (-not ($allowedExtensions -ccontains $extension)) {
+        throw ("Promotion dossier verifier {0} extension '{1}' is not " +
+            "allowed for binary provenance.") -f $Role, $extension
+    }
+
+    $current = $absolute
+    while (-not $current.Equals(
+            $repoRoot,
+            [System.StringComparison]::OrdinalIgnoreCase)) {
+        if (-not (Test-Path -LiteralPath $current)) {
+            throw "Promotion dossier verifier $Role path changed: '$current'."
+        }
+        $item = Get-Item -LiteralPath $current -Force
+        if (($item.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+            throw "Promotion dossier verifier $Role traverses a reparse point: '$current'."
+        }
+        if ($current -ceq $absolute -and $item.PSIsContainer) {
+            throw "Promotion dossier verifier $Role is not a regular file."
+        }
+        $parent = [System.IO.Path]::GetDirectoryName($current)
+        if ([string]::IsNullOrWhiteSpace($parent) -or $parent -ceq $current) {
+            throw "Could not validate promotion dossier verifier $Role ancestry."
+        }
+        $current = $parent
+    }
+
+    $file = Get-Item -LiteralPath $absolute -Force
+    if ([long]$file.Length -ne $ExpectedLength) {
+        throw ("Promotion dossier verifier {0} length is stale " +
+            "(expected {1}, actual {2}).") -f
+            $Role, $ExpectedLength, $file.Length
+    }
+    $actualHash = Get-FileSha256Hex $absolute
+    if ($actualHash -cne $expectedHash) {
+        throw "Promotion dossier verifier $Role SHA256 is stale."
+    }
+
+    return [pscustomobject][ordered]@{
+        role = $Role
+        path = $normalized
+        absolute_path = $absolute
+        sha256 = $actualHash
+        length = [long]$file.Length
+    }
+}
+
+function Assert-JsonRequiredProperties {
+    param(
+        $Value,
+        [string[]]$RequiredProperties,
+        [string]$Description
+    )
+
+    if ($null -eq $Value -or
+        -not ($Value -is [System.Management.Automation.PSCustomObject])) {
+        throw "$Description must be a JSON object."
+    }
+    $actual = @($Value.PSObject.Properties | ForEach-Object {
+        [string]$_.Name
+    })
+    $missing = @($RequiredProperties | Where-Object {
+        -not ($actual -ccontains $_)
+    })
+    if ($missing.Count -ne 0) {
+        throw "$Description is missing required properties: $($missing -join ', ')."
+    }
+}
+
+function Read-JsonEvidenceArtifact {
+    param(
+        $File,
+        [string]$Description
+    )
+
+    try {
+        $value = Get-Content -LiteralPath $File.absolute_path -Raw |
+            ConvertFrom-Json
+    }
+    catch {
+        throw "$Description JSON could not be parsed: $($_.Exception.Message)"
+    }
+    if ($null -eq $value -or
+        -not ($value -is [System.Management.Automation.PSCustomObject])) {
+        throw "$Description must contain one JSON object."
+    }
+    return $value
+}
+
+function Assert-JsonTrue {
+    param(
+        $Value,
+        [string]$Description
+    )
+
+    if (-not ($Value -is [bool]) -or -not [bool]$Value) {
+        throw "$Description must be the JSON boolean true."
+    }
+}
+
+function Assert-NonBlankString {
+    param(
+        $Value,
+        [string]$Description
+    )
+
+    if ([string]::IsNullOrWhiteSpace([string]$Value)) {
+        throw "$Description must be nonblank."
+    }
+}
+
+function Assert-Sha256Value {
+    param(
+        $Value,
+        [string]$Description
+    )
+
+    $hash = ([string]$Value).Trim().ToLowerInvariant()
+    if ($hash -notmatch '^[0-9a-f]{64}$') {
+        throw "$Description must be a SHA256 value."
+    }
+    return $hash
+}
+
+function Assert-ExactStringSet {
+    param(
+        [string[]]$Actual,
+        [string[]]$Expected,
+        [string]$Description
+    )
+
+    if (@($Actual | Where-Object {
+            [string]::IsNullOrWhiteSpace($_)
+        }).Count -ne 0) {
+        throw "$Description contains an empty value."
+    }
+    $actualUnique = New-Object 'System.Collections.Generic.HashSet[string]' `
+        ([System.StringComparer]::Ordinal)
+    foreach ($value in $Actual) {
+        if (-not $actualUnique.Add([string]$value)) {
+            throw "$Description contains duplicate value '$value'."
+        }
+    }
+    [string[]]$actualSorted = @($actualUnique)
+    [string[]]$expectedSorted = @($Expected)
+    [Array]::Sort($actualSorted, [System.StringComparer]::Ordinal)
+    [Array]::Sort($expectedSorted, [System.StringComparer]::Ordinal)
+    if (($actualSorted -join "`n") -cne ($expectedSorted -join "`n")) {
+        throw ("{0} does not exactly match its required set " +
+            "(actual: {1}; expected: {2}).") -f
+            $Description,
+            $(if ($actualSorted.Count -eq 0) {
+                "none"
+            } else { $actualSorted -join ", " }),
+            $(if ($expectedSorted.Count -eq 0) {
+                "none"
+            } else { $expectedSorted -join ", " })
+    }
+}
+
+function Test-SameEvidencePath {
+    param(
+        [string]$Left,
+        [string]$Right
+    )
+
+    return $Left.Replace('\', '/').Equals(
+        $Right.Replace('\', '/'),
+        [System.StringComparison]::OrdinalIgnoreCase)
+}
+
+function Test-AllowedCompletedChecklistState {
+    param(
+        [string]$Id,
+        [string]$State,
+        [bool]$HasMask
+    )
+
+    if ($Id -eq "mask.target_identity" -and -not $HasMask) {
+        return ($State -ceq "not-applicable")
+    }
+    if ($Id -like "mask.*") {
+        return ($State -ceq "pass")
+    }
+    return ($State -ceq "complete" -or $State -ceq "pass")
+}
+
+function Test-PromotionDossier {
+    param(
+        $File,
+        [string]$Identity,
+        $Source
+    )
+
+    $dossier = Read-JsonEvidenceArtifact $File "Promotion dossier"
+    Assert-JsonObjectShape $dossier @(
+        "schema_version", "generator", "identity", "manifest", "verifier",
+        "metrics", "mask_review", "recovery_state", "sources",
+        "decompilation", "prior_recovery_notes", "checklist", "warnings",
+        "evidence", "promotion_review") "Promotion dossier"
+    if ([int]$dossier.schema_version -ne 1) {
+        throw "Promotion dossier must use schema_version 1."
+    }
+
+    Assert-JsonObjectShape $dossier.generator @(
+        "name", "schema_version", "script_path", "script_sha256") `
+        "Promotion dossier generator"
+    if ([string]$dossier.generator.name -cne "otmatch-function-dossier" -or
+        [int]$dossier.generator.schema_version -ne 1) {
+        throw "Promotion dossier was not emitted by the schema-1 otmatch dossier generator."
+    }
+    if (-not (Test-SameEvidencePath `
+            ([string]$dossier.generator.script_path) `
+            "tools/otmatch/generate-function-dossier.ps1")) {
+        throw "Promotion dossier generator script_path is not the canonical dossier generator."
+    }
+    $generatorPath = Join-Path $repoRoot `
+        "tools\otmatch\generate-function-dossier.ps1"
+    $reportedGeneratorHash = Assert-Sha256Value `
+        $dossier.generator.script_sha256 `
+        "Promotion dossier generator script_sha256"
+    if ($reportedGeneratorHash -cne (Get-FileSha256Hex $generatorPath)) {
+        throw "Promotion dossier generator script_sha256 is stale."
+    }
+
+    Assert-JsonObjectShape $dossier.identity @(
+        "name", "program", "original_va", "original_rva", "size", "key") `
+        "Promotion dossier identity"
+    if ([string]$dossier.identity.key -cne $Identity) {
+        throw ("Promotion dossier identity '{0}' does not match promotion " +
+            "identity '{1}'.") -f $dossier.identity.key, $Identity
+    }
+
+    Assert-JsonRequiredProperties $dossier.manifest @(
+        "expected_status", "implementation_kind", "candidate_symbol",
+        "candidate_object", "mask") `
+        "Promotion dossier manifest"
+    if ([string]$dossier.manifest.expected_status -cne "match" -or
+        [string]$dossier.manifest.implementation_kind -cne "cpp") {
+        throw "Promotion dossier must bind an accepted pure-C++ manifest row."
+    }
+    Assert-NonBlankString $dossier.manifest.candidate_symbol `
+        "Promotion dossier manifest candidate_symbol"
+    Assert-NonBlankString $dossier.manifest.candidate_object `
+        "Promotion dossier manifest candidate_object"
+
+    Assert-JsonRequiredProperties $dossier.verifier @(
+        "result_schema_version", "verification_status", "actual_status",
+        "mask_shape_valid", "masked_operand_shape_error",
+        "has_verifier_error", "provenance_complete", "original_file",
+        "candidate_file", "candidate_map") "Promotion dossier verifier"
+    if ([int]$dossier.verifier.result_schema_version -ne 4 -or
+        [string]$dossier.verifier.verification_status -cne "pass" -or
+        [string]$dossier.verifier.actual_status -cne "match") {
+        throw "Promotion dossier verifier does not prove an accepted schema-4 match."
+    }
+    Assert-JsonTrue $dossier.verifier.mask_shape_valid `
+        "Promotion dossier verifier mask_shape_valid"
+    Assert-JsonTrue $dossier.verifier.provenance_complete `
+        "Promotion dossier verifier provenance_complete"
+    if (-not ($dossier.verifier.has_verifier_error -is [bool]) -or
+        [bool]$dossier.verifier.has_verifier_error -or
+        -not [string]::IsNullOrWhiteSpace(
+            [string]$dossier.verifier.masked_operand_shape_error)) {
+        throw "Promotion dossier verifier contains an error or mask-shape diagnostic."
+    }
+    $provenanceFiles = @()
+    foreach ($provenanceSpec in @(
+            [pscustomobject]@{
+                Property = "original_file"
+                Role = "original file"
+                EvidenceRole = "verifier-original-file"
+            },
+            [pscustomobject]@{
+                Property = "candidate_file"
+                Role = "candidate file"
+                EvidenceRole = "verifier-candidate-file"
+            },
+            [pscustomobject]@{
+                Property = "candidate_map"
+                Role = "candidate map"
+                EvidenceRole = "verifier-candidate-map"
+            })) {
+        $provenanceName = [string]$provenanceSpec.Property
+        $provenance = $dossier.verifier.PSObject.Properties[$provenanceName].Value
+        Assert-JsonObjectShape $provenance @("path", "sha256", "length") `
+            "Promotion dossier verifier $provenanceName"
+        $resolvedProvenance = Get-SafePromotionProvenanceFile `
+            ([string]$provenance.path) ([string]$provenance.sha256) `
+            ([long]$provenance.length) ([string]$provenanceSpec.Role)
+        $inventoryMatches = @($dossier.evidence | Where-Object {
+            (Test-SameEvidencePath ([string]$_.path) `
+                ([string]$resolvedProvenance.path)) -and
+            ([string]$_.sha256).Trim().ToLowerInvariant() -ceq
+                [string]$resolvedProvenance.sha256 -and
+            [long]$_.length -eq [long]$resolvedProvenance.length -and
+            @($_.roles) -ccontains [string]$provenanceSpec.EvidenceRole
+        })
+        if ($inventoryMatches.Count -ne 1) {
+            throw ("Promotion dossier evidence inventory does not bind verifier " +
+                "{0} with role '{1}'.") -f
+                $provenanceName, $provenanceSpec.EvidenceRole
+        }
+        $provenanceFiles += $resolvedProvenance
+    }
+
+    Assert-JsonRequiredProperties $dossier.metrics @(
+        "provided", "strict_accepted") "Promotion dossier metrics"
+    Assert-JsonTrue $dossier.metrics.provided `
+        "Promotion dossier metrics provided"
+    Assert-JsonTrue $dossier.metrics.strict_accepted `
+        "Promotion dossier metrics strict_accepted"
+
+    $sourceMatches = @($dossier.sources | Where-Object {
+        Test-SameEvidencePath ([string]$_.path) ([string]$Source.path)
+    })
+    if ($sourceMatches.Count -ne 1) {
+        throw ("Promotion dossier must contain exactly one current source " +
+            "binding for '{0}'.") -f $Source.path
+    }
+    $dossierSource = $sourceMatches[0]
+    Assert-JsonRequiredProperties $dossierSource @(
+        "path", "sha256", "object_name", "match_reasons",
+        "product_reachable", "tu_metadata_found", "extra_compile_flags") `
+        "Promotion dossier current source"
+    if ((Assert-Sha256Value $dossierSource.sha256 `
+            "Promotion dossier current source sha256") -cne
+        [string]$Source.sha256) {
+        throw "Promotion dossier current source SHA256 is stale or mismatched."
+    }
+    Assert-JsonTrue $dossierSource.product_reachable `
+        "Promotion dossier current source product_reachable"
+    if (-not ($dossierSource.tu_metadata_found -is [bool])) {
+        throw "Promotion dossier current source tu_metadata_found must be a JSON boolean."
+    }
+    $extraCompileFlags = ([string]$dossierSource.extra_compile_flags).Trim()
+    if ([bool]$dossierSource.tu_metadata_found) {
+        if ([string]::IsNullOrWhiteSpace($extraCompileFlags)) {
+            throw "Promotion dossier TU metadata row has no exceptional compile flag."
+        }
+        $flagTokens = @($extraCompileFlags -split '\s+' | Where-Object {
+            -not [string]::IsNullOrWhiteSpace($_)
+        })
+        $uniqueFlags = @($flagTokens | Select-Object -Unique)
+        if ($uniqueFlags.Count -ne $flagTokens.Count -or
+            @($flagTokens | Where-Object {
+                $_ -cne "/GX" -and $_ -cne "/Oy-"
+            }).Count -ne 0) {
+            throw ("Promotion dossier TU metadata flags may contain only one " +
+                "each of /GX and/or /Oy-.")
+        }
+    }
+    elseif (-not [string]::IsNullOrWhiteSpace($extraCompileFlags)) {
+        throw "Promotion dossier source without TU metadata has nonempty extra_compile_flags."
+    }
+    $recognizedSourceReasons = @($dossierSource.match_reasons | Where-Object {
+        [string]$_ -in @("candidate_object", "candidate_symbol", "manifest_name")
+    })
+    if ($recognizedSourceReasons.Count -eq 0) {
+        throw "Promotion dossier current source lacks a generator discovery reason."
+    }
+    $sourceEvidence = @($dossier.evidence | Where-Object {
+        (Test-SameEvidencePath ([string]$_.path) ([string]$Source.path)) -and
+        ([string]$_.sha256).Trim().ToLowerInvariant() -ceq
+            [string]$Source.sha256 -and
+        @($_.roles) -ccontains "candidate-source"
+    })
+    if ($sourceEvidence.Count -ne 1) {
+        throw "Promotion dossier evidence inventory does not bind the current candidate source."
+    }
+    $generatorEvidence = @($dossier.evidence | Where-Object {
+        (Test-SameEvidencePath ([string]$_.path) `
+            "tools/otmatch/generate-function-dossier.ps1") -and
+        ([string]$_.sha256).Trim().ToLowerInvariant() -ceq
+            $reportedGeneratorHash -and
+        @($_.roles) -ccontains "dossier-generator"
+    })
+    if ($generatorEvidence.Count -ne 1) {
+        throw "Promotion dossier evidence inventory does not bind its current generator."
+    }
+
+    $manifestMask = [string]$dossier.manifest.mask
+    $hasMask = -not [string]::IsNullOrWhiteSpace($manifestMask)
+    Assert-JsonRequiredProperties $dossier.mask_review @(
+        "original_audit_state", "paired_candidate_shape_valid",
+        "paired_candidate_shape_error", "non_import_target_identity_proven") `
+        "Promotion dossier mask review"
+    Assert-JsonTrue $dossier.mask_review.paired_candidate_shape_valid `
+        "Promotion dossier paired candidate mask shape"
+    if (-not [string]::IsNullOrWhiteSpace(
+            [string]$dossier.mask_review.paired_candidate_shape_error)) {
+        throw "Promotion dossier mask review contains a paired-shape error."
+    }
+    if ($hasMask) {
+        if ([string]$dossier.mask_review.original_audit_state -cne
+            "validated-original-operands") {
+            throw "Promotion dossier mask ranges lack a validated original audit."
+        }
+        Assert-JsonTrue $dossier.mask_review.non_import_target_identity_proven `
+            "Promotion dossier non-import masked target identity proof"
+    }
+    elseif ([string]$dossier.mask_review.original_audit_state -cne
+        "not-required-no-mask") {
+        throw "Maskless promotion dossier has an inconsistent original audit state."
+    }
+
+    $requiredChecklistIds = @(
+        "semantic.behavior", "semantic.readable_cpp",
+        "type.calling_convention", "type.layout", "abi.vc4_flags",
+        "abi.exception_model", "mask.paired_shape", "mask.original_audit",
+        "mask.target_identity", "evidence.ghidra_anchor",
+        "evidence.product_reachability", "evidence.focused_diff")
+    $checklistIds = @()
+    foreach ($item in @($dossier.checklist)) {
+        Assert-JsonObjectShape $item @("id", "category", "state", "prompt") `
+            "Promotion dossier checklist entry"
+        $id = [string]$item.id
+        $state = [string]$item.state
+        Assert-NonBlankString $item.prompt "Promotion dossier checklist prompt"
+        if (-not (Test-AllowedCompletedChecklistState $id $state $hasMask)) {
+            throw "Promotion dossier checklist '$id' is pending or failed (state '$state')."
+        }
+        $checklistIds += $id
+    }
+    Assert-ExactStringSet $checklistIds $requiredChecklistIds `
+        "Promotion dossier checklist identities"
+
+    [string[]]$warnings = @($dossier.warnings | ForEach-Object {
+        [string]$_
+    })
+    Assert-JsonObjectShape $dossier.promotion_review @(
+        "identity_key", "status", "reviewed_source_path",
+        "reviewed_source_sha256", "reviewer", "reviewed_utc", "semantic",
+        "type_layout", "abi", "mask", "warnings_disposition") `
+        "Promotion dossier promotion_review"
+    $review = $dossier.promotion_review
+    if ([string]$review.identity_key -cne $Identity -or
+        [string]$review.status -cne "passed") {
+        throw "Promotion dossier promotion_review is pending or identity-mismatched."
+    }
+    if (-not (Test-SameEvidencePath `
+            ([string]$review.reviewed_source_path) ([string]$Source.path)) -or
+        (Assert-Sha256Value $review.reviewed_source_sha256 `
+            "Promotion dossier reviewed source SHA256") -cne
+            [string]$Source.sha256) {
+        throw "Promotion dossier review does not bind the current source path/SHA256."
+    }
+    Assert-NonBlankString $review.reviewer "Promotion dossier reviewer"
+    $reviewedAt = [DateTimeOffset]::MinValue
+    if ([string]$review.reviewed_utc -notmatch '(Z|[+-][0-9]{2}:[0-9]{2})$' -or
+        -not [DateTimeOffset]::TryParse(
+            [string]$review.reviewed_utc,
+            [System.Globalization.CultureInfo]::InvariantCulture,
+            [System.Globalization.DateTimeStyles]::RoundtripKind,
+            [ref]$reviewedAt)) {
+        throw "Promotion dossier reviewed_utc must be a valid timestamp with timezone."
+    }
+    foreach ($categoryName in @("semantic", "type_layout", "abi", "mask")) {
+        $category = $review.PSObject.Properties[$categoryName].Value
+        Assert-JsonObjectShape $category @("passed", "note") `
+            "Promotion dossier $categoryName review"
+        Assert-JsonTrue $category.passed `
+            "Promotion dossier $categoryName review passed"
+        Assert-NonBlankString $category.note `
+            "Promotion dossier $categoryName review note"
+    }
+    Assert-JsonObjectShape $review.warnings_disposition @(
+        "status", "note", "resolved_warnings") `
+        "Promotion dossier warnings disposition"
+    if ([string]$review.warnings_disposition.status -cne "resolved") {
+        throw "Promotion dossier warnings disposition is pending or unresolved."
+    }
+    Assert-NonBlankString $review.warnings_disposition.note `
+        "Promotion dossier warnings disposition note"
+    [string[]]$resolvedWarnings = @(
+        $review.warnings_disposition.resolved_warnings |
+            ForEach-Object { [string]$_ })
+    Assert-ExactStringSet $resolvedWarnings $warnings `
+        "Promotion dossier resolved warnings"
+
+    return [pscustomobject][ordered]@{
+        schema_version = 1
+        identity = $Identity
+        source_path = [string]$Source.path
+        source_sha256 = [string]$Source.sha256
+        reviewer = [string]$review.reviewer
+        reviewed_utc = $reviewedAt.ToString("o")
+        warning_count = [uint64]$warnings.Count
+        checklist_count = [uint64]$requiredChecklistIds.Count
+        candidate_symbol = [string]$dossier.manifest.candidate_symbol
+        provenance_files = @($provenanceFiles)
+    }
+}
+
+function Test-FocusedPromotionResult {
+    param(
+        $File,
+        [string]$Identity,
+        $Source,
+        [string]$CheckpointId,
+        [string]$BoundaryRunId,
+        [string]$ExpectedCandidateSymbol
+    )
+
+    $artifact = Read-JsonEvidenceArtifact $File `
+        "Focused source-shape promotion evidence"
+    Assert-JsonObjectShape $artifact @(
+        "schema_version", "artifact_type", "runner", "identity", "checkpoint",
+        "source", "successful_trial", "restoration", "promotion_eligible") `
+        "Focused source-shape promotion evidence"
+    if ([int]$artifact.schema_version -ne 1 -or
+        [string]$artifact.artifact_type -cne
+            "otwin-source-shape-evidence") {
+        throw ("Focused source-shape promotion evidence must use the runner's " +
+            "schema-1 artifact type.")
+    }
+    Assert-JsonTrue $artifact.promotion_eligible `
+        "Focused source-shape promotion_eligible"
+
+    Assert-JsonObjectShape $artifact.runner @(
+        "name", "schema_version", "script_path", "script_sha256") `
+        "Focused source-shape runner provenance"
+    if ([string]$artifact.runner.name -cne
+            "otmatch-source-shape-runner" -or
+        [int]$artifact.runner.schema_version -ne 1 -or
+        -not (Test-SameEvidencePath `
+            ([string]$artifact.runner.script_path) `
+            "tools/otmatch/invoke-source-shape-variants.ps1")) {
+        throw "Focused source-shape runner provenance is not canonical schema 1."
+    }
+    $runnerPath = Join-Path $repoRoot `
+        "tools\otmatch\invoke-source-shape-variants.ps1"
+    $runnerHash = Assert-Sha256Value $artifact.runner.script_sha256 `
+        "Focused source-shape runner script SHA256"
+    if ($runnerHash -cne (Get-FileSha256Hex $runnerPath)) {
+        throw "Focused source-shape runner script SHA256 is stale."
+    }
+
+    Assert-JsonObjectShape $artifact.identity @(
+        "key", "program", "name", "original_rva") `
+        "Focused source-shape identity"
+    if ([string]$artifact.identity.key -cne $Identity) {
+        throw ("Focused source-shape identity '{0}' does not match promotion " +
+            "identity '{1}'.") -f $artifact.identity.key, $Identity
+    }
+    Assert-NonBlankString $artifact.identity.program `
+        "Focused source-shape identity program"
+    Assert-NonBlankString $artifact.identity.name `
+        "Focused source-shape identity name"
+    Assert-NonBlankString $artifact.identity.original_rva `
+        "Focused source-shape identity original_rva"
+
+    Assert-JsonObjectShape $artifact.checkpoint @(
+        "checkpoint_id", "prior_boundary_run_id") `
+        "Focused source-shape checkpoint"
+    if ([string]$artifact.checkpoint.checkpoint_id -cne $CheckpointId -or
+        [string]$artifact.checkpoint.prior_boundary_run_id -cne
+            $BoundaryRunId) {
+        throw "Focused source-shape checkpoint/prior-boundary binding is stale or mismatched."
+    }
+
+    Assert-JsonObjectShape $artifact.source @(
+        "path", "baseline_sha256", "restored_sha256") `
+        "Focused source-shape source"
+    if (-not (Test-SameEvidencePath `
+            ([string]$artifact.source.path) ([string]$Source.path))) {
+        throw "Focused source-shape source path does not match the current source."
+    }
+    $baselineSourceHash = Assert-Sha256Value `
+        $artifact.source.baseline_sha256 `
+        "Focused source-shape baseline source SHA256"
+    $restoredSourceHash = Assert-Sha256Value `
+        $artifact.source.restored_sha256 `
+        "Focused source-shape restored source SHA256"
+    if ($baselineSourceHash -cne $restoredSourceHash) {
+        throw "Focused source-shape source restoration boundary does not match its baseline."
+    }
+
+    Assert-JsonObjectShape $artifact.successful_trial @(
+        "variant", "status", "hypothesis", "meaningful", "source_sha256",
+        "candidate_symbol", "candidate_rva", "raw_diff_count",
+        "hard_diff_count", "hard_compared_bytes", "build_duration_ms",
+        "diff_duration_ms", "total_duration_ms") `
+        "Focused source-shape successful trial"
+    $trial = $artifact.successful_trial
+    if ([string]$trial.status -cne "OK") {
+        throw "Focused source-shape successful trial status is not OK."
+    }
+    Assert-NonBlankString $trial.variant `
+        "Focused source-shape successful trial variant"
+    Assert-NonBlankString $trial.hypothesis `
+        "Focused source-shape successful trial hypothesis"
+    Assert-JsonTrue $trial.meaningful `
+        "Focused source-shape successful trial meaningful"
+    if ((Assert-Sha256Value $trial.source_sha256 `
+            "Focused source-shape successful trial source SHA256") -cne
+        [string]$Source.sha256) {
+        throw "Focused source-shape successful trial does not bind the current source SHA256."
+    }
+    if ([string]$trial.candidate_symbol -cne $ExpectedCandidateSymbol) {
+        throw ("Focused source-shape successful trial candidate symbol '{0}' " +
+            "does not match dossier manifest symbol '{1}'.") -f
+            $trial.candidate_symbol, $ExpectedCandidateSymbol
+    }
+    Assert-NonBlankString $trial.candidate_rva `
+        "Focused source-shape successful trial candidate RVA"
+    if ([long]$trial.hard_diff_count -ne 0 -or
+        [long]$trial.hard_compared_bytes -le 0 -or
+        [long]$trial.raw_diff_count -lt 0) {
+        throw "Focused source-shape successful trial does not prove a zero-hard-residual comparison."
+    }
+    foreach ($timingName in @(
+            "build_duration_ms", "diff_duration_ms", "total_duration_ms")) {
+        if ([long]$trial.PSObject.Properties[$timingName].Value -lt 0) {
+            throw "Focused source-shape successful trial $timingName is invalid."
+        }
+    }
+
+    Assert-JsonObjectShape $artifact.restoration @(
+        "attempted", "passed", "used_trusted_graph",
+        "baseline_candidate_normalized_sha256",
+        "restored_candidate_normalized_sha256",
+        "baseline_map_normalized_sha256", "restored_map_normalized_sha256",
+        "baseline_object_sha256", "restored_object_sha256") `
+        "Focused source-shape restoration"
+    $restoration = $artifact.restoration
+    Assert-JsonTrue $restoration.attempted `
+        "Focused source-shape restoration attempted"
+    Assert-JsonTrue $restoration.passed `
+        "Focused source-shape restoration passed"
+    if (-not ($restoration.used_trusted_graph -is [bool]) -or
+        [bool]$restoration.used_trusted_graph) {
+        throw "Focused source-shape restoration must use a non-trusting graph validation."
+    }
+    foreach ($boundary in @(
+            [pscustomobject]@{
+                Name = "candidate-normalized"
+                Baseline = "baseline_candidate_normalized_sha256"
+                Restored = "restored_candidate_normalized_sha256"
+            },
+            [pscustomobject]@{
+                Name = "map-normalized"
+                Baseline = "baseline_map_normalized_sha256"
+                Restored = "restored_map_normalized_sha256"
+            },
+            [pscustomobject]@{
+                Name = "object"
+                Baseline = "baseline_object_sha256"
+                Restored = "restored_object_sha256"
+            })) {
+        $baselineHash = Assert-Sha256Value `
+            $restoration.PSObject.Properties[$boundary.Baseline].Value `
+            "Focused source-shape baseline $($boundary.Name) SHA256"
+        $restoredHash = Assert-Sha256Value `
+            $restoration.PSObject.Properties[$boundary.Restored].Value `
+            "Focused source-shape restored $($boundary.Name) SHA256"
+        if ($baselineHash -cne $restoredHash) {
+            throw ("Focused source-shape restored {0} does not match its " +
+                "baseline boundary.") -f $boundary.Name
+        }
+    }
+
+    return [pscustomobject][ordered]@{
+        schema_version = 1
+        runner_sha256 = $runnerHash
+        identity = $Identity
+        checkpoint_id = $CheckpointId
+        prior_boundary_run_id = $BoundaryRunId
+        source_path = [string]$Source.path
+        source_sha256 = [string]$Source.sha256
+        candidate_symbol = [string]$trial.candidate_symbol
+        variant = [string]$trial.variant
+        hard_diff_count = [long]$trial.hard_diff_count
+        hard_compared_bytes = [long]$trial.hard_compared_bytes
+        restoration_passed = $true
+    }
+}
+
+function Read-PromotionEvidence {
+    param(
+        [string]$EvidencePath,
+        [string]$RequiredCheckpointId,
+        [string]$RequiredBoundaryRunId,
+        [string[]]$RequiredIdentities
+    )
+
+    $documentFile = Get-SafePromotionEvidenceFile `
+        $EvidencePath "document"
+    try {
+        $document = Get-Content -LiteralPath $documentFile.absolute_path -Raw |
+            ConvertFrom-Json
+    }
+    catch {
+        throw "Promotion evidence JSON could not be parsed: $($_.Exception.Message)"
+    }
+    Assert-JsonObjectShape $document @(
+        "schema_version",
+        "checkpoint_id",
+        "prior_boundary_run_id",
+        "promotions") "Promotion evidence document"
+    if ([int]$document.schema_version -ne 1) {
+        throw "Unsupported promotion evidence schema; expected schema_version 1."
+    }
+    if ([string]$document.checkpoint_id -cne $RequiredCheckpointId) {
+        throw ("Promotion evidence checkpoint_id '{0}' does not match '{1}'." -f
+            $document.checkpoint_id, $RequiredCheckpointId)
+    }
+    if ([string]$document.prior_boundary_run_id -cne $RequiredBoundaryRunId) {
+        throw ("Promotion evidence prior_boundary_run_id '{0}' does not match " +
+            "the prior passed ancestral boundary '{1}'.") -f
+            $document.prior_boundary_run_id, $RequiredBoundaryRunId
+    }
+
+    $requiredEntryProperties = @(
+        "identity",
+        "dossier_path", "dossier_sha256",
+        "source_path", "source_sha256",
+        "focused_result_path", "focused_result_sha256",
+        "semantic_review_passed", "type_review_passed",
+        "abi_review_passed", "mask_review_passed")
+    $identitySet = New-Object 'System.Collections.Generic.HashSet[string]' `
+        ([System.StringComparer]::Ordinal)
+    $caseFoldedIdentitySet = New-Object 'System.Collections.Generic.HashSet[string]' `
+        ([System.StringComparer]::OrdinalIgnoreCase)
+    $entries = @($document.promotions)
+    foreach ($entry in $entries) {
+        Assert-JsonObjectShape $entry $requiredEntryProperties `
+            "Promotion evidence entry"
+        $identity = [string]$entry.identity
+        Assert-CanonicalPromotionIdentity $identity "Promotion evidence identity"
+        if (-not $identitySet.Add($identity)) {
+            throw "Promotion evidence contains duplicate identity '$identity'."
+        }
+        if (-not $caseFoldedIdentitySet.Add($identity)) {
+            throw "Promotion evidence contains an ambiguous identity '$identity'."
+        }
+
+        foreach ($reviewName in @(
+                "semantic_review_passed",
+                "type_review_passed",
+                "abi_review_passed",
+                "mask_review_passed")) {
+            $reviewValue = $entry.PSObject.Properties[$reviewName].Value
+            if (-not ($reviewValue -is [bool]) -or -not [bool]$reviewValue) {
+                throw "Promotion evidence '$identity' requires $reviewName=true."
+            }
+        }
+    }
+
+    [string[]]$reportedIdentities = @($identitySet)
+    [Array]::Sort($reportedIdentities, [System.StringComparer]::Ordinal)
+    [string[]]$expectedIdentities = @($RequiredIdentities)
+    [Array]::Sort($expectedIdentities, [System.StringComparer]::Ordinal)
+    if (($reportedIdentities -join "`n") -cne
+        ($expectedIdentities -join "`n")) {
+        $missing = @($expectedIdentities | Where-Object {
+            -not ($reportedIdentities -ccontains $_)
+        })
+        $extra = @($reportedIdentities | Where-Object {
+            -not ($expectedIdentities -ccontains $_)
+        })
+        throw ("Promotion evidence identity set is not exact (missing: {0}; extra: {1})." -f
+            $(if ($missing.Count -eq 0) { "none" } else { $missing -join ", " }),
+            $(if ($extra.Count -eq 0) { "none" } else { $extra -join ", " }))
+    }
+
+    $dossierOwners = @{}
+    $focusedResultOwners = @{}
+    $bindings = @()
+    foreach ($entry in $entries) {
+        $identity = [string]$entry.identity
+        $dossier = Get-SafePromotionEvidenceFile `
+            ([string]$entry.dossier_path) "dossier" `
+            ([string]$entry.dossier_sha256)
+        $source = Get-SafePromotionEvidenceFile `
+            ([string]$entry.source_path) "source" `
+            ([string]$entry.source_sha256)
+        $focusedResult = Get-SafePromotionEvidenceFile `
+            ([string]$entry.focused_result_path) "focused result" `
+            ([string]$entry.focused_result_sha256)
+        if (@($dossier.path, $source.path, $focusedResult.path |
+                Select-Object -Unique).Count -ne 3) {
+            throw "Promotion evidence '$identity' must bind three distinct evidence files."
+        }
+        if (@($dossier.path, $source.path, $focusedResult.path) -ccontains
+            [string]$documentFile.path) {
+            throw "Promotion evidence '$identity' cannot use its JSON document as a bound evidence file."
+        }
+
+        $dossierKey = $dossier.path.ToLowerInvariant()
+        if ($dossierOwners.ContainsKey($dossierKey)) {
+            throw ("Promotion dossier '{0}' is reused across identities '{1}' " +
+                "and '{2}'; schema-1 dossiers bind exactly one identity.") -f
+                $dossier.path, $dossierOwners[$dossierKey], $identity
+        }
+        $dossierOwners[$dossierKey] = $identity
+        $focusedResultKey = $focusedResult.path.ToLowerInvariant()
+        if ($focusedResultOwners.ContainsKey($focusedResultKey)) {
+            throw ("Focused source-shape artifact '{0}' is reused across " +
+                "identities '{1}' and '{2}'; schema-1 focused artifacts bind " +
+                "exactly one identity.") -f
+                $focusedResult.path,
+                $focusedResultOwners[$focusedResultKey], $identity
+        }
+        $focusedResultOwners[$focusedResultKey] = $identity
+
+        $dossierValidation = Test-PromotionDossier `
+            $dossier $identity $source
+        $focusedValidation = Test-FocusedPromotionResult `
+            $focusedResult $identity $source $RequiredCheckpointId `
+            $RequiredBoundaryRunId $dossierValidation.candidate_symbol
+
+        $bindings += [pscustomobject][ordered]@{
+            identity = $identity
+            dossier = $dossier
+            dossier_validation = $dossierValidation
+            source = $source
+            focused_result = $focusedResult
+            focused_result_validation = $focusedValidation
+            semantic_review_passed = $true
+            type_review_passed = $true
+            abi_review_passed = $true
+            mask_review_passed = $true
+        }
+    }
+
+    return [pscustomobject][ordered]@{
+        supplied = $true
+        repository_relative_path = $documentFile.path
+        absolute_path = $documentFile.absolute_path
+        sha256 = $documentFile.sha256
+        schema_version = 1
+        checkpoint_id = $RequiredCheckpointId
+        prior_boundary_run_id = $RequiredBoundaryRunId
+        identity_count = [uint64]$reportedIdentities.Count
+        identity_sha256 = Get-TextSha256Hex $reportedIdentities
+        identities = @($reportedIdentities)
+        bindings = @($bindings)
+        validated = $true
+        status = "passed"
+        error = ""
+        end_verified = $false
+        end_error = ""
+    }
+}
+
+function Invoke-PromotionDeltaEvidenceCheck {
+    param(
+        $CurrentSummary,
+        $BoundaryRun,
+        [long]$RequiredInstructionGain,
+        [string]$EvidencePath,
+        [string]$RequiredCheckpointId,
+        $Run
+    )
+
+    try {
+        if ($null -eq $BoundaryRun -or $null -eq $BoundaryRun.metrics_summary) {
+            throw "No prior passed ancestral metrics boundary is available for promotion validation."
+        }
+        $beforeInstructions =
+            [uint64]$BoundaryRun.metrics_summary.strict.accepted_instructions
+        $afterInstructions = [uint64]$CurrentSummary.strict.accepted_instructions
+        if ($afterInstructions -lt $beforeInstructions) {
+            throw "Strict accepted instructions regressed before promotion delta validation."
+        }
+        $instructionGain = [uint64]($afterInstructions - $beforeInstructions)
+
+        $boundaryIdentities = New-Object `
+            'System.Collections.Generic.HashSet[string]' `
+            ([System.StringComparer]::Ordinal)
+        foreach ($identityValue in @(
+                $BoundaryRun.metrics_summary.strict.accepted_identities)) {
+            $identity = [string]$identityValue
+            Assert-CanonicalPromotionIdentity $identity `
+                "Prior boundary accepted identity"
+            [void]$boundaryIdentities.Add($identity)
+        }
+        $newIdentities = @()
+        foreach ($identityValue in @($CurrentSummary.strict.accepted_identities)) {
+            $identity = [string]$identityValue
+            Assert-CanonicalPromotionIdentity $identity `
+                "Current accepted identity"
+            if (-not $boundaryIdentities.Contains($identity)) {
+                $newIdentities += $identity
+            }
+        }
+        [string[]]$newIdentityArray = @($newIdentities)
+        [Array]::Sort($newIdentityArray, [System.StringComparer]::Ordinal)
+
+        $Run.promotion_delta.prior_boundary_run_id = [string]$BoundaryRun.run_id
+        $Run.promotion_delta.prior_boundary_checkpoint_id =
+            [string]$BoundaryRun.checkpoint_id
+        $Run.promotion_delta.accepted_instructions_before = $beforeInstructions
+        $Run.promotion_delta.accepted_instructions_after = $afterInstructions
+        $Run.promotion_delta.accepted_instruction_gain = $instructionGain
+        $Run.promotion_delta.new_identity_count =
+            [uint64]$newIdentityArray.Count
+        $Run.promotion_delta.new_identity_sha256 =
+            Get-TextSha256Hex $newIdentityArray
+        $Run.promotion_delta.new_identities = @($newIdentityArray)
+
+        if ($newIdentityArray.Count -eq 0 -and $instructionGain -ne 0) {
+            throw ("Metrics summary is inconsistent: accepted instructions gained " +
+                "{0}, but no newly accepted identity exists relative to the prior " +
+                "passed ancestral boundary.") -f $instructionGain
+        }
+
+        if ($instructionGain -lt [uint64]$RequiredInstructionGain) {
+            throw ("Accepted-instruction gain {0} is below required minimum {1} " +
+                "relative to prior passed ancestral checkpoint '{2}'.") -f
+                $instructionGain, $RequiredInstructionGain,
+                $BoundaryRun.checkpoint_id
+        }
+
+        if ($newIdentityArray.Count -ne 0 -and
+            [string]::IsNullOrWhiteSpace($EvidencePath)) {
+            throw ("Promotion evidence is required for {0} newly accepted " +
+                "identity/identities.") -f $newIdentityArray.Count
+        }
+
+        if (-not [string]::IsNullOrWhiteSpace($EvidencePath)) {
+            $evidenceDocument = Get-SafePromotionEvidenceFile `
+                $EvidencePath "document"
+            $Run.promotion_evidence.repository_relative_path =
+                $evidenceDocument.path
+            $Run.promotion_evidence.absolute_path =
+                $evidenceDocument.absolute_path
+            $Run.promotion_evidence.sha256 = $evidenceDocument.sha256
+            $Run.promotion_evidence.status = "validating"
+            $Run.promotion_evidence = Read-PromotionEvidence `
+                $EvidencePath $RequiredCheckpointId `
+                ([string]$BoundaryRun.run_id) $newIdentityArray
+        }
+        else {
+            $Run.promotion_evidence.status = "not-required"
+        }
+        $Run.promotion_delta.status = "passed"
+        $Run.promotion_delta.error = ""
+
+        $lines = @(
+            ("Prior passed ancestral boundary: {0} ({1})" -f
+                $BoundaryRun.checkpoint_id, $BoundaryRun.run_id),
+            ("Accepted-instruction gain: {0} (required: {1})" -f
+                $instructionGain, $RequiredInstructionGain),
+            ("New accepted identities: {0} (sha256: {1})" -f
+                $newIdentityArray.Count,
+                $Run.promotion_delta.new_identity_sha256))
+        if ([bool]$Run.promotion_evidence.validated) {
+            $lines += ("Promotion evidence validated: {0} ({1})" -f
+                $Run.promotion_evidence.repository_relative_path,
+                $Run.promotion_evidence.sha256)
+        }
+        else {
+            $lines += "Promotion evidence: not required (no new accepted identities)."
+        }
+        return $lines
+    }
+    catch {
+        $Run.promotion_delta.status = "failed"
+        $Run.promotion_delta.error = $_.Exception.Message
+        if (-not [bool]$Run.promotion_evidence.validated) {
+            $Run.promotion_evidence.status = "failed"
+            $Run.promotion_evidence.error = $_.Exception.Message
+        }
+        throw
+    }
+}
+
+function Assert-PromotionEvidenceEndBoundary {
+    param($Evidence)
+
+    if ($null -eq $Evidence -or -not [bool]$Evidence.validated) {
+        return
+    }
+    try {
+        [void](Get-SafePromotionEvidenceFile `
+            ([string]$Evidence.repository_relative_path) "document" `
+            ([string]$Evidence.sha256))
+        foreach ($binding in @($Evidence.bindings)) {
+            [void](Get-SafePromotionEvidenceFile `
+                ([string]$binding.dossier.path) "dossier" `
+                ([string]$binding.dossier.sha256))
+            [void](Get-SafePromotionEvidenceFile `
+                ([string]$binding.source.path) "source" `
+                ([string]$binding.source.sha256))
+            [void](Get-SafePromotionEvidenceFile `
+                ([string]$binding.focused_result.path) "focused result" `
+                ([string]$binding.focused_result.sha256))
+            foreach ($provenance in @(
+                    $binding.dossier_validation.provenance_files)) {
+                [void](Get-SafePromotionProvenanceFile `
+                    ([string]$provenance.path) `
+                    ([string]$provenance.sha256) `
+                    ([long]$provenance.length) `
+                    ([string]$provenance.role))
+            }
+        }
+        $Evidence.end_verified = $true
+        $Evidence.end_error = ""
+    }
+    catch {
+        $Evidence.end_verified = $false
+        $Evidence.end_error = $_.Exception.Message
+        throw ("Promotion evidence changed or escaped its repository boundary " +
+            "during execution: {0}") -f $_.Exception.Message
+    }
+}
+
 function Test-OriginalAssetPath {
     param([string]$Path)
 
@@ -903,6 +2113,12 @@ function Invoke-InternalStep {
         "repository-boundary" {
             $lines = @(Invoke-RepositoryBoundaryCheck)
         }
+        "promotion-delta-evidence" {
+            $lines = @(Invoke-PromotionDeltaEvidenceCheck `
+                $run.metrics_summary $priorBoundaryRun `
+                $MinimumInstructionGain $promotionEvidenceRelative `
+                $CheckpointId $run)
+        }
         default {
             throw "Unknown internal recovery-wave step '$($Step.name)'."
         }
@@ -920,6 +2136,40 @@ function Invoke-InternalStep {
 
 if ($SessionId -notmatch '^[A-Za-z0-9][A-Za-z0-9._-]*$') {
     throw "SessionId must contain only letters, digits, dot, underscore, or hyphen and may not begin with punctuation."
+}
+
+$promotionEvidenceRelative = ""
+$promotionEvidenceAbsolute = ""
+if (-not [string]::IsNullOrWhiteSpace($PromotionEvidencePath)) {
+    if ([System.IO.Path]::IsPathRooted($PromotionEvidencePath)) {
+        throw "PromotionEvidencePath must be repository-relative: '$PromotionEvidencePath'."
+    }
+    $evidenceSegments = @(
+        $PromotionEvidencePath.Replace('\', '/').Split('/') |
+            Where-Object { $_ -ne "" })
+    if ($evidenceSegments.Count -eq 0 -or
+        @($evidenceSegments | Where-Object {
+            $_ -eq "." -or $_ -eq ".."
+        }).Count -ne 0) {
+        throw "PromotionEvidencePath is not canonical: '$PromotionEvidencePath'."
+    }
+    $promotionEvidenceAbsolute = Get-ContainedRepoPath `
+        $PromotionEvidencePath "PromotionEvidencePath"
+    $repoPrefix = $repoRoot.TrimEnd('\', '/') +
+        [System.IO.Path]::DirectorySeparatorChar
+    $promotionEvidenceRelative =
+        $promotionEvidenceAbsolute.Substring($repoPrefix.Length).Replace('\', '/')
+    if ([System.IO.Path]::GetExtension(
+            $promotionEvidenceRelative).ToLowerInvariant() -cne ".json") {
+        throw "PromotionEvidencePath must name a JSON file: '$PromotionEvidencePath'."
+    }
+    $promotionEvidenceLower = $promotionEvidenceRelative.ToLowerInvariant()
+    if ($promotionEvidenceLower -match '^(sample|originals|vc4|build)/' -or
+        ($promotionEvidenceLower -match '^resources/otwin32/' -and
+            $promotionEvidenceLower -cne 'resources/otwin32/readme.md')) {
+        throw ("PromotionEvidencePath points into an original/generated payload " +
+            "tree: '$promotionEvidenceRelative'.")
+    }
 }
 
 $outputRootAbsolute = Get-ContainedRepoPath $OutputRoot "OutputRoot"
@@ -974,6 +2224,10 @@ $metricsContractScript = Join-Path $PSScriptRoot "test-progress-metrics-contract
 $buildCacheContractScript = Join-Path $PSScriptRoot "test-build-cache-contract.ps1"
 $wipQueueContractScript = Join-Path $PSScriptRoot "test-wip-queue-contract.ps1"
 $recoveryWaveContractScript = Join-Path $PSScriptRoot "test-recovery-wave-contract.ps1"
+$dossierGeneratorScript = Join-Path $PSScriptRoot "generate-function-dossier.ps1"
+$dossierContractScript = Join-Path $PSScriptRoot "test-function-dossier-contract.ps1"
+$sourceShapeRunnerScript = Join-Path $PSScriptRoot `
+    "invoke-source-shape-variants.ps1"
 $gateToolPaths = [ordered]@{
     orchestrator = $PSCommandPath
     build_candidates = $buildCandidateScript
@@ -988,6 +2242,9 @@ $gateToolPaths = [ordered]@{
     build_cache_contract = $buildCacheContractScript
     wip_queue_contract = $wipQueueContractScript
     recovery_wave_contract = $recoveryWaveContractScript
+    dossier_generator = $dossierGeneratorScript
+    dossier_contract = $dossierContractScript
+    source_shape_runner = $sourceShapeRunnerScript
 }
 
 $steps = New-Object System.Collections.ArrayList
@@ -1041,6 +2298,12 @@ if ($MinimumInstructionPercent -gt 0.0) {
 [void]$steps.Add((New-ProcessStep "report-progress-metrics" "verification" `
     $PowerShellExecutable $metricsArguments))
 
+if ($Phase -eq "promotion-wave" -or $Phase -eq "final") {
+    [void]$steps.Add((New-InternalStep `
+        "promotion-delta-evidence" "promotion-evidence" `
+        "internal: enforce instruction gain and exact reviewed promotion evidence"))
+}
+
 [void]$steps.Add((New-ProcessStep "build-product-exe" "product" $PowerShellExecutable @(
     "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", $productBuildScript,
     "-Target", "Oregon32Exe", "-ExeGraph", "Product",
@@ -1078,6 +2341,8 @@ if ($Phase -eq "final") {
         "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", $wipQueueContractScript)))
     [void]$steps.Add((New-ProcessStep "test-recovery-wave-contract" "repository-test" $PowerShellExecutable @(
         "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", $recoveryWaveContractScript)))
+    [void]$steps.Add((New-ProcessStep "test-function-dossier-contract" "repository-test" $PowerShellExecutable @(
+        "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", $dossierContractScript)))
     [void]$steps.Add((New-ProcessStep "cmake-build" "repository-test" "cmake" @(
         "--build", $BuildDirectory)))
     [void]$steps.Add((New-ProcessStep "ctest" "repository-test" "ctest" @(
@@ -1099,8 +2364,11 @@ $sessionLock = Enter-SessionLock `
 try {
 if (Test-Path -LiteralPath $ledgerPath -PathType Leaf) {
     $ledger = Get-Content -LiteralPath $ledgerPath -Raw | ConvertFrom-Json
-    if ([int]$ledger.schema_version -ne 3) {
-        throw "Unsupported recovery-wave ledger schema in '$ledgerPath'."
+    if ([int]$ledger.schema_version -ne 4) {
+        throw ("Unsupported recovery-wave ledger schema in '{0}': found {1}, " +
+            "expected 4. Start a new SessionId with a clean executed baseline; " +
+            "older ledgers are intentionally not migrated.") -f
+            $ledgerPath, $ledger.schema_version
     }
     if ([string]$ledger.session_id -cne $SessionId) {
         throw "Recovery-wave ledger session mismatch in '$ledgerPath'."
@@ -1114,7 +2382,7 @@ if (Test-Path -LiteralPath $ledgerPath -PathType Leaf) {
 else {
     $priorRuns = @()
     $ledger = [pscustomobject][ordered]@{
-        schema_version = 3
+        schema_version = 4
         session_id = $SessionId
         execution_requires_explicit_switch = $true
         repo_root = $repoRoot
@@ -1237,6 +2505,7 @@ $run = [pscustomobject][ordered]@{
     product_directory = $productDirectoryAbsolute
     log_directory = $logDirectory
     minimum_instruction_percent = $MinimumInstructionPercent
+    minimum_instruction_gain = $MinimumInstructionGain
     git_snapshot_captured = [bool]$Execute
     git_commit_sha = $gitSnapshot.Commit
     worktree_state_sha256 = $gitSnapshot.WorktreeStateSha256
@@ -1258,6 +2527,57 @@ $run = [pscustomobject][ordered]@{
     prior_boundary_run_id = $priorBoundaryRunId
     gate_snapshot = $gateSnapshot
     metrics_summary = $null
+    promotion_delta = [pscustomobject][ordered]@{
+        prior_boundary_run_id = $priorBoundaryRunId
+        prior_boundary_checkpoint_id = if ($null -eq $priorBoundaryRun) {
+            ""
+        }
+        else {
+            [string]$priorBoundaryRun.checkpoint_id
+        }
+        accepted_instructions_before = $null
+        accepted_instructions_after = $null
+        accepted_instruction_gain = $null
+        new_identity_count = $null
+        new_identity_sha256 = ""
+        new_identities = @()
+        status = if ($Phase -eq "baseline") {
+            "not-applicable"
+        }
+        elseif ($Execute) {
+            "pending"
+        }
+        else {
+            "planned"
+        }
+        error = ""
+    }
+    promotion_evidence = [pscustomobject][ordered]@{
+        supplied = -not [string]::IsNullOrWhiteSpace($promotionEvidenceRelative)
+        repository_relative_path = $promotionEvidenceRelative
+        absolute_path = $promotionEvidenceAbsolute
+        sha256 = ""
+        schema_version = $null
+        checkpoint_id = $CheckpointId
+        prior_boundary_run_id = $priorBoundaryRunId
+        identity_count = $null
+        identity_sha256 = ""
+        identities = @()
+        bindings = @()
+        validated = $false
+        status = if ($Phase -eq "baseline") {
+            "not-applicable"
+        }
+        elseif ($Execute) {
+            "pending"
+        }
+        else {
+            "planned"
+        }
+        error = ""
+        end_verified = $false
+        end_error = ""
+    }
     mode = if ($Execute) { "execute" } else { "plan" }
     status = if ($Execute) { "running" } else { "planned" }
     started_utc = $runStarted.ToString("o")
@@ -1394,6 +2714,7 @@ finally {
                 throw ("Recovery gate/input semantics changed during checkpoint " +
                     "execution; discard this checkpoint and rerun it.")
             }
+            Assert-PromotionEvidenceEndBoundary $run.promotion_evidence
         }
     }
     catch {

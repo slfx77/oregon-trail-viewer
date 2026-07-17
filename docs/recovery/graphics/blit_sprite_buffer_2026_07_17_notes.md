@@ -6,9 +6,10 @@ Target: `Oregon32.exe` RVA `0x000106e0`, size `0xc7` (199 bytes,
 The strict Product source is
 `src/otwin/graphics/sprite_blitter_runtime.cpp`, candidate
 `SpriteBlitter_00410660_Product::OtBlitSpriteBuffer_Product_004106e0`.
-The current verifier reports 39/199 raw differences.  Mask `188-191` covers
-only the complete final `StretchDIBits` IAT operand, leaving 35/195 strict
-hard differences.
+The current verifier reports 39/199 raw differences, all of which are hard.
+The candidate's final `StretchDIBits` IAT operand is real, but it moved away
+from original offsets `188-191`; paired operand validation therefore rejects
+that historical mask.
 
 The older TailG/TailQ exact result is deliberately not credited: it existed
 only in a multi-variant recovery TU and depended on that translation-unit
