@@ -3,15 +3,16 @@
 `OtTradeOfferDialogProc_0000d580` remains an honest Product C++ WIP. The
 retained implementation is
 `src/otwin/trade/trade_offer_dialog_runtime.cpp` at SHA-256
-`5a71f886a0c5a75fa56d829b7336199bc5b862d1a776d94cb7f89f5a1f3376b8`.
+`392e6f7f62cc3360461bd1abb3a68db35e0108ae367bb4acab11e23d9145e9ac`.
 The manifest requests `0x94b` / 2379 bytes at Oregon32.exe RVA `0x0000d580`,
 using candidate symbol `_OtTradeOfferDialogProc_0040d580_ProductWip@16`.
 There is no mask, so every raw difference is also a hard difference.
 
-The retained baseline has `2132/2379` raw and hard differing bytes. The best
-focused source shape reduced that to `1821/2379`, but it was not retained:
-1821 hard differences remain and the candidate does not have full-size
-structural proof.
+Before the `55pct-v6` follow-up, the retained baseline had `2132/2379` raw and
+hard differing bytes. The authentic function-wide workspace, branch-local
+placement dimensions, and explicit draw-action topology are now retained at
+`1812/2379`. The candidate still lacks full-size structural proof, so this is
+a WIP improvement rather than a match or coverage gain.
 
 ## Focused variants
 
@@ -115,3 +116,36 @@ bytes and performed non-trusting focused rebuilds after both trial batches:
 Both evidence files correctly record `promotion_eligible=false`. No source or
 manifest change from these trials was retained, and no ASM, volatile/dead
 shaping, fake dependencies, or byte-literal oracle was used.
+
+## Retained `55pct-v6` workspace and draw-action topology
+
+The prior best workspace shape is now retained because it expresses an
+authentic function-wide message workspace, reproduces the original `0x8c`
+frame, and improves the complete maskless residual without changing behavior.
+Dialog width and height remain branch-local in the two saved-placement arms,
+which prevents VC4 from adding the incorrect `[ebp-2c]` spill.
+
+Three further ordinary-C++ variants were measured over that source:
+
+| Variant | Raw/hard residual | Result |
+| --- | ---: | --- |
+| Draw item before state fetch | `1821/2379` | Byte-neutral; not retained. |
+| Explicit action topology and shared return | `1812/2379` | Improves nine bytes; retained. |
+| Both changes | `1812/2379` | Draw-item load order remains neutral; only the action topology is retained. |
+
+The retained DRAWITEM code spells action 1 as the explicit `else` arm of
+`item_action != 1`, action 2 as the nested positive arm, pressed/default
+rendering as an `if`/`else`, and one shared handled return. This preserves the
+same visible behavior while recovering more of the original branch topology.
+The linked candidate currently occupies `0x890` bytes before the next mapped
+symbol, versus Ghidra's `0x872` non-contiguous original body and the manifest's
+`0x94b` window. Promotion therefore remains blocked on exact boundary and
+whole-body closure.
+
+Authoritative batch and retained non-trusting restoration evidence is under
+`artifacts/otmatch/sessions/55pct-v6/lanes/next-trade-offer/`. In particular,
+`focused-results.csv` records the three-variant wave and
+`retained-focused-results.evidence.json` binds the final source, object, map,
+and normalized candidate hashes. Both source-shape runs restore exactly and
+record `used_trusted_graph=false`. Do not repeat draw-item assignment order or
+function-workspace declaration-order variants without new lifetime evidence.

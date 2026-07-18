@@ -249,11 +249,16 @@ extern "C" long __stdcall OtTradeOfferDialogProc_0040d580_ProductWip(
     unsigned int wparam,
     long lparam)
 {
+    OtTradeOfferPaintStruct_0040d580 paint;
+    OtTradeOfferRect_0040d580 update_rect;
+    OtTradeOfferRect_0040d580 saved_rect;
+    OtTradeOfferRect_0040d580 parent_rect;
+    OtTradeOfferPoint_0040d580 parent_center;
+    OtTradeOfferRect_0040d580 dialog_rect;
+    TradeOfferDialogState_0040d580_Product* state;
+
     switch (message) {
     case 0x0002: { // WM_DESTROY
-        TradeOfferDialogState_0040d580_Product* state;
-        OtTradeOfferRect_0040d580 dialog_rect;
-
         state = reinterpret_cast<TradeOfferDialogState_0040d580_Product*>(
             GetWindowLongA(dialog, 8));
         GetWindowRect(dialog, &dialog_rect);
@@ -267,8 +272,6 @@ extern "C" long __stdcall OtTradeOfferDialogProc_0040d580_ProductWip(
     }
 
     case 0x000f: { // WM_PAINT
-        TradeOfferDialogState_0040d580_Product* state;
-        OtTradeOfferPaintStruct_0040d580 paint;
         OtTradeOfferHandle_0040d580 dc;
 
         g_appBusyCursorActive_Product_004034d0 = 1;
@@ -297,7 +300,6 @@ extern "C" long __stdcall OtTradeOfferDialogProc_0040d580_ProductWip(
     }
 
     case 0x0014: { // WM_ERASEBKGND
-        OtTradeOfferRect_0040d580 update_rect;
         OtTradeOfferHandle_0040d580 dc;
 
         dc = reinterpret_cast<OtTradeOfferHandle_0040d580>(wparam);
@@ -318,7 +320,6 @@ extern "C" long __stdcall OtTradeOfferDialogProc_0040d580_ProductWip(
             reinterpret_cast<OtTradeOfferHandle_0040d580>(wparam));
 
     case 0x002b: { // WM_DRAWITEM
-        TradeOfferDialogState_0040d580_Product* state;
         OtTradeOfferDrawItem_0040d580* draw_item;
 
         state = reinterpret_cast<TradeOfferDialogState_0040d580_Product*>(
@@ -327,47 +328,45 @@ extern "C" long __stdcall OtTradeOfferDialogProc_0040d580_ProductWip(
         RealizePalette(draw_item->dc);
         SelectPalette(draw_item->dc, g_gamePalette, 0);
 
-        if (draw_item->item_action == 1) {
-            if (wparam == 0x12c) {
-                reinterpret_cast<PositionedBitmap_0040b7b0_Semantic*>(
-                    &state->okay_default)->
-                        OtBlitWrappedPositionedBitmap_0040b7b0_Semantic(
-                            draw_item->dc, 0, 0);
-            } else if (wparam == 0x134) {
-                reinterpret_cast<PositionedBitmap_0040b7b0_Semantic*>(
-                    &state->yes_default)->
-                        OtBlitWrappedPositionedBitmap_0040b7b0_Semantic(
-                            draw_item->dc, 0, 0);
-            } else if (wparam == 0x135) {
-                reinterpret_cast<PositionedBitmap_0040b7b0_Semantic*>(
-                    &state->no_default)->
-                        OtBlitWrappedPositionedBitmap_0040b7b0_Semantic(
-                            draw_item->dc, 0, 0);
-            }
-            return 1;
-        }
-
-        if (draw_item->item_action == 2) {
-            if ((draw_item->item_state & 1) != 0) {
-                if (wparam == 0x12c) {
-                    reinterpret_cast<PositionedBitmap_0040b7b0_Semantic*>(
-                        &state->okay_pressed)->
-                            OtBlitWrappedPositionedBitmap_0040b7b0_Semantic(
-                                draw_item->dc, 0, 0);
-                } else if (wparam == 0x134) {
-                    reinterpret_cast<PositionedBitmap_0040b7b0_Semantic*>(
-                        &state->yes_pressed)->
-                            OtBlitWrappedPositionedBitmap_0040b7b0_Semantic(
-                                draw_item->dc, 0, 0);
-                } else if (wparam == 0x135) {
-                    reinterpret_cast<PositionedBitmap_0040b7b0_Semantic*>(
-                        &state->no_pressed)->
-                            OtBlitWrappedPositionedBitmap_0040b7b0_Semantic(
-                                draw_item->dc, 0, 0);
+        if (draw_item->item_action != 1) {
+            if (draw_item->item_action == 2) {
+                if ((draw_item->item_state & 1) != 0) {
+                    if (wparam == 0x12c) {
+                        reinterpret_cast<PositionedBitmap_0040b7b0_Semantic*>(
+                            &state->okay_pressed)->
+                                OtBlitWrappedPositionedBitmap_0040b7b0_Semantic(
+                                    draw_item->dc, 0, 0);
+                    } else if (wparam == 0x134) {
+                        reinterpret_cast<PositionedBitmap_0040b7b0_Semantic*>(
+                            &state->yes_pressed)->
+                                OtBlitWrappedPositionedBitmap_0040b7b0_Semantic(
+                                    draw_item->dc, 0, 0);
+                    } else if (wparam == 0x135) {
+                        reinterpret_cast<PositionedBitmap_0040b7b0_Semantic*>(
+                            &state->no_pressed)->
+                                OtBlitWrappedPositionedBitmap_0040b7b0_Semantic(
+                                    draw_item->dc, 0, 0);
+                    }
+                } else {
+                    if (wparam == 0x12c) {
+                        reinterpret_cast<PositionedBitmap_0040b7b0_Semantic*>(
+                            &state->okay_default)->
+                                OtBlitWrappedPositionedBitmap_0040b7b0_Semantic(
+                                    draw_item->dc, 0, 0);
+                    } else if (wparam == 0x134) {
+                        reinterpret_cast<PositionedBitmap_0040b7b0_Semantic*>(
+                            &state->yes_default)->
+                                OtBlitWrappedPositionedBitmap_0040b7b0_Semantic(
+                                    draw_item->dc, 0, 0);
+                    } else if (wparam == 0x135) {
+                        reinterpret_cast<PositionedBitmap_0040b7b0_Semantic*>(
+                            &state->no_default)->
+                                OtBlitWrappedPositionedBitmap_0040b7b0_Semantic(
+                                    draw_item->dc, 0, 0);
+                    }
                 }
-                return 1;
             }
-
+        } else {
             if (wparam == 0x12c) {
                 reinterpret_cast<PositionedBitmap_0040b7b0_Semantic*>(
                     &state->okay_default)->
@@ -389,11 +388,6 @@ extern "C" long __stdcall OtTradeOfferDialogProc_0040d580_ProductWip(
     }
 
     case 0x0110: { // WM_INITDIALOG
-        TradeOfferDialogState_0040d580_Product* state;
-        OtTradeOfferRect_0040d580 dialog_rect;
-        OtTradeOfferRect_0040d580 saved_rect;
-        OtTradeOfferRect_0040d580 parent_rect;
-        OtTradeOfferPoint_0040d580 parent_center;
         unsigned int horizontal_base_units;
         unsigned int vertical_base_units;
         int dialog_width;
@@ -416,8 +410,6 @@ extern "C" long __stdcall OtTradeOfferDialogProc_0040d580_ProductWip(
             vertical_base_units);
 
         GetWindowRect(dialog, &dialog_rect);
-        dialog_width = dialog_rect.right - dialog_rect.left;
-        dialog_height = dialog_rect.bottom - dialog_rect.top;
         if (OtLoadSavedDialogPlacement_00401110_RealCpp(
                 kTradeOfferDialogPlacementKey_0040d580,
                 &saved_rect) == 0) {
@@ -427,10 +419,15 @@ extern "C" long __stdcall OtTradeOfferDialogProc_0040d580_ProductWip(
             parent_center.y = parent_rect.top +
                 (parent_rect.bottom - parent_rect.top) / 2;
             ClientToScreen(GetParent(dialog), &parent_center);
-            saved_rect.left = parent_center.x +
-                (dialog_rect.left - dialog_rect.right) / 2;
+            dialog_height = dialog_rect.bottom - dialog_rect.top;
+            dialog_width = dialog_rect.right - dialog_rect.left;
             saved_rect.top = parent_center.y +
                 (dialog_rect.top - dialog_rect.bottom) / 2;
+            saved_rect.left = parent_center.x +
+                (dialog_rect.left - dialog_rect.right) / 2;
+        } else {
+            dialog_height = dialog_rect.bottom - dialog_rect.top;
+            dialog_width = dialog_rect.right - dialog_rect.left;
         }
         SetWindowPos(
             dialog,
@@ -541,7 +538,6 @@ extern "C" long __stdcall OtTradeOfferDialogProc_0040d580_ProductWip(
     }
 
     case 0x0111: { // WM_COMMAND
-        TradeOfferDialogState_0040d580_Product* state;
         unsigned int command;
 
         state = reinterpret_cast<TradeOfferDialogState_0040d580_Product*>(
