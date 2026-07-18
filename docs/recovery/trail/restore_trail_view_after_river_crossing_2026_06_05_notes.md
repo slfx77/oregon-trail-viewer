@@ -214,7 +214,36 @@ river-decision, utility, and restore-view translation units.
 `RiverCrossingState_004285a0_ProductWip` thiscall member identity. Its accepted
 body remains in `utility_stubs.cpp` for stable VC4 code generation.
 
-`OtRestoreTrailViewAfterRiverCrossing_0002c180` remains WIP. Its temporary
-local owner adapter and duplicate teardown remain only for the next bounded
-canonical-call consolidation trial. The fresh verifier preserves
-`33146/64499` accepted instructions, so this foundation adds no coverage.
+`OtRestoreTrailViewAfterRiverCrossing_0002c180` remains WIP. The one bounded
+canonical-call consolidation removed its temporary owner adapter, duplicate
+`0xb0` layout, and duplicate teardown. The Product body now calls the accepted
+audio and teardown members directly; COFF `REL32` records at offsets `0x10`
+and `0x5e` prove both target identities.
+
+The consolidated function remains 343 bytes and 116 instructions. Its
+maskless linked residual is `86/343`; the same 22 complete address operands
+leave the invariant `11/255` structural residual at offsets `0xf7`, `0x100`,
+`0x103`, `0x109`, `0x11c`, `0x11f`, `0x12c`, `0x12f`, `0x13c`, `0x13f`, and
+`0x145`. Those bytes are the established EBX/EDI menu-tail register swap, so
+the semantic consolidation produced no structural improvement and the lane is
+frozen after at least 16 meaningful variants.
+
+Retained evidence:
+
+- source SHA-256:
+  `95e136e16f706ceb4af87034813a8a9a51c92eabb99f7ded61ff4d43eb84ba50`;
+- VC4 object SHA-256:
+  `aa7c3176f15e9d643d17e29d66e5502d3732f5354b0670770aaaa0e1d108d5d5`;
+- linked candidate SHA-256:
+  `1474199ee59a24bdad6c16ee0d17e9c45125eb4e94a152f9ec120d20583422a3`;
+- linked function SHA-256:
+  `49a9d557e763d6ac365d3f34421bdcf6102980554e9e282301af5fef680fb172`;
+- diagnostic:
+  `artifacts/otmatch/sessions/55pct-v10/lanes/restore-canonical-call/restore-disasm.json`.
+
+The full matcher still reports 731 accepted rows and preserves
+`33146/64499` accepted instructions, so this cleanup adds no coverage. Reopen
+only with original source/PDB/type evidence or controlled VC4 evidence that
+naturally reverses the menu-tail EBX/EDI allocation; do not repeat the
+documented declaration, lifetime, function-pointer, backend, or canonical-call
+forms.
