@@ -6,7 +6,7 @@
 
 #include <string.h>
 
-#pragma intrinsic(strcpy, strcmp)
+#pragma intrinsic(strcpy, strcmp, memset)
 
 extern "C" __declspec(dllimport) void* __stdcall GetDlgItem(
     void* dialog,
@@ -18,7 +18,7 @@ extern "C" __declspec(dllimport) int __stdcall GetWindowTextA(
 extern "C" __declspec(dllimport) int __stdcall SetWindowTextA(
     void* window,
     const char* text);
-extern "C" __declspec(dllimport) long __stdcall SendMessageA(
+extern "C" __declspec(dllimport) int __stdcall PostMessageA(
     void* window,
     unsigned int message,
     unsigned int wparam,
@@ -44,18 +44,16 @@ extern "C" void __cdecl OtFilterNumericEditText_00401000_ProductWip(
     void* dialog,
     unsigned int control_id)
 {
-    void* (__stdcall *get_dialog_item)(void*, int);
     NumericEditFilterScratch_00401000_Product scratch;
     char* cursor;
 
-    get_dialog_item = GetDlgItem;
-
-    *(long*)&scratch.filtered_text[0] = 0;
-    *(long*)&scratch.filtered_text[4] = 0;
-    *(short*)&scratch.filtered_text[8] = 0;
+    memset(
+        scratch.filtered_text,
+        0,
+        sizeof(scratch.filtered_text));
 
     GetWindowTextA(
-        get_dialog_item(dialog, (int)control_id),
+        GetDlgItem(dialog, (int)control_id),
         scratch.original_text,
         9);
     strcpy(scratch.filtered_text, scratch.original_text);
@@ -68,10 +66,10 @@ extern "C" void __cdecl OtFilterNumericEditText_00401000_ProductWip(
 
     if (strcmp(scratch.filtered_text, scratch.original_text) != 0) {
         SetWindowTextA(
-            get_dialog_item(dialog, (int)control_id),
+            GetDlgItem(dialog, (int)control_id),
             scratch.filtered_text);
-        SendMessageA(
-            get_dialog_item(dialog, (int)control_id),
+        PostMessageA(
+            GetDlgItem(dialog, (int)control_id),
             0xb7,
             0,
             0);
