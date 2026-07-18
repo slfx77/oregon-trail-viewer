@@ -38,24 +38,33 @@ struct OpenFileNameA_0040c4e0_Product {
     const char* lpTemplateName;
 };
 
-struct JourneyState_0040c4e0_Product {
-    char reserved_000[0x8e];
-    short route_segment_id;
-    char reserved_090[0xc8];
-};
-
 struct JourneyStateDefaults_0041a000_20260525 {
     void OtJourneyInitStateDefaultsMaskClosedFELTDR_0041a000();
 };
 
 struct TrailCalendarNameTriple_00419430 {
-    char day_name[0x20];
+    char day_name[5];
     char month_name[0x40];
     char year_name[0x20];
 
     TrailCalendarNameTriple_00419430* OtCopyTrailDateNameTriple_RealCpp();
     int OtMatchTrailDateNameTriple_RealCpp();
 };
+
+struct JourneyState_0040c4e0_Product {
+    char reserved_000[0x8e];
+    short route_segment_id;
+    char reserved_090[0xc8];
+
+    JourneyState_0040c4e0_Product()
+    {
+        reinterpret_cast<TrailCalendarNameTriple_00419430*>(this)->
+            OtCopyTrailDateNameTriple_RealCpp();
+    }
+};
+
+typedef char JourneyState_0040c4e0_Product_must_be_0x158_bytes[
+    sizeof(JourneyState_0040c4e0_Product) == 0x158 ? 1 : -1];
 #pragma pack(pop)
 
 extern "C" JourneyState_0040c4e0_Product* g_journeyState;
@@ -200,7 +209,6 @@ extern "C" int __cdecl OtLoadSavedGameFromDialog_0000c4e0_Wip(
         OtJourneyInitStateDefaultsMaskClosedFELTDR_0041a000();
 
     if (ReadFile(file, g_journeyState, 0x158, &bytes_read, 0) == 0) {
-        CloseHandle(file);
         return zero;
     }
 
@@ -226,12 +234,7 @@ extern "C" int __cdecl OtLoadSavedGameFromDialog_0000c4e0_Wip(
             0);
         operator delete(g_journeyState);
         JourneyState_0040c4e0_Product* replacement_journey =
-            static_cast<JourneyState_0040c4e0_Product*>(
-                operator new(0x158));
-        if (replacement_journey != 0) {
-            reinterpret_cast<TrailCalendarNameTriple_00419430*>(
-                replacement_journey)->OtCopyTrailDateNameTriple_RealCpp();
-        }
+            new JourneyState_0040c4e0_Product;
         loaded = 0;
         g_journeyState = replacement_journey;
     } else {

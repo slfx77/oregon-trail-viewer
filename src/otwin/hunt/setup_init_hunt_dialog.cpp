@@ -47,7 +47,7 @@ extern "C" __declspec(dllimport) unsigned long __stdcall GetDialogBaseUnits();
 extern void* __cdecl operator new(unsigned int bytes);
 extern void __cdecl operator delete(void* block);
 
-extern "C" void* g_appInstance;
+extern "C" void* g_applicationModule_00405a40_20260603;
 extern "C" void* g_gamePalette;
 
 static const char g_huntSetupAllocMessage_00415380[] =
@@ -134,16 +134,16 @@ extern "C" void __cdecl OtSetupInitHuntDialog_00015380_RealCpp(
     }
 
     state->next_button.OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
-        g_appInstance,
+        g_applicationModule_00405a40_20260603,
         0x903);
     state->start_button.OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
-        g_appInstance,
+        g_applicationModule_00405a40_20260603,
         0x904);
     state->action_button.OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
-        g_appInstance,
+        g_applicationModule_00405a40_20260603,
         0x905);
     state->disabled_button.OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
-        g_appInstance,
+        g_applicationModule_00405a40_20260603,
         0x906);
 
     state->paint_ready = 0;

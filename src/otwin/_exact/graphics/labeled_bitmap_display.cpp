@@ -8,7 +8,7 @@
 #error "This match-candidate file must be compiled with 32-bit MSVC."
 #endif
 
-extern "C" void* g_resourceModule_36pct = 0;
+extern "C" void* g_resourceModule;
 
 extern "C" int (__stdcall *PTR_LoadStringA_00405f00_36pct)(
     void* instance,
@@ -136,14 +136,14 @@ void LabeledBitmapDisplay_00405f00_36pct::OtUpdateLabeledBitmapDisplayAlt1_00405
 {
     char local_64[100];
 
-    PTR_LoadStringA_00405f00_36pct(g_resourceModule_36pct, label_string_id, local_64, 99);
+    PTR_LoadStringA_00405f00_36pct(g_resourceModule, label_string_id, local_64, 99);
     if (preserve_label_visibility == 0) {
         PTR_ShowWindow_00405f00_36pct(label_window, 0);
         PTR_SetWindowTextA_00405f00_36pct(label_window, local_64);
     }
 
     bitmap->OtLoadIndexedBitmapFromResourceDependency_00405f00_36pct(
-        g_resourceModule_36pct,
+        g_resourceModule,
         bitmap_resource_id,
         0,
         0,
@@ -160,14 +160,14 @@ void LabeledBitmapDisplay_00405f00_36pct::OtUpdateLabeledBitmapDisplayAlt2_00405
     char* label_text = local_64;
     void* label = label_window;
 
-    PTR_LoadStringA_00405f00_36pct(g_resourceModule_36pct, label_string_id, label_text, 99);
+    PTR_LoadStringA_00405f00_36pct(g_resourceModule, label_string_id, label_text, 99);
     if (preserve_label_visibility == 0) {
         PTR_ShowWindow_00405f00_36pct(label, 0);
         PTR_SetWindowTextA_00405f00_36pct(label, label_text);
     }
 
     bitmap->OtLoadIndexedBitmapFromResourceDependency_00405f00_36pct(
-        g_resourceModule_36pct,
+        g_resourceModule,
         bitmap_resource_id,
         0,
         0,
@@ -185,14 +185,14 @@ void LabeledBitmapDisplay_00405f00_36pct::OtUpdateLabeledBitmapDisplayAlt3_00405
     char* label_text = local_64;
     register void* label = display->label_window;
 
-    PTR_LoadStringA_00405f00_36pct(g_resourceModule_36pct, label_string_id, label_text, 99);
+    PTR_LoadStringA_00405f00_36pct(g_resourceModule, label_string_id, label_text, 99);
     if (preserve_label_visibility == 0) {
         PTR_ShowWindow_00405f00_36pct(label, 0);
         PTR_SetWindowTextA_00405f00_36pct(label, label_text);
     }
 
     display->bitmap->OtLoadIndexedBitmapFromResourceDependency_00405f00_36pct(
-        g_resourceModule_36pct,
+        g_resourceModule,
         bitmap_resource_id,
         0,
         0,
@@ -209,7 +209,7 @@ void LabeledBitmapDisplay_00405f00_36pct::OtUpdateLabeledBitmapDisplayAlt4_00405
     register LabeledBitmapDisplay_00405f00_36pct* display = this;
     register void* label = display->label_window;
 
-    PTR_LoadStringA_00405f00_36pct(g_resourceModule_36pct, label_string_id, local_64, 99);
+    PTR_LoadStringA_00405f00_36pct(g_resourceModule, label_string_id, local_64, 99);
     if (preserve_label_visibility == 0) {
         char* label_text = &local_64[0];
         PTR_ShowWindow_00405f00_36pct(label, 0);
@@ -217,7 +217,7 @@ void LabeledBitmapDisplay_00405f00_36pct::OtUpdateLabeledBitmapDisplayAlt4_00405
     }
 
     display->bitmap->OtLoadIndexedBitmapFromResourceDependency_00405f00_36pct(
-        g_resourceModule_36pct,
+        g_resourceModule,
         bitmap_resource_id,
         0,
         0,
@@ -234,7 +234,7 @@ void LabeledBitmapDisplay_00405f00_36pct::OtUpdateLabeledBitmapDisplayAlt5_00405
 {
     char local_64[100];
 
-    PTR_LoadStringA_00405f00_36pct(g_resourceModule_36pct, label_string_id, local_64, 99);
+    PTR_LoadStringA_00405f00_36pct(g_resourceModule, label_string_id, local_64, 99);
     if (preserve_label_visibility == 0) {
         PTR_ShowWindow_00405f00_36pct(label_window, 0);
         char* text = local_64;
@@ -243,7 +243,7 @@ void LabeledBitmapDisplay_00405f00_36pct::OtUpdateLabeledBitmapDisplayAlt5_00405
     }
 
     bitmap->OtLoadIndexedBitmapFromResourceDependency_00405f00_36pct(
-        g_resourceModule_36pct,
+        g_resourceModule,
         bitmap_resource_id,
         0,
         0,
@@ -260,7 +260,7 @@ void LabeledBitmapDisplay_00405f00_36pct::OtUpdateLabeledBitmapDisplayAlt6_00405
 {
     char local_64[100];
 
-    PTR_LoadStringA_00405f00_36pct(g_resourceModule_36pct, label_string_id, local_64, 99);
+    PTR_LoadStringA_00405f00_36pct(g_resourceModule, label_string_id, local_64, 99);
     if (preserve_label_visibility == 0) {
         PTR_ShowWindow_00405f00_36pct(label_window, 0);
         void* window = label_window;
@@ -269,7 +269,7 @@ void LabeledBitmapDisplay_00405f00_36pct::OtUpdateLabeledBitmapDisplayAlt6_00405
     }
 
     bitmap->OtLoadIndexedBitmapFromResourceDependency_00405f00_36pct(
-        g_resourceModule_36pct,
+        g_resourceModule,
         bitmap_resource_id,
         0,
         0,
@@ -287,14 +287,14 @@ void LabeledBitmapDisplay_00405f00_36pct::OtUpdateLabeledBitmapDisplayAlt7_00405
     char local_64[100];
     char* text = local_64;
 
-    PTR_LoadStringA_00405f00_36pct(g_resourceModule_36pct, label_string_id, text, 99);
+    PTR_LoadStringA_00405f00_36pct(g_resourceModule, label_string_id, text, 99);
     if (preserve_label_visibility == 0) {
         PTR_ShowWindow_00405f00_36pct(label_window, 0);
         PTR_SetWindowTextA_00405f00_36pct(label_window, text);
     }
 
     bitmap->OtLoadIndexedBitmapFromResourceDependency_00405f00_36pct(
-        g_resourceModule_36pct,
+        g_resourceModule,
         bitmap_resource_id,
         0,
         0,
@@ -309,7 +309,7 @@ void LabeledBitmapDisplay_00405f00_36pct::OtUpdateLabeledBitmapDisplayAlt8_00405
 {
     char local_64[100];
 
-    PTR_LoadStringA_00405f00_36pct(g_resourceModule_36pct, label_string_id, local_64, 99);
+    PTR_LoadStringA_00405f00_36pct(g_resourceModule, label_string_id, local_64, 99);
     if (preserve_label_visibility == 0) {
         PTR_ShowWindow_00405f00_36pct(label_window, 0);
         int (__stdcall *set_window_text)(void*, const char*) = PTR_SetWindowTextA_00405f00_36pct;
@@ -317,7 +317,7 @@ void LabeledBitmapDisplay_00405f00_36pct::OtUpdateLabeledBitmapDisplayAlt8_00405
     }
 
     bitmap->OtLoadIndexedBitmapFromResourceDependency_00405f00_36pct(
-        g_resourceModule_36pct,
+        g_resourceModule,
         bitmap_resource_id,
         0,
         0,
@@ -332,7 +332,7 @@ void LabeledBitmapDisplay_00405f00_36pct::OtUpdateLabeledBitmapDisplayAlt9_00405
 {
     char local_64[100];
 
-    PTR_LoadStringA_00405f00_36pct(g_resourceModule_36pct, label_string_id, local_64, 99);
+    PTR_LoadStringA_00405f00_36pct(g_resourceModule, label_string_id, local_64, 99);
     if (preserve_label_visibility == 0) {
         void* window = label_window;
         int (__stdcall *set_window_text)(void*, const char*) = PTR_SetWindowTextA_00405f00_36pct;
@@ -341,7 +341,7 @@ void LabeledBitmapDisplay_00405f00_36pct::OtUpdateLabeledBitmapDisplayAlt9_00405
     }
 
     bitmap->OtLoadIndexedBitmapFromResourceDependency_00405f00_36pct(
-        g_resourceModule_36pct,
+        g_resourceModule,
         bitmap_resource_id,
         0,
         0,

@@ -8,6 +8,8 @@
 #error "This product source must be compiled with 32-bit MSVC."
 #endif
 
+#include "../graphics/positioned_bitmap_descriptor_state.h"
+
 typedef void* OtHandle_00401570;
 
 extern "C" __declspec(dllimport) OtHandle_00401570 __stdcall BeginPaint(
@@ -25,9 +27,6 @@ extern "C" __declspec(dllimport) int __stdcall GetWindowRect(
 extern "C" __declspec(dllimport) OtHandle_00401570 __stdcall GetParent(
     OtHandle_00401570 window);
 extern "C" __declspec(dllimport) int __stdcall ClientToScreen(
-    OtHandle_00401570 window,
-    void* point);
-extern "C" __declspec(dllimport) int __stdcall ScreenToClient(
     OtHandle_00401570 window,
     void* point);
 extern "C" __declspec(dllimport) OtHandle_00401570 __stdcall GetDC(
@@ -109,44 +108,25 @@ extern "C" __declspec(dllimport) int __stdcall FillRect(
     const void* rect,
     OtHandle_00401570 brush);
 
-extern "C" __declspec(dllimport) OtHandle_00401570 __stdcall FindResourceA(
-    OtHandle_00401570 module,
-    const void* resource_name,
-    const void* resource_type);
-extern "C" __declspec(dllimport) OtHandle_00401570 __stdcall LoadResource(
-    OtHandle_00401570 module,
-    OtHandle_00401570 resource_info);
-extern "C" __declspec(dllimport) void* __stdcall LockResource(
-    OtHandle_00401570 resource);
-extern "C" __declspec(dllimport) unsigned long __stdcall SizeofResource(
-    OtHandle_00401570 module,
-    OtHandle_00401570 resource_info);
-extern "C" __declspec(dllimport) int __stdcall FreeResource(
-    OtHandle_00401570 resource);
-extern "C" __declspec(dllimport) OtHandle_00401570 __stdcall GlobalAlloc(
-    unsigned int flags,
-    unsigned long bytes);
-extern "C" __declspec(dllimport) void* __stdcall GlobalLock(
-    OtHandle_00401570 memory);
-extern "C" __declspec(dllimport) int __stdcall GlobalUnlock(
-    OtHandle_00401570 memory);
-extern "C" __declspec(dllimport) OtHandle_00401570 __stdcall GlobalFree(
-    OtHandle_00401570 memory);
-
 #pragma comment(lib, "gdi32.lib")
-#pragma comment(lib, "kernel32.lib")
 #pragma comment(lib, "user32.lib")
-
-extern "C" void* __cdecl memcpy(
-    void* destination,
-    const void* source,
-    unsigned int bytes);
-#pragma intrinsic(memcpy)
 
 extern void* __cdecl operator new(unsigned int bytes);
 extern void __cdecl operator delete(void* block);
 
-extern "C" void* g_appInstance;
+extern "C" void* __fastcall OtInitPositionedBitmap_RealCpp(void* bitmap);
+extern "C" void __cdecl OtScaleDialogChildFromDialogUnits_00401290_DirectImport(
+    void* dialog,
+    int control_id,
+    int dialog_unit_width,
+    int dialog_unit_height);
+extern "C" void __cdecl OtResizeControl_RealCpp(
+    void* dialog,
+    int control_id,
+    int width,
+    int height);
+
+extern "C" void* g_applicationModule_00405a40_20260603;
 extern "C" void* g_gamePalette;
 extern "C" void* g_optionMenuFont_004390d4_00405320;
 extern "C" int g_sharedMessageDialogResult;
@@ -223,6 +203,10 @@ struct PositionedBitmap_0040b7b0_Semantic {
         int source_y);
 };
 
+struct PositionedBitmapFree_0040b760_42pct {
+    void OtFreePositionedBitmapAlt5_0040b760_42pct();
+};
+
 struct PositionedBitmapDescriptorState_00401570 {
     OtHandle_00401570 bitmap_info_handle;
     OtHandle_00401570 indexed_pixels_handle;
@@ -240,13 +224,6 @@ struct PositionedBitmapDescriptorState_00401570 {
     PositionedBitmapDescriptorState_00401570();
     ~PositionedBitmapDescriptorState_00401570();
 
-    int LoadIndexedBitmap(
-        OtHandle_00401570 module,
-        unsigned short bitmap_resource_id,
-        short x_value,
-        short y_value,
-        short width_value,
-        short height_value);
     int LoadDescriptor(
         OtHandle_00401570 module,
         unsigned short descriptor_id);
@@ -263,56 +240,28 @@ struct RuntimeDialogBitmapState_00401570 {
     RuntimeDialogBitmapState_00401570();
 };
 
-struct PositionedBitmapDescriptorResource_00401570 {
-    short x;
-    short y;
-    short width;
-    short height;
-    short bitmap_resource_id;
-};
 #pragma pack(pop)
+
+typedef char OtRuntimeDialogBitmapMemberSizeMustBe028[
+    sizeof(PositionedBitmapDescriptorState_00401570) == 0x28 ? 1 : -1];
+typedef char OtRuntimeDialogBitmapStateSizeMustBe0f0[
+    sizeof(RuntimeDialogBitmapState_00401570) == 0xf0 ? 1 : -1];
 
 #pragma optimize("s", off)
 #pragma optimize("t", on)
 #pragma code_seg(".otsem")
 
-static __inline void OtInitRuntimeDialogBitmap_00401570(
-    PositionedBitmapDescriptorState_00401570* bitmap)
-{
-    bitmap->bitmap_info_handle = 0;
-    bitmap->indexed_pixels_handle = 0;
-    bitmap->indexed_pixels = 0;
-    bitmap->bitmap_info = 0;
-}
-
-static __inline void OtFreeRuntimeDialogBitmap_00401570(
-    PositionedBitmapDescriptorState_00401570* bitmap)
-{
-    if (bitmap->bitmap_info_handle != 0) {
-        GlobalUnlock(bitmap->bitmap_info_handle);
-        GlobalFree(bitmap->bitmap_info_handle);
-        bitmap->bitmap_info_handle = 0;
-        bitmap->bitmap_info = 0;
-    }
-
-    if (bitmap->indexed_pixels_handle != 0) {
-        GlobalUnlock(bitmap->indexed_pixels_handle);
-        GlobalFree(bitmap->indexed_pixels_handle);
-        bitmap->indexed_pixels_handle = 0;
-        bitmap->indexed_pixels = 0;
-    }
-}
-
 PositionedBitmapDescriptorState_00401570::
     PositionedBitmapDescriptorState_00401570()
 {
-    OtInitRuntimeDialogBitmap_00401570(this);
+    OtInitPositionedBitmap_RealCpp(this);
 }
 
 PositionedBitmapDescriptorState_00401570::
     ~PositionedBitmapDescriptorState_00401570()
 {
-    OtFreeRuntimeDialogBitmap_00401570(this);
+    reinterpret_cast<PositionedBitmapFree_0040b760_42pct*>(this)->
+        OtFreePositionedBitmapAlt5_0040b760_42pct();
 }
 
 RuntimeDialogBitmapState_00401570::
@@ -321,220 +270,17 @@ RuntimeDialogBitmapState_00401570::
     // The six members perform their own resource-safe initialization.
 }
 
-int PositionedBitmapDescriptorState_00401570::LoadIndexedBitmap(
-    OtHandle_00401570 module,
-    unsigned short bitmap_resource_id,
-    short x_value,
-    short y_value,
-    short width_value,
-    short height_value)
-{
-    OtHandle_00401570 resource_info;
-    OtHandle_00401570 resource_handle;
-    const void* resource_bytes;
-    unsigned long resource_size;
-    OtHandle_00401570 owned_pixels_handle;
-    void* owned_pixels;
-    short palette_index;
-    unsigned short* palette_cursor;
-
-    if (width_value != 0 && height_value != 0) {
-        x = x_value;
-        y = y_value;
-        width = width_value;
-        height = height_value;
-        x_mirror = x_value;
-        y_mirror = y_value;
-        right = x_value + width_value;
-        bottom = y_value + height_value;
-    }
-
-    if (bitmap_info_handle != 0) {
-        GlobalUnlock(bitmap_info_handle);
-        GlobalFree(bitmap_info_handle);
-        bitmap_info_handle = 0;
-        bitmap_info = 0;
-    }
-    if (indexed_pixels_handle != 0) {
-        GlobalUnlock(indexed_pixels_handle);
-        GlobalFree(indexed_pixels_handle);
-        indexed_pixels_handle = 0;
-        indexed_pixels = 0;
-    }
-
-    bitmap_info_handle = GlobalAlloc(0, 0x228);
-    if (bitmap_info_handle == 0) {
-        return 0;
-    }
-
-    bitmap_info =
-        (OtBitmapInfoHeader_00401570*)GlobalLock(bitmap_info_handle);
-    if (bitmap_info == 0) {
-        GlobalFree(bitmap_info_handle);
-        bitmap_info_handle = 0;
-        return 0;
-    }
-
-    bitmap_info->size = 0x28;
-    bitmap_info->width = width;
-    bitmap_info->height = height;
-    bitmap_info->planes = 1;
-    bitmap_info->bit_count = 8;
-    bitmap_info->compression = 0;
-    bitmap_info->image_size = 0;
-    bitmap_info->x_pixels_per_meter = 0;
-    bitmap_info->y_pixels_per_meter = 0;
-    bitmap_info->colors_used = 0;
-    bitmap_info->colors_important = 0;
-
-    palette_index = 0;
-    palette_cursor =
-        (unsigned short*)((char*)bitmap_info + bitmap_info->size);
-    do {
-        *palette_cursor = (unsigned short)palette_index;
-        ++palette_cursor;
-        ++palette_index;
-    } while (palette_index < 0x100);
-
-    if (bitmap_resource_id == 0) {
-        return 0;
-    }
-
-    resource_info = FindResourceA(
-        module,
-        (const void*)(unsigned int)bitmap_resource_id,
-        (const void*)0x000a);
-    if (resource_info == 0) {
-        return 0;
-    }
-
-    resource_handle = LoadResource(module, resource_info);
-    if (resource_handle == 0) {
-        return 0;
-    }
-    resource_bytes = LockResource(resource_handle);
-    if (resource_bytes == 0) {
-        FreeResource(resource_handle);
-        return 0;
-    }
-
-    resource_size = SizeofResource(module, resource_info);
-    owned_pixels_handle = GlobalAlloc(0, resource_size);
-    if (owned_pixels_handle == 0) {
-        FreeResource(resource_handle);
-        return 0;
-    }
-    owned_pixels = GlobalLock(owned_pixels_handle);
-    if (owned_pixels == 0) {
-        GlobalFree(owned_pixels_handle);
-        FreeResource(resource_handle);
-        return 0;
-    }
-
-    memcpy(owned_pixels, resource_bytes, resource_size);
-    FreeResource(resource_handle);
-    indexed_pixels_handle = owned_pixels_handle;
-    indexed_pixels = (unsigned char*)owned_pixels;
-    return 1;
-}
-
 int PositionedBitmapDescriptorState_00401570::LoadDescriptor(
     OtHandle_00401570 module,
     unsigned short descriptor_id)
 {
-    OtHandle_00401570 resource_info;
-    OtHandle_00401570 resource_handle;
-    PositionedBitmapDescriptorResource_00401570* descriptor;
-
-    if (descriptor_id == 0) {
-        return 0;
-    }
-
-    resource_info = FindResourceA(
-        module,
-        (const void*)(unsigned int)descriptor_id,
-        (const void*)0x07d2);
-    if (resource_info == 0) {
-        return 0;
-    }
-    resource_handle = LoadResource(module, resource_info);
-    if (resource_handle == 0) {
-        return 0;
-    }
-    descriptor = (PositionedBitmapDescriptorResource_00401570*)
-        LockResource(resource_handle);
-    if (descriptor == 0) {
-        FreeResource(resource_handle);
-        return 0;
-    }
-
-    x = descriptor->x;
-    y = descriptor->y;
-    width = descriptor->width;
-    height = descriptor->height;
-    x_mirror = descriptor->x;
-    y_mirror = descriptor->y;
-    right = descriptor->x + descriptor->width;
-    bottom = descriptor->y + descriptor->height;
-
-    if (descriptor->bitmap_resource_id > 0) {
-        LoadIndexedBitmap(
+    return reinterpret_cast<PositionedBitmapDescriptorState_0040ba40*>(this)->
+        OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
             module,
-            (unsigned short)descriptor->bitmap_resource_id,
-            descriptor->x,
-            descriptor->y,
-            descriptor->width,
-            descriptor->height);
-    }
-
-    FreeResource(resource_handle);
-    return 1;
+            static_cast<short>(descriptor_id));
 }
 
 #pragma inline_depth(255)
-
-static __inline void OtScaleDialogChild_00401570(
-    OtHandle_00401570 dialog,
-    int control_id,
-    int dialog_unit_width,
-    int dialog_unit_height)
-{
-    OtRect_00401570 rect;
-    OtHandle_00401570 child;
-
-    if (IsWindow(dialog) != 0) {
-        child = GetDlgItem(dialog, control_id);
-        if (IsWindow(child) != 0) {
-            GetWindowRect(child, &rect);
-            ScreenToClient(dialog, &rect.left);
-            ScreenToClient(dialog, &rect.right);
-            rect.left = (rect.left * 10) / dialog_unit_width;
-            rect.right = (rect.right * 10) / dialog_unit_width;
-            rect.top = (rect.top * 20) / dialog_unit_height;
-            rect.bottom = (rect.bottom * 20) / dialog_unit_height;
-            SetWindowPos(
-                child,
-                0,
-                rect.left,
-                rect.top,
-                rect.right - rect.left,
-                rect.bottom - rect.top,
-                4);
-        }
-    }
-}
-
-static __inline void OtResizeControl_00401570(
-    OtHandle_00401570 dialog,
-    int control_id,
-    int width,
-    int height)
-{
-    OtHandle_00401570 control = GetDlgItem(dialog, control_id);
-    if (control != 0) {
-        SetWindowPos(control, 0, 0, 0, width, height, 6);
-    }
-}
 
 static __inline void OtRuntimeDialogBlitButton_00401570(
     PositionedBitmapDescriptorState_00401570* bitmap,
@@ -592,10 +338,6 @@ static __inline long OtRuntimeDialogDrawButton_00401570(
 
     state = (RuntimeDialogBitmapState_00401570*)
         GetWindowLongA(dialog, 8);
-    if (state == 0) {
-        return 1;
-    }
-
     dc = *(OtHandle_00401570*)(draw_item + 0x18);
     SelectPalette(dc, g_gamePalette, 0);
 
@@ -715,13 +457,12 @@ extern "C" long __stdcall OtSharedMessageDialogProcDependency_00401570(
         OtTextMetricA_00401570 metrics;
 
         GetWindowRect(dialog, &window_rect);
-        control = GetParent(dialog);
-        GetClientRect(control, &parent_rect);
+        GetClientRect(GetParent(dialog), &parent_rect);
         center.x = parent_rect.left +
             (parent_rect.right - parent_rect.left) / 2;
         center.y = parent_rect.top +
             (parent_rect.bottom - parent_rect.top) / 2;
-        ClientToScreen(control, &center);
+        ClientToScreen(GetParent(dialog), &center);
 
         dc = GetDC(dialog);
         GetClientRect(dialog, &client_rect);
@@ -755,7 +496,7 @@ extern "C" long __stdcall OtSharedMessageDialogProcDependency_00401570(
         dialog_unit_width = (unsigned short)dialog_units;
         dialog_unit_height = (unsigned short)(GetDialogBaseUnits() >> 16);
 
-        OtScaleDialogChild_00401570(
+        OtScaleDialogChildFromDialogUnits_00401290_DirectImport(
             dialog,
             0x012c,
             dialog_unit_width,
@@ -775,7 +516,7 @@ extern "C" long __stdcall OtSharedMessageDialogProcDependency_00401570(
             SendMessageA(dialog, 0x0401, 0x012c, 0);
         }
 
-        OtScaleDialogChild_00401570(
+        OtScaleDialogChildFromDialogUnits_00401290_DirectImport(
             dialog,
             0x0134,
             dialog_unit_width,
@@ -796,7 +537,7 @@ extern "C" long __stdcall OtSharedMessageDialogProcDependency_00401570(
                 1);
         }
 
-        OtScaleDialogChild_00401570(
+        OtScaleDialogChildFromDialogUnits_00401290_DirectImport(
             dialog,
             0x0135,
             dialog_unit_width,
@@ -826,25 +567,25 @@ extern "C" long __stdcall OtSharedMessageDialogProcDependency_00401570(
             PostQuitMessage(0);
             return 0;
         }
-        state->yes_default.LoadDescriptor(g_appInstance, 0x2849);
-        state->yes_pressed.LoadDescriptor(g_appInstance, 0x284a);
-        state->no_default.LoadDescriptor(g_appInstance, 0x284b);
-        state->no_pressed.LoadDescriptor(g_appInstance, 0x284c);
-        state->ok_default.LoadDescriptor(g_appInstance, 0x2826);
-        state->ok_pressed.LoadDescriptor(g_appInstance, 0x2827);
+        state->yes_default.LoadDescriptor(g_applicationModule_00405a40_20260603, 0x2849);
+        state->yes_pressed.LoadDescriptor(g_applicationModule_00405a40_20260603, 0x284a);
+        state->no_default.LoadDescriptor(g_applicationModule_00405a40_20260603, 0x284b);
+        state->no_pressed.LoadDescriptor(g_applicationModule_00405a40_20260603, 0x284c);
+        state->ok_default.LoadDescriptor(g_applicationModule_00405a40_20260603, 0x2826);
+        state->ok_pressed.LoadDescriptor(g_applicationModule_00405a40_20260603, 0x2827);
 
         SetWindowLongA(dialog, 8, (long)state);
-        OtResizeControl_00401570(
+        OtResizeControl_RealCpp(
             dialog,
             0x012c,
             state->ok_default.width,
             state->ok_default.height);
-        OtResizeControl_00401570(
+        OtResizeControl_RealCpp(
             dialog,
             0x0135,
             state->no_default.width,
             state->no_default.height);
-        OtResizeControl_00401570(
+        OtResizeControl_RealCpp(
             dialog,
             0x0134,
             state->yes_default.width,

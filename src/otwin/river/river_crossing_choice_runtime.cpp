@@ -23,7 +23,7 @@ extern "C" int __cdecl OtRunSharedMessageDialog_00401e70_RealCpp(
     void* caption_text,
     int use_alternate_template);
 
-extern "C" void* g_appInstance;
+extern "C" void* g_applicationModule_00405a40_20260603;
 extern "C" void* g_journeyState;
 extern "C" void* g_activeRouteDescriptor;
 extern "C" const char g_delayDaysFormat_0041ac20[];
@@ -94,7 +94,7 @@ OtProcessRiverCrossingChoice_0040ec30_ProductWip(
     g_riverCrossingDialogResult_0040ec30 = 0;
 
     LoadStringA(
-        g_appInstance,
+        g_applicationModule_00405a40_20260603,
         static_cast<unsigned int>(choice + 0x385),
         crossing_caption,
         sizeof(crossing_caption));
@@ -175,7 +175,7 @@ OtProcessRiverCrossingChoice_0040ec30_ProductWip(
     case 103:
         guide_clothing_cost =
             static_cast<short>(OtRandomBelow_RealCpp(2) + 2);
-        LoadStringA(g_appInstance, 0x387, guide_unit_text, 0x27);
+        LoadStringA(g_applicationModule_00405a40_20260603, 0x387, guide_unit_text, 0x27);
         wsprintfA(
             guide_cost_text,
             g_delayDaysFormat_0041ac20,

@@ -13,7 +13,7 @@
 #pragma intrinsic(memset)
 
 extern "C" void* g_activeRouteDescriptor;
-extern "C" void* g_appInstance;
+extern "C" void* g_applicationModule_00405a40_20260603;
 extern "C" void* g_gamePalette;
 extern "C" void* g_journeyState;
 extern "C" void* g_sharedDialogBackgroundBrush_004390c0;
@@ -419,29 +419,29 @@ extern "C" long __stdcall OtTrailDivideDialogProc_0041c980_ProductWip(
         if (*state->result < 3) {
             state->primary_default.
                 OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
-                    g_appInstance, 0x281b);
+                    g_applicationModule_00405a40_20260603, 0x281b);
             state->primary_pressed.
                 OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
-                    g_appInstance, 0x281c);
+                    g_applicationModule_00405a40_20260603, 0x281c);
             state->alternate_default.
                 OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
-                    g_appInstance, 0x281d);
+                    g_applicationModule_00405a40_20260603, 0x281d);
             state->alternate_pressed.
                 OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
-                    g_appInstance, 0x281e);
+                    g_applicationModule_00405a40_20260603, 0x281e);
         } else {
             state->primary_default.
                 OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
-                    g_appInstance, 0x281f);
+                    g_applicationModule_00405a40_20260603, 0x281f);
             state->primary_pressed.
                 OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
-                    g_appInstance, 0x2820);
+                    g_applicationModule_00405a40_20260603, 0x2820);
             state->alternate_default.
                 OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
-                    g_appInstance, 0x2821);
+                    g_applicationModule_00405a40_20260603, 0x2821);
             state->alternate_pressed.
                 OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
-                    g_appInstance, 0x2822);
+                    g_applicationModule_00405a40_20260603, 0x2822);
         }
 
         SetWindowLongA(dialog, 8, (long)state);

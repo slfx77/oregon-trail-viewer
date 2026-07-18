@@ -177,7 +177,7 @@ static __inline void OtBlitWillametteSummaryBitmap_00424f50(
         ->OtBlitWrappedPositionedBitmap_0040b7b0_Semantic(dc, 0, 0);
 }
 
-extern "C" long __stdcall
+extern "C" int __stdcall
 OtWillametteValleySummaryDialogProc_00424f50_ProductWip(
     void* dialog,
     unsigned int message,

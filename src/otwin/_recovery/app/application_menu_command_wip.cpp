@@ -1,8 +1,7 @@
-// Honest partial recovery of the application menu-command dispatcher.
-//
-// Commands 0x78 and 0x7b launch the large dialog callbacks at 0x0040bb30 and
-// 0x00430350.  Neither callback is Product-ready, so those branches remain
-// explicitly deferred here instead of binding the dispatcher to empty stubs.
+// Superseded historical partial recovery of the application menu-command
+// dispatcher. The complete semantic owner and all dialog dependencies now
+// live in the Product tree; this file remains only for explicit old-probe
+// comparisons.
 
 #if !defined(_MSC_VER) || !defined(_M_IX86)
 #error "This match-candidate file must be compiled with 32-bit MSVC."
@@ -65,6 +64,15 @@ extern "C" int __stdcall OtHuntTimeDialogProcA_00402140(
 #pragma optimize("s", off)
 #pragma optimize("t", on)
 
+// Superseded by the Product owner in application_menu_routers.cpp.  Keep the
+// old probe available only for explicit historical comparisons so the normal
+// exhaustive graph has one definition of the original member ABI.
+#ifndef OTWIN_ENABLE_SUPERSEDED_APPLICATION_MENU_COMMAND_WIP
+#define OTWIN_ENABLE_SUPERSEDED_APPLICATION_MENU_COMMAND_WIP 0
+#endif
+
+#if OTWIN_ENABLE_SUPERSEDED_APPLICATION_MENU_COMMAND_WIP
+
 int ApplicationMenuCommandState_00404dd0::
     OtHandleApplicationMenuCommandAlt1_00404dd0(
     unsigned int command_id,
@@ -117,5 +125,7 @@ int ApplicationMenuCommandState_00404dd0::
 
     return 0;
 }
+
+#endif
 
 #pragma optimize("", on)

@@ -28,7 +28,7 @@ extern "C" __declspec(dllimport) void* __stdcall LockResource(
 
 #pragma comment(lib, "kernel32.lib")
 
-extern "C" void* g_appInstance;
+extern "C" void* g_resourceModule;
 extern "C" void* __cdecl OtAllocateNewBlock_RealCpp(unsigned int bytes);
 
 #pragma pack(push, 1)
@@ -81,7 +81,7 @@ RiverTradeDialogState_004277b0_20260604::
     state->field_4c = zero;
     state->field_50 = zero;
     state->raw_background = ::new RawIndexedBitmap_00410490_Product(
-        g_appInstance,
+        g_resourceModule,
         0x21d,
         0x180,
         (const void*)0x0bb8);
@@ -90,13 +90,13 @@ RiverTradeDialogState_004277b0_20260604::
     state->scratch_bits = GlobalLock(state->scratch_handle);
 
     state->resource_c22_handle = LoadResource(
-        g_appInstance,
-        FindResourceA(g_appInstance, (const void*)0x0c22, (const void*)10));
+        g_resourceModule,
+        FindResourceA(g_resourceModule, (const void*)0x0c22, (const void*)10));
     state->resource_c22_bits = LockResource(state->resource_c22_handle);
 
     state->resource_c21_handle = LoadResource(
-        g_appInstance,
-        FindResourceA(g_appInstance, (const void*)0x0c21, (const void*)10));
+        g_resourceModule,
+        FindResourceA(g_resourceModule, (const void*)0x0c21, (const void*)10));
     state->resource_c21_bits = LockResource(state->resource_c21_handle);
 
     state->bitmap_info_handle = GlobalAlloc(0, 0x428);
@@ -147,8 +147,8 @@ RiverTradeDialogState_004277b0_20260604::
         do {
             *resource_slot = 0;
             *resource_slot = LoadResource(
-                g_appInstance,
-                FindResourceA(g_appInstance, resource_name, (const void*)10));
+                g_resourceModule,
+                FindResourceA(g_resourceModule, resource_name, (const void*)10));
             resource_slot[5] = (RiverGlobalHandle_00426270)
                 LockResource(*resource_slot);
             resource_name = (const void*)((char*)resource_name + 1);

@@ -5,9 +5,9 @@
 #endif
 
 extern "C" void* g_gamePalette;
-extern "C" int g_midiAudioEnabled;
-extern "C" int g_midiPlaybackActive;
-extern "C" int g_waveAudioAvailable;
+extern "C" int g_titleThemeEnabled_004390ec;
+extern "C" int g_midiPlaybackActive_0040cd60;
+extern "C" int g_cdMediaMode_00439108;
 
 extern "C" short g_activeTrailEventScene;
 
@@ -144,8 +144,8 @@ int TrailResumeState_0042a950_20260603::
         reinterpret_cast<TrailAnimationState_0042d460*>(state)
             ->OtSyncTrailActionControls_RealCpp(owner, 1);
 
-        if (g_midiAudioEnabled != zero && g_midiPlaybackActive != zero) {
-            if (g_waveAudioAvailable == zero) {
+        if (g_titleThemeEnabled_004390ec != zero && g_midiPlaybackActive_0040cd60 != zero) {
+            if (g_cdMediaMode_00439108 == zero) {
                 OtCloseMidiAudioDeviceNoAsm_0040ccf0_RealCpp();
                 reinterpret_cast<TrailUiState_0042b370*>(state)
                     ->OtPlayTrailPaceTheme_0042d3a0_ProductWip(owner);
@@ -159,8 +159,8 @@ int TrailResumeState_0042a950_20260603::
                 OtPlayMidiAudio_0000ced0_RealCpp(-1);
                 return 0;
             }
-        } else if (g_midiAudioEnabled == zero &&
-                   g_midiPlaybackActive != zero) {
+        } else if (g_titleThemeEnabled_004390ec == zero &&
+                   g_midiPlaybackActive_0040cd60 != zero) {
             OtCloseMidiAudioDeviceNoAsm_0040ccf0_RealCpp();
             return 0;
         }

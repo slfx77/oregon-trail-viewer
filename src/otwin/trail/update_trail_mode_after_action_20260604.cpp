@@ -70,7 +70,7 @@ struct TrailStatusPanelState_0042d5d0_ProductWip {
 #pragma pack(pop)
 
 extern "C" int g_trailProgressStopPending;
-extern "C" int g_waveAudioAvailable;
+extern "C" int g_cdMediaMode_00439108;
 extern "C" unsigned int g_wavePlaybackActive_0040d110;
 extern "C" JourneyState_0042a790_20260603* g_journeyState;
 extern "C" RouteStop_0042a790_20260603* g_activeRouteDescriptor;
@@ -97,12 +97,12 @@ int TrailModeState_0042a790_20260603::
 
     if (OTWIN_RIVER_MODE_0042A790 == 0 || g_wavePlaybackActive_0040d110 == 0) {
 audio_gate:
-        if (g_waveAudioAvailable == 0) {
+        if (g_cdMediaMode_00439108 == 0) {
             OtCloseMidiAudioDeviceNoAsm_0040ccf0_RealCpp();
         }
     } else {
         OtCloseWaveAudioDevice_0040d0a0_RealCpp();
-        if (g_waveAudioAvailable == 0) {
+        if (g_cdMediaMode_00439108 == 0) {
             OtCloseMidiAudioDeviceNoAsm_0040ccf0_RealCpp();
             goto audio_gate;
         }

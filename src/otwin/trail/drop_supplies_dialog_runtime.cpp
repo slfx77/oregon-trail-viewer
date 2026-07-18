@@ -13,7 +13,7 @@
 
 #pragma intrinsic(strlen, strcat)
 
-extern "C" void* g_appInstance;
+extern "C" void* g_applicationModule_00405a40_20260603;
 extern "C" void* g_gamePalette;
 extern "C" void* g_journeyState;
 extern "C" void* g_sharedDialogBackgroundBrush_004390c0;
@@ -223,7 +223,7 @@ static void OtPopulateDropSupplyRow_0041ead0(
     char number[16];
 
     text[0] = '\0';
-    LoadStringA(g_appInstance, label_resource, text, sizeof(text));
+    LoadStringA(g_applicationModule_00405a40_20260603, label_resource, text, sizeof(text));
     if (pounds_each > 0) {
         strcat(text, kDropSupplyWeightPrefix_0041ead0);
         _itoa(pounds_each, number, 10);

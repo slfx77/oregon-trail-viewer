@@ -76,7 +76,7 @@ struct RiverCrossingProgressState_004282e0 {
 typedef char RiverCrashState_00428020_Product_size_must_be_0xa4[
     sizeof(RiverCrashState_00428020_Product) == 0xa4 ? 1 : -1];
 
-extern "C" int g_waveAudioAvailable;
+extern "C" int g_cdMediaMode_00439108;
 
 #pragma optimize("s", off)
 #pragma optimize("t", on)
@@ -161,7 +161,7 @@ void RiverCrashState_00428020_Product::
             primary_sprite->active = 0;
             aftermath->active = 1;
             aftermath->x = primary->x;
-            if (g_waveAudioAvailable != 0) {
+            if (g_cdMediaMode_00439108 != 0) {
                 reinterpret_cast<RaftingDialogState_00428e10*>(this)->
                     OtPlayEmbeddedRaftCrashSoundAlt3_00428e10_RealCpp();
                 return;
@@ -224,7 +224,7 @@ void RiverCrashState_00428020_Product::
             primary_sprite->active = 0;
             aftermath->active = 1;
             aftermath->x = primary->x;
-            if (g_waveAudioAvailable != 0) {
+            if (g_cdMediaMode_00439108 != 0) {
                 reinterpret_cast<RaftingDialogState_00428e10*>(this)->
                     OtPlayEmbeddedRaftCrashSoundAlt3_00428e10_RealCpp();
                 return;
@@ -288,7 +288,7 @@ void RiverCrashState_00428020_Product::
     if ((unsigned short)frame_value >= 2) {
         if (current_sprite->active == 1) {
             current_sprite->active = 0;
-            if (g_waveAudioAvailable != 0) {
+            if (g_cdMediaMode_00439108 != 0) {
                 reinterpret_cast<RaftingDialogState_00428e10*>(this)->
                     OtPlayEmbeddedRaftCrashSoundAlt3_00428e10_RealCpp();
                 return;

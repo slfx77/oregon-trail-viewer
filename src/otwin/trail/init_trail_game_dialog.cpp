@@ -23,10 +23,10 @@ extern "C" __declspec(dllimport) UINT_PTR_0042c2e0 __stdcall SetTimer(
 
 #pragma comment(lib, "user32.lib")
 
-extern "C" void* g_appInstance;
+extern "C" void* g_applicationModule_00405a40_20260603;
 extern "C" void* g_resourceModule;
-extern "C" int g_midiPlaybackActive;
-extern "C" int g_waveAudioEnabled;
+extern "C" int g_midiPlaybackActive_0040cd60;
+extern "C" int g_titleThemeEnabled_004390ec;
 extern "C" int g_trailProgressStopPending;
 extern "C" char g_trailStatusDirty_0043b89c;
 
@@ -269,7 +269,7 @@ void TrailGameDialogState_0042c2e0::
     state->redraw_pending = 1;
     state->scene_initialized = 1;
     state->action_controls_ready = 1;
-    g_midiPlaybackActive = 0;
+    g_midiPlaybackActive_0040cd60 = 0;
 
     state->trail_journal =
         new TrailJournalWindow_0040fc00_20260605(
@@ -295,7 +295,7 @@ void TrailGameDialogState_0042c2e0::
 
     state->route_audio_bitmap.
         OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
-            g_appInstance,
+            g_applicationModule_00405a40_20260603,
             0x2714);
 
     state->action_bitmaps[0].OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(resource_module, 0x1004);
@@ -437,7 +437,7 @@ void TrailGameDialogState_0042c2e0::
 
     if (g_journeyState->current_segment_distance == 0) {
         g_trailProgressStopPending = 1;
-        if (g_waveAudioEnabled != 0 && state->travel_submode != 0) {
+        if (g_titleThemeEnabled_004390ec != 0 && state->travel_submode != 0) {
             reinterpret_cast<TrailOverlayWindow_00405df0*>(
                 state->landmark_display)->
                 OtPlayCurrentRouteAudioCue_00405e00_ProductWip(owner_dialog);

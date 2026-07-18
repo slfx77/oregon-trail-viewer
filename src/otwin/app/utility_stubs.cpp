@@ -19,8 +19,8 @@ extern "C" const char* g_trailEventPrimaryText = 0;
 extern "C" const char g_unimplementedEventMessageText[] =
     "Event not implemented yet";
 extern "C" int g_tradeOfferAccepted = 0;
-extern "C" int g_waveAudioAvailable = 0;
-extern "C" int g_waveAudioEnabled = 0;
+extern "C" int g_cdMediaMode_00439108;
+extern "C" int DAT_004390e8;
 extern "C" int g_usesIndexedColorDisplay = 0;
 #define g_trailEventPromptText (g_trailEventRuntimeState.primary_text)
 #define g_trailEventFollowupText (g_trailEventRuntimeState.secondary_text)
@@ -347,7 +347,7 @@ void TrailAnimationState_0042d460::OtMarkTrailDialogActive_RealCpp(int)
         travel_submode = 2;
     }
 
-    if (g_waveAudioAvailable != 0) {
+    if (g_cdMediaMode_00439108 != 0) {
         OtStopMidiAudioDirectImport_0040d010_RealCpp();
     }
 }
@@ -965,10 +965,10 @@ void TrailMapProgressState_00405f70::OtResetTrailMapProgressLine_RealCpp(
 void RiverCrossingState_004285a0_ProductWip::
 OtStopSfxAndWaveAudio_RealCpp()
 {
-    if (g_waveAudioEnabled != 0) {
+    if (DAT_004390e8 != 0) {
         sndPlaySoundA(0, 0);
 
-        if (g_waveAudioAvailable != 0) {
+        if (g_cdMediaMode_00439108 != 0) {
             OtStopWaveAudioDirectImport_0040d480_RealCpp();
         }
     }

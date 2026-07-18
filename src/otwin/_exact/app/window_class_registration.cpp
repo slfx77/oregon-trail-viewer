@@ -7,8 +7,8 @@
 #error "This match-candidate file must be compiled with 32-bit MSVC."
 #endif
 
-extern "C" void* g_appInstance;
-extern "C" int g_waveAudioAvailable;
+extern "C" void* g_applicationModule_00405a40_20260603;
+extern "C" int g_cdMediaMode_00439108;
 extern "C" int g_sharedMessageDialogResult;
 extern "C" void* g_sharedMessageDialogCaption;
 extern "C" void* g_sharedMessageDialogText;
@@ -101,7 +101,7 @@ extern "C" int __cdecl OtRunSharedMessageDialog_CandidateLayout(
 
     if (use_alternate_template == 0) {
         DialogBoxParamA(
-            g_appInstance,
+            g_applicationModule_00405a40_20260603,
             reinterpret_cast<const char*>(0x0104),
             parent_window,
             reinterpret_cast<void*>(OtSharedMessageDialogProcDependency_00401570),
@@ -110,7 +110,7 @@ extern "C" int __cdecl OtRunSharedMessageDialog_CandidateLayout(
     }
 
     DialogBoxParamA(
-        g_appInstance,
+        g_applicationModule_00405a40_20260603,
         reinterpret_cast<const char*>(0x0105),
         parent_window,
         reinterpret_cast<void*>(OtSharedMessageDialogProcDependency_00401570),
@@ -125,7 +125,7 @@ extern "C" int __cdecl OtRunSharedMessageDialog_CandidateLayout(
 extern "C" void __cdecl OtRegisterMainWindowClass_00404f60_Isolated_RealCpp()
 {
     WindowClassA_00404f60_Isolated window_class;
-    void* instance = g_appInstance;
+    void* instance = g_applicationModule_00405a40_20260603;
 
     window_class.style = 0x2000;
     window_class.window_proc = OtMainWindowProcDependency_00404f60_Isolated;
@@ -133,7 +133,7 @@ extern "C" void __cdecl OtRegisterMainWindowClass_00404f60_Isolated_RealCpp()
     window_class.window_extra = 4;
     window_class.instance = instance;
 
-    if (g_waveAudioAvailable != 0) {
+    if (g_cdMediaMode_00439108 != 0) {
         window_class.icon =
             PTR_LoadIconA_00404f60(instance, reinterpret_cast<const void*>(0x03e8));
     } else {

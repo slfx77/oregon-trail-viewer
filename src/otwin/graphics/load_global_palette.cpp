@@ -6,7 +6,7 @@
 
 #include "graphics_runtime.h"
 
-extern "C" void* g_resourceModule_004036b0 = 0;
+extern "C" void* g_resourceModule;
 extern "C" void* g_gamePalette;
 extern "C" int g_usesIndexedColorDisplay;
 
@@ -56,14 +56,14 @@ int PaletteOwner_004036b0::OtLoadGlobalPalette_004036b0_Semantic()
     unsigned char red;
 
     resource_info = FindResourceA(
-        g_resourceModule_004036b0,
+        g_resourceModule,
         (const void*)0x258,
         (const void*)0x7d8);
     if (resource_info == 0) {
         return 0;
     }
 
-    resource_data = LoadResource(g_resourceModule_004036b0, resource_info);
+    resource_data = LoadResource(g_resourceModule, resource_info);
     if (resource_data == 0) {
         return 0;
     }

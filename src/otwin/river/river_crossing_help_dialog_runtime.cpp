@@ -4,7 +4,7 @@
 #error "This Product source must be compiled with 32-bit Microsoft Visual C++."
 #endif
 
-extern "C" void* g_appInstance;
+extern "C" void* g_applicationModule_00405a40_20260603;
 extern "C" void* g_gamePalette;
 extern "C" void* g_sharedDialogBackgroundBrush_004390c0;
 extern "C" void* g_dialogFont_004390d8_00405320;
@@ -358,10 +358,10 @@ OtRiverCrossingHelpDialogProc_00423880_ProductWip(
 
         state->close_button_up.
             OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
-                g_appInstance, 0x2826);
+                g_applicationModule_00405a40_20260603, 0x2826);
         state->close_button_down.
             OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
-                g_appInstance, 0x2827);
+                g_applicationModule_00405a40_20260603, 0x2827);
         SetWindowLongA(dialog, 8, (long)state);
         OtResizeControl_RealCpp(
             dialog,

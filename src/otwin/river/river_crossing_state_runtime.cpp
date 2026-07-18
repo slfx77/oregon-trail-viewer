@@ -54,12 +54,12 @@ extern "C" void* __cdecl memset(
 #pragma comment(lib, "gdi32.lib")
 #pragma comment(lib, "user32.lib")
 
-extern "C" void* g_appInstance;
+extern "C" void* g_applicationModule_00405a40_20260603;
 extern "C" void* g_resourceModule;
 extern "C" void* g_gamePalette;
 extern "C" void* g_activeRouteDescriptor;
-extern "C" int g_waveAudioEnabled;
-extern "C" int g_waveAudioAvailable;
+extern "C" int DAT_004390e8;
+extern "C" int g_cdMediaMode_00439108;
 
 extern "C" void __cdecl OtOpenWaveAudioFile_0000d110_RealCpp(
     void* owner,
@@ -168,7 +168,7 @@ RiverCrossingState_004285a0_ProductWip(
     state->scratch_handle = GlobalAlloc(0x40, 55000);
     state->scratch_bits = GlobalLock(state->scratch_handle);
     state->base_bitmap = ::new RawIndexedBitmap_00410490_Product(
-        g_appInstance,
+        g_applicationModule_00405a40_20260603,
         300,
         0xb1,
         (const void*)0x4e36);
@@ -176,7 +176,7 @@ RiverCrossingState_004285a0_ProductWip(
     state->sprite_slots[kNearBankSpriteSlot] =
         ::new SpriteBlitter_00410660_Product;
     state->OtInitRiverSpriteLayerFromResource_Product(
-        g_appInstance,
+        g_applicationModule_00405a40_20260603,
         (const void*)0x4e37,
         state->sprite_slots[kNearBankSpriteSlot],
         &state->resource_handle_4c,
@@ -192,7 +192,7 @@ RiverCrossingState_004285a0_ProductWip(
     state->sprite_slots[kFarBankSpriteSlot] =
         ::new SpriteBlitter_00410660_Product;
     state->OtInitRiverSpriteLayerFromResource_Product(
-        g_appInstance,
+        g_applicationModule_00405a40_20260603,
         (const void*)0x4e38,
         state->sprite_slots[kFarBankSpriteSlot],
         &state->resource_handle_54,
@@ -230,7 +230,7 @@ RiverCrossingState_004285a0_ProductWip(
         ::new SpriteBlitter_00410660_Product;
     state->sprite_slots[kWagonSpriteSlot] = wagon_sprite;
     state->OtInitRiverSpriteLayerFromResource_Product(
-        g_appInstance,
+        g_applicationModule_00405a40_20260603,
         wagon_resource,
         wagon_sprite,
         &state->resource_handle_5c,
@@ -259,7 +259,7 @@ RiverCrossingState_004285a0_ProductWip(
             ::new SpriteBlitter_00410660_Product;
         state->sprite_slots[kCrossingSpriteSlot] = crossing_sprite;
         state->OtInitRiverSpriteLayerFromResource_Product(
-            g_appInstance,
+            g_applicationModule_00405a40_20260603,
             wagon_resource,
             crossing_sprite,
             &state->resource_handle_64,
@@ -275,7 +275,7 @@ RiverCrossingState_004285a0_ProductWip(
         state->sprite_slots[kEffectSpriteASlot] =
             ::new SpriteBlitter_00410660_Product;
         state->OtInitRiverSpriteLayerFromResource_Product(
-            g_appInstance,
+            g_applicationModule_00405a40_20260603,
             (const void*)0x4e32,
             state->sprite_slots[kEffectSpriteASlot],
             &state->resource_handle_6c,
@@ -291,7 +291,7 @@ RiverCrossingState_004285a0_ProductWip(
         state->sprite_slots[kEffectSpriteBSlot] =
             ::new SpriteBlitter_00410660_Product;
         state->OtInitRiverSpriteLayerFromResource_Product(
-            g_appInstance,
+            g_applicationModule_00405a40_20260603,
             (const void*)0x4e33,
             state->sprite_slots[kEffectSpriteBSlot],
             &state->resource_handle_70,
@@ -307,7 +307,7 @@ RiverCrossingState_004285a0_ProductWip(
         state->sprite_slots[kEffectSpriteCSlot] =
             ::new SpriteBlitter_00410660_Product;
         state->OtInitRiverSpriteLayerFromResource_Product(
-            g_appInstance,
+            g_applicationModule_00405a40_20260603,
             (const void*)0x4e34,
             state->sprite_slots[kEffectSpriteCSlot],
             &state->resource_handle_74,
@@ -323,7 +323,7 @@ RiverCrossingState_004285a0_ProductWip(
         state->sprite_slots[kEffectSpriteDSlot] =
             ::new SpriteBlitter_00410660_Product;
         state->OtInitRiverSpriteLayerFromResource_Product(
-            g_appInstance,
+            g_applicationModule_00405a40_20260603,
             (const void*)0x4e35,
             state->sprite_slots[kEffectSpriteDSlot],
             &state->resource_handle_78,
@@ -357,10 +357,10 @@ RiverCrossingState_004285a0_ProductWip(
         0x15,
         owner_window,
         (void*)-1,
-        g_appInstance,
+        g_applicationModule_00405a40_20260603,
         0);
 
-    if (g_waveAudioEnabled != 0 && g_waveAudioAvailable != 0) {
+    if (DAT_004390e8 != 0 && g_cdMediaMode_00439108 != 0) {
         static char crossing_wave[] = "crssingw.wav";
         OtOpenWaveAudioFile_0000d110_RealCpp(
             owner_window,
@@ -386,7 +386,7 @@ OtDestroyRiverCrossingState_Product_00428bf0()
     RiverCrossingState_004285a0_ProductWip* state = this;
     void* owned_object;
 
-    if (g_waveAudioAvailable != 0) {
+    if (g_cdMediaMode_00439108 != 0) {
         OtCloseWaveAudioDevice_0040d0a0_RealCpp();
     }
 

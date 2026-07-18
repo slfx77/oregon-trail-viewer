@@ -58,7 +58,7 @@ struct TrailDialogState_0042b610_20260605 {
 
 extern "C" void* g_resourceModule;
 extern "C" JourneyState_0042b610_20260605* g_journeyState;
-extern "C" int g_waveAudioEnabled;
+extern "C" int g_titleThemeEnabled_004390ec;
 extern "C" int g_trailProgressStopPending;
 extern "C" long __stdcall OtRationsDialogProcProduct_20260605(
     void* dialog,
@@ -122,7 +122,7 @@ void TrailDialogState_0042b610_20260605::
             diary_message);
     }
 
-    if (g_waveAudioEnabled != 0 &&
+    if (g_titleThemeEnabled_004390ec != 0 &&
         state->pending_post_action != 0 &&
         g_trailProgressStopPending != 0 &&
         g_journeyState->route_stop_flags == 0) {

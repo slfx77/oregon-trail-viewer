@@ -57,7 +57,7 @@ struct TrailSceneStopState_0042a480 {
 
 extern "C" JourneyStopArrivalState_0042a480* g_journeyState;
 extern "C" RouteDescriptor_00424e80* g_activeRouteDescriptor;
-extern "C" int g_waveAudioEnabled;
+extern "C" int g_titleThemeEnabled_004390ec;
 
 extern "C" unsigned int __fastcall
 OtSelectRouteLocationBitmapResourceId_RealCpp(
@@ -102,7 +102,7 @@ int TrailSceneStopState_0042a480::OtHandleTrailSceneStop_RealCpp(
     reinterpret_cast<TrailUiState_0042b370*>(state)->
         OtRefreshTrailStatusPanel_0042d5d0_ProductWip(window);
 
-    if (g_waveAudioEnabled != 0 &&
+    if (g_titleThemeEnabled_004390ec != 0 &&
         state->stop_scene_audio_enabled != 0) {
         reinterpret_cast<TrailOverlayWindow_00405df0*>(
             state->trail_stop_display)->

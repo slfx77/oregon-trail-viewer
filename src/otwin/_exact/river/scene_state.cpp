@@ -36,8 +36,8 @@ extern "C" short __cdecl OtChooseFordRiverResultDependency_RealCpp();
 extern "C" short __cdecl OtChooseCaulkRiverResultDependency_RealCpp();
 extern "C" short __cdecl OtChooseFerryRiverResultDependency_RealCpp();
 
-extern "C" void* g_appInstance;
-extern "C" int g_waveAudioAvailable;
+extern "C" void* g_applicationModule_00405a40_20260603;
+extern "C" int g_cdMediaMode_00439108;
 extern "C" short g_riverCrossingChoice = 0;
 extern "C" short g_riverCrossingDialogResult = 0;
 extern "C" int g_riverResultPromptStringId;

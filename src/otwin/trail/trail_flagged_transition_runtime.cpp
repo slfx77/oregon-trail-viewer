@@ -59,9 +59,9 @@ struct TrailFlaggedTransitionState_0002de80 {
 extern "C" JourneyState_00419f60* g_journeyState;
 extern "C" RouteDescriptor_0042de80* g_activeRouteDescriptor;
 extern "C" int g_trailProgressStopPending;
-extern "C" int g_waveAudioAvailable;
-extern "C" int g_waveAudioEnabled;
-extern "C" int g_midiPlaybackActive;
+extern "C" int g_cdMediaMode_00439108;
+extern "C" int g_titleThemeEnabled_004390ec;
+extern "C" int g_midiPlaybackActive_0040cd60;
 
 extern "C" int __cdecl OtDispatchTrailScenePhaseCallbacks_00419200_RealCpp(
     void* owner_window,
@@ -113,9 +113,9 @@ int TrailFlaggedTransitionState_0002de80::
                 state->transition_hold = 0;
                 reinterpret_cast<TrailUiState_0042b370*>(state)->
                     OtPauseTrailTravel_RealCpp(window);
-            } else if (g_waveAudioAvailable != 0 &&
-                       g_waveAudioEnabled != 0) {
-                if (g_midiPlaybackActive != 0) {
+            } else if (g_cdMediaMode_00439108 != 0 &&
+                       g_titleThemeEnabled_004390ec != 0) {
+                if (g_midiPlaybackActive_0040cd60 != 0) {
                     OtPlayMidiAudio_0000ced0_RealCpp(-1);
                 } else {
                     OtCloseWaveAudioDevice_0040d0a0_RealCpp();

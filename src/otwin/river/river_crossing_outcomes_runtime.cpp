@@ -28,7 +28,7 @@ extern "C" __declspec(dllimport) int __stdcall LoadStringA(
 
 #pragma comment(lib, "user32.lib")
 
-extern "C" void* g_appInstance;
+extern "C" void* g_applicationModule_00405a40_20260603;
 extern "C" void* g_journeyState;
 extern "C" void* g_activeRouteDescriptor;
 extern "C" short g_riverCrossingPromptMode_0040ec30;
@@ -151,7 +151,7 @@ OtResolveRiverCrossingLossAdjustmentList_0040f000_ProductWip(
     char drowned_text[12];
 
     LoadStringA(
-        g_appInstance,
+        g_applicationModule_00405a40_20260603,
         0x3af,
         drowned_text,
         10);

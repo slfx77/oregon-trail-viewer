@@ -153,9 +153,9 @@ extern "C" OtStoreExtensionHandle_004096b0
     g_sharedModelessDialogWindow_004390cc;
 extern "C" OtStoreExtensionHandle_004096b0
     g_dialogFont_004390d8_00405320;
-extern "C" int g_waveAudioAvailable;
-extern "C" int g_appBusyCursorActive_Product_004034d0;
 extern "C" int g_cdMediaMode_00439108;
+extern "C" int g_appBusyCursorActive_Product_004034d0;
+extern "C" int DAT_004390e8;
 
 #pragma pack(push, 1)
 struct PositionedBitmap_0040b7b0_Semantic {
@@ -227,7 +227,7 @@ extern "C" long __stdcall OtStoreExDialogProc_004096b0_ProductWip(
             delete state;
         }
         if (g_cdMediaMode_00439108 != 0 &&
-            g_waveAudioAvailable != 0) {
+            DAT_004390e8 != 0) {
             OtCloseWaveAudioDevice_0040d0a0_RealCpp();
         }
         return 1;
@@ -457,7 +457,7 @@ extern "C" long __stdcall OtStoreExDialogProc_004096b0_ProductWip(
             break;
 
         case 0x132:
-            if (g_waveAudioAvailable != 0) {
+            if (DAT_004390e8 != 0) {
                 OtOpenWaveAudioFile_0000d110_RealCpp(
                     dialog,
                     g_storeExtensionNarrationWave_004395c4);
@@ -466,7 +466,7 @@ extern "C" long __stdcall OtStoreExDialogProc_004096b0_ProductWip(
             break;
 
         case 0x133:
-            if (g_waveAudioAvailable != 0) {
+            if (DAT_004390e8 != 0) {
                 OtStopWaveAudioDirectImport_0040d480_RealCpp();
             }
             break;
@@ -490,7 +490,7 @@ extern "C" long __stdcall OtStoreExDialogProc_004096b0_ProductWip(
     case 0x0464:
     case 0x0465:
         if (g_cdMediaMode_00439108 != 0 &&
-            g_waveAudioAvailable != 0) {
+            DAT_004390e8 != 0) {
             OtStopWaveAudioDirectImport_0040d480_RealCpp();
         }
         return 1;

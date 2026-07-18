@@ -7,7 +7,7 @@
 #include "trail_runtime.h"
 #include "trail_event_text_runtime.h"
 
-extern "C" void* g_appInstance;
+extern "C" void* g_applicationModule_00405a40_20260603;
 extern "C" char g_trailEventTempText[0x1d];
 
 extern "C" short __cdecl OtResolveBrokenSupplyEvent_00017190_ProductWip(
@@ -65,7 +65,7 @@ void TrailEventRunner_004173d0::OtRunBrokenWagonWheelEvent_004173d0_RealCpp()
 {
     register TrailEventRunner_004173d0* event = this;
 
-    LoadStringA(g_appInstance, 0x38a, g_trailEventTempText, 0x1d);
+    LoadStringA(g_applicationModule_00405a40_20260603, 0x38a, g_trailEventTempText, 0x1d);
     JourneyState_004173d0* source = g_journeyState;
     g_trailEventRuntimeState.event_argument_pointer = g_trailEventTempText;
     short wheels = OtResolveBrokenSupplyEvent_00017190_ProductWip(
@@ -90,7 +90,7 @@ void TrailEventRunner_004173d0::OtRunBrokenWagonWheelEvent_004173d0_RealCpp()
 
 void TrailEventRunner_004173d0::OtRunBrokenWagonWheelEventAlt1_004173d0_RealCpp()
 {
-    LoadStringA(g_appInstance, 0x38a, g_trailEventTempText, 0x1d);
+    LoadStringA(g_applicationModule_00405a40_20260603, 0x38a, g_trailEventTempText, 0x1d);
     g_trailEventRuntimeState.event_argument_pointer = g_trailEventTempText;
 
     short wheels = OtResolveBrokenSupplyEvent_00017190_ProductWip(
@@ -117,7 +117,7 @@ void TrailEventRunner_004173d0::OtRunBrokenWagonWheelEventAlt2_004173d0_RealCpp(
 {
     register TrailEventRunner_004173d0* event = this;
 
-    LoadStringA(g_appInstance, 0x38a, g_trailEventTempText, 0x1d);
+    LoadStringA(g_applicationModule_00405a40_20260603, 0x38a, g_trailEventTempText, 0x1d);
     g_trailEventRuntimeState.event_argument_pointer = g_trailEventTempText;
 
     short wheels = OtResolveBrokenSupplyEvent_00017190_ProductWip(
@@ -144,7 +144,7 @@ void TrailEventRunner_004173d0::OtRunBrokenWagonWheelEventAlt3_004173d0_RealCpp(
 {
     register TrailEventRunner_004173d0* event = this;
 
-    LoadStringA(g_appInstance, 0x38a, g_trailEventTempText, 0x1d);
+    LoadStringA(g_applicationModule_00405a40_20260603, 0x38a, g_trailEventTempText, 0x1d);
     JourneyState_004173d0* source = g_journeyState;
     g_trailEventRuntimeState.event_argument_pointer = g_trailEventTempText;
 
@@ -169,7 +169,7 @@ void TrailEventRunner_004173d0::OtRunBrokenWagonWheelEventAlt4_004173d0_RealCpp(
 {
     register TrailEventRunner_004173d0* event = this;
 
-    LoadStringA(g_appInstance, 0x38a, g_trailEventTempText, 0x1d);
+    LoadStringA(g_applicationModule_00405a40_20260603, 0x38a, g_trailEventTempText, 0x1d);
     JourneyState_004173d0* source = g_journeyState;
     g_trailEventRuntimeState.event_argument_pointer = g_trailEventTempText;
 
@@ -197,7 +197,7 @@ void TrailEventRunner_004173d0::OtRunBrokenWagonWheelEventAlt5_004173d0_RealCpp(
 {
     register TrailEventRunner_004173d0* event = this;
 
-    LoadStringA(g_appInstance, 0x38a, g_trailEventTempText, 0x1d);
+    LoadStringA(g_applicationModule_00405a40_20260603, 0x38a, g_trailEventTempText, 0x1d);
     JourneyState_004173d0* source = g_journeyState;
     g_trailEventRuntimeState.event_argument_pointer = g_trailEventTempText;
 
@@ -227,7 +227,7 @@ void TrailEventRunner_004173d0::OtRunBrokenWagonWheelEventAlt6_004173d0_RealCpp(
 {
     register TrailEventRunner_004173d0* event = this;
 
-    LoadStringA(g_appInstance, 0x38a, g_trailEventTempText, 0x1d);
+    LoadStringA(g_applicationModule_00405a40_20260603, 0x38a, g_trailEventTempText, 0x1d);
     register JourneyState_004173d0* source = g_journeyState;
     g_trailEventRuntimeState.event_argument_pointer = g_trailEventTempText;
 
@@ -256,7 +256,7 @@ void TrailEventRunner_004173d0::OtRunBrokenWagonWheelEventAlt7_004173d0_RealCpp(
 {
     register TrailEventRunner_004173d0* event = this;
 
-    LoadStringA(g_appInstance, 0x38a, g_trailEventTempText, 0x1d);
+    LoadStringA(g_applicationModule_00405a40_20260603, 0x38a, g_trailEventTempText, 0x1d);
     JourneyState_004173d0* source = g_journeyState;
     g_trailEventRuntimeState.event_argument_pointer = g_trailEventTempText;
 
@@ -285,7 +285,7 @@ void TrailEventRunner_004173d0::OtRunBrokenWagonWheelEventAlt8_004173d0_RealCpp(
 {
     register TrailEventRunner_004173d0* event = this;
 
-    LoadStringA(g_appInstance, 0x38a, g_trailEventTempText, 0x1d);
+    LoadStringA(g_applicationModule_00405a40_20260603, 0x38a, g_trailEventTempText, 0x1d);
     JourneyState_004173d0* source = g_journeyState;
     g_trailEventRuntimeState.event_argument_pointer = g_trailEventTempText;
 
@@ -313,7 +313,7 @@ void TrailEventRunner_004173d0::OtRunBrokenWagonWheelEventAlt9_004173d0_RealCpp(
 {
     register TrailEventRunner_004173d0* event = this;
 
-    LoadStringA(g_appInstance, 0x38a, g_trailEventTempText, 0x1d);
+    LoadStringA(g_applicationModule_00405a40_20260603, 0x38a, g_trailEventTempText, 0x1d);
     JourneyState_004173d0* source = g_journeyState;
     g_trailEventRuntimeState.event_argument_pointer = g_trailEventTempText;
 
@@ -341,7 +341,7 @@ void TrailEventRunner_004173d0::OtRunBrokenWagonWheelEventAlt10_004173d0_RealCpp
 {
     register TrailEventRunner_004173d0* event = this;
 
-    LoadStringA(g_appInstance, 0x38a, g_trailEventTempText, 0x1d);
+    LoadStringA(g_applicationModule_00405a40_20260603, 0x38a, g_trailEventTempText, 0x1d);
     register JourneyState_004173d0* source = g_journeyState;
     g_trailEventRuntimeState.event_argument_pointer = g_trailEventTempText;
 
@@ -369,7 +369,7 @@ void TrailEventRunner_004173d0::OtRunBrokenWagonWheelEventAlt11_004173d0_RealCpp
 {
     register TrailEventRunner_004173d0* event = this;
 
-    LoadStringA(g_appInstance, 0x38a, g_trailEventTempText, 0x1d);
+    LoadStringA(g_applicationModule_00405a40_20260603, 0x38a, g_trailEventTempText, 0x1d);
     JourneyState_004173d0* source = g_journeyState;
     g_trailEventRuntimeState.event_argument_pointer = g_trailEventTempText;
 
@@ -399,7 +399,7 @@ void TrailEventRunner_004173d0::OtRunBrokenWagonWheelEventAlt12_004173d0_RealCpp
     register TrailEventRunner_004173d0* event = this;
     JourneyState_004173d0* source;
 
-    LoadStringA(g_appInstance, 0x38a, g_trailEventTempText, 0x1d);
+    LoadStringA(g_applicationModule_00405a40_20260603, 0x38a, g_trailEventTempText, 0x1d);
 
     short wheels = OtResolveBrokenSupplyEvent_00017190_ProductWip(
         event,
@@ -433,7 +433,7 @@ void TrailEventRunner_004173d0::OtRunBrokenWagonWheelEventAlt13_004173d0_RealCpp
         JourneyState_004173d0* source;
 
         LoadStringA(
-            g_appInstance,
+            g_applicationModule_00405a40_20260603,
             0x38a,
             g_trailEventTempText,
             0x1d);
@@ -467,7 +467,7 @@ void TrailEventRunner_004173d0::OtRunBrokenWagonWheelEventAlt14_004173d0_RealCpp
 {
     register TrailEventRunner_004173d0* event = this;
 
-    LoadStringA(g_appInstance, 0x38a, g_trailEventTempText, 0x1d);
+    LoadStringA(g_applicationModule_00405a40_20260603, 0x38a, g_trailEventTempText, 0x1d);
     JourneyState_004173d0* source = g_journeyState;
     g_trailEventRuntimeState.event_argument_pointer = g_trailEventTempText;
 
@@ -498,7 +498,7 @@ void TrailEventRunner_004173d0::OtRunBrokenWagonWheelEventAlt15_004173d0_RealCpp
     register TrailEventRunner_004173d0* event = this;
     JourneyState_004173d0* source;
 
-    LoadStringA(g_appInstance, 0x38a, g_trailEventTempText, 0x1d);
+    LoadStringA(g_applicationModule_00405a40_20260603, 0x38a, g_trailEventTempText, 0x1d);
 
     register short wheels =
         ((source = g_journeyState),
@@ -529,7 +529,7 @@ void TrailEventRunner_004173d0::OtRunBrokenWagonWheelEventAlt16_004173d0_RealCpp
     register TrailEventRunner_004173d0* event = this;
     JourneyState_004173d0* source;
 
-    LoadStringA(g_appInstance, 0x38a, g_trailEventTempText, 0x1d);
+    LoadStringA(g_applicationModule_00405a40_20260603, 0x38a, g_trailEventTempText, 0x1d);
 
     register short wheels =
         ((source = g_journeyState),
@@ -560,7 +560,7 @@ void TrailEventRunner_004173d0::OtRunBrokenWagonWheelEventAlt17_004173d0_RealCpp
     register TrailEventRunner_004173d0* event = this;
     JourneyState_004173d0* source;
 
-    LoadStringA(g_appInstance, 0x38a, g_trailEventTempText, 0x1d);
+    LoadStringA(g_applicationModule_00405a40_20260603, 0x38a, g_trailEventTempText, 0x1d);
 
     short wheels = OtResolveBrokenSupplyEvent_00017190_ProductWip(
         event,
@@ -591,7 +591,7 @@ void TrailEventRunner_004173d0::OtRunBrokenWagonWheelEventAlt18_004173d0_RealCpp
     register TrailEventRunner_004173d0* event = this;
     JourneyState_004173d0* source;
 
-    LoadStringA(g_appInstance, 0x38a, g_trailEventTempText, 0x1d);
+    LoadStringA(g_applicationModule_00405a40_20260603, 0x38a, g_trailEventTempText, 0x1d);
 
     short wheels = OtResolveBrokenSupplyEvent_00017190_ProductWip(
         event,
@@ -624,7 +624,7 @@ void TrailEventRunner_004173d0::OtRunBrokenWagonWheelEventAlt19_004173d0_RealCpp
     register TrailEventRunner_004173d0* event = this;
     JourneyState_004173d0* source;
 
-    LoadStringA(g_appInstance, 0x38a, g_trailEventTempText, 0x1d);
+    LoadStringA(g_applicationModule_00405a40_20260603, 0x38a, g_trailEventTempText, 0x1d);
 
     unsigned short supply_count =
         ((source = g_journeyState),
@@ -662,7 +662,7 @@ void TrailEventRunner_004173d0::OtRunBrokenWagonWheelEventAlt20_004173d0_RealCpp
         unsigned short supply_count;
 
         LoadStringA(
-            g_appInstance,
+            g_applicationModule_00405a40_20260603,
             0x38a,
             g_trailEventTempText,
             0x1d);
@@ -700,7 +700,7 @@ void TrailEventRunner_004173d0::OtRunBrokenWagonWheelEventAlt21_004173d0_RealCpp
     register TrailEventRunner_004173d0* event = this;
     JourneyState_004173d0* source;
 
-    LoadStringA(g_appInstance, 0x38a, g_trailEventTempText, 0x1d);
+    LoadStringA(g_applicationModule_00405a40_20260603, 0x38a, g_trailEventTempText, 0x1d);
 
     register unsigned short supply_count =
         ((source = g_journeyState),
@@ -732,7 +732,7 @@ void TrailEventRunner_004173d0::OtRunBrokenWagonWheelEventAlt22_004173d0_RealCpp
     register TrailEventRunner_004173d0* event = this;
     JourneyState_004173d0* source;
 
-    LoadStringA(g_appInstance, 0x38a, g_trailEventTempText, 0x1d);
+    LoadStringA(g_applicationModule_00405a40_20260603, 0x38a, g_trailEventTempText, 0x1d);
 
     short wheels = OtResolveBrokenSupplyEvent_00017190_ProductWip(
         event,
@@ -764,7 +764,7 @@ void TrailEventRunner_004173d0::OtRunBrokenWagonWheelEventAlt23_004173d0_RealCpp
         JourneyState_004173d0* source;
 
         LoadStringA(
-            g_appInstance,
+            g_applicationModule_00405a40_20260603,
             0x38a,
             g_trailEventTempText,
             0x1d);
@@ -798,7 +798,7 @@ void TrailEventRunner_004173d0::OtRunBrokenWagonWheelEventAlt24_004173d0_RealCpp
     register TrailEventRunner_004173d0* event = this;
     JourneyState_004173d0* source;
 
-    LoadStringA(g_appInstance, 0x38a, g_trailEventTempText, 0x1d);
+    LoadStringA(g_applicationModule_00405a40_20260603, 0x38a, g_trailEventTempText, 0x1d);
 
     register short supply_count =
         ((source = g_journeyState),
@@ -831,7 +831,7 @@ void TrailEventRunner_004173d0::OtRunBrokenWagonWheelEventAlt25_004173d0_RealCpp
     register TrailEventRunner_004173d0* event = this;
     JourneyState_004173d0* source;
 
-    LoadStringA(g_appInstance, 0x38a, g_trailEventTempText, 0x1d);
+    LoadStringA(g_applicationModule_00405a40_20260603, 0x38a, g_trailEventTempText, 0x1d);
 
     short wheels = OtResolveBrokenSupplyEvent_00017190_ProductWip(
         event,
@@ -861,7 +861,7 @@ void TrailEventRunner_004173d0::OtRunBrokenWagonWheelEventAlt26_004173d0_RealCpp
     register TrailEventRunner_004173d0* event = this;
     JourneyState_004173d0* source;
 
-    LoadStringA(g_appInstance, 0x38a, g_trailEventTempText, 0x1d);
+    LoadStringA(g_applicationModule_00405a40_20260603, 0x38a, g_trailEventTempText, 0x1d);
 
     short wheels = OtResolveBrokenSupplyEvent_00017190_ProductWip(
         event,
@@ -891,7 +891,7 @@ void TrailEventRunner_004173d0::OtRunBrokenWagonWheelEventAlt27_004173d0_RealCpp
     register TrailEventRunner_004173d0* event = this;
     JourneyState_004173d0* source;
 
-    LoadStringA(g_appInstance, 0x38a, g_trailEventTempText, 0x1d);
+    LoadStringA(g_applicationModule_00405a40_20260603, 0x38a, g_trailEventTempText, 0x1d);
 
     short wheels = OtResolveBrokenSupplyEvent_00017190_ProductWip(
         event,
@@ -925,7 +925,7 @@ void TrailEventRunner_004173d0::OtRunBrokenWagonWheelEventAlt28_004173d0_RealCpp
         short supply_count;
 
         LoadStringA(
-            g_appInstance,
+            g_applicationModule_00405a40_20260603,
             0x38a,
             g_trailEventTempText,
             0x1d);

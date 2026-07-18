@@ -12,7 +12,7 @@
 #error "This match-candidate file must be compiled with 32-bit MSVC."
 #endif
 
-extern "C" int g_midiPlaybackActive;
+extern "C" int g_midiPlaybackActive_0040cd60;
 extern "C" unsigned int g_midiDeviceId = 0;
 extern "C" char g_midiStatusParams[1] = {0};
 extern "C" unsigned int g_midiStatusResult = 0;

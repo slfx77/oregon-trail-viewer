@@ -7,8 +7,8 @@
 #include "river_runtime.h"
 #include "raft_crash_sound_state.h"
 
-extern "C" void* g_appInstance;
-extern "C" int g_waveAudioAvailable;
+extern "C" void* g_applicationModule_00405a40_20260603;
+extern "C" int g_cdMediaMode_00439108;
 extern "C" void __cdecl OtCloseWaveAudioDevice_0040d0a0_RealCpp();
 
 #pragma comment(lib, "winmm.lib")
@@ -32,13 +32,13 @@ void RaftingDialogState_00428e10::
     }
 
     void* resource_info = FindResourceA(
-        g_appInstance,
+        g_applicationModule_00405a40_20260603,
         (const void*)0x4e3e,
         (const void*)10);
     state->crash_wave_resource =
-        LoadResource(g_appInstance, resource_info);
+        LoadResource(g_applicationModule_00405a40_20260603, resource_info);
 
-    if (g_waveAudioAvailable != 0) {
+    if (g_cdMediaMode_00439108 != 0) {
         OtCloseWaveAudioDevice_0040d0a0_RealCpp();
     }
 

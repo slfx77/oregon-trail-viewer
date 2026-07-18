@@ -7,8 +7,8 @@
 #error "This match-candidate file must be compiled with 32-bit MSVC."
 #endif
 
-extern "C" void* g_appInstance;
-extern "C" int g_waveAudioAvailable;
+extern "C" void* g_applicationModule_00405a40_20260603;
+extern "C" int g_cdMediaMode_00439108;
 extern "C" unsigned int g_sceneCommandMessageId_CandidateLayout = 0;
 extern "C" int g_closeConfirmationPending = 0;
 extern "C" char g_mainWindowClassName[1] = { 0 };

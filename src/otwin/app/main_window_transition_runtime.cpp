@@ -47,7 +47,7 @@ extern "C" __declspec(dllimport) int __stdcall ReleaseDC(
 extern "C" char* g_helpFilePath_00405a40_20260603;
 #pragma data_seg()
 
-extern "C" void* g_appInstance;
+extern "C" void* g_applicationModule_00405a40_20260603;
 extern "C" int g_generalStorePurchaseCommitted_004390f8;
 extern "C" int g_savedGameTextRefreshPending_00404b30;
 extern "C" int g_usesIndexedColorDisplay;
@@ -165,7 +165,7 @@ int StateTransitionConfirmation_00003390::
     if (state->mode == 7 &&
         g_generalStorePurchaseCommitted_004390f8 != 0) {
         int response = DialogBoxParamA(
-            g_appInstance,
+            g_applicationModule_00405a40_20260603,
             (const void*)0x00cc,
             state->parent_window,
             OtHuntResultDialogProc_00002d50_20260604_HuntAlt14,

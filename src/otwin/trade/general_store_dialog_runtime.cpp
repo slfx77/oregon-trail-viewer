@@ -245,7 +245,7 @@ enum OtGeneralStoreControl_00407340 {
 #pragma optimize("t", on)
 #pragma code_seg(".otsem")
 
-extern "C" long __stdcall OtGeneralStoreDialogProc_00407340_ProductWip(
+extern "C" int __stdcall OtGeneralStoreDialogProc_00407340_ProductWip(
     OtGeneralStoreHandle_00407340 dialog,
     unsigned int message,
     unsigned int wparam,

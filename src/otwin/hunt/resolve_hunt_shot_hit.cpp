@@ -12,7 +12,7 @@ struct SpriteBufferSampler_00410cf0_47pct {
         short y) const;
 };
 
-extern "C" int DAT_004390e8 = 0;
+extern "C" int DAT_004390e8;
 extern "C" int __cdecl OtRandomBelow_RealCpp(int upper_bound);
 extern "C" __declspec(dllimport) int __stdcall sndPlaySoundA(
     const char* sound,

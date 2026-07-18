@@ -18,7 +18,7 @@ struct HuntSceneJourneyState_00412ee0 {
 };
 #pragma pack(pop)
 
-extern "C" int g_waveAudioAvailable;
+extern "C" int g_cdMediaMode_00439108;
 extern "C" HuntSceneJourneyState_00412ee0* g_journeyState;
 
 #pragma optimize("s", off)
@@ -40,7 +40,7 @@ extern "C" int __cdecl OtChooseHuntSceneResourceId_00012ee0_SemanticAlt5_RealCpp
     int location_mile_marker = journey->location_mile_marker;
     int snow_scene_offset = weather_journey->snow_scene_offset;
 
-    if (g_waveAudioAvailable == 0) {
+    if (g_cdMediaMode_00439108 == 0) {
         if (hunt_region <= 5) {
             return 0x4b00;
         }
@@ -133,7 +133,7 @@ int HuntRuntimeState_004122b0_Product::OtChooseHuntSceneResourceId_Product()
     int location_mile_marker = journey->location_mile_marker;
     int snow_scene_offset = weather_journey->snow_scene_offset;
 
-    if (g_waveAudioAvailable == 0) {
+    if (g_cdMediaMode_00439108 == 0) {
         if (hunt_region <= 5) {
             return 0x4b00;
         }

@@ -60,8 +60,8 @@ struct TrailDialogState_0042b3d0_20260603 {
 
 extern "C" void* g_resourceModule;
 extern "C" JourneyState_0042b3d0_20260603* g_journeyState;
-extern "C" int g_waveAudioEnabled;
-extern "C" int g_waveAudioAvailable;
+extern "C" int g_titleThemeEnabled_004390ec;
+extern "C" int g_cdMediaMode_00439108;
 extern "C" int g_trailProgressStopPending;
 extern "C" long __stdcall OtPaceDialogProcDependency_20260603(
     void* dialog,
@@ -143,8 +143,8 @@ void TrailDialogState_0042b3d0_20260603::
         state->diary->OtAppendTrailDiaryEntryDependency_20260603(
             diary_message);
 
-        if (g_waveAudioAvailable != 0) {
-            if (g_waveAudioEnabled == 0) {
+        if (g_cdMediaMode_00439108 != 0) {
+            if (g_titleThemeEnabled_004390ec == 0) {
                 return;
             }
 
@@ -153,7 +153,7 @@ void TrailDialogState_0042b3d0_20260603::
         }
     }
 
-    if (g_waveAudioEnabled != 0 &&
+    if (g_titleThemeEnabled_004390ec != 0 &&
         state->pending_post_action != 0 &&
         g_trailProgressStopPending != 0 &&
         g_journeyState->route_stop_flags == 0) {

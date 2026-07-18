@@ -14,7 +14,7 @@ extern "C" __declspec(dllimport) void* __stdcall LoadResource(
 extern "C" __declspec(dllimport) void* __stdcall LockResource(void* resource);
 extern "C" __declspec(dllimport) int __stdcall FreeResource(void* resource);
 
-extern "C" void* g_appInstance;
+extern "C" void* g_applicationModule_00405a40_20260603;
 
 #pragma pack(push, 1)
 struct TrailOverlayCaptionResource_0042fe90 {
@@ -37,10 +37,10 @@ struct TrailOverlayCaptionState_0042fe90 {
 int TrailOverlayCaptionState_0042fe90::OtFormatTrailOverlayCaption_RealCpp()
 {
     void* resource_info = FindResourceA(
-        g_appInstance,
+        g_applicationModule_00405a40_20260603,
         reinterpret_cast<const void*>(0x0457),
         reinterpret_cast<const void*>(0x07d4));
-    void* resource_handle = LoadResource(g_appInstance, resource_info);
+    void* resource_handle = LoadResource(g_applicationModule_00405a40_20260603, resource_info);
 
     if (resource_info != 0 && resource_handle != 0) {
         resource_text =

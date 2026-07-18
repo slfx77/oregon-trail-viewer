@@ -18,8 +18,8 @@
 
 #pragma comment(lib, "user32.lib")
 
-extern "C" int g_waveAudioEnabled;
-extern "C" int g_waveAudioAvailable;
+extern "C" int g_titleThemeEnabled_004390ec;
+extern "C" int g_cdMediaMode_00439108;
 extern "C" void* g_resourceModule;
 extern "C" void* g_activeRouteDescriptor;
 
@@ -48,8 +48,8 @@ extern "C" void __stdcall OtPlayCurrentRouteAudioCue_00005e00_RealCpp(void* owne
 {
     char clip_name[20];
 
-    if (g_waveAudioEnabled != 0) {
-        if (g_waveAudioAvailable != 0) {
+    if (g_titleThemeEnabled_004390ec != 0) {
+        if (g_cdMediaMode_00439108 != 0) {
             OtStopMidiAudioDirectImport_0040d010_RealCpp();
             LoadStringA(
                 g_resourceModule,

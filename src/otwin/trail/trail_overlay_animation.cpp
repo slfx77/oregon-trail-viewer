@@ -100,9 +100,9 @@ struct TrailOverlayStartState_0042dc20 {
 
 extern "C" JourneyState_00419f60* g_journeyState;
 extern "C" int g_trailProgressStopPending;
-extern "C" int g_waveAudioAvailable;
-extern "C" int g_waveAudioEnabled;
-extern "C" int g_midiPlaybackActive;
+extern "C" int g_cdMediaMode_00439108;
+extern "C" int g_titleThemeEnabled_004390ec;
+extern "C" int g_midiPlaybackActive_0040cd60;
 extern "C" unsigned int g_wavePlaybackActive_0040d110;
 extern "C" void* g_gamePalette;
 #pragma data_seg(".otdat")
@@ -260,11 +260,11 @@ void TrailOverlayStartState_0042dc20::OtTrailActionGateForwarder_RealCpp(
     void* owner)
 {
     if (g_trailProgressStopPending != 0 &&
-        g_waveAudioEnabled != 0 &&
+        g_titleThemeEnabled_004390ec != 0 &&
         stop_scene_audio_enabled != 0 &&
         g_journeyState->route_stop_flags == 0 &&
-        ((g_waveAudioAvailable != 0 && g_wavePlaybackActive_0040d110 == 0) ||
-            (g_waveAudioAvailable == 0 && g_midiPlaybackActive == 0))) {
+        ((g_cdMediaMode_00439108 != 0 && g_wavePlaybackActive_0040d110 == 0) ||
+            (g_cdMediaMode_00439108 == 0 && g_midiPlaybackActive_0040cd60 == 0))) {
         trail_stop_overlay->OtPlayCurrentRouteAudioCue_00405e00_ProductWip(
             owner);
     }

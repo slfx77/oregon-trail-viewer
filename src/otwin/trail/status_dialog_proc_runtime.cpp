@@ -8,7 +8,7 @@
 #error "This product source must be compiled with 32-bit MSVC."
 #endif
 
-extern "C" void* g_appInstance;
+extern "C" void* g_applicationModule_00405a40_20260603;
 extern "C" void* g_gamePalette;
 extern "C" void* g_journeyState;
 extern "C" void* g_sharedDialogBackgroundBrush_004390c0;
@@ -207,12 +207,12 @@ static StatusDialogState_0041d040* OtInitializeStatusDialog_0041d040(
     reinterpret_cast<PositionedBitmapDescriptorState_0040ba40*>(
         &state->close_normal)
         ->OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
-            g_appInstance,
+            g_applicationModule_00405a40_20260603,
             0x2826);
     reinterpret_cast<PositionedBitmapDescriptorState_0040ba40*>(
         &state->close_pressed)
         ->OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
-            g_appInstance,
+            g_applicationModule_00405a40_20260603,
             0x2827);
 
     SetWindowLongA(dialog, 8, reinterpret_cast<long>(state));
@@ -237,7 +237,7 @@ static void OtRefreshStatusDialog_0041d040(void* dialog)
     if (journey != 0) {
         text[0] = '\0';
         if (LoadStringA(
-                g_appInstance,
+                g_applicationModule_00405a40_20260603,
                 static_cast<unsigned int>(
                     static_cast<int>(journey->status_string_index) + 0xa0),
                 text,

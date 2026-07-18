@@ -32,7 +32,7 @@ extern "C" __declspec(dllimport) int __stdcall ReleaseDC(
 #pragma comment(lib, "gdi32.lib")
 #pragma comment(lib, "user32.lib")
 
-extern "C" void* g_appInstance;
+extern "C" void* g_applicationModule_00405a40_20260603;
 extern "C" void* g_resourceModule;
 extern "C" void* g_gamePalette;
 extern "C" void* g_journeyState;
@@ -193,7 +193,7 @@ int TrailRiverDecisionState_0042cbc0_ProductWip::
         }
         int dialog_result =
             OtRunModalDialogAndRefreshParentAlt1_00401530_38pct(
-                g_appInstance,
+                g_applicationModule_00405a40_20260603,
                 window,
                 reinterpret_cast<void*>(
                     OtRiverCrossingChoiceDialogProc_004229e0_ProductWip),

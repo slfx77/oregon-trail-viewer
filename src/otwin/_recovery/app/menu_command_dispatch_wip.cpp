@@ -1,8 +1,6 @@
-// Honest partial recovery of the compact application menu dispatcher.
-//
-// The 0x85 About-dialog branch remains deferred until OtAboutDialogProc at
-// 0x0041afa0 has a real Product implementation.  The other three commands use
-// their canonical Win32 and Product dependencies.
+// Superseded historical partial recovery of the compact application menu
+// dispatcher. The complete Product owner now includes the genuine About
+// callback; this source remains only for explicit old-probe comparisons.
 
 #if !defined(_MSC_VER) || !defined(_M_IX86)
 #error "This match-candidate file must be compiled with 32-bit MSVC."
@@ -18,9 +16,6 @@ struct MenuCommandDispatcher_00404ed0 {
         long notify_code);
 };
 #pragma pack(pop)
-
-extern "C" const char g_oregonHelpFile_00404ed0[] = "oregon.hlp";
-extern "C" const char g_windowsHelpFile_00404ed0[] = "winhelp.hlp";
 
 extern "C" __declspec(dllimport) int __stdcall WinHelpA(
     void* window,
@@ -40,6 +35,17 @@ struct SceneModeMessageState_00403320 {
 
 #pragma optimize("s", off)
 #pragma optimize("t", on)
+
+// Superseded by the Product owner in application_menu_routers.cpp.  The
+// legacy probe remains opt-in for historical focused builds.
+#ifndef OTWIN_ENABLE_SUPERSEDED_MENU_COMMAND_DISPATCH_WIP
+#define OTWIN_ENABLE_SUPERSEDED_MENU_COMMAND_DISPATCH_WIP 0
+#endif
+
+#if OTWIN_ENABLE_SUPERSEDED_MENU_COMMAND_DISPATCH_WIP
+
+extern "C" const char g_oregonHelpFile_00404ed0[] = "oregon.hlp";
+extern "C" const char g_windowsHelpFile_00404ed0[] = "winhelp.hlp";
 
 int MenuCommandDispatcher_00404ed0::
     OtDispatchMenuCommand_82_85_00404ed0_RealCpp(
@@ -67,5 +73,7 @@ int MenuCommandDispatcher_00404ed0::
 
     return 0;
 }
+
+#endif
 
 #pragma optimize("", on)

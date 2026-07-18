@@ -10,7 +10,7 @@
 #pragma intrinsic(memset)
 #pragma intrinsic(strlen)
 
-extern "C" void* g_appInstance;
+extern "C" void* g_applicationModule_00405a40_20260603;
 extern "C" void* g_resourceModule;
 extern "C" void* g_gamePalette;
 extern "C" void* g_activeRouteDescriptor;
@@ -538,33 +538,33 @@ OtRiverCrossingChoiceDialogProc_004229e0_ProductWip(
 
         state->selected_choice = (short*)lparam;
         state->ford_up.OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
-            g_appInstance, 0x280b);
+            g_applicationModule_00405a40_20260603, 0x280b);
         state->ford_down.OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
-            g_appInstance, 0x280c);
+            g_applicationModule_00405a40_20260603, 0x280c);
         state->float_up.OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
-            g_appInstance, 0x280e);
+            g_applicationModule_00405a40_20260603, 0x280e);
         state->float_down.OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
-            g_appInstance, 0x280f);
+            g_applicationModule_00405a40_20260603, 0x280f);
         state->ferry_up.OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
-            g_appInstance, 0x2811);
+            g_applicationModule_00405a40_20260603, 0x2811);
         state->ferry_down.OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
-            g_appInstance, 0x2812);
+            g_applicationModule_00405a40_20260603, 0x2812);
         state->guide_up.OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
-            g_appInstance, 0x2814);
+            g_applicationModule_00405a40_20260603, 0x2814);
         state->guide_down.OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
-            g_appInstance, 0x2815);
+            g_applicationModule_00405a40_20260603, 0x2815);
         state->wait_up.OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
-            g_appInstance, 0x2824);
+            g_applicationModule_00405a40_20260603, 0x2824);
         state->wait_down.OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
-            g_appInstance, 0x2825);
+            g_applicationModule_00405a40_20260603, 0x2825);
         state->help_up.OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
-            g_appInstance, 0x2808);
+            g_applicationModule_00405a40_20260603, 0x2808);
         state->help_down.OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
-            g_appInstance, 0x2809);
+            g_applicationModule_00405a40_20260603, 0x2809);
         state->cancel_up.OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
-            g_appInstance, 0x2828);
+            g_applicationModule_00405a40_20260603, 0x2828);
         state->cancel_down.OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
-            g_appInstance, 0x2829);
+            g_applicationModule_00405a40_20260603, 0x2829);
 
         SetWindowLongA(dialog, 8, (long)state);
 
@@ -632,7 +632,7 @@ OtRiverCrossingChoiceDialogProc_004229e0_ProductWip(
             return 1;
         case 0x131:
             DialogBoxParamA(
-                g_appInstance,
+                g_applicationModule_00405a40_20260603,
                 (const void*)0x00ee,
                 dialog,
                 OtRiverCrossingHelpDialogProc_00423880_ProductWip,

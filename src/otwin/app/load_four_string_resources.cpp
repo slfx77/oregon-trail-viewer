@@ -44,7 +44,7 @@ struct FourStringResourceOwner_00403830 {
 };
 #pragma pack(pop)
 
-extern "C" void* g_resourceModule_00403830 = 0;
+extern "C" void* g_resourceModule;
 extern "C" __declspec(dllimport) int __stdcall GetClientRect(
     void* window,
     Rect_00403830* rect);
@@ -64,19 +64,19 @@ void FourStringResourceOwner_00403830::
 
     ((PositionedBitmapDescriptorState_0040ba40*)((char*)owner + 0x14))->
         OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
-            g_resourceModule_00403830,
+            g_resourceModule,
             0x0bb8);
     ((PositionedBitmapDescriptorState_0040ba40*)((char*)owner + 0x3c))->
         OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
-            g_resourceModule_00403830,
+            g_resourceModule,
             0x0bb9);
     ((PositionedBitmapDescriptorState_0040ba40*)((char*)owner + 0x64))->
         OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
-            g_resourceModule_00403830,
+            g_resourceModule,
             0x0bba);
     ((PositionedBitmapDescriptorState_0040ba40*)((char*)owner + 0x8c))->
         OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
-            g_resourceModule_00403830,
+            g_resourceModule,
             0x0bbb);
 
     if (client_rect.bottom < owner->visible_bottom) {

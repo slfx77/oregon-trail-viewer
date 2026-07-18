@@ -6,7 +6,7 @@
 
 #include "trail_event_text_runtime.h"
 
-extern "C" void* g_appInstance;
+extern "C" void* g_applicationModule_00405a40_20260603;
 
 extern "C" __declspec(dllimport) int __stdcall LoadStringA(
     void* instance,
@@ -34,7 +34,7 @@ void DelayTextState_0041ac20::OtFormatDelayDaysText_RealCpp(short days)
     char unit_text[8];
 
     LoadStringA(
-        g_appInstance,
+        g_applicationModule_00405a40_20260603,
         static_cast<unsigned int>((days > 1) + 0x22f),
         unit_text,
         sizeof(unit_text));

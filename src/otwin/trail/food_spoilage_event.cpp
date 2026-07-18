@@ -7,7 +7,7 @@
 #include "trail_runtime.h"
 #include "food_spoilage_event_types.h"
 
-extern "C" void* g_appInstance;
+extern "C" void* g_applicationModule_00405a40_20260603;
 extern "C" void* g_trailEventTextArgument;
 extern "C" char g_trailEventMessageBuffer[];
 extern "C" void* g_trailEventDialogWindow;
@@ -61,7 +61,7 @@ void TrailEventRunner_00417a10::OtRunFoodSpoilageEvent_00417a10_RealCpp()
 
         event->OtPrimeActiveTrailEventContextDependency_00417a10();
         LoadStringA(
-            g_appInstance,
+            g_applicationModule_00405a40_20260603,
             (lost_food > 1) + 0x390,
             unit_text,
             0x27);

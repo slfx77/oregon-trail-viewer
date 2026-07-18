@@ -60,9 +60,9 @@ struct TrailDialogState_0042b0b0_20260603 {
 };
 #pragma pack(pop)
 
-extern "C" void* g_resourceModule;
+extern "C" void* g_applicationModule_00405a40_20260603;
 extern "C" JourneyState_0042b0b0_20260603* g_journeyState;
-extern "C" int g_waveAudioEnabled;
+extern "C" int g_titleThemeEnabled_004390ec;
 extern "C" int g_trailProgressStopPending;
 extern "C" short __fastcall OtCountLivingPartyMembers_RealCpp(
     const void* party);
@@ -102,7 +102,7 @@ void TrailDialogState_0042b0b0_20260603::OtHandleDropSuppliesAction_20260603(
     dialog_result.selected_item = -1;
     dialog_result.drop_amount = 0;
     OtRunModalDialogAndRefreshParentAlt1_00401530_38pct(
-        g_resourceModule,
+        g_applicationModule_00405a40_20260603,
         owner,
         reinterpret_cast<void*>(
             OtDropSuppliesDialogProc_0041ead0_ProductWip),
@@ -124,7 +124,7 @@ void TrailDialogState_0042b0b0_20260603::OtHandleDropSuppliesAction_20260603(
         strcat(diary_message, kSpace_0042b0b0);
 
         LoadStringA(
-            g_resourceModule,
+            g_applicationModule_00405a40_20260603,
             (unsigned int)((int)dialog_result.selected_item + 500),
             item_text,
             0x27);
@@ -150,7 +150,7 @@ void TrailDialogState_0042b0b0_20260603::OtHandleDropSuppliesAction_20260603(
         OtRefreshTrailStatusPanelDependency_20260603(owner);
     }
 
-    if (g_waveAudioEnabled != 0 &&
+    if (g_titleThemeEnabled_004390ec != 0 &&
         pending_post_action != 0 &&
         g_trailProgressStopPending != 0 &&
         g_journeyState->route_stop_flags == 0) {

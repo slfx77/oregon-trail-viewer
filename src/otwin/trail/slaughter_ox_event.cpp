@@ -59,7 +59,7 @@ struct TrailEventRunner_00416680_Product {
 #pragma pack(pop)
 
 extern "C" JourneyState_00416680_Product* g_journeyState;
-extern "C" void* g_appInstance;
+extern "C" void* g_applicationModule_00405a40_20260603;
 extern "C" void* g_trailEventDialogWindow;
 extern "C" char g_trailEventMessageBuffer[];
 extern "C" void* g_trailEventTextArgument;
@@ -103,7 +103,7 @@ void TrailEventRunner_00416680_Product::
     if (event->no_food_followup_pending != 0 &&
         g_journeyState->bullets == 0) {
         LoadStringA(
-            g_appInstance,
+            g_applicationModule_00405a40_20260603,
             (g_journeyState->oxen_count > 1) + 0x384,
             ox_unit_text,
             0x1d);

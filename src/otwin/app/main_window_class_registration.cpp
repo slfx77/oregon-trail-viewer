@@ -2,8 +2,8 @@
 #error "This match-candidate file must be compiled with 32-bit MSVC."
 #endif
 
-extern "C" void* g_appInstance;
-extern "C" int g_waveAudioAvailable;
+extern "C" void* g_applicationModule_00405a40_20260603;
+extern "C" int g_cdMediaMode_00439108;
 extern "C" long __stdcall OtDispatchStoredWindowObject_00405980_RealCpp(
     void* window,
     unsigned int message,
@@ -52,7 +52,7 @@ extern "C" const char g_registerClassFatalMessage_00404f60[] =
 extern "C" void __cdecl OtRegisterMainWindowClass_00404f60_RealCpp()
 {
     WindowClassA_00404f60_Product window_class;
-    void* instance = g_appInstance;
+    void* instance = g_applicationModule_00405a40_20260603;
 
     window_class.style = 0x2000;
     window_class.window_proc = OtDispatchStoredWindowObject_00405980_RealCpp;
@@ -60,7 +60,7 @@ extern "C" void __cdecl OtRegisterMainWindowClass_00404f60_RealCpp()
     window_class.window_extra = 4;
     window_class.instance = instance;
 
-    if (g_waveAudioAvailable != 0) {
+    if (g_cdMediaMode_00439108 != 0) {
         window_class.icon =
             LoadIconA(instance, reinterpret_cast<const void*>(0x03e8));
     } else {

@@ -67,7 +67,7 @@ extern "C" __declspec(dllimport) int __stdcall SetWindowTextA(
 #pragma comment(lib, "KERNEL32.LIB")
 #pragma comment(lib, "USER32.LIB")
 
-extern "C" void* g_appInstance;
+extern "C" void* g_applicationModule_00405a40_20260603;
 extern "C" HWND_0040fc00 g_activeTextEditWindow;
 extern "C" HGLOBAL_0040fc00 g_activeTextGlobalHandle_Product;
 extern "C" void* g_dialogFont_004390d8_00405320;
@@ -180,7 +180,7 @@ TrailJournalWindow_0040fc00_20260605::OtInitTrailJournalWindow_20260605_RealCpp(
             g_trailJournalTextHeight_0040fc00,
             parent_window,
             (HMENU_0040fc00)(int)descriptor->control_id,
-            (HMODULE_0040fc00)g_appInstance,
+            (HMODULE_0040fc00)g_applicationModule_00405a40_20260603,
             0));
     if (edit_control == 0) {
         MessageBoxA(

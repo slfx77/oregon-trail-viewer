@@ -94,7 +94,7 @@ extern "C" void __cdecl OtResizeControl_RealCpp(
     int width,
     int height);
 
-extern "C" void* g_appInstance;
+extern "C" void* g_applicationModule_00405a40_20260603;
 extern "C" void* g_journeyState;
 
 #pragma pack(push, 1)
@@ -201,7 +201,7 @@ extern "C" void __cdecl OtInitWhoAmIDialog_00429650_RealCpp(
     for (control_index = 0; control_index < 8; ++control_index) {
         memset(member_label, 0, sizeof(member_label));
         LoadStringA(
-            reinterpret_cast<OtHandle_00429650>(g_appInstance),
+            reinterpret_cast<OtHandle_00429650>(g_applicationModule_00405a40_20260603),
             control_index + 0xa0,
             member_label,
             sizeof(member_label));
@@ -250,25 +250,25 @@ extern "C" void __cdecl OtInitWhoAmIDialog_00429650_RealCpp(
 
     bitmaps->leader_name_default.
         OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
-            g_appInstance, 0x2808);
+            g_applicationModule_00405a40_20260603, 0x2808);
     bitmaps->leader_name_pressed.
         OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
-            g_appInstance, 0x2809);
+            g_applicationModule_00405a40_20260603, 0x2809);
     bitmaps->continue_default.
         OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
-            g_appInstance, 0x2826);
+            g_applicationModule_00405a40_20260603, 0x2826);
     bitmaps->continue_pressed.
         OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
-            g_appInstance, 0x2827);
+            g_applicationModule_00405a40_20260603, 0x2827);
     bitmaps->back_default.
         OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
-            g_appInstance, 0x2828);
+            g_applicationModule_00405a40_20260603, 0x2828);
     bitmaps->back_pressed.
         OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
-            g_appInstance, 0x2829);
+            g_applicationModule_00405a40_20260603, 0x2829);
     bitmaps->party_name_frame.
         OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
-            g_appInstance, 0x519);
+            g_applicationModule_00405a40_20260603, 0x519);
 
     SetWindowLongA(dialog, 8, reinterpret_cast<long>(bitmaps));
     OtResizeControl_RealCpp(

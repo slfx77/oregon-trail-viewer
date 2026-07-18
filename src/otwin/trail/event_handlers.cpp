@@ -95,12 +95,12 @@ extern "C" int (__stdcall *PTR_FreeResource_0040b690)(
     void* resource) = FreeResource;
 
 extern "C" int g_trailProgressStopPending;
-extern "C" int g_waveAudioAvailable;
-extern "C" int g_midiAudioEnabled = 0;
-extern "C" int g_midiPlaybackActive = 0;
+extern "C" int g_cdMediaMode_00439108;
+extern "C" int g_titleThemeEnabled_004390ec;
+extern "C" unsigned int g_midiPlaybackActive_0040cd60;
 extern "C" int g_titleAttractAnimationEnabled = 0;
 extern "C" int g_titleAttractAlternateFrame = 0;
-extern "C" void* g_appInstance = 0;
+extern "C" void* g_applicationModule_00405a40_20260603;
 extern "C" void* g_resourceModule = 0;
 extern "C" void* g_gamePalette = 0;
 extern "C" void* g_trailEventTextArgument = 0;
@@ -469,13 +469,13 @@ void TrailUiState_0042b370::OtPauseTrailTravel_RealCpp(void* owner_window)
         reinterpret_cast<TrailAnimationState_0042d460*>(state)
             ->OtSyncTrailActionControls_RealCpp(owner, 1);
 
-        if (g_midiPlaybackActive != 0) {
+        if (g_midiPlaybackActive_0040cd60 != 0) {
             OtStopMidiAudioDirectImport_0040d010_RealCpp();
         }
 
-        if (g_waveAudioAvailable != 0) {
+        if (g_cdMediaMode_00439108 != 0) {
             OtCloseWaveAudioDevice_0040d0a0_RealCpp();
-        } else if (g_midiPlaybackActive != 0) {
+        } else if (g_midiPlaybackActive_0040cd60 != 0) {
             OtCloseMidiAudioDeviceNoAsm_0040ccf0_RealCpp();
         }
 
@@ -501,7 +501,7 @@ void TrailUiState_0042b370::OtOpenGuideBookDialog_RealCpp(
         reinterpret_cast<const char*>(0xfa),
         guide_page);
 
-    if (g_midiAudioEnabled != 0 &&
+    if (g_titleThemeEnabled_004390ec != 0 &&
         state->travel_submode != 0 &&
         g_trailProgressStopPending != 0 &&
         g_journeyState->route_stop_flags == 0) {
@@ -525,13 +525,13 @@ void TrailUiState_0042b370::OtOpenStatusDialog_RealCpp(void* owner_window)
     }
 
     CreateDialogParamA(
-        g_appInstance,
+        g_applicationModule_00405a40_20260603,
         reinterpret_cast<const char*>(0xf1),
         owner,
         state->active_dialog,
         0);
 
-    if (g_midiAudioEnabled != 0 &&
+    if (g_titleThemeEnabled_004390ec != 0 &&
         state->travel_submode != 0 &&
         g_trailProgressStopPending != 0 &&
         g_journeyState->route_stop_flags == 0) {
@@ -557,7 +557,7 @@ void TrailUiState_0042b370::OtOpenCyclingTalkDialog_RealCpp(void* owner_window)
 
     state->cycling_dialog_index = (state->cycling_dialog_index + 1) % 3;
 
-    if (g_midiAudioEnabled != 0 &&
+    if (g_titleThemeEnabled_004390ec != 0 &&
         state->travel_submode != 0 &&
         g_trailProgressStopPending != 0 &&
         g_journeyState->route_stop_flags == 0) {
@@ -578,7 +578,7 @@ void TrailUiState_0042b370::OtRunTradeSelectionDialog_RealCpp(void* owner_window
     void* owner = owner_window;
 
     OtRunModalDialogAndRefreshParentAlt1_00401530_38pct(
-        g_appInstance,
+        g_applicationModule_00405a40_20260603,
         owner,
         reinterpret_cast<void*>(OtTradeSelectionDialogProc_0040ded0_ProductWip),
         reinterpret_cast<const char*>(0xfc),
@@ -591,7 +591,7 @@ void TrailUiState_0042b370::OtRunTradeSelectionDialog_RealCpp(void* owner_window
         state->OtRefreshTrailStatusPanel_0042d5d0_ProductWip(owner);
     }
 
-    if (g_midiAudioEnabled != 0 &&
+    if (g_titleThemeEnabled_004390ec != 0 &&
         state->travel_submode != 0 &&
         g_trailProgressStopPending != 0 &&
         g_journeyState->route_stop_flags == 0) {
@@ -831,7 +831,7 @@ void TrailEventRunner_00416c50::OtRunBrokenWagonWheelEvent_RealCpp()
 {
     TrailEventRunner_00416c50* event = this;
 
-    PTR_LoadStringA_004177e0(g_appInstance, 0x38a, g_trailEventTempText, 0x1d);
+    PTR_LoadStringA_004177e0(g_applicationModule_00405a40_20260603, 0x38a, g_trailEventTempText, 0x1d);
     JourneyState_00424e30* source = g_journeyState;
     g_trailEventRuntimeState.event_argument_pointer = g_trailEventTempText;
     short wheels = OtResolveBrokenSupplyEvent_00017190_ProductWip(
@@ -861,7 +861,7 @@ void TrailEventRunner_00416c50::OtRunBrokenWagonAxleEvent_RealCpp()
 {
     TrailEventRunner_00416c50* event = this;
 
-    PTR_LoadStringA_004177e0(g_appInstance, 0x38c, g_trailEventTempText, 0x1d);
+    PTR_LoadStringA_004177e0(g_applicationModule_00405a40_20260603, 0x38c, g_trailEventTempText, 0x1d);
     JourneyState_00424e30* source = g_journeyState;
     g_trailEventRuntimeState.event_argument_pointer = g_trailEventTempText;
     short axles = OtResolveBrokenSupplyEvent_00017190_ProductWip(
@@ -891,7 +891,7 @@ void TrailEventRunner_00416c50::OtRunBrokenWagonTongueEvent_RealCpp()
 {
     TrailEventRunner_00416c50* event = this;
 
-    PTR_LoadStringA_004177e0(g_appInstance, 0x38e, g_trailEventTempText, 0x1d);
+    PTR_LoadStringA_004177e0(g_applicationModule_00405a40_20260603, 0x38e, g_trailEventTempText, 0x1d);
     JourneyState_00424e30* source = g_journeyState;
     g_trailEventRuntimeState.event_argument_pointer = g_trailEventTempText;
     short tongues = OtResolveBrokenSupplyEvent_00017190_ProductWip(
@@ -1274,7 +1274,7 @@ extern "C" int __stdcall OtRunTrailDivideChoiceDialog_RealCpp(void* owner_window
     }
 
     OtRunModalDialogAndRefreshParentAlt1_00401530_38pct(
-        g_appInstance,
+        g_applicationModule_00405a40_20260603,
         owner_window,
         reinterpret_cast<void*>(OtTrailDivideDialogProc_0041c980_ProductWip),
         reinterpret_cast<const char*>(template_id),

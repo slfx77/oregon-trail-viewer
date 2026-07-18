@@ -19,7 +19,7 @@ extern "C" __declspec(dllimport) int __stdcall LoadStringA(
 extern "C" unsigned int __cdecl strlen(const char* text);
 extern "C" __declspec(dllimport) char* __stdcall CharLowerA(char* text);
 
-extern "C" HINSTANCE_0041f8f0 g_appInstance;
+extern "C" HINSTANCE_0041f8f0 g_applicationModule_00405a40_20260603;
 
 extern "C" char g_talkDialogResponsePrefix_0041f8f0[] =
     "You don't have that many ";
@@ -50,7 +50,7 @@ extern "C" int __cdecl OtTalkDialogResponsePaint_0041f8f0_RealCpp(
     suffix = g_talkDialogResponseSuffix_0041f8f0;
 
     LoadStringA(
-        g_appInstance,
+        g_applicationModule_00405a40_20260603,
         response_id + 0x1f4,
         cursor,
         remaining);

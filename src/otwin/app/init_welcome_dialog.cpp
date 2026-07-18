@@ -75,9 +75,9 @@ extern "C" void __cdecl OtResizeControl_RealCpp(
     int height);
 
 extern "C" void* g_optionMenuFont_004390d4_00405320;
-extern "C" void* g_appInstance;
+extern "C" void* g_applicationModule_00405a40_20260603;
 extern "C" void* g_resourceModule;
-extern "C" int g_cdMediaMode_00439108 = 0;
+extern "C" int g_cdMediaMode_00439108;
 
 #pragma pack(push, 1)
 struct PositionedBitmapDescriptorState_0040ba40 {
@@ -194,16 +194,16 @@ extern "C" void __cdecl OtInitWelcomeDialog_00415d30_RealCpp(
     if (g_cdMediaMode_00439108 != 0) {
         bitmaps->intro_first.
             OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
-                g_appInstance, 0x282c);
+                g_applicationModule_00405a40_20260603, 0x282c);
         bitmaps->intro_second.
             OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
-                g_appInstance, 0x282d);
+                g_applicationModule_00405a40_20260603, 0x282d);
         bitmaps->intro_third.
             OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
-                g_appInstance, 0x282e);
+                g_applicationModule_00405a40_20260603, 0x282e);
         bitmaps->intro_fourth.
             OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
-                g_appInstance, 0x282f);
+                g_applicationModule_00405a40_20260603, 0x282f);
         OtResizeControl_RealCpp(
             active_dialog,
             0x132,
@@ -218,16 +218,16 @@ extern "C" void __cdecl OtInitWelcomeDialog_00415d30_RealCpp(
 
     bitmaps->continue_default.
         OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
-            g_appInstance, 0x2826);
+            g_applicationModule_00405a40_20260603, 0x2826);
     bitmaps->continue_pressed.
         OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
-            g_appInstance, 0x2827);
+            g_applicationModule_00405a40_20260603, 0x2827);
     bitmaps->back_default.
         OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
-            g_appInstance, 0x2828);
+            g_applicationModule_00405a40_20260603, 0x2828);
     bitmaps->back_pressed.
         OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
-            g_appInstance, 0x2829);
+            g_applicationModule_00405a40_20260603, 0x2829);
     bitmaps->welcome_frame.
         OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
             g_resourceModule, 0x4b1);

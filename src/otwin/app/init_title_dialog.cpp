@@ -91,9 +91,9 @@ extern "C" void __cdecl OtOpenWaveAudioFile_0000d110_RealCpp(
     const char* path);
 extern "C" void __cdecl OtPlayWaveAudioDirectImport_0040d3e0_RealCpp();
 
-extern "C" void* g_appInstance;
+extern "C" void* g_applicationModule_00405a40_20260603;
 extern "C" int g_cdMediaMode_00439108;
-extern "C" int g_titleThemeEnabled_004390ec = 0;
+extern "C" int g_titleThemeEnabled_004390ec;
 
 #pragma pack(push, 1)
 struct TitleLeaderboardEntry_0041c410 {
@@ -192,22 +192,22 @@ extern "C" void __cdecl OtInitTitleDialog_0041c410_RealCpp(
 
     state->start_default.
         OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
-            g_appInstance, 0x3eb);
+            g_applicationModule_00405a40_20260603, 0x3eb);
     state->start_pressed.
         OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
-            g_appInstance, 0x3ec);
+            g_applicationModule_00405a40_20260603, 0x3ec);
     state->continue_default.
         OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
-            g_appInstance, 0x3ed);
+            g_applicationModule_00405a40_20260603, 0x3ed);
     state->continue_pressed.
         OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
-            g_appInstance, 0x3ee);
+            g_applicationModule_00405a40_20260603, 0x3ee);
     state->frame.OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
-        g_appInstance, 0x0fa0);
+        g_applicationModule_00405a40_20260603, 0x0fa0);
     state->overlay.OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
-        g_appInstance, 0x456);
+        g_applicationModule_00405a40_20260603, 0x456);
     state->title_rect.OtLoadRectFromResource_RealCpp(
-        g_appInstance,
+        g_applicationModule_00405a40_20260603,
         reinterpret_cast<const void*>(0x0fa4));
 
     state->timer_id = SetTimer(active_dialog, 1000, 30000, 0);

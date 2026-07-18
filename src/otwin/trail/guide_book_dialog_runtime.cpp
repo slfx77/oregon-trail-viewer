@@ -264,15 +264,15 @@ typedef char OtGuideDialogStateSizeMustBe1e0[
 typedef char OtGuideIndexStateSizeMustBeA0[
     sizeof(GuideBookIndexDialogState_0040ae50_Proposal) == 0xa0 ? 1 : -1];
 
-extern "C" OtGuideHandle g_appInstance;
+extern "C" OtGuideHandle g_applicationModule_00405a40_20260603;
 extern "C" OtGuideHandle g_resourceModule;
 extern "C" OtGuideHandle g_gamePalette;
 extern "C" OtGuideHandle g_sharedDialogBackgroundBrush_004390c0;
 extern "C" OtGuideHandle g_optionMenuFont_004390d4_00405320;
 extern "C" OtGuideHandle g_dialogFont_004390d8_00405320;
 extern "C" int g_appBusyCursorActive_Product_004034d0;
-extern "C" int g_waveAudioAvailable;
-extern "C" int g_waveAudioEnabled;
+extern "C" int g_cdMediaMode_00439108;
+extern "C" int DAT_004390e8;
 
 // Both are real shared globals in the original image.  The current Product WIP
 // incorrectly makes the page index TU-local and does not model the shared
@@ -350,8 +350,8 @@ extern "C" long __stdcall OtGuideBookDialogProc_00409e50_RealCpp(
 
     case 6:
         if ((short)wparam == 0 &&
-            g_waveAudioEnabled != 0 &&
-            g_waveAudioAvailable != 0) {
+            DAT_004390e8 != 0 &&
+            g_cdMediaMode_00439108 != 0) {
             OtCloseWaveAudioDevice_0040d0a0_RealCpp();
         }
         return 1;
@@ -519,7 +519,7 @@ extern "C" long __stdcall OtGuideBookDialogProc_00409e50_RealCpp(
                 4);
         }
 
-        if (g_waveAudioEnabled != 0) {
+        if (DAT_004390e8 != 0) {
             OtScaleDialogChildFromDialogUnits_00401290_DirectImport(
                 dialog,
                 kGuideBookPlay,
@@ -568,22 +568,22 @@ extern "C" long __stdcall OtGuideBookDialogProc_00409e50_RealCpp(
             return 0;
         }
 
-        if (g_waveAudioEnabled != 0) {
+        if (DAT_004390e8 != 0) {
             state->play_audio_up.
                 OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
-                    g_appInstance,
+                    g_applicationModule_00405a40_20260603,
                     0x282c);
             state->play_audio_down.
                 OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
-                    g_appInstance,
+                    g_applicationModule_00405a40_20260603,
                     0x282d);
             state->stop_audio_up.
                 OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
-                    g_appInstance,
+                    g_applicationModule_00405a40_20260603,
                     0x282e);
             state->stop_audio_down.
                 OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
-                    g_appInstance,
+                    g_applicationModule_00405a40_20260603,
                     0x282f);
 
             OtResizeControl_RealCpp(
@@ -600,33 +600,33 @@ extern "C" long __stdcall OtGuideBookDialogProc_00409e50_RealCpp(
 
         state->previous_page_up.
             OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
-                g_appInstance,
+                g_applicationModule_00405a40_20260603,
                 0x2830);
         state->previous_page_down.
             OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
-                g_appInstance,
+                g_applicationModule_00405a40_20260603,
                 0x2831);
         state->next_page_up.
             OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
-                g_appInstance,
+                g_applicationModule_00405a40_20260603,
                 0x2832);
         state->next_page_down.
             OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
-                g_appInstance,
+                g_applicationModule_00405a40_20260603,
                 0x2833);
         state->contents_up.
             OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
-                g_appInstance,
+                g_applicationModule_00405a40_20260603,
                 0x2834);
         state->contents_down.
             OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
-                g_appInstance,
+                g_applicationModule_00405a40_20260603,
                 0x2835);
         state->close_up.OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
-            g_appInstance,
+            g_applicationModule_00405a40_20260603,
             0x2826);
         state->close_down.OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
-            g_appInstance,
+            g_applicationModule_00405a40_20260603,
             0x2827);
 
         SetWindowLongA(dialog, 8, (long)state);
@@ -673,14 +673,14 @@ extern "C" long __stdcall OtGuideBookDialogProc_00409e50_RealCpp(
     case 0x111:
         switch (wparam & 0xffff) {
         case kGuideBookClose:
-            if (g_waveAudioEnabled != 0 && g_waveAudioAvailable != 0) {
+            if (DAT_004390e8 != 0 && g_cdMediaMode_00439108 != 0) {
                 OtCloseWaveAudioDevice_0040d0a0_RealCpp();
             }
             EndDialog(dialog, 1);
             break;
 
         case kGuideBookPlay:
-            if (g_waveAudioEnabled != 0 && g_waveAudioAvailable != 0) {
+            if (DAT_004390e8 != 0 && g_cdMediaMode_00439108 != 0) {
                 char wave_suffix[5] = ".wav";
                 char wave_name[21] = "gb";
                 char page_number[3];
@@ -697,13 +697,13 @@ extern "C" long __stdcall OtGuideBookDialogProc_00409e50_RealCpp(
             break;
 
         case kGuideBookStop:
-            if (g_waveAudioEnabled != 0 && g_waveAudioAvailable != 0) {
+            if (DAT_004390e8 != 0 && g_cdMediaMode_00439108 != 0) {
                 OtStopWaveAudioDirectImport_0040d480_RealCpp();
             }
             break;
 
         case kGuideBookContents:
-            if (g_waveAudioEnabled != 0 && g_waveAudioAvailable != 0) {
+            if (DAT_004390e8 != 0 && g_cdMediaMode_00439108 != 0) {
                 OtStopWaveAudioDirectImport_0040d480_RealCpp();
             }
             DialogBoxParamA(
@@ -724,7 +724,7 @@ extern "C" long __stdcall OtGuideBookDialogProc_00409e50_RealCpp(
             break;
 
         case kGuideBookPrevious:
-            if (g_waveAudioEnabled != 0 && g_waveAudioAvailable != 0) {
+            if (DAT_004390e8 != 0 && g_cdMediaMode_00439108 != 0) {
                 OtStopWaveAudioDirectImport_0040d480_RealCpp();
             }
             if (g_guideBookCurrentPage_0043b5a0 > 0) {
@@ -742,7 +742,7 @@ extern "C" long __stdcall OtGuideBookDialogProc_00409e50_RealCpp(
             break;
 
         case kGuideBookNext:
-            if (g_waveAudioEnabled != 0 && g_waveAudioAvailable != 0) {
+            if (DAT_004390e8 != 0 && g_cdMediaMode_00439108 != 0) {
                 OtStopWaveAudioDirectImport_0040d480_RealCpp();
             }
             if (g_guideBookCurrentPage_0043b5a0 < 0x48) {
@@ -785,7 +785,7 @@ extern "C" long __stdcall OtGuideBookDialogProc_00409e50_RealCpp(
         return 1;
 
     case 0x464:
-        if (g_waveAudioEnabled != 0 && g_waveAudioAvailable != 0) {
+        if (DAT_004390e8 != 0 && g_cdMediaMode_00439108 != 0) {
             OtCloseWaveAudioDevice_0040d0a0_RealCpp();
         }
         return 1;
@@ -1013,16 +1013,16 @@ extern "C" long __stdcall OtGuideBookIndexDialogProc_0040ae50_RealCpp(
         }
 
         state->close_up.OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
-            g_appInstance,
+            g_applicationModule_00405a40_20260603,
             0x2826);
         state->close_down.OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
-            g_appInstance,
+            g_applicationModule_00405a40_20260603,
             0x2827);
         state->cancel_up.OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
-            g_appInstance,
+            g_applicationModule_00405a40_20260603,
             0x2828);
         state->cancel_down.OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
-            g_appInstance,
+            g_applicationModule_00405a40_20260603,
             0x2829);
 
         OtResizeControl_RealCpp(

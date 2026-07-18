@@ -4,7 +4,7 @@
 #error "This product source must be compiled with 32-bit MSVC."
 #endif
 
-extern "C" int g_waveAudioAvailable;
+extern "C" int g_cdMediaMode_00439108;
 
 #pragma pack(push, 1)
 struct JourneyState_0042d3a0_Product {
@@ -35,7 +35,7 @@ static const char g_steadyPaceMidiFilename_0042d3a0[] = "steady.mid";
 void TrailUiState_0042b370::
     OtPlayTrailPaceTheme_0042d3a0_ProductWip(void* owner_window)
 {
-    if (g_waveAudioAvailable != 0) {
+    if (g_cdMediaMode_00439108 != 0) {
         short pace = g_journeyState->trail_pace;
         if (pace == 0) {
             OtOpenMidiAudioFileMaskClosed_0000cd60_RealCpp(

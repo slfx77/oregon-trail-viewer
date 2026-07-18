@@ -19,7 +19,7 @@ extern "C" __declspec(dllimport) int __stdcall DialogBoxParamA(
 
 #pragma comment(lib, "user32.lib")
 
-extern "C" void* g_appInstance;
+extern "C" void* g_applicationModule_00405a40_20260603;
 
 // These five values are one state machine: the launcher stages the text and
 // caption, the callback records the selected button, and the launcher returns
@@ -53,7 +53,7 @@ extern "C" int __cdecl OtRunSharedMessageDialog_00401e70_RealCpp(
 
     if (use_alternate_template == 0) {
         DialogBoxParamA(
-            g_appInstance,
+            g_applicationModule_00405a40_20260603,
             reinterpret_cast<const char*>(0x0104),
             parent_window,
             OtSharedMessageDialogProcDependency_00401570,
@@ -62,7 +62,7 @@ extern "C" int __cdecl OtRunSharedMessageDialog_00401e70_RealCpp(
     }
 
     DialogBoxParamA(
-        g_appInstance,
+        g_applicationModule_00405a40_20260603,
         reinterpret_cast<const char*>(0x0105),
         parent_window,
         OtSharedMessageDialogProcDependency_00401570,

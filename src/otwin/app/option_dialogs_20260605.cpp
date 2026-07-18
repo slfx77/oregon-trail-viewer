@@ -45,7 +45,7 @@ extern "C" __declspec(dllimport) int __stdcall WritePrivateProfileStringA(
     const char* value,
     const char* file_name);
 
-extern "C" int DAT_004390e0 = 0;
+extern "C" int DAT_004390e0;
 extern "C" int DAT_004390e4;
 extern "C" const char* PTR_s_oregon_ini_004390dc;
 

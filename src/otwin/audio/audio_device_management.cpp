@@ -11,25 +11,6 @@
 #pragma intrinsic(strcat)
 #pragma intrinsic(strlen)
 
-extern "C" unsigned int g_midiPlaybackActive_45pct = 0;
-extern "C" unsigned int g_midiPlaybackAvailable_45pct = 0;
-extern "C" void* g_midiAudioOwnerWindow_45pct = 0;
-extern "C" unsigned int g_midiDeviceId_45pct = 0;
-extern "C" char g_midiStatusParams_45pct[1] = { 0 };
-extern "C" unsigned int g_midiStatusResult_45pct = 0;
-extern "C" unsigned int g_midiStatusItem_45pct = 0;
-extern "C" char g_midiCloseParams_45pct[1] = { 0 };
-extern "C" unsigned int g_waveAudioDisabled_45pct = 0;
-extern "C" void* g_waveAudioOwnerWindow_45pct = 0;
-extern "C" unsigned int g_wavePlayFrom_45pct = 0;
-extern "C" char g_wavePlayParams_45pct[1] = { 0 };
-extern "C" unsigned int g_waveDeviceId_45pct = 0;
-extern "C" char g_waveStatusParams_45pct[1] = { 0 };
-extern "C" unsigned int g_waveStatusResult_45pct = 0;
-extern "C" unsigned int g_waveStatusItem_45pct = 0;
-extern "C" char g_waveCommandParams_45pct[1] = { 0 };
-extern "C" unsigned int g_wavePlaybackActive_45pct = 0;
-
 #pragma pack(push, 4)
 struct OtMidiOpenParams_0040cd60 {
     void* callback;
@@ -78,6 +59,23 @@ struct OtWaveGenericParams_0040d110 {
 };
 #pragma pack(pop)
 
+typedef char OtMidiOpenParamsSize_0040cd60[
+    sizeof(OtMidiOpenParams_0040cd60) == 0x10 ? 1 : -1];
+typedef char OtMidiPlayParamsSize_0040cd60[
+    sizeof(OtMidiPlayParams_0040cd60) == 0x0c ? 1 : -1];
+typedef char OtMidiStatusParamsSize_0040cd60[
+    sizeof(OtMidiStatusParams_0040cd60) == 0x0c ? 1 : -1];
+typedef char OtMidiGenericParamsSize_0040cd60[
+    sizeof(OtMidiGenericParams_0040cd60) == 0x04 ? 1 : -1];
+typedef char OtWaveOpenParamsSize_0040d110[
+    sizeof(OtWaveOpenParams_0040d110) == 0x10 ? 1 : -1];
+typedef char OtWavePlayParamsSize_0040d110[
+    sizeof(OtWavePlayParams_0040d110) == 0x0c ? 1 : -1];
+typedef char OtWaveStatusParamsSize_0040d110[
+    sizeof(OtWaveStatusParams_0040d110) == 0x0c ? 1 : -1];
+typedef char OtWaveGenericParamsSize_0040d110[
+    sizeof(OtWaveGenericParams_0040d110) == 0x04 ? 1 : -1];
+
 typedef void* (__stdcall *OtSetCursorProc_0040cd60)(void* cursor);
 
 extern "C" unsigned int g_audioBusy_0040cd60 = 0;
@@ -96,7 +94,6 @@ extern "C" char g_midiErrorTitle_0040cd60[] = "Midi Error";
 extern "C" unsigned int g_waveAudioDisabled_0040d110 = 0;
 extern "C" OtWavePlayParams_0040d110 g_wavePlayParams_0040d110 = { 0 };
 extern "C" OtWaveOpenParams_0040d110 g_waveOpenParams_0040d110 = { 0 };
-extern "C" void* g_waveAudioOwnerWindow_0040d110 = 0;
 extern "C" OtWaveStatusParams_0040d110 g_waveStatusParams_0040d110 = { 0 };
 extern "C" OtWaveGenericParams_0040d110 g_waveCloseParams_0040d110 = { 0 };
 extern "C" unsigned int g_wavePlaybackActive_0040d110 = 0;
@@ -132,25 +129,29 @@ extern "C" __declspec(dllimport) int __stdcall mciGetErrorStringA(
 extern "C" void __cdecl OtCloseWaveAudioDevice_0040d0a0_RealCpp()
 {
     register unsigned int zero = 0;
-    unsigned int* device_check = &g_waveDeviceId_45pct;
+    unsigned int* device_check = &g_waveOpenParams_0040d110.device_id;
 
-    g_wavePlaybackActive_45pct = zero;
+    g_wavePlaybackActive_0040d110 = zero;
 
     if (*device_check > zero) {
-        g_waveStatusResult_45pct = zero;
+        g_waveStatusParams_0040d110.result = zero;
 
         if (mciSendCommandA(
-                g_waveDeviceId_45pct,
+                g_waveOpenParams_0040d110.device_id,
                 0x0814,
                 0x0100,
-                g_waveStatusParams_45pct) == 0 &&
-            g_waveStatusResult_45pct != zero) {
-            mciSendCommandA(g_waveDeviceId_45pct, 0x0804, 2, g_waveCommandParams_45pct);
-            g_waveDeviceId_45pct = zero;
+                &g_waveStatusParams_0040d110) == 0 &&
+            g_waveStatusParams_0040d110.result != zero) {
+            mciSendCommandA(
+                g_waveOpenParams_0040d110.device_id,
+                0x0804,
+                2,
+                &g_waveCloseParams_0040d110);
+            g_waveOpenParams_0040d110.device_id = zero;
             return;
         }
 
-        g_waveDeviceId_45pct = 0;
+        g_waveOpenParams_0040d110.device_id = 0;
     }
 }
 
@@ -168,19 +169,23 @@ extern "C" void __cdecl OtCloseMidiAudioDeviceAlt1_0040ccf0_45pct()
         unsigned int,
         unsigned long,
         void*) = mciSendCommandA;
-    unsigned int device = g_midiDeviceId_45pct;
+    unsigned int device = g_midiOpenParams_0040cd60.device_id;
 
-    g_midiPlaybackActive_45pct = zero;
-    g_midiStatusResult_45pct = zero;
+    g_midiPlaybackActive_0040cd60 = zero;
+    g_midiStatusParams_0040cd60.result = zero;
 
-    if (mci_send(device, 0x0814, 0x0100, g_midiStatusParams_45pct) == 0 &&
-        g_midiStatusResult_45pct != zero) {
-        mci_send(g_midiDeviceId_45pct, 0x0804, 2, g_midiCloseParams_45pct);
-        g_midiDeviceId_45pct = zero;
+    if (mci_send(device, 0x0814, 0x0100, &g_midiStatusParams_0040cd60) == 0 &&
+        g_midiStatusParams_0040cd60.result != zero) {
+        mci_send(
+            g_midiOpenParams_0040cd60.device_id,
+            0x0804,
+            2,
+            &g_midiCloseParams_0040cd60);
+        g_midiOpenParams_0040cd60.device_id = zero;
         return;
     }
 
-    g_midiDeviceId_45pct = 0;
+    g_midiOpenParams_0040cd60.device_id = 0;
 }
 
 /**
@@ -199,16 +204,24 @@ extern "C" void __cdecl OtCloseMidiAudioDeviceAlt2_0040ccf0_45pct()
         void*) = mciSendCommandA;
 
     if ((
-            g_midiPlaybackActive_45pct = zero,
-            g_midiStatusResult_45pct = zero,
-            mci_send(g_midiDeviceId_45pct, 0x0814, 0x0100, g_midiStatusParams_45pct)) == 0 &&
-        g_midiStatusResult_45pct != zero) {
-        mci_send(g_midiDeviceId_45pct, 0x0804, 2, g_midiCloseParams_45pct);
-        g_midiDeviceId_45pct = zero;
+            g_midiPlaybackActive_0040cd60 = zero,
+            g_midiStatusParams_0040cd60.result = zero,
+            mci_send(
+                g_midiOpenParams_0040cd60.device_id,
+                0x0814,
+                0x0100,
+                &g_midiStatusParams_0040cd60)) == 0 &&
+        g_midiStatusParams_0040cd60.result != zero) {
+        mci_send(
+            g_midiOpenParams_0040cd60.device_id,
+            0x0804,
+            2,
+            &g_midiCloseParams_0040cd60);
+        g_midiOpenParams_0040cd60.device_id = zero;
         return;
     }
 
-    g_midiDeviceId_45pct = 0;
+    g_midiOpenParams_0040cd60.device_id = 0;
 }
 
 /**
@@ -220,84 +233,104 @@ extern "C" void __cdecl OtCloseMidiAudioDeviceAlt2_0040ccf0_45pct()
 extern "C" void __cdecl OtCloseMidiAudioDeviceAlt3_0040ccf0_45pct()
 {
     register unsigned int zero = 0;
-    unsigned int device = g_midiDeviceId_45pct;
+    unsigned int device = g_midiOpenParams_0040cd60.device_id;
     register unsigned long (__stdcall *mci_send)(
         unsigned int,
         unsigned int,
         unsigned long,
         void*) = mciSendCommandA;
 
-    g_midiPlaybackActive_45pct = zero;
-    g_midiStatusResult_45pct = zero;
+    g_midiPlaybackActive_0040cd60 = zero;
+    g_midiStatusParams_0040cd60.result = zero;
 
-    if (mci_send(device, 0x0814, 0x0100, g_midiStatusParams_45pct) == 0 &&
-        g_midiStatusResult_45pct != zero) {
-        mci_send(g_midiDeviceId_45pct, 0x0804, 2, g_midiCloseParams_45pct);
-        g_midiDeviceId_45pct = zero;
+    if (mci_send(device, 0x0814, 0x0100, &g_midiStatusParams_0040cd60) == 0 &&
+        g_midiStatusParams_0040cd60.result != zero) {
+        mci_send(
+            g_midiOpenParams_0040cd60.device_id,
+            0x0804,
+            2,
+            &g_midiCloseParams_0040cd60);
+        g_midiOpenParams_0040cd60.device_id = zero;
         return;
     }
 
-    g_midiDeviceId_45pct = 0;
+    g_midiOpenParams_0040cd60.device_id = 0;
 }
 
 extern "C" void __cdecl OtCloseMidiAudioDeviceAlt4_0040ccf0_45pct()
 {
     register unsigned int zero = 0;
-    unsigned int device = g_midiDeviceId_45pct;
+    unsigned int device = g_midiOpenParams_0040cd60.device_id;
 
-    g_midiPlaybackActive_45pct = zero;
-    g_midiStatusResult_45pct = zero;
+    g_midiPlaybackActive_0040cd60 = zero;
+    g_midiStatusParams_0040cd60.result = zero;
 
-    if (mciSendCommandA(device, 0x0814, 0x0100, g_midiStatusParams_45pct) == 0 &&
-        g_midiStatusResult_45pct != zero) {
-        mciSendCommandA(g_midiDeviceId_45pct, 0x0804, 2, g_midiCloseParams_45pct);
-        g_midiDeviceId_45pct = zero;
+    if (mciSendCommandA(
+            device,
+            0x0814,
+            0x0100,
+            &g_midiStatusParams_0040cd60) == 0 &&
+        g_midiStatusParams_0040cd60.result != zero) {
+        mciSendCommandA(
+            g_midiOpenParams_0040cd60.device_id,
+            0x0804,
+            2,
+            &g_midiCloseParams_0040cd60);
+        g_midiOpenParams_0040cd60.device_id = zero;
         return;
     }
 
-    g_midiDeviceId_45pct = 0;
+    g_midiOpenParams_0040cd60.device_id = 0;
 }
 
 extern "C" void __cdecl OtCloseMidiAudioDeviceAlt5NoAsm_0040ccf0_RealCpp()
 {
     register unsigned int zero = 0;
 
-    g_midiPlaybackActive_45pct = zero;
-    g_midiStatusResult_45pct = zero;
+    g_midiPlaybackActive_0040cd60 = zero;
+    g_midiStatusParams_0040cd60.result = zero;
 
     if (mciSendCommandA(
-            g_midiDeviceId_45pct,
+            g_midiOpenParams_0040cd60.device_id,
             0x0814,
             0x0100,
-            g_midiStatusParams_45pct) == 0 &&
-        g_midiStatusResult_45pct != zero) {
-        mciSendCommandA(g_midiDeviceId_45pct, 0x0804, 2, g_midiCloseParams_45pct);
-        g_midiDeviceId_45pct = zero;
+            &g_midiStatusParams_0040cd60) == 0 &&
+        g_midiStatusParams_0040cd60.result != zero) {
+        mciSendCommandA(
+            g_midiOpenParams_0040cd60.device_id,
+            0x0804,
+            2,
+            &g_midiCloseParams_0040cd60);
+        g_midiOpenParams_0040cd60.device_id = zero;
         return;
     }
 
-    g_midiDeviceId_45pct = 0;
+    g_midiOpenParams_0040cd60.device_id = 0;
 }
 
 extern "C" void __cdecl OtCloseMidiAudioDeviceNoAsm_0040ccf0_RealCpp()
 {
     register unsigned int zero = 0;
 
-    g_midiPlaybackActive_45pct = zero;
-    g_midiStatusResult_45pct = zero;
+    g_midiPlaybackActive_0040cd60 = zero;
+    g_midiStatusParams_0040cd60.result = zero;
 
     if (mciSendCommandA(
-            g_midiDeviceId_45pct,
+            g_midiOpenParams_0040cd60.device_id,
             0x0814,
             0x0100,
-            g_midiStatusParams_45pct) == 0 &&
-        g_midiStatusResult_45pct != zero) {
-        mciSendCommandA(g_midiDeviceId_45pct, 0x0804, 2, g_midiCloseParams_45pct);
-        g_midiDeviceId_45pct = zero;
+            &g_midiStatusParams_0040cd60) == 0 &&
+        g_midiStatusParams_0040cd60.result != zero) {
+        mciSendCommandA(
+            g_midiOpenParams_0040cd60.device_id,
+            0x0804,
+            2,
+            &g_midiCloseParams_0040cd60);
+        g_midiOpenParams_0040cd60.device_id = zero;
         return;
     }
 
-    g_midiDeviceId_45pct = 0;
+    g_midiOpenParams_0040cd60.device_id = 0;
 }
 
 extern "C" void __cdecl OtOpenMidiAudioFile_0000cd60_RealCpp(void* owner, char* filename)
@@ -664,50 +697,66 @@ wave_open_done:
 
 extern "C" void __cdecl OtStopMidiAudioDirectImport_0040d010_RealCpp()
 {
-    if (g_midiPlaybackAvailable_45pct == 0) {
+    if (g_midiPlaybackAvailable_0040cd60 == 0) {
         return;
     }
 
-    if (IsWindow(g_midiAudioOwnerWindow_45pct) == 0) {
-        g_midiDeviceId_45pct = 0;
-        g_midiPlaybackActive_45pct = 0;
+    if (IsWindow(g_midiOpenParams_0040cd60.callback) == 0) {
+        g_midiOpenParams_0040cd60.device_id = 0;
+        g_midiPlaybackActive_0040cd60 = 0;
         return;
     }
 
-    g_midiStatusItem_45pct = 7;
-    if (mciSendCommandA(g_midiDeviceId_45pct, 0x0814, 0x0100, g_midiStatusParams_45pct) != 0) {
-        g_midiDeviceId_45pct = 0;
-        g_midiPlaybackActive_45pct = 0;
+    g_midiStatusParams_0040cd60.item = 7;
+    if (mciSendCommandA(
+            g_midiOpenParams_0040cd60.device_id,
+            0x0814,
+            0x0100,
+            &g_midiStatusParams_0040cd60) != 0) {
+        g_midiOpenParams_0040cd60.device_id = 0;
+        g_midiPlaybackActive_0040cd60 = 0;
         return;
     }
 
-    if (mciSendCommandA(g_midiDeviceId_45pct, 0x0808, 2, g_midiCloseParams_45pct) != 0) {
-        g_midiPlaybackActive_45pct = 0;
+    if (mciSendCommandA(
+            g_midiOpenParams_0040cd60.device_id,
+            0x0808,
+            2,
+            &g_midiCloseParams_0040cd60) != 0) {
+        g_midiPlaybackActive_0040cd60 = 0;
     }
 }
 
 extern "C" void __cdecl OtPlayWaveAudioDirectImport_0040d3e0_RealCpp()
 {
-    if (g_waveAudioDisabled_45pct == 1) {
+    if (g_waveAudioDisabled_0040d110 == 1) {
         return;
     }
 
-    g_wavePlaybackActive_45pct = 0;
+    g_wavePlaybackActive_0040d110 = 0;
 
-    if (IsWindow(g_waveAudioOwnerWindow_45pct) == 0) {
-        g_waveDeviceId_45pct = 0;
+    if (IsWindow(g_waveOpenParams_0040d110.callback) == 0) {
+        g_waveOpenParams_0040d110.device_id = 0;
         return;
     }
 
-    g_waveStatusItem_45pct = 7;
-    if (mciSendCommandA(g_waveDeviceId_45pct, 0x0814, 0x0100, g_waveStatusParams_45pct) != 0) {
-        g_waveDeviceId_45pct = 0;
+    g_waveStatusParams_0040d110.item = 7;
+    if (mciSendCommandA(
+            g_waveOpenParams_0040d110.device_id,
+            0x0814,
+            0x0100,
+            &g_waveStatusParams_0040d110) != 0) {
+        g_waveOpenParams_0040d110.device_id = 0;
         return;
     }
 
-    g_wavePlayFrom_45pct = 0;
-    if (mciSendCommandA(g_waveDeviceId_45pct, 0x0806, 5, g_wavePlayParams_45pct) == 0) {
-        g_wavePlaybackActive_45pct = 1;
+    g_wavePlayParams_0040d110.from = 0;
+    if (mciSendCommandA(
+            g_waveOpenParams_0040d110.device_id,
+            0x0806,
+            5,
+            &g_wavePlayParams_0040d110) == 0) {
+        g_wavePlaybackActive_0040d110 = 1;
     }
 }
 
@@ -725,18 +774,26 @@ extern "C" void __cdecl OtStopWaveAudioAlt1_0040d480_45pct()
         unsigned long,
         void*);
 
-    if (IsWindow(g_waveAudioOwnerWindow_45pct) != 0) {
-        unsigned int device = g_waveDeviceId_45pct;
-        g_waveStatusItem_45pct = 7;
+    if (IsWindow(g_waveOpenParams_0040d110.callback) != 0) {
+        unsigned int device = g_waveOpenParams_0040d110.device_id;
+        g_waveStatusParams_0040d110.item = 7;
         mci_send = mciSendCommandA;
 
-        if (mci_send(device, 0x0814, 0x0100, g_waveStatusParams_45pct) != 0) {
-            g_waveDeviceId_45pct = 0;
+        if (mci_send(
+                device,
+                0x0814,
+                0x0100,
+                &g_waveStatusParams_0040d110) != 0) {
+            g_waveOpenParams_0040d110.device_id = 0;
             return;
         }
 
-        if (mci_send(g_waveDeviceId_45pct, 0x0808, 2, g_waveCommandParams_45pct) == 0) {
-            g_wavePlaybackActive_45pct = 1;
+        if (mci_send(
+                g_waveOpenParams_0040d110.device_id,
+                0x0808,
+                2,
+                &g_waveCloseParams_0040d110) == 0) {
+            g_wavePlaybackActive_0040d110 = 1;
         }
     }
 }
@@ -755,19 +812,27 @@ extern "C" void __cdecl OtStopWaveAudioAlt2_0040d480_45pct()
         unsigned long,
         void*);
 
-    if (IsWindow(g_waveAudioOwnerWindow_45pct) != 0) {
-        g_waveStatusItem_45pct = 7;
-        unsigned int device = g_waveDeviceId_45pct;
+    if (IsWindow(g_waveOpenParams_0040d110.callback) != 0) {
+        g_waveStatusParams_0040d110.item = 7;
+        unsigned int device = g_waveOpenParams_0040d110.device_id;
         mci_send = mciSendCommandA;
 
-        if (mci_send(device, 0x0814, 0x0100, g_waveStatusParams_45pct) != 0) {
-            g_waveDeviceId_45pct = 0;
+        if (mci_send(
+                device,
+                0x0814,
+                0x0100,
+                &g_waveStatusParams_0040d110) != 0) {
+            g_waveOpenParams_0040d110.device_id = 0;
             return;
         }
 
-        device = g_waveDeviceId_45pct;
-        if (mci_send(device, 0x0808, 2, g_waveCommandParams_45pct) == 0) {
-            g_wavePlaybackActive_45pct = 1;
+        device = g_waveOpenParams_0040d110.device_id;
+        if (mci_send(
+                device,
+                0x0808,
+                2,
+                &g_waveCloseParams_0040d110) == 0) {
+            g_wavePlaybackActive_0040d110 = 1;
         }
     }
 }
@@ -786,40 +851,48 @@ extern "C" void __cdecl OtStopWaveAudioAlt3_0040d480_45pct()
         unsigned long,
         void*);
 
-    if (IsWindow(g_waveAudioOwnerWindow_45pct) != 0) {
-        g_waveStatusItem_45pct = 7;
+    if (IsWindow(g_waveOpenParams_0040d110.callback) != 0) {
+        g_waveStatusParams_0040d110.item = 7;
 
         if ((mci_send = mciSendCommandA)(
-                g_waveDeviceId_45pct,
+                g_waveOpenParams_0040d110.device_id,
                 0x0814,
                 0x0100,
-                g_waveStatusParams_45pct) != 0) {
-            g_waveDeviceId_45pct = 0;
+                &g_waveStatusParams_0040d110) != 0) {
+            g_waveOpenParams_0040d110.device_id = 0;
             return;
         }
 
-        if (mci_send(g_waveDeviceId_45pct, 0x0808, 2, g_waveCommandParams_45pct) == 0) {
-            g_wavePlaybackActive_45pct = 1;
+        if (mci_send(
+                g_waveOpenParams_0040d110.device_id,
+                0x0808,
+                2,
+                &g_waveCloseParams_0040d110) == 0) {
+            g_wavePlaybackActive_0040d110 = 1;
         }
     }
 }
 
 extern "C" void __cdecl OtStopWaveAudioDirectImport_0040d480_RealCpp()
 {
-    if (IsWindow(g_waveAudioOwnerWindow_45pct) != 0) {
-        g_waveStatusItem_45pct = 7;
+    if (IsWindow(g_waveOpenParams_0040d110.callback) != 0) {
+        g_waveStatusParams_0040d110.item = 7;
 
         if (mciSendCommandA(
-                g_waveDeviceId_45pct,
+                g_waveOpenParams_0040d110.device_id,
                 0x0814,
                 0x0100,
-                g_waveStatusParams_45pct) != 0) {
-            g_waveDeviceId_45pct = 0;
+                &g_waveStatusParams_0040d110) != 0) {
+            g_waveOpenParams_0040d110.device_id = 0;
             return;
         }
 
-        if (mciSendCommandA(g_waveDeviceId_45pct, 0x0808, 2, g_waveCommandParams_45pct) == 0) {
-            g_wavePlaybackActive_45pct = 1;
+        if (mciSendCommandA(
+                g_waveOpenParams_0040d110.device_id,
+                0x0808,
+                2,
+                &g_waveCloseParams_0040d110) == 0) {
+            g_wavePlaybackActive_0040d110 = 1;
         }
     }
 }

@@ -44,7 +44,7 @@ extern "C" char g_outOfMemoryTitle_0040cd60[];
 extern "C" unsigned int g_waveAudioDisabled_0040d110;
 extern "C" OtWavePlayParams_0040d110_Recovery g_wavePlayParams_0040d110;
 extern "C" OtWaveOpenParams_0040d110_Recovery g_waveOpenParams_0040d110;
-extern "C" void* g_waveAudioOwnerWindow_0040d110;
+extern "C" void* g_waveAudioOwnerWindow_0040d110 = 0;
 extern "C" OtWaveStatusParams_0040d110_Recovery g_waveStatusParams_0040d110;
 extern "C" OtWaveGenericParams_0040d110_Recovery g_waveCloseParams_0040d110;
 extern "C" unsigned int g_wavePlaybackActive_0040d110;

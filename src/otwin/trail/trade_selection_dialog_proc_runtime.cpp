@@ -11,7 +11,7 @@
 
 #include <stdlib.h>
 
-extern "C" void* g_appInstance;
+extern "C" void* g_applicationModule_00405a40_20260603;
 extern "C" void* g_gamePalette;
 extern "C" void* g_journeyState;
 extern "C" void* g_sharedDialogBackgroundBrush_004390c0;
@@ -260,7 +260,7 @@ static void OtPopulateTradeInventory_0040ded0(void* dialog)
     for (item = 0; item < 7; ++item) {
         text[0] = '\0';
         LoadStringA(
-            g_appInstance,
+            g_applicationModule_00405a40_20260603,
             kTradeLabelResources_0040ded0[item],
             text,
             sizeof(text));
@@ -314,22 +314,22 @@ OtInitializeTradeSelectionDialog_0040ded0(
     reinterpret_cast<PositionedBitmapDescriptorState_0040ba40*>(
         &state->okay_normal)
         ->OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
-            g_appInstance,
+            g_applicationModule_00405a40_20260603,
             0x2826);
     reinterpret_cast<PositionedBitmapDescriptorState_0040ba40*>(
         &state->okay_pressed)
         ->OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
-            g_appInstance,
+            g_applicationModule_00405a40_20260603,
             0x2827);
     reinterpret_cast<PositionedBitmapDescriptorState_0040ba40*>(
         &state->cancel_normal)
         ->OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
-            g_appInstance,
+            g_applicationModule_00405a40_20260603,
             0x2828);
     reinterpret_cast<PositionedBitmapDescriptorState_0040ba40*>(
         &state->cancel_pressed)
         ->OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
-            g_appInstance,
+            g_applicationModule_00405a40_20260603,
             0x2829);
     state->accepted_result = accepted_result;
     SetWindowLongA(dialog, 8, reinterpret_cast<long>(state));

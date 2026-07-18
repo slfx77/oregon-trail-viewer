@@ -205,7 +205,7 @@ extern "C" OtTalkHandle_00421020 g_activeScreenDialogWindow_00404dd0;
 extern "C" void* g_activeRouteDescriptor;
 extern "C" int g_appBusyCursorActive_Product_004034d0;
 extern "C" int g_cdMediaMode_00439108;
-extern "C" int g_waveAudioAvailable;
+extern "C" int DAT_004390e8;
 
 #pragma pack(push, 1)
 struct TalkDialogPositionedBitmap_00421020 {
@@ -622,7 +622,7 @@ extern "C" long __stdcall OtTalkDialogProc_00421020_ProductWip(
         switch (command) {
         case 0x12c:
             if (g_cdMediaMode_00439108 != 0 &&
-                g_waveAudioAvailable != 0) {
+                DAT_004390e8 != 0) {
                 OtCloseWaveAudioDevice_0040d0a0_RealCpp();
             }
             EndDialog(dialog, 1);
@@ -630,7 +630,7 @@ extern "C" long __stdcall OtTalkDialogProc_00421020_ProductWip(
 
         case 0x132:
             if (g_cdMediaMode_00439108 != 0 &&
-                g_waveAudioAvailable != 0) {
+                DAT_004390e8 != 0) {
                 memset(text, 0, 20);
                 route = reinterpret_cast<TalkRouteDescriptor_00421020*>(
                     g_activeRouteDescriptor);
@@ -646,7 +646,7 @@ extern "C" long __stdcall OtTalkDialogProc_00421020_ProductWip(
 
         case 0x133:
             if (g_cdMediaMode_00439108 != 0 &&
-                g_waveAudioAvailable != 0) {
+                DAT_004390e8 != 0) {
                 OtStopWaveAudioDirectImport_0040d480_RealCpp();
             }
             return 1;

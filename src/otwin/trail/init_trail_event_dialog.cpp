@@ -131,11 +131,11 @@ extern "C" void __cdecl OtOpenWaveAudioFile_0000d110_RealCpp(
     const char* path);
 extern "C" void __cdecl OtPlayWaveAudioDirectImport_0040d3e0_RealCpp();
 
-extern "C" void* g_appInstance;
+extern "C" void* g_applicationModule_00405a40_20260603;
 extern "C" void* g_resourceModule;
-extern "C" int g_waveAudioAvailable;
-extern "C" int g_midiAudioEnabled;
-extern "C" int g_resourceLibrarySoundMode_004044f0;
+extern "C" int g_cdMediaMode_00439108;
+extern "C" int g_titleThemeEnabled_004390ec;
+extern "C" int DAT_004390e8;
 
 #pragma pack(push, 1)
 struct TrailEventDialogRuntime_00422120 {
@@ -328,7 +328,7 @@ extern "C" void __cdecl OtInitTrailEventDialog_00422120_RealCpp(
     }
 
     LoadStringA(
-        g_appInstance,
+        g_applicationModule_00405a40_20260603,
         g_trailEventDialogRuntime_00422120.title_string_id,
         title,
         150);
@@ -349,38 +349,38 @@ extern "C" void __cdecl OtInitTrailEventDialog_00422120_RealCpp(
     }
 
     bitmaps->yes_default.OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
-        g_appInstance,
+        g_applicationModule_00405a40_20260603,
         0x2849);
     bitmaps->yes_pressed.OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
-        g_appInstance,
+        g_applicationModule_00405a40_20260603,
         0x284a);
     bitmaps->no_default.OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
-        g_appInstance,
+        g_applicationModule_00405a40_20260603,
         0x284b);
     bitmaps->no_pressed.OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
-        g_appInstance,
+        g_applicationModule_00405a40_20260603,
         0x284c);
     bitmaps->ok_default.OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
-        g_appInstance,
+        g_applicationModule_00405a40_20260603,
         0x2826);
     bitmaps->ok_pressed.OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
-        g_appInstance,
+        g_applicationModule_00405a40_20260603,
         0x2827);
     bitmaps->guide_default.OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
-        g_appInstance,
+        g_applicationModule_00405a40_20260603,
         0x2836);
     bitmaps->guide_pressed.OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
-        g_appInstance,
+        g_applicationModule_00405a40_20260603,
         0x2837);
     if (g_trailEventDialogRuntime_00422120.frame_kind == 1) {
         bitmaps->event_frame.
             OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
-                g_appInstance,
+                g_applicationModule_00405a40_20260603,
                 0x12c3);
     } else {
         bitmaps->event_frame.
             OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
-                g_appInstance,
+                g_applicationModule_00405a40_20260603,
                 0x12c0);
     }
 
@@ -415,15 +415,15 @@ extern "C" void __cdecl OtInitTrailEventDialog_00422120_RealCpp(
         bitmaps->no_default.width,
         bitmaps->no_default.height);
 
-    if (g_midiAudioEnabled != 0 &&
+    if (g_titleThemeEnabled_004390ec != 0 &&
         g_trailEventDialogRuntime_00422120.play_device_audio != 0) {
-        if (g_resourceLibrarySoundMode_004044f0 != 0) {
+        if (g_cdMediaMode_00439108 != 0) {
             OtCloseWaveAudioDevice_0040d0a0_RealCpp();
             g_trailEventDialogSoundResource_00422120.resource = 0;
             if (g_trailEventDialogRuntime_00422120.frame_kind == 1) {
-                LoadStringA(g_appInstance, 0x4ba, title, 0x13);
+                LoadStringA(g_applicationModule_00405a40_20260603, 0x4ba, title, 0x13);
             } else {
-                LoadStringA(g_appInstance, 0x4bb, title, 0x13);
+                LoadStringA(g_applicationModule_00405a40_20260603, 0x4bb, title, 0x13);
             }
             OtOpenWaveAudioFile_0000d110_RealCpp(active_dialog, title);
             OtPlayWaveAudioDirectImport_0040d3e0_RealCpp();
@@ -441,14 +441,14 @@ extern "C" void __cdecl OtInitTrailEventDialog_00422120_RealCpp(
             }
             OtPlayMidiAudio_0000ced0_RealCpp(0);
         }
-    } else if (g_waveAudioAvailable != 0 &&
+    } else if (DAT_004390e8 != 0 &&
                g_trailEventDialogRuntime_00422120.embedded_sound_resource_id !=
                    0) {
         sndPlaySoundA(0, 0);
         g_trailEventDialogSoundResource_00422120.resource = LoadResource(
-            g_appInstance,
+            g_applicationModule_00405a40_20260603,
             FindResourceA(
-                g_appInstance,
+                g_applicationModule_00405a40_20260603,
                 g_trailEventDialogRuntime_00422120.embedded_sound_resource_id,
                 reinterpret_cast<OtResourceId_00422120>(10)));
         if (g_trailEventDialogSoundResource_00422120.resource != 0) {

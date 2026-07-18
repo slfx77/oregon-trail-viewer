@@ -11,7 +11,7 @@ typedef void* DeviceContext_0042d5d0;
 
 extern "C" void* g_journeyState;
 extern "C" void* g_activeRouteDescriptor;
-extern "C" void* g_appInstance;
+extern "C" void* g_applicationModule_00405a40_20260603;
 extern "C" void* g_resourceModule;
 extern "C" void* g_gamePalette;
 
@@ -197,7 +197,7 @@ OtRefreshTrailStatusPanel_0042d5d0_ProductWip(
     OTWIN_CLEAR_STATUS_TEXT_0042d5d0();
     strcpy(desired_text, g_trailLocationPrefix_0042d5d0);
     LoadStringA(
-        g_appInstance,
+        g_applicationModule_00405a40_20260603,
         static_cast<RouteDescriptor_0042d5d0_ProductWip*>(
             g_activeRouteDescriptor)->route_id * 0x10 + 0xdb,
         desired_text + 3,

@@ -118,7 +118,7 @@ extern "C" void* g_journeyState;
 // Canonical owner for original DAT_004390f0.  The application options flow
 // enables this flag when scores should be persisted in the List of Legends.
 extern "C" __declspec(allocate(".otdat"))
-int g_trailLeaderboardEnabled_004390f0 = 0;
+int g_trailLeaderboardEnabled_004390f0;
 #pragma data_seg()
 
 #pragma pack(push, 1)
