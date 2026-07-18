@@ -1,90 +1,128 @@
-# 55% Portfolio Readiness Audit — 2026-07-18
+# 55% portfolio readiness audit
 
-This audit records the honest supply boundary before more semantic recovery.
-The clean `55pct-v12` baseline at commit `9f5b337` reports 33,175 / 64,499
-policy-compliant instructions (51.4349%). Reaching 55% requires 2,300 accepted
-instructions; normal 1.5x planning therefore requires a 3,450-instruction
-primary/alternate portfolio.
+Date: 2026-07-18
 
-After three bounded v11 lanes were paused, the previously reviewed active queue
-contains 2,134 instructions. No additional Product-reachable row is currently
-ready. The queue is 1,316 instructions short, so recovery must not resume under
-a heuristic-readiness or portfolio-shortfall override.
+## Milestone boundary
 
-## Readiness corrections
+The clean semantic-preparation baseline at commit
+`09b2a6b34445bdd41a0908cdad78c92ff3cbe87b` reports 33,175 / 64,499
+policy-compliant instructions (51.4349%). Reaching 55% requires 2,300 more
+accepted instructions. The normal 1.5x planning rule therefore requires a
+3,450-instruction primary/alternate portfolio.
+
+This preparation changes no function from WIP to accepted and adds zero
+instructions to the percentage. Its purpose is to make the next recovery wave
+start from readable, dependency-complete Product C++ and from an honest,
+checkpoint-bound queue.
+
+The strict Product graph now links both the EXE and DLL with 247 Product source
+roots, zero recovery objects, and no ASM. The source-policy audit reports zero
+violations. The EXE still uses the documented synthetic `WinMain` anchor, so
+this proves link closure but not yet a runnable reconstruction.
+
+## Prepared source-shaping lanes
 
 ### `OtHandleAppMessage_000039d0` — 905 instructions
 
-Keep `readiness=needs-implementation` and `dependency_state=incomplete`.
-[application_runtime_lifecycle.cpp](../../src/otwin/app/application_runtime_lifecycle.cpp)
-implements only `WM_DESTROY -> PostQuitMessage(0)` and the default
-`DefWindowProcA` path. The former manifest description incorrectly called this
-“real WM_DESTROY” behavior. The original destroy path also handles transition
-confirmation, active-dialog destruction, cached-handle release, window-placement
-persistence, `WinHelpA(HELP_QUIT)`, and then quit posting. Paint, activation,
-cursor, palette, menu, timer, screen-transition, hunt-outcome, and child-dialog
-routing are likewise absent.
+The prior WM_DESTROY-only stub has been replaced by the complete recovered
+main-window dispatcher. The Product body now covers paint, create/destroy,
+activation, cursor, palette, timer, menu, screen transitions, hunt outcomes,
+custom application messages, child-dialog routing, placement persistence, and
+the default `DefWindowProcA` path. Its direct routers and callbacks are
+Product-reachable and use canonical module, Sound, Music, MIDI, and dialog
+state.
 
-A faithful body would require three direct routers and ten dialog callbacks that
-are absent from the strict Product map. The current stub's
-`ProductReachable=True` therefore does not establish reachability of the
-recovered behavior. Its broad 2,672 / 2,764 residual is behavior-recovery work,
-not a source-shaping lane. The complete dispatcher evidence is in
-`tools/ghidra/otwin32/output/fiftysecond_graphics_decompile.c`.
+The v14 strict-linked residual is 2,649 / 2,764 maskless bytes. That large
+residual is source-shaping work, not missing behavior. The row is ready to start
+bounded VC4 source-shape recovery, but remains WIP and contributes no accepted
+coverage.
+
+Four callback dependencies retain explicitly documented semantic gaps:
+WhoAmI simplifies the occupation-info child dialog, Death does not yet persist
+the epitaph, TrailGame simplifies Rest/event handling, and Rafting lacks the
+full casualty/collision branch. Those gaps prevent claiming those callback
+bodies as complete recovery lanes; they do not change the dispatcher's direct
+call topology or double-count its independently owned body.
+
+### `OtLoadSavedGameFromDialog_0000c4e0` — 188 instructions
+
+The Product implementation now uses the original first-`ReadFile` failure
+side effect, correct saved-date layout, typed JourneyState allocation and
+construction, the validated `0x158` ownership layout, direct Win32/COMDLG
+APIs, and the required VC4 `/GX` cleanup topology. Its v14 maskless residual is
+618 / 676 bytes. Semantic and dependency preparation is complete; exact source
+shape remains open.
 
 ### `FUN_00401570_00001570` — 287 instructions
 
-Keep `readiness=needs-implementation` and `dependency_state=incomplete`. The
-shared message-dialog callback is readable Product C++ and its canonical helper
-dependencies exist, but the current body adds a non-original null guard, caches
-`GetParent` where the original calls twice, and locally reimplements accepted
-resize and positioned-bitmap operations. Its bitmap aggregate also lacks the
-observed `0x28` member / `0xf0` aggregate layout assertions. The candidate is
-316 bytes too long before address operands are considered and remains at
-1,787 / 2,210 hard differences.
+The shared message-dialog callback now uses canonical bitmap
+descriptor/free/resize/scaling helpers, preserves both original `GetParent`
+calls, removes the non-original null guard, and validates the `0x28` bitmap
+and `0xf0` aggregate layouts. Its v14 maskless residual is 1,745 / 2,210
+bytes.
 
-The original envelope contains the separately manifested
-`switchD_004015d8__caseD_110_000018e0` identity (343 instructions). The new
-canonical body-range gate proves their current Ghidra bodies are disjoint and
-prevents any future overlapping export from contributing twice. They remain one
-coupled dialog-recovery problem, however, so do not schedule them as independent
-primary/alternate lanes merely because their instruction yields are disjoint.
+The separately manifested
+`switchD_004015d8__caseD_110_000018e0` identity remains disjoint under the
+canonical body-ownership gate. It is not included in this lane's 287-instruction
+yield and must not be scheduled as a duplicate alternate.
 
-### Exact but non-Product recovery probe
+### `FUN_00404730_00004730` — 80 instructions
 
-`OtMfcSehUnwindFunclet_00422080` is a five-instruction byte match generated as
-part of an artificial recovery-only constructor/unwind probe. Moving that probe
-into Product would not recover authentic game semantics. It remains uncredited
-until the actual parent ownership context is recovered.
+The broad main-window destructor now has a reviewed ownership and EH plan:
+unconditional resource-library release, correct conditional GDI cleanup,
+typed overlay deletion, journey shutdown, vptr transition, and compiler-owned
+reverse destruction of the four positioned-bitmap members. Its v14 maskless
+residual is 78 / 272 bytes. This small lane supplies the alternate needed to
+keep the portfolio pair-complete without reopening a paused lane.
 
-## Bounded preparation supply
+## Portfolio supply
 
-The shortest plausible preparation set is not yet a ready queue:
+The six unchanged active reviewed rows supply 2,134 instructions. The four
+prepared rows add 1,460, producing ten eligible rows and 3,594 instructions:
 
-| Function | Yield | Required preparation |
-|---|---:|---|
-| `OtHandleAppMessage_000039d0` | 905 | Complete behavior and make all faithful direct dependencies Product-reachable. |
-| `OtLoadSavedGameFromDialog_0000c4e0` | 188 | Add authentic `/GX`, preserve first-`ReadFile` failure side effects, and use the typed allocation/constructor cleanup topology. |
-| `FUN_00401570_00001570` | 287 | Rebind canonical helpers, preserve disjoint switch ownership, and verify layout/API/EH topology. |
-| `FUN_00404730_00004730` | 80 | Correct unconditional module release, member cleanup side effects, vptr transition, and bitmap destruction target. |
-| `OtInitializeJourneyRuntime_0001a120` | 78 | Remove non-original clears, restore typed ownership/allocation, add `/GX`, and permit one scheduling measurement. |
+| Source | Rows | Instructions |
+|---|---:|---:|
+| Unchanged reviewed queue | 6 | 2,134 |
+| HandleApp | 1 | 905 |
+| LoadSavedGame | 1 | 188 |
+| Shared dialog | 1 | 287 |
+| Main-window destructor | 1 | 80 |
+| **Total** | **10** | **3,594** |
 
-Preparing HandleApp plus the save/shared rows would nominally raise portfolio
-supply to 3,514 instructions, only 64 above the required floor. Including the
-destructor and journey initializer would raise it to 3,672, a 222-instruction
-buffer. These numbers are planning bounds only; none of the listed rows becomes
-`ready` until a new checkpoint-bound scan proves its semantics, dependencies,
-Product reachability, and non-overlapping credited yield.
+The 144-instruction buffer is deliberately small but sufficient. All ten rows
+are needed: the scanner requires complete primary/alternate pairs, and the
+ninth row alone would leave an incomplete assignment even though its raw
+instruction sum exceeded 3,450.
 
-## Resume condition
+The three historical session lanes remain paused unless their exact source,
+evidence, residual, and candidate-function bindings reproduce. They are not
+being reopened merely to make the portfolio arithmetic work.
 
-Before another recovery variant is run:
+## Frozen-lane maintenance
 
-1. carry unchanged reviewed decisions and v11 pauses into the new checkpoint
-   only when row-level residual, function hash, reachability, and source/evidence
-   bindings reproduce;
-2. require canonical disjoint body ranges for all credited yield and group
-   semantically coupled dialog/switch identities into one recovery lane;
-3. require at least 3,450 genuinely ready, paired instructions; and
-4. keep the focused-loop latency, elapsed-time, and variant-count stop-losses
+Canonical global consolidation changed eleven frozen source bindings. The
+fail-closed scanner caught the drift. An independent COFF review found
+identical code/data bytes and relocation topology; the changes were symbol
+identity, a redundant zero initializer, or a 32-bit callback return spelling.
+All eleven freezes were revalidated against v14 and retained. The detailed
+transition evidence is in
+`docs/recovery/55pct_frozen_wip_revalidation_2026_07_18.md`.
+
+## Resume gate
+
+Before running another source variant:
+
+1. generate dossiers and reviewed readiness/session ledgers from one clean
+   checkpoint;
+2. carry only decisions whose row-level source, residual, reachability, mask,
+   and evidence bindings reproduce;
+3. run the normal scanner with no heuristic-readiness, incomplete-assignment,
+   frozen-WIP, or portfolio-shortfall override;
+4. require at least 3,450 ready instructions in complete primary/alternate
+   pairs; and
+5. keep focused-loop latency, elapsed-time, and meaningful-variant stop-losses
    enabled.
+
+The exact MFC unwind funclet at `0x422080` remains an uncredited
+recovery-only probe. It cannot enter Product coverage until its authentic
+parent ownership context is recovered.
