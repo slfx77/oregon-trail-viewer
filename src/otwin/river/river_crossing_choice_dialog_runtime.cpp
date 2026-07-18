@@ -228,7 +228,7 @@ struct RiverCrossingChoiceDialogState_004229e0_ProductWip {
 };
 
 struct RiverChoiceRoute_004229e0 {
-    short route_id;
+    unsigned short route_id;
     short route_stop_kind;
     short store_price_percent;
     short region_id;
@@ -585,8 +585,10 @@ OtRiverCrossingChoiceDialogProc_004229e0_ProductWip(
         strncat(text, ".", 199 - strlen(text));
         _itoa(
             (int)(short)((short)(
-                (short)((journey->river_condition * 2) / 10) +
-                route->river_difficulty * 10) % 10),
+                (short)((((RiverChoiceJourney_004229e0*)g_journeyState)->
+                    river_condition * 2) / 10) +
+                ((RiverChoiceRoute_004229e0*)g_activeRouteDescriptor)->
+                    river_difficulty * 10) % 10),
             text + strlen(text),
             10);
         strncat(
