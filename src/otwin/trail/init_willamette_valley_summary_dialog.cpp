@@ -122,16 +122,7 @@ int g_trailLeaderboardEnabled_004390f0 = 0;
 #pragma data_seg()
 
 #pragma pack(push, 1)
-// This exact owner type is shared with the callback and with the existing
-// VC4 /GX constructor recovery.  A typed allocation therefore preserves the
-// real three-member construction and unwind ownership.
-struct WillametteValleySummaryDialogState_00424f50_Product {
-    PositionedBitmapDescriptorState_0040ba40 close_button_up;
-    PositionedBitmapDescriptorState_0040ba40 close_button_down;
-    PositionedBitmapDescriptorState_0040ba40 score_sheet;
-
-    WillametteValleySummaryDialogState_00424f50_Product();
-};
+#include "willamette_valley_summary_dialog_state.h"
 
 struct WillametteSummaryJourneyState_004253a0 {
     char reserved_000[0x96];
@@ -240,9 +231,9 @@ extern "C" void __cdecl
 OtInitWillametteValleySummaryDialog_004253a0_ProductWip(void* dialog_window)
 {
     OtWillametteHandle_004253a0 dialog = dialog_window;
-    WillametteSummaryJourneyState_004253a0* journey =
-        reinterpret_cast<WillametteSummaryJourneyState_004253a0*>(
-            g_journeyState);
+#define journey \
+    reinterpret_cast<WillametteSummaryJourneyState_004253a0*>( \
+        g_journeyState)
     RiverZeroBlock_0042fd80 leaderboard;
     OtWillametteRect_004253a0 client_rect;
     int score_parts[8];
@@ -251,10 +242,7 @@ OtInitWillametteValleySummaryDialog_004253a0_ProductWip(void* dialog_window)
     int dialog_unit_width;
     int dialog_unit_height;
     int control_id;
-    int health_class;
     int health_points_per_person;
-    int spare_part_count;
-    int food_pounds;
     int base_score;
     int occupation_multiplier;
     int final_score;
@@ -267,11 +255,13 @@ OtInitWillametteValleySummaryDialog_004253a0_ProductWip(void* dialog_window)
     dialog_unit_width = static_cast<unsigned short>(dialog_units);
     dialog_unit_height = static_cast<unsigned short>(
         GetDialogBaseUnits() >> 16);
+    int x = client_rect.left + 10;
+    int y = client_rect.top + 10;
     SetWindowPos(
         dialog,
         0,
-        client_rect.left + 10,
-        client_rect.top + 10,
+        x,
+        y,
         client_rect.Width() - 20,
         client_rect.Height() - 20,
         4);
@@ -292,65 +282,62 @@ OtInitWillametteValleySummaryDialog_004253a0_ProductWip(void* dialog_window)
         dialog_unit_width,
         dialog_unit_height);
 
-    health_class = journey->health_score / 35;
-    health_points_per_person = 200;
-    if (health_class == 0) {
-        health_points_per_person = 500;
+    {
+        short health_class = static_cast<short>(
+            journey->health_score / 35);
+        if (health_class == 0) {
+            health_points_per_person = 500;
+        }
+        if (health_class == 1) {
+            health_points_per_person = 400;
+        }
+        if (health_class == 2) {
+            health_points_per_person = 300;
+        }
+        if (health_class == 3) {
+            health_points_per_person = 200;
+        }
     }
-    if (health_class == 1) {
-        health_points_per_person = 400;
-    }
-    if (health_class == 2) {
-        health_points_per_person = 300;
-    }
-    if (health_class == 3) {
-        health_points_per_person = 200;
-    }
-
-    spare_part_count =
-        journey->spare_wheels +
-        journey->spare_axles +
-        journey->spare_tongues;
-    food_pounds = static_cast<short>(
-        journey->food_from_plants + journey->food_from_hunting);
 
     score_parts[0] =
         OtCountLivingPartyMembers_RealCpp(journey) *
         health_points_per_person;
     score_parts[1] = 50;
     score_parts[2] = journey->oxen_count * 4;
-    score_parts[3] = spare_part_count * 2;
+    score_parts[3] =
+        (journey->spare_wheels +
+         journey->spare_axles +
+         journey->spare_tongues) * 2;
     score_parts[4] = journey->clothing_sets * 2;
     score_parts[5] = journey->bullets / 50;
-    score_parts[6] = food_pounds / 25;
-    score_parts[7] = journey->cash_cents / 500;
+    score_parts[6] = static_cast<short>(
+        journey->food_from_plants + journey->food_from_hunting) / 25;
+    score_parts[7] = (journey->cash_cents / 100) / 5;
 
     base_score = 0;
     for (index = 0; index < 8; ++index) {
         base_score += score_parts[index];
     }
 
-    switch (journey->occupation) {
-    case 0:
-    case 3:
-        occupation_multiplier = 10;
-        break;
-    case 1:
-    case 2:
-        occupation_multiplier = 20;
-        break;
-    case 4:
-        occupation_multiplier = 30;
-        break;
-    case 5:
-        occupation_multiplier = 15;
-        break;
-    case 6:
-        occupation_multiplier = 25;
-        break;
-    default:
-        occupation_multiplier = 35;
-        break;
+    {
+        short occupation = journey->occupation;
+        if (occupation == 0) {
+            occupation_multiplier = 10;
+        } else if (occupation == 1) {
+            occupation_multiplier = 20;
+        } else if (occupation == 2) {
+            occupation_multiplier = 20;
+        } else if (occupation == 3) {
+            occupation_multiplier = 10;
+        } else if (occupation == 4) {
+            occupation_multiplier = 30;
+        } else if (occupation == 5) {
+            occupation_multiplier = 15;
+        } else if (occupation == 6) {
+            occupation_multiplier = 25;
+        } else {
+            occupation_multiplier = 35;
+        }
     }
     final_score = occupation_multiplier * base_score / 10;
 
@@ -383,7 +370,7 @@ OtInitWillametteValleySummaryDialog_004253a0_ProductWip(void* dialog_window)
         99 - static_cast<int>(strlen(text)));
     LoadStringA(
         g_applicationModule_00405a40_20260603,
-        health_class + 0xb0,
+        static_cast<short>(journey->health_score / 35) + 0xb0,
         text + strlen(text),
         99 - static_cast<int>(strlen(text)));
     LoadStringA(
@@ -428,7 +415,12 @@ OtInitWillametteValleySummaryDialog_004253a0_ProductWip(void* dialog_window)
     SetWindowTextA(GetDlgItem(dialog, 0x1b66), text);
 
     memset(text, 0, sizeof(text));
-    _itoa(spare_part_count, text, 10);
+    _itoa(
+        journey->spare_wheels +
+        journey->spare_axles +
+        journey->spare_tongues,
+        text,
+        10);
     LoadStringA(
         g_applicationModule_00405a40_20260603,
         0x216,
@@ -467,7 +459,11 @@ OtInitWillametteValleySummaryDialog_004253a0_ProductWip(void* dialog_window)
     SetWindowTextA(GetDlgItem(dialog, 0x1b69), text);
 
     memset(text, 0, sizeof(text));
-    _itoa(food_pounds, text, 10);
+    _itoa(
+        static_cast<short>(
+            journey->food_from_plants + journey->food_from_hunting),
+        text,
+        10);
     LoadStringA(
         g_applicationModule_00405a40_20260603,
         0x219,
@@ -552,6 +548,8 @@ OtInitWillametteValleySummaryDialog_004253a0_ProductWip(void* dialog_window)
         state->close_button_up.height);
     SetFocus(GetDlgItem(dialog, 0x12c));
     SendMessageA(dialog, 0x401, 0x12c, 0);
+
+#undef journey
 }
 
 #pragma optimize("", on)

@@ -2,7 +2,8 @@
 
 Target: `OtInitWillametteValleySummaryDialog_000253a0`,
 `Oregon32.exe` RVA `0x000253a0`, size `0xeb3` (3,763 bytes / 1,197
-instructions).
+instructions in the initial audit; 1,205 complete instruction boundaries in
+the final full-span structural audit).
 
 The Product implementation in
 `src/otwin/trail/init_willamette_valley_summary_dialog.cpp` remains readable,
@@ -10,12 +11,14 @@ ordinary Visual C++ 4.0-compatible C++. This audit used only semantic C++
 source shapes: no ASM, `_emit`, naked functions, fake dependencies, volatile
 shaping, dead work, or embedded original bytes.
 
-The manifest row remains maskless WIP. No source or manifest change was
-retained because no trial reached zero hard residual.
+The manifest row remains maskless WIP because the function is not exact. The
+policy-clean source-shape improvements described below are retained, and the
+shared bitmap-owner cleanup moves three already accepted compiler-generated
+thunks to their genuine Product translation unit without changing coverage.
 
-## Measured source shapes
+## Measured source shapes (initial `55pct-v5` audit)
 
-The current boundary has 3,601 raw/hard differences across all 3,763 bytes.
+The initial boundary had 3,601 raw/hard differences across all 3,763 bytes.
 The focused trials were:
 
 | Shape | Raw/hard residual | Equal bytes |
@@ -90,22 +93,23 @@ The final evidence records a passing non-trusting restoration:
 The source-shape evidence is diagnostic only. Its `successful_trial` is null
 and `promotion_eligible` is false because the measured residual is nonzero.
 
-## Structural caveat
+## Structural verifier caveat (resolved in `55pct-v6`)
 
-The fixed full-size structural disassembler fails closed on the current linked
-candidate at function offset `+0x275`. A `coff_dir32` relocation whose linked
-value is zero cannot be assigned uniquely because the instruction
-`dword ptr ds:[00000000h],0` contains two numeric zero operands. Manual VC4
-object disassembly is sufficient to establish the recovered prologue, frame,
-stack offsets, and early health block, but it is not a substitute for a
-full-span structural proof.
+The earlier tool stopped at function offset `+0x292` on
+`cmp dword ptr ds:[00000000h],0`: both the relocated address and immediate are
+zero in the raw COFF instruction. Commit `044ffc2` added a narrow encoded-role
+proof for the unprefixed `83 /digit [disp32],imm8` and
+`c7 /0 [disp32],imm32` forms. It validates the opcode, ModR/M form, exact
+relocation offset, instruction length, and a numeric-only bracket payload; all
+other ambiguous encodings still fail closed. Positive zero/zero fixtures and
+an unsupported `81` negative fixture pass under both PowerShell 7 and Windows
+PowerShell.
 
-Consequently this audit makes no exact-match, mask, or promotion claim. If a
-future source spelling reaches zero hard residual, the relocation ambiguity
-must also be resolved or otherwise fail-closed full-size structural proof must
-be produced before promotion.
+The final verifier now covers all 3,763 bytes and all 1,205 instruction
+boundaries. This is diagnostic structural evidence only and grants no
+acceptance credit.
 
-## Next hypothesis
+## Former next hypothesis
 
 After the frame correction, the original and candidate instruction shapes
 agree through function offset `+0x5c`, apart from linked address operands. The
@@ -121,4 +125,60 @@ The next narrow trial should materialize parent-relative x and y scalar locals
 before `SetWindowPos`, then inspect the prefix before changing any later code.
 This is the same source-shape lever that closed
 `OtInitGeneralStoreDialog_00008ca0`, but it remains an unmeasured hypothesis
-for this function.
+for this function in the initial audit. The `55pct-v6` batch measured and
+retained that shape as part of the cumulative result below.
+
+## Retained `55pct-v6` source shape
+
+The cumulative retained shape adds four ordinary semantic changes to the
+earlier frame/lifetime correction:
+
+- materialized parent-relative `x` and `y` values before `SetWindowPos`;
+- expressed cash scoring as the recovered two-stage `(cash / 100) / 5`;
+- expressed the 16-bit occupation dispatch as the original linear if-chain;
+  and
+- allowed VC4 to synthesize the natural three-member constructor and unwind
+  ownership instead of declaring a separate aggregate constructor.
+
+The retained source SHA-256 is
+`38ae27c155ba83ec81f090ef83a0ade1c02e48fe426d56d41cf7dfcd2b3d998d`.
+No ASM, `_emit`, naked function, volatile/dead shaping, fake dependency,
+embedded original bytes, or compiler-entropy marker is present.
+
+The linked retained batch measured `618/3763` raw differences. The final clean
+ownership-consolidated link measures `645/3763` because more relocated address
+bytes changed with link layout, while its instruction structure is identical:
+
+- 1,205 original and candidate instructions, all aligned at zero drift;
+- 1,037 exact instructions;
+- 164 paired-address-only instructions covering 165 address operands; and
+- four structural instructions in two islands.
+
+The only non-address differences are the food-display register color at
+function offsets `+0x9d0`, `+0x9da`, `+0x9e1`, and `+0x9e4`: the original uses
+`CX` then pushes sign-extended `EAX`, while the candidate uses `AX` then pushes
+sign-extended `ECX`. Six preceding-statement local shapes and six
+assignment-in-argument shapes all plateaued at `643/3763` in the retained link
+and were rejected. Do not repeat them without new register-lifetime evidence.
+
+Evidence is under
+`artifacts/otmatch/sessions/55pct-v6/lanes/a006-willamette-init/`. The final
+clean structural record is `odr-clean-vc40/willamette-init-disasm.json`.
+
+## Ownership consolidation and iteration timing
+
+`willamette_valley_summary_dialog_state.h` is now the sole definition of the
+packed `0x78` owner. The initializer and callback include it at their natural
+declaration sites, and the synthetic graphics-TU aggregate constructor was
+removed. The three existing accepted cleanup thunks are reanchored to the
+genuine callback at `+0xe8`, `+0xf3`, and `+0x108`; each has zero hard bytes
+after masking only its destructor jump operand, and all three fresh rel32
+targets resolve to the positioned-bitmap destructor.
+
+The two full cold acceptance builds compiled all 535 TUs in 182 and 160
+seconds (the earlier lane seed took 226 seconds). Once the graph was validated,
+a one-source warm rebuild used 534 cache hits and completed in 33 seconds; the
+warm six-variant runner completed its entire batch in about 72 seconds after a
+16-second setup. Future source-shape batches should therefore reuse one
+validated graph and reserve a from-scratch build for the final acceptance
+boundary.

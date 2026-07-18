@@ -133,13 +133,7 @@ struct PositionedBitmap_0040b7b0_Semantic {
         int source_y);
 };
 
-struct WillametteValleySummaryDialogState_00424f50_Product {
-    PositionedBitmapDescriptorState_0040ba40 close_button_up;
-    PositionedBitmapDescriptorState_0040ba40 close_button_down;
-    PositionedBitmapDescriptorState_0040ba40 score_sheet;
-
-    WillametteValleySummaryDialogState_00424f50_Product();
-};
+#include "willamette_valley_summary_dialog_state.h"
 #pragma pack(pop)
 
 typedef char OtWillametteSummaryStateSizeMustBe78_00424f50[

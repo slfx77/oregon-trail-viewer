@@ -109,14 +109,6 @@ struct RiverCrossingHelpDialogState_00423880_Product {
     RiverCrossingHelpDialogState_00423880_Product();
 };
 
-struct WillametteValleySummaryDialogState_00424f50_Product {
-    PositionedBitmapDescriptorState_0040ba40 bitmap_0;
-    PositionedBitmapDescriptorState_0040ba40 bitmap_1;
-    PositionedBitmapDescriptorState_0040ba40 bitmap_2;
-
-    WillametteValleySummaryDialogState_00424f50_Product();
-};
-
 struct OccupationInfoDialogState_00429c50_Product {
     PositionedBitmapDescriptorState_0040ba40 close_button_up;
     PositionedBitmapDescriptorState_0040ba40 close_button_down;
@@ -154,10 +146,6 @@ typedef char OtDropSuppliesDialogStateSizeMustBeA0[
     sizeof(DropSuppliesDialogState_0041ead0_Product) == 0xa0 ? 1 : -1];
 typedef char OtRiverHelpDialogStateSizeMustBe50[
     sizeof(RiverCrossingHelpDialogState_00423880_Product) == 0x50 ? 1 : -1];
-typedef char OtWillametteSummaryDialogStateSizeMustBe78[
-    sizeof(WillametteValleySummaryDialogState_00424f50_Product) == 0x78
-        ? 1
-        : -1];
 typedef char OtOccupationInfoDialogStateSizeMustBe50[
     sizeof(OccupationInfoDialogState_00429c50_Product) == 0x50 ? 1 : -1];
 
@@ -207,11 +195,6 @@ DropSuppliesDialogState_0041ead0_Product::
 
 RiverCrossingHelpDialogState_00423880_Product::
     RiverCrossingHelpDialogState_00423880_Product()
-{
-}
-
-WillametteValleySummaryDialogState_00424f50_Product::
-    WillametteValleySummaryDialogState_00424f50_Product()
 {
 }
 
