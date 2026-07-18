@@ -20,7 +20,7 @@ The first masked verification intentionally failed closed because the retained s
 ## Evidence
 
 - Source-shape plan/results: `artifacts/otmatch/sessions/55pct-v5/lanes/a007-numeric-filter/`
-- Final structural diagnostic: `structural-direct.json` (`16/261` raw, `0` structural mismatches)
-- Schema-4 verifier: `masked-verifier.csv` (`0` verifier errors; this row is promotion-ready with `245/245` compared bytes exact)
+- Structural diagnostic: `structural-direct.json` (`16/261` raw, `0` structural mismatches). This was captured immediately before the final import correction, so its 102/102 topology is valid but its last candidate relocation still names `SendMessageA`; the current schema-4 verifier and final COFF relocation table are authoritative for `PostMessageA` identity.
+- Accepted schema-4 verifier: `artifacts/otmatch/sessions/55pct-v5/lanes/a008-numeric-filter-promotion/function-match-results.csv` (`0` verifier errors; this row passes with `245/245` compared bytes exact)
 
-The row remains WIP only until its reviewed dossier and focused zero-hard-result evidence are assembled for a promotion wave.
+The reviewed dossier and focused `0/245` hard-difference evidence are retained under the promotion lane. The row is now accepted, adding 102 instructions and bringing policy-compliant coverage to 32,679 / 64,499 instructions (50.6659%).
