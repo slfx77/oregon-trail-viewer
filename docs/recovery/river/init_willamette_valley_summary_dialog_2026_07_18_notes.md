@@ -182,3 +182,35 @@ warm six-variant runner completed its entire batch in about 72 seconds after a
 16-second setup. Future source-shape batches should therefore reuse one
 validated graph and reserve a from-scratch build for the final acceptance
 boundary.
+
+## `55pct-v9` final return-color probe and freeze
+
+The only remaining evidence-backed allocator hypothesis moved the food-total
+calculation into a `static __inline int` helper with a named `short` subtotal.
+The intended ABI effect was to retain the accumulator in `CX` and promote the
+return through `EAX`. VC4 instead regressed the linked residual from 645/3763
+to 670/3763. The runner restored the accepted source and object non-trustingly;
+no trial source was retained.
+
+At the accepted `wave-remove-hunt-slot-indexed` boundary, all 1,205 original
+and candidate instructions remain aligned at zero drift. The only four
+non-address structural differences are still the food-display register color
+at `+0x9d0`, `+0x9da`, `+0x9e1`, and `+0x9e4`. Fifteen conservative meaningful
+variants now cover the twelve short-lifetime/assignment forms, two int-lifetime
+forms, and the inline return-color helper. The lane is frozen.
+
+Current bindings:
+
+- source:
+  `38ae27c155ba83ec81f090ef83a0ade1c02e48fe426d56d41cf7dfcd2b3d998d`
+- Product object:
+  `6bf2fcc6b21cf226aafbe5906081fc2591350e170579198e2f1e9e63dff77033`
+- linked candidate function:
+  `49afb7a2ff03ec39ee1e7b4e11b17cb2d97158ec875849561feb0552999e2b97`
+- final focused evidence:
+  `artifacts/otmatch/sessions/55pct-v9/lanes/willamette-init-food-helper/focused-results.evidence.json`
+
+Reopen only with original type, source, or PDB evidence, or a controlled VC4
+allocator proof that naturally produces the CX-to-EAX schedule. Do not repeat
+the documented short/int lifetime, assignment-in-argument, helper-return, or
+register-hint shapes.

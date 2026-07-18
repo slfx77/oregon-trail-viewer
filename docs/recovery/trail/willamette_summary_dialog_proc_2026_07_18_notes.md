@@ -97,3 +97,35 @@ The full schema-4 matcher reports 729 passes, 127 allowed WIP rows, one
 pre-existing promotion-ready WIP row, and zero verifier errors. All 29 rows
 remaining on the graphics owner TU pass. Strict mask audit, Product source
 policy, and the 238-object no-ASM Product EXE link also pass.
+
+## `55pct-v9` final allocator probes and freeze
+
+The accepted `wave-remove-hunt-slot-indexed` boundary measures 584/1089
+maskless hard differences. Two final policy-clean hypotheses were compiled:
+the second separator was written as `(point.x - rect.left) + rect.right`, and
+the meaningful Win32 `wparam` parameter was marked `register`. Both produced
+the exact same object, candidate body, difference offsets, 11 structural
+islands, and `0x438` body size as the retained source. Because the register
+probe did not alter ESI/EDI ownership, the conditional DRAWITEM combination
+was not repeated.
+
+Across the retained and rejected batches, eighteen meaningful variants cover
+import declarations, shared returns, DRAWITEM topology, signed command IDs,
+draw-item lifetime, separator arithmetic, and parameter register priority.
+The source-shape search has reached a stable allocator plateau and is frozen.
+
+Current bindings:
+
+- source:
+  `1f2481565332a72f7aa134fd9b35058de4cd79da55e6d7db87e0a43ecbb08396`
+- Product object:
+  `3e47268e9863e390f120177ff826890523e36769b38219edd77082117deb061e`
+- linked candidate function:
+  `4eb4ecd8b6acd3e0927144f6a0b89e4aebc393de83302fd39892a553c047e193`
+- focused v9 evidence:
+  `artifacts/otmatch/sessions/55pct-v9/lanes/willamette-callback-register/phase1-results.evidence.json`
+
+Reopen only with original declaration, type, or PDB evidence, or a controlled
+VC4 allocator result that demonstrably swaps the callback's ESI/EDI parameter
+roles. Do not repeat the documented register, DRAWITEM, separator, or signed-ID
+spellings.
