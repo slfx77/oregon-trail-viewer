@@ -57,3 +57,23 @@ The follow-up used the warm-baseline proof, reducing each meaningful compile
 and focused comparison to about nine seconds after one non-trusting baseline
 validation. No original game assets, ASM, volatile shaping, or byte-literal
 oracle entered the Product source.
+
+## Rejected asymmetric lower-bound tail
+
+A distinct asymmetric default was also tested: commands below `0x604` jumped
+to a shared later zero return, commands above `0x60a` returned directly, and
+the in-range path retained the quantity body. This is not equivalent to the
+earlier symmetric nested-range trials, but it is decisively worse.
+
+VC4 hoists the zero epilogue to `+0x35/+0x47`, moves `WM_COMMAND` dispatch from
+`+0x493` to `+0x4dd`, emits unsigned `jb`/`ja` range branches at `+0x500` and
+`+0x50b`, and grows the owner section from `0x6d0` to `0x710`. The frame remains
+`0x40`, but the full maskless residual regresses from `818/1739` to
+`1618/1739`; all seven accepted EH-funclet locators at owner offsets
+`+0x184` through `+0x1cf` fail. The shape is rejected.
+
+Schema-4 transient and restored verification are retained at
+`artifacts/otmatch/sessions/55pct-v6/lanes/a014-general-store-asymmetric-tail/manual-function-match.csv`
+and `restored-function-match.csv`. The restored graph returns to 729 passes,
+127 allowed WIPs, one non-creditable promotion-ready WIP, and zero verifier
+errors, with all seven EH rows passing. Do not repeat this asymmetric topology.
