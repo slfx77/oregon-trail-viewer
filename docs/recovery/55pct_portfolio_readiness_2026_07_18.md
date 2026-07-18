@@ -81,14 +81,14 @@ keep the portfolio pair-complete without reopening a paused lane.
 The six unchanged active reviewed rows supply 2,134 instructions. The four
 prepared rows add 1,460, producing ten eligible rows and 3,594 instructions:
 
-| Source | Rows | Instructions |
-|---|---:|---:|
-| Unchanged reviewed queue | 6 | 2,134 |
-| HandleApp | 1 | 905 |
-| LoadSavedGame | 1 | 188 |
-| Shared dialog | 1 | 287 |
-| Main-window destructor | 1 | 80 |
-| **Total** | **10** | **3,594** |
+| Source                   |   Rows | Instructions |
+| ------------------------ | -----: | -----------: |
+| Unchanged reviewed queue |      6 |        2,134 |
+| HandleApp                |      1 |          905 |
+| LoadSavedGame            |      1 |          188 |
+| Shared dialog            |      1 |          287 |
+| Main-window destructor   |      1 |           80 |
+| **Total**                | **10** |    **3,594** |
 
 The 144-instruction buffer is deliberately small but sufficient. All ten rows
 are needed: the scanner requires complete primary/alternate pairs, and the
