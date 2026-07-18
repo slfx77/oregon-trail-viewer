@@ -273,6 +273,23 @@ function Get-MaskedByteSha256Hex([byte[]]$Bytes, [bool[]]$Mask) {
     }
 }
 
+function Get-MaskShapeSha256Hex([bool[]]$Mask) {
+    $bytes = New-Object byte[] $Mask.Length
+    for ($index = 0; $index -lt $Mask.Length; $index++) {
+        if ($Mask[$index]) {
+            $bytes[$index] = 1
+        }
+    }
+    $sha = [System.Security.Cryptography.SHA256]::Create()
+    try {
+        return (($sha.ComputeHash($bytes) | ForEach-Object {
+            $_.ToString("x2")
+        }) -join "")
+    } finally {
+        $sha.Dispose()
+    }
+}
+
 function Resolve-CandidateObjectEvidence(
     $VerifierRow,
     [string]$ExpectedObjectName,
@@ -577,6 +594,130 @@ function Assert-SummaryFileRecord(
 
 function New-FunctionKey([string]$Program, [uint64]$Rva) {
     return ("{0}|0x{1:x}" -f $Program.Trim().ToLowerInvariant(), $Rva)
+}
+
+function Format-BodyRva([uint64]$Value) {
+    return ("0x{0:x8}" -f $Value)
+}
+
+function Read-CanonicalBodyRanges(
+    $Row,
+    [string]$Program,
+    [uint64]$EntryRva) {
+
+    $name = (Get-CsvField $Row "name").Trim()
+    $identity = if ([string]::IsNullOrWhiteSpace($name)) {
+        "${Program} RVA $(Format-BodyRva $EntryRva)"
+    } else {
+        "'$name' (${Program} RVA $(Format-BodyRva $EntryRva))"
+    }
+    $text = Get-CsvField $Row "body_ranges"
+    if ([string]::IsNullOrWhiteSpace($text)) {
+        throw "Function metrics row $identity is missing required body_ranges."
+    }
+
+    $size = Convert-Number (Get-CsvField $Row "size") "metrics.size"
+    $bodyBytes = Convert-Number `
+        (Get-CsvField $Row "body_bytes") "metrics.body_bytes"
+    if ($size -eq 0 -or $EntryRva -gt ([uint64]::MaxValue - $size)) {
+        throw "Function metrics row $identity has an invalid body envelope size."
+    }
+    $envelopeEnd = $EntryRva + $size
+
+    $ranges = New-Object System.Collections.Generic.List[object]
+    $canonicalParts = New-Object System.Collections.Generic.List[string]
+    $unionLength = [uint64]0
+    $previousEnd = [uint64]0
+    $hasPrevious = $false
+    $entryOwned = $false
+    foreach ($part in @($text -split ';')) {
+        if ($part -cnotmatch '^0x([0-9a-f]+)-0x([0-9a-f]+)$') {
+            throw ("Function metrics row {0} has malformed body_ranges '{1}'. " +
+                "Expected canonical half-open RVA ranges such as " +
+                "0x00001000-0x00001004;0x00001008-0x0000100c." -f
+                $identity, $text)
+        }
+        $start = Convert-Number `
+            ("0x" + $Matches[1]) "metrics.body_ranges.start"
+        $end = Convert-Number `
+            ("0x" + $Matches[2]) "metrics.body_ranges.end"
+        if ($end -le $start) {
+            throw "Function metrics row $identity has an empty or reversed body range."
+        }
+        if ($hasPrevious -and $start -lt $previousEnd) {
+            throw ("Function metrics row $identity has body ranges that are not " +
+                "ordered and internally disjoint.")
+        }
+        if ($start -lt $EntryRva -or $end -gt $envelopeEnd) {
+            throw ("Function metrics row $identity has a body range outside its " +
+                "half-open envelope $(Format-BodyRva $EntryRva)-$(Format-BodyRva $envelopeEnd).")
+        }
+
+        $length = $end - $start
+        if ($unionLength -gt ([uint64]::MaxValue - $length)) {
+            throw "Function metrics row $identity has overflowing body range lengths."
+        }
+        $unionLength += $length
+        if ($EntryRva -ge $start -and $EntryRva -lt $end) {
+            $entryOwned = $true
+        }
+        $ranges.Add([pscustomobject]@{
+            Start = [uint64]$start
+            End = [uint64]$end
+        })
+        $canonicalParts.Add(
+            "$(Format-BodyRva $start)-$(Format-BodyRva $end)")
+        $previousEnd = $end
+        $hasPrevious = $true
+    }
+
+    $canonical = $canonicalParts -join ';'
+    if ($canonical -cne $text) {
+        throw ("Function metrics row $identity has non-canonical body_ranges " +
+            "'$text'; expected '$canonical'.")
+    }
+    if (-not $entryOwned) {
+        throw "Function metrics row $identity does not own its entry RVA."
+    }
+    if ($unionLength -ne $bodyBytes) {
+        throw ("Function metrics row $identity body range union length $unionLength " +
+            "does not equal body_bytes $bodyBytes.")
+    }
+
+    return [pscustomobject]@{
+        Canonical = $canonical
+        RangeCount = [uint64]$ranges.Count
+        Ranges = [object[]]$ranges
+    }
+}
+
+function Assert-NoCrossFunctionBodyOverlap([object[]]$OwnedRanges) {
+    foreach ($programGroup in @($OwnedRanges |
+            Group-Object ProgramKey | Sort-Object Name)) {
+        $ordered = @($programGroup.Group | Sort-Object `
+            @{Expression = { [uint64]$_.Start }},
+            @{Expression = { [uint64]$_.End }},
+            @{Expression = { [string]$_.Key }})
+        $active = $null
+        foreach ($range in $ordered) {
+            if ($null -ne $active -and
+                [uint64]$range.Start -lt [uint64]$active.End -and
+                [string]$range.Key -cne [string]$active.Key) {
+                throw ("Function body overlap in program '{0}': {1} owns " +
+                    "{2}-{3}, overlapping {4} at {5}-{6}." -f
+                    $range.Program, $range.Identity,
+                    (Format-BodyRva ([uint64]$range.Start)),
+                    (Format-BodyRva ([uint64]$range.End)),
+                    $active.Identity,
+                    (Format-BodyRva ([uint64]$active.Start)),
+                    (Format-BodyRva ([uint64]$active.End)))
+            }
+            if ($null -eq $active -or
+                [uint64]$range.End -gt [uint64]$active.End) {
+                $active = $range
+            }
+        }
+    }
 }
 
 function Get-Program($Row) {
@@ -955,6 +1096,7 @@ foreach ($row in $manifest) {
 $metricsByKey = @{}
 $metricRows = @()
 $metricsFullPaths = @()
+$ownedBodyRanges = New-Object System.Collections.Generic.List[object]
 foreach ($path in $FunctionMetricsPath) {
     $metricsFullPath = Resolve-RepoPath $path
     $metricsFullPaths += $metricsFullPath
@@ -978,10 +1120,24 @@ foreach ($path in $FunctionMetricsPath) {
         if ($instructionCount -gt [uint64][int]::MaxValue) {
             throw "Instruction count is too large for metrics row '$key'."
         }
+        $bodyOwnership = Read-CanonicalBodyRanges $metric $program $rva
 
         $metricsByKey[$key] = [pscustomobject]@{
             Row = $metric
             Instructions = [int]$instructionCount
+            BodyOwnership = $bodyOwnership
+        }
+        $metricName = (Get-CsvField $metric "name").Trim()
+        $metricIdentity = "'$metricName' at $(Format-BodyRva $rva)"
+        foreach ($range in @($bodyOwnership.Ranges)) {
+            $ownedBodyRanges.Add([pscustomobject]@{
+                Program = $program
+                ProgramKey = $program.ToLowerInvariant()
+                Key = $key
+                Identity = $metricIdentity
+                Start = [uint64]$range.Start
+                End = [uint64]$range.End
+            })
         }
         $metricRows += $metric
     }
@@ -989,6 +1145,7 @@ foreach ($path in $FunctionMetricsPath) {
 if ($metricsByKey.Count -eq 0) {
     throw "The selected Ghidra function metrics contain no rows."
 }
+Assert-NoCrossFunctionBodyOverlap ([object[]]$ownedBodyRanges)
 foreach ($key in $manifestByKey.Keys) {
     if (-not $metricsByKey.ContainsKey($key)) {
         $state = $manifestStateByKey[$key]
@@ -1386,8 +1543,8 @@ try {
     throw ("Invalid progress metrics summary '{0}': {1}" -f
         $progressMetricsSummaryFullPath, $_.Exception.Message)
 }
-if ([int]$progressSummary.schema_version -ne 1) {
-    throw "Unsupported progress metrics summary schema; expected 1."
+if ([int]$progressSummary.schema_version -ne 2) {
+    throw "Unsupported progress metrics summary schema; expected 2."
 }
 if (-not [bool]$progressSummary.policy.require_product_reachability) {
     throw "Progress metrics summary did not enforce Product reachability."
@@ -1443,6 +1600,8 @@ if ([uint64]$progressSummary.inputs.manifest.identity_count -ne
 $denominatorKeys = [string[]]@($metricsByKey.Keys)
 [System.Array]::Sort($denominatorKeys, [System.StringComparer]::Ordinal)
 $denominatorLines = @()
+$bodyOwnershipLines = @()
+$computedBodyRangeCount = [uint64]0
 $computedTotalInstructions = [uint64]0
 $computedTotalBodyBytes = [uint64]0
 foreach ($key in $denominatorKeys) {
@@ -1457,6 +1616,10 @@ foreach ($key in $denominatorKeys) {
     $computedTotalBodyBytes += $metricBodyBytes
     $denominatorLines += ("{0}|instructions={1}|body_bytes={2}|size={3}" -f
         $key, $metricInstructions, $metricBodyBytes, $metricSize)
+    $bodyOwnership = $metricState.BodyOwnership
+    $bodyOwnershipLines += ("{0}|body_ranges={1}" -f
+        $key, [string]$bodyOwnership.Canonical)
+    $computedBodyRangeCount += [uint64]$bodyOwnership.RangeCount
 }
 if ([uint64]$progressSummary.denominator.function_count -ne
         [uint64]$denominatorKeys.Count -or
@@ -1467,6 +1630,21 @@ if ([uint64]$progressSummary.denominator.function_count -ne
     ([string]$progressSummary.denominator.identity_sha256).ToLowerInvariant() -cne
         (Get-TextSha256Hex $denominatorLines)) {
     throw "Progress metrics summary denominator changed."
+}
+$recordedBodyOwnershipSha256 = (
+    Get-CsvField $progressSummary.denominator "body_ownership_sha256").Trim().ToLowerInvariant()
+$recordedBodyRangeCountText = (
+    Get-CsvField $progressSummary.denominator "body_range_count").Trim()
+if ($recordedBodyOwnershipSha256 -notmatch '^[0-9a-f]{64}$' -or
+    [string]::IsNullOrWhiteSpace($recordedBodyRangeCountText)) {
+    throw "Progress metrics summary is missing canonical body ownership evidence."
+}
+$recordedBodyRangeCount = Convert-Number `
+    $recordedBodyRangeCountText "summary.denominator.body_range_count"
+if ($recordedBodyRangeCount -ne $computedBodyRangeCount -or
+    $recordedBodyOwnershipSha256 -cne
+        (Get-TextSha256Hex $bodyOwnershipLines)) {
+    throw "Progress metrics summary body ownership changed."
 }
 
 $summaryAcceptedIdentities = [string[]]@(
@@ -1846,7 +2024,9 @@ foreach ($row in $wipRows) {
     $hardDiffOffsets = New-Object System.Collections.Generic.List[int]
     $rawDiffCount = $maxDiagnosticDiff
     $hardDiffCount = $maxDiagnosticDiff
-    $maskBytes = 0
+    $mask = Read-Mask (Get-CsvField $row "mask") $size $name
+    $maskBytes = @($mask | Where-Object { $_ }).Count
+    $maskSha256 = Get-MaskShapeSha256Hex $mask
     $candidateFunctionSha256 = ""
     $candidateObjectEvidence = $null
     $hasCandidateLocator = -not [string]::IsNullOrWhiteSpace(
@@ -1864,8 +2044,6 @@ foreach ($row in $wipRows) {
         $originalImage = if ($program -match 'DLL') { $dllImage } else { $exeImage }
         $originalBytes = Read-RvaBytes $originalImage $originalRva $size
         $candidateBytes = Read-RvaBytes $candidateImage $candidateRva $size
-        $mask = Read-Mask (Get-CsvField $row "mask") $size $name
-        $maskBytes = @($mask | Where-Object { $_ }).Count
         $candidateFunctionSha256 = Get-MaskedByteSha256Hex $candidateBytes $mask
         $verifierCandidateFunctionSha256 = (
             Get-CsvField $verifier "candidate_sha256").Trim().ToLowerInvariant()
@@ -2093,6 +2271,7 @@ foreach ($row in $wipRows) {
 
         RawDiffCount = $rawDiffCount
         MaskBytes = $maskBytes
+        MaskSha256 = $maskSha256
         HardComparedBytes = $hardComparedBytes
         HardDiffCount = $hardDiffCount
         HardDiffPercent = $hardDiffPercent

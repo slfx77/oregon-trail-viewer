@@ -30,11 +30,15 @@ Core sources of truth:
 1. Establish the baseline before semantic edits.
    - Check `git status --short --branch`; preserve and classify existing user changes, but do not begin a percentage push until tooling is committed and clean.
    - Execute the recovery-wave baseline: clean candidate build, full matcher, strict masks/metrics/Product audit, and strict Product links. See `references/commands.md`.
-   - Treat the schema-4 verifier CSV, baseline ledger, and schema-1 metrics
+   - Treat the schema-4 verifier CSV, baseline ledger, and schema-2 metrics
      summary as the session boundary. Promotion and final phases must descend
      from that clean commit, retain the same gate semantics, manifest universe,
      and denominator, and
      never lose an accepted identity or accepted instruction.
+   - Regenerate Ghidra function metrics for each checkpoint. Every row must
+     expose canonical half-open `body_ranges`; the reporter rejects malformed,
+     out-of-envelope, unowned-entry, union-length, or cross-function overlap and
+     binds the resulting ownership digest/count into the metrics summary.
    - Use one session ID at a time. The orchestrator locks it exclusively and a
      successful execution must finish with the same Git content state and the
      same recomputed gate/input snapshot with which it began.
@@ -45,6 +49,13 @@ Core sources of truth:
      pairs, and gives every ineligible or unresolved row a zero queue score.
      `-AllowHeuristicReadiness` and `-AllowIncompleteAssignments` are diagnostic
      compatibility switches, not session policy.
+   - At a new clean checkpoint, use
+     `carry-forward-recovery-ledgers.ps1` to reproduce unchanged reviewed
+     readiness decisions and stable paused/frozen/closed lane states. Inspect
+     its audit; drifted rows remain at fail-closed current-template defaults and
+     active rows are never carried. Always choose a new ignored output
+     directory; the helper atomically publishes the whole ledger/audit set and
+     rejects overwrite attempts.
    - Plan at least 150% of the instruction deficit to the next five-point
      checkpoint and exclude rows frozen in `tools/otmatch/frozen-wip.csv` or
      paused/frozen/closed in the current session ledger.
@@ -102,8 +113,13 @@ Core sources of truth:
      each variant. It checkpoints hypothesis, meaningfulness, source/candidate
      identity, raw/hard residuals, offsets, and build/diff/total timings after
      every trial to the full CSV while keeping console output compact. It stops
-     at the configured time or no-improvement boundary,
-     restores the exact source bytes, performs a non-trusting focused rebuild,
+     at the configured time, no-improvement, focused-build, or focused-diff
+     boundary. The default 15-second build and 30-second diff budgets catch a
+     slow pipeline after one durable trial without treating a historically
+     healthy slow diff as a broken object cache. The evidence JSON records
+     focused setup, baseline diff, variant-loop, per-trial, restoration, and
+     runner timing; it does not include manual review or dossier time.
+     It restores the exact source bytes, performs a non-trusting focused rebuild,
      and requires the exact focused-object hash plus canonical candidate
      DLL/map content to reproduce the initial boundary. Canonicalization
      ignores only documented VC4 linker timestamp fields and the three reserved

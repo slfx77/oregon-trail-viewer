@@ -669,7 +669,7 @@ function Read-MetricsSummary {
         throw "Metrics reporter did not produce its machine-readable summary: '$Path'."
     }
     $summary = Get-Content -LiteralPath $Path -Raw | ConvertFrom-Json
-    if ([int]$summary.schema_version -ne 1) {
+    if ([int]$summary.schema_version -ne 2) {
         throw "Unsupported metrics summary schema in '$Path'."
     }
     if ($null -eq $summary.denominator -or $null -eq $summary.strict) {
@@ -715,8 +715,13 @@ function Read-MetricsSummary {
     }
     $denominatorIdentityHash =
         ([string]$summary.denominator.identity_sha256).Trim().ToLowerInvariant()
-    if ($denominatorIdentityHash -notmatch '^[0-9a-f]{64}$') {
-        throw "Metrics summary denominator identity hash is invalid: '$Path'."
+    $bodyOwnershipHash =
+        ([string]$summary.denominator.body_ownership_sha256).Trim().ToLowerInvariant()
+    $bodyRangeCount = [uint64]$summary.denominator.body_range_count
+    if ($denominatorIdentityHash -notmatch '^[0-9a-f]{64}$' -or
+        $bodyOwnershipHash -notmatch '^[0-9a-f]{64}$' -or
+        $bodyRangeCount -lt $denominatorFunctions) {
+        throw "Metrics summary denominator ownership evidence is invalid: '$Path'."
     }
     $manifestIdentityHash =
         ([string]$summary.inputs.manifest.identity_universe_sha256).Trim().ToLowerInvariant()
@@ -745,6 +750,10 @@ function Assert-MetricsBoundary {
 
     if ([string]$CurrentSummary.denominator.identity_sha256 -cne
         [string]$RequiredSummary.denominator.identity_sha256 -or
+        [string]$CurrentSummary.denominator.body_ownership_sha256 -cne
+        [string]$RequiredSummary.denominator.body_ownership_sha256 -or
+        [uint64]$CurrentSummary.denominator.body_range_count -ne
+        [uint64]$RequiredSummary.denominator.body_range_count -or
         [uint64]$CurrentSummary.denominator.function_count -ne
         [uint64]$RequiredSummary.denominator.function_count -or
         [uint64]$CurrentSummary.denominator.instruction_count -ne
@@ -1067,6 +1076,22 @@ function Assert-JsonTrue {
     if (-not ($Value -is [bool]) -or -not [bool]$Value) {
         throw "$Description must be the JSON boolean true."
     }
+}
+
+function Assert-JsonNonnegativeInteger {
+    param(
+        $Value,
+        [string]$Description
+    )
+
+    $isInteger = $Value -is [byte] -or $Value -is [sbyte] -or
+        $Value -is [int16] -or $Value -is [uint16] -or
+        $Value -is [int32] -or $Value -is [uint32] -or
+        $Value -is [int64] -or $Value -is [uint64]
+    if (-not $isInteger -or [decimal]$Value -lt 0) {
+        throw "$Description must be a nonnegative JSON integer."
+    }
+    return [uint64]$Value
 }
 
 function Assert-NonBlankString {
@@ -1499,7 +1524,8 @@ function Test-FocusedPromotionResult {
         "Focused source-shape promotion evidence"
     Assert-JsonObjectShape $artifact @(
         "schema_version", "artifact_type", "runner", "identity", "checkpoint",
-        "source", "successful_trial", "restoration", "promotion_eligible") `
+        "source", "successful_trial", "restoration", "run_summary",
+        "promotion_eligible") `
         "Focused source-shape promotion evidence"
     if ([int]$artifact.schema_version -ne 1 -or
         [string]$artifact.artifact_type -cne
@@ -1597,16 +1623,22 @@ function Test-FocusedPromotionResult {
     }
     Assert-NonBlankString $trial.candidate_rva `
         "Focused source-shape successful trial candidate RVA"
-    if ([long]$trial.hard_diff_count -ne 0 -or
-        [long]$trial.hard_compared_bytes -le 0 -or
-        [long]$trial.raw_diff_count -lt 0) {
+    $trialRawDiffCount = Assert-JsonNonnegativeInteger `
+        $trial.raw_diff_count "Focused source-shape successful trial raw_diff_count"
+    $trialHardDiffCount = Assert-JsonNonnegativeInteger `
+        $trial.hard_diff_count "Focused source-shape successful trial hard_diff_count"
+    $trialHardComparedBytes = Assert-JsonNonnegativeInteger `
+        $trial.hard_compared_bytes `
+        "Focused source-shape successful trial hard_compared_bytes"
+    if ($trialHardDiffCount -ne 0 -or $trialHardComparedBytes -le 0) {
         throw "Focused source-shape successful trial does not prove a zero-hard-residual comparison."
     }
+    $trialTimings = @{}
     foreach ($timingName in @(
             "build_duration_ms", "diff_duration_ms", "total_duration_ms")) {
-        if ([long]$trial.PSObject.Properties[$timingName].Value -lt 0) {
-            throw "Focused source-shape successful trial $timingName is invalid."
-        }
+        $trialTimings[$timingName] = Assert-JsonNonnegativeInteger `
+            $trial.PSObject.Properties[$timingName].Value `
+            "Focused source-shape successful trial $timingName"
     }
 
     Assert-JsonObjectShape $artifact.restoration @(
@@ -1651,6 +1683,98 @@ function Test-FocusedPromotionResult {
             throw ("Focused source-shape restored {0} does not match its " +
                 "baseline boundary.") -f $boundary.Name
         }
+    }
+
+    Assert-JsonObjectShape $artifact.run_summary @(
+        "warm_baseline_reused", "baseline_setup_duration_ms",
+        "baseline_diff_duration_ms", "trial_count",
+        "meaningful_trial_count", "trial_tool_time_ms", "trial_wall_time_ms",
+        "variant_loop_duration_ms", "restoration_duration_ms",
+        "runner_elapsed_before_evidence_ms",
+        "maximum_focused_build_seconds", "maximum_focused_diff_seconds",
+        "build_latency_budget_exceeded", "diff_latency_budget_exceeded",
+        "stop_reason") `
+        "Focused source-shape run summary"
+    $runSummary = $artifact.run_summary
+    foreach ($booleanName in @(
+            "warm_baseline_reused", "build_latency_budget_exceeded",
+            "diff_latency_budget_exceeded")) {
+        if (-not ($runSummary.PSObject.Properties[$booleanName].Value -is [bool])) {
+            throw "Focused source-shape run summary $booleanName must be a JSON boolean."
+        }
+    }
+    $summaryTimings = @{}
+    foreach ($timingName in @(
+            "baseline_setup_duration_ms", "baseline_diff_duration_ms",
+            "trial_tool_time_ms", "trial_wall_time_ms",
+            "variant_loop_duration_ms", "restoration_duration_ms",
+            "runner_elapsed_before_evidence_ms")) {
+        $summaryTimings[$timingName] = Assert-JsonNonnegativeInteger `
+            $runSummary.PSObject.Properties[$timingName].Value `
+            "Focused source-shape run summary $timingName"
+    }
+    $trialCount = Assert-JsonNonnegativeInteger $runSummary.trial_count `
+        "Focused source-shape run summary trial_count"
+    $meaningfulTrialCount = Assert-JsonNonnegativeInteger `
+        $runSummary.meaningful_trial_count `
+        "Focused source-shape run summary meaningful_trial_count"
+    if ($trialCount -lt 1 -or $meaningfulTrialCount -lt 1 -or
+        $meaningfulTrialCount -gt $trialCount) {
+        throw "Focused source-shape run summary trial counts are invalid."
+    }
+    $maximumFocusedBuildSeconds = Assert-JsonNonnegativeInteger `
+        $runSummary.maximum_focused_build_seconds `
+        "Focused source-shape run summary maximum_focused_build_seconds"
+    $maximumFocusedDiffSeconds = Assert-JsonNonnegativeInteger `
+        $runSummary.maximum_focused_diff_seconds `
+        "Focused source-shape run summary maximum_focused_diff_seconds"
+    if ($maximumFocusedBuildSeconds -lt 1 -or
+        $maximumFocusedBuildSeconds -gt 3600 -or
+        $maximumFocusedDiffSeconds -lt 1 -or
+        $maximumFocusedDiffSeconds -gt 3600) {
+        throw "Focused source-shape run summary latency budgets are invalid."
+    }
+    if ($summaryTimings.trial_tool_time_ms -lt
+            ($trialTimings.build_duration_ms + $trialTimings.diff_duration_ms) -or
+        $summaryTimings.trial_wall_time_ms -lt $trialTimings.total_duration_ms) {
+        throw "Focused source-shape run summary does not cover the successful trial timing."
+    }
+    if ($summaryTimings.variant_loop_duration_ms -lt
+            $summaryTimings.trial_wall_time_ms -or
+        $summaryTimings.runner_elapsed_before_evidence_ms -lt
+            ($summaryTimings.baseline_setup_duration_ms +
+             $summaryTimings.baseline_diff_duration_ms +
+             $summaryTimings.variant_loop_duration_ms +
+             $summaryTimings.restoration_duration_ms)) {
+        throw "Focused source-shape run summary phase timings are inconsistent."
+    }
+    $buildBudgetExceeded = [bool]$runSummary.build_latency_budget_exceeded
+    $diffBudgetExceeded = [bool]$runSummary.diff_latency_budget_exceeded
+    $runStopReason = [string]$runSummary.stop_reason
+    if (-not ($runSummary.stop_reason -is [string])) {
+        throw "Focused source-shape run summary stop_reason must be a JSON string."
+    }
+    $buildBudgetMs = $maximumFocusedBuildSeconds * 1000L
+    $diffBudgetMs = $maximumFocusedDiffSeconds * 1000L
+    if ($trialTimings.build_duration_ms -gt $buildBudgetMs -and
+        -not $buildBudgetExceeded) {
+        throw "Focused source-shape build timing exceeds its budget without the latency flag."
+    }
+    if ($trialTimings.diff_duration_ms -gt $diffBudgetMs -and
+        -not $diffBudgetExceeded) {
+        throw "Focused source-shape diff timing exceeds its budget without the latency flag."
+    }
+    if ($buildBudgetExceeded -and
+        $runStopReason -notmatch '^focused-build latency budget exceeded') {
+        throw "Focused source-shape build-latency stop is missing its canonical reason."
+    }
+    if (-not $buildBudgetExceeded -and $diffBudgetExceeded -and
+        $runStopReason -notmatch '^focused-diff latency budget exceeded') {
+        throw "Focused source-shape diff-latency stop is missing its canonical reason."
+    }
+    if (-not $buildBudgetExceeded -and -not $diffBudgetExceeded -and
+        $runStopReason -match '^focused-(build|diff) latency budget exceeded') {
+        throw "Focused source-shape latency stop reason has no exceeded budget."
     }
 
     return [pscustomobject][ordered]@{

@@ -479,7 +479,11 @@ function Write-FocusedEvidenceFixture {
         [switch]$RestorationHashMismatch,
         [switch]$PromotionIneligible,
         [switch]$CandidateSymbolMismatch,
-        [switch]$RunnerHashStale
+        [switch]$RunnerHashStale,
+        [switch]$RunSummaryStringTiming,
+        [switch]$RunSummaryFractionalTiming,
+        [switch]$RunSummaryNullTiming,
+        [switch]$RunSummaryMissingLatencyFlag
     )
 
     if ([string]::IsNullOrWhiteSpace($SourceSha256)) {
@@ -487,6 +491,18 @@ function Write-FocusedEvidenceFixture {
             Join-Path $sandboxRepoRoot $SourcePath)
     }
     $parts = $Identity.Split('|')
+    $trialBuildDuration = if ($RunSummaryMissingLatencyFlag) { 15001 } else { 10 }
+    $trialTotalDuration = $trialBuildDuration + 2
+    $summaryTrialDuration = $trialTotalDuration
+    $summaryVariantDuration = $summaryTrialDuration + 2
+    $summaryRunnerDuration = 25 + 3 + $summaryVariantDuration + 5
+    $baselineSetupDuration = if ($RunSummaryStringTiming) {
+        "25"
+    } elseif ($RunSummaryFractionalTiming) {
+        25.5
+    } elseif ($RunSummaryNullTiming) {
+        $null
+    } else { 25 }
     $artifact = [pscustomobject][ordered]@{
         schema_version = 1
         artifact_type = "otwin-source-shape-evidence"
@@ -531,9 +547,9 @@ function Write-FocusedEvidenceFixture {
             raw_diff_count = 4
             hard_diff_count = $HardDiffCount
             hard_compared_bytes = 16
-            build_duration_ms = 10
+            build_duration_ms = $trialBuildDuration
             diff_duration_ms = 2
-            total_duration_ms = 12
+            total_duration_ms = $trialTotalDuration
         }
         restoration = [pscustomobject][ordered]@{
             attempted = $true
@@ -548,6 +564,23 @@ function Write-FocusedEvidenceFixture {
             restored_map_normalized_sha256 = ("7" * 64)
             baseline_object_sha256 = ("8" * 64)
             restored_object_sha256 = ("8" * 64)
+        }
+        run_summary = [pscustomobject][ordered]@{
+            warm_baseline_reused = $true
+            baseline_setup_duration_ms = $baselineSetupDuration
+            baseline_diff_duration_ms = 3
+            trial_count = 1
+            meaningful_trial_count = 1
+            trial_tool_time_ms = $summaryTrialDuration
+            trial_wall_time_ms = $summaryTrialDuration
+            variant_loop_duration_ms = $summaryVariantDuration
+            restoration_duration_ms = 5
+            runner_elapsed_before_evidence_ms = $summaryRunnerDuration
+            maximum_focused_build_seconds = 15
+            maximum_focused_diff_seconds = 30
+            build_latency_budget_exceeded = $false
+            diff_latency_budget_exceeded = $false
+            stop_reason = ""
         }
         promotion_eligible = -not $PromotionIneligible
     }
@@ -580,6 +613,10 @@ function Write-PromotionEvidence {
         [switch]$RestorationFalse,
         [switch]$RestorationHashMismatch,
         [switch]$PromotionIneligible,
+        [switch]$RunSummaryStringTiming,
+        [switch]$RunSummaryFractionalTiming,
+        [switch]$RunSummaryNullTiming,
+        [switch]$RunSummaryMissingLatencyFlag,
         [switch]$UseGenericDossier,
         [switch]$UseGenericFocusedResult,
         [string]$DossierIdentity = "",
@@ -631,7 +668,11 @@ function Write-PromotionEvidence {
             -RestorationHashMismatch:$RestorationHashMismatch `
             -PromotionIneligible:$PromotionIneligible `
             -CandidateSymbolMismatch:$FocusedSymbolMismatch `
-            -RunnerHashStale:$FocusedRunnerHashStale
+            -RunnerHashStale:$FocusedRunnerHashStale `
+            -RunSummaryStringTiming:$RunSummaryStringTiming `
+            -RunSummaryFractionalTiming:$RunSummaryFractionalTiming `
+            -RunSummaryNullTiming:$RunSummaryNullTiming `
+            -RunSummaryMissingLatencyFlag:$RunSummaryMissingLatencyFlag
     }
 
     $dossierRelative = if ($UseGenericDossier) {
@@ -714,6 +755,8 @@ function Write-MetricsControl {
         [uint64]$AcceptedInstructions,
         [uint64]$DenominatorInstructions = 100,
         [string]$DenominatorIdentitySha256 = ("d" * 64),
+        [string]$BodyOwnershipSha256 = ("b" * 64),
+        [uint64]$BodyRangeCount = 10,
         [string]$ManifestIdentitySha256 = ("a" * 64),
         [uint64]$ManifestIdentityCount = 10
     )
@@ -721,7 +764,7 @@ function Write-MetricsControl {
     $identities = [string[]]@($AcceptedIdentities)
     [Array]::Sort($identities, [System.StringComparer]::Ordinal)
     $summary = [pscustomobject][ordered]@{
-        schema_version = 1
+        schema_version = 2
         generated_utc = "2000-01-01T00:00:00.0000000Z"
         policy = [pscustomobject]@{
             include_non_text = $false
@@ -736,6 +779,8 @@ function Write-MetricsControl {
         }
         denominator = [pscustomobject][ordered]@{
             identity_sha256 = $DenominatorIdentitySha256
+            body_ownership_sha256 = $BodyOwnershipSha256
+            body_range_count = $BodyRangeCount
             function_count = 10
             instruction_count = $DenominatorInstructions
             body_byte_count = 1000
@@ -1399,7 +1444,7 @@ try {
                 ForEach-Object { [string]$_.name })
         Assert-True ($boundMutableInputNames -ccontains "vc4_tu_metadata") `
             "Executed baseline did not bind VC4 translation-unit metadata."
-        Assert-True ([int]$executeBaseline.metrics_summary.schema_version -eq 1) `
+        Assert-True ([int]$executeBaseline.metrics_summary.schema_version -eq 2) `
             "Executed baseline did not bind its metrics summary."
         Assert-True ([int]$executeBaseline.metrics_summary.strict.accepted_identity_count -eq 2) `
             "Executed baseline recorded the wrong accepted identity set."
@@ -1624,6 +1669,34 @@ try {
             -PriorBoundaryRunId ([string]$executePromotion.run_id) `
             -ExpectedPattern "does not prove a zero-hard-residual" `
             -FixtureOptions @{ NonzeroHardResidual = $true }
+        foreach ($timingCase in @(
+                [pscustomobject]@{
+                    Id = "wave-run-summary-string-timing"
+                    Option = "RunSummaryStringTiming"
+                },
+                [pscustomobject]@{
+                    Id = "wave-run-summary-fractional-timing"
+                    Option = "RunSummaryFractionalTiming"
+                },
+                [pscustomobject]@{
+                    Id = "wave-run-summary-null-timing"
+                    Option = "RunSummaryNullTiming"
+                })) {
+            $timingOptions = @{}
+            $timingOptions[$timingCase.Option] = $true
+            Assert-InvalidPromotionEvidenceCase `
+                -CheckpointId $timingCase.Id `
+                -SessionId $executeSession `
+                -PriorBoundaryRunId ([string]$executePromotion.run_id) `
+                -ExpectedPattern "must be a nonnegative JSON integer" `
+                -FixtureOptions $timingOptions
+        }
+        Assert-InvalidPromotionEvidenceCase `
+            -CheckpointId "wave-run-summary-missing-latency-flag" `
+            -SessionId $executeSession `
+            -PriorBoundaryRunId ([string]$executePromotion.run_id) `
+            -ExpectedPattern "build timing exceeds its budget without the latency flag" `
+            -FixtureOptions @{ RunSummaryMissingLatencyFlag = $true }
         Assert-InvalidPromotionEvidenceCase `
             -CheckpointId "wave-pending-dossier-checklist" `
             -SessionId $executeSession `
@@ -1898,6 +1971,24 @@ try {
         Assert-True ($denominatorRegression.Text -match
             'Metrics denominator changed relative to the clean session baseline') `
             "Denominator regression was not explained."
+
+        Write-MetricsControl `
+            -AcceptedIdentities @(
+                "oregon32.exe|0x1000",
+                "oregon32.exe|0x2000",
+                "oregon32.exe|0x3000") `
+            -AcceptedInstructions 70 `
+            -BodyOwnershipSha256 ("c" * 64)
+        $ownershipRegression = Invoke-Wave `
+            -Phase "promotion-wave" `
+            -SessionId $executeSession `
+            -CheckpointId "wave-body-ownership-regression" `
+            -Execute `
+            -Runner $fakeRunnerPath
+        Assert-True ($ownershipRegression.ExitCode -ne 0 -and
+            $ownershipRegression.Text -match
+                'Metrics denominator changed relative to the clean session baseline') `
+            "A later wave accepted changed function-body ownership."
 
         Write-MetricsControl `
             -AcceptedIdentities @(

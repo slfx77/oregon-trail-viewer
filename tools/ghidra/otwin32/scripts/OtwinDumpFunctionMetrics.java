@@ -10,6 +10,8 @@
 
 import ghidra.app.script.GhidraScript;
 import ghidra.program.model.address.Address;
+import ghidra.program.model.address.AddressRange;
+import ghidra.program.model.address.AddressRangeIterator;
 import ghidra.program.model.address.AddressSetView;
 import ghidra.program.model.listing.Function;
 import ghidra.program.model.listing.FunctionIterator;
@@ -23,6 +25,7 @@ import java.io.PrintWriter;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 
 public class OtwinDumpFunctionMetrics extends GhidraScript {
 
@@ -31,6 +34,7 @@ public class OtwinDumpFunctionMetrics extends GhidraScript {
         final long originalRva;
         final long contiguousSize;
         final long bodySize;
+        final String bodyRanges;
         final int instructionCount;
         final String blockName;
         final String notes;
@@ -39,6 +43,7 @@ public class OtwinDumpFunctionMetrics extends GhidraScript {
                        long originalRva,
                        long contiguousSize,
                        long bodySize,
+                       String bodyRanges,
                        int instructionCount,
                        String blockName,
                        String notes) {
@@ -46,6 +51,7 @@ public class OtwinDumpFunctionMetrics extends GhidraScript {
             this.originalRva = originalRva;
             this.contiguousSize = contiguousSize;
             this.bodySize = bodySize;
+            this.bodyRanges = bodyRanges;
             this.instructionCount = instructionCount;
             this.blockName = blockName;
             this.notes = notes;
@@ -93,6 +99,7 @@ public class OtwinDumpFunctionMetrics extends GhidraScript {
                 entry.subtract(imageBase),
                 contiguousSize,
                 bodySize,
+                formatBodyRanges(body, imageBase),
                 countInstructions(function),
                 blockName,
                 notes));
@@ -102,7 +109,7 @@ public class OtwinDumpFunctionMetrics extends GhidraScript {
 
         File outputFile = ensureParent(outputPath);
         try (PrintWriter writer = new PrintWriter(new FileWriter(outputFile))) {
-            writer.println("program,name,original_va,original_rva,size,instruction_count,body_bytes,block,notes");
+            writer.println("program,name,original_va,original_rva,size,instruction_count,body_bytes,body_ranges,block,notes");
 
             for (FunctionRecord record : records) {
                 writer.println(
@@ -113,6 +120,7 @@ public class OtwinDumpFunctionMetrics extends GhidraScript {
                     csv(formatHex(record.contiguousSize)) + "," +
                     record.instructionCount + "," +
                     record.bodySize + "," +
+                    csv(record.bodyRanges) + "," +
                     csv(record.blockName) + "," +
                     csv(record.notes));
             }
@@ -131,6 +139,23 @@ public class OtwinDumpFunctionMetrics extends GhidraScript {
         }
 
         return count;
+    }
+
+    private String formatBodyRanges(AddressSetView body, Address imageBase) {
+        List<String> ranges = new ArrayList<>();
+        AddressRangeIterator iterator = body.getAddressRanges(true);
+        while (iterator.hasNext()) {
+            AddressRange range = iterator.next();
+            long startRva = range.getMinAddress().subtract(imageBase);
+            long endRva = range.getMaxAddress().subtract(imageBase) + 1;
+            ranges.add(formatRvaHex(startRva) + "-" + formatRvaHex(endRva));
+        }
+
+        return String.join(";", ranges);
+    }
+
+    private String formatRvaHex(long value) {
+        return String.format(Locale.ROOT, "0x%08x", value);
     }
 
     private String formatHex(long value) {

@@ -111,7 +111,7 @@ five-point checkpoint. Infrastructure changes are committed separately from
 recovered source.
 
 The executed baseline refuses a dirty worktree. Its schema-4 ledger and
-schema-1 metrics summary bind the gate tools, compiler/linker, original and
+schema-2 metrics summary bind the gate tools, compiler/linker, original and
 metric inputs, manifest/Product policy inputs, accepted identity set, and
 coverage denominator by content hash. Promotion/final runs must descend from
 that baseline and cannot lose accepted identities or instructions relative to
@@ -120,6 +120,12 @@ protects the ledger/checkpoints. A successful run must end with the same Git
 content snapshot and recomputed gate/input snapshot; that evidence includes the
 VC4 `BIN`/`INCLUDE`/`LIB` and available ATL/MFC trees plus the ignored Product
 resources.
+
+Regenerate Ghidra metrics for every checkpoint. Canonical half-open
+`body_ranges` make non-contiguous ownership explicit; reporter/scanner gates
+reject malformed, out-of-envelope, unowned-entry, union-length, and
+cross-function overlaps, then bind the ownership digest/count into the metrics
+summary.
 
 Normal candidate builds reuse content-addressed objects and valid link outputs.
 `-ChangedSource` forces the named TU while every other TU still follows normal
@@ -146,6 +152,12 @@ relinks the main DLL, records timing and hard residuals, and ends with exact
 source/object plus canonical DLL/map restoration validation. The console is a
 compact progress view; the focused result CSV retains the full hypotheses,
 resolved symbols/RVAs, raw/hard offset lists, hashes, and timings. Use one
+15-second focused-build budget and one 30-second focused-diff budget: a slower
+completed phase stops the remaining batch, preserves its result, and still
+performs mandatory restoration. The evidence JSON records focused setup,
+baseline diff, variant loop, per-trial tool/wall, restoration, runner elapsed,
+and stop reason. These are runner-phase timings, not manual review or dossier
+time. Use one
 ignored `-WarmBaselineProofPath` per stable lane boundary: an absent proof takes
 the three-call cold seed/fixed-point path and is published after successful
 restoration, while a current proof takes one non-trusting focused setup call.
@@ -162,6 +174,14 @@ acceptance credit:
 `diff-symbol-bytes.ps1` remains the raw focused authority and the schema-4 full
 matcher remains the acceptance authority. TU-specific `/GX` and `/Oy-` flags
 live only in `tools/otmatch/vc4-tu-metadata.csv`.
+
+At each new clean checkpoint, use `carry-forward-recovery-ledgers.ps1` against
+the prior reviewed ledgers and both checkpoints' WIP dashboards/templates.
+Only reproduced unchanged readiness decisions and stable paused/frozen/closed
+lane states carry; inspect its audit and re-review every drifted row. Active
+lanes remain fail closed. Give it a new, nonexistent ignored output directory;
+the complete ledger/audit generation publishes atomically and cannot overwrite
+an earlier review.
 
 Internal promotion waves near +1,000 and +2,000 instructions provide small
 regression and commit boundaries without changing the user-facing five-point

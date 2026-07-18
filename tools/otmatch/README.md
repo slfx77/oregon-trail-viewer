@@ -420,7 +420,7 @@ powershell -NoProfile -ExecutionPolicy Bypass `
 
 This writes `artifacts\otmatch\vc40\wip-residual-dashboard.csv` and `.md`.
 The scanner requires current schema-4 verifier provenance and the same
-checkpoint's schema-1 `progress-metrics-summary.json`. It validates the
+checkpoint's schema-2 `progress-metrics-summary.json`. It validates the
 summary's manifest, verifier, mask-audit, Product-source, metrics-input, and
 reporter hashes, then uses its strict coverage denominator rather than
 reimplementing milestone policy. It joins each WIP row to Ghidra instruction
@@ -429,6 +429,22 @@ by `(instruction yield × confidence) / effort`. Accepted rows cannot enter
 through note wording. `-NotesPattern` can only narrow the WIP set. Frozen,
 verifier-blocked, non-policy, zero-yield, and Product-unreachable rows remain
 diagnostic but cannot contribute to the portfolio target.
+
+After the current scan emits ledger templates, use
+`carry-forward-recovery-ledgers.ps1` when a prior checkpoint has reviewed
+ledgers. The helper binds both dashboards and both ledger generations, carries
+only reproduced unchanged readiness decisions and stable paused/frozen/closed
+lane states, and emits `readiness-ledger.json`, `session-lane-ledger.json`, plus
+a JSON/Markdown audit. Drifted or active rows retain the current fail-closed
+template values; inspect the audit before supplying the outputs back to the
+scanner. The output directory must be new, nonexistent, and ignored; the four
+files publish as one directory rename, and `-Force` is rejected. Exercise this
+boundary without VC4 or original assets with:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File tools\otmatch\test-carry-forward-recovery-ledgers-contract.ps1
+```
 
 The automatic portfolio target is 150% of the instruction deficit to the next
 five-point checkpoint. Rows in `frozen-wip.csv` remain visible but cannot enter
@@ -541,7 +557,8 @@ powershell -NoProfile -ExecutionPolicy Bypass `
   -BuildOutputDirectory artifacts\otmatch\sessions\55pct\lanes\trail\vc40 `
   -ResultCsvPath artifacts\otmatch\sessions\55pct\lanes\trail\focused-results.csv `
   -WarmBaselineProofPath artifacts\otmatch\sessions\55pct\lanes\trail\warm-baseline.json `
-  -StopLossMinutes 45 -MaxNoImprovementVariants 8
+  -StopLossMinutes 45 -MaxNoImprovementVariants 8 `
+  -MaximumFocusedBuildSeconds 15 -MaximumFocusedDiffSeconds 30
 ```
 
 After taking the exclusive graph lock, the runner automatically reruns generated
@@ -553,6 +570,12 @@ TU, reuses validated untouched objects, conditionally relinks only the main
 candidate, diffs the selected symbol, and checkpoints the complete record to
 CSV. Interactive output is intentionally compact; the durable CSV retains the
 full hypothesis, symbol/RVA, raw and hard offset lists, hashes, and timings.
+The batch also stops after the first focused build over 15 seconds or focused
+diff over 30 seconds by default. That completed result is retained and source,
+object, candidate, and map restoration still run. The evidence JSON includes a
+`run_summary` with focused setup, baseline diff, variant loop, per-trial
+tool/wall, restoration, runner elapsed, separate latency flags, and stop-reason
+telemetry. It does not claim to measure manual review or dossier preparation.
 
 `-WarmBaselineProofPath` is optional. When the named ignored `.json` does not
 exist, the cold setup performs three build calls--the normal seed and two
@@ -702,10 +725,18 @@ originals, candidates, and maps, and checks that mask-audit metadata exactly
 covers the current manifest masks. Only whole-PE exact comparison is the final
 identity gate.
 
-The atomically replaced schema-1 summary content-binds the manifest, verifier,
+Each Ghidra metrics row must include canonical sorted half-open RVA
+`body_ranges`. The reporter rejects missing/malformed, unordered or internally
+overlapping ranges, ranges outside the function envelope, an unowned entry RVA,
+a union length different from `body_bytes`, or overlap between two functions in
+the same program. This makes non-contiguous Ghidra ownership explicit instead
+of inferring it from overlapping function envelopes.
+
+The atomically replaced schema-2 summary content-binds the manifest, verifier,
 mask audit, Product source list, Ghidra metric CSVs, and metrics reporter. It
 also records the ordinal accepted-identity set and strict accepted totals
-against a hash-bound denominator. The mask-audit and Ghidra CSV formats do not
+against a hash-bound denominator, including the canonical body-ownership digest
+and total range count. The mask-audit and Ghidra CSV formats do not
 themselves bind every upstream source image/generator revision, so regenerate
 them for every checkpoint; the summary makes the exact consumed snapshots
 auditable without claiming stronger upstream provenance.

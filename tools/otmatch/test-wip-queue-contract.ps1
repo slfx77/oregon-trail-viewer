@@ -272,7 +272,7 @@ try {
             program = "Oregon32.exe"
             original_va = ""
             original_rva = "0x00001000"
-            size = "0x00000004"
+            size = "0x00000008"
             candidate_va = ""
             candidate_rva = "0x00001000"
             candidate_symbol = ""
@@ -288,7 +288,7 @@ try {
             program = "Oregon32.exe"
             original_va = ""
             original_rva = "0x00001010"
-            size = "0x00000004"
+            size = "0x00000008"
             candidate_va = ""
             candidate_rva = "0x00001010"
             candidate_symbol = ""
@@ -296,7 +296,7 @@ try {
             candidate_object = "src_otwin_app_general_helpers.obj"
             expected_status = "wip"
             implementation_kind = "cpp"
-            mask = ""
+            mask = "2"
             notes = "A second portfolio target."
         }
         [pscustomobject][ordered]@{
@@ -370,37 +370,43 @@ try {
         [pscustomobject][ordered]@{
             program = "Oregon32.exe"; name = "FUN_00401000"
             original_va = "0x00401000"; original_rva = "0x00001000"
-            size = "0x4"; instruction_count = "60"; body_bytes = "4"
+            size = "0x8"; instruction_count = "60"; body_bytes = "4"
+            body_ranges = "0x00001000-0x00001002;0x00001006-0x00001008"
             block = ".text"; notes = ""
         }
         [pscustomobject][ordered]@{
             program = "Oregon32.exe"; name = "FUN_00401010"
             original_va = "0x00401010"; original_rva = "0x00001010"
-            size = "0x4"; instruction_count = "40"; body_bytes = "4"
+            size = "0x8"; instruction_count = "40"; body_bytes = "4"
+            body_ranges = "0x00001010-0x00001014"
             block = ".text"; notes = ""
         }
         [pscustomobject][ordered]@{
             program = "Oregon32.exe"; name = "FUN_00401020"
             original_va = "0x00401020"; original_rva = "0x00001020"
             size = "0x4"; instruction_count = "220"; body_bytes = "4"
+            body_ranges = "0x00001020-0x00001024"
             block = ".text"; notes = ""
         }
         [pscustomobject][ordered]@{
             program = "Oregon32.exe"; name = "FUN_00401030"
             original_va = "0x00401030"; original_rva = "0x00001030"
             size = "0x4"; instruction_count = "500"; body_bytes = "4"
+            body_ranges = "0x00001030-0x00001034"
             block = ".text"; notes = ""
         }
         [pscustomobject][ordered]@{
             program = "Oregon32.exe"; name = "FUN_00401040"
             original_va = "0x00401040"; original_rva = "0x00001040"
             size = "0x4"; instruction_count = "100"; body_bytes = "4"
+            body_ranges = "0x00001040-0x00001044"
             block = ".text"; notes = ""
         }
         [pscustomobject][ordered]@{
             program = "Oregon32.exe"; name = "FUN_00401050"
             original_va = "0x00401050"; original_rva = "0x00001050"
             size = "0x4"; instruction_count = "80"; body_bytes = "4"
+            body_ranges = "0x00001050-0x00001054"
             block = ".text"; notes = ""
         }
     ) | Export-Csv -LiteralPath $metricsPath -NoTypeInformation -Encoding UTF8
@@ -436,8 +442,10 @@ try {
     $sessionSourceSha = Get-FileSha256 $sessionSourcePath
     $readinessEvidenceSha = Get-FileSha256 $readinessEvidencePath
     $candidateFunctionHashes = @{
-        "OtHighYieldTiny" = Get-ByteArraySha256 ([byte[]](11, 0, 30, 40))
-        "OtMediumNear" = Get-ByteArraySha256 ([byte[]](1, 9, 8, 4))
+        "OtHighYieldTiny" = Get-ByteArraySha256 (
+            [byte[]](11, 0, 30, 40, 0, 0, 0, 0))
+        "OtMediumNear" = Get-ByteArraySha256 (
+            [byte[]](1, 9, 0, 4, 0, 0, 0, 0))
         "OtFrozenResidual" = Get-ByteArraySha256 ([byte[]](5, 6, 7, 9))
         "OtAcceptedBaseline" = Get-ByteArraySha256 ([byte[]](9, 10, 11, 12))
         "OtBroadFallback" = Get-ByteArraySha256 ([byte[]](2, 2, 2, 2))
@@ -619,17 +627,24 @@ try {
         "oregon32.exe|0x1040",
         "oregon32.exe|0x1050")
     $denominatorLines = [string[]]@(
-        "oregon32.exe|0x1000|instructions=60|body_bytes=4|size=4",
-        "oregon32.exe|0x1010|instructions=40|body_bytes=4|size=4",
+        "oregon32.exe|0x1000|instructions=60|body_bytes=4|size=8",
+        "oregon32.exe|0x1010|instructions=40|body_bytes=4|size=8",
         "oregon32.exe|0x1020|instructions=220|body_bytes=4|size=4",
         "oregon32.exe|0x1030|instructions=500|body_bytes=4|size=4",
         "oregon32.exe|0x1040|instructions=100|body_bytes=4|size=4",
         "oregon32.exe|0x1050|instructions=80|body_bytes=4|size=4")
+    $bodyOwnershipLines = [string[]]@(
+        "oregon32.exe|0x1000|body_ranges=0x00001000-0x00001002;0x00001006-0x00001008",
+        "oregon32.exe|0x1010|body_ranges=0x00001010-0x00001014",
+        "oregon32.exe|0x1020|body_ranges=0x00001020-0x00001024",
+        "oregon32.exe|0x1030|body_ranges=0x00001030-0x00001034",
+        "oregon32.exe|0x1040|body_ranges=0x00001040-0x00001044",
+        "oregon32.exe|0x1050|body_ranges=0x00001050-0x00001054")
     $acceptedIdentities = [string[]]@("oregon32.exe|0x1030")
     $metricsReporterPath = Join-Path (Split-Path -Parent $scannerPath) `
         "report-progress-metrics.ps1"
     $progressSummary = [pscustomobject][ordered]@{
-        schema_version = 1
+        schema_version = 2
         generated_utc = [DateTime]::UtcNow.ToString("o")
         policy = [pscustomobject][ordered]@{
             include_non_text = $false
@@ -669,6 +684,8 @@ try {
             function_count = 6
             instruction_count = 1000
             body_byte_count = 24
+            body_ownership_sha256 = Get-TextSha256 $bodyOwnershipLines
+            body_range_count = 7
         }
         strict = [pscustomobject][ordered]@{
             accepted_identity_sha256 = Get-TextSha256 $acceptedIdentities
@@ -816,12 +833,20 @@ try {
     Assert-Equal $high.ReadinessSource "readiness-ledger" `
         "Explicit readiness source"
     Assert-Equal $high.MaskShapeValid "True" "Schema-4 mask-shape state"
+    $maskAtOne = [byte[]](0, 1, 0, 0, 0, 0, 0, 0)
+    Assert-Equal $high.MaskSha256 (Get-ByteArraySha256 $maskAtOne) `
+        "Canonical mask digest at offset one"
     Assert-Equal $high.PortfolioSelected "True" "First portfolio selection"
     Assert-Equal $high.PortfolioOrder 1 "First portfolio order"
     Assert-Equal $high.AssignmentId "A001" "Primary assignment identity"
     Assert-Equal $high.AssignmentRole "primary" "Primary assignment role"
 
     $medium = $dashboard | Where-Object { $_.Name -eq "OtMediumNear" }
+    $maskAtTwo = [byte[]](0, 0, 1, 0, 0, 0, 0, 0)
+    Assert-Equal $medium.MaskSha256 (Get-ByteArraySha256 $maskAtTwo) `
+        "Canonical mask digest at offset two"
+    Assert-True ($medium.MaskSha256 -cne $high.MaskSha256) `
+        "Equal-width masks at different offsets produced the same digest."
     Assert-Equal $medium.ProductReachable "True" "Second Product reachability join"
     Assert-Equal $medium.PortfolioEligible "True" "Second portfolio eligibility"
     Assert-Equal $medium.PortfolioSelected "True" "Second portfolio selection"
@@ -1321,6 +1346,129 @@ try {
         -CaseManifestPath $manifestPath -CaseMetricsPath $missingMetricsPath `
         -CaseOutputPath (Join-Path $outputRoot "missing-output") `
         -ExpectedExitCode 1 -ExpectedOutput "is missing from Ghidra function metrics"
+
+    $missingBodyRangesPath = Join-Path $workPath "missing-body-ranges.csv"
+    $missingBodyRanges = @(Import-Csv -LiteralPath $metricsPath)
+    foreach ($row in $missingBodyRanges) {
+        $row.PSObject.Properties.Remove("body_ranges")
+    }
+    $missingBodyRanges | Export-Csv -LiteralPath $missingBodyRangesPath `
+        -NoTypeInformation -Encoding UTF8
+    Invoke-ScannerCase -Name "missing-body-ranges" `
+        -CaseManifestPath $manifestPath `
+        -CaseMetricsPath $missingBodyRangesPath `
+        -CaseOutputPath (Join-Path $outputRoot "missing-body-ranges-output") `
+        -ExpectedExitCode 1 -ExpectedOutput "missing required body_ranges"
+
+    $malformedBodyRangesPath = Join-Path $workPath "malformed-body-ranges.csv"
+    $malformedBodyRanges = @(Import-Csv -LiteralPath $metricsPath)
+    $malformedBodyRanges[0].body_ranges = "0x00001000..0x00001004"
+    $malformedBodyRanges | Export-Csv -LiteralPath $malformedBodyRangesPath `
+        -NoTypeInformation -Encoding UTF8
+    Invoke-ScannerCase -Name "malformed-body-ranges" `
+        -CaseManifestPath $manifestPath `
+        -CaseMetricsPath $malformedBodyRangesPath `
+        -CaseOutputPath (Join-Path $outputRoot "malformed-body-ranges-output") `
+        -ExpectedExitCode 1 -ExpectedOutput "malformed body_ranges"
+
+    $unorderedBodyRangesPath = Join-Path $workPath "unordered-body-ranges.csv"
+    $unorderedBodyRanges = @(Import-Csv -LiteralPath $metricsPath)
+    $unorderedBodyRanges[0].body_ranges =
+        "0x00001006-0x00001008;0x00001000-0x00001002"
+    $unorderedBodyRanges | Export-Csv -LiteralPath $unorderedBodyRangesPath `
+        -NoTypeInformation -Encoding UTF8
+    Invoke-ScannerCase -Name "unordered-body-ranges" `
+        -CaseManifestPath $manifestPath `
+        -CaseMetricsPath $unorderedBodyRangesPath `
+        -CaseOutputPath (Join-Path $outputRoot "unordered-body-ranges-output") `
+        -ExpectedExitCode 1 -ExpectedOutput "ordered and internally disjoint"
+
+    $internalOverlapMetricsPath = Join-Path $workPath "internal-body-overlap.csv"
+    $internalOverlapMetrics = @(Import-Csv -LiteralPath $metricsPath)
+    $internalOverlapMetrics[0].body_ranges =
+        "0x00001000-0x00001003;0x00001002-0x00001003"
+    $internalOverlapMetrics | Export-Csv `
+        -LiteralPath $internalOverlapMetricsPath -NoTypeInformation -Encoding UTF8
+    Invoke-ScannerCase -Name "internal-body-overlap" `
+        -CaseManifestPath $manifestPath `
+        -CaseMetricsPath $internalOverlapMetricsPath `
+        -CaseOutputPath (Join-Path $outputRoot "internal-body-overlap-output") `
+        -ExpectedExitCode 1 -ExpectedOutput "ordered and internally disjoint"
+
+    $unownedEntryMetricsPath = Join-Path $workPath "unowned-entry-metrics.csv"
+    $unownedEntryMetrics = @(Import-Csv -LiteralPath $metricsPath)
+    $unownedEntryMetrics[0].body_ranges =
+        "0x00001001-0x00001002;0x00001005-0x00001008"
+    $unownedEntryMetrics | Export-Csv `
+        -LiteralPath $unownedEntryMetricsPath -NoTypeInformation -Encoding UTF8
+    Invoke-ScannerCase -Name "unowned-entry" `
+        -CaseManifestPath $manifestPath `
+        -CaseMetricsPath $unownedEntryMetricsPath `
+        -CaseOutputPath (Join-Path $outputRoot "unowned-entry-output") `
+        -ExpectedExitCode 1 -ExpectedOutput "does not own its entry RVA"
+
+    $outsideBodyMetricsPath = Join-Path $workPath "outside-body-metrics.csv"
+    $outsideBodyMetrics = @(Import-Csv -LiteralPath $metricsPath)
+    $outsideBodyMetrics[0].body_ranges =
+        "0x00001000-0x00001002;0x00001008-0x0000100a"
+    $outsideBodyMetrics | Export-Csv -LiteralPath $outsideBodyMetricsPath `
+        -NoTypeInformation -Encoding UTF8
+    Invoke-ScannerCase -Name "body-range-outside-envelope" `
+        -CaseManifestPath $manifestPath `
+        -CaseMetricsPath $outsideBodyMetricsPath `
+        -CaseOutputPath (Join-Path $outputRoot "outside-body-range-output") `
+        -ExpectedExitCode 1 -ExpectedOutput "outside its half-open envelope"
+
+    $bodySizeMismatchPath = Join-Path $workPath "body-size-mismatch.csv"
+    $bodySizeMismatch = @(Import-Csv -LiteralPath $metricsPath)
+    $bodySizeMismatch[0].body_ranges =
+        "0x00001000-0x00001002;0x00001006-0x00001007"
+    $bodySizeMismatch | Export-Csv -LiteralPath $bodySizeMismatchPath `
+        -NoTypeInformation -Encoding UTF8
+    Invoke-ScannerCase -Name "body-union-size-mismatch" `
+        -CaseManifestPath $manifestPath `
+        -CaseMetricsPath $bodySizeMismatchPath `
+        -CaseOutputPath (Join-Path $outputRoot "body-size-mismatch-output") `
+        -ExpectedExitCode 1 -ExpectedOutput "does not equal body_bytes"
+
+    $crossBodyOverlapPath = Join-Path $workPath "cross-body-overlap.csv"
+    $crossBodyOverlap = @(Import-Csv -LiteralPath $metricsPath)
+    $crossBodyOverlap[0].size = "0x14"
+    $crossBodyOverlap[0].body_ranges =
+        "0x00001000-0x00001002;0x00001010-0x00001012"
+    $crossBodyOverlap | Export-Csv -LiteralPath $crossBodyOverlapPath `
+        -NoTypeInformation -Encoding UTF8
+    Invoke-ScannerCase -Name "cross-function-body-overlap" `
+        -CaseManifestPath $manifestPath `
+        -CaseMetricsPath $crossBodyOverlapPath `
+        -CaseOutputPath (Join-Path $outputRoot "cross-body-overlap-output") `
+        -ExpectedExitCode 1 -ExpectedOutput "Function body overlap in program"
+
+    # Preserve all legacy denominator fields and the aggregate input binding,
+    # then alter only canonical ownership. The scanner must independently
+    # recompute and reject the stale ownership proof.
+    $ownershipDriftMetricsPath = Join-Path $workPath "ownership-drift-metrics.csv"
+    $ownershipDriftMetrics = @(Import-Csv -LiteralPath $metricsPath)
+    $ownershipDriftMetrics[0].body_ranges =
+        "0x00001000-0x00001001;0x00001005-0x00001008"
+    $ownershipDriftMetrics | Export-Csv `
+        -LiteralPath $ownershipDriftMetricsPath -NoTypeInformation -Encoding UTF8
+    $ownershipDriftSummaryPath = Join-Path $workPath "ownership-drift-summary.json"
+    $ownershipDriftSummary = Get-Content -LiteralPath $progressSummaryPath -Raw |
+        ConvertFrom-Json
+    $ownershipDriftSummary.inputs.function_metrics[0].path =
+        $ownershipDriftMetricsPath
+    $ownershipDriftSummary.inputs.function_metrics[0].sha256 =
+        Get-FileSha256 $ownershipDriftMetricsPath
+    $ownershipDriftSummary | ConvertTo-Json -Depth 12 |
+        Set-Content -LiteralPath $ownershipDriftSummaryPath -Encoding UTF8
+    Invoke-ScannerCase -Name "ownership-only-summary-drift" `
+        -CaseManifestPath $manifestPath `
+        -CaseMetricsPath $ownershipDriftMetricsPath `
+        -CaseProgressSummaryPath $ownershipDriftSummaryPath `
+        -CaseOutputPath (Join-Path $outputRoot "ownership-drift-output") `
+        -ExpectedExitCode 1 `
+        -ExpectedOutput "Progress metrics summary body ownership changed"
 
     $staleVerifierPath = Join-Path $workPath "stale-verifier.csv"
     $staleVerifier = @(Import-Csv -LiteralPath $verifierPath)

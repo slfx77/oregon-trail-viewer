@@ -907,8 +907,14 @@ if (-not [string]::IsNullOrWhiteSpace($ProgressMetricsSummaryPath)) {
         "Progress metrics summary"
     Add-Evidence $metricsSnapshot "progress-metrics-summary"
     $metricsSummary = Convert-JsonSnapshot $metricsSnapshot "progress metrics summary"
-    if ([int]$metricsSummary.schema_version -ne 1) {
-        throw "Progress metrics summary has unsupported schema_version; expected 1."
+    if ([int]$metricsSummary.schema_version -ne 2) {
+        throw "Progress metrics summary has unsupported schema_version; expected 2."
+    }
+    if ([string]$metricsSummary.denominator.body_ownership_sha256 -notmatch
+            '^[0-9a-f]{64}$' -or
+        [uint64]$metricsSummary.denominator.body_range_count -lt
+            [uint64]$metricsSummary.denominator.function_count) {
+        throw "Progress metrics summary has invalid body-ownership evidence."
     }
     $summaryManifest = Get-ProvenanceSnapshot $metricsSummary.inputs.manifest `
         "metrics manifest" "metrics-bound-manifest"

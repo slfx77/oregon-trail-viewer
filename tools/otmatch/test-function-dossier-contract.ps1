@@ -348,7 +348,7 @@ void FUN_00401010(void)
         })
 
     $metricsSummary = [pscustomobject][ordered]@{
-        schema_version = 1
+        schema_version = 2
         inputs = [pscustomobject][ordered]@{
             manifest = [pscustomobject][ordered]@{
                 path = $manifestPath; sha256 = Get-FileSha256 $manifestPath
@@ -373,6 +373,7 @@ void FUN_00401010(void)
         denominator = [pscustomobject][ordered]@{
             identity_sha256 = ("1" * 64); function_count = 2
             instruction_count = 10; body_byte_count = 32
+            body_ownership_sha256 = ("3" * 64); body_range_count = 2
         }
         strict = [pscustomobject][ordered]@{
             accepted_identity_sha256 = ("2" * 64)

@@ -39,7 +39,8 @@ function Invoke-MetricsCase {
         [double]$RequireInstructionPercent = 0.0,
         [int]$ExpectedAcceptedCount = -1,
         [int64]$ExpectedAcceptedInstructions = -1,
-        [int64]$ExpectedDenominatorInstructions = -1
+        [int64]$ExpectedDenominatorInstructions = -1,
+        [int64]$ExpectedBodyRangeCount = -1
     )
 
     $summaryPath = Join-Path $workPath ("{0}-summary.json" -f $Name)
@@ -77,7 +78,7 @@ function Invoke-MetricsCase {
             throw "${Name}: successful metrics run did not write its JSON summary."
         }
         $summary = Get-Content -LiteralPath $summaryPath -Raw | ConvertFrom-Json
-        if ([int]$summary.schema_version -ne 1) {
+        if ([int]$summary.schema_version -ne 2) {
             throw "${Name}: metrics summary has the wrong schema."
         }
         $identities = @($summary.strict.accepted_identities)
@@ -88,9 +89,11 @@ function Invoke-MetricsCase {
         if ([string]$summary.strict.accepted_identity_sha256 -notmatch
             '^[0-9a-f]{64}$' -or
             [string]$summary.denominator.identity_sha256 -notmatch
-            '^[0-9a-f]{64}$' -or
+                '^[0-9a-f]{64}$' -or
+            [string]$summary.denominator.body_ownership_sha256 -notmatch
+                '^[0-9a-f]{64}$' -or
             [string]$summary.inputs.manifest.identity_universe_sha256 -notmatch
-            '^[0-9a-f]{64}$') {
+                '^[0-9a-f]{64}$') {
             throw "${Name}: metrics summary is missing identity fingerprints."
         }
         if ([int]$summary.inputs.manifest.identity_count -ne 2) {
@@ -126,6 +129,11 @@ function Invoke-MetricsCase {
             [int64]$summary.denominator.instruction_count -ne
             $ExpectedDenominatorInstructions) {
             throw "${Name}: unexpected instruction denominator."
+        }
+        if ($ExpectedBodyRangeCount -ge 0 -and
+            [int64]$summary.denominator.body_range_count -ne
+            $ExpectedBodyRangeCount) {
+            throw "${Name}: unexpected canonical body-range count."
         }
     }
     elseif (Test-Path -LiteralPath $summaryPath -PathType Leaf) {
@@ -210,6 +218,7 @@ function New-MaskShapeFixture([string]$Path) {
     Set-U32 $bytes ($sectionRaw + 1) 0x00401300
     $bytes[$sectionRaw + 5] = 0xc3
     $bytes[$sectionRaw + 6] = 0xc3
+    $bytes[$sectionRaw + 7] = 0x90
 
     $relocationOffset = $sectionRaw + 0x200
     Set-U32 $bytes $relocationOffset 0x00001000
@@ -237,7 +246,7 @@ try {
             program = "Oregon32.exe"
             original_va = ""
             original_rva = "0x00001000"
-            size = "0x00000006"
+            size = "0x00000008"
             candidate_va = ""
             candidate_rva = "0x00001000"
             candidate_symbol = ""
@@ -252,10 +261,10 @@ try {
             name = "maskless_probe"
             program = "Oregon32.exe"
             original_va = ""
-            original_rva = "0x00001006"
-            size = "0x00000001"
+            original_rva = "0x00001002"
+            size = "0x00000002"
             candidate_va = ""
-            candidate_rva = "0x00001006"
+            candidate_rva = "0x00001002"
             candidate_symbol = ""
             candidate_dll = ""
             candidate_object = ""
@@ -272,20 +281,22 @@ try {
             name = "FUN_00000002"
             original_va = "0x00401000"
             original_rva = "0x00001000"
-            size = "0x00000006"
+            size = "0x00000008"
             instruction_count = "2"
-            body_bytes = "6"
+            body_bytes = "4"
+            body_ranges = "0x00001000-0x00001002;0x00001006-0x00001008"
             block = ".text"
             notes = ""
         }
         [pscustomobject][ordered]@{
             program = "Oregon32.exe"
             name = "FUN_00000004"
-            original_va = "0x00401006"
-            original_rva = "0x00001006"
-            size = "0x00000001"
+            original_va = "0x00401002"
+            original_rva = "0x00001002"
+            size = "0x00000002"
             instruction_count = "1"
-            body_bytes = "1"
+            body_bytes = "2"
+            body_ranges = "0x00001002-0x00001004"
             block = ".text"
             notes = ""
         }
@@ -296,7 +307,7 @@ try {
             name = "masked_probe"
             program = "Oregon32.exe"
             original_rva = "0x00001000"
-            function_size = "6"
+            function_size = "8"
             expected_status = "match"
             implementation_kind = "cpp"
             mask = "1-4"
@@ -369,7 +380,139 @@ try {
         -MetricsPath $metricsPath -MaskAuditPath $maskAuditPath `
         -ExpectedExitCode 0 -ExpectedOutput "Matched EXE C++ rows outside the Product graph: 2" `
         -ExpectedAcceptedCount 0 -ExpectedAcceptedInstructions 0 `
-        -ExpectedDenominatorInstructions 3
+        -ExpectedDenominatorInstructions 3 -ExpectedBodyRangeCount 3
+
+    # The first function's 8-byte envelope contains the second function's
+    # 2-byte envelope, but their explicit Ghidra bodies are disjoint. This is
+    # valid ownership and must not be rejected as an envelope overlap.
+    $freshSummaryPath = Join-Path $workPath "fresh-contract-summary.json"
+    $freshSummary = Get-Content -LiteralPath $freshSummaryPath -Raw |
+        ConvertFrom-Json
+
+    # Move only body ownership while preserving every legacy denominator
+    # field and the total number of ranges. The ownership fingerprint must be
+    # the evidence that changes.
+    $ownershipDriftMetricsPath = Join-Path $workPath "ownership-drift-metrics.csv"
+    $ownershipDriftMetrics = @(Import-Csv -LiteralPath $metricsPath)
+    $ownershipDriftMetrics[0].body_ranges =
+        "0x00001000-0x00001001;0x00001005-0x00001008"
+    $ownershipDriftMetrics | Export-Csv `
+        -LiteralPath $ownershipDriftMetricsPath -NoTypeInformation -Encoding UTF8
+    Invoke-MetricsCase -Name "ownership-only-drift" `
+        -ManifestPath $manifestPath -ResultsPath $resultsPath `
+        -MetricsPath $ownershipDriftMetricsPath -MaskAuditPath $maskAuditPath `
+        -ExpectedExitCode 0 -ExpectedOutput "Validated result rows: 2/2" `
+        -ExpectedDenominatorInstructions 3 -ExpectedBodyRangeCount 3
+    $ownershipDriftSummary = Get-Content -LiteralPath (
+        Join-Path $workPath "ownership-only-drift-summary.json") -Raw |
+        ConvertFrom-Json
+    Assert-True (
+        [string]$ownershipDriftSummary.denominator.identity_sha256 -ceq
+            [string]$freshSummary.denominator.identity_sha256) `
+        "Ownership-only drift unexpectedly changed the legacy denominator digest."
+    Assert-True (
+        [string]$ownershipDriftSummary.denominator.body_ownership_sha256 -cne
+            [string]$freshSummary.denominator.body_ownership_sha256) `
+        "Ownership-only drift did not invalidate the body-ownership digest."
+
+    $missingBodyRangesPath = Join-Path $workPath "missing-body-ranges.csv"
+    $missingBodyRanges = @(Import-Csv -LiteralPath $metricsPath)
+    foreach ($row in $missingBodyRanges) {
+        $row.PSObject.Properties.Remove("body_ranges")
+    }
+    $missingBodyRanges | Export-Csv -LiteralPath $missingBodyRangesPath `
+        -NoTypeInformation -Encoding UTF8
+    Invoke-MetricsCase -Name "missing-body-ranges" `
+        -ManifestPath $manifestPath -ResultsPath $resultsPath `
+        -MetricsPath $missingBodyRangesPath -MaskAuditPath $maskAuditPath `
+        -ExpectedExitCode 1 -ExpectedOutput "missing required body_ranges"
+
+    $malformedBodyRangesPath = Join-Path $workPath "malformed-body-ranges.csv"
+    $malformedBodyRanges = @(Import-Csv -LiteralPath $metricsPath)
+    $malformedBodyRanges[0].body_ranges = "0x00001000..0x00001004"
+    $malformedBodyRanges | Export-Csv -LiteralPath $malformedBodyRangesPath `
+        -NoTypeInformation -Encoding UTF8
+    Invoke-MetricsCase -Name "malformed-body-ranges" `
+        -ManifestPath $manifestPath -ResultsPath $resultsPath `
+        -MetricsPath $malformedBodyRangesPath -MaskAuditPath $maskAuditPath `
+        -ExpectedExitCode 1 -ExpectedOutput "malformed body_ranges"
+
+    $noncanonicalBodyRangesPath = Join-Path $workPath "noncanonical-body-ranges.csv"
+    $noncanonicalBodyRanges = @(Import-Csv -LiteralPath $metricsPath)
+    $noncanonicalBodyRanges[0].body_ranges =
+        "0x1000-0x1002;0x1006-0x1008"
+    $noncanonicalBodyRanges | Export-Csv `
+        -LiteralPath $noncanonicalBodyRangesPath -NoTypeInformation -Encoding UTF8
+    Invoke-MetricsCase -Name "noncanonical-body-ranges" `
+        -ManifestPath $manifestPath -ResultsPath $resultsPath `
+        -MetricsPath $noncanonicalBodyRangesPath -MaskAuditPath $maskAuditPath `
+        -ExpectedExitCode 1 -ExpectedOutput "non-canonical body_ranges"
+
+    $unorderedBodyRangesPath = Join-Path $workPath "unordered-body-ranges.csv"
+    $unorderedBodyRanges = @(Import-Csv -LiteralPath $metricsPath)
+    $unorderedBodyRanges[0].body_ranges =
+        "0x00001006-0x00001008;0x00001000-0x00001002"
+    $unorderedBodyRanges | Export-Csv -LiteralPath $unorderedBodyRangesPath `
+        -NoTypeInformation -Encoding UTF8
+    Invoke-MetricsCase -Name "unordered-body-ranges" `
+        -ManifestPath $manifestPath -ResultsPath $resultsPath `
+        -MetricsPath $unorderedBodyRangesPath -MaskAuditPath $maskAuditPath `
+        -ExpectedExitCode 1 -ExpectedOutput "ordered and internally disjoint"
+
+    $internalOverlapMetricsPath = Join-Path $workPath "internal-body-overlap.csv"
+    $internalOverlapMetrics = @(Import-Csv -LiteralPath $metricsPath)
+    $internalOverlapMetrics[0].body_ranges =
+        "0x00001000-0x00001003;0x00001002-0x00001003"
+    $internalOverlapMetrics | Export-Csv `
+        -LiteralPath $internalOverlapMetricsPath -NoTypeInformation -Encoding UTF8
+    Invoke-MetricsCase -Name "internal-body-overlap" `
+        -ManifestPath $manifestPath -ResultsPath $resultsPath `
+        -MetricsPath $internalOverlapMetricsPath -MaskAuditPath $maskAuditPath `
+        -ExpectedExitCode 1 -ExpectedOutput "ordered and internally disjoint"
+
+    $unownedEntryMetricsPath = Join-Path $workPath "unowned-entry-metrics.csv"
+    $unownedEntryMetrics = @(Import-Csv -LiteralPath $metricsPath)
+    $unownedEntryMetrics[0].body_ranges =
+        "0x00001001-0x00001002;0x00001005-0x00001008"
+    $unownedEntryMetrics | Export-Csv `
+        -LiteralPath $unownedEntryMetricsPath -NoTypeInformation -Encoding UTF8
+    Invoke-MetricsCase -Name "unowned-entry" `
+        -ManifestPath $manifestPath -ResultsPath $resultsPath `
+        -MetricsPath $unownedEntryMetricsPath -MaskAuditPath $maskAuditPath `
+        -ExpectedExitCode 1 -ExpectedOutput "does not own its entry RVA"
+
+    $outsideBodyMetricsPath = Join-Path $workPath "outside-body-metrics.csv"
+    $outsideBodyMetrics = @(Import-Csv -LiteralPath $metricsPath)
+    $outsideBodyMetrics[0].body_ranges =
+        "0x00001000-0x00001002;0x00001008-0x0000100a"
+    $outsideBodyMetrics | Export-Csv -LiteralPath $outsideBodyMetricsPath `
+        -NoTypeInformation -Encoding UTF8
+    Invoke-MetricsCase -Name "body-range-outside-envelope" `
+        -ManifestPath $manifestPath -ResultsPath $resultsPath `
+        -MetricsPath $outsideBodyMetricsPath -MaskAuditPath $maskAuditPath `
+        -ExpectedExitCode 1 -ExpectedOutput "outside its half-open envelope"
+
+    $bodySizeMismatchPath = Join-Path $workPath "body-size-mismatch.csv"
+    $bodySizeMismatch = @(Import-Csv -LiteralPath $metricsPath)
+    $bodySizeMismatch[0].body_ranges =
+        "0x00001000-0x00001002;0x00001006-0x00001007"
+    $bodySizeMismatch | Export-Csv -LiteralPath $bodySizeMismatchPath `
+        -NoTypeInformation -Encoding UTF8
+    Invoke-MetricsCase -Name "body-union-size-mismatch" `
+        -ManifestPath $manifestPath -ResultsPath $resultsPath `
+        -MetricsPath $bodySizeMismatchPath -MaskAuditPath $maskAuditPath `
+        -ExpectedExitCode 1 -ExpectedOutput "does not equal body_bytes"
+
+    $crossBodyOverlapPath = Join-Path $workPath "cross-body-overlap.csv"
+    $crossBodyOverlap = @(Import-Csv -LiteralPath $metricsPath)
+    $crossBodyOverlap[0].body_ranges =
+        "0x00001000-0x00001003;0x00001007-0x00001008"
+    $crossBodyOverlap | Export-Csv -LiteralPath $crossBodyOverlapPath `
+        -NoTypeInformation -Encoding UTF8
+    Invoke-MetricsCase -Name "cross-function-body-overlap" `
+        -ManifestPath $manifestPath -ResultsPath $resultsPath `
+        -MetricsPath $crossBodyOverlapPath -MaskAuditPath $maskAuditPath `
+        -ExpectedExitCode 1 -ExpectedOutput "Function body overlap in program"
 
     $thresholdResultsPath = Join-Path $workPath "threshold-results.csv"
     Export-MutatedResults $resultsPath $thresholdResultsPath {
@@ -522,8 +665,9 @@ try {
 
     $oversizedMetricsPath = Join-Path $workPath "oversized-metrics.csv"
     $oversizedMetrics = @(Import-Csv -LiteralPath $metricsPath)
-    $oversizedMetrics[1].size = "2"
-    $oversizedMetrics[1].body_bytes = "2"
+    $oversizedMetrics[1].size = "3"
+    $oversizedMetrics[1].body_bytes = "3"
+    $oversizedMetrics[1].body_ranges = "0x00001002-0x00001005"
     $oversizedMetrics | Export-Csv -LiteralPath $oversizedMetricsPath -NoTypeInformation -Encoding UTF8
     Invoke-MetricsCase -Name "whole-function-range-guard" `
         -ManifestPath $manifestPath -ResultsPath $resultsPath `

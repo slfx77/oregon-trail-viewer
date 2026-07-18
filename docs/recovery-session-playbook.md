@@ -66,6 +66,14 @@ metadata row against the default candidate graph and includes the metadata hash
 in focused-build and cache boundaries. Keep exceptions there instead of adding
 source pragmas or broad session flags.
 
+Regenerate Ghidra function metrics at every checkpoint. Each metric row carries
+canonical sorted half-open RVA `body_ranges`. The reporter and WIP scanner
+independently require the entry RVA to be owned, every range to stay inside the
+function envelope, the range union to equal `body_bytes`, and all function
+bodies in one program to be disjoint. The metrics summary binds the ownership
+digest and total range count, preventing overlapping envelopes or a malformed
+future export from silently double-counting instruction yield.
+
 ### 2. Portfolio
 
 Generate a ranked dashboard from every `expected_status=wip` row. Rank by
@@ -93,9 +101,20 @@ exclusion reason. Replaying the conservative template therefore queues zero
 work. `-AllowHeuristicReadiness` is an explicit compatibility diagnostic, not
 permission to start a session without semantic/dependency review.
 
-Plan at least 150% of the required instruction gain. At the 50.21% checkpoint,
-55% requires 3,092 instructions, so the initial portfolio must contain at least
-4,638 instructions. Every worker receives a primary candidate and an alternate
+For a new clean checkpoint, run `carry-forward-recovery-ledgers.ps1` with the
+prior dashboard/reviewed ledgers and the current dashboard/templates. It
+reproduces a reviewed readiness decision only when row identity, size,
+reachability, implementation kind, verifier/residual/yield, mask-aware function
+content, and evidence still bind. It carries only paused/frozen/closed session
+states whose source and evidence reproduce; active work never carries. Inspect
+the JSON/Markdown audit and manually review every row left at the current
+fail-closed template default. The output directory must be new and nonexistent:
+all four artifacts publish by one directory rename, and overwriting an earlier
+review with `-Force` is prohibited.
+
+Plan at least 150% of the required instruction gain. At the 51.4349% checkpoint,
+55% requires 2,300 instructions, so the initial portfolio must contain at least
+3,450 instructions. Every worker receives a primary candidate and an alternate
 before editing begins.
 
 Portfolio generation also requires complete primary/alternate assignments and
@@ -166,8 +185,13 @@ and the three reserved bytes of validated `IMAGE_DEBUG_MISC` records.
 Promotion accepts only the runner JSON whose selected meaningful,
 nonblank-hypothesis trial has zero hard residual and whose non-trusting
 source/object/candidate/map restoration passed; the CSV and generic JSON are
-diagnostic only. Its elapsed and
-no-improvement stop-losses default to 45 minutes and eight meaningful variants.
+diagnostic only. Its elapsed and no-improvement stop-losses default to 45
+minutes and eight meaningful variants. Separate latency stop-losses end the
+batch after the first focused build over 15 seconds or focused diff over 30
+seconds. That completed trial and the mandatory restoration are retained. The
+evidence JSON records focused setup, baseline diff, variant loop, per-trial
+tool/wall, restoration, runner elapsed, and stop-reason telemetry; it does not
+measure manual review or dossier preparation.
 `-NoRestoreBuild` is diagnostic only; do not use it for evidence or promotion.
 
 Use one stable `-WarmBaselineProofPath` per lane boundary. If that ignored
@@ -187,9 +211,11 @@ measured 32.21 seconds for the one-time normal seed plus two fixed-point
 relinks, 3.295 seconds for one hypothesis (2.876 seconds to compile/relink and
 0.418 seconds to diff), and 4.866 seconds for the mandatory non-trusting
 restoration. The complete one-variant smoke took 41.9 seconds; a cold rebuild
-after tooling changes measured 78.57 seconds. Treat a sustained focused-trial
-time above 15 seconds as a cache/graph regression to investigate before
-spending a recovery session on more hypotheses.
+after tooling changes measured 78.57 seconds. Historical slow diffs have also
+reached 15-26 seconds while focused builds remained healthy. The runner
+therefore defaults to a 15-second build budget and a separate 30-second diff
+budget. Exceeding either stops the batch after one durable measurement without
+misclassifying the known diff tail as an object-cache regression.
 
 The asset-free warm-baseline contract separately measured setup call count:
 three calls for the cold seed/fixed-point path versus one call for a valid warm
@@ -421,7 +447,7 @@ an executed run may pass, it must reproduce its starting HEAD plus worktree,
 index, and untracked-file content snapshot, then recompute the same gate and
 input hashes.
 
-The schema-1 metrics summary binds the exact manifest, schema-4 verifier CSV,
+The schema-2 metrics summary binds the exact manifest, schema-4 verifier CSV,
 mask-audit CSV, Product source list, Ghidra metric CSVs, and metrics reporter by
 content hash. It records a deterministic accepted-identity set and accepted
 instruction/body-byte totals plus the denominator identity/count/totals. This

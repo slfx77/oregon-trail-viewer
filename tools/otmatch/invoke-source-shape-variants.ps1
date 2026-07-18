@@ -22,6 +22,12 @@ param(
     [int]$StopLossMinutes = 45,
     [ValidateRange(1, 100)]
     [int]$MaxNoImprovementVariants = 8,
+    # Stop after the first abnormally slow focused build or symbol diff. The
+    # completed trial and mandatory restoration remain durable.
+    [ValidateRange(1, 3600)]
+    [int]$MaximumFocusedBuildSeconds = 15,
+    [ValidateRange(1, 3600)]
+    [int]$MaximumFocusedDiffSeconds = 30,
     [ValidateRange(1, 3600)]
     [int]$SourceLockTimeoutSeconds = 120,
 
@@ -35,6 +41,7 @@ param(
 
 $ErrorActionPreference = "Stop"
 Set-StrictMode -Version Latest
+$runnerWatch = [System.Diagnostics.Stopwatch]::StartNew()
 
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
 if (-not $PSBoundParameters.ContainsKey("CandidatePath")) {
@@ -1280,7 +1287,9 @@ Write-Host ("Baseline setup mode: {0} ({1} ms)." -f
         }),
     [long]$baselineBuildWatch.ElapsedMilliseconds)
 $bestHardDiffCount = [int]::MaxValue
+$baselineDiffDurationMs = 0L
 if (-not [string]::IsNullOrWhiteSpace($defaultSymbol)) {
+    $baselineDiffWatch = [System.Diagnostics.Stopwatch]::StartNew()
     try {
         $baselineDiff = Invoke-Diff $originalRva $size $defaultSymbol $mask
         if ($null -ne $baselineDiff.HardDiffCount) {
@@ -1289,6 +1298,9 @@ if (-not [string]::IsNullOrWhiteSpace($defaultSymbol)) {
     } catch {
         Write-Warning ("Baseline symbol diff was unavailable; stop-loss improvement tracking starts with the first successful variant: {0}" -f
             $_.Exception.Message)
+    } finally {
+        $baselineDiffWatch.Stop()
+        $baselineDiffDurationMs = [long]$baselineDiffWatch.ElapsedMilliseconds
     }
 }
 
@@ -1409,6 +1421,22 @@ try {
             Variant, Status, Meaningful, RawDiffCount, HardDiffCount,
             HardComparedBytes, BaselineBuildDurationMs, BuildDurationMs,
             DiffDurationMs, TotalDurationMs, SourceSha256 | Format-List
+        $focusedBuildBudgetMs = [long]$MaximumFocusedBuildSeconds * 1000L
+        $focusedDiffBudgetMs = [long]$MaximumFocusedDiffSeconds * 1000L
+        if ([long]$result.BuildDurationMs -gt $focusedBuildBudgetMs) {
+            $stopReason = ("focused-build latency budget exceeded ({0} ms > " +
+                "{1} ms); investigate candidate-cache/graph performance before more variants") -f
+                [long]$result.BuildDurationMs,
+                $focusedBuildBudgetMs
+            break
+        }
+        if ([long]$result.DiffDurationMs -gt $focusedDiffBudgetMs) {
+            $stopReason = ("focused-diff latency budget exceeded ({0} ms > " +
+                "{1} ms); investigate symbol-diff performance before more variants") -f
+                [long]$result.DiffDurationMs,
+                $focusedDiffBudgetMs
+            break
+        }
     }
 } finally {
     $stopLossWatch.Stop()
@@ -1547,6 +1575,22 @@ try {
         $baselineObjectSha256 -eq $restoredObjectSha256 -and
         $baselineSourceSha256 -eq $restoredSourceSha256
 
+    $trialToolTimeMs = 0L
+    $trialWallTimeMs = 0L
+    foreach ($timedResult in @($results)) {
+        $trialToolTimeMs += [long]$timedResult.BuildDurationMs +
+            [long]$timedResult.DiffDurationMs
+        $trialWallTimeMs += [long]$timedResult.TotalDurationMs
+    }
+    $focusedBuildBudgetMs = [long]$MaximumFocusedBuildSeconds * 1000L
+    $focusedDiffBudgetMs = [long]$MaximumFocusedDiffSeconds * 1000L
+    $buildLatencyBudgetExceeded = @($results | Where-Object {
+            [long]$_.BuildDurationMs -gt $focusedBuildBudgetMs
+        }).Count -gt 0
+    $diffLatencyBudgetExceeded = @($results | Where-Object {
+            [long]$_.DiffDurationMs -gt $focusedDiffBudgetMs
+        }).Count -gt 0
+
     $evidence = [pscustomobject][ordered]@{
         schema_version = 1
         artifact_type = "otwin-source-shape-evidence"
@@ -1582,6 +1626,25 @@ try {
             restored_map_normalized_sha256 = $restoredMapNormalizedSha256
             baseline_object_sha256 = $baselineObjectSha256
             restored_object_sha256 = $restoredObjectSha256
+        }
+        run_summary = [pscustomobject][ordered]@{
+            warm_baseline_reused = [bool]$warmBaselineReused
+            baseline_setup_duration_ms = [long]$baselineBuildWatch.ElapsedMilliseconds
+            baseline_diff_duration_ms = [long]$baselineDiffDurationMs
+            trial_count = @($results).Count
+            meaningful_trial_count = @($results | Where-Object {
+                    [bool]$_.Meaningful
+                }).Count
+            trial_tool_time_ms = $trialToolTimeMs
+            trial_wall_time_ms = $trialWallTimeMs
+            variant_loop_duration_ms = [long]$stopLossWatch.ElapsedMilliseconds
+            restoration_duration_ms = [long]$restorationDurationMs
+            runner_elapsed_before_evidence_ms = [long]$runnerWatch.ElapsedMilliseconds
+            maximum_focused_build_seconds = $MaximumFocusedBuildSeconds
+            maximum_focused_diff_seconds = $MaximumFocusedDiffSeconds
+            build_latency_budget_exceeded = [bool]$buildLatencyBudgetExceeded
+            diff_latency_budget_exceeded = [bool]$diffLatencyBudgetExceeded
+            stop_reason = $stopReason
         }
         promotion_eligible = [bool]$promotionEligible
     }

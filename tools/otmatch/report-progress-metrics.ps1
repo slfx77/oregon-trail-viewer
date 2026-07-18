@@ -316,6 +316,124 @@ function Format-OtHex([uint64]$Value) {
     return ("0x{0:x8}" -f $Value)
 }
 
+function Read-CanonicalBodyRanges(
+    $Row,
+    [string]$Program,
+    [uint64]$EntryRva) {
+
+    $name = (Get-CsvField $Row "name").Trim()
+    $identity = if ([string]::IsNullOrWhiteSpace($name)) {
+        "${Program} RVA $(Format-OtHex $EntryRva)"
+    } else {
+        "'$name' (${Program} RVA $(Format-OtHex $EntryRva))"
+    }
+    $text = Get-CsvField $Row "body_ranges"
+    if ([string]::IsNullOrWhiteSpace($text)) {
+        throw "Function metrics row $identity is missing required body_ranges."
+    }
+
+    $size = Parse-Number (Get-CsvField $Row "size") "metrics.size"
+    $bodyBytes = Parse-Number `
+        (Get-CsvField $Row "body_bytes") "metrics.body_bytes"
+    if ($size -eq 0 -or $EntryRva -gt ([uint64]::MaxValue - $size)) {
+        throw "Function metrics row $identity has an invalid body envelope size."
+    }
+    $envelopeEnd = $EntryRva + $size
+
+    $ranges = New-Object System.Collections.Generic.List[object]
+    $canonicalParts = New-Object System.Collections.Generic.List[string]
+    $unionLength = [uint64]0
+    $previousEnd = [uint64]0
+    $hasPrevious = $false
+    $entryOwned = $false
+    foreach ($part in @($text -split ';')) {
+        if ($part -cnotmatch '^0x([0-9a-f]+)-0x([0-9a-f]+)$') {
+            throw ("Function metrics row {0} has malformed body_ranges '{1}'. " +
+                "Expected canonical half-open RVA ranges such as " +
+                "0x00001000-0x00001004;0x00001008-0x0000100c." -f
+                $identity, $text)
+        }
+        $start = Parse-Number ("0x" + $Matches[1]) "metrics.body_ranges.start"
+        $end = Parse-Number ("0x" + $Matches[2]) "metrics.body_ranges.end"
+        if ($end -le $start) {
+            throw "Function metrics row $identity has an empty or reversed body range."
+        }
+        if ($hasPrevious -and $start -lt $previousEnd) {
+            throw ("Function metrics row $identity has body ranges that are not " +
+                "ordered and internally disjoint.")
+        }
+        if ($start -lt $EntryRva -or $end -gt $envelopeEnd) {
+            throw ("Function metrics row $identity has a body range outside its " +
+                "half-open envelope $(Format-OtHex $EntryRva)-$(Format-OtHex $envelopeEnd).")
+        }
+
+        $length = $end - $start
+        if ($unionLength -gt ([uint64]::MaxValue - $length)) {
+            throw "Function metrics row $identity has overflowing body range lengths."
+        }
+        $unionLength += $length
+        if ($EntryRva -ge $start -and $EntryRva -lt $end) {
+            $entryOwned = $true
+        }
+        $ranges.Add([pscustomobject]@{
+            Start = [uint64]$start
+            End = [uint64]$end
+        })
+        $canonicalParts.Add(
+            "$(Format-OtHex $start)-$(Format-OtHex $end)")
+        $previousEnd = $end
+        $hasPrevious = $true
+    }
+
+    $canonical = $canonicalParts -join ';'
+    if ($canonical -cne $text) {
+        throw ("Function metrics row $identity has non-canonical body_ranges " +
+            "'$text'; expected '$canonical'.")
+    }
+    if (-not $entryOwned) {
+        throw "Function metrics row $identity does not own its entry RVA."
+    }
+    if ($unionLength -ne $bodyBytes) {
+        throw ("Function metrics row $identity body range union length $unionLength " +
+            "does not equal body_bytes $bodyBytes.")
+    }
+
+    return [pscustomobject]@{
+        Canonical = $canonical
+        RangeCount = [uint64]$ranges.Count
+        Ranges = [object[]]$ranges
+    }
+}
+
+function Assert-NoCrossFunctionBodyOverlap([object[]]$OwnedRanges) {
+    foreach ($programGroup in @($OwnedRanges |
+            Group-Object ProgramKey | Sort-Object Name)) {
+        $ordered = @($programGroup.Group | Sort-Object `
+            @{Expression = { [uint64]$_.Start }},
+            @{Expression = { [uint64]$_.End }},
+            @{Expression = { [string]$_.Key }})
+        $active = $null
+        foreach ($range in $ordered) {
+            if ($null -ne $active -and
+                [uint64]$range.Start -lt [uint64]$active.End -and
+                [string]$range.Key -cne [string]$active.Key) {
+                throw ("Function body overlap in program '{0}': {1} owns " +
+                    "{2}-{3}, overlapping {4} at {5}-{6}." -f
+                    $range.Program, $range.Identity,
+                    (Format-OtHex ([uint64]$range.Start)),
+                    (Format-OtHex ([uint64]$range.End)),
+                    $active.Identity,
+                    (Format-OtHex ([uint64]$active.Start)),
+                    (Format-OtHex ([uint64]$active.End)))
+            }
+            if ($null -eq $active -or
+                [uint64]$range.End -gt [uint64]$active.End) {
+                $active = $range
+            }
+        }
+    }
+}
+
 function Normalize-ActualStatus([string]$Value) {
     switch ($Value.Trim().ToLowerInvariant()) {
         "match" { return "match" }
@@ -651,6 +769,8 @@ if ($metrics.Count -eq 0) {
 }
 
 $metricsByKey = @{}
+$metricBodyOwnershipByKey = @{}
+$ownedBodyRanges = New-Object System.Collections.Generic.List[object]
 foreach ($row in $metrics) {
     $program = (Get-CsvField $row "program").Trim()
     if ([string]::IsNullOrWhiteSpace($program)) {
@@ -661,8 +781,22 @@ foreach ($row in $metrics) {
     if ($metricsByKey.ContainsKey($key)) {
         throw ("Duplicate function metrics row for {0} RVA 0x{1:x}." -f $program, $rva)
     }
+    $bodyOwnership = Read-CanonicalBodyRanges $row $program $rva
     $metricsByKey[$key] = $row
+    $metricBodyOwnershipByKey[$key] = $bodyOwnership
+    $metricIdentity = "'$((Get-CsvField $row "name").Trim())' at $(Format-OtHex $rva)"
+    foreach ($range in @($bodyOwnership.Ranges)) {
+        $ownedBodyRanges.Add([pscustomobject]@{
+            Program = $program
+            ProgramKey = $program.ToLowerInvariant()
+            Key = $key
+            Identity = $metricIdentity
+            Start = [uint64]$range.Start
+            End = [uint64]$range.End
+        })
+    }
 }
+Assert-NoCrossFunctionBodyOverlap ([object[]]$ownedBodyRanges)
 
 $manifest = @(ConvertFrom-InputCsv $manifestInputSnapshot)
 if ($manifest.Count -eq 0) {
@@ -1386,6 +1520,8 @@ if (-not [string]::IsNullOrWhiteSpace($SummaryJsonPath)) {
     }
 
     $denominatorLines = @()
+    $bodyOwnershipLines = @()
+    $bodyRangeCount = [uint64]0
     [string[]]$denominatorKeys = @($metricsByKey.Keys)
     [Array]::Sort($denominatorKeys, [System.StringComparer]::Ordinal)
     foreach ($key in $denominatorKeys) {
@@ -1400,6 +1536,10 @@ if (-not [string]::IsNullOrWhiteSpace($SummaryJsonPath)) {
             (Get-CsvField $metricRow "size") "metrics.size"
         $denominatorLines += ("{0}|instructions={1}|body_bytes={2}|size={3}" -f
             $key, $metricInstructions, $metricBodyBytes, $metricSize)
+        $bodyOwnership = $metricBodyOwnershipByKey[$key]
+        $bodyOwnershipLines += ("{0}|body_ranges={1}" -f
+            $key, [string]$bodyOwnership.Canonical)
+        $bodyRangeCount += [uint64]$bodyOwnership.RangeCount
     }
 
     $metricInputRecords = @()
@@ -1417,7 +1557,7 @@ if (-not [string]::IsNullOrWhiteSpace($SummaryJsonPath)) {
         ([double]$strictInstructions / [double]$totalInstructions) * 100.0
     }
     $summary = [pscustomobject][ordered]@{
-        schema_version = 1
+        schema_version = 2
         generated_utc = [DateTime]::UtcNow.ToString("o")
         policy = [pscustomobject][ordered]@{
             include_non_text = [bool]$IncludeNonText
@@ -1455,6 +1595,8 @@ if (-not [string]::IsNullOrWhiteSpace($SummaryJsonPath)) {
             function_count = [uint64]$overallStrict.total_functions
             instruction_count = [uint64]$overallStrict.total_instructions
             body_byte_count = [uint64]$overallStrict.total_body_bytes
+            body_ownership_sha256 = Get-TextSha256Hex $bodyOwnershipLines
+            body_range_count = $bodyRangeCount
         }
         strict = [pscustomobject][ordered]@{
             accepted_identity_sha256 = Get-TextSha256Hex $strictAcceptedIdentities

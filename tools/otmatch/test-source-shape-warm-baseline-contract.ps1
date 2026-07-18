@@ -44,6 +44,14 @@ $oldHeader = [Environment]::GetEnvironmentVariable(
     "OTMATCH_WARM_HEADER", "Process")
 $oldRepoRoot = [Environment]::GetEnvironmentVariable(
     "OTMATCH_WARM_REPO_ROOT", "Process")
+$oldDiffDelay = [Environment]::GetEnvironmentVariable(
+    "OTMATCH_WARM_DIFF_DELAY_MS", "Process")
+$oldBuildDelay = [Environment]::GetEnvironmentVariable(
+    "OTMATCH_WARM_BUILD_DELAY_MS", "Process")
+[Environment]::SetEnvironmentVariable(
+    "OTMATCH_WARM_DIFF_DELAY_MS", $null, "Process")
+[Environment]::SetEnvironmentVariable(
+    "OTMATCH_WARM_BUILD_DELAY_MS", $null, "Process")
 
 try {
     $sourcePath = Join-Path $fixtureRoot "warm.cpp"
@@ -90,6 +98,10 @@ $record = [pscustomobject][ordered]@{
 [System.IO.File]::AppendAllText(
     $env:OTMATCH_WARM_BUILD_LOG,
     (($record | ConvertTo-Json -Compress) + "`n"))
+if ($FocusedGraphAlreadyValidated -and
+    -not [string]::IsNullOrWhiteSpace($env:OTMATCH_WARM_BUILD_DELAY_MS)) {
+    Start-Sleep -Milliseconds ([int]$env:OTMATCH_WARM_BUILD_DELAY_MS)
+}
 
 function Get-Sha([string]$Path) {
     return (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant()
@@ -194,6 +206,13 @@ param(
     [string]$CandidateSymbol,
     [string]$Mask = ""
 )
+$delayMs = 0
+if (-not [string]::IsNullOrWhiteSpace($env:OTMATCH_WARM_DIFF_DELAY_MS)) {
+    $delayMs = [int]$env:OTMATCH_WARM_DIFF_DELAY_MS
+}
+if ($delayMs -gt 0) {
+    Start-Sleep -Milliseconds $delayMs
+}
 Write-Output "Candidate RVA: 0x00001000"
 Write-Output "Differences: 1 / 4"
 Write-Output "Hard differences: 1 / 4"
@@ -314,6 +333,46 @@ Write-Output "All hard diff offsets: 0x0"
         "cold run should finish with non-trusting focused restoration"
     Assert-Contract (Test-Path -LiteralPath $proofPath -PathType Leaf) `
         "successful restoration should publish the warm proof"
+    Assert-Contract (Test-Path -LiteralPath $evidencePath -PathType Leaf) `
+        "cold run should publish source-shape evidence"
+    $coldEvidence = Get-Content -LiteralPath $evidencePath -Raw |
+        ConvertFrom-Json
+    $coldRows = @(Import-Csv -LiteralPath $resultPath)
+    $coldTrialToolTimeMs = 0L
+    $coldTrialWallTimeMs = 0L
+    foreach ($row in $coldRows) {
+        $coldTrialToolTimeMs += [long]$row.BuildDurationMs +
+            [long]$row.DiffDurationMs
+        $coldTrialWallTimeMs += [long]$row.TotalDurationMs
+    }
+    Assert-Contract ($null -ne $coldEvidence.PSObject.Properties["run_summary"] -and
+        -not [bool]$coldEvidence.run_summary.warm_baseline_reused -and
+        [int]$coldEvidence.run_summary.trial_count -eq 1 -and
+        [int]$coldEvidence.run_summary.meaningful_trial_count -eq 1 -and
+        [int]$coldEvidence.run_summary.maximum_focused_build_seconds -eq 15 -and
+        [int]$coldEvidence.run_summary.maximum_focused_diff_seconds -eq 30 -and
+        -not [bool]$coldEvidence.run_summary.build_latency_budget_exceeded -and
+        -not [bool]$coldEvidence.run_summary.diff_latency_budget_exceeded -and
+        [long]$coldEvidence.run_summary.baseline_setup_duration_ms -ge 0 -and
+        [long]$coldEvidence.run_summary.baseline_diff_duration_ms -ge 0 -and
+        [long]$coldEvidence.run_summary.trial_tool_time_ms -eq
+            $coldTrialToolTimeMs -and
+        [long]$coldEvidence.run_summary.trial_wall_time_ms -eq
+            $coldTrialWallTimeMs -and
+        [long]$coldEvidence.run_summary.variant_loop_duration_ms -ge
+            $coldTrialWallTimeMs -and
+        [long]$coldEvidence.run_summary.restoration_duration_ms -ge 0 -and
+        [long]$coldEvidence.run_summary.runner_elapsed_before_evidence_ms -ge
+            ([long]$coldEvidence.run_summary.baseline_setup_duration_ms +
+             [long]$coldEvidence.run_summary.baseline_diff_duration_ms +
+             [long]$coldEvidence.run_summary.variant_loop_duration_ms +
+             [long]$coldEvidence.run_summary.restoration_duration_ms) -and
+        [bool]$coldEvidence.restoration.attempted -and
+        [bool]$coldEvidence.restoration.passed -and
+        -not [bool]$coldEvidence.restoration.used_trusted_graph -and
+        [string]::IsNullOrWhiteSpace(
+            [string]$coldEvidence.run_summary.stop_reason)) `
+        "evidence should preserve honest cold setup/trial/restoration timing"
     $proof = Get-Content -LiteralPath $proofPath -Raw | ConvertFrom-Json
     Assert-Contract ([int]$proof.schema_version -eq 1 -and
         $proof.artifact_type -eq "otmatch-source-shape-warm-baseline" -and
@@ -337,9 +396,128 @@ Write-Output "All hard diff offsets: 0x0"
         -not [bool]$warmCalls[2].trusted -and
         -not [bool]$warmCalls[2].force_relink) `
         "warm reuse must retain mandatory non-trusting restoration"
+    $warmEvidence = Get-Content -LiteralPath $evidencePath -Raw |
+        ConvertFrom-Json
+    Assert-Contract ([bool]$warmEvidence.run_summary.warm_baseline_reused -and
+        [int]$warmEvidence.run_summary.trial_count -eq 1 -and
+        -not [bool]$warmEvidence.run_summary.build_latency_budget_exceeded -and
+        -not [bool]$warmEvidence.run_summary.diff_latency_budget_exceeded -and
+        [bool]$warmEvidence.restoration.attempted -and
+        [bool]$warmEvidence.restoration.passed -and
+        -not [bool]$warmEvidence.restoration.used_trusted_graph) `
+        "warm evidence should identify proof reuse and retain latency telemetry"
     Assert-Contract ([System.IO.File]::ReadAllText($sourcePath) -eq
         "int WarmValue() { return 0; }`n") `
         "warm run should restore exact source content"
+
+    # A slow first trial must stop the remaining batch while preserving the
+    # completed result and mandatory non-trusting restoration.
+    $plan.variants = @(
+        $plan.variants[0],
+        [pscustomobject][ordered]@{
+            name = "two"
+            hypothesis = "try a second return value"
+            meaningful = $true
+            replacements = @([pscustomobject][ordered]@{
+                    old = "return 0"
+                    new = "return 2"
+                })
+        })
+    Write-Utf8Text $planPath (($plan | ConvertTo-Json -Depth 8) + "`n")
+    [Environment]::SetEnvironmentVariable(
+        "OTMATCH_WARM_DIFF_DELAY_MS", "1100", "Process")
+    $latencyParameters = @{}
+    foreach ($key in $runnerParameters.Keys) {
+        $latencyParameters[$key] = $runnerParameters[$key]
+    }
+    $latencyParameters.MaximumFocusedDiffSeconds = 1
+    $callsBeforeLatency = (Get-CallRecords $buildLog).Count
+    [void](& $runner @latencyParameters 2>&1)
+    $latencyCalls = @((Get-CallRecords $buildLog) |
+        Select-Object -Skip $callsBeforeLatency)
+    Assert-Contract ($latencyCalls.Count -eq 3) `
+        "latency stop should use one warm setup, one trial, and restoration"
+    $latencyRows = @(Import-Csv -LiteralPath $resultPath)
+    $latencyEvidence = Get-Content -LiteralPath $evidencePath -Raw |
+        ConvertFrom-Json
+    $latencyTrialToolTimeMs = 0L
+    $latencyTrialWallTimeMs = 0L
+    foreach ($row in $latencyRows) {
+        $latencyTrialToolTimeMs += [long]$row.BuildDurationMs +
+            [long]$row.DiffDurationMs
+        $latencyTrialWallTimeMs += [long]$row.TotalDurationMs
+    }
+    Assert-Contract ($latencyRows.Count -eq 1 -and
+        [string]$latencyRows[0].Variant -eq "one" -and
+        [int]$latencyEvidence.run_summary.trial_count -eq 1 -and
+        -not [bool]$latencyEvidence.run_summary.build_latency_budget_exceeded -and
+        [bool]$latencyEvidence.run_summary.diff_latency_budget_exceeded -and
+        [int]$latencyEvidence.run_summary.maximum_focused_build_seconds -eq 15 -and
+        [int]$latencyEvidence.run_summary.maximum_focused_diff_seconds -eq 1 -and
+        [long]$latencyEvidence.run_summary.baseline_diff_duration_ms -ge 1000 -and
+        [long]$latencyEvidence.run_summary.trial_tool_time_ms -eq
+            $latencyTrialToolTimeMs -and
+        [long]$latencyEvidence.run_summary.trial_wall_time_ms -eq
+            $latencyTrialWallTimeMs -and
+        [bool]$latencyEvidence.restoration.attempted -and
+        [bool]$latencyEvidence.restoration.passed -and
+        -not [bool]$latencyEvidence.restoration.used_trusted_graph -and
+        [string]$latencyEvidence.run_summary.stop_reason -match
+            '^focused-diff latency budget exceeded') `
+        "slow first trial should durably stop a two-variant batch"
+    Assert-Contract ([bool]$latencyCalls[-1].focused -and
+        -not [bool]$latencyCalls[-1].trusted -and
+        -not [bool]$latencyCalls[-1].force_relink) `
+        "latency stop should finish with non-trusting restoration"
+    Assert-Contract ([System.IO.File]::ReadAllText($sourcePath) -eq
+        "int WarmValue() { return 0; }`n") `
+        "latency stop should restore exact source content"
+
+    # The build budget is independent from the diff budget and identifies a
+    # slow focused compile/relink without delaying setup or restoration.
+    [Environment]::SetEnvironmentVariable(
+        "OTMATCH_WARM_DIFF_DELAY_MS", $null, "Process")
+    [Environment]::SetEnvironmentVariable(
+        "OTMATCH_WARM_BUILD_DELAY_MS", "1100", "Process")
+    $buildLatencyParameters = @{}
+    foreach ($key in $runnerParameters.Keys) {
+        $buildLatencyParameters[$key] = $runnerParameters[$key]
+    }
+    $buildLatencyParameters.MaximumFocusedBuildSeconds = 1
+    $callsBeforeBuildLatency = (Get-CallRecords $buildLog).Count
+    [void](& $runner @buildLatencyParameters 2>&1)
+    $buildLatencyCalls = @((Get-CallRecords $buildLog) |
+        Select-Object -Skip $callsBeforeBuildLatency)
+    $buildLatencyRows = @(Import-Csv -LiteralPath $resultPath)
+    $buildLatencyEvidence = Get-Content -LiteralPath $evidencePath -Raw |
+        ConvertFrom-Json
+    Assert-Contract ($buildLatencyCalls.Count -eq 3 -and
+        $buildLatencyRows.Count -eq 1 -and
+        [string]$buildLatencyRows[0].Variant -eq "one" -and
+        [long]$buildLatencyRows[0].BuildDurationMs -ge 1000 -and
+        [bool]$buildLatencyEvidence.run_summary.build_latency_budget_exceeded -and
+        -not [bool]$buildLatencyEvidence.run_summary.diff_latency_budget_exceeded -and
+        [int]$buildLatencyEvidence.run_summary.maximum_focused_build_seconds -eq 1 -and
+        [int]$buildLatencyEvidence.run_summary.maximum_focused_diff_seconds -eq 30 -and
+        [bool]$buildLatencyEvidence.restoration.attempted -and
+        [bool]$buildLatencyEvidence.restoration.passed -and
+        -not [bool]$buildLatencyEvidence.restoration.used_trusted_graph -and
+        [string]$buildLatencyEvidence.run_summary.stop_reason -match
+            '^focused-build latency budget exceeded') `
+        "slow focused build should stop independently of a healthy diff"
+    Assert-Contract ([bool]$buildLatencyCalls[-1].focused -and
+        -not [bool]$buildLatencyCalls[-1].trusted -and
+        -not [bool]$buildLatencyCalls[-1].force_relink -and
+        [System.IO.File]::ReadAllText($sourcePath) -eq
+            "int WarmValue() { return 0; }`n") `
+        "build-latency stop should finish with exact non-trusting restoration"
+    $plan.variants = @($plan.variants[0])
+    Write-Utf8Text $planPath (($plan | ConvertTo-Json -Depth 8) + "`n")
+    [Environment]::SetEnvironmentVariable(
+        "OTMATCH_WARM_DIFF_DELAY_MS", $null, "Process")
+    [Environment]::SetEnvironmentVariable(
+        "OTMATCH_WARM_BUILD_DELAY_MS", $null, "Process")
+    $allCalls = Get-CallRecords $buildLog
 
     # A dependency change is discovered by the required non-trusting warm
     # validation before the runner writes any trial source.
@@ -412,6 +590,10 @@ Write-Output "All hard diff offsets: 0x0"
         "OTMATCH_WARM_HEADER", $oldHeader, "Process")
     [Environment]::SetEnvironmentVariable(
         "OTMATCH_WARM_REPO_ROOT", $oldRepoRoot, "Process")
+    [Environment]::SetEnvironmentVariable(
+        "OTMATCH_WARM_DIFF_DELAY_MS", $oldDiffDelay, "Process")
+    [Environment]::SetEnvironmentVariable(
+        "OTMATCH_WARM_BUILD_DELAY_MS", $oldBuildDelay, "Process")
     if (-not $KeepFixture -and
         (Test-Path -LiteralPath $fixtureRoot -PathType Container)) {
         Remove-Item -LiteralPath $fixtureRoot -Recurse -Force

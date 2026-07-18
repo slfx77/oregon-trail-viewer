@@ -239,7 +239,8 @@ powershell -NoProfile -ExecutionPolicy Bypass `
   -ResultCsvPath artifacts\otmatch\sessions\55pct\lanes\<lane>\focused-results.csv `
   -WarmBaselineProofPath artifacts\otmatch\sessions\55pct\lanes\<lane>\warm-baseline.json `
   -Toolchain LegacyMsvc `
-  -StopLossMinutes 45 -MaxNoImprovementVariants 8
+  -StopLossMinutes 45 -MaxNoImprovementVariants 8 `
+  -MaximumFocusedBuildSeconds 15 -MaximumFocusedDiffSeconds 30
 ```
 
 The runner takes the exclusive candidate-graph lock and automatically reruns
@@ -320,6 +321,28 @@ assignments, `session-lane-ledger.template.json`, and
 `readiness-ledger.template.json`. Review the readiness rows, copy the reviewed
 documents to stable session names, and rerun with their checkpoint bindings:
 
+When a prior checkpoint already has reviewed ledgers, reproduce only unchanged
+decisions before rerunning the scanner:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File tools\otmatch\carry-forward-recovery-ledgers.ps1 `
+  -PreviousDashboardPath <prior-checkpoint>\wip-residual-dashboard.csv `
+  -PreviousReadinessLedgerPath <prior-session>\readiness-ledger.json `
+  -PreviousSessionLaneLedgerPath <prior-session>\session-lane-ledger.json `
+  -CurrentDashboardPath <current-checkpoint>\wip-residual-dashboard.csv `
+  -CurrentReadinessTemplatePath <current-checkpoint>\readiness-ledger.template.json `
+  -CurrentSessionLaneTemplatePath <current-checkpoint>\session-lane-ledger.template.json `
+  -OutputDirectory <current-session>\reviewed-ledgers
+```
+
+Inspect `carry-forward-audit.md`. Changed row identity, size, reachability,
+implementation kind, verifier/residual/yield, mask-aware function content, or
+evidence/source bindings leaves the current fail-closed template decision in
+place. Active lanes are never carried. `-OutputDirectory` must name a new,
+nonexistent ignored directory; the four ledger/audit files publish together by
+one atomic directory rename, and `-Force` is intentionally rejected.
+
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass `
   -File tools\otmatch\scan-wip-residuals.ps1 `
@@ -339,7 +362,7 @@ so replaying it selects zero rows and zero instructions. Mark a row `ready`
 only with `dependency_state=ready`, a reason, and hash-bound text evidence.
 
 The queue includes every `expected_status=wip` row, joins Ghidra instruction
-yield to current schema-4 verifier provenance and the checkpoint's schema-1
+yield to current schema-4 verifier provenance and the checkpoint's schema-2
 metrics summary, and admits only explicitly ready rows. Product-unreachable,
 verifier-blocked (including an invalid paired mask), non-policy, zero-yield,
 durably frozen, or session-paused/frozen/closed rows receive a zero queue score
@@ -409,7 +432,7 @@ powershell -NoProfile -ExecutionPolicy Bypass `
 ```
 
 Add `-RequireInstructionPercent <checkpoint>` for a promotion/final milestone
-gate. The atomically replaced schema-1 summary binds the manifest, verifier,
+gate. The atomically replaced schema-2 summary binds the manifest, verifier,
 mask audit, Product source list, Ghidra metrics, and reporter contents. It also
 records the ordinal accepted-identity set and strict instruction/body-byte
 totals against a hash-bound denominator. Its destination must be a Git-ignored,
