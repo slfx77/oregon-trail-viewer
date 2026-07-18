@@ -162,8 +162,8 @@ enum GeneralStoreCapacity_00407fa0 {
             message_text,                                                 \
             caption_text,                                                 \
             0);                                                           \
-        purchase_is_valid = 0;                                             \
         SetFocus(GetDlgItem(dialog, control));                             \
+        purchase_is_valid = 0;                                             \
     } while (0)
 
 #pragma optimize("s", off)
@@ -185,7 +185,8 @@ OtValidateAndCommitGeneralStorePurchase_00007fa0_Product(
         kStoreOxenControl,
         &translated,
         0);
-    if (quantity + g_journeyState->oxen_count > kMaximumOxen) {
+    quantity += g_journeyState->oxen_count;
+    if (quantity > kMaximumOxen) {
         OT_SHOW_STORE_CAPACITY_ERROR(
             0x639,
             kMaximumOxen,
@@ -199,7 +200,8 @@ OtValidateAndCommitGeneralStorePurchase_00007fa0_Product(
             kStoreOxenControl,
             &translated,
             0);
-        if (quantity + g_journeyState->oxen_count == 0) {
+        quantity += g_journeyState->oxen_count;
+        if (quantity == 0) {
             memset(message_text, 0, sizeof(message_text));
             memset(caption_text, 0, sizeof(caption_text));
             LoadStringA(
@@ -217,8 +219,8 @@ OtValidateAndCommitGeneralStorePurchase_00007fa0_Product(
                 message_text,
                 caption_text,
                 0);
-            purchase_is_valid = 0;
             SetFocus(GetDlgItem(dialog, kStoreOxenControl));
+            purchase_is_valid = 0;
         }
     }
 
@@ -227,7 +229,8 @@ OtValidateAndCommitGeneralStorePurchase_00007fa0_Product(
         kStoreClothingControl,
         &translated,
         0);
-    if (quantity + g_journeyState->clothing > kMaximumClothing) {
+    quantity += g_journeyState->clothing;
+    if (quantity > kMaximumClothing) {
         OT_SHOW_STORE_CAPACITY_ERROR(
             0x63a,
             kMaximumClothing,
@@ -237,12 +240,12 @@ OtValidateAndCommitGeneralStorePurchase_00007fa0_Product(
             kStoreClothingControl);
     }
 
-    quantity = GetDlgItemInt(
-        dialog,
-        kStoreAmmunitionControl,
-        &translated,
-        0);
-    if (quantity * kAmmunitionPerBox + g_journeyState->ammunition >
+    if (GetDlgItemInt(
+            dialog,
+            kStoreAmmunitionControl,
+            &translated,
+            0) * kAmmunitionPerBox +
+            g_journeyState->ammunition >
         kMaximumAmmunition) {
         OT_SHOW_STORE_CAPACITY_ERROR(
             0x63a,
@@ -258,7 +261,8 @@ OtValidateAndCommitGeneralStorePurchase_00007fa0_Product(
         kStoreWheelControl,
         &translated,
         0);
-    if (quantity + g_journeyState->wagon_wheels > kMaximumWagonPart) {
+    quantity += g_journeyState->wagon_wheels;
+    if (quantity > kMaximumWagonPart) {
         OT_SHOW_STORE_CAPACITY_ERROR(
             0x63a,
             kMaximumWagonPart,
@@ -273,7 +277,8 @@ OtValidateAndCommitGeneralStorePurchase_00007fa0_Product(
         kStoreAxleControl,
         &translated,
         0);
-    if (quantity + g_journeyState->wagon_axles > kMaximumWagonPart) {
+    quantity += g_journeyState->wagon_axles;
+    if (quantity > kMaximumWagonPart) {
         OT_SHOW_STORE_CAPACITY_ERROR(
             0x63a,
             kMaximumWagonPart,
@@ -288,7 +293,8 @@ OtValidateAndCommitGeneralStorePurchase_00007fa0_Product(
         kStoreTongueControl,
         &translated,
         0);
-    if (quantity + g_journeyState->wagon_tongues > kMaximumWagonPart) {
+    quantity += g_journeyState->wagon_tongues;
+    if (quantity > kMaximumWagonPart) {
         OT_SHOW_STORE_CAPACITY_ERROR(
             0x63a,
             kMaximumWagonPart,
@@ -354,8 +360,8 @@ OtValidateAndCommitGeneralStorePurchase_00007fa0_Product(
                 message_text,
                 caption_text,
                 0);
-            purchase_is_valid = 0;
             SetFocus(GetDlgItem(dialog, kStoreOxenControl));
+            purchase_is_valid = 0;
         } else {
             g_journeyState->cash_cents -= purchase_cost_cents;
         }
