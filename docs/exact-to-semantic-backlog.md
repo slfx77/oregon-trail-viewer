@@ -47,6 +47,20 @@ Current denominator (after the 2026-07-17 schema-4 tooling audit):
 All dated counts below describe the named session and are retained as recovery
 provenance. They do not supersede the current 2026-07-17 baseline above.
 
+- 55% Product-semantic session, indexed-display ownership wave (2026-07-18):
+  `OtProbeIndexedDisplayCapability` moved from an honest WIP to readable
+  Product C++ after five genuine main-window helpers at RVAs `0x3320`,
+  `0x3390`, `0x3410`, `0x3470`, and `0x3480` were consolidated in
+  original-RVA order. This evidence-motivated source-boundary reconstruction
+  removes the prohibited unreferenced predecessor used by the former exact
+  result while preserving all four accepted preceding identities. All 29
+  instructions align: 24 are raw-exact and five differ only in complete
+  address operands for the indexed-color global, `GetDC`, `GetDeviceCaps`,
+  and `ReleaseDC`. Policy coverage rises by 29 instructions from 33,146 to
+  `33,175/64,499` (51.43%), leaving 2,300 instructions to 55%. The full matcher
+  reports 732 accepted passes, 124 allowed WIP mismatches, one uncredited
+  matching WIP, and zero errors.
+
 - 55% Product-semantic session, General Store population wave (2026-07-18):
   `OtPopulateGeneralStoreForm_00007a10` moved from a compact 207-instruction
   WIP to an exact 445-instruction VC4 shape in

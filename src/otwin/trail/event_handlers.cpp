@@ -358,12 +358,6 @@ struct TrailDateState_00419280 {
     void OtAdvanceGameDate_RealCpp();
 };
 
-struct MainWindowCloseState_00403470 {
-    char reserved_00[8];
-    unsigned long interaction_state;
-
-    int OtIsCloseConfirmationState_RealCpp() const;
-};
 #pragma pack(pop)
 
 extern "C" JourneyState_00424e30* g_journeyState;
@@ -398,15 +392,6 @@ void TrailEventTextRuntime_0041aac0_20260603::
 
 #pragma optimize("s", off)
 #pragma optimize("t", on)
-
-// 00403470
-//
-// Returns true when the main-window interaction state is the close-confirm
-// sentinel value.
-int MainWindowCloseState_00403470::OtIsCloseConfirmationState_RealCpp() const
-{
-    return interaction_state == 0x0b;
-}
 
 // 00418d10
 //

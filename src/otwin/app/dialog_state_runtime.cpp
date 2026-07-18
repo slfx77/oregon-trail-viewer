@@ -6,11 +6,6 @@
 
 typedef void* HWND_00403410;
 
-extern "C" __declspec(dllimport) int __stdcall MessageBoxA(
-    HWND_00403410 owner,
-    const char* text,
-    const char* caption,
-    unsigned int type);
 extern "C" __declspec(dllimport) void* __stdcall LoadCursorA(
     void* instance,
     const void* cursor_name);
@@ -21,7 +16,6 @@ extern "C" __declspec(dllimport) int __stdcall DestroyWindow(
 
 #pragma comment(lib, "user32.lib")
 
-extern "C" int g_savedGameTextRefreshPending_00404b30;
 extern "C" HWND_00403410 g_activeScreenDialogWindow_00404dd0;
 
 // Canonical product-tree owner for the original busy-cursor state at
@@ -29,15 +23,9 @@ extern "C" HWND_00403410 g_activeScreenDialogWindow_00404dd0;
 // exact/recovery scaffolding.
 extern "C" int g_appBusyCursorActive_Product_004034d0 = 0;
 
-extern "C" int __cdecl OtSavedGameTextExport_0000cb20_RealCpp(
-    HWND_00403410 owner_window);
-
-extern "C" const char g_closeConfirmationText_Product_00403410[] =
-    "Do you want to save your trail journal?";
-extern "C" const char g_closeConfirmationCaption_Product_00403410[] =
-    "Game Over";
-
 #pragma pack(push, 1)
+// Consumer ABI for the canonical implementation in
+// main_window_transition_runtime.cpp.
 struct CloseConfirmationState_00403410 {
     char reserved_00[4];
     HWND_00403410 main_window;
@@ -56,28 +44,6 @@ struct ActiveScreenDialogState_004034d0 {
 #pragma optimize("s", off)
 #pragma optimize("t", on)
 #pragma code_seg(".otsem")
-
-// Offers to export the pending trail journal before closing the current game.
-int CloseConfirmationState_00403410::
-    OtConfirmCloseTransition_Product_00403410()
-{
-    if (g_savedGameTextRefreshPending_00404b30 != 0) {
-        if (MessageBoxA(
-                main_window,
-                g_closeConfirmationText_Product_00403410,
-                g_closeConfirmationCaption_Product_00403410,
-                4) == 6) {
-            OtSavedGameTextExport_0000cb20_RealCpp(main_window);
-            g_savedGameTextRefreshPending_00404b30 = 0;
-            return 1;
-        }
-
-        g_savedGameTextRefreshPending_00404b30 = 0;
-        return 0;
-    }
-
-    return 0;
-}
 
 // Tears down the active game dialog while selecting the transition cursor.
 void ActiveScreenDialogState_004034d0::
