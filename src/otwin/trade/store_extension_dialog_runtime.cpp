@@ -212,13 +212,15 @@ extern "C" long __stdcall OtStoreExDialogProc_004096b0_ProductWip(
     long lparam)
 {
     OtStoreExtensionHandle_004096b0 dialog;
+    OtStoreExtensionRect_004096b0 parent_rect;
+    OtStoreExtensionPoint_004096b0 parent_center;
+    OtStoreExtensionRect_004096b0 dialog_rect;
+    StoreExtensionDialogState_004096b0_Product* state;
 
     dialog = dialog_parameter;
 
     switch (message) {
     case 0x0002: { // WM_DESTROY
-        StoreExtensionDialogState_004096b0_Product* state;
-
         state = reinterpret_cast<StoreExtensionDialogState_004096b0_Product*>(
             GetWindowLongA(dialog, 8));
         if (state != 0) {
@@ -233,20 +235,19 @@ extern "C" long __stdcall OtStoreExDialogProc_004096b0_ProductWip(
 
     case 0x0014: { // WM_ERASEBKGND
         OtStoreExtensionHandle_004096b0 dc;
-        OtStoreExtensionRect_004096b0 client_rect;
 
-        dc = reinterpret_cast<OtStoreExtensionHandle_004096b0>(wparam);
         g_appBusyCursorActive_Product_004034d0 = 1;
         SetCursor(LoadCursorA(
             0,
             reinterpret_cast<const void*>(0x7f02)));
+        dc = reinterpret_cast<OtStoreExtensionHandle_004096b0>(wparam);
         SelectPalette(dc, g_gamePalette, 0);
         UnrealizeObject(g_gamePalette);
         RealizePalette(dc);
-        GetClientRect(dialog, &client_rect);
+        GetClientRect(dialog, &dialog_rect);
         FillRect(
             dc,
-            &client_rect,
+            &dialog_rect,
             g_sharedDialogBackgroundBrush_004390c0);
         g_appBusyCursorActive_Product_004034d0 = 0;
         SetCursor(LoadCursorA(
@@ -261,17 +262,17 @@ extern "C" long __stdcall OtStoreExDialogProc_004096b0_ProductWip(
             reinterpret_cast<OtStoreExtensionHandle_004096b0>(wparam));
 
     case 0x002b: { // WM_DRAWITEM
-        StoreExtensionDialogState_004096b0_Product* state;
         OtStoreExtensionDrawItem_004096b0* draw_item;
 
-        state = reinterpret_cast<StoreExtensionDialogState_004096b0_Product*>(
-            GetWindowLongA(dialog, 8));
         draw_item = reinterpret_cast<OtStoreExtensionDrawItem_004096b0*>(
             lparam);
+        state = reinterpret_cast<StoreExtensionDialogState_004096b0_Product*>(
+            GetWindowLongA(dialog, 8));
         SelectPalette(draw_item->dc, g_gamePalette, 0);
         RealizePalette(draw_item->dc);
 
-        if (draw_item->item_action == 1) {
+        switch (draw_item->item_action) {
+        case 1:
             if (wparam == 0x12c) {
                 reinterpret_cast<PositionedBitmap_0040b7b0_Semantic*>(
                     &state->bitmap_4)->
@@ -288,55 +289,54 @@ extern "C" long __stdcall OtStoreExDialogProc_004096b0_ProductWip(
                         OtBlitWrappedPositionedBitmap_0040b7b0_Semantic(
                             draw_item->dc, 0, 0);
             }
-            return 1;
-        }
+            break;
 
-        if (draw_item->item_action == 2) {
+        case 2:
             if ((draw_item->item_state & 1) != 0) {
                 if (wparam == 0x12c) {
                     reinterpret_cast<PositionedBitmap_0040b7b0_Semantic*>(
                         &state->bitmap_5)->
                             OtBlitWrappedPositionedBitmap_0040b7b0_Semantic(
                                 draw_item->dc, 0, 0);
-                } else if (wparam == 0x132) {
+                }
+                if (wparam == 0x132) {
                     reinterpret_cast<PositionedBitmap_0040b7b0_Semantic*>(
                         &state->bitmap_1)->
                             OtBlitWrappedPositionedBitmap_0040b7b0_Semantic(
                                 draw_item->dc, 0, 0);
-                } else if (wparam == 0x133) {
+                }
+                if (wparam == 0x133) {
                     reinterpret_cast<PositionedBitmap_0040b7b0_Semantic*>(
                         &state->bitmap_3)->
                             OtBlitWrappedPositionedBitmap_0040b7b0_Semantic(
                                 draw_item->dc, 0, 0);
                 }
-                return 1;
+            } else {
+                if (wparam == 0x12c) {
+                    reinterpret_cast<PositionedBitmap_0040b7b0_Semantic*>(
+                        &state->bitmap_4)->
+                            OtBlitWrappedPositionedBitmap_0040b7b0_Semantic(
+                                draw_item->dc, 0, 0);
+                }
+                if (wparam == 0x132) {
+                    reinterpret_cast<PositionedBitmap_0040b7b0_Semantic*>(
+                        &state->bitmap_0)->
+                            OtBlitWrappedPositionedBitmap_0040b7b0_Semantic(
+                                draw_item->dc, 0, 0);
+                }
+                if (wparam == 0x133) {
+                    reinterpret_cast<PositionedBitmap_0040b7b0_Semantic*>(
+                        &state->bitmap_2)->
+                            OtBlitWrappedPositionedBitmap_0040b7b0_Semantic(
+                                draw_item->dc, 0, 0);
+                }
             }
-
-            if (wparam == 0x12c) {
-                reinterpret_cast<PositionedBitmap_0040b7b0_Semantic*>(
-                    &state->bitmap_4)->
-                        OtBlitWrappedPositionedBitmap_0040b7b0_Semantic(
-                            draw_item->dc, 0, 0);
-            } else if (wparam == 0x132) {
-                reinterpret_cast<PositionedBitmap_0040b7b0_Semantic*>(
-                    &state->bitmap_0)->
-                        OtBlitWrappedPositionedBitmap_0040b7b0_Semantic(
-                            draw_item->dc, 0, 0);
-            } else if (wparam == 0x133) {
-                reinterpret_cast<PositionedBitmap_0040b7b0_Semantic*>(
-                    &state->bitmap_2)->
-                        OtBlitWrappedPositionedBitmap_0040b7b0_Semantic(
-                            draw_item->dc, 0, 0);
-            }
+            break;
         }
         return 1;
     }
 
     case 0x0110: { // WM_INITDIALOG
-        StoreExtensionDialogState_004096b0_Product* state;
-        OtStoreExtensionRect_004096b0 dialog_rect;
-        OtStoreExtensionRect_004096b0 parent_rect;
-        OtStoreExtensionPoint_004096b0 parent_center;
         unsigned int horizontal_base_units;
         unsigned int vertical_base_units;
 
@@ -450,23 +450,26 @@ extern "C" long __stdcall OtStoreExDialogProc_004096b0_ProductWip(
     }
 
     case 0x0111: { // WM_COMMAND
-        unsigned int command;
-
-        command = wparam & 0xffff;
-        if (command == 0x12c) {
+        switch (static_cast<unsigned short>(wparam)) {
+        case 0x12c:
             DestroyWindow(dialog);
             g_sharedModelessDialogWindow_004390cc = 0;
-        } else if (command == 0x132) {
+            break;
+
+        case 0x132:
             if (g_waveAudioAvailable != 0) {
                 OtOpenWaveAudioFile_0000d110_RealCpp(
                     dialog,
                     g_storeExtensionNarrationWave_004395c4);
                 OtPlayWaveAudioDirectImport_0040d3e0_RealCpp();
             }
-        } else if (command == 0x133) {
+            break;
+
+        case 0x133:
             if (g_waveAudioAvailable != 0) {
                 OtStopWaveAudioDirectImport_0040d480_RealCpp();
             }
+            break;
         }
         return 1;
     }
