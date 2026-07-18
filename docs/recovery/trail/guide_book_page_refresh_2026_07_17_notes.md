@@ -53,3 +53,26 @@ refreshed candidate PE is
 and the mask-aware function SHA-256 is
 `f3172b011830da72a83ee0f6389a28f174eb3a5a415f3743348e994d28dd46c3`.
 This is provenance-only rebinding; the freeze disposition is unchanged.
+
+## `55pct-v9` shared-TU provenance refresh
+
+The retained Guide Book dialog workspace recovery changed another function in
+the same Product translation unit. That legitimately changed the whole source
+and object hashes, so the frozen-WIP scanner rejected the old binding before
+ranking any new work. The page-refresh identity remains maskless at 70/196 hard
+differences, and its linked function SHA-256 returned to the previously
+observed `278d3e25db7c1a6fcb72db570ec29209c8ffb9d93cedb818222b26739a017563`.
+No page-refresh source-shape hypothesis or freeze rationale changed.
+
+The freeze is rebound to accepted checkpoint
+`wave-remove-hunt-slot-indexed`, run
+`20260718T105025722Z-f72b9bc7`:
+
+- Product source:
+  `3efded89b437e2df8e670cfd782d8c4412cb6a2ccbca26ffbf68f5e84cae5edc`
+- Product object:
+  `aa4f8ba9a8ef20c61fb5f11658e2b3c4c8d9a0bceba314221ba98829a7ad2449`
+- linked candidate PE:
+  `d4e2539d6ad6de807c852166b5a17627af6882884b2a140ea78a543d883f8be4`
+- linked candidate function:
+  `278d3e25db7c1a6fcb72db570ec29209c8ffb9d93cedb818222b26739a017563`
