@@ -3,15 +3,17 @@
 `OtTradeOfferDialogProc_0000d580` remains an honest Product C++ WIP. The
 retained implementation is
 `src/otwin/trade/trade_offer_dialog_runtime.cpp` at SHA-256
-`392e6f7f62cc3360461bd1abb3a68db35e0108ae367bb4acab11e23d9145e9ac`.
+`c05fbc1f2104b4ce77058f86714e84022309706734ee91164ca3eb8ec775f2ca`.
 The manifest requests `0x94b` / 2379 bytes at Oregon32.exe RVA `0x0000d580`,
 using candidate symbol `_OtTradeOfferDialogProc_0040d580_ProductWip@16`.
 There is no mask, so every raw difference is also a hard difference.
 
 Before the `55pct-v6` follow-up, the retained baseline had `2132/2379` raw and
 hard differing bytes. The authentic function-wide workspace, branch-local
-placement dimensions, and explicit draw-action topology are now retained at
-`1812/2379`. The candidate still lacks full-size structural proof, so this is
+placement dimensions, and explicit draw-action topology reached `1812/2379`
+in `55pct-v6`. The `55pct-v7` linked baseline measured `1813/2379`; the now
+retained forward action labels and nested control-ID switches reduce that to
+`1758/2379`. The candidate still lacks full-size structural proof, so this is
 a WIP improvement rather than a match or coverage gain.
 
 ## Focused variants
@@ -90,11 +92,12 @@ uses EDI and EAX. The larger decisive divergence starts in `WM_DRAWITEM`:
   versus `+0x28f`), and `WM_INITDIALOG` is about `0x20` bytes early (`+0x41d`
   versus `+0x43d`).
 
-The next evidence-driven hypothesis is therefore narrow: assign `draw_item`
-from `lparam` before the state-fetch call, preserve dialog/state lifetimes that
-encourage EBX/EDI/ESI allocation, and spell the action dispatch explicitly as
-`action != 1` followed by `action == 2` with a shared return. Do not repeat
-declaration-order permutations; the second trial showed they are byte-neutral.
+The `55pct-v7` forward-CFG batch tested the remaining action-dispatch
+hypothesis. Draw-item assignment order remains byte-neutral, and explicit
+forward labels alone regress. Nested control-ID switches plus early handled
+returns are required for the retained improvement described below. Do not
+repeat declaration-order or draw-item assignment-order permutations without
+new lifetime evidence.
 
 ## Restoration proof
 
@@ -149,3 +152,43 @@ Authoritative batch and retained non-trusting restoration evidence is under
 and normalized candidate hashes. Both source-shape runs restore exactly and
 record `used_trusted_graph=false`. Do not repeat draw-item assignment order or
 function-workspace declaration-order variants without new lifetime evidence.
+
+## Retained `55pct-v7` forward action CFG
+
+The bounded follow-up tested two semantic control-flow shapes over the clean
+`55pct-v7` source:
+
+| Variant | Raw/hard residual | Result |
+| --- | ---: | --- |
+| Named forward action labels | `1828/2379` | Regresses; labels alone do not select the original physical arm order. |
+| Forward labels plus nested control-ID switches | `1758/2379` | Improves the v7 linked baseline by 55 bytes and is retained. |
+
+The retained source first dispatches `item_action` to named default and
+pressed-rendering paths. Each path uses an ordinary `switch (wparam)` and
+returns immediately after a handled draw. The two `goto` statements do not
+cross an initialization boundary, and the repeated default-rendering block
+represents two genuinely distinct semantic paths in the original callback.
+Behavior is unchanged for every action, pressed-state, and control-ID
+combination.
+
+Prefix structural evidence moves in the same direction as the raw result:
+
+- exact aligned records increase from 111 to 124;
+- paired address-only records increase from 34 to 42;
+- structural records fall from 637 to 572; and
+- maximum absolute drift falls from 128 bytes to 84 bytes.
+
+The candidate now aligns the original `WM_DRAWITEM` entry at `+0x28f`, the
+action dispatch at `+0x2bd`, and the following `WM_INITDIALOG` entry at
+`+0x43d`. It is not closed: VC4 still lowers the first intended forward `je`
+as `jne` plus fallthrough and places the action-2 comparison after the first
+default arm. The function remains maskless WIP and receives no acceptance
+credit.
+
+The reproducible plans, focused results, linked variant object, and structural
+proof are under
+`artifacts/otmatch/sessions/55pct-v7/lanes/trade-offer-forward-cfg/`.
+`results-02-forward-action-labels-nested-switches.evidence.json` records a
+non-trusting restoration pass, and the retained full-source hash is the one
+bound at the top of this note. No manifest or mask changed, and no ASM,
+volatile/dead shaping, fake dependency, or embedded byte oracle was used.

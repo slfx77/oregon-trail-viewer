@@ -328,61 +328,81 @@ extern "C" long __stdcall OtTradeOfferDialogProc_0040d580_ProductWip(
         RealizePalette(draw_item->dc);
         SelectPalette(draw_item->dc, g_gamePalette, 0);
 
-        if (draw_item->item_action != 1) {
-            if (draw_item->item_action == 2) {
-                if ((draw_item->item_state & 1) != 0) {
-                    if (wparam == 0x12c) {
-                        reinterpret_cast<PositionedBitmap_0040b7b0_Semantic*>(
-                            &state->okay_pressed)->
-                                OtBlitWrappedPositionedBitmap_0040b7b0_Semantic(
-                                    draw_item->dc, 0, 0);
-                    } else if (wparam == 0x134) {
-                        reinterpret_cast<PositionedBitmap_0040b7b0_Semantic*>(
-                            &state->yes_pressed)->
-                                OtBlitWrappedPositionedBitmap_0040b7b0_Semantic(
-                                    draw_item->dc, 0, 0);
-                    } else if (wparam == 0x135) {
-                        reinterpret_cast<PositionedBitmap_0040b7b0_Semantic*>(
-                            &state->no_pressed)->
-                                OtBlitWrappedPositionedBitmap_0040b7b0_Semantic(
-                                    draw_item->dc, 0, 0);
-                    }
-                } else {
-                    if (wparam == 0x12c) {
-                        reinterpret_cast<PositionedBitmap_0040b7b0_Semantic*>(
-                            &state->okay_default)->
-                                OtBlitWrappedPositionedBitmap_0040b7b0_Semantic(
-                                    draw_item->dc, 0, 0);
-                    } else if (wparam == 0x134) {
-                        reinterpret_cast<PositionedBitmap_0040b7b0_Semantic*>(
-                            &state->yes_default)->
-                                OtBlitWrappedPositionedBitmap_0040b7b0_Semantic(
-                                    draw_item->dc, 0, 0);
-                    } else if (wparam == 0x135) {
-                        reinterpret_cast<PositionedBitmap_0040b7b0_Semantic*>(
-                            &state->no_default)->
-                                OtBlitWrappedPositionedBitmap_0040b7b0_Semantic(
-                                    draw_item->dc, 0, 0);
-                    }
-                }
+        if (draw_item->item_action == 1) {
+            goto trade_offer_draw_default_action;
+        }
+        if (draw_item->item_action == 2) {
+            goto trade_offer_draw_pressed_action;
+        }
+        return 1;
+
+    trade_offer_draw_default_action:
+        switch (wparam) {
+        case 0x12c:
+            reinterpret_cast<PositionedBitmap_0040b7b0_Semantic*>(
+                &state->okay_default)->
+                    OtBlitWrappedPositionedBitmap_0040b7b0_Semantic(
+                        draw_item->dc, 0, 0);
+            return 1;
+        case 0x134:
+            reinterpret_cast<PositionedBitmap_0040b7b0_Semantic*>(
+                &state->yes_default)->
+                    OtBlitWrappedPositionedBitmap_0040b7b0_Semantic(
+                        draw_item->dc, 0, 0);
+            return 1;
+        case 0x135:
+            reinterpret_cast<PositionedBitmap_0040b7b0_Semantic*>(
+                &state->no_default)->
+                    OtBlitWrappedPositionedBitmap_0040b7b0_Semantic(
+                        draw_item->dc, 0, 0);
+            return 1;
+        }
+        return 1;
+
+    trade_offer_draw_pressed_action:
+        if ((draw_item->item_state & 1) != 0) {
+            switch (wparam) {
+            case 0x12c:
+                reinterpret_cast<PositionedBitmap_0040b7b0_Semantic*>(
+                    &state->okay_pressed)->
+                        OtBlitWrappedPositionedBitmap_0040b7b0_Semantic(
+                            draw_item->dc, 0, 0);
+                return 1;
+            case 0x134:
+                reinterpret_cast<PositionedBitmap_0040b7b0_Semantic*>(
+                    &state->yes_pressed)->
+                        OtBlitWrappedPositionedBitmap_0040b7b0_Semantic(
+                            draw_item->dc, 0, 0);
+                return 1;
+            case 0x135:
+                reinterpret_cast<PositionedBitmap_0040b7b0_Semantic*>(
+                    &state->no_pressed)->
+                        OtBlitWrappedPositionedBitmap_0040b7b0_Semantic(
+                            draw_item->dc, 0, 0);
+                return 1;
             }
-        } else {
-            if (wparam == 0x12c) {
-                reinterpret_cast<PositionedBitmap_0040b7b0_Semantic*>(
-                    &state->okay_default)->
-                        OtBlitWrappedPositionedBitmap_0040b7b0_Semantic(
-                            draw_item->dc, 0, 0);
-            } else if (wparam == 0x134) {
-                reinterpret_cast<PositionedBitmap_0040b7b0_Semantic*>(
-                    &state->yes_default)->
-                        OtBlitWrappedPositionedBitmap_0040b7b0_Semantic(
-                            draw_item->dc, 0, 0);
-            } else if (wparam == 0x135) {
-                reinterpret_cast<PositionedBitmap_0040b7b0_Semantic*>(
-                    &state->no_default)->
-                        OtBlitWrappedPositionedBitmap_0040b7b0_Semantic(
-                            draw_item->dc, 0, 0);
-            }
+            return 1;
+        }
+
+        switch (wparam) {
+        case 0x12c:
+            reinterpret_cast<PositionedBitmap_0040b7b0_Semantic*>(
+                &state->okay_default)->
+                    OtBlitWrappedPositionedBitmap_0040b7b0_Semantic(
+                        draw_item->dc, 0, 0);
+            return 1;
+        case 0x134:
+            reinterpret_cast<PositionedBitmap_0040b7b0_Semantic*>(
+                &state->yes_default)->
+                    OtBlitWrappedPositionedBitmap_0040b7b0_Semantic(
+                        draw_item->dc, 0, 0);
+            return 1;
+        case 0x135:
+            reinterpret_cast<PositionedBitmap_0040b7b0_Semantic*>(
+                &state->no_default)->
+                    OtBlitWrappedPositionedBitmap_0040b7b0_Semantic(
+                        draw_item->dc, 0, 0);
+            return 1;
         }
         return 1;
     }
