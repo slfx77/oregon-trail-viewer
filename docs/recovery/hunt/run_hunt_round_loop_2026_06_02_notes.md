@@ -169,3 +169,27 @@ Do not re-credit the historical fake-pointer Alt6 or repeat these declaration,
 `register`, or address-of permutations. Revisit only with authentic type or
 aliasing evidence that explains why the original VC4 scheduler retained the
 redraw store before the IAT load.
+
+### Final bounded Product variants and freeze
+
+A tenth Product variant called the authentic `timeGetTime` import directly;
+VC4 still cached it in EBX and emitted the same `81/347` body. The final
+eleventh variant removed the redundant `state = this` alias and used implicit
+member access throughout. It was also byte-identical at `81/347`.
+
+The final runner evidence is
+`artifacts/otmatch/sessions/55pct-v10/lanes/hunt-implicit-this/focused-results.evidence.json`.
+The exact source was restored at SHA-256
+`5fbb299f3b7808c9dfb175ba8f5fbdd2f8e777b6ca942a2dd21dfd08defca270`;
+the restored VC4 object SHA-256 is
+`459f4e4cac1baa95e54febebb14ea83d7734e940c5dca136014830b1161bda08`.
+The current linked candidate and function SHA-256 values are respectively
+`1474199ee59a24bdad6c16ee0d17e9c45125eb4e94a152f9ec120d20583422a3`
+and `0b3df344dfe3e6385bbf42c16c8741fab665fb04b5ca4debc22add122927c08b`.
+
+This lane is frozen. Eleven clean owner, tick, dialog, direct-import, and
+implicit-this variants cannot alter the coupled EBX/ESI/EDI allocation. Reopen
+only with authentic Hunt method ABI/type changes, original source/PDB evidence,
+or controlled VC4 evidence explaining the original owner-before-IAT schedule;
+do not repeat declaration, `register`, address-of, direct-import, or
+implicit-this spellings.
