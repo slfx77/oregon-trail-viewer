@@ -525,6 +525,17 @@ function Get-CoffFunctionInfo(
             "COFF relocations"
     }
     $functionStart = [uint64]$functionSymbol.value + $SymbolOffset
+    $internalLabels = @($symbols.Values | Where-Object {
+        $_.section_number -eq $functionSymbol.section_number -and
+        $_.name -cmatch '^\$L' -and
+        [uint64]$_.value -ge $functionStart -and
+        [uint64]$_.value -lt $functionStart + [uint64]$FunctionSize
+    } | Sort-Object value, name | ForEach-Object {
+        [pscustomobject][ordered]@{
+            name = [string]$_.name
+            section_offset = [uint64]$_.value
+        }
+    })
     $operands = @()
     for ($relocationIndex = 0; $relocationIndex -lt $relocationCount;
         $relocationIndex++) {
@@ -565,6 +576,7 @@ function Get-CoffFunctionInfo(
         sha256 = Get-Sha256 $resolved
         function_section_offset = $functionStart
         section_number = [int]$functionSymbol.section_number
+        internal_labels = $internalLabels
         address_operands = $operands
     }
 }
@@ -681,14 +693,91 @@ function Select-FunctionInstructions(
     [uint64]$StartAddress,
     [int]$FunctionSize,
     [byte[]]$LinkedFunctionBytes,
-    [string]$RequiredLabel = "") {
+    [string]$RequiredLabel = "",
+    [object[]]$AllowedInternalLabels = @()) {
 
-    $selected = @($AllInstructions | Where-Object {
-        ([string]::IsNullOrWhiteSpace($RequiredLabel) -or
-            $_.label -ceq $RequiredLabel) -and
-        $_.address -ge $StartAddress -and
-        $_.address -lt $StartAddress + [uint64]$FunctionSize
-    } | Sort-Object address)
+    $selected = @()
+    if ([string]::IsNullOrWhiteSpace($RequiredLabel)) {
+        $selected = @($AllInstructions | Where-Object {
+            $_.address -ge $StartAddress -and
+            $_.address -lt $StartAddress + [uint64]$FunctionSize
+        } | Sort-Object address)
+    } else {
+        $startIndexes = @()
+        for ($index = 0; $index -lt $AllInstructions.Count; $index++) {
+            $instruction = $AllInstructions[$index]
+            if ($instruction.label -ceq $RequiredLabel -and
+                [uint64]$instruction.address -eq $StartAddress) {
+                $startIndexes += $index
+            }
+        }
+        if ($startIndexes.Count -ne 1) {
+            throw (("Candidate COFF disassembly requires exactly one stream " +
+                "start for label '{0}' at 0x{1:x}; found {2}.") -f
+                $RequiredLabel, $StartAddress, $startIndexes.Count)
+        }
+
+        $cursor = 0
+        $activeLabel = $RequiredLabel
+        for ($index = [int]$startIndexes[0];
+            $index -lt $AllInstructions.Count -and $cursor -lt $FunctionSize;
+            $index++) {
+            $instruction = $AllInstructions[$index]
+            $expectedAddress = $StartAddress + [uint64]$cursor
+            $actualAddress = [uint64]$instruction.address
+            if ($actualAddress -ne $expectedAddress) {
+                $kind = if ($actualAddress -lt $expectedAddress) {
+                    "overlap or later section"
+                } else {
+                    "gap"
+                }
+                throw (("Candidate COFF disassembly has a {0} at function " +
+                    "offset 0x{1:x}; the next stream instruction is at " +
+                    "section offset 0x{2:x}.") -f
+                    $kind, $cursor, $actualAddress)
+            }
+
+            $label = [string]$instruction.label
+            if ($label -cne $activeLabel) {
+                if ($label -cnotmatch '^\$L') {
+                    throw (("Candidate COFF disassembly encountered later " +
+                        "external label '{0}' at function offset 0x{1:x} " +
+                        "before covering 0x{2:x} bytes.") -f
+                        $label, $cursor, $FunctionSize)
+                }
+                $matchingLabels = @($AllowedInternalLabels | Where-Object {
+                    $_.name -ceq $label
+                })
+                if ($matchingLabels.Count -ne 1 -or
+                    [uint64]$matchingLabels[0].section_offset -ne
+                        $actualAddress) {
+                    throw (("Candidate COFF disassembly encountered " +
+                        "unverified internal label '{0}' at section offset " +
+                        "0x{1:x}; it is not a unique in-range symbol in the " +
+                        "function's COFF section.") -f $label, $actualAddress)
+                }
+                $activeLabel = $label
+            }
+
+            $instructionSize = [int]$instruction.dumpbin_bytes.Count
+            if ($instructionSize -le 0) {
+                throw (("Candidate COFF disassembly has a zero-length " +
+                    "instruction at function offset 0x{0:x}.") -f $cursor)
+            }
+            if ($cursor + $instructionSize -gt $FunctionSize) {
+                throw (("Candidate COFF instruction at function offset " +
+                    "0x{0:x} extends beyond the 0x{1:x}-byte function.") -f
+                    $cursor, $FunctionSize)
+            }
+            $selected += $instruction
+            $cursor += $instructionSize
+        }
+        if ($cursor -ne $FunctionSize) {
+            throw (("Candidate COFF disassembly covers 0x{0:x} of 0x{1:x} " +
+                "function bytes.") -f $cursor, $FunctionSize)
+        }
+    }
+
     $result = @()
     foreach ($instruction in $selected) {
         $offset = [int]([uint64]$instruction.address - $StartAddress)
@@ -1489,7 +1578,8 @@ if ($null -ne $candidateObject) {
     $candidateAll = @(Get-AllDisassemblyInstructions $candidateLines)
     $candidateFunctionAddress = [uint64]$coffInfo.function_section_offset
     $candidateInstructions = @(Select-FunctionInstructions $candidateAll `
-        $candidateFunctionAddress $Size $candidateFunctionBytes $mapInfo.symbol)
+        $candidateFunctionAddress $Size $candidateFunctionBytes $mapInfo.symbol `
+        $coffInfo.internal_labels)
     $candidateFunctionOperands = @($coffInfo.address_operands)
     $candidateSource = "candidate_coff_object"
 } else {

@@ -107,30 +107,40 @@ function Set-CoffSymbol(
     [string]$Name,
     [uint32]$Value,
     [uint16]$SectionNumber,
-    [uint16]$Type) {
+    [uint16]$Type,
+    [byte]$StorageClass = 2) {
 
     Set-Ascii $Bytes $Offset $Name 8
     Set-U32 $Bytes ($Offset + 8) $Value
     Set-U16 $Bytes ($Offset + 12) $SectionNumber
     Set-U16 $Bytes ($Offset + 14) $Type
-    $Bytes[$Offset + 16] = 2
+    $Bytes[$Offset + 16] = $StorageClass
     $Bytes[$Offset + 17] = 0
 }
 
 function New-CoffFixture(
     [string]$Path,
     [byte[]]$FunctionBytes,
-    [switch]$WithoutAbsoluteRelocation) {
+    [switch]$WithoutAbsoluteRelocation,
+    [switch]$WithInternalTailLabel,
+    [switch]$WithExternalTailLabel) {
+
+    if ($WithInternalTailLabel.IsPresent -and
+        $WithExternalTailLabel.IsPresent) {
+        throw "A COFF fixture tail label cannot be both internal and external."
+    }
 
     $rawPointer = 0x3c
     $relocationPointer = $rawPointer + $FunctionBytes.Length
     $symbolPointer = $relocationPointer + 20
-    $stringPointer = $symbolPointer + (3 * 18)
+    $symbolCount = 3 + $(if ($WithInternalTailLabel.IsPresent -or
+        $WithExternalTailLabel.IsPresent) { 1 } else { 0 })
+    $stringPointer = $symbolPointer + ($symbolCount * 18)
     $bytes = New-Object byte[] ($stringPointer + 4)
     Set-U16 $bytes 0 0x014c
     Set-U16 $bytes 2 1
     Set-U32 $bytes 8 $symbolPointer
-    Set-U32 $bytes 12 3
+    Set-U32 $bytes 12 $symbolCount
 
     Set-Ascii $bytes 20 ".text" 8
     Set-U32 $bytes (20 + 16) $FunctionBytes.Length
@@ -152,6 +162,11 @@ function New-CoffFixture(
     Set-CoffSymbol $bytes $symbolPointer "_probe" 0 1 0x20
     Set-CoffSymbol $bytes ($symbolPointer + 18) "_target" 0 0 0
     Set-CoffSymbol $bytes ($symbolPointer + 36) "_callee" 0 0 0
+    if ($WithInternalTailLabel.IsPresent) {
+        Set-CoffSymbol $bytes ($symbolPointer + 54) '$Ltail' 13 1 0 3
+    } elseif ($WithExternalTailLabel.IsPresent) {
+        Set-CoffSymbol $bytes ($symbolPointer + 54) "_later" 13 1 0x20
+    }
     Set-U32 $bytes $stringPointer 4
     [System.IO.File]::WriteAllBytes($Path, $bytes)
 }
@@ -242,21 +257,21 @@ try {
         0x55,
         0xa1, 0x00, 0x20, 0x40, 0x00,
         0xe8, 0xf5, 0x0f, 0x00, 0x00,
-        0x75, 0x02,
+        0xc3, 0x90,
         0x33, 0xc0,
         0xc3)
     [byte[]]$candidateCode = @(
         0x55,
         0xa1, 0x00, 0x30, 0x00, 0x10,
         0xe8, 0xf5, 0x1f, 0x00, 0x00,
-        0x75, 0x02,
+        0xc3, 0x90,
         0x33, 0xc9,
         0xc3)
     [byte[]]$objectCode = @(
         0x55,
         0xa1, 0, 0, 0, 0,
         0xe8, 0, 0, 0, 0,
-        0x75, 0x02,
+        0xc3, 0x90,
         0x33, 0xc9,
         0xc3)
 
@@ -265,15 +280,19 @@ try {
     $pairedObjectPath = Join-Path $workPath "paired.obj"
     $unpairedObjectPath = Join-Path $workPath "unpaired.obj"
     $shortObjectPath = Join-Path $workPath "short.obj"
+    $laterSymbolObjectPath = Join-Path $workPath "later-symbol.obj"
     $mapPath = Join-Path $workPath "candidate.map"
     New-PeFixture $originalPath 0x00400000 $originalCode
     New-PeFixture $candidatePath 0x10000000 $candidateCode
-    New-CoffFixture $pairedObjectPath $objectCode
+    New-CoffFixture $pairedObjectPath $objectCode -WithInternalTailLabel
     # The unpaired object still matches the linked candidate bytes. Omitting
     # only its absolute relocation proves that the differing operand remains
     # structural without simulating a stale/wrong object file.
-    New-CoffFixture $unpairedObjectPath $candidateCode -WithoutAbsoluteRelocation
-    New-CoffFixture $shortObjectPath ([byte[]]$objectCode[0..14])
+    New-CoffFixture $unpairedObjectPath $candidateCode `
+        -WithoutAbsoluteRelocation -WithInternalTailLabel
+    New-CoffFixture $shortObjectPath ([byte[]]$objectCode[0..14]) `
+        -WithInternalTailLabel
+    New-CoffFixture $laterSymbolObjectPath $objectCode -WithExternalTailLabel
     [System.IO.File]::WriteAllText($mapPath,
         " 0001:00000000 _probe 10001000 f paired.obj`r`n",
         (New-Object System.Text.UTF8Encoding($false)))
@@ -299,6 +318,15 @@ try {
         'disassembly covers 0x[fF] of 0x10 function bytes' $false)
     Assert-True (-not (Test-Path -LiteralPath $shortResultsPath)) `
         "partial disassembly wrote JSON evidence."
+
+    $laterSymbolResultsPath = Join-Path $workPath "later-symbol.json"
+    [void](Invoke-ExpectedFailure "later-external-symbol" $originalPath `
+        $candidatePath $mapPath $laterSymbolObjectPath `
+        $laterSymbolResultsPath `
+        "encountered later external label '_later'.*before covering 0x10 bytes" `
+        $false)
+    Assert-True (-not (Test-Path -LiteralPath $laterSymbolResultsPath)) `
+        "later external symbol wrote JSON evidence."
 
     $pairedJsonPath = Join-Path $workPath "paired.json"
     [System.IO.File]::WriteAllText($pairedJsonPath, '{"sentinel":true}',
@@ -326,11 +354,11 @@ try {
         '(?m)^All (?:hard )?diff offsets:') `
         "SummaryOnly leaked full raw offset lists to the console."
 
-    Assert-Equal $evidence.summary.original_instruction_count 6 `
+    Assert-Equal $evidence.summary.original_instruction_count 7 `
         "original instruction count"
-    Assert-Equal $evidence.summary.candidate_instruction_count 6 `
+    Assert-Equal $evidence.summary.candidate_instruction_count 7 `
         "candidate instruction count"
-    Assert-Equal $evidence.summary.exact_instruction_count 3 `
+    Assert-Equal $evidence.summary.exact_instruction_count 4 `
         "exact instruction count"
     Assert-Equal $evidence.summary.paired_address_only_instruction_count 2 `
         "paired address-only count"
@@ -422,7 +450,7 @@ try {
     Assert-True ($unpairedMov.category -ne "paired_address_only") `
         "an unpaired relocation was incorrectly normalized as address-only."
 
-    Write-Host "PASS diff-symbol-disasm contract: raw evidence retained; paired address spans normalize; opcode and unpaired spans stay structural."
+    Write-Host "PASS diff-symbol-disasm contract: internal-label continuations stay in-function; later symbols fail closed; raw evidence and normalization contracts hold."
 } finally {
     if (Test-Path -LiteralPath $workPath -PathType Container) {
         Remove-Item -LiteralPath $workPath -Recurse -Force
