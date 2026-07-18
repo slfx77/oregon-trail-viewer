@@ -133,3 +133,39 @@ Alt6 is absent from the default map.
 ```
 
 The generated exact scaffold and unrelated WIPs were not edited.
+
+## 2026-07-18 Product-policy re-audit
+
+The historical Alt6 result above is useful compiler-shape evidence but is no
+longer eligible for coverage. It reads six synthetic global function pointers
+and calls three empty recovery-only member dependencies. Those stand-ins emit
+the original register schedule, but they are not the authentic USER32/WINMM
+imports or recovered Hunt methods required by the Product graph.
+
+The retained Product source is now
+`src/otwin/hunt/run_hunt_round_loop.cpp` at SHA-256
+`5fbb299f3b7808c9dfb175ba8f5fbdd2f8e777b6ca942a2dd21dfd08defca270`.
+It uses the real imports and Product methods, has the exact `0x15b` size and
+102-instruction count, and differs in `81/347` unmasked bytes.
+
+Structural evidence under
+`artifacts/otmatch/sessions/55pct-v5/lanes/a006-hunt-round-loop/structural.json`
+classifies 12 instructions as paired-address-only. The remaining 29 structural
+records describe one coupled register web: the original keeps the Hunt owner
+in EBX, cached `timeGetTime` import in ESI, and dialog in EDI; the Product
+candidate hoists the authentic IAT load into EBX, moving the owner to EDI and
+dialog to ESI.
+
+Nine focused ordinary-C++ variants all compiled byte-identically at `81/347`:
+
+- `register` and non-`register` owner/tick combinations;
+- assigning the owner before the redraw field store;
+- declaration-time owner initialization; and
+- moving the authentic tick-pointer declaration/initialization to its first
+  semantic use, with both implicit and explicit address-of spelling.
+
+The runner restored the retained source and candidate graph after both batches.
+Do not re-credit the historical fake-pointer Alt6 or repeat these declaration,
+`register`, or address-of permutations. Revisit only with authentic type or
+aliasing evidence that explains why the original VC4 scheduler retained the
+redraw store before the IAT load.
