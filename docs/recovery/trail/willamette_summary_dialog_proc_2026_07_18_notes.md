@@ -40,3 +40,30 @@ Evidence is under:
 Do not repeat these dimensions without new disassembly evidence. The next
 batch should start from the retained 579-byte candidate and target only the
 remaining structural islands.
+
+## DRAWITEM structural follow-up
+
+The current candidate object covers `0x438` of the original `0x441` bytes, so
+the full-span structural verifier correctly fails closed on a nine-byte
+shortfall. A common-prefix audit showed that the original WM_DRAWITEM block is
+17 bytes longer, while its direct signed-short WM_COMMAND comparison is nine
+bytes shorter. Three focused, ordinary-C++ shapes tested that size ledger:
+
+| Shape | Raw/hard residual | Candidate size |
+| --- | ---: | ---: |
+| Retained baseline | `579/1089` | `0x438` |
+| Original action-1/action-2 DRAWITEM topology | `568/1089` | `0x449` |
+| DRAWITEM plus signed-short WM_COMMAND | `589/1089` | `0x440` |
+| Above plus draw-item-before-state lifetime | `638/1089` | `0x440` |
+
+The literal DRAWITEM topology is a small raw improvement, but it overshoots the
+original by eight bytes and retains the wrong register allocation. Combining
+the signed-short comparison nearly closes the size ledger but regresses the
+byte match and remains one byte short. Hoisting the draw-item lifetime regresses
+further. None satisfies the required `0x441` body or a full-span structural
+proof, so the retained `579/1089` source remains unchanged.
+
+Durable evidence and restoration records are under
+`artifacts/otmatch/sessions/55pct-v5/lanes/a005-willamette-drawitem/`.
+Do not retry these three combinations without new type or register-lifetime
+evidence.
