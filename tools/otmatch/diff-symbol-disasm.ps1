@@ -1090,6 +1090,83 @@ function Replace-LastNumericOperand([string]$Text, [string]$Replacement) {
         $Text.Substring($match.Index + $match.Length)
 }
 
+function Get-ProvenRelocatedMemoryNumericMatch(
+    [string]$Text,
+    $Instruction,
+    $AddressOperand,
+    [object[]]$ValueMatches) {
+
+    if ([string]$AddressOperand.normalization_class -ne
+        "absolute_address_32") {
+        return $null
+    }
+
+    [byte[]]$bytes = $Instruction._dumpbin_bytes
+    $relocationOffset = [int]$AddressOperand.instruction_offset
+    # Prefixes and SIB addressing are deliberately outside this narrow proof.
+    # Their semantics need separate decoding and contract fixtures before they
+    # can participate safely.
+    if ($bytes.Length -lt 2) {
+        return $null
+    }
+
+    $opcode = [int]$bytes[0]
+    if ($opcode -ne 0x83 -and $opcode -ne 0xc7) {
+        return $null
+    }
+    $modrm = [int]$bytes[1]
+    $mod = ($modrm -shr 6) -band 3
+    $reg = ($modrm -shr 3) -band 7
+    $rm = $modrm -band 7
+    if ($mod -ne 0 -or $rm -ne 5 -or
+        ($opcode -eq 0xc7 -and $reg -ne 0)) {
+        return $null
+    }
+
+    $displacementOffset = 2
+    $immediateWidth = if ($opcode -eq 0x83) { 1 } else { 4 }
+    $expectedLength = $displacementOffset + 4 + $immediateWidth
+    if ($relocationOffset -ne $displacementOffset -or
+        $bytes.Length -ne $expectedLength) {
+        return $null
+    }
+
+    $openBracket = $Text.IndexOf('[')
+    if ($openBracket -lt 0) {
+        return $null
+    }
+    $depth = 0
+    $closeBracket = -1
+    for ($index = $openBracket; $index -lt $Text.Length; $index++) {
+        if ($Text[$index] -eq '[') { $depth++ }
+        if ($Text[$index] -eq ']') {
+            $depth--
+            if ($depth -eq 0) {
+                $closeBracket = $index
+                break
+            }
+        }
+    }
+    if ($closeBracket -lt 0 -or
+        $Text.IndexOf('[', $closeBracket + 1) -ge 0) {
+        return $null
+    }
+    $memoryText = $Text.Substring(
+        $openBracket + 1,
+        $closeBracket - $openBracket - 1).Trim()
+    if ($memoryText -notmatch '(?i)^(?:0x)?[0-9a-f]+h?$') {
+        return $null
+    }
+    $memoryMatches = @($ValueMatches | Where-Object {
+        $_.Index -gt $openBracket -and
+        $_.Index + $_.Length -le $closeBracket
+    })
+    if ($memoryMatches.Count -ne 1) {
+        return $null
+    }
+    return $memoryMatches[0]
+}
+
 function Replace-RelocatedNumericOperand(
     [string]$Text,
     $Instruction,
@@ -1123,7 +1200,13 @@ function Replace-RelocatedNumericOperand(
             $valueMatches += $numericMatch
         }
     }
-    if ($valueMatches.Count -ne 1) {
+    $match = if ($valueMatches.Count -eq 1) {
+        $valueMatches[0]
+    } else {
+        Get-ProvenRelocatedMemoryNumericMatch $Text $Instruction `
+            $AddressOperand $valueMatches
+    }
+    if ($null -eq $match) {
         throw (("Instruction at function offset 0x{0:x} cannot uniquely " +
             "map {1} relocation at instruction byte 0x{2:x} to its " +
             "rendered numeric operand: expected value 0x{3:x}, found {4} " +
@@ -1131,7 +1214,6 @@ function Replace-RelocatedNumericOperand(
             [int]$Instruction.offset, [string]$AddressOperand.kind,
             $operandOffset, $expectedValue, $valueMatches.Count, $Text)
     }
-    $match = $valueMatches[0]
     return $Text.Substring(0, $match.Index) + $Replacement +
         $Text.Substring($match.Index + $match.Length)
 }

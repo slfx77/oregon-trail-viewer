@@ -367,6 +367,24 @@ try {
         $ambiguousCandidateCode[$index] = 0
         $ambiguousObjectCode[$index] = 0
     }
+    [byte[]]$cmpZeroOriginalCode = @(
+        0x83, 0x3d, 0x00, 0x20, 0x40, 0x00, 0x00,
+        0xc3, 0x90, 0x33, 0xc0, 0x90, 0x90, 0x90, 0x90, 0xc3)
+    [byte[]]$cmpZeroCandidateCode = @(
+        0x83, 0x3d, 0x00, 0x30, 0x00, 0x10, 0x00,
+        0xc3, 0x90, 0x33, 0xc0, 0x90, 0x90, 0x90, 0x90, 0xc3)
+    [byte[]]$cmpZeroObjectCode = @(
+        0x83, 0x3d, 0, 0, 0, 0, 0,
+        0xc3, 0x90, 0x33, 0xc0, 0x90, 0x90, 0x90, 0x90, 0xc3)
+    [byte[]]$unsupportedZeroOriginalCode = @(
+        0x81, 0x3d, 0x00, 0x20, 0x40, 0x00, 0, 0, 0, 0,
+        0xc3, 0x90, 0x33, 0xc0, 0x90, 0xc3)
+    [byte[]]$unsupportedZeroCandidateCode = @(
+        0x81, 0x3d, 0x00, 0x30, 0x00, 0x10, 0, 0, 0, 0,
+        0xc3, 0x90, 0x33, 0xc0, 0x90, 0xc3)
+    [byte[]]$unsupportedZeroObjectCode = @(
+        0x81, 0x3d, 0, 0, 0, 0, 0, 0, 0, 0,
+        0xc3, 0x90, 0x33, 0xc0, 0x90, 0xc3)
 
     $originalPath = Join-Path $workPath "original.exe"
     $candidatePath = Join-Path $workPath "candidate.dll"
@@ -380,6 +398,14 @@ try {
     $ambiguousOriginalPath = Join-Path $workPath "ambiguous-original.exe"
     $ambiguousCandidatePath = Join-Path $workPath "ambiguous-candidate.dll"
     $ambiguousObjectPath = Join-Path $workPath "ambiguous.obj"
+    $cmpZeroOriginalPath = Join-Path $workPath "cmp-zero-original.exe"
+    $cmpZeroCandidatePath = Join-Path $workPath "cmp-zero-candidate.dll"
+    $cmpZeroObjectPath = Join-Path $workPath "cmp-zero.obj"
+    $unsupportedZeroOriginalPath = Join-Path $workPath `
+        "unsupported-zero-original.exe"
+    $unsupportedZeroCandidatePath = Join-Path $workPath `
+        "unsupported-zero-candidate.dll"
+    $unsupportedZeroObjectPath = Join-Path $workPath "unsupported-zero.obj"
     $decoratedObjectPath = Join-Path $workPath "decorated.obj"
     $decoratedMapPath = Join-Path $workPath "decorated.map"
     $malformedDumpbinPath = Join-Path $workPath "malformed-dumpbin.ps1"
@@ -403,6 +429,16 @@ try {
     New-PeFixture $ambiguousOriginalPath 0x00400000 $ambiguousOriginalCode
     New-PeFixture $ambiguousCandidatePath 0x10000000 $ambiguousCandidateCode
     New-CoffFixture $ambiguousObjectPath $ambiguousObjectCode `
+        -WithoutRelativeRelocation
+    New-PeFixture $cmpZeroOriginalPath 0x00400000 $cmpZeroOriginalCode
+    New-PeFixture $cmpZeroCandidatePath 0x10000000 $cmpZeroCandidateCode
+    New-CoffFixture $cmpZeroObjectPath $cmpZeroObjectCode `
+        -WithoutRelativeRelocation
+    New-PeFixture $unsupportedZeroOriginalPath 0x00400000 `
+        $unsupportedZeroOriginalCode
+    New-PeFixture $unsupportedZeroCandidatePath 0x10000000 `
+        $unsupportedZeroCandidateCode
+    New-CoffFixture $unsupportedZeroObjectPath $unsupportedZeroObjectCode `
         -WithoutRelativeRelocation
     New-CoffFixture $decoratedObjectPath $objectCode `
         -FunctionSymbol $decoratedSymbol -WithInternalTailLabel
@@ -618,14 +654,69 @@ try {
     Assert-Equal $memoryAlignment.category "paired_address_only" `
         "relocated memory/immediate instruction classification"
 
-    $ambiguousResultsPath = Join-Path $workPath "ambiguous.json"
-    [void](Invoke-ExpectedFailure "ambiguous-relocated-operand" `
-        $ambiguousOriginalPath $ambiguousCandidatePath $mapPath `
-        $ambiguousObjectPath $ambiguousResultsPath `
+    $zeroMov = Invoke-Case "zero-mov" $ambiguousOriginalPath `
+        $ambiguousCandidatePath $mapPath $ambiguousObjectPath
+    Assert-Equal $zeroMov.evidence.summary.paired_address_only_instruction_count 1 `
+        "zero-immediate mov paired address-only count"
+    Assert-Equal $zeroMov.evidence.summary.structural_instruction_count 0 `
+        "zero-immediate mov structural count"
+    $candidateZeroMov = @($zeroMov.evidence.instructions.candidate |
+        Where-Object { $_.offset -eq 0 })[0]
+    Assert-True ($candidateZeroMov.normalized_text -match
+        '^mov dword ptr ds:\[<address:absolute_address_32>\],0$') `
+        "zero-immediate mov did not normalize only the memory address."
+    Assert-Equal $candidateZeroMov.normalized_bytes_pattern `
+        "c7 05 <absolute_address_32:4> 00 00 00 00" `
+        "zero-immediate mov byte pattern"
+    Assert-Equal $candidateZeroMov.operand_classes[0] "memory_address" `
+        "zero-immediate mov destination class"
+    Assert-Equal $candidateZeroMov.operand_classes[1] "immediate" `
+        "zero-immediate mov source class"
+    Assert-Equal $candidateZeroMov.address_operands[0].kind "coff_dir32" `
+        "zero-immediate mov relocation kind"
+    Assert-Equal $candidateZeroMov.address_operands[0].instruction_offset 2 `
+        "zero-immediate mov relocation offset"
+    $zeroMovAlignment = @($zeroMov.evidence.alignment | Where-Object {
+        $_.original_offset -eq 0 -and $_.candidate_offset -eq 0 })[0]
+    Assert-Equal $zeroMovAlignment.category "paired_address_only" `
+        "zero-immediate mov classification"
+
+    $cmpZero = Invoke-Case "cmp-zero" $cmpZeroOriginalPath `
+        $cmpZeroCandidatePath $mapPath $cmpZeroObjectPath
+    Assert-Equal $cmpZero.evidence.summary.paired_address_only_instruction_count 1 `
+        "zero-immediate cmp paired address-only count"
+    Assert-Equal $cmpZero.evidence.summary.structural_instruction_count 0 `
+        "zero-immediate cmp structural count"
+    $candidateCmpZero = @($cmpZero.evidence.instructions.candidate |
+        Where-Object { $_.offset -eq 0 })[0]
+    Assert-True ($candidateCmpZero.normalized_text -match
+        '^cmp dword ptr ds:\[<address:absolute_address_32>\],0$') `
+        "zero-immediate cmp did not normalize only the memory address."
+    Assert-Equal $candidateCmpZero.normalized_bytes_pattern `
+        "83 3d <absolute_address_32:4> 00" `
+        "zero-immediate cmp byte pattern"
+    Assert-Equal $candidateCmpZero.operand_classes[0] "memory_address" `
+        "zero-immediate cmp destination class"
+    Assert-Equal $candidateCmpZero.operand_classes[1] "immediate" `
+        "zero-immediate cmp source class"
+    Assert-Equal $candidateCmpZero.address_operands[0].kind "coff_dir32" `
+        "zero-immediate cmp relocation kind"
+    Assert-Equal $candidateCmpZero.address_operands[0].instruction_offset 2 `
+        "zero-immediate cmp relocation offset"
+    $cmpZeroAlignment = @($cmpZero.evidence.alignment | Where-Object {
+        $_.original_offset -eq 0 -and $_.candidate_offset -eq 0 })[0]
+    Assert-Equal $cmpZeroAlignment.category "paired_address_only" `
+        "zero-immediate cmp classification"
+
+    $unsupportedZeroResultsPath = Join-Path $workPath `
+        "unsupported-zero.json"
+    [void](Invoke-ExpectedFailure "unsupported-zero-relocated-operand" `
+        $unsupportedZeroOriginalPath $unsupportedZeroCandidatePath $mapPath `
+        $unsupportedZeroObjectPath $unsupportedZeroResultsPath `
         '(?s)cannot uniquely.*coff_dir32 relocation.*found 2.*matching numeric operands' `
         $false)
-    Assert-True (-not (Test-Path -LiteralPath $ambiguousResultsPath)) `
-        "ambiguous relocated operand wrote JSON evidence."
+    Assert-True (-not (Test-Path -LiteralPath $unsupportedZeroResultsPath)) `
+        "unsupported zero-valued relocated operand wrote JSON evidence."
 
     $unpaired = Invoke-Case "unpaired" $originalPath $candidatePath $mapPath `
         $unpairedObjectPath
@@ -638,7 +729,7 @@ try {
     Assert-True ($unpairedMov.category -ne "paired_address_only") `
         "an unpaired relocation was incorrectly normalized as address-only."
 
-    Write-Host "PASS diff-symbol-disasm contract: verified decorated labels and internal continuations stay in-function; malformed/ambiguous labels, operand mappings, and later symbols fail closed; relocated memory operands preserve immediates; raw evidence and normalization contracts hold."
+    Write-Host "PASS diff-symbol-disasm contract: verified decorated labels and internal continuations stay in-function; malformed labels, unsupported operand mappings, and later symbols fail closed; encoded memory roles disambiguate zero-valued addresses from zero immediates; relocated memory operands preserve immediates; raw evidence and normalization contracts hold."
 } finally {
     if (Test-Path -LiteralPath $workPath -PathType Container) {
         Remove-Item -LiteralPath $workPath -Recurse -Force
