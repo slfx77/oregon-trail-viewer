@@ -404,6 +404,8 @@ void FUN_00401010(void)
             hard_diff_count = "2"; compared_bytes = "12"
             baseline_original_sha256 = ("4" * 64)
             baseline_candidate_sha256 = ("5" * 64)
+            baseline_candidate_object = "contract.obj"
+            baseline_candidate_object_sha256 = ("6" * 64)
             baseline_candidate_function_sha256 = ("3" * 64)
             diagnostic_note = "Synthetic diagnostic."
             reason = "Below permanent-freeze evidence threshold."

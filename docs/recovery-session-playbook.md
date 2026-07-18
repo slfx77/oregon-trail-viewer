@@ -322,15 +322,23 @@ a lane, record:
 The `frozen-wip.csv` entry also records `freeze_date`, diagnostic note, reason,
 and revisit condition, then binds that record to evidence/source paths and
 SHA-256 hashes, the baseline original hash, the schema-4 mask-aware
-per-function candidate hash (`baseline_candidate_function_sha256`),
-`strict-linked` hard-difference and compared-byte counts, and at least eight
-meaningful variants. `baseline_candidate_sha256` is historical whole-file
-provenance/diagnostic context only; promotions elsewhere may change it. The
-scanner fails closed when a stable binding or strict residual drifts, or when
-the verifier now marks the row promotion-ready. Review and
-deliberately refresh or unfreeze the entry. A row with fewer than eight
-variants may stay in the ledger as `frozen=false`, but the variant-count
-stop-loss does not justify freezing it.
+per-function candidate hash (`baseline_candidate_function_sha256`), the
+map-resolved candidate object name and raw object hash
+(`baseline_candidate_object` and
+`baseline_candidate_object_sha256`), `strict-linked` hard-difference and
+compared-byte counts, and at least eight meaningful variants. The object hash,
+source hash, original hash, and compared-byte mask coverage are the stable
+freeze gates. VC4 emits the recovery objects deterministically, while
+unrelated link-layout changes can alter an unmasked linked address operand
+without changing the object; that can change both the linked function hash and
+the number of differing linked bytes. `baseline_candidate_sha256`,
+`baseline_candidate_function_sha256`, and `hard_diff_count` therefore remain
+visible historical provenance diagnostics rather than freeze gates. A changed
+object, source, original, or compared-byte count still fails closed, as does a
+verifier result that is now promotion-ready. Review and deliberately refresh
+or unfreeze the entry. A row with fewer than eight variants may stay in the
+ledger as `frozen=false`, but the variant-count stop-loss does not justify
+freezing it.
 
 Being one or three bytes away is not itself a revisit condition. A deterministic
 VC4 register-allocation or scheduling plateau remains frozen until new evidence

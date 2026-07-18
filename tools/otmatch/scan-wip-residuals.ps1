@@ -273,6 +273,55 @@ function Get-MaskedByteSha256Hex([byte[]]$Bytes, [bool[]]$Mask) {
     }
 }
 
+function Resolve-CandidateObjectEvidence(
+    $VerifierRow,
+    [string]$ExpectedObjectName,
+    [string]$Name) {
+
+    $resolvedObjectName = (Get-CsvField `
+        $VerifierRow "candidate_object").Trim()
+    if ($resolvedObjectName -cne $ExpectedObjectName) {
+        throw ("Frozen-WIP row '$Name' candidate object changed: recorded " +
+            "'$ExpectedObjectName', current '$resolvedObjectName'.")
+    }
+    if ([string]::IsNullOrWhiteSpace($resolvedObjectName) -or
+        [System.IO.Path]::IsPathRooted($resolvedObjectName) -or
+        $resolvedObjectName -cne [System.IO.Path]::GetFileName(
+            $resolvedObjectName) -or
+        [System.IO.Path]::GetExtension($resolvedObjectName) -ine ".obj") {
+        throw ("Frozen-WIP row '$Name' candidate object must be a " +
+            "basename-only .obj file name.")
+    }
+
+    $candidatePath = (Get-CsvField $VerifierRow "candidate_path").Trim()
+    if ([string]::IsNullOrWhiteSpace($candidatePath)) {
+        throw "Frozen-WIP row '$Name' verifier candidate_path is missing."
+    }
+    $candidateFullPath = (Resolve-Path -LiteralPath $candidatePath).Path
+    $candidateDirectory = [System.IO.Path]::GetFullPath(
+        (Split-Path -Parent $candidateFullPath)).TrimEnd('\', '/')
+    $objectPath = [System.IO.Path]::GetFullPath(
+        (Join-Path $candidateDirectory $resolvedObjectName))
+    $candidatePrefix = $candidateDirectory +
+        [System.IO.Path]::DirectorySeparatorChar
+    if (-not $objectPath.StartsWith(
+            $candidatePrefix,
+            [System.StringComparison]::OrdinalIgnoreCase)) {
+        throw ("Frozen-WIP row '$Name' candidate object escapes the " +
+            "candidate image directory.")
+    }
+    if (-not (Test-Path -LiteralPath $objectPath -PathType Leaf)) {
+        throw ("Frozen-WIP row '$Name' candidate object was not found at " +
+            "'$objectPath'.")
+    }
+
+    return [pscustomobject]@{
+        Name = $resolvedObjectName
+        Path = $objectPath
+        Sha256 = Get-FileSha256Hex $objectPath
+    }
+}
+
 function Resolve-FrozenEvidenceFile(
     [string]$RecordedPath,
     [string]$RecordedSha256,
@@ -1208,6 +1257,8 @@ if ($null -ne $frozenFullPath) {
         $boundComparedBytes = $null
         $baselineOriginalSha256 = ""
         $baselineCandidateSha256 = ""
+        $baselineCandidateObject = ""
+        $baselineCandidateObjectSha256 = ""
         $baselineCandidateFunctionSha256 = ""
         $diagnosticNote = (Get-CsvField $metadata "diagnostic_note").Trim()
         if ($frozen) {
@@ -1269,6 +1320,11 @@ if ($null -ne $frozenFullPath) {
                 Get-CsvField $metadata "baseline_original_sha256").Trim().ToLowerInvariant()
             $baselineCandidateSha256 = (
                 Get-CsvField $metadata "baseline_candidate_sha256").Trim().ToLowerInvariant()
+            $baselineCandidateObject = (
+                Get-CsvField $metadata "baseline_candidate_object").Trim()
+            $baselineCandidateObjectSha256 = (
+                Get-CsvField $metadata `
+                    "baseline_candidate_object_sha256").Trim().ToLowerInvariant()
             $baselineCandidateFunctionSha256 = (
                 Get-CsvField $metadata `
                     "baseline_candidate_function_sha256").Trim().ToLowerInvariant()
@@ -1277,6 +1333,19 @@ if ($null -ne $frozenFullPath) {
             }
             if ($baselineCandidateSha256 -notmatch '^[0-9a-f]{64}$') {
                 throw "Frozen-WIP row '$metadataName' has an invalid baseline candidate SHA-256."
+            }
+            if ([string]::IsNullOrWhiteSpace($baselineCandidateObject) -or
+                [System.IO.Path]::IsPathRooted($baselineCandidateObject) -or
+                $baselineCandidateObject -cne [System.IO.Path]::GetFileName(
+                    $baselineCandidateObject) -or
+                [System.IO.Path]::GetExtension(
+                    $baselineCandidateObject) -ine ".obj") {
+                throw ("Frozen-WIP row '$metadataName' must bind a " +
+                    "basename-only baseline_candidate_object .obj file.")
+            }
+            if ($baselineCandidateObjectSha256 -notmatch '^[0-9a-f]{64}$') {
+                throw ("Frozen-WIP row '$metadataName' has an invalid " +
+                    "baseline_candidate_object_sha256.")
             }
             if ($baselineCandidateFunctionSha256 -notmatch '^[0-9a-f]{64}$') {
                 throw ("Frozen-WIP row '$metadataName' must bind a valid " +
@@ -1302,6 +1371,8 @@ if ($null -ne $frozenFullPath) {
             BoundComparedBytes = $boundComparedBytes
             BaselineOriginalSha256 = $baselineOriginalSha256
             BaselineCandidateSha256 = $baselineCandidateSha256
+            BaselineCandidateObject = $baselineCandidateObject
+            BaselineCandidateObjectSha256 = $baselineCandidateObjectSha256
             BaselineCandidateFunctionSha256 = $baselineCandidateFunctionSha256
             DiagnosticNote = $diagnosticNote
         }
@@ -1777,6 +1848,7 @@ foreach ($row in $wipRows) {
     $hardDiffCount = $maxDiagnosticDiff
     $maskBytes = 0
     $candidateFunctionSha256 = ""
+    $candidateObjectEvidence = $null
     $hasCandidateLocator = -not [string]::IsNullOrWhiteSpace(
         (Get-CsvField $row "candidate_rva")) -or
         -not [string]::IsNullOrWhiteSpace((Get-CsvField $row "candidate_va")) -or
@@ -1847,19 +1919,19 @@ foreach ($row in $wipRows) {
             throw ("Frozen-WIP row '$name' baseline original SHA-256 does not " +
                 "match the selected original image.")
         }
-        if ($frozenMetadata.BaselineCandidateFunctionSha256 -cne
-                $candidateFunctionSha256) {
-            throw ("Frozen-WIP row '$name' candidate function SHA-256 changed. " +
-                "The whole-file baseline hash is provenance only; review and " +
-                "refresh the function-bound freeze evidence.")
+        $candidateObjectEvidence = Resolve-CandidateObjectEvidence `
+            $verifier $frozenMetadata.BaselineCandidateObject $name
+        if ($frozenMetadata.BaselineCandidateObjectSha256 -cne
+                $candidateObjectEvidence.Sha256) {
+            throw ("Frozen-WIP row '$name' candidate object SHA-256 changed. " +
+                "Review and refresh the object-bound freeze evidence.")
         }
-        if ([int64]$frozenMetadata.BoundHardDiffCount -ne [int64]$hardDiffCount -or
-            [int64]$frozenMetadata.BoundComparedBytes -ne [int64]$hardComparedBytes) {
-            throw ("Frozen-WIP row '$name' strict residual changed: recorded " +
-                "{0}/{1}, current {2}/{3}. Review and refresh the freeze evidence." -f
-                $frozenMetadata.BoundHardDiffCount,
+        if ([int64]$frozenMetadata.BoundComparedBytes -ne
+                [int64]$hardComparedBytes) {
+            throw (("Frozen-WIP row '$name' compared-byte coverage changed: " +
+                "recorded {0}, current {1}. Review the manifest mask and " +
+                "refresh the freeze evidence.") -f
                 $frozenMetadata.BoundComparedBytes,
-                $hardDiffCount,
                 $hardComparedBytes)
         }
     }
@@ -2187,6 +2259,19 @@ foreach ($row in $wipRows) {
         } else {
             ""
         }
+        BoundHardDiffCountMatches = if ($null -ne $frozenMetadata -and
+            $hardDiffCount -ne $maxDiagnosticDiff) {
+            [int64]$frozenMetadata.BoundHardDiffCount -eq [int64]$hardDiffCount
+        } else {
+            ""
+        }
+        BoundComparedBytesMatches = if ($null -ne $frozenMetadata -and
+            $hardDiffCount -ne $maxDiagnosticDiff) {
+            [int64]$frozenMetadata.BoundComparedBytes -eq
+                [int64]$hardComparedBytes
+        } else {
+            ""
+        }
         BaselineOriginalSha256 = if ($null -ne $frozenMetadata) {
             $frozenMetadata.BaselineOriginalSha256
         } else {
@@ -2197,17 +2282,61 @@ foreach ($row in $wipRows) {
         } else {
             ""
         }
+        BaselineCandidateObject = if ($null -ne $frozenMetadata) {
+            $frozenMetadata.BaselineCandidateObject
+        } else {
+            ""
+        }
+        BaselineCandidateObjectSha256 = if ($null -ne $frozenMetadata) {
+            $frozenMetadata.BaselineCandidateObjectSha256
+        } else {
+            ""
+        }
         BaselineCandidateFunctionSha256 = if ($null -ne $frozenMetadata) {
             $frozenMetadata.BaselineCandidateFunctionSha256
         } else {
             ""
         }
         CurrentCandidateFileSha256 = $scannerCandidateSha256
+        CurrentCandidateObject = if ($null -ne $candidateObjectEvidence) {
+            $candidateObjectEvidence.Name
+        } else {
+            ""
+        }
+        CurrentCandidateObjectPath = if ($null -ne $candidateObjectEvidence) {
+            $candidateObjectEvidence.Path
+        } else {
+            ""
+        }
+        CurrentCandidateObjectSha256 = if ($null -ne $candidateObjectEvidence) {
+            $candidateObjectEvidence.Sha256
+        } else {
+            ""
+        }
         CurrentCandidateFunctionSha256 = $candidateFunctionSha256
         BaselineCandidateFileMatches = if ($null -ne $frozenMetadata -and
             -not [string]::IsNullOrWhiteSpace(
                 $frozenMetadata.BaselineCandidateSha256)) {
             $frozenMetadata.BaselineCandidateSha256 -ceq $scannerCandidateSha256
+        } else {
+            ""
+        }
+        BaselineCandidateObjectMatches = if (
+            $null -ne $frozenMetadata -and
+            $null -ne $candidateObjectEvidence) {
+            $frozenMetadata.BaselineCandidateObject -ceq
+                $candidateObjectEvidence.Name -and
+                $frozenMetadata.BaselineCandidateObjectSha256 -ceq
+                    $candidateObjectEvidence.Sha256
+        } else {
+            ""
+        }
+        BaselineCandidateFunctionMatches = if (
+            $null -ne $frozenMetadata -and
+            -not [string]::IsNullOrWhiteSpace(
+                $frozenMetadata.BaselineCandidateFunctionSha256)) {
+            $frozenMetadata.BaselineCandidateFunctionSha256 -ceq
+                $candidateFunctionSha256
         } else {
             ""
         }

@@ -227,6 +227,8 @@ try {
     $originalPath = Join-Path $workPath "original.exe"
     $candidatePath = Join-Path $workPath "candidate.exe"
     $mapPath = Join-Path $workPath "candidate.map"
+    $candidateObjectName = "src_otwin_app_general_helpers.obj"
+    $candidateObjectPath = Join-Path $workPath $candidateObjectName
     $manifestPath = Join-Path $workPath "manifest.csv"
     $metricsPath = Join-Path $workPath "metrics.csv"
     $verifierPath = Join-Path $workPath "verifier.csv"
@@ -260,6 +262,9 @@ try {
         0x1050 = [byte[]](7, 7, 8, 7)
     }
     [System.IO.File]::WriteAllText($mapPath, " Preferred load address is 00400000")
+    [System.IO.File]::WriteAllBytes(
+        $candidateObjectPath,
+        [byte[]](0x4c, 0x01, 0x00, 0x00, 0x2e, 0x74, 0x65, 0x78, 0x74))
 
     $manifest = @(
         [pscustomobject][ordered]@{
@@ -423,6 +428,7 @@ try {
     $manifestSha = Get-FileSha256 $manifestPath
     $originalSha = Get-FileSha256 $originalPath
     $candidateSha = Get-FileSha256 $candidatePath
+    $candidateObjectSha = Get-FileSha256 $candidateObjectPath
     $mapSha = Get-FileSha256 $mapPath
     $frozenEvidenceSha = Get-FileSha256 $frozenEvidencePath
     $frozenSourceSha = Get-FileSha256 $frozenSourcePath
@@ -449,6 +455,8 @@ try {
             meaningful_variant_count = ""; residual_kind = ""
             hard_diff_count = ""; compared_bytes = ""
             baseline_original_sha256 = ""; baseline_candidate_sha256 = ""
+            baseline_candidate_object = ""
+            baseline_candidate_object_sha256 = ""
             baseline_candidate_function_sha256 = ""
             diagnostic_note = ""
             reason = ""; revisit_condition = ""
@@ -463,6 +471,8 @@ try {
             meaningful_variant_count = ""; residual_kind = ""
             hard_diff_count = ""; compared_bytes = ""
             baseline_original_sha256 = ""; baseline_candidate_sha256 = ""
+            baseline_candidate_object = ""
+            baseline_candidate_object_sha256 = ""
             baseline_candidate_function_sha256 = ""
             diagnostic_note = ""
             reason = ""; revisit_condition = ""
@@ -481,6 +491,8 @@ try {
             hard_diff_count = "1"; compared_bytes = "4"
             baseline_original_sha256 = $originalSha
             baseline_candidate_sha256 = $candidateSha
+            baseline_candidate_object = $candidateObjectName
+            baseline_candidate_object_sha256 = $candidateObjectSha
             baseline_candidate_function_sha256 = $candidateFunctionHashes["OtFrozenResidual"]
             diagnostic_note = "Bound synthetic strict-linked residual."
             reason = "Synthetic allocator plateau."
@@ -496,6 +508,8 @@ try {
             meaningful_variant_count = ""; residual_kind = ""
             hard_diff_count = ""; compared_bytes = ""
             baseline_original_sha256 = ""; baseline_candidate_sha256 = ""
+            baseline_candidate_object = ""
+            baseline_candidate_object_sha256 = ""
             baseline_candidate_function_sha256 = ""
             diagnostic_note = ""
             reason = ""; revisit_condition = ""
@@ -825,12 +839,24 @@ try {
     Assert-Equal $frozen.HardDiffCount 1 "Frozen current strict residual"
     Assert-Equal $frozen.BoundHardDiffCount 1 "Frozen bound strict residual"
     Assert-Equal $frozen.BoundComparedBytes 4 "Frozen bound compared bytes"
+    Assert-Equal $frozen.BoundHardDiffCountMatches "True" `
+        "Initial linked residual-count provenance"
+    Assert-Equal $frozen.BoundComparedBytesMatches "True" `
+        "Initial compared-byte coverage binding"
     Assert-Equal $frozen.MeaningfulVariantCount 8 "Frozen stop-loss evidence"
     Assert-Equal $frozen.ResidualKind "strict-linked" "Frozen residual kind"
     Assert-Equal $frozen.EvidencePath $frozenEvidencePath "Frozen evidence path"
     Assert-Equal $frozen.EvidenceSha256 $frozenEvidenceSha "Frozen evidence SHA-256"
     Assert-Equal $frozen.SourcePath $frozenSourcePath "Frozen source path"
     Assert-Equal $frozen.SourceSha256 $frozenSourceSha "Frozen source SHA-256"
+    Assert-Equal $frozen.BaselineCandidateObject $candidateObjectName `
+        "Frozen candidate-object name"
+    Assert-Equal $frozen.BaselineCandidateObjectSha256 $candidateObjectSha `
+        "Frozen candidate-object identity"
+    Assert-Equal $frozen.CurrentCandidateObject $candidateObjectName `
+        "Current candidate-object name"
+    Assert-Equal $frozen.CurrentCandidateObjectSha256 $candidateObjectSha `
+        "Current candidate-object identity"
     Assert-Equal $frozen.BaselineCandidateFunctionSha256 `
         $candidateFunctionHashes["OtFrozenResidual"] `
         "Frozen candidate-function identity"
@@ -839,6 +865,10 @@ try {
         "Current candidate-function identity"
     Assert-Equal $frozen.BaselineCandidateFileMatches "True" `
         "Initial whole-file provenance diagnostic"
+    Assert-Equal $frozen.BaselineCandidateObjectMatches "True" `
+        "Initial candidate-object stable binding"
+    Assert-Equal $frozen.BaselineCandidateFunctionMatches "True" `
+        "Initial linked-function provenance diagnostic"
     Assert-Equal $frozen.PortfolioSelected "False" "Frozen portfolio exclusion"
     Assert-Equal $frozen.Readiness "blocked" "Frozen readiness diagnostic"
     Assert-True (-not [string]::IsNullOrWhiteSpace($frozen.RevisitCondition)) `
@@ -1327,6 +1357,51 @@ try {
         -ExpectedExitCode 1 `
         -ExpectedOutput "recorded evidence SHA-256 changed"
 
+    $invalidObjectHashFrozenPath = Join-Path $workPath `
+        "invalid-object-hash-frozen.csv"
+    $invalidObjectHashFrozen = @(Import-Csv -LiteralPath $frozenPath)
+    ($invalidObjectHashFrozen | Where-Object {
+        $_.name -eq "OtFrozenResidual"
+    }).baseline_candidate_object_sha256 = ""
+    $invalidObjectHashFrozen | Export-Csv `
+        -LiteralPath $invalidObjectHashFrozenPath -NoTypeInformation -Encoding UTF8
+    Invoke-ScannerCase -Name "invalid-frozen-object-hash" `
+        -CaseManifestPath $manifestPath -CaseMetricsPath $metricsPath `
+        -CaseOutputPath (Join-Path $outputRoot "invalid-object-hash-output") `
+        -CaseFrozenPath $invalidObjectHashFrozenPath `
+        -ExpectedExitCode 1 `
+        -ExpectedOutput "invalid baseline_candidate_object_sha256"
+
+    $objectNameDriftFrozenPath = Join-Path $workPath `
+        "object-name-drift-frozen.csv"
+    $objectNameDriftFrozen = @(Import-Csv -LiteralPath $frozenPath)
+    ($objectNameDriftFrozen | Where-Object {
+        $_.name -eq "OtFrozenResidual"
+    }).baseline_candidate_object = "different.obj"
+    $objectNameDriftFrozen | Export-Csv `
+        -LiteralPath $objectNameDriftFrozenPath -NoTypeInformation -Encoding UTF8
+    Invoke-ScannerCase -Name "frozen-object-name-drift" `
+        -CaseManifestPath $manifestPath -CaseMetricsPath $metricsPath `
+        -CaseOutputPath (Join-Path $outputRoot "object-name-drift-output") `
+        -CaseFrozenPath $objectNameDriftFrozenPath `
+        -ExpectedExitCode 1 `
+        -ExpectedOutput "candidate object changed"
+
+    $objectTraversalFrozenPath = Join-Path $workPath `
+        "object-traversal-frozen.csv"
+    $objectTraversalFrozen = @(Import-Csv -LiteralPath $frozenPath)
+    ($objectTraversalFrozen | Where-Object {
+        $_.name -eq "OtFrozenResidual"
+    }).baseline_candidate_object = "..\outside.obj"
+    $objectTraversalFrozen | Export-Csv `
+        -LiteralPath $objectTraversalFrozenPath -NoTypeInformation -Encoding UTF8
+    Invoke-ScannerCase -Name "frozen-object-path-traversal" `
+        -CaseManifestPath $manifestPath -CaseMetricsPath $metricsPath `
+        -CaseOutputPath (Join-Path $outputRoot "object-traversal-output") `
+        -CaseFrozenPath $objectTraversalFrozenPath `
+        -ExpectedExitCode 1 `
+        -ExpectedOutput "basename-only baseline_candidate_object"
+
     $staleResidualFrozenPath = Join-Path $workPath "stale-residual-frozen.csv"
     $staleResidualFrozen = @(Import-Csv -LiteralPath $frozenPath)
     ($staleResidualFrozen | Where-Object {
@@ -1334,12 +1409,34 @@ try {
     }).hard_diff_count = "2"
     $staleResidualFrozen | Export-Csv -LiteralPath $staleResidualFrozenPath `
         -NoTypeInformation -Encoding UTF8
-    Invoke-ScannerCase -Name "stale-frozen-residual" `
+    $staleResidualOutput = Join-Path $outputRoot "stale-frozen-residual-output"
+    Invoke-ScannerCase -Name "linked-residual-count-is-provenance" `
         -CaseManifestPath $manifestPath -CaseMetricsPath $metricsPath `
-        -CaseOutputPath (Join-Path $outputRoot "stale-frozen-residual-output") `
+        -CaseOutputPath $staleResidualOutput `
         -CaseFrozenPath $staleResidualFrozenPath `
+        -ExpectedExitCode 0 `
+        -ExpectedOutput "Portfolio selected:"
+    $staleResidualDashboard = Import-Csv -LiteralPath (
+        Join-Path $staleResidualOutput "wip-residual-dashboard.csv") |
+        Where-Object { $_.name -eq "OtFrozenResidual" }
+    Assert-Equal $staleResidualDashboard.BoundHardDiffCountMatches "False" `
+        "Linked residual-count provenance drift was not exposed"
+    Assert-Equal $staleResidualDashboard.BaselineCandidateObjectMatches "True" `
+        "Linked residual-count drift lost its stable object binding"
+
+    $staleCoverageFrozenPath = Join-Path $workPath "stale-coverage-frozen.csv"
+    $staleCoverageFrozen = @(Import-Csv -LiteralPath $frozenPath)
+    ($staleCoverageFrozen | Where-Object {
+        $_.name -eq "OtFrozenResidual"
+    }).compared_bytes = "3"
+    $staleCoverageFrozen | Export-Csv -LiteralPath $staleCoverageFrozenPath `
+        -NoTypeInformation -Encoding UTF8
+    Invoke-ScannerCase -Name "stale-frozen-compared-byte-coverage" `
+        -CaseManifestPath $manifestPath -CaseMetricsPath $metricsPath `
+        -CaseOutputPath (Join-Path $outputRoot "stale-coverage-output") `
+        -CaseFrozenPath $staleCoverageFrozenPath `
         -ExpectedExitCode 1 `
-        -ExpectedOutput "strict residual changed: recorded 2/4, current 1/4"
+        -ExpectedOutput "compared-byte coverage changed: recorded 3, current 4"
 
     $historicalBinaryFrozenPath = Join-Path $workPath "historical-binary-frozen.csv"
     $historicalBinaryFrozen = @(Import-Csv -LiteralPath $frozenPath)
@@ -1399,11 +1496,69 @@ try {
     Assert-Equal $metadataOnlyFrozen.CurrentCandidateFunctionSha256 `
         $candidateFunctionHashes["OtFrozenResidual"] `
         "Link metadata changed the stable function identity"
+    Assert-Equal $metadataOnlyFrozen.BaselineCandidateObjectMatches "True" `
+        "Link metadata changed the stable object binding"
 
-    $codeDriftCandidatePath = Join-Path $workPath "code-drift-candidate.exe"
+    # A relink may alter the value of an already-differing address operand
+    # while the compiled object and strict residual stay unchanged.  That
+    # linked-function hash is provenance, not a stable freeze identity.
+    $relinkedCandidatePath = Join-Path $workPath "relinked-candidate.exe"
+    $relinkedCandidateBytes = [System.IO.File]::ReadAllBytes($candidatePath)
+    $relinkedCandidateBytes[0x222] = 42
+    $relinkedCandidateBytes[0x223] = 10
+    [System.IO.File]::WriteAllBytes(
+        $relinkedCandidatePath, $relinkedCandidateBytes)
+    $relinkedVerifierPath = Join-Path $workPath "relinked-verifier.csv"
+    $relinkedVerifier = @(Import-Csv -LiteralPath $verifierPath)
+    $relinkedCandidateSha = Get-FileSha256 $relinkedCandidatePath
+    foreach ($row in $relinkedVerifier) {
+        $row.candidate_path = $relinkedCandidatePath
+        $row.candidate_file_sha256 = $relinkedCandidateSha
+    }
+    ($relinkedVerifier | Where-Object {
+        $_.name -eq "OtFrozenResidual"
+    }).candidate_sha256 = Get-ByteArraySha256 ([byte[]](5, 6, 42, 10))
+    $relinkedVerifier | Export-Csv -LiteralPath $relinkedVerifierPath `
+        -NoTypeInformation -Encoding UTF8
+    $relinkedSummaryPath = Join-Path $workPath "relinked-summary.json"
+    $relinkedSummary = Get-Content -LiteralPath $progressSummaryPath -Raw |
+        ConvertFrom-Json
+    $relinkedSummary.inputs.verifier_results.path = $relinkedVerifierPath
+    $relinkedSummary.inputs.verifier_results.sha256 = `
+        Get-FileSha256 $relinkedVerifierPath
+    $relinkedSummary | ConvertTo-Json -Depth 12 |
+        Set-Content -LiteralPath $relinkedSummaryPath -Encoding UTF8
+    $relinkedOutput = Join-Path $outputRoot "relinked-output"
+    Invoke-ScannerCase -Name "linked-relocation-value-change" `
+        -CaseManifestPath $manifestPath -CaseMetricsPath $metricsPath `
+        -CaseOutputPath $relinkedOutput `
+        -CaseCandidatePath $relinkedCandidatePath `
+        -CaseVerifierPath $relinkedVerifierPath `
+        -CaseProgressSummaryPath $relinkedSummaryPath `
+        -ExpectedExitCode 0 -ExpectedOutput "Portfolio selected:"
+    $relinkedFrozen = Import-Csv -LiteralPath (
+        Join-Path $relinkedOutput "wip-residual-dashboard.csv") |
+        Where-Object { $_.name -eq "OtFrozenResidual" }
+    Assert-Equal $relinkedFrozen.HardDiffCount 2 `
+        "Relink fixture did not change the linked residual count"
+    Assert-Equal $relinkedFrozen.BaselineCandidateObjectMatches "True" `
+        "Relink lost the stable candidate-object binding"
+    Assert-Equal $relinkedFrozen.BoundHardDiffCountMatches "False" `
+        "Relink did not expose the residual-count provenance change"
+    Assert-Equal $relinkedFrozen.BaselineCandidateFunctionMatches "False" `
+        "Relink did not expose the linked-function provenance change"
+
+    $codeDriftDirectory = Join-Path $workPath "code-drift"
+    [void][System.IO.Directory]::CreateDirectory($codeDriftDirectory)
+    $codeDriftCandidatePath = Join-Path $codeDriftDirectory `
+        "code-drift-candidate.exe"
     $codeDriftCandidateBytes = [System.IO.File]::ReadAllBytes($candidatePath)
     $codeDriftCandidateBytes[0x223] = 10
     [System.IO.File]::WriteAllBytes($codeDriftCandidatePath, $codeDriftCandidateBytes)
+    $codeDriftObjectPath = Join-Path $codeDriftDirectory $candidateObjectName
+    $codeDriftObjectBytes = [System.IO.File]::ReadAllBytes($candidateObjectPath)
+    $codeDriftObjectBytes[0] = $codeDriftObjectBytes[0] -bxor 1
+    [System.IO.File]::WriteAllBytes($codeDriftObjectPath, $codeDriftObjectBytes)
     $codeDriftVerifierPath = Join-Path $workPath "code-drift-verifier.csv"
     $codeDriftVerifier = @(Import-Csv -LiteralPath $verifierPath)
     $codeDriftCandidateSha = Get-FileSha256 $codeDriftCandidatePath
@@ -1424,14 +1579,14 @@ try {
         Get-FileSha256 $codeDriftVerifierPath
     $codeDriftSummary | ConvertTo-Json -Depth 12 |
         Set-Content -LiteralPath $codeDriftSummaryPath -Encoding UTF8
-    Invoke-ScannerCase -Name "candidate-function-code-drift" `
+    Invoke-ScannerCase -Name "candidate-object-code-drift" `
         -CaseManifestPath $manifestPath -CaseMetricsPath $metricsPath `
         -CaseOutputPath (Join-Path $outputRoot "code-drift-output") `
         -CaseCandidatePath $codeDriftCandidatePath `
         -CaseVerifierPath $codeDriftVerifierPath `
         -CaseProgressSummaryPath $codeDriftSummaryPath `
         -ExpectedExitCode 1 `
-        -ExpectedOutput "candidate function SHA-256 changed"
+        -ExpectedOutput "candidate object SHA-256 changed"
 
     $promotionVerifierPath = Join-Path $workPath "promotion-verifier.csv"
     $promotionVerifier = @(Import-Csv -LiteralPath $verifierPath)

@@ -1370,6 +1370,12 @@ if (-not [string]::IsNullOrWhiteSpace($FrozenWipPath)) {
             evidence_sha256 = $frozenEvidence.Sha256
             source_path = $frozenSource.DisplayPath
             source_sha256 = $frozenSource.Sha256
+            baseline_candidate_object = (Get-CsvField $frozenRow `
+                "baseline_candidate_object").Trim()
+            baseline_candidate_object_sha256 = (Get-CsvField $frozenRow `
+                "baseline_candidate_object_sha256").Trim().ToLowerInvariant()
+            baseline_candidate_function_sha256 = (Get-CsvField $frozenRow `
+                "baseline_candidate_function_sha256").Trim().ToLowerInvariant()
             reason = (Get-CsvField $frozenRow "reason").Trim()
             revisit_condition = (Get-CsvField $frozenRow `
                 "revisit_condition").Trim()
