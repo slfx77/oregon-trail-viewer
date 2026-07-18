@@ -40,3 +40,35 @@ before `+0x18`, or a visibility spelling that both emits immediate-push
 branches and scores below 2,975 hard differences. Four variants do not meet
 the repository's eight-variant threshold for a formal whole-lane freeze, so
 other evidence-backed hypotheses remain allowed.
+
+## Retained uninitialized POD workspace (`55pct-v8`)
+
+The revisit condition above produced a stronger WIP base. The shared POD-only
+message workspace is now function-scoped without initializers, while the audio
+name, suffix, and page-number arrays remain initialized inside the play branch.
+This preserves the original message load and comparison at `+0x18/+0x21` and
+recovers the original `sub esp,0ACh` frame without emitting any setup before
+dispatch. The three-byte page-number buffer is sufficient for the 73-page
+guide book, including its terminator.
+
+The full maskless linked residual improves from `2,974/3,692` to
+`2,787/3,692` hard differences. On the strictly shared 3,660-byte
+complete-instruction prefix, the diagnostic structural comparison improves:
+
+- exact instructions: `80 -> 151`;
+- address-only pairs: `14 -> 40`;
+- structural records: `1,013 -> 922`;
+- drifted alignments: `810 -> 717`; and
+- maximum drift: `64 -> 50`.
+
+The final 32 bytes are excluded only from that instruction-shape diagnostic
+because the two streams do not share a complete-instruction boundary there;
+the authoritative byte comparison still covers all 3,692 bytes. The retained
+source SHA-256 is
+`3efded89b437e2df8e670cfd782d8c4412cb6a2ccbca26ffbf68f5e84cae5edc`.
+Evidence and non-trusting restoration records are under
+`artifacts/otmatch/sessions/55pct-v8/lanes/guidebook-workspace-pod/`.
+
+This remains broad Product C++ WIP and receives no coverage credit. Promotion
+still requires a complete zero-hard-residual comparison and the normal strict
+verification gates.

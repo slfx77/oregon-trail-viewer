@@ -322,11 +322,18 @@ extern "C" long __stdcall OtGuideBookDialogProc_00409e50_RealCpp(
     unsigned int wparam,
     long lparam)
 {
+    GuideBookDialogState_00409e50_Proposal* state;
+    OtGuideRect dialog_rect;
+    OtGuidePoint parent_center;
+    OtGuideRect parent_rect;
+    OtGuideRect saved_rect;
+    OtGuideRect update_rect;
+    OtGuidePaintStruct paint;
+
     switch (message) {
     case 2: {
-        GuideBookDialogState_00409e50_Proposal* state =
-            (GuideBookDialogState_00409e50_Proposal*)GetWindowLongA(dialog, 8);
-        OtGuideRect dialog_rect;
+        state = (GuideBookDialogState_00409e50_Proposal*)
+            GetWindowLongA(dialog, 8);
 
         GetWindowRect(dialog, &dialog_rect);
         g_sharedModelessDialogWindow_004390cc = 0;
@@ -350,8 +357,6 @@ extern "C" long __stdcall OtGuideBookDialogProc_00409e50_RealCpp(
         return 1;
 
     case 0x0f: {
-        OtGuidePaintStruct paint;
-
         g_appBusyCursorActive_Product_004034d0 = 1;
         SetCursor(LoadCursorA(0, (OtGuideResourceName)0x7f02));
         BeginPaint(dialog, &paint);
@@ -362,7 +367,6 @@ extern "C" long __stdcall OtGuideBookDialogProc_00409e50_RealCpp(
     }
 
     case 0x14: {
-        OtGuideRect update_rect;
         OtGuideHandle dc = (OtGuideHandle)wparam;
 
         SelectPalette(dc, g_gamePalette, 0);
@@ -382,8 +386,8 @@ extern "C" long __stdcall OtGuideBookDialogProc_00409e50_RealCpp(
             (OtGuideHandle)wparam);
 
     case 0x2b: {
-        GuideBookDialogState_00409e50_Proposal* state =
-            (GuideBookDialogState_00409e50_Proposal*)GetWindowLongA(dialog, 8);
+        state = (GuideBookDialogState_00409e50_Proposal*)
+            GetWindowLongA(dialog, 8);
         OtGuideDrawItemStruct* draw = (OtGuideDrawItemStruct*)lparam;
 
         SelectPalette(draw->dc, g_gamePalette, 0);
@@ -469,13 +473,8 @@ extern "C" long __stdcall OtGuideBookDialogProc_00409e50_RealCpp(
     }
 
     case 0x110: {
-        OtGuideRect dialog_rect;
-        OtGuideRect saved_rect;
-        OtGuideRect parent_rect;
-        OtGuidePoint parent_center;
         unsigned int dialog_unit_width;
         unsigned int dialog_unit_height;
-        GuideBookDialogState_00409e50_Proposal* state;
 
         g_appBusyCursorActive_Product_004034d0 = 1;
         SetCursor(LoadCursorA(0, (OtGuideResourceName)0x7f02));
@@ -682,9 +681,9 @@ extern "C" long __stdcall OtGuideBookDialogProc_00409e50_RealCpp(
 
         case kGuideBookPlay:
             if (g_waveAudioEnabled != 0 && g_waveAudioAvailable != 0) {
-                char wave_name[21] = "gb";
                 char wave_suffix[5] = ".wav";
-                char page_number[15];
+                char wave_name[21] = "gb";
+                char page_number[3];
 
                 _itoa(
                     g_guideBookCurrentPage_0043b5a0 + 1,
