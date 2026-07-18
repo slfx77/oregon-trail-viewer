@@ -397,19 +397,26 @@ extern "C" long __stdcall OtGeneralStoreDialogProc_00407340_ProductWip(
         unsigned short command_id = static_cast<unsigned short>(command);
 
         switch (command_id) {
-        case kStoreLeaveButton:
-            PostMessageA(
-                GetParent(dialog),
-                GetPropA(
+        case kStoreLeaveButton: {
+            if (GetPropA(
                     dialog,
-                    g_generalStoreFirstVisitProperty_00439574) == 0
-                    ? 0x0472
-                    : 0x046d,
-                0,
-                0);
+                    g_generalStoreFirstVisitProperty_00439574) != 0) {
+                PostMessageA(
+                    GetParent(dialog),
+                    0x046d,
+                    0,
+                    0);
+            } else {
+                PostMessageA(
+                    GetParent(dialog),
+                    0x0472,
+                    0,
+                    0);
+            }
             DestroyWindow(dialog);
             g_activeScreenDialogWindow_00404dd0 = 0;
             return 1;
+        }
 
         case kStoreInformationButton:
             g_storeExtensionDialogProc_0043b59c =
