@@ -16,21 +16,15 @@
 void HuntRuntimeState_004122b0_Product::OtRemoveHuntSpriteSlot_Product(
     int slot_index)
 {
-    HuntSprite_004122b0_Product** cursor = &sprite_slots[slot_index];
-    HuntSprite_004122b0_Product* removed = *cursor;
+    register int slot = slot_index;
+    register HuntSprite_004122b0_Product* removed = sprite_slots[slot];
 
-    if (slot_index < 19) {
-        int remaining = 19 - slot_index;
-        slot_index += remaining;
-        do {
-            HuntSprite_004122b0_Product* next = cursor[1];
-            ++cursor;
-            --remaining;
-            cursor[-1] = next;
-        } while (remaining != 0);
+    while (slot < 19) {
+        sprite_slots[slot] = sprite_slots[slot + 1];
+        ++slot;
     }
 
-    sprite_slots[slot_index] = removed;
+    sprite_slots[slot] = removed;
     removed->state = 0;
 }
 
