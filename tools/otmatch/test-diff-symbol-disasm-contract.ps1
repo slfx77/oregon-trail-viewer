@@ -229,11 +229,39 @@ if ([System.IO.Path]::GetExtension($inputPath) -ieq '.obj') {
     [System.IO.File]::WriteAllLines($outputPath, $lines,
         (New-Object System.Text.UTF8Encoding($false)))
 }
+
 exit 0
 '@
     $content = $template.Replace('__REAL_DUMPBIN__', $dumpbinPath)
     $content = $content.Replace('__MATCH_PREFIX__', $MatchPrefix)
     $content = $content.Replace('__REPLACEMENT_LABEL__', $ReplacementLabel)
+    [System.IO.File]::WriteAllText($Path, $content,
+        (New-Object System.Text.UTF8Encoding($false)))
+}
+
+function New-DumpbinInputLogWrapper(
+    [string]$Path,
+    [string]$LogPath) {
+
+    $template = @'
+param([Parameter(ValueFromRemainingArguments = $true)][string[]]$ToolArguments)
+
+$realDumpbin = '__REAL_DUMPBIN__'
+$logPath = '__LOG_PATH__'
+$inputPath = [string]$ToolArguments[$ToolArguments.Count - 1]
+[System.IO.File]::AppendAllLines(
+    $logPath,
+    [string[]]@($inputPath),
+    (New-Object System.Text.UTF8Encoding($false)))
+& $realDumpbin @ToolArguments | Out-Null
+exit $LASTEXITCODE
+'@
+    $content = $template.Replace(
+        '__REAL_DUMPBIN__',
+        $dumpbinPath.Replace("'", "''"))
+    $content = $content.Replace(
+        '__LOG_PATH__',
+        $LogPath.Replace("'", "''"))
     [System.IO.File]::WriteAllText($Path, $content,
         (New-Object System.Text.UTF8Encoding($false)))
 }
@@ -410,6 +438,8 @@ try {
     $decoratedMapPath = Join-Path $workPath "decorated.map"
     $malformedDumpbinPath = Join-Path $workPath "malformed-dumpbin.ps1"
     $ambiguousDumpbinPath = Join-Path $workPath "ambiguous-dumpbin.ps1"
+    $inputLogDumpbinPath = Join-Path $workPath "input-log-dumpbin.ps1"
+    $dumpbinInputLogPath = Join-Path $workPath "dumpbin-inputs.log"
     $mapPath = Join-Path $workPath "candidate.map"
     New-PeFixture $originalPath 0x00400000 $originalCode
     New-PeFixture $candidatePath 0x10000000 $candidateCode
@@ -452,6 +482,39 @@ try {
         "$decoratedSymbol (int __cdecl probe(void)"
     New-DumpbinLabelMutationWrapper $ambiguousDumpbinPath $decoratedSymbol `
         "$decoratedSymbol (int __cdecl probe(void)) (duplicate)"
+    New-DumpbinInputLogWrapper $inputLogDumpbinPath $dumpbinInputLogPath
+
+    # Friendly DUMPBIN paths must be invocation-local.  Reusing a deterministic
+    # copy for the same spaced input races when focused diffs run concurrently.
+    $spacedInputRoot = Join-Path $workPath "friendly input paths"
+    [void][System.IO.Directory]::CreateDirectory($spacedInputRoot)
+    $spacedOriginalPath = Join-Path $spacedInputRoot "original image.exe"
+    $spacedCandidatePath = Join-Path $spacedInputRoot "candidate image.dll"
+    $spacedMapPath = Join-Path $spacedInputRoot "candidate symbols.map"
+    $spacedObjectPath = Join-Path $spacedInputRoot "paired object.obj"
+    Copy-Item -LiteralPath $originalPath -Destination $spacedOriginalPath
+    Copy-Item -LiteralPath $candidatePath -Destination $spacedCandidatePath
+    Copy-Item -LiteralPath $mapPath -Destination $spacedMapPath
+    Copy-Item -LiteralPath $pairedObjectPath -Destination $spacedObjectPath
+
+    [void](Invoke-Case "friendly-path-first" $spacedOriginalPath `
+        $spacedCandidatePath $spacedMapPath $spacedObjectPath "_probe" `
+        $inputLogDumpbinPath)
+    [void](Invoke-Case "friendly-path-second" $spacedOriginalPath `
+        $spacedCandidatePath $spacedMapPath $spacedObjectPath "_probe" `
+        $inputLogDumpbinPath)
+    $friendlyInputs = @(Get-Content -LiteralPath $dumpbinInputLogPath)
+    Assert-Equal $friendlyInputs.Count 4 "friendly DUMPBIN input count"
+    Assert-True ($friendlyInputs[0] -cne $friendlyInputs[2]) `
+        "Repeated original disassembly reused a friendly temporary path."
+    Assert-True ($friendlyInputs[1] -cne $friendlyInputs[3]) `
+        "Repeated object disassembly reused a friendly temporary path."
+    foreach ($friendlyInput in $friendlyInputs) {
+        Assert-True ($friendlyInput -notmatch '\s') `
+            "DUMPBIN received a whitespace-bearing friendly input path."
+        Assert-True (-not (Test-Path -LiteralPath $friendlyInput)) `
+            "Friendly DUMPBIN input was not cleaned up: '$friendlyInput'."
+    }
 
     $outsidePath = Join-Path ([System.IO.Path]::GetTempPath()) (
         "otmatch-disasm-outside-" + [guid]::NewGuid().ToString("N") + ".json")

@@ -598,8 +598,24 @@ function Copy-ToDumpbinFriendlyPath([string]$Path) {
     }
     $hash = [System.BitConverter]::ToString($hashBytes).Replace("-", "").Substring(
         0, 12).ToLowerInvariant()
-    $tempPath = Join-Path $env:TEMP ("otmatch-dumpbin-{0}{1}" -f $hash, $extension)
-    Copy-Item -LiteralPath $resolved -Destination $tempPath -Force
+    # DUMPBIN cannot reliably consume paths containing spaces in every VC4
+    # installation.  Each invocation needs its own friendly copy: a path-only
+    # name races when focused diffs run in parallel against the same input.
+    $tempPath = Join-Path $env:TEMP (
+        "otmatch-dumpbin-{0}-{1}-{2}{3}" -f
+            $hash,
+            $PID,
+            [System.Guid]::NewGuid().ToString("N"),
+            $extension)
+    try {
+        Copy-Item -LiteralPath $resolved -Destination $tempPath
+    }
+    catch {
+        if (Test-Path -LiteralPath $tempPath -PathType Leaf) {
+            Remove-Item -LiteralPath $tempPath -Force
+        }
+        throw
+    }
     return $tempPath
 }
 
@@ -607,7 +623,12 @@ function Invoke-DumpbinDisasm([string]$InputPath, [string]$Dumpbin) {
     if (-not (Test-Path -LiteralPath $Dumpbin -PathType Leaf)) {
         throw "dumpbin was not found at '$Dumpbin'. Pass -DumpbinPath to override."
     }
-    $friendlyInput = Copy-ToDumpbinFriendlyPath $InputPath
+    $resolvedInput = (Resolve-Path -LiteralPath $InputPath).Path
+    $friendlyInput = Copy-ToDumpbinFriendlyPath $resolvedInput
+    $friendlyInputIsTemporary = -not [string]::Equals(
+        $friendlyInput,
+        $resolvedInput,
+        [System.StringComparison]::OrdinalIgnoreCase)
     $outputPath = Join-Path $env:TEMP (
         "otmatch-dumpbin-{0}.txt" -f [System.Guid]::NewGuid().ToString("N"))
     try {
@@ -619,6 +640,10 @@ function Invoke-DumpbinDisasm([string]$InputPath, [string]$Dumpbin) {
     } finally {
         if (Test-Path -LiteralPath $outputPath -PathType Leaf) {
             Remove-Item -LiteralPath $outputPath -Force
+        }
+        if ($friendlyInputIsTemporary -and
+            (Test-Path -LiteralPath $friendlyInput -PathType Leaf)) {
+            Remove-Item -LiteralPath $friendlyInput -Force
         }
     }
 }
