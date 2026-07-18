@@ -623,7 +623,75 @@ function Invoke-DumpbinDisasm([string]$InputPath, [string]$Dumpbin) {
     }
 }
 
-function Get-AllDisassemblyInstructions([string[]]$Lines) {
+function Resolve-VerifiedDumpbinLabel(
+    [string]$ObservedLabel,
+    [string[]]$VerifiedLabels) {
+
+    $uniqueVerified = @()
+    foreach ($verifiedLabel in $VerifiedLabels) {
+        if (-not [string]::IsNullOrWhiteSpace($verifiedLabel) -and
+            $uniqueVerified -cnotcontains $verifiedLabel) {
+            $uniqueVerified += $verifiedLabel
+        }
+    }
+    if ($uniqueVerified -ccontains $ObservedLabel) {
+        return $ObservedLabel
+    }
+
+    $prefixMatches = @($uniqueVerified | Where-Object {
+        $_.StartsWith('?', [System.StringComparison]::Ordinal) -and
+        $ObservedLabel.StartsWith($_ + ' ',
+            [System.StringComparison]::Ordinal)
+    })
+    if ($prefixMatches.Count -eq 0) {
+        return $ObservedLabel
+    }
+    if ($prefixMatches.Count -ne 1) {
+        throw (("DUMPBIN label '{0}' ambiguously matches {1} verified " +
+            "decorated COFF symbols.") -f $ObservedLabel,
+            $prefixMatches.Count)
+    }
+
+    $verifiedPrefix = [string]$prefixMatches[0]
+    $suffix = $ObservedLabel.Substring($verifiedPrefix.Length + 1)
+    if ($suffix.Length -lt 3 -or $suffix[0] -ne '(' -or
+        $suffix[$suffix.Length - 1] -ne ')') {
+        throw (("DUMPBIN label for verified decorated COFF symbol '{0}' " +
+            "has a malformed parenthesized display suffix: '{1}'.") -f
+            $verifiedPrefix, $ObservedLabel)
+    }
+    $depth = 0
+    for ($index = 0; $index -lt $suffix.Length; $index++) {
+        if ($suffix[$index] -eq '(') {
+            $depth++
+        } elseif ($suffix[$index] -eq ')') {
+            $depth--
+            if ($depth -lt 0) {
+                throw (("DUMPBIN label for verified decorated COFF symbol " +
+                    "'{0}' has an unbalanced display suffix: '{1}'.") -f
+                    $verifiedPrefix, $ObservedLabel)
+            }
+        }
+        if ($depth -eq 0 -and $index -lt $suffix.Length - 1) {
+            throw (("DUMPBIN label for verified decorated COFF symbol '{0}' " +
+                "has an ambiguous multi-part display suffix: '{1}'.") -f
+                $verifiedPrefix, $ObservedLabel)
+        }
+    }
+    if ($depth -ne 0 -or
+        [string]::IsNullOrWhiteSpace($suffix.Substring(1,
+            $suffix.Length - 2))) {
+        throw (("DUMPBIN label for verified decorated COFF symbol '{0}' " +
+            "has a malformed parenthesized display suffix: '{1}'.") -f
+            $verifiedPrefix, $ObservedLabel)
+    }
+    return $verifiedPrefix
+}
+
+function Get-AllDisassemblyInstructions(
+    [string[]]$Lines,
+    [string[]]$VerifiedLabels = @()) {
+
     [System.Collections.ArrayList]$records = New-Object System.Collections.ArrayList
     $currentLabel = ""
     $current = $null
@@ -638,7 +706,8 @@ function Get-AllDisassemblyInstructions([string[]]$Lines) {
                 }
                 $current = $null
             }
-            $currentLabel = $Matches[1]
+            $currentLabel = Resolve-VerifiedDumpbinLabel $Matches[1] `
+                $VerifiedLabels
             continue
         }
         if ($line -match
@@ -1621,7 +1690,10 @@ Assert-InstructionCoverage $originalInstructions $Size "Original PE"
 $candidateSource = "candidate_pe"
 if ($null -ne $candidateObject) {
     $candidateLines = Invoke-DumpbinDisasm $candidateObject $DumpbinPath
-    $candidateAll = @(Get-AllDisassemblyInstructions $candidateLines)
+    $verifiedCandidateLabels = @([string]$mapInfo.symbol) +
+        @($coffInfo.internal_labels | ForEach-Object { [string]$_.name })
+    $candidateAll = @(Get-AllDisassemblyInstructions $candidateLines `
+        $verifiedCandidateLabels)
     $candidateFunctionAddress = [uint64]$coffInfo.function_section_offset
     $candidateInstructions = @(Select-FunctionInstructions $candidateAll `
         $candidateFunctionAddress $Size $candidateFunctionBytes $mapInfo.symbol `
@@ -1630,7 +1702,8 @@ if ($null -ne $candidateObject) {
     $candidateSource = "candidate_coff_object"
 } else {
     $candidateLines = Invoke-DumpbinDisasm $CandidatePath $DumpbinPath
-    $candidateAll = @(Get-AllDisassemblyInstructions $candidateLines)
+    $candidateAll = @(Get-AllDisassemblyInstructions $candidateLines `
+        @([string]$mapInfo.symbol))
     $candidateFunctionAddress = [uint64]$mapInfo.va
     $candidateInstructions = @(Select-FunctionInstructions $candidateAll `
         $candidateFunctionAddress $Size $candidateFunctionBytes)

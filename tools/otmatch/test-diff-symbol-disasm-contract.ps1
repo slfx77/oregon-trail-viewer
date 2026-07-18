@@ -108,9 +108,19 @@ function Set-CoffSymbol(
     [uint32]$Value,
     [uint16]$SectionNumber,
     [uint16]$Type,
-    [byte]$StorageClass = 2) {
+    [byte]$StorageClass = 2,
+    [uint32]$StringTableOffset = 0) {
 
-    Set-Ascii $Bytes $Offset $Name 8
+    $encodedName = [System.Text.Encoding]::ASCII.GetBytes($Name)
+    if ($encodedName.Length -le 8) {
+        Set-Ascii $Bytes $Offset $Name 8
+    } else {
+        if ($StringTableOffset -lt 4) {
+            throw "A long COFF symbol requires a string-table offset."
+        }
+        Set-U32 $Bytes $Offset 0
+        Set-U32 $Bytes ($Offset + 4) $StringTableOffset
+    }
     Set-U32 $Bytes ($Offset + 8) $Value
     Set-U16 $Bytes ($Offset + 12) $SectionNumber
     Set-U16 $Bytes ($Offset + 14) $Type
@@ -121,6 +131,7 @@ function Set-CoffSymbol(
 function New-CoffFixture(
     [string]$Path,
     [byte[]]$FunctionBytes,
+    [string]$FunctionSymbol = "_probe",
     [switch]$WithoutAbsoluteRelocation,
     [switch]$WithoutRelativeRelocation,
     [switch]$WithInternalTailLabel,
@@ -138,7 +149,11 @@ function New-CoffFixture(
     $symbolCount = 3 + $(if ($WithInternalTailLabel.IsPresent -or
         $WithExternalTailLabel.IsPresent) { 1 } else { 0 })
     $stringPointer = $symbolPointer + ($symbolCount * 18)
-    $bytes = New-Object byte[] ($stringPointer + 4)
+    $functionSymbolBytes = [System.Text.Encoding]::ASCII.GetBytes($FunctionSymbol)
+    $stringTableSize = 4 + $(if ($functionSymbolBytes.Length -gt 8) {
+        $functionSymbolBytes.Length + 1
+    } else { 0 })
+    $bytes = New-Object byte[] ($stringPointer + $stringTableSize)
     Set-U16 $bytes 0 0x014c
     Set-U16 $bytes 2 1
     Set-U32 $bytes 8 $symbolPointer
@@ -163,7 +178,8 @@ function New-CoffFixture(
         Set-U16 $bytes ($relocationPointer + 18) 0x0014
     }
 
-    Set-CoffSymbol $bytes $symbolPointer "_probe" 0 1 0x20
+    Set-CoffSymbol $bytes $symbolPointer $FunctionSymbol 0 1 0x20 2 `
+        $(if ($functionSymbolBytes.Length -gt 8) { 4 } else { 0 })
     Set-CoffSymbol $bytes ($symbolPointer + 18) "_target" 0 0 0
     Set-CoffSymbol $bytes ($symbolPointer + 36) "_callee" 0 0 0
     if ($WithInternalTailLabel.IsPresent) {
@@ -171,8 +187,55 @@ function New-CoffFixture(
     } elseif ($WithExternalTailLabel.IsPresent) {
         Set-CoffSymbol $bytes ($symbolPointer + 54) "_later" 13 1 0x20
     }
-    Set-U32 $bytes $stringPointer 4
+    Set-U32 $bytes $stringPointer $stringTableSize
+    if ($functionSymbolBytes.Length -gt 8) {
+        Set-Ascii $bytes ($stringPointer + 4) $FunctionSymbol `
+            $functionSymbolBytes.Length
+    }
     [System.IO.File]::WriteAllBytes($Path, $bytes)
+}
+
+function New-DumpbinLabelMutationWrapper(
+    [string]$Path,
+    [string]$MatchPrefix,
+    [string]$ReplacementLabel) {
+
+    $template = @'
+param([Parameter(ValueFromRemainingArguments = $true)][string[]]$ToolArguments)
+
+$realDumpbin = '__REAL_DUMPBIN__'
+& $realDumpbin @ToolArguments | Out-Null
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+$inputPath = [string]$ToolArguments[$ToolArguments.Count - 1]
+if ([System.IO.Path]::GetExtension($inputPath) -ieq '.obj') {
+    $outArguments = @($ToolArguments | Where-Object { $_ -like '/OUT:*' })
+    if ($outArguments.Count -ne 1) {
+        throw 'Expected exactly one DUMPBIN /OUT argument.'
+    }
+    $outputPath = $outArguments[0].Substring(5)
+    $lines = @(Get-Content -LiteralPath $outputPath)
+    $mutated = $false
+    for ($index = 0; $index -lt $lines.Count; $index++) {
+        if ($lines[$index].StartsWith('__MATCH_PREFIX__ ',
+            [System.StringComparison]::Ordinal)) {
+            $lines[$index] = '__REPLACEMENT_LABEL__:'
+            $mutated = $true
+        }
+    }
+    if (-not $mutated) {
+        throw 'The decorated DUMPBIN fixture label was not found.'
+    }
+    [System.IO.File]::WriteAllLines($outputPath, $lines,
+        (New-Object System.Text.UTF8Encoding($false)))
+}
+exit 0
+'@
+    $content = $template.Replace('__REAL_DUMPBIN__', $dumpbinPath)
+    $content = $content.Replace('__MATCH_PREFIX__', $MatchPrefix)
+    $content = $content.Replace('__REPLACEMENT_LABEL__', $ReplacementLabel)
+    [System.IO.File]::WriteAllText($Path, $content,
+        (New-Object System.Text.UTF8Encoding($false)))
 }
 
 function Invoke-Case(
@@ -180,7 +243,9 @@ function Invoke-Case(
     [string]$OriginalPath,
     [string]$CandidatePath,
     [string]$MapPath,
-    [string]$ObjectPath) {
+    [string]$ObjectPath,
+    [string]$CandidateSymbol = "_probe",
+    [string]$CaseDumpbinPath = $dumpbinPath) {
 
     $jsonPath = Join-Path $workPath "$Name.json"
     $oldPreference = $ErrorActionPreference
@@ -193,9 +258,9 @@ function Invoke-Case(
             -Size 16 `
             -CandidatePath $CandidatePath `
             -CandidateMapPath $MapPath `
-            -CandidateSymbol _probe `
+            -CandidateSymbol $CandidateSymbol `
             -CandidateObjectPath $ObjectPath `
-            -DumpbinPath $dumpbinPath `
+            -DumpbinPath $CaseDumpbinPath `
             -ResultsJsonPath $jsonPath `
             -SummaryOnly 2>&1)
         $exitCode = $LASTEXITCODE
@@ -221,7 +286,9 @@ function Invoke-ExpectedFailure(
     [string]$ObjectPath,
     [string]$ResultsPath,
     [string]$ExpectedPattern,
-    [bool]$MustFailBeforeByteDiff) {
+    [bool]$MustFailBeforeByteDiff,
+    [string]$CandidateSymbol = "_probe",
+    [string]$CaseDumpbinPath = $dumpbinPath) {
 
     $oldPreference = $ErrorActionPreference
     $ErrorActionPreference = "Continue"
@@ -233,9 +300,9 @@ function Invoke-ExpectedFailure(
             -Size 16 `
             -CandidatePath $CandidatePath `
             -CandidateMapPath $MapPath `
-            -CandidateSymbol _probe `
+            -CandidateSymbol $CandidateSymbol `
             -CandidateObjectPath $ObjectPath `
-            -DumpbinPath $dumpbinPath `
+            -DumpbinPath $CaseDumpbinPath `
             -ResultsJsonPath $ResultsPath `
             -SummaryOnly 2>&1)
         $exitCode = $LASTEXITCODE
@@ -256,6 +323,8 @@ function Invoke-ExpectedFailure(
 try {
     Assert-True (Test-Path -LiteralPath $dumpbinPath -PathType Leaf) `
         "VC4 dumpbin is required for this contract test."
+
+    $decoratedSymbol = '?probe@@YAHXZ'
 
     [byte[]]$originalCode = @(
         0x55,
@@ -311,6 +380,10 @@ try {
     $ambiguousOriginalPath = Join-Path $workPath "ambiguous-original.exe"
     $ambiguousCandidatePath = Join-Path $workPath "ambiguous-candidate.dll"
     $ambiguousObjectPath = Join-Path $workPath "ambiguous.obj"
+    $decoratedObjectPath = Join-Path $workPath "decorated.obj"
+    $decoratedMapPath = Join-Path $workPath "decorated.map"
+    $malformedDumpbinPath = Join-Path $workPath "malformed-dumpbin.ps1"
+    $ambiguousDumpbinPath = Join-Path $workPath "ambiguous-dumpbin.ps1"
     $mapPath = Join-Path $workPath "candidate.map"
     New-PeFixture $originalPath 0x00400000 $originalCode
     New-PeFixture $candidatePath 0x10000000 $candidateCode
@@ -331,9 +404,18 @@ try {
     New-PeFixture $ambiguousCandidatePath 0x10000000 $ambiguousCandidateCode
     New-CoffFixture $ambiguousObjectPath $ambiguousObjectCode `
         -WithoutRelativeRelocation
+    New-CoffFixture $decoratedObjectPath $objectCode `
+        -FunctionSymbol $decoratedSymbol -WithInternalTailLabel
     [System.IO.File]::WriteAllText($mapPath,
         " 0001:00000000 _probe 10001000 f paired.obj`r`n",
         (New-Object System.Text.UTF8Encoding($false)))
+    [System.IO.File]::WriteAllText($decoratedMapPath,
+        " 0001:00000000 $decoratedSymbol 10001000 f decorated.obj`r`n",
+        (New-Object System.Text.UTF8Encoding($false)))
+    New-DumpbinLabelMutationWrapper $malformedDumpbinPath $decoratedSymbol `
+        "$decoratedSymbol (int __cdecl probe(void)"
+    New-DumpbinLabelMutationWrapper $ambiguousDumpbinPath $decoratedSymbol `
+        "$decoratedSymbol (int __cdecl probe(void)) (duplicate)"
 
     $outsidePath = Join-Path ([System.IO.Path]::GetTempPath()) (
         "otmatch-disasm-outside-" + [guid]::NewGuid().ToString("N") + ".json")
@@ -365,6 +447,33 @@ try {
         $false)
     Assert-True (-not (Test-Path -LiteralPath $laterSymbolResultsPath)) `
         "later external symbol wrote JSON evidence."
+
+    $decorated = Invoke-Case "decorated" $originalPath $candidatePath `
+        $decoratedMapPath $decoratedObjectPath $decoratedSymbol
+    Assert-Equal $decorated.evidence.identity.candidate_symbol `
+        $decoratedSymbol "exact decorated candidate symbol"
+    Assert-Equal $decorated.evidence.summary.paired_address_only_instruction_count 2 `
+        "decorated-label paired address-only count"
+    Assert-Equal $decorated.evidence.summary.structural_instruction_count 1 `
+        "decorated-label structural instruction count"
+
+    $malformedLabelResultsPath = Join-Path $workPath "malformed-label.json"
+    [void](Invoke-ExpectedFailure "malformed-decorated-label" $originalPath `
+        $candidatePath $decoratedMapPath $decoratedObjectPath `
+        $malformedLabelResultsPath `
+        '(?s)verified decorated COFF symbol.*malformed parenthesized display suffix' `
+        $false $decoratedSymbol $malformedDumpbinPath)
+    Assert-True (-not (Test-Path -LiteralPath $malformedLabelResultsPath)) `
+        "malformed decorated label wrote JSON evidence."
+
+    $ambiguousLabelResultsPath = Join-Path $workPath "ambiguous-label.json"
+    [void](Invoke-ExpectedFailure "ambiguous-decorated-label" $originalPath `
+        $candidatePath $decoratedMapPath $decoratedObjectPath `
+        $ambiguousLabelResultsPath `
+        '(?s)verified decorated COFF symbol.*ambiguous multi-part display suffix' `
+        $false $decoratedSymbol $ambiguousDumpbinPath)
+    Assert-True (-not (Test-Path -LiteralPath $ambiguousLabelResultsPath)) `
+        "ambiguous decorated label wrote JSON evidence."
 
     $pairedJsonPath = Join-Path $workPath "paired.json"
     [System.IO.File]::WriteAllText($pairedJsonPath, '{"sentinel":true}',
@@ -529,7 +638,7 @@ try {
     Assert-True ($unpairedMov.category -ne "paired_address_only") `
         "an unpaired relocation was incorrectly normalized as address-only."
 
-    Write-Host "PASS diff-symbol-disasm contract: internal-label continuations stay in-function; relocated memory operands preserve immediates; ambiguous operand mapping and later symbols fail closed; raw evidence and normalization contracts hold."
+    Write-Host "PASS diff-symbol-disasm contract: verified decorated labels and internal continuations stay in-function; malformed/ambiguous labels, operand mappings, and later symbols fail closed; relocated memory operands preserve immediates; raw evidence and normalization contracts hold."
 } finally {
     if (Test-Path -LiteralPath $workPath -PathType Container) {
         Remove-Item -LiteralPath $workPath -Recurse -Force
