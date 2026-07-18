@@ -23,64 +23,64 @@ extern "C" OtWillametteHandle_00424f50
     g_activeScreenDialogWindow_00404dd0;
 extern "C" int g_appBusyCursorActive_Product_004034d0;
 
-extern "C" OtWillametteHandle_00424f50 __stdcall BeginPaint(
+extern "C" __declspec(dllimport) OtWillametteHandle_00424f50 __stdcall BeginPaint(
     OtWillametteHandle_00424f50 window,
     void* paint);
-extern "C" int __stdcall EndPaint(
+extern "C" __declspec(dllimport) int __stdcall EndPaint(
     OtWillametteHandle_00424f50 window,
     const void* paint);
-extern "C" OtWillametteHandle_00424f50 __stdcall LoadCursorA(
+extern "C" __declspec(dllimport) OtWillametteHandle_00424f50 __stdcall LoadCursorA(
     OtWillametteHandle_00424f50 instance,
     const void* cursor_name);
-extern "C" OtWillametteHandle_00424f50 __stdcall SetCursor(
+extern "C" __declspec(dllimport) OtWillametteHandle_00424f50 __stdcall SetCursor(
     OtWillametteHandle_00424f50 cursor);
-extern "C" OtWillametteHandle_00424f50 __stdcall SelectPalette(
+extern "C" __declspec(dllimport) OtWillametteHandle_00424f50 __stdcall SelectPalette(
     OtWillametteHandle_00424f50 dc,
     OtWillametteHandle_00424f50 palette,
     int force_background);
-extern "C" int __stdcall UnrealizeObject(
+extern "C" __declspec(dllimport) int __stdcall UnrealizeObject(
     OtWillametteHandle_00424f50 object);
-extern "C" unsigned int __stdcall RealizePalette(
+extern "C" __declspec(dllimport) unsigned int __stdcall RealizePalette(
     OtWillametteHandle_00424f50 dc);
-extern "C" OtWillametteHandle_00424f50 __stdcall SelectObject(
+extern "C" __declspec(dllimport) OtWillametteHandle_00424f50 __stdcall SelectObject(
     OtWillametteHandle_00424f50 dc,
     OtWillametteHandle_00424f50 object);
-extern "C" unsigned long __stdcall SetTextColor(
+extern "C" __declspec(dllimport) unsigned long __stdcall SetTextColor(
     OtWillametteHandle_00424f50 dc,
     unsigned long color);
-extern "C" int __stdcall SetBkMode(
+extern "C" __declspec(dllimport) int __stdcall SetBkMode(
     OtWillametteHandle_00424f50 dc,
     int mode);
-extern "C" long __stdcall GetWindowLongA(
+extern "C" __declspec(dllimport) long __stdcall GetWindowLongA(
     OtWillametteHandle_00424f50 window,
     int index);
-extern "C" OtWillametteHandle_00424f50 __stdcall GetStockObject(int object);
-extern "C" OtWillametteHandle_00424f50 __stdcall GetDlgItem(
+extern "C" __declspec(dllimport) OtWillametteHandle_00424f50 __stdcall GetStockObject(int object);
+extern "C" __declspec(dllimport) OtWillametteHandle_00424f50 __stdcall GetDlgItem(
     OtWillametteHandle_00424f50 dialog,
     int control_id);
-extern "C" int __stdcall GetWindowRect(
+extern "C" __declspec(dllimport) int __stdcall GetWindowRect(
     OtWillametteHandle_00424f50 window,
     void* rect);
-extern "C" int __stdcall ScreenToClient(
+extern "C" __declspec(dllimport) int __stdcall ScreenToClient(
     OtWillametteHandle_00424f50 window,
     void* point);
-extern "C" int __stdcall MoveToEx(
+extern "C" __declspec(dllimport) int __stdcall MoveToEx(
     OtWillametteHandle_00424f50 dc,
     int x,
     int y,
     void* old_point);
-extern "C" int __stdcall LineTo(
+extern "C" __declspec(dllimport) int __stdcall LineTo(
     OtWillametteHandle_00424f50 dc,
     int x,
     int y);
-extern "C" OtWillametteHandle_00424f50 __stdcall GetParent(
+extern "C" __declspec(dllimport) OtWillametteHandle_00424f50 __stdcall GetParent(
     OtWillametteHandle_00424f50 window);
-extern "C" int __stdcall PostMessageA(
+extern "C" __declspec(dllimport) int __stdcall PostMessageA(
     OtWillametteHandle_00424f50 window,
     unsigned int message,
     unsigned int wparam,
     long lparam);
-extern "C" int __stdcall EndDialog(
+extern "C" __declspec(dllimport) int __stdcall EndDialog(
     OtWillametteHandle_00424f50 dialog,
     int result);
 
@@ -193,6 +193,10 @@ OtWillametteValleySummaryDialogProc_00424f50_ProductWip(
     WillametteValleySummaryDialogState_00424f50_Product* state;
 
     switch (message) {
+    default:
+    default_return:
+        return 0;
+
     case 0x0002: {
         state =
             reinterpret_cast<WillametteValleySummaryDialogState_00424f50_Product*>(
@@ -200,7 +204,7 @@ OtWillametteValleySummaryDialogProc_00424f50_ProductWip(
         if (state != 0) {
             delete state;
         }
-        return 0;
+        goto default_return;
     }
 
     case 0x000f: {
@@ -292,7 +296,7 @@ OtWillametteValleySummaryDialogProc_00424f50_ProductWip(
             PostMessageA(GetParent(dialog), 0x046d, 0, 0);
             EndDialog(dialog, 0);
         }
-        return 0;
+        goto default_return;
     }
 
     case 0x0135:
@@ -321,8 +325,6 @@ OtWillametteValleySummaryDialogProc_00424f50_ProductWip(
             g_sharedDialogBackgroundBrush_004390c0);
     }
     }
-
-    return 0;
 }
 
 #pragma optimize("", on)
