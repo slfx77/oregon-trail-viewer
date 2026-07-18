@@ -300,12 +300,13 @@ RiverCrossingState_004285a0_ProductWip(
         wagon_resource = (const void*)0x4e2a;
     }
 
-    state->sprite_slots[kWagonSpriteSlot] =
+    SpriteBlitter_00410660_Product* wagon_sprite =
         ::new SpriteBlitter_00410660_Product;
+    state->sprite_slots[kWagonSpriteSlot] = wagon_sprite;
     state->OtInitRiverSpriteLayerFromResource_Product(
         g_appInstance,
         wagon_resource,
-        state->sprite_slots[kWagonSpriteSlot],
+        wagon_sprite,
         &state->resource_handle_5c,
         state->resource_bits_60,
         0x6d,
@@ -314,7 +315,7 @@ RiverCrossingState_004285a0_ProductWip(
         0x47,
         *primary_frame_count,
         0);
-    state->sprite_slots[kWagonSpriteSlot]->active_state = 1;
+    wagon_sprite->active_state = 1;
 
     if (uses_crossing_effects != 0) {
         if (state->crossing_mode == 2 || state->crossing_mode == 3) {
@@ -328,12 +329,13 @@ RiverCrossingState_004285a0_ProductWip(
             wagon_resource = (const void*)0x4e2b;
         }
 
-        state->sprite_slots[kCrossingSpriteSlot] =
+        SpriteBlitter_00410660_Product* crossing_sprite =
             ::new SpriteBlitter_00410660_Product;
+        state->sprite_slots[kCrossingSpriteSlot] = crossing_sprite;
         state->OtInitRiverSpriteLayerFromResource_Product(
             g_appInstance,
             wagon_resource,
-            state->sprite_slots[kCrossingSpriteSlot],
+            crossing_sprite,
             &state->resource_handle_64,
             state->resource_bits_68,
             0x6d,
@@ -342,7 +344,7 @@ RiverCrossingState_004285a0_ProductWip(
             0x47,
             state->secondary_frame_count,
             0);
-        state->sprite_slots[kCrossingSpriteSlot]->active_state = 0;
+        crossing_sprite->active_state = 0;
 
         state->sprite_slots[kEffectSpriteASlot] =
             ::new SpriteBlitter_00410660_Product;
