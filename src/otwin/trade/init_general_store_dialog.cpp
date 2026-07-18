@@ -107,11 +107,13 @@ extern "C" void __cdecl OtInitGeneralStoreDialog_00408ca0_ProductWip(
     GeneralStoreDialogState_00407340_Product* state;
 
     GetClientRect(GetParent(dialog), &parent_rect);
+    int x = parent_rect.left + 10;
+    int y = parent_rect.top + 10;
     SetWindowPos(
         dialog,
         0,
-        parent_rect.left + 10,
-        parent_rect.top + 10,
+        x,
+        y,
         parent_rect.right - parent_rect.left - 20,
         parent_rect.bottom - parent_rect.top - 20,
         4);
