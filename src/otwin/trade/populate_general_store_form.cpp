@@ -32,7 +32,7 @@ extern "C" __declspec(dllimport) int __stdcall wvsprintfA(
 
 #pragma pack(push, 1)
 struct GeneralStoreRouteDescriptor_00407a10_Product {
-    short landmark_id;
+    unsigned short landmark_id;
     short route_stop_kind;
     short store_price_percent;
 };
@@ -70,7 +70,7 @@ extern "C" const char g_storeCurrencyFormat_00409560_Product[];
 extern "C" __declspec(allocate(".otsem"))
 const char g_generalStoreCashFormat_0043957c[] = "$%4d.%02d";
 extern "C" __declspec(allocate(".otsem"))
-const char g_generalStoreIntroEmpty_00439594[] = "";
+const char g_generalStoreHaveLabel_00439594[] = "Have";
 extern "C" __declspec(allocate(".otsem"))
 const char g_generalStoreTitleSuffix_0043959c[] = " General Store";
 
@@ -86,17 +86,35 @@ enum GeneralStoreDisplayControl_00407a10 {
 #pragma optimize("s", off)
 #pragma optimize("t", on)
 
+static __inline int OtGeneralStoreBaseUnitPriceCents_00407a10_Product(
+    int item_index)
+{
+    // The original pricing rule has a fixed one-dollar eighth-item case.
+    // This form is corroborated by the byte-matching General Store totals
+    // routine even though this display loop currently visits only 0..6.
+    if ((short)item_index == 7) {
+        return 100;
+    }
+
+    return
+        g_generalStorePriceTable_00409560_Product[(short)item_index] *
+        (int)g_activeRouteDescriptor->store_price_percent / 100;
+}
+
 extern "C" void __cdecl OtPopulateGeneralStoreForm_00407a10_ProductWip(
-    void* dialog,
+    void* dialog_parameter,
     int show_capacity_limits)
 {
+    register void* dialog = dialog_parameter;
     char text[100];
-    int displayed_inventory[7];
     GeneralStoreMoneyFormat_00407a10_Product money;
     int item_index;
-    int adjusted_price_cents;
 
-    if (g_activeRouteDescriptor->landmark_id != 0) {
+    // Route identifiers use the original low-28-bit presence predicate.  The
+    // descriptor stores the identifier in the low word, so this is also the
+    // ordinary nonzero-landmark test seen by the General Store UI.
+    if ((((unsigned int)g_activeRouteDescriptor->landmark_id) &
+            0x0fffffffUL) != 0) {
         memset(text, 0, sizeof(text));
         LoadStringA(
             g_resourceModule,
@@ -108,41 +126,100 @@ extern "C" void __cdecl OtPopulateGeneralStoreForm_00407a10_ProductWip(
     }
 
     if (show_capacity_limits != 0) {
-        displayed_inventory[0] = 20;
-        displayed_inventory[1] = 50;
-        displayed_inventory[2] = 100;
-        displayed_inventory[3] = 3;
-        displayed_inventory[4] = 3;
-        displayed_inventory[5] = 3;
-        displayed_inventory[6] = 2000;
+        memset(text, 0, sizeof(text));
+        _itoa(20, text, 10);
+        SetWindowTextA(
+            GetDlgItem(dialog, kGeneralStoreInventoryFirstControl),
+            text);
+
+        memset(text, 0, 10);
+        _itoa(50, text, 10);
+        SetWindowTextA(
+            GetDlgItem(dialog, kGeneralStoreInventoryFirstControl + 1),
+            text);
+
+        memset(text, 0, 10);
+        _itoa(100, text, 10);
+        SetWindowTextA(
+            GetDlgItem(dialog, kGeneralStoreInventoryFirstControl + 2),
+            text);
+
+        memset(text, 0, 10);
+        _itoa(3, text, 10);
+        SetWindowTextA(
+            GetDlgItem(dialog, kGeneralStoreInventoryFirstControl + 3),
+            text);
+
+        memset(text, 0, 10);
+        _itoa(3, text, 10);
+        SetWindowTextA(
+            GetDlgItem(dialog, kGeneralStoreInventoryFirstControl + 4),
+            text);
+
+        memset(text, 0, 10);
+        _itoa(3, text, 10);
+        SetWindowTextA(
+            GetDlgItem(dialog, kGeneralStoreInventoryFirstControl + 5),
+            text);
+
+        memset(text, 0, 10);
+        _itoa(2000, text, 10);
+        SetWindowTextA(
+            GetDlgItem(dialog, kGeneralStoreInventoryFirstControl + 6),
+            text);
     } else {
         SetWindowTextA(
             GetDlgItem(dialog, kGeneralStoreIntroControl),
-            g_generalStoreIntroEmpty_00439594);
-        displayed_inventory[0] = g_journeyState->oxen_count;
-        displayed_inventory[1] = g_journeyState->clothing;
-        displayed_inventory[2] =
-            (g_journeyState->ammunition + 19) / 20;
-        displayed_inventory[3] = g_journeyState->wagon_wheels;
-        displayed_inventory[4] = g_journeyState->wagon_axles;
-        displayed_inventory[5] = g_journeyState->wagon_tongues;
-        displayed_inventory[6] = (short)(
-            g_journeyState->food_from_plants +
-            g_journeyState->food_from_hunting);
-    }
+            g_generalStoreHaveLabel_00439594);
 
-    for (item_index = 0; item_index < 7; ++item_index) {
         memset(text, 0, sizeof(text));
-        _itoa(displayed_inventory[item_index], text, 10);
+        _itoa(g_journeyState->oxen_count, text, 10);
         SetWindowTextA(
-            GetDlgItem(
-                dialog,
-                kGeneralStoreInventoryFirstControl + item_index),
+            GetDlgItem(dialog, kGeneralStoreInventoryFirstControl),
+            text);
+
+        memset(text, 0, sizeof(text));
+        _itoa(g_journeyState->clothing, text, 10);
+        SetWindowTextA(
+            GetDlgItem(dialog, kGeneralStoreInventoryFirstControl + 1),
+            text);
+
+        memset(text, 0, sizeof(text));
+        _itoa((g_journeyState->ammunition + 19) / 20, text, 10);
+        SetWindowTextA(
+            GetDlgItem(dialog, kGeneralStoreInventoryFirstControl + 2),
+            text);
+
+        memset(text, 0, sizeof(text));
+        _itoa(g_journeyState->wagon_wheels, text, 10);
+        SetWindowTextA(
+            GetDlgItem(dialog, kGeneralStoreInventoryFirstControl + 3),
+            text);
+
+        memset(text, 0, sizeof(text));
+        _itoa(g_journeyState->wagon_axles, text, 10);
+        SetWindowTextA(
+            GetDlgItem(dialog, kGeneralStoreInventoryFirstControl + 4),
+            text);
+
+        memset(text, 0, sizeof(text));
+        _itoa(g_journeyState->wagon_tongues, text, 10);
+        SetWindowTextA(
+            GetDlgItem(dialog, kGeneralStoreInventoryFirstControl + 5),
+            text);
+
+        memset(text, 0, sizeof(text));
+        _itoa(
+            (short)(g_journeyState->food_from_plants +
+                    g_journeyState->food_from_hunting),
+            text,
+            10);
+        SetWindowTextA(
+            GetDlgItem(dialog, kGeneralStoreInventoryFirstControl + 6),
             text);
     }
 
     for (item_index = 0; item_index < 7; ++item_index) {
-        memset(text, 0, sizeof(text));
         LoadStringA(
             g_applicationModule_00405a40_20260603,
             500 + item_index,
@@ -154,15 +231,22 @@ extern "C" void __cdecl OtPopulateGeneralStoreForm_00407a10_ProductWip(
                 kGeneralStoreItemNameFirstControl + item_index),
             text);
 
-        adjusted_price_cents =
-            g_generalStorePriceTable_00409560_Product[item_index] *
-            (int)g_activeRouteDescriptor->store_price_percent / 100;
         if (item_index == 2) {
-            adjusted_price_cents *= 20;
+            money.dollars =
+                (OtGeneralStoreBaseUnitPriceCents_00407a10_Product(
+                     item_index) * 20) / 100;
+            money.cents =
+                (OtGeneralStoreBaseUnitPriceCents_00407a10_Product(
+                     item_index) * 20) % 100;
+        } else {
+            money.dollars =
+                OtGeneralStoreBaseUnitPriceCents_00407a10_Product(
+                    item_index) / 100;
+            money.cents =
+                OtGeneralStoreBaseUnitPriceCents_00407a10_Product(
+                    item_index) % 100;
         }
 
-        money.dollars = adjusted_price_cents / 100;
-        money.cents = adjusted_price_cents % 100;
         wvsprintfA(
             text,
             g_storeCurrencyFormat_00409560_Product,

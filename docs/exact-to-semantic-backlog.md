@@ -47,6 +47,19 @@ Current denominator (after the 2026-07-17 schema-4 tooling audit):
 All dated counts below describe the named session and are retained as recovery
 provenance. They do not supersede the current 2026-07-17 baseline above.
 
+- 55% Product-semantic session, General Store population wave (2026-07-18):
+  `OtPopulateGeneralStoreForm_00007a10` moved from a compact 207-instruction
+  WIP to an exact 445-instruction VC4 shape in
+  `src/otwin/trade/populate_general_store_form.cpp`. The recovered fixed
+  seven-row layout writes capacities or current inventory, localized names,
+  route-adjusted prices, the original `"Have"` label, and available cash. A
+  manual non-import target audit caught and corrected the initial empty-label
+  stand-in before promotion; all 45 final mask ranges are complete address or
+  `_itoa` call operands with reviewed target identity. Policy coverage is now
+  730 rows and `33,124/64,499` instructions (`51.36%`), leaving 2,351
+  instructions to 55%. The full matcher reports 730 passes, 126 allowed WIPs,
+  one uncredited matching WIP, and zero errors.
+
 - 50% Product-semantic checkpoint (2026-07-16): policy coverage increased by
   254 rows, 3,271 instructions, and 11,317 body bytes over the reviewed 45%
   state. The final wave exact-closed hunt outcome/spawn/paint logic, menu check
