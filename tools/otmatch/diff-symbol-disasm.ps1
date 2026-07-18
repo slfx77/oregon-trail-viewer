@@ -1021,6 +1021,52 @@ function Replace-LastNumericOperand([string]$Text, [string]$Replacement) {
         $Text.Substring($match.Index + $match.Length)
 }
 
+function Replace-RelocatedNumericOperand(
+    [string]$Text,
+    $Instruction,
+    $AddressOperand,
+    [string]$Replacement) {
+
+    [byte[]]$dumpbinBytes = $Instruction._dumpbin_bytes
+    $operandOffset = [int]$AddressOperand.instruction_offset
+    $operandWidth = [int]$AddressOperand.width
+    if ($operandWidth -ne 4 -or $operandOffset -lt 0 -or
+        $operandOffset + $operandWidth -gt $dumpbinBytes.Length) {
+        throw (("Instruction at function offset 0x{0:x} has an unsupported " +
+            "or out-of-range {1} relocation span (instruction offset " +
+            "0x{2:x}, width {3}, instruction size 0x{4:x}).") -f
+            [int]$Instruction.offset, [string]$AddressOperand.kind,
+            $operandOffset, $operandWidth, $dumpbinBytes.Length)
+    }
+    $expectedValue = [uint64](Read-U32 $dumpbinBytes $operandOffset)
+    $numericMatches = [regex]::Matches($Text,
+        '(?i)(?<![a-z0-9_])(?:(?:0x)?(?<digits>[0-9a-f]+)h?)(?![a-z0-9_])')
+    $valueMatches = @()
+    foreach ($numericMatch in $numericMatches) {
+        [uint64]$magnitude = 0
+        if (-not [uint64]::TryParse($numericMatch.Groups['digits'].Value,
+            [System.Globalization.NumberStyles]::HexNumber,
+            [System.Globalization.CultureInfo]::InvariantCulture,
+            [ref]$magnitude)) {
+            continue
+        }
+        if ($magnitude -eq $expectedValue) {
+            $valueMatches += $numericMatch
+        }
+    }
+    if ($valueMatches.Count -ne 1) {
+        throw (("Instruction at function offset 0x{0:x} cannot uniquely " +
+            "map {1} relocation at instruction byte 0x{2:x} to its " +
+            "rendered numeric operand: expected value 0x{3:x}, found {4} " +
+            "matching numeric operands in '{5}'.") -f
+            [int]$Instruction.offset, [string]$AddressOperand.kind,
+            $operandOffset, $expectedValue, $valueMatches.Count, $Text)
+    }
+    $match = $valueMatches[0]
+    return $Text.Substring(0, $match.Index) + $Replacement +
+        $Text.Substring($match.Index + $match.Length)
+}
+
 function Add-InstructionShape(
     [object[]]$Instructions,
     [object[]]$FunctionOperands,
@@ -1132,9 +1178,9 @@ function Add-InstructionShape(
         foreach ($addressOperand in @($addressOperands | Where-Object {
             $_.normalization_class -notlike 'control_flow_target_*'
         })) {
-            $normalizedOperandText = Replace-LastNumericOperand `
-                $normalizedOperandText ("<address:{0}>" -f
-                    $addressOperand.normalization_class)
+            $normalizedOperandText = Replace-RelocatedNumericOperand `
+                $normalizedOperandText $instruction $addressOperand `
+                ("<address:{0}>" -f $addressOperand.normalization_class)
         }
         $normalizedOperandText = ($normalizedOperandText -replace '\s+', ' ' -replace
             '\s*,\s*', ',').Trim()

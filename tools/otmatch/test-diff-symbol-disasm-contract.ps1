@@ -122,6 +122,7 @@ function New-CoffFixture(
     [string]$Path,
     [byte[]]$FunctionBytes,
     [switch]$WithoutAbsoluteRelocation,
+    [switch]$WithoutRelativeRelocation,
     [switch]$WithInternalTailLabel,
     [switch]$WithExternalTailLabel) {
 
@@ -132,7 +133,8 @@ function New-CoffFixture(
 
     $rawPointer = 0x3c
     $relocationPointer = $rawPointer + $FunctionBytes.Length
-    $symbolPointer = $relocationPointer + 20
+    $relocationCount = $(if ($WithoutRelativeRelocation.IsPresent) { 1 } else { 2 })
+    $symbolPointer = $relocationPointer + ($relocationCount * 10)
     $symbolCount = 3 + $(if ($WithInternalTailLabel.IsPresent -or
         $WithExternalTailLabel.IsPresent) { 1 } else { 0 })
     $stringPointer = $symbolPointer + ($symbolCount * 18)
@@ -146,7 +148,7 @@ function New-CoffFixture(
     Set-U32 $bytes (20 + 16) $FunctionBytes.Length
     Set-U32 $bytes (20 + 20) $rawPointer
     Set-U32 $bytes (20 + 24) $relocationPointer
-    Set-U16 $bytes (20 + 32) 2
+    Set-U16 $bytes (20 + 32) $relocationCount
     Set-U32 $bytes (20 + 36) 0x60500020
     [System.Array]::Copy($FunctionBytes, 0, $bytes, $rawPointer,
         $FunctionBytes.Length)
@@ -155,9 +157,11 @@ function New-CoffFixture(
     Set-U32 $bytes ($relocationPointer + 4) 1
     Set-U16 $bytes ($relocationPointer + 8) $(if (
         $WithoutAbsoluteRelocation.IsPresent) { 0 } else { 0x0006 })
-    Set-U32 $bytes ($relocationPointer + 10) 7
-    Set-U32 $bytes ($relocationPointer + 14) 2
-    Set-U16 $bytes ($relocationPointer + 18) 0x0014
+    if (-not $WithoutRelativeRelocation.IsPresent) {
+        Set-U32 $bytes ($relocationPointer + 10) 7
+        Set-U32 $bytes ($relocationPointer + 14) 2
+        Set-U16 $bytes ($relocationPointer + 18) 0x0014
+    }
 
     Set-CoffSymbol $bytes $symbolPointer "_probe" 0 1 0x20
     Set-CoffSymbol $bytes ($symbolPointer + 18) "_target" 0 0 0
@@ -274,6 +278,26 @@ try {
         0xc3, 0x90,
         0x33, 0xc9,
         0xc3)
+    [byte[]]$memoryOriginalCode = @(
+        0xc7, 0x05, 0x00, 0x20, 0x40, 0x00,
+        0x78, 0x56, 0x34, 0x12,
+        0xc3, 0x90, 0x33, 0xc0, 0x90, 0xc3)
+    [byte[]]$memoryCandidateCode = @(
+        0xc7, 0x05, 0x00, 0x30, 0x00, 0x10,
+        0x78, 0x56, 0x34, 0x12,
+        0xc3, 0x90, 0x33, 0xc0, 0x90, 0xc3)
+    [byte[]]$memoryObjectCode = @(
+        0xc7, 0x05, 0, 0, 0, 0,
+        0x78, 0x56, 0x34, 0x12,
+        0xc3, 0x90, 0x33, 0xc0, 0x90, 0xc3)
+    [byte[]]$ambiguousOriginalCode = [byte[]]$memoryOriginalCode.Clone()
+    [byte[]]$ambiguousCandidateCode = [byte[]]$memoryCandidateCode.Clone()
+    [byte[]]$ambiguousObjectCode = [byte[]]$memoryObjectCode.Clone()
+    for ($index = 6; $index -lt 10; $index++) {
+        $ambiguousOriginalCode[$index] = 0
+        $ambiguousCandidateCode[$index] = 0
+        $ambiguousObjectCode[$index] = 0
+    }
 
     $originalPath = Join-Path $workPath "original.exe"
     $candidatePath = Join-Path $workPath "candidate.dll"
@@ -281,6 +305,12 @@ try {
     $unpairedObjectPath = Join-Path $workPath "unpaired.obj"
     $shortObjectPath = Join-Path $workPath "short.obj"
     $laterSymbolObjectPath = Join-Path $workPath "later-symbol.obj"
+    $memoryOriginalPath = Join-Path $workPath "memory-original.exe"
+    $memoryCandidatePath = Join-Path $workPath "memory-candidate.dll"
+    $memoryObjectPath = Join-Path $workPath "memory-paired.obj"
+    $ambiguousOriginalPath = Join-Path $workPath "ambiguous-original.exe"
+    $ambiguousCandidatePath = Join-Path $workPath "ambiguous-candidate.dll"
+    $ambiguousObjectPath = Join-Path $workPath "ambiguous.obj"
     $mapPath = Join-Path $workPath "candidate.map"
     New-PeFixture $originalPath 0x00400000 $originalCode
     New-PeFixture $candidatePath 0x10000000 $candidateCode
@@ -293,6 +323,14 @@ try {
     New-CoffFixture $shortObjectPath ([byte[]]$objectCode[0..14]) `
         -WithInternalTailLabel
     New-CoffFixture $laterSymbolObjectPath $objectCode -WithExternalTailLabel
+    New-PeFixture $memoryOriginalPath 0x00400000 $memoryOriginalCode
+    New-PeFixture $memoryCandidatePath 0x10000000 $memoryCandidateCode
+    New-CoffFixture $memoryObjectPath $memoryObjectCode `
+        -WithoutRelativeRelocation
+    New-PeFixture $ambiguousOriginalPath 0x00400000 $ambiguousOriginalCode
+    New-PeFixture $ambiguousCandidatePath 0x10000000 $ambiguousCandidateCode
+    New-CoffFixture $ambiguousObjectPath $ambiguousObjectCode `
+        -WithoutRelativeRelocation
     [System.IO.File]::WriteAllText($mapPath,
         " 0001:00000000 _probe 10001000 f paired.obj`r`n",
         (New-Object System.Text.UTF8Encoding($false)))
@@ -323,7 +361,7 @@ try {
     [void](Invoke-ExpectedFailure "later-external-symbol" $originalPath `
         $candidatePath $mapPath $laterSymbolObjectPath `
         $laterSymbolResultsPath `
-        "encountered later external label '_later'.*before covering 0x10 bytes" `
+        "(?s)encountered later external label '_later'.*before covering 0x10.*bytes" `
         $false)
     Assert-True (-not (Test-Path -LiteralPath $laterSymbolResultsPath)) `
         "later external symbol wrote JSON evidence."
@@ -439,6 +477,47 @@ try {
         $xorAlignment.category -ne "exact") `
         "register/opcode bytes were hidden by address normalization."
 
+    $memoryPaired = Invoke-Case "memory-paired" $memoryOriginalPath `
+        $memoryCandidatePath $mapPath $memoryObjectPath
+    Assert-Equal $memoryPaired.evidence.summary.paired_address_only_instruction_count 1 `
+        "memory-address paired instruction count"
+    Assert-Equal $memoryPaired.evidence.summary.structural_instruction_count 0 `
+        "memory-address structural instruction count"
+    $originalMemoryMov = @($memoryPaired.evidence.instructions.original |
+        Where-Object { $_.offset -eq 0 })[0]
+    $candidateMemoryMov = @($memoryPaired.evidence.instructions.candidate |
+        Where-Object { $_.offset -eq 0 })[0]
+    Assert-Equal $originalMemoryMov.operand_classes[0] "memory_address" `
+        "original relocated memory operand class"
+    Assert-Equal $originalMemoryMov.operand_classes[1] "immediate" `
+        "original immediate operand class"
+    Assert-Equal $candidateMemoryMov.operand_classes[0] "memory_address" `
+        "candidate relocated memory operand class"
+    Assert-Equal $candidateMemoryMov.operand_classes[1] "immediate" `
+        "candidate immediate operand class"
+    Assert-True ($originalMemoryMov.normalized_text -match
+        '\[<address:absolute_address_32>\],12345678h') `
+        "original memory address was not normalized independently of its immediate."
+    Assert-True ($candidateMemoryMov.normalized_text -match
+        '\[<address:absolute_address_32>\],12345678h') `
+        "candidate memory address was not normalized independently of its immediate."
+    Assert-True ($candidateMemoryMov.normalized_bytes_pattern -match
+        '<absolute_address_32:4> 78 56 34 12') `
+        "candidate immediate bytes were hidden by address normalization."
+    $memoryAlignment = @($memoryPaired.evidence.alignment | Where-Object {
+        $_.original_offset -eq 0 -and $_.candidate_offset -eq 0 })[0]
+    Assert-Equal $memoryAlignment.category "paired_address_only" `
+        "relocated memory/immediate instruction classification"
+
+    $ambiguousResultsPath = Join-Path $workPath "ambiguous.json"
+    [void](Invoke-ExpectedFailure "ambiguous-relocated-operand" `
+        $ambiguousOriginalPath $ambiguousCandidatePath $mapPath `
+        $ambiguousObjectPath $ambiguousResultsPath `
+        '(?s)cannot uniquely.*coff_dir32 relocation.*found 2.*matching numeric operands' `
+        $false)
+    Assert-True (-not (Test-Path -LiteralPath $ambiguousResultsPath)) `
+        "ambiguous relocated operand wrote JSON evidence."
+
     $unpaired = Invoke-Case "unpaired" $originalPath $candidatePath $mapPath `
         $unpairedObjectPath
     Assert-Equal $unpaired.evidence.summary.paired_address_only_instruction_count 1 `
@@ -450,7 +529,7 @@ try {
     Assert-True ($unpairedMov.category -ne "paired_address_only") `
         "an unpaired relocation was incorrectly normalized as address-only."
 
-    Write-Host "PASS diff-symbol-disasm contract: internal-label continuations stay in-function; later symbols fail closed; raw evidence and normalization contracts hold."
+    Write-Host "PASS diff-symbol-disasm contract: internal-label continuations stay in-function; relocated memory operands preserve immediates; ambiguous operand mapping and later symbols fail closed; raw evidence and normalization contracts hold."
 } finally {
     if (Test-Path -LiteralPath $workPath -PathType Container) {
         Remove-Item -LiteralPath $workPath -Recurse -Force
