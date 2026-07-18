@@ -4,11 +4,12 @@ Date: 2026-07-18
 
 ## Milestone boundary
 
-The clean semantic-preparation baseline at commit
-`09b2a6b34445bdd41a0908cdad78c92ff3cbe87b` reports 33,175 / 64,499
-policy-compliant instructions (51.4349%). Reaching 55% requires 2,300 more
-accepted instructions. The normal 1.5x planning rule therefore requires a
-3,450-instruction primary/alternate portfolio.
+The semantic-preparation commit is
+`09b2a6b34445bdd41a0908cdad78c92ff3cbe87b`. The final clean readiness
+baseline at `f7099c2d225926e57876ba571d0b973efa00506e` reports 33,175 /
+64,499 policy-compliant instructions (51.4349%). Reaching 55% requires 2,300
+more accepted instructions. The normal 1.5x planning rule therefore requires
+a 3,450-instruction primary/alternate portfolio.
 
 This preparation changes no function from WIP to accepted and adds zero
 instructions to the percentage. Its purpose is to make the next recovery wave
@@ -108,9 +109,22 @@ All eleven freezes were revalidated against v14 and retained. The detailed
 transition evidence is in
 `docs/recovery/55pct_frozen_wip_revalidation_2026_07_18.md`.
 
-## Resume gate
+## Resume gate (satisfied)
 
-Before running another source variant:
+Baseline run `20260718T172335764Z-9a232545` and checkpoint session
+`checkpoint-0338002517d5-e00fef0cac94` reproduce the strict VC4 build,
+verifier, mask audit, Product reachability, and frozen-WIP bindings from the
+clean final readiness commit. The reviewed scanner was then run normally,
+without any heuristic-readiness, incomplete-assignment, frozen-WIP, or
+portfolio-shortfall override.
+
+The result is ten eligible rows / 3,594 instructions in five complete
+primary/alternate assignments, zero incomplete assignments, and zero
+shortfall. All 30 durable frozen rows remain frozen and the three historical
+checkpoint lanes remain paused and excluded. This validation changes no WIP
+row to accepted and therefore leaves measured coverage at 51.4349%.
+
+The enforced conditions were:
 
 1. generate dossiers and reviewed readiness/session ledgers from one clean
    checkpoint;
