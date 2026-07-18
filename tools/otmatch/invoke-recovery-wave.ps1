@@ -1417,10 +1417,32 @@ function Test-PromotionDossier {
         throw "Promotion dossier review does not bind the current source path/SHA256."
     }
     Assert-NonBlankString $review.reviewer "Promotion dossier reviewer"
+    # PowerShell 7's ConvertFrom-Json eagerly materializes ISO-8601 strings as
+    # DateTime values, while Windows PowerShell 5.1 preserves them as strings.
+    # Re-emit typed timestamps in round-trip form before applying the same
+    # timezone-bearing evidence rule on both hosts.  An Unspecified DateTime
+    # still represents a JSON value without a timezone and must fail closed.
+    $reviewedUtcValue = $review.reviewed_utc
+    $reviewedUtcText = if ($reviewedUtcValue -is [DateTime]) {
+        if ($reviewedUtcValue.Kind -eq [DateTimeKind]::Unspecified) {
+            ""
+        }
+        else {
+            $reviewedUtcValue.ToString(
+                "o", [System.Globalization.CultureInfo]::InvariantCulture)
+        }
+    }
+    elseif ($reviewedUtcValue -is [DateTimeOffset]) {
+        $reviewedUtcValue.ToString(
+            "o", [System.Globalization.CultureInfo]::InvariantCulture)
+    }
+    else {
+        [string]$reviewedUtcValue
+    }
     $reviewedAt = [DateTimeOffset]::MinValue
-    if ([string]$review.reviewed_utc -notmatch '(Z|[+-][0-9]{2}:[0-9]{2})$' -or
+    if ($reviewedUtcText -notmatch '(Z|[+-][0-9]{2}:[0-9]{2})$' -or
         -not [DateTimeOffset]::TryParse(
-            [string]$review.reviewed_utc,
+            $reviewedUtcText,
             [System.Globalization.CultureInfo]::InvariantCulture,
             [System.Globalization.DateTimeStyles]::RoundtripKind,
             [ref]$reviewedAt)) {

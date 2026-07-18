@@ -44,7 +44,8 @@ function Invoke-ContractBuild {
     param(
         [string[]]$AdditionalArguments = @(),
         [string]$CacheDirectoryOverride = "",
-        [string]$OutputDirectoryOverride = ""
+        [string]$OutputDirectoryOverride = "",
+        [string]$PowerShellExecutable = "powershell.exe"
     )
     $selectedCacheDirectory = if ([string]::IsNullOrWhiteSpace($CacheDirectoryOverride)) {
         $cacheRelative
@@ -71,7 +72,7 @@ function Invoke-ContractBuild {
         "-SemanticOptimization", "/O1"
     )
     $arguments += $AdditionalArguments
-    $output = & powershell @arguments 2>&1
+    $output = & $PowerShellExecutable @arguments 2>&1
     if ($LASTEXITCODE -ne 0) {
         throw "Contract candidate build failed:`n$($output | Out-String)"
     }
@@ -656,6 +657,80 @@ exit 0
     }
     Assert-Contract $focusedGraphChangeRejected `
         "focused mode should reject source graph additions"
+
+    # Candidate source order is linker-significant. Windows PowerShell 5.1 and
+    # PowerShell 7 use different culture collation for a base .cpp name and an
+    # underscore-suffixed probe. Seed independently under both hosts, assert
+    # the established base-before-probe order, and require byte-identical graph
+    # source sequences and fingerprints.
+    $powerShell7 = Get-Command pwsh.exe -CommandType Application `
+        -ErrorAction SilentlyContinue | Select-Object -First 1
+    Assert-Contract ($null -ne $powerShell7) `
+        "cross-host candidate-graph contract requires pwsh.exe"
+    $ordinalBaseSourcePath = Join-Path $sourceRoot `
+        "confirm_state_transition_msgbox.cpp"
+    $ordinalProbeSourcePath = Join-Path $sourceRoot `
+        "confirm_state_transition_msgbox_80pct_probe.cpp"
+    $windowsPowerShellOutputRelative = Join-Path $fixtureRelative `
+        "cross-host-windows-powershell-out"
+    $windowsPowerShellCacheRelative = Join-Path $fixtureRelative `
+        "cross-host-windows-powershell-cache"
+    $powerShell7OutputRelative = Join-Path $fixtureRelative `
+        "cross-host-pwsh-out"
+    $powerShell7CacheRelative = Join-Path $fixtureRelative `
+        "cross-host-pwsh-cache"
+    try {
+        Write-Utf8Text $ordinalBaseSourcePath `
+            "int OtOrdinalGraphBase() { return 1; }`n"
+        Write-Utf8Text $ordinalProbeSourcePath `
+            "int OtOrdinalGraphProbe() { return 2; }`n"
+        [void](Invoke-ContractBuild `
+            -OutputDirectoryOverride $windowsPowerShellOutputRelative `
+            -CacheDirectoryOverride $windowsPowerShellCacheRelative `
+            -PowerShellExecutable "powershell.exe")
+        [void](Invoke-ContractBuild `
+            -OutputDirectoryOverride $powerShell7OutputRelative `
+            -CacheDirectoryOverride $powerShell7CacheRelative `
+            -PowerShellExecutable $powerShell7.Source)
+
+        $windowsPowerShellStatePath = Join-Path (
+            Join-Path $repoRoot $windowsPowerShellOutputRelative) `
+            ".otmatch-focused-build-state.json"
+        $powerShell7StatePath = Join-Path (
+            Join-Path $repoRoot $powerShell7OutputRelative) `
+            ".otmatch-focused-build-state.json"
+        $windowsPowerShellState = Get-Content `
+            -LiteralPath $windowsPowerShellStatePath -Raw |
+            ConvertFrom-Json
+        $powerShell7State = Get-Content -LiteralPath $powerShell7StatePath -Raw |
+            ConvertFrom-Json
+        $windowsPowerShellSourceOrder = @(
+            $windowsPowerShellState.sources |
+                ForEach-Object { [string]$_.source })
+        $powerShell7SourceOrder = @($powerShell7State.sources |
+            ForEach-Object { [string]$_.source })
+        $ordinalFixtureNames = @($windowsPowerShellState.sources |
+            ForEach-Object { Split-Path -Leaf ([string]$_.source) } |
+            Where-Object { $_ -like 'confirm_state_transition_msgbox*.cpp' })
+        Assert-Contract (($ordinalFixtureNames -join '|') -ceq (
+                'confirm_state_transition_msgbox.cpp|' +
+                'confirm_state_transition_msgbox_80pct_probe.cpp')) `
+            "candidate graph should retain ordinal base-before-probe link order"
+        Assert-Contract (($windowsPowerShellSourceOrder -join "`n") -ceq
+                ($powerShell7SourceOrder -join "`n")) `
+            "candidate graph source order should be identical across PowerShell hosts"
+        Assert-Contract ([string]$windowsPowerShellState.graph_fingerprint -ceq
+                [string]$powerShell7State.graph_fingerprint) `
+            "candidate graph fingerprint should be identical across PowerShell hosts"
+    } finally {
+        foreach ($ordinalSourcePath in @(
+                $ordinalBaseSourcePath,
+                $ordinalProbeSourcePath)) {
+            if (Test-Path -LiteralPath $ordinalSourcePath -PathType Leaf) {
+                Remove-Item -LiteralPath $ordinalSourcePath -Force
+            }
+        }
+    }
 
     $compilesBeforeRebuild = Get-LineCount $compilerLog
     $linksBeforeRebuild = Get-LineCount $linkerLog

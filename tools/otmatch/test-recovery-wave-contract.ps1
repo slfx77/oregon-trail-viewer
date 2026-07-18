@@ -124,10 +124,20 @@ function Invoke-Wave {
         $ErrorActionPreference = $previousPreference
     }
 
+    # Native error records are formatted differently by Windows PowerShell
+    # and PowerShell 7.  Preserve the raw line array, but expose a stable text
+    # transcript for contract assertions by removing ANSI controls and
+    # collapsing presentation-only whitespace.
+    $rawText = $output -join [Environment]::NewLine
+    $matchableText = [regex]::Replace(
+        $rawText, '\x1B\[[0-?]*[ -/]*[@-~]', '')
+    $matchableText = [regex]::Replace($matchableText, '\s+', ' ').Trim()
+
     return [pscustomobject]@{
         ExitCode = [int]$exitCode
         Output = @($output)
-        Text = $output -join [Environment]::NewLine
+        Text = $matchableText
+        RawText = $rawText
     }
 }
 
@@ -1596,7 +1606,7 @@ try {
             -CheckpointId "wave-focused-symbol-mismatch" `
             -SessionId $executeSession `
             -PriorBoundaryRunId ([string]$executePromotion.run_id) `
-            -ExpectedPattern "candidate symbol.*does not match dossier manifest" `
+            -ExpectedPattern "candidate symbol.*does not match dossier.*manifest" `
             -FixtureOptions @{
                 DossierTuMetadataFound = $true
                 DossierExtraCompileFlags = "/GX /Oy-"
@@ -1685,8 +1695,10 @@ try {
             $endEvidenceMutation.Text -match
                 'Promotion evidence changed or escaped its repository boundary' -and
             $endEvidenceMutation.Text -match
-                'verifier candidate file length is stale') `
-            "End-boundary rehash accepted mutated verifier binary provenance."
+                'verifier.*candidate file length is stale') `
+            (("End-boundary rehash accepted mutated verifier binary " +
+                "provenance. Exit={0}; Output={1}") -f
+                $endEvidenceMutation.ExitCode, $endEvidenceMutation.Text)
         $endEvidenceMutationRun = @((Get-Ledger $executeSession).runs)[-1]
         Assert-True ([string]$endEvidenceMutationRun.status -ceq "failed" -and
             -not [bool]$endEvidenceMutationRun.promotion_evidence.end_verified -and

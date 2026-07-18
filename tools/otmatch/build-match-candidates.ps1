@@ -1581,6 +1581,36 @@ function New-SourceRecord {
     }
 }
 
+function Get-OrdinallySortedSourceRecords {
+    param([object[]]$Records)
+
+    # Sort-Object uses host-specific culture collation. Windows PowerShell 5.1
+    # and PowerShell 7 disagree about punctuation such as the dot before a file
+    # extension versus an underscore suffix, which can silently reorder linker
+    # inputs and invalidate a focused-build graph seeded by the other host.
+    # Ordinal ordering preserves the established VC4 link order while making
+    # the graph independent of the PowerShell host and current culture.
+    $ordered = New-Object 'System.Collections.Generic.List[object]'
+    foreach ($record in $Records) {
+        [void]$ordered.Add($record)
+    }
+    $comparison = [System.Comparison[object]]{
+        param($left, $right)
+
+        $result = [System.StringComparer]::Ordinal.Compare(
+            [string]$left.SortKey,
+            [string]$right.SortKey)
+        if ($result -ne 0) {
+            return $result
+        }
+        return [System.StringComparer]::Ordinal.Compare(
+            [string]$left.File.FullName,
+            [string]$right.File.FullName)
+    }
+    $ordered.Sort($comparison)
+    return @($ordered.ToArray())
+}
+
 function Get-CandidateObjectName {
     param([System.IO.FileInfo]$SourceFile)
 
@@ -1808,7 +1838,7 @@ $sourceRecords += [pscustomobject]@{
     SortKey = Get-RepoRelativePath (Get-Item -LiteralPath $anchorFile)
 }
 
-$sourceRecords = $sourceRecords | Sort-Object SortKey, { $_.File.FullName }
+$sourceRecords = @(Get-OrdinallySortedSourceRecords @($sourceRecords))
 
 if ($sourceRecords.Count -eq 0) {
     throw "No match candidate source files were found under src/otwin/."
