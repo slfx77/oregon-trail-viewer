@@ -221,11 +221,15 @@ RiverCrossingState_004285a0_ProductWip(
     state->crash_sound_resource = 0;
 
     GetPaletteEntries(g_gamePalette, 0x71, 8, state->palette_entries);
-    crossing_mode = crossing_mode_value;
+    state->crossing_mode = crossing_mode_value;
     if (choice == 0x67) {
-        crossing_choice = crossing_mode_value < 4 ? 100 : 101;
+        if (crossing_mode_value < 4) {
+            state->crossing_choice = 100;
+        } else {
+            state->crossing_choice = 101;
+        }
     } else {
-        crossing_choice = choice;
+        state->crossing_choice = choice;
     }
 
     if (crossing_mode_value == 2 || crossing_mode_value == 3 ||
