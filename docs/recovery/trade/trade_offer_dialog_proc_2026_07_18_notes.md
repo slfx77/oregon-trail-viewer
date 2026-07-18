@@ -1,0 +1,117 @@
+# Trade Offer dialog callback source-shape audit (2026-07-18)
+
+`OtTradeOfferDialogProc_0000d580` remains an honest Product C++ WIP. The
+retained implementation is
+`src/otwin/trade/trade_offer_dialog_runtime.cpp` at SHA-256
+`5a71f886a0c5a75fa56d829b7336199bc5b862d1a776d94cb7f89f5a1f3376b8`.
+The manifest requests `0x94b` / 2379 bytes at Oregon32.exe RVA `0x0000d580`,
+using candidate symbol `_OtTradeOfferDialogProc_0040d580_ProductWip@16`.
+There is no mask, so every raw difference is also a hard difference.
+
+The retained baseline has `2132/2379` raw and hard differing bytes. The best
+focused source shape reduced that to `1821/2379`, but it was not retained:
+1821 hard differences remain and the candidate does not have full-size
+structural proof.
+
+## Focused variants
+
+The generated plans, results, and restoration evidence are under
+`artifacts/otmatch/sessions/55pct-v5/lanes/a007-trade-offer/`. All three
+variants were meaningful, ordinary Visual C++ 4.0-compatible C++ changes.
+
+| Variant | Raw/hard residual | Finding |
+| --- | ---: | --- |
+| `hoisted-original-order` | `1828/2379` | Hoisting the shared POD workspace substantially improved the prefix and local lifetimes, but VC4 spilled `dialog_height` at `[ebp-2ch]` and emitted a `0x90`-byte frame rather than the original `0x8c`. |
+| `hoisted-reverse-order` | `1828/2379` | Reversing the hoisted declarations compiled byte-identically to the first variant. Declaration order alone is not the remaining lever. |
+| `hoisted-original-branch-dimensions` | `1821/2379` | Computing width and height inside both saved-placement branches removed the spill, restored the original frame and local layout, and improved seven more bytes. |
+
+The third variant is the best measured shape, improving the raw/hard residual
+by 311 bytes from the retained baseline. It is diagnostic evidence only, not a
+promotion candidate. The first two rows and their hypotheses are recorded in
+`results-hoisted.csv`; the third is in `results-branch-lifetimes.csv`. Their
+respective trial-source SHA-256 values are
+`6862851d5dbd95247c4875d346911a5a0665759a1d837f210f64dd8d2d06e86c`,
+`1ad83bdc38ea120c07c3ee055f6d12e6df7a366fdce17782afd6a22c793860cd`,
+and
+`39899ae89c0f50e2e4717abd16fab81137db07c4bbe8f60094e4c5e028c24313`.
+
+## Recovered frame and local layout
+
+The retained source originally emitted `sub esp,88h`; the original callback
+uses `sub esp,8Ch`. Hoisting the message workspace plus keeping the placement
+dimensions branch-local made VC4 reproduce the original `0x8c` frame and these
+stack locations:
+
+| Value | Original and best-candidate location |
+| --- | --- |
+| dialog state pointer | `[ebp-10h]` |
+| dialog rectangle | `[ebp-20h]` |
+| placement point | `[ebp-28h]` |
+| parent rectangle | `[ebp-38h]` |
+| saved placement rectangle | `[ebp-48h]` |
+| update rectangle | `[ebp-58h]` |
+| paint structure | `[ebp-98h]` |
+
+This confirms that the original uses one function-wide message workspace.
+Block-scoped declarations in the retained source shorten unrelated lifetimes
+and change both stack allocation and register selection.
+
+## Structural-span caveat
+
+The fixed structural disassembler correctly fails closed for the full
+manifest window. Ghidra reports 639 instructions and 2162 / `0x872`
+non-contiguous body bytes for the original callback, while the retained
+candidate COFF symbol covers only `0x86d` of the requested `0x94b` bytes. The
+manifest window therefore extends beyond the contiguous candidate symbol and
+also represents original compiler-generated/non-body layout. A raw diff across
+2379 bytes remains useful for source-shape direction, but it is not full-size
+instruction-topology proof.
+
+Do not promote or add a mask on this evidence. A future closure needs the
+candidate symbol/layout to satisfy the complete manifest span, followed by a
+successful fixed structural comparison and zero hard residual.
+
+## First remaining topology divergence
+
+After recovering the frame, message-case targets agree through most of the
+prefix. `WM_SETCURSOR` still uses different register lifetimes: the original
+uses EAX for `wparam` and ECX for the busy-state global, while the candidate
+uses EDI and EAX. The larger decisive divergence starts in `WM_DRAWITEM`:
+
+- The original materializes `lparam` / `draw_item` in EBX before calling
+  `GetWindowLongA`, keeps the dialog handle in EDI, and keeps the returned state
+  pointer in ESI.
+- The candidate obtains the state first, materializes `draw_item` afterward,
+  and consequently assigns different long-lived registers.
+- The original item-action dispatch reaches the action-1 arm with `je`; the
+  candidate nests that arm and emits an inverted `jne`, collapsing the branch
+  topology. The candidate `WM_DRAWITEM` entry is one byte early (`+0x28e`
+  versus `+0x28f`), and `WM_INITDIALOG` is about `0x20` bytes early (`+0x41d`
+  versus `+0x43d`).
+
+The next evidence-driven hypothesis is therefore narrow: assign `draw_item`
+from `lparam` before the state-fetch call, preserve dialog/state lifetimes that
+encourage EBX/EDI/ESI allocation, and spell the action dispatch explicitly as
+`action != 1` followed by `action == 2` with a shared return. Do not repeat
+declaration-order permutations; the second trial showed they are byte-neutral.
+
+## Restoration proof
+
+The trials were bound to checkpoint `checkpoint-01` and prior boundary run
+`20260717T235300074Z-2362348b`. The runner restored the exact tracked source
+bytes and performed non-trusting focused rebuilds after both trial batches:
+
+- `results-hoisted.evidence.json`: restoration attempted and passed,
+  `used_trusted_graph=false`; baseline/restored normalized candidate hash
+  `93ad0d000a4f103da93fac2e98b7ef993e6545fb4d176500a1b9dff6111cd235`.
+- `results-branch-lifetimes.evidence.json`: restoration attempted and passed,
+  `used_trusted_graph=false`; baseline/restored normalized candidate hash
+  `5a25b595f47f27f1a96367808893f1f4981db523a3783ee8774a6fb23d565120`.
+- Both rebuilds reproduced map hash
+  `54073c06f84cc96a70009b9dc8c0731e4cbf4ff583d72fa4412683eb37865aa2`
+  and focused-object hash
+  `b7f552d85793d8ec01a3d8e199456e6db9c8aa10ee1a4581b8de43176b87b4f1`.
+
+Both evidence files correctly record `promotion_eligible=false`. No source or
+manifest change from these trials was retained, and no ASM, volatile/dead
+shaping, fake dependencies, or byte-literal oracle was used.
