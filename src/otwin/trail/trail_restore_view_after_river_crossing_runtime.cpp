@@ -8,6 +8,8 @@
 #error "This product source must be compiled with 32-bit MSVC."
 #endif
 
+#include "../river/river_crossing_state_runtime.h"
+
 extern "C" void* g_gamePalette;
 extern "C" short g_activeTrailEventScene;
 extern "C" char g_trailDailyStateDirty_0043b70c;
@@ -40,7 +42,6 @@ extern "C" __declspec(dllimport) int __stdcall DestroyWindow(void* window);
 #pragma comment(lib, "kernel32.lib")
 #pragma comment(lib, "user32.lib")
 
-extern "C" void __cdecl OtStopSfxAndWaveAudio_RealCpp();
 extern "C" int __cdecl OtRunSharedMessageDialog_00401e70_RealCpp(
     void* owner_window,
     void* message_text,
@@ -152,7 +153,8 @@ static void OtDeleteRiverCrossingSprite_0042c180(void* sprite)
 void RiverCrossingOwnedState_0042c180_ProductWip::
 OtStopSfxAndWaveAudio_0042c180_Product()
 {
-    OtStopSfxAndWaveAudio_RealCpp();
+    reinterpret_cast<RiverCrossingState_004285a0_ProductWip*>(this)
+        ->OtStopSfxAndWaveAudio_RealCpp();
 }
 
 void RiverCrossingOwnedState_0042c180_ProductWip::

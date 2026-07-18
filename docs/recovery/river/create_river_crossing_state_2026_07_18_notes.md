@@ -53,3 +53,12 @@ Reopen this lane only with new type, ownership, or lifetime evidence for those
 clusters. Promotion requires a zero hard residual over the complete function,
 an audited relocation-only mask, deterministic VC4 Product builds, and the full
 strict verification suite.
+
+## Canonical state-layout extraction
+
+The constructor body is unchanged, but its packed state definition now lives
+in `src/otwin/river/river_crossing_state_runtime.h` and is shared by Product
+consumers. The prior `e5226e8de4c7c2f2ca6c7b6e9bd69ab36bd79e94b68d272dcd6565cc5c2d676c`
+source hash remains historical `55pct-v6` evidence; the current
+implementation-TU SHA-256 is
+`3850b6ee828e94bf57cb656f15356962537fdcf4229c8b52a4b324c17577dfe3`.

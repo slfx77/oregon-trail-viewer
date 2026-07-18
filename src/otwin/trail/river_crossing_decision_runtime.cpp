@@ -4,6 +4,7 @@
 #error "This product source must be compiled with 32-bit MSVC."
 #endif
 
+#include "../river/river_crossing_state_runtime.h"
 #include "trail_travel_view_refresh.h"
 
 extern "C" __declspec(dllimport) void* __stdcall GetParent(void* window);
@@ -127,15 +128,6 @@ struct RiverCrossingView_00427f00_43pct {
     void OtShowRiverCrossingViewAlt2_00427f00_43pct(
         void* dc,
         void* owner);
-};
-
-struct RiverCrossingState_004285a0_ProductWip {
-    char reserved_000[0xb0];
-
-    RiverCrossingState_004285a0_ProductWip(
-        void* owner_window,
-        short crossing_choice,
-        short crossing_mode);
 };
 
 struct TrailRiverDecisionState_0042cbc0_ProductWip {

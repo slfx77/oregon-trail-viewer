@@ -954,13 +954,16 @@ void TrailMapProgressState_00405f70::OtResetTrailMapProgressLine_RealCpp(
 }
 #pragma optimize("", on)
 
+#include "../river/river_crossing_state_runtime.h"
+
 // 00428ed0
 //
 // Stops active sndPlaySound playback and, when the wave-audio backend is
 // enabled, stops the current MCI wave device without closing it.
 #pragma optimize("s", off)
 #pragma optimize("t", on)
-extern "C" void __cdecl OtStopSfxAndWaveAudio_RealCpp()
+void RiverCrossingState_004285a0_ProductWip::
+OtStopSfxAndWaveAudio_RealCpp()
 {
     if (g_waveAudioEnabled != 0) {
         sndPlaySoundA(0, 0);

@@ -4,14 +4,12 @@
 #error "This source must be compiled with 32-bit MSVC."
 #endif
 
+#include "../river/river_crossing_state_runtime.h"
+
 extern "C" __declspec(dllimport) int __stdcall IsBadCodePtr(void* procedure);
 void __cdecl operator delete(void* block);
 
 #pragma pack(push, 1)
-struct RiverCrossingState_004285a0_ProductWip {
-    void OtDestroyRiverCrossingState_Product_00428bf0();
-};
-
 struct ActiveTextCommitState_0040fdb0 {
     void OtCommitActiveEditTextToGlobal_0040fdb0_RealCpp();
 };

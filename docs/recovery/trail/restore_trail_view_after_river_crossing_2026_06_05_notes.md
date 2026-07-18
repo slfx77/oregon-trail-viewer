@@ -203,3 +203,18 @@ non-maskable VC4 register allocation in the menu tail: source forms that keep
 the original post-`push 400h` schedule color `GetParent`/`GetMenu` as
 `edi`/`ebx`, while forms that historically improved the colors either hoist
 loads or now fold back to the same direct-import tail.
+
+## 2026-07-18 canonical river-state foundation
+
+`river_crossing_state_runtime.h` now owns the single packed `0xb0` Product ABI
+definition used across the river constructor/destructor, trail teardown,
+river-decision, utility, and restore-view translation units.
+
+`OtStopSfxAndWaveAudio` is now attributed to its genuine
+`RiverCrossingState_004285a0_ProductWip` thiscall member identity. Its accepted
+body remains in `utility_stubs.cpp` for stable VC4 code generation.
+
+`OtRestoreTrailViewAfterRiverCrossing_0002c180` remains WIP. Its temporary
+local owner adapter and duplicate teardown remain only for the next bounded
+canonical-call consolidation trial. The fresh verifier preserves
+`33146/64499` accepted instructions, so this foundation adds no coverage.
