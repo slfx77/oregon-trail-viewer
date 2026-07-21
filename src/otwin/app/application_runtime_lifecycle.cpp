@@ -9,10 +9,10 @@
 
 #pragma intrinsic(strcmp, memset)
 
+extern "C" __declspec(dllimport) void* __stdcall SetCursor(void* cursor);
 extern "C" __declspec(dllimport) void* __stdcall LoadCursorA(
     void* instance,
     const void* cursor_name);
-extern "C" __declspec(dllimport) void* __stdcall SetCursor(void* cursor);
 extern "C" __declspec(dllimport) void* __stdcall LoadLibraryA(
     const char* file_name);
 extern "C" __declspec(dllimport) int __stdcall FreeLibrary(void* module);
