@@ -337,8 +337,8 @@ extern "C" long __stdcall OtStoreExDialogProc_004096b0_ProductWip(
     }
 
     case 0x0110: { // WM_INITDIALOG
-        unsigned int horizontal_base_units;
-        unsigned int vertical_base_units;
+        int horizontal_base_units;
+        int vertical_base_units;
 
         g_appBusyCursorActive_Product_004034d0 = 1;
         SetCursor(LoadCursorA(
