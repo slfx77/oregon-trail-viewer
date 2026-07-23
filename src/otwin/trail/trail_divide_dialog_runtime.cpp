@@ -244,6 +244,7 @@ extern "C" long __stdcall OtTrailDivideDialogProc_0041c980_ProductWip(
     unsigned int wparam,
     long lparam)
 {
+    void* dc;
     unsigned int command_id;
     int control_id;
     TrailDivideDialogState_0041c980* state;
@@ -256,7 +257,6 @@ extern "C" long __stdcall OtTrailDivideDialogProc_0041c980_ProductWip(
     TrailDividePoint_0041c980 center;
     unsigned int dialog_unit_width;
     unsigned int dialog_unit_height;
-    void* dc;
 
     switch (message) {
     case 0x0002: {
@@ -309,7 +309,7 @@ extern "C" long __stdcall OtTrailDivideDialogProc_0041c980_ProductWip(
         SelectPalette(draw_item->dc, g_gamePalette, 0);
         RealizePalette(draw_item->dc);
 
-        switch (OtGetTrailDivideDrawItem_0041c980(lparam)->item_action) {
+        switch (draw_item->item_action) {
         case 1:
             if (wparam == 0x1132) {
                 dc = draw_item->dc;
