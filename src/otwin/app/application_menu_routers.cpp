@@ -49,7 +49,7 @@ IsClipboardFormatAvailable(unsigned int format);
 
 extern "C" void* g_applicationModule_00405a40_20260603;
 extern "C" OtMenuWindow g_activeScreenDialogWindow_00404dd0;
-extern "C" const char g_helpFileName_00405a40_20260603[];
+extern "C" char* g_helpFilePath_00405a40_20260603;
 extern "C" const char g_windowsHelpFile_00404ed0[] = "winhelp.hlp";
 
 extern "C" long __stdcall OtSimulationSpeedDialogProcA_00401f00(
@@ -219,7 +219,7 @@ int MenuCommandDispatcher_00404ed0::
 {
     switch (command_id & 0xffff) {
     case 0x82:
-        WinHelpA(main_window, g_helpFileName_00405a40_20260603, 3, 0);
+        WinHelpA(main_window, g_helpFilePath_00405a40_20260603, 3, 0);
         return 0;
 
     case 0x83:
@@ -238,7 +238,7 @@ int MenuCommandDispatcher_00404ed0::
             main_window,
             OtAboutDialogProc_0041afa0_Product,
             0);
-        return 0;
+        break;
     }
 
     return 0;
