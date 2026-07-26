@@ -469,6 +469,13 @@ transactional pair; a write/process failure can leave versions from different
 runs. The deliberate shortfall failure occurs after both files are written and
 retains them for planning. Verify the ranking/frozen/provenance contract with:
 
+Use `refresh-recovery-session.ps1` after each promotion boundary to regenerate
+the matcher, mask audit, metrics, and dashboard together. Pass
+`-SerialPortfolio` for a single autonomous worker; this replaces paired
+assignments with a ranked queue without bypassing readiness or target coverage.
+Add `-Build` to update candidate artifacts first and `-Build -Rebuild` only at
+a clean baseline boundary.
+
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass `
   -File tools\otmatch\test-wip-queue-contract.ps1
@@ -593,6 +600,10 @@ focused validation. The boundary requires the exact restored object hash and
 canonical DLL/map content; only documented VC4 linker timestamp fields and the
 three reserved bytes of validated `IMAGE_DEBUG_MISC` records are normalized.
 Use `-NoRestoreBuild` only for disposable diagnostics, never promotion evidence.
+Use `-Exploration` for restoring, diagnostic-only hypothesis batches. Its
+evidence is never promotion eligible; rerun a successful spelling normally.
+`export-source-shape-patterns.ps1` exports retained successful and failed
+hypotheses to a CSV corpus for future dossier review.
 By default the runner replaces the result CSV's extension with `.evidence.json`
 (for example, `focused-results.csv` produces
 `focused-results.evidence.json`). That schema-1 artifact binds the exact

@@ -17,6 +17,10 @@ param(
     [string]$ResultCsvPath = "",
     [string]$EvidenceJsonPath = "",
     [string]$WarmBaselineProofPath = "",
+    # Runs the same locked, restoring focused loop but deliberately emits
+    # diagnostic-only evidence. A zero residual must be reproduced without
+    # this switch before promotion.
+    [switch]$Exploration,
     [switch]$NoRestoreBuild,
     [ValidateRange(1, 240)]
     [int]$StopLossMinutes = 45,
@@ -1564,7 +1568,8 @@ try {
             $baselineObjectSha256,
             $restoredObjectSha256
         ) | Where-Object { [string]::IsNullOrWhiteSpace([string]$_) })
-    $promotionEligible = $identityComplete -and
+    $promotionEligible = (-not $Exploration) -and
+        $identityComplete -and
         $checkpointComplete -and
         $null -ne $successfulTrial -and
         $restorationAttempted -and
@@ -1647,6 +1652,13 @@ try {
             stop_reason = $stopReason
         }
         promotion_eligible = [bool]$promotionEligible
+    }
+    if ($Exploration) {
+        $evidence | Add-Member -NotePropertyName "mode" `
+            -NotePropertyValue "exploration"
+        $evidence | Add-Member -NotePropertyName "promotion_ineligible_reason" `
+            -NotePropertyValue ("Exploration mode is diagnostic-only; reproduce " +
+                "the selected variant in promotion mode.")
     }
     Write-JsonAtomically $EvidenceJsonPath $evidence
     if ($null -ne $restoreBuildFailure) {

@@ -132,6 +132,20 @@ different step, a lower multiplier, or an undersized explicit target;
 `-AllowPortfolioShortfall` merely allows reporting an underfilled portfolio and
 does not redefine the target.
 
+Refresh the portfolio after every promotion boundary with
+`refresh-recovery-session.ps1`. It regenerates the verifier, mask audit,
+metrics, and residual dashboard from the current manifest and candidate graph.
+A frozen identity that became `match` retires from the active freeze set only
+when the current schema-4 verifier also passes it; other drift remains
+fail-closed.
+
+For a single autonomous worker, pass `-SerialPortfolio` to produce a ranked
+queue plus reserves without artificial primary/alternate pairs. Readiness,
+dependency, frozen-lane, Product, policy, and portfolio-size gates remain
+unchanged. Queue scoring also applies a near-closure factor from the current
+hard matched fraction, keeping raw instruction yield from dominating
+structurally closer candidates.
+
 Exclude frozen lanes unless their recorded revisit condition has been met.
 Tiny lifecycle/EH fragments may be accepted when they fall out naturally from
 authentic Product ownership, but they are not primary instruction-cadence
@@ -193,6 +207,13 @@ evidence JSON records focused setup, baseline diff, variant loop, per-trial
 tool/wall, restoration, runner elapsed, and stop-reason telemetry; it does not
 measure manual review or dossier preparation.
 `-NoRestoreBuild` is diagnostic only; do not use it for evidence or promotion.
+
+Use `-Exploration` for diagnostic hypothesis batches. Exploration retains the
+graph lock, focused measurements, exact source restoration, and non-trusting
+restoration build, but emits `promotion_eligible=false`. Reproduce any
+zero-hard-residual spelling in normal mode before promotion. Periodically run
+`export-source-shape-patterns.ps1` to collect successful hypotheses,
+unsuccessful batches, and stop reasons from retained evidence.
 
 Use one stable `-WarmBaselineProofPath` per lane boundary. If that ignored
 `.json` is absent, the runner performs the cold normal seed plus two fixed-point

@@ -42,6 +42,10 @@ param(
     # Diagnostics may retain an otherwise sufficient portfolio with an
     # unpaired primary. Normal planning requires primary+alternate pairs.
     [switch]$AllowIncompleteAssignments,
+    # Serial autonomous sessions consume a ranked queue plus reserves rather
+    # than artificial primary/alternate pairs. This does not relax readiness,
+    # frozen-lane, policy, or portfolio-size gates.
+    [switch]$SerialPortfolio,
     [string]$ExeProductProgram = "Oregon32.exe",
     [switch]$IncludeNonText,
 
@@ -1342,6 +1346,7 @@ $frozenFullPath = if ($DisableFrozenWip) {
     (Resolve-Path -LiteralPath $frozenCandidate).Path
 }
 $frozenByKey = @{}
+$retiredFrozenRows = New-Object 'System.Collections.Generic.List[object]'
 if ($null -ne $frozenFullPath) {
     foreach ($metadata in @(Import-Csv -LiteralPath $frozenFullPath)) {
         $program = Get-Program $metadata
@@ -1356,7 +1361,23 @@ if ($null -ne $frozenFullPath) {
 
         $manifestState = $manifestStateByKey[$key]
         if ($manifestState.ExpectedStatus -ne "wip") {
-            throw "Frozen-WIP metadata row '$($manifestState.Name)' is not expected_status=wip."
+            $verifierState = $verifierByKey[$key]
+            $actualStatus = (Get-CsvField $verifierState "actual_status").Trim().ToLowerInvariant()
+            $verificationStatus =
+                (Get-CsvField $verifierState "verification_status").Trim().ToLowerInvariant()
+            if ($manifestState.ExpectedStatus -eq "match" -and
+                $actualStatus -eq "match" -and
+                $verificationStatus -eq "pass") {
+                $retiredFrozenRows.Add([pscustomobject][ordered]@{
+                    Program = $program
+                    OriginalRva = ("0x{0:x8}" -f $rva)
+                    Name = $manifestState.Name
+                    Reason = "promoted-and-verifier-passing"
+                })
+                continue
+            }
+            throw ("Frozen-WIP metadata row '$($manifestState.Name)' is no longer " +
+                "expected_status=wip and lacks a passing promoted verifier result.")
         }
         $metadataName = (Get-CsvField $metadata "name").Trim()
         if ($metadataName -cne $manifestState.Name) {
@@ -2201,8 +2222,24 @@ foreach ($row in $wipRows) {
         $effortSource = "readiness-ledger"
     }
 
+    $matchedFraction = if ($hardComparedBytes -gt 0 -and
+        $hardDiffCount -ne $maxDiagnosticDiff) {
+        [System.Math]::Max(
+            0.0,
+            1.0 - ($hardDiffCount / [double]$hardComparedBytes))
+    } else {
+        0.0
+    }
+    # Near-closure weighting prevents a large, almost entirely mismatching
+    # callback from outranking several structurally close medium functions.
+    # The small floor retains instruction yield as a secondary signal while
+    # the fourth power sharply rewards genuinely aligned bodies.
+    $closureFactor = 0.05 + (0.95 *
+        [System.Math]::Pow($matchedFraction, 4.0))
     $opportunityScore = if ($effort -gt 0.0) {
-        [System.Math]::Round(($yieldInstructions * $confidence) / $effort, 3)
+        [System.Math]::Round(
+            (($yieldInstructions * $confidence) / $effort) * $closureFactor,
+            3)
     } else {
         [double]0.0
     }
@@ -2289,6 +2326,8 @@ foreach ($row in $wipRows) {
         Effort = [System.Math]::Round($effort, 3)
         EffortSource = $effortSource
         OpportunityScore = $opportunityScore
+        MatchedFraction = [System.Math]::Round($matchedFraction, 4)
+        ClosureFactor = [System.Math]::Round($closureFactor, 4)
         QueueScore = $queueScore
         QueueRank = ""
         PortfolioSelected = $false
@@ -2613,18 +2652,20 @@ if ($portfolioTarget -gt 0) {
 
         $alternate = $null
         $alternateIndex = -1
-        for ($index = 0; $index -lt $remainingQueue.Count; $index++) {
-            if ($remainingQueue[$index].Lane -ceq $primary.Lane) {
-                $alternateIndex = $index
-                break
+        if (-not $SerialPortfolio) {
+            for ($index = 0; $index -lt $remainingQueue.Count; $index++) {
+                if ($remainingQueue[$index].Lane -ceq $primary.Lane) {
+                    $alternateIndex = $index
+                    break
+                }
             }
-        }
-        if ($alternateIndex -lt 0 -and $remainingQueue.Count -gt 0) {
-            $alternateIndex = 0
-        }
-        if ($alternateIndex -ge 0) {
-            $alternate = $remainingQueue[$alternateIndex]
-            $remainingQueue.RemoveAt($alternateIndex)
+            if ($alternateIndex -lt 0 -and $remainingQueue.Count -gt 0) {
+                $alternateIndex = 0
+            }
+            if ($alternateIndex -ge 0) {
+                $alternate = $remainingQueue[$alternateIndex]
+                $remainingQueue.RemoveAt($alternateIndex)
+            }
         }
 
         $assignmentNumber = $assignments.Count + 1
@@ -2656,7 +2697,7 @@ if ($portfolioTarget -gt 0) {
             $alternate.AssignmentPrimaryLane = $primary.Lane
             $alternate.AssignmentAlternateName = $alternate.Name
             $alternate.AssignmentAlternateLane = $alternate.Lane
-        } else {
+        } elseif (-not $SerialPortfolio) {
             $incompleteAssignmentCount++
         }
 
@@ -2829,6 +2870,8 @@ $summary = [ordered]@{
     NextCheckpointThreshold = $nextCheckpointThreshold
     NextCheckpointRequirement = $nextCheckpointRequirement
     PortfolioMultiplier = $PortfolioMultiplier
+    SerialPortfolio = [bool]$SerialPortfolio
+    RetiredFrozenRows = $retiredFrozenRows.Count
     PortfolioTargetInstructions = $portfolioTarget
     PortfolioSelectedRows = $portfolioCount
     PortfolioSelectedInstructions = $portfolioInstructions
