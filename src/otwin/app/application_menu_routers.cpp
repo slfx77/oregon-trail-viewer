@@ -196,8 +196,9 @@ int ApplicationMenuCommandState_00404dd0::
                 0x046c,
                 0,
                 0);
+            return 0;
         }
-        return 0;
+        break;
 
     case 0x7d:
         DialogBoxParamA(
@@ -206,7 +207,6 @@ int ApplicationMenuCommandState_00404dd0::
             main_window,
             OtHuntTimeDialogProcA_00402140,
             0);
-        return 0;
     }
 
     return 0;
