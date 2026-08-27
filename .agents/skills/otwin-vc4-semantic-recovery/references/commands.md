@@ -108,6 +108,11 @@ difference counts, compared bytes, and hard offsets. This is focused telemetry;
 it does not perform the schema-4 paired-operand/import checks and therefore
 cannot replace `match-functions.ps1`.
 
+For full scoring, `bash harness-match.sh` (decomp-harness) does perform those
+checks and was verified to agree with `match-functions.ps1` exactly. It also
+reports whole-program coverage against the Ghidra inventory, which
+`match-functions.ps1` does not.
+
 ## One-Symbol Diff With Disassembly
 
 ```powershell

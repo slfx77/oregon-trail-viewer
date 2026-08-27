@@ -197,6 +197,44 @@ Core sources of truth:
      zero minimum gain; any newly accepted identity still requires the same
      exact promotion evidence as a wave.
 
+## Scoring: decomp-harness
+
+`bash harness-match.sh` scores the manifest through **decomp-harness**
+(https://github.com/slfx77/decomp-harness), configured by `harness.toml`.
+It replaces `match-functions.ps1` for SCORING and was verified to agree with
+it exactly — same matches, same mismatches, same verifier errors, same reasons.
+The candidate build is unchanged and still `build-match-candidates.ps1`;
+`bash harness-match.sh --build` invokes it through WSL interop, so MSVC 4.0
+runs without Wine.
+
+```bash
+bash harness-match.sh            # score current candidates
+bash harness-match.sh --build    # rebuild candidates first
+```
+
+It defaults to the authoritative 857-row `tools/otmatch/functions.vc40-real-cpp.csv`
+across BOTH programs. `tools/otmatch/functions.csv` is a 19-row legacy anchor
+set on an older schema — a smoke test, never a coverage measurement.
+
+**Two denominators, never merged:**
+
+- *manifest-relative* — of the rows scored, how many agree. This climbs toward
+  100% as work proceeds and says nothing about how much of the game is
+  recovered. Do not quote it as progress.
+- *whole-program* — credited functions over the full Ghidra inventory
+  (`tools/ghidra/otwin32/output/function_metrics_oregon32_{exe,dll}.csv`).
+  **This is the five-point cadence headline** in `docs/decompilation-metrics.md`.
+
+Latest: 32,593/64,499 instructions (50.53%), 100,227/207,728 body bytes
+(48.25%). Function count reads low against the recorded 726/857 whenever the
+checked-in candidate build is a focused one — the unscored rows average 3.3
+instructions, which is exactly why that document calls function count a queue
+metric rather than the headline.
+
+`report-progress-metrics.ps1` remains the acceptance authority for promotion
+policy (product reachability, mask audit). The harness reports the same
+coverage arithmetic independently.
+
 ## Subagents
 
 Use subagents for parallel dossiers and disjoint WIP lanes only when the user has authorized subagent work. Tell workers they are not alone in the codebase and must not revert edits from others.
