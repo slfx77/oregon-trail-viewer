@@ -108,10 +108,18 @@ difference counts, compared bytes, and hard offsets. This is focused telemetry;
 it does not perform the schema-4 paired-operand/import checks and therefore
 cannot replace `match-functions.ps1`.
 
-For full scoring, `bash harness-match.sh` (decomp-harness) does perform those
-checks and was verified to agree with `match-functions.ps1` exactly. It also
-reports whole-program coverage against the Ghidra inventory, which
-`match-functions.ps1` does not.
+For fast full-manifest scoring, run `bash harness-match.sh`. It uses the pinned
+decomp-harness revision and reports whole-program coverage against the Ghidra
+inventory. Gate parity with:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File tools\otmatch\test-decomp-harness-parity.ps1
+```
+
+The schema-4 `match-functions.ps1`, mask audit, and metrics reporter remain the
+acceptance authority; the harness CSV does not carry their full provenance,
+Product-reachability, or mask-audit contract.
 
 ## One-Symbol Diff With Disassembly
 

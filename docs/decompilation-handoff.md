@@ -335,6 +335,13 @@ powershell -NoProfile -ExecutionPolicy Bypass `
   -RequireProductReachability `
   -SummaryJsonPath artifacts\otmatch\vc40\progress-metrics-summary.json
 
+# Fast score through the clean, pinned WSL decomp-harness checkout
+bash harness-match.sh
+
+# Rerun both scorers and require row/credit/inventory parity
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File tools\otmatch\test-decomp-harness-parity.ps1
+
 # Enforce the canonical Product source policy and strict symbol closure
 powershell -NoProfile -ExecutionPolicy Bypass `
   -File tools\otmatch\audit-vc4-product-sources.ps1 -SummaryOnly

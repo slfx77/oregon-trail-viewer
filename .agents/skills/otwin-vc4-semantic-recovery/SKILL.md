@@ -199,17 +199,26 @@ Core sources of truth:
 
 ## Scoring: decomp-harness
 
-`bash harness-match.sh` scores the manifest through **decomp-harness**
-(https://github.com/slfx77/decomp-harness), configured by `harness.toml`.
-It replaces `match-functions.ps1` for SCORING and was verified to agree with
-it exactly — same matches, same mismatches, same verifier errors, same reasons.
+`bash harness-match.sh` is the fast scorer through **decomp-harness**
+(https://github.com/slfx77/decomp-harness). The wrapper pins a full upstream
+commit, checks that checkout is clean, and binds every multi-image CLI input
+explicitly; `match-manifest` does not consume `harness.toml`. Set
+`HARNESS_ROOT` when the pinned checkout is elsewhere. An unpinned checkout is
+diagnostic-only and requires `HARNESS_ALLOW_UNPINNED=1`.
+
 The candidate build is unchanged and still `build-match-candidates.ps1`;
 `bash harness-match.sh --build` invokes it through WSL interop, so MSVC 4.0
-runs without Wine.
+runs without Wine. The native schema-4 matcher and metrics reporter remain the
+acceptance authority.
 
 ```bash
 bash harness-match.sh            # score current candidates
 bash harness-match.sh --build    # rebuild candidates first
+```
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File tools\otmatch\test-decomp-harness-parity.ps1
 ```
 
 It defaults to the authoritative 857-row `tools/otmatch/functions.vc40-real-cpp.csv`
@@ -218,22 +227,24 @@ set on an older schema — a smoke test, never a coverage measurement.
 
 **Two denominators, never merged:**
 
-- *manifest-relative* — of the rows scored, how many agree. This climbs toward
-  100% as work proceeds and says nothing about how much of the game is
-  recovered. Do not quote it as progress.
+- *manifest-policy* — of policy-eligible manifest rows, how many agree. This
+  can read 100% while WIP debt remains and says nothing about how much of the
+  game is recovered. Do not quote it as progress.
 - *whole-program* — credited functions over the full Ghidra inventory
   (`tools/ghidra/otwin32/output/function_metrics_oregon32_{exe,dll}.csv`).
   **This is the five-point cadence headline** in `docs/decompilation-metrics.md`.
 
-Latest: 32,593/64,499 instructions (50.53%), 100,227/207,728 body bytes
-(48.25%). Function count reads low against the recorded 726/857 whenever the
-checked-in candidate build is a focused one — the unscored rows average 3.3
-instructions, which is exactly why that document calls function count a queue
-metric rather than the headline.
+Full parity evaluation (2026-09-01): 739 `match`, 117 `wip`, one
+`unexpected-match`/promotion-ready WIP, zero errors, and zero unexpected
+mismatches. Exactly 739 rows receive credit and all 118 WIP rows remain
+uncredited. Whole-program coverage is 739/857 functions (86.23%),
+34,970/64,499 instructions (54.22%), and 108,785/207,728 body bytes (52.37%).
+The result CSV's decoded manifest-envelope counts are diagnostic and must not
+replace the Ghidra body-range denominator.
 
-`report-progress-metrics.ps1` remains the acceptance authority for promotion
-policy (product reachability, mask audit). The harness reports the same
-coverage arithmetic independently.
+`test-decomp-harness-parity.ps1` compares the fast scorer row-for-row with the
+native verifier. `report-progress-metrics.ps1` remains the acceptance authority
+for provenance, Product reachability, mask audit, and promotion policy.
 
 ## Subagents
 

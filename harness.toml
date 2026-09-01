@@ -1,10 +1,12 @@
 # decomp-harness configuration — OTWINRe (The Oregon Trail, Win32).
 #
 # This project is MANIFEST-driven rather than word-stream driven: the
-# comparison contract is written down in tools/otmatch/functions.csv (where
+# comparison contract is written down in
+# tools/otmatch/functions.vc40-real-cpp.csv (where
 # each function lives in both images, how many bytes to compare, and which
 # operand bytes are relocated) instead of being derived from debug data.
-# `decomp-harness match-manifest` consumes that directly.
+# `match-manifest` does not consume this TOML: harness-match.sh explicitly
+# binds the two originals, three candidate fixtures, inventories, and policy.
 #
 # The candidate build stays project-side: build-match-candidates.ps1 drives
 # MSVC 4.0, which runs under WSL interop without Wine.
@@ -34,8 +36,10 @@ debug-symbols-dir = "artifacts/otmatch"
 cc = "C:/MSDEV/BIN/CL.EXE"
 linker = "C:/MSDEV/BIN/LINK.EXE"
 pipeline-files = [
+    "harness-match.sh",
+    "harness.toml",
     "tools/otmatch/build-match-candidates.ps1",
-    "tools/otmatch/functions.csv",
+    "tools/otmatch/functions.vc40-real-cpp.csv",
     "tools/otmatch/vc4-tu-metadata.csv",
 ]
 
@@ -49,6 +53,7 @@ require-complete = false
 fail-on-new-common = true
 
 [ledger]
+# This section is shared metadata; fn-diff still needs an explicit --ledger.
 path = "docs/refuted_attempts.json"
 require-structured-cost = true
 auto-surface = true

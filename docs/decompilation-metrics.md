@@ -59,6 +59,23 @@ powershell -NoProfile -ExecutionPolicy Bypass `
   -RequireProductReachability
 ```
 
+For fast iteration, the pinned WSL harness scores the same candidate set and
+reports the Ghidra whole-program denominator. Its dedicated gate reruns both
+scorers and checks every row, credit decision, populated instruction count,
+and inventory total:
+
+```powershell
+bash harness-match.sh
+
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File tools\otmatch\test-decomp-harness-parity.ps1
+```
+
+The harness CSV is parity telemetry, not an acceptance substitute: only the
+schema-4 matcher plus mask audit and metrics reporter bind binary/map
+provenance, paired operand validation, Product reachability, and promotion
+policy.
+
 Refresh the Ghidra denominators only when function discovery changes:
 
 ```powershell
@@ -66,7 +83,7 @@ powershell -NoProfile -ExecutionPolicy Bypass `
   -File tools\ghidra\otwin32\run_function_metrics.ps1
 ```
 
-The matcher emits schema-v3 results with SHA-256 hashes of the manifest,
+The matcher emits schema-v4 results with SHA-256 hashes of the manifest,
 original PE, selected candidate PE, and candidate map. The reporter verifies
 those hashes against the current files and rejects stale builds/results. It
 also rejects missing, duplicate, extra, or inconsistent verifier and mask-audit
