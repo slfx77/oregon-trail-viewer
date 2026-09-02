@@ -78,10 +78,11 @@ OtValidateTradeSelectionAndOpenOfferDialog_0040eb20_Product(
 {
     char quantity_text[8];
     void* owner = dialog;
-    TradeSelectionDialogState_0040eb20* state =
-        reinterpret_cast<TradeSelectionDialogState_0040eb20*>(
-            GetWindowLongA(owner, 8));
+    TradeSelectionDialogState_0040eb20* state;
     int item_index;
+
+    state = reinterpret_cast<TradeSelectionDialogState_0040eb20*>(
+        GetWindowLongA(owner, 8));
 
     GetWindowTextA(GetDlgItem(owner, 0x64dd), quantity_text, 5);
     *wanted_quantity = static_cast<short>(OtAtoi_RealCpp(quantity_text));
