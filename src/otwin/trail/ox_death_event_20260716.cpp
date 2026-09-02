@@ -11,7 +11,7 @@ extern "C" void* g_trailEventDialogWindow;
 extern "C" char g_trailEventMessageBuffer[];
 extern "C" short __fastcall OtCountLivingPartyMembers_RealCpp(
     const void* party);
-extern "C" unsigned long (__stdcall *PTR_SendMessageA_0040feb0)(
+extern "C" __declspec(dllimport) unsigned long __stdcall SendMessageA(
     void* window,
     unsigned int message,
     unsigned int wparam,
@@ -66,12 +66,12 @@ void TrailEventRunner_004164f0_20260716::
     OtRunOxDeathEvent_20260716_RealCpp()
 {
     TrailEventRunner_004164f0_20260716* event = this;
-    register short no_oxen_flag;
-    register short route_stop_flags;
-    register short oxen_remaining;
-    register JourneyState_004164f0_20260716* state_journey;
-    register short* stop_flags;
-    register short* oxen_count;
+    short no_oxen_flag;
+    short route_stop_flags;
+    short oxen_remaining;
+    JourneyState_004164f0_20260716* state_journey;
+    short* stop_flags;
+    short* oxen_count;
 
     event->OtPrimeActiveTrailEventContextDependency_20260716();
     reinterpret_cast<TrailEventTextState_004164f0_20260716*>(
@@ -87,11 +87,15 @@ void TrailEventRunner_004164f0_20260716::
     route_stop_flags = *stop_flags;
     no_oxen_flag = static_cast<short>(route_stop_flags & 1);
 
-    if (oxen_remaining > 0 && no_oxen_flag != 0) {
-        *stop_flags = static_cast<short>(route_stop_flags ^ 1);
-        if (state_journey->ox_sick != 0) {
-            state_journey->ox_sick = 0;
-            --oxen_remaining;
+    if (no_oxen_flag != 0) {
+        if (oxen_remaining > 0) {
+            if (no_oxen_flag != 0) {
+                *stop_flags = static_cast<short>(route_stop_flags ^ 1);
+            }
+            if (state_journey->ox_sick != 0) {
+                state_journey->ox_sick = 0;
+                --oxen_remaining;
+            }
         }
     }
 
@@ -105,7 +109,7 @@ void TrailEventRunner_004164f0_20260716::
 
     if (OtCountLivingPartyMembers_RealCpp(g_journeyState) > 0 ||
         event->message_count == 1) {
-        PTR_SendMessageA_0040feb0(
+        SendMessageA(
             g_trailEventDialogWindow,
             0x477,
             static_cast<unsigned short>(event->message_count),
