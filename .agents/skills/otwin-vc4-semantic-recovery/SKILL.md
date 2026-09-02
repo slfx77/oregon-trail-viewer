@@ -254,11 +254,10 @@ set on an older schema — a smoke test, never a coverage measurement.
   (`tools/ghidra/otwin32/output/function_metrics_oregon32_{exe,dll}.csv`).
   **This is the five-point cadence headline** in `docs/decompilation-metrics.md`.
 
-Full parity evaluation (2026-09-01): 739 `match`, 117 `wip`, one
-`unexpected-match`/promotion-ready WIP, zero errors, and zero unexpected
-mismatches. Exactly 739 rows receive credit and all 118 WIP rows remain
-uncredited. Whole-program coverage is 739/857 functions (86.23%),
-34,970/64,499 instructions (54.22%), and 108,785/207,728 body bytes (52.37%).
+Full parity evaluation (2026-09-02): 748 `match`, 109 `wip`, zero
+unexpected matches, unexpected mismatches, or errors. Exactly 748 rows receive
+credit. Whole-program coverage is 748/857 functions (87.28%), 35,926/64,499
+instructions (55.70%), and 111,910/207,728 body bytes (53.87%).
 The result CSV's decoded manifest-envelope counts are diagnostic and must not
 replace the Ghidra body-range denominator.
 

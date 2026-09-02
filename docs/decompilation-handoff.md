@@ -1,7 +1,7 @@
 # Decompilation + Matching Handoff
 
-State after the 2026-07-17 post-50% tooling checkpoint and strict-link verification. This doc
-explains how to keep advancing the byte-matching decompilation of
+State after the 2026-09-02 final 55% checkpoint and strict-link verification.
+This doc explains how to keep advancing the byte-matching decompilation of
 `Oregon32.exe` / `OREGON32.DLL` within the current tree structure.
 
 ## Where things stand
@@ -13,44 +13,48 @@ explains how to keep advancing the byte-matching decompilation of
   no-ASM policy makes them cleanup debt rather than an accepted fallback.
 - The otmatch pipeline (`tools/otmatch/`) is the authoritative compile for
   recovered code. CMake only builds the host-side tools.
-- Verified 2026-07-16 50% checkpoint: the fresh matcher reports **727/857**
-  actual byte matches, **130/857** expected WIP mismatches, and zero verifier
-  errors. One matching WIP row remains a promotion candidate and receives no
-  policy credit. The accepted score is **726/857 functions**, **32,383/64,499
-  instructions (50.21%)**, and **100,287/207,728 body bytes (48.28%)**.
-  The EXE contributes 657/788 functions, 29,630/61,746 instructions, and
-  92,522/199,963 body bytes; the DLL contributes all 69 functions,
+- Verified 2026-09-02 55% checkpoint: the fresh matcher reports **748/857**
+  actual byte matches, **109/857** expected WIP mismatches, and zero verifier
+  errors. Every match receives policy credit. The accepted score is **748/857
+  functions**, **35,926/64,499 instructions (55.70%)**, and
+  **111,910/207,728 body bytes (53.87%)**. The EXE contributes 679/788
+  functions, 33,173/61,746 instructions, and 104,145/199,963 body bytes; the
+  DLL contributes all 69 functions,
   2,753/2,753 instructions, and 7,765/7,765 body bytes.
-- Accepted implementations are 525 Product-reachable C++ rows plus 201
+- Accepted implementations are 547 Product-reachable C++ rows plus 201
   genuine VC4 toolchain-library rows. Product-unreachable C++, ASM, WIP rows,
   and zero-byte comparisons receive no credit. The function percentage is a
   queue metric; the instruction percentage is the five-point cadence headline.
-- The original-side mask audit validates all 4,774 ranges and 19,196 masked
-  bytes across 685 masked rows, with no partial/unexplained or full-function
+- The original-side mask audit validates all 5,471 ranges and 21,984 masked
+  bytes across 700 masked rows, with no partial/unexplained or full-function
   masks. Schema-4 verification also requires complete same-offset candidate
-  operands and matching import identities. One WIP row has paired-shape debt
-  and receives no credit. Non-import data/rel32 target identity remains a
-  dossier/manual review item.
+  operands and matching import identities. The only paired-shape debt belongs
+  to an expected WIP and receives no credit. Non-import data/rel32 target
+  identity remains a dossier/manual review item.
+- The pinned decomp-harness 0.1.1 x86 path reports the same 748 matches, 109
+  WIPs, credit decisions, and instruction totals as the native verifier across
+  all 857 rows. Its 370-test suite passes with one intentional skip, all 133
+  tracked Python files satisfy the 500-line limit, and its pylint gate passes.
 - The last scaffold-backed byte-perfect checkpoint was **856/856** on
   2026-05-21, against the then-856-row manifest. That number describes byte
   coverage, not completed semantic C++.
 - The canonical pure-C++/no-ASM EXE graph links under VC4 without
-  `/FORCE`: 225 Product objects plus one synthetic CRT anchor, zero recovery
+  `/FORCE`: 250 Product objects plus one synthetic CRT anchor, zero recovery
   objects, zero `_exact` objects, and zero unresolved symbols. It is still an
   incomplete, non-runnable linkability artifact because its synthetic
-  `WinMain` returns 0. Its 3,928,064-byte image is 867,719/3,994,624 bytes
-  (21.722170%) positionally equal to the original whole file; `.text` agreement
-  is 6,495/220,672 positions (2.943282%). Its section layout, import order, and
+  `WinMain` returns 0. Its 3,995,648-byte image has 1,160,564 matching compared
+  positions (29.045702%); the original is 3,994,624 bytes. `.text` agreement is
+  8,763/231,936 positions (3.778197%). Its section layout, import order, and
   SHA-256 still differ from the original.
 - The DLL product-WIP does link. Its whole-file positional agreement is
   23,599,012/23,601,152 bytes (99.990933%), but that resource-dominated result
   is not a recovered-source completion claim.
-- Relative to the reviewed 45% state, the 50% session added 254 accepted rows,
-  3,271 instructions, and 11,317 body bytes. The closing wave recovered hunt
-  outcome/spawn/paint logic, menu check state, weather advancement, and river
-  raft animation. `OtPaintHuntResultsText` supplied the final 483 instructions.
-  Near matches remain WIP rather than using ASM, `volatile`, fake dependencies,
-  invalid register masks, or compiler-entropy nudges.
+- Relative to the reviewed 50% state, the 55% session added 22 accepted rows,
+  3,543 instructions, and 11,623 body bytes. The closing wave recovered the
+  565-instruction `OtInitTradeSelectionDialog` body after paired operand and
+  non-import target review. Near matches remain WIP rather than using ASM,
+  `volatile`, fake dependencies, invalid register masks, or compiler-entropy
+  nudges.
 - Seven DLL rows formerly represented by handwritten aliases are now anchored
   to their genuine VC4 `LIBCMT` object identities. This is attribution cleanup;
   it does not change coverage.

@@ -50,7 +50,8 @@ ctest --test-dir build --output-on-failure
 
 ### Viewer (C# / WinUI 3)
 
-Independent of the CMake build. Requires the .NET 10 SDK with Windows workload.
+Independent of the CMake build. Requires the .NET 10 SDK with Windows workload;
+the Windows build pins Windows App SDK 2.4.0.
 
 ```powershell
 dotnet build OregonTrailViewer.slnx

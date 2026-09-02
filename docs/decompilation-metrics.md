@@ -95,7 +95,35 @@ hashes. Regenerate both inputs for each checkpoint. Binding those artifacts to
 their original images and generator revisions remains verification hardening
 debt; this is another reason the percentages are provisional.
 
-## Verified 50% checkpoint — 2026-07-16
+## Verified 55% checkpoint — 2026-09-02
+
+| Scope | Policy functions | Policy instructions | Policy body bytes |
+|---|---:|---:|---:|
+| `Oregon32.exe` | 679/788 (86.17%) | 33,173/61,746 (53.72%) | 104,145/199,963 (52.08%) |
+| `OREGON32.DLL` | 69/69 (100.00%) | 2,753/2,753 (100.00%) | 7,765/7,765 (100.00%) |
+| **Combined** | **748/857 (87.28%)** | **35,926/64,499 (55.70%)** | **111,910/207,728 (53.87%)** |
+
+The final cold gate reports 748 byte matches, 109 expected WIP mismatches, and
+zero verifier errors. All 748 matches receive policy credit: 547 are
+Product-reachable C++ and 201 are genuine VC4 library bodies. Relative to the
+reviewed 50% checkpoint, this session added 22 accepted functions, 3,543
+instructions, and 11,623 body bytes.
+
+The original-side mask audit validates all 5,471 ranges and 21,984 masked
+bytes across 700 manifest rows. Of those rows, 699 have complete paired operand
+shape; the one debt row is an expected WIP and receives no credit. The 689
+masked accepted matches plus 59 raw matches comprise the 748 accepted rows.
+They compare 92,194 of 113,662 range bytes directly (81.11%) and normalize
+21,468 bytes. Import identities are checked on both sides; non-import data and
+rel32 target identity remain dossier/manual-review evidence, so the headline
+remains provisional.
+
+Checkpoint `final-55pct` passed at commit `da547b2` under recovery-wave run
+`20260902T145125285Z-3ef54b16`. The corrected, pinned decomp-harness 0.1.1
+independently reports the same 857 row outcomes, credit decisions, and
+whole-program instruction totals.
+
+## Historical verified 50% checkpoint — 2026-07-16
 
 | Scope | Policy functions | Policy instructions | Policy body bytes |
 |---|---:|---:|---:|
@@ -103,29 +131,30 @@ debt; this is another reason the percentages are provisional.
 | `OREGON32.DLL` | 69/69 (100.00%) | 2,753/2,753 (100.00%) | 7,765/7,765 (100.00%) |
 | **Combined** | **726/857 (84.71%)** | **32,383/64,499 (50.21%)** | **100,287/207,728 (48.28%)** |
 
-The fresh matcher reports 727 byte matches, 130 expected WIP mismatches, and
-zero verifier errors. One matching WIP remains deliberately uncredited. The
-726 accepted rows comprise 525 Product-reachable C++ functions and 201 genuine
-original-toolchain library functions. No Product-unreachable C++, ASM, WIP, or
-zero-byte comparison contributes to the score.
+At that checkpoint, the matcher reported 727 byte matches, 130 expected WIP
+mismatches, and zero verifier errors. One matching WIP remained deliberately
+uncredited. The 726 accepted rows comprised 525 Product-reachable C++
+functions and 201 genuine original-toolchain library functions. At that
+checkpoint, no Product-unreachable C++, ASM, WIP, or zero-byte comparison
+contributed to the score.
 
 Relative to the reviewed 45% checkpoint, policy coverage gained 254 rows,
 3,271 instructions, and 11,317 body bytes. The closing wave promoted readable
 hunt outcome/spawn/paint logic, weather advancement, menu state, and river raft
 animation. `OtPaintHuntResultsText` supplied the final 483 instructions with an
-exact 1,428-byte VC4 body. Near matches such as `OtTrailDivideDialogProc` remain
-honest WIPs rather than using ASM, `volatile`, fake dependencies, or invalid
-register masks.
+exact 1,428-byte VC4 body. Near matches such as `OtTrailDivideDialogProc`
+remained honest WIPs rather than using ASM, `volatile`, fake dependencies, or
+invalid register masks.
 
-The strict original-side mask audit validates all 4,774 ranges and all 19,196
-masked bytes across 685 masked manifest rows. There are zero partial or
+The strict original-side mask audit validated all 4,774 ranges and all 19,196
+masked bytes across 685 masked manifest rows. There were zero partial or
 unexplained ranges and no full-function masks. Schema-4 paired validation
-rejects one WIP row's candidate operand shape, so it receives no credit. Across the 727 actual
-matcher matches, 82,796 of 101,552 accepted range bytes are compared directly
-(81.53%); the other 18,756 bytes are normalized address/control operands. This
-proves complete paired operand shape and import identity only; non-import data
-and rel32 target identity still require review, so the headline remains
-provisional.
+rejected one WIP row's candidate operand shape, so it received no credit.
+Across the 727 actual matcher matches, 82,796 of 101,552 accepted range bytes
+were compared directly (81.53%); the other 18,756 bytes were normalized
+address/control operands. This proved complete paired operand shape and import
+identity only; non-import data and rel32 target identity still required review,
+so that headline remained provisional.
 
 ## Five-point cadence
 
@@ -134,17 +163,16 @@ instructions. Integer checkpoints use `ceil(total * percent / 100)`.
 
 | Checkpoint | Required instructions | Additional from current score |
 |---:|---:|---:|
-| 45% | 29,025 | reached by 3,358 |
-| 50% | 32,250 | reached by 133 |
-| 55% | 35,475 | 3,092 |
-| 60% | 38,700 | 6,317 |
+| 45% | 29,025 | reached by 6,901 |
+| 50% | 32,250 | reached by 3,676 |
+| 55% | 35,475 | reached by 451 |
+| 60% | 38,700 | 2,774 |
 
-The 50% gate is complete. Pause here for review and cleanup before beginning
-the 50-to-55% session; the next target requires 3,092 additional accepted
+The 55% gate is complete. The next target requires 2,774 additional accepted
 instructions.
 
 At every provisional masked checkpoint, pause for a clean VC4 rebuild, fresh
-schema-v3 matcher results, zero unexpected matcher regressions/errors, mask and
+schema-v4 matcher results, zero unexpected matcher regressions/errors, mask and
 ASM review, per-program metrics, asset hygiene, whole-PE product-target
 comparison where available, documentation cleanup, and a deliberate commit.
 
@@ -156,12 +184,12 @@ resource identity, per-section byte diffs, whole-file byte diffs, and final
 SHA-256 equality. Masks are never used for the final whole-file gate.
 
 At this checkpoint the canonical pure-C++/no-ASM EXE graph links under VC4
-without `/FORCE`, using 225 Product objects plus one synthetic CRT anchor, zero
+without `/FORCE`, using 250 Product objects plus one synthetic CRT anchor, zero
 recovery objects, and zero unresolved references. This establishes strict
 symbol closure only: the synthetic `WinMain` returns zero, so the image is not
-a runnable or complete reconstruction. The candidate is 3,928,064 bytes versus
-the original's 3,994,624 and matches 867,719 positional bytes (21.722170%);
-`.text` matches only 6,495/220,672 positions (2.943282%). Its SHA-256 differs,
+a runnable or complete reconstruction. The candidate is 3,995,648 bytes versus
+the original's 3,994,624 and matches 1,160,564 compared positions (29.045702%);
+`.text` matches only 8,763/231,936 positions (3.778197%). Its SHA-256 differs,
 its section layout differs, and its import order differs.
 
 The independently rebuilt DLL product-WIP is 23,601,152 bytes and matches

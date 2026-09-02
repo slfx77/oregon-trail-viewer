@@ -294,14 +294,16 @@ Current checkpoint outcomes are deliberately asymmetric. The DLL product-WIP
 links and has 23,599,012/23,601,152 matching whole-file positions
 (99.990933%), though it is resource-dominated and is not a recovered-source
 completion claim. The canonical pure-C++/no-ASM EXE graph now links under VC4
-without `/FORCE`: 225 Product objects plus one synthetic CRT anchor, zero
+without `/FORCE`: 250 Product objects plus one synthetic CRT anchor, zero
 recovery objects, and zero unresolved references. It is still not a runnable
 game because the synthetic `WinMain` immediately returns zero. The candidate
-is 3,928,064 bytes versus the original's 3,994,624 bytes; raw positional
-comparison finds 867,719 matching positions (21.722170%) overall and 6,495 of
-220,672 bytes (2.943282%) in `.text`. These layout-sensitive figures establish
-neither semantic completion nor byte identity. The whole-file count can vary
-by a few bytes between fresh links because the VC4 linker stamps the PE.
+is 3,995,648 bytes versus the original's 3,994,624 bytes; raw positional
+comparison finds 1,160,564 of 3,995,648 compared positions (29.045702%)
+matching overall and 8,763 of 231,936 bytes (3.778197%) in `.text`. These
+layout-sensitive figures
+establish neither semantic completion nor byte identity. The whole-file count
+can vary by a few bytes between fresh links because the VC4 linker stamps the
+PE.
 
 Generate a `reccmp` sidecar report for the VC4 candidate after the normal
 candidate build:

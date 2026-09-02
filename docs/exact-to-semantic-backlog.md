@@ -1,36 +1,37 @@
 # Exact-To-Semantic Backlog
 
-This backlog tracks the accepted VC4 byte-matched rows that still rely on
-low-level exact C++ promotions instead of readable semantic C++.
+This backlog tracks remaining semantic-recovery WIPs, accepted promotion
+history, measured residuals, and the evidence needed to revisit them.
 
-Current denominator (after the 2026-07-17 schema-4 tooling audit):
+Current denominator (after the 2026-09-02 final 55% gate):
 
 - Total functions: `788` (EXE) + `69` (DLL) = `857`.
-- Fresh matcher baseline: **`727/857`** actual matches and `130/857` expected
-  WIP mismatches, with zero verifier errors. One matching WIP row remains a
-  promotion candidate and receives no policy credit.
+- Fresh matcher baseline: **`748/857`** actual matches and `109/857` expected
+  WIP mismatches, with zero verifier errors or uncredited matching WIPs.
 - Last full byte-perfect manifest verification before the WIP redirect:
   `856/856` on 2026-05-21.
 - Inventory denominators: EXE `788` functions / `61,746` instructions /
   `199,963` body bytes; DLL `69` functions / `2,753` instructions / `7,765`
   body bytes.
-- Provisional policy-compliant masked coverage is **`32,383/64,499`
-  instructions (`50.21%`)** and `100,287/207,728` body bytes (`48.28%`) across
-  726 accepted rows. The 50% checkpoint is complete; the 55% checkpoint is
-  `3,092` accepted instructions away.
-- The original-side mask audit validates all `4,774` ranges and `19,196`
-  masked bytes across 685 rows, with no partial/unexplained or full-function
-  masks. Schema-4 paired validation rejects one WIP row's candidate operand
-  shape and verifies import identity; non-import data/rel32 target identity
-  remains an explicit review item, so this metric is still provisional.
+- Provisional policy-compliant masked coverage is **`35,926/64,499`
+  instructions (`55.70%`)** and `111,910/207,728` body bytes (`53.87%`) across
+  748 accepted rows. The 55% checkpoint is complete; the 60% checkpoint is
+  `2,774` accepted instructions away.
+- The original-side mask audit validates all `5,471` ranges and `21,984`
+  masked bytes across 700 rows, with no partial/unexplained or full-function
+  masks. Schema-4 paired validation rejects one expected WIP row's candidate
+  operand shape; no accepted row carries that debt. Import identity is checked
+  on both sides, while non-import data/rel32 target identity remains an explicit
+  review item, so this metric is still provisional.
 - The canonical no-ASM Product EXE now links under VC4 without `/FORCE` from
-  `225` Product objects plus the synthetic CRT anchor, with zero recovery
+  `250` Product objects plus the synthetic CRT anchor, with zero recovery
   objects and zero unresolved symbols. This proves strict symbol closure, not
-  a runnable or complete game: the synthetic `WinMain` returns `0`. The linked
-  image is `21.722170%` positionally equal to the original as a whole and
-  `2.943282%` equal in `.text`; both are layout-sensitive diagnostics, not
-  semantic-completion scores; the whole-file count can move by a few linker
-  timestamp bytes between clean builds.
+  a runnable or complete game: the synthetic `WinMain` returns `0`. The
+  3,995,648-byte candidate has 1,160,564 matching compared positions
+  (`29.045702%`) against the 3,994,624-byte original and `3.778197%` agreement
+  in `.text`; both are layout-sensitive diagnostics, not semantic-completion
+  scores. The whole-file count can move by a few linker timestamp bytes
+  between clean builds.
 - Product semantic rows now require product-tree source: no ASM, readable
   domain names, subsystem headers, and byte closure. Buildable recovery WIP
   candidates do not count as product semantic until they move out of
@@ -45,7 +46,18 @@ Current denominator (after the 2026-07-17 schema-4 tooling audit):
 ## Historical session log
 
 All dated counts below describe the named session and are retained as recovery
-provenance. They do not supersede the current 2026-07-17 baseline above.
+provenance. They do not supersede the current 2026-09-02 baseline above.
+
+- 55% Product-semantic checkpoint (2026-09-02): the final cold recovery-wave
+  gate reports 748 accepted matches, 109 allowed WIP mismatches, and zero
+  verifier errors. Relative to the reviewed 50% checkpoint, the session added
+  22 accepted Product-reachable C++ rows, 3,543 instructions, and 11,623 body
+  bytes. The closing `OtInitTradeSelectionDialog` promotion contributed 565
+  instructions and cleared the threshold by 451 instructions after complete
+  paired-operand and manual non-import target review. The strict 250-object
+  Product EXE graph and Product DLL both link. Recovery-wave run
+  `20260902T145125285Z-3ef54b16` and the pinned decomp-harness 0.1.1 agree on
+  all 857 row outcomes, credit decisions, and inventory totals.
 
 - 55% Product-semantic session, indexed-display ownership wave (2026-07-18):
   `OtProbeIndexedDisplayCapability` moved from an honest WIP to readable
@@ -1259,8 +1271,8 @@ when sibling regressions occur.
 At the May 2026 scaffold-backed `856/856` checkpoint, this plan converted the
 201 bulk naked-asm scaffolds (and the existing 329 exact-row scaffolds) back to
 semantic C++. It is retained for its ordering notes, but `856/856` is no longer
-the active manifest result; the current fail-closed baseline is 721 pass and
-135 explicit WIP.
+the active manifest result; the current fail-closed baseline is 748 pass and
+109 explicit WIP.
 
 Workflow per function:
 1. Open the scaffold body in `coverage_bulk_scaffold.cpp` — it has the
@@ -1276,7 +1288,7 @@ Workflow per function:
    achieved.
 6. Delete the scaffold once no selected row or product-layout dependency needs
    it.
-7. Regenerate schema-v3 matcher results. Verify the active expected split,
+7. Regenerate schema-v4 matcher results. Verify the active expected split,
    zero regressions/errors, and the mask-audited progress report; do not use
    the historical `856/856` scaffold count as the acceptance gate.
 
@@ -1652,6 +1664,6 @@ plus IAT call-target lookups). FUN_* placeholders in the manifest:
 
 The former May outlook and its ASM/toolchain-switch recommendations were
 removed because they conflict with the current pure-C++ VC4 policy and no
-longer describe the measured queue. The authoritative continuation is the 55%
-target at the top of this file: 3,092 additional Product-reachable or genuine
+longer describe the measured queue. The authoritative continuation is the 60%
+target at the top of this file: 2,774 additional Product-reachable or genuine
 toolchain-library instructions, with no ASM or fake dependency shaping.
