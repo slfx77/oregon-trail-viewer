@@ -616,7 +616,7 @@ function Get-NormalizedMapSha256Hex([string]$Path) {
         $text,
         '(?m)^ Timestamp is [0-9a-f]{8} \((?:Sun|Mon|Tue|Wed|Thu|Fri|Sat) ' +
             '(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) ' +
-            '(?: [1-9]|[12][0-9]|3[01]) [0-2][0-9]:[0-5][0-9]:' +
+            '(?: [1-9]|0[1-9]|[12][0-9]|3[01]) [0-2][0-9]:[0-5][0-9]:' +
             '[0-5][0-9] [0-9]{4}\)\r?$',
         ' Timestamp is <normalized>')
     return Get-BytesSha256Hex ([System.Text.Encoding]::UTF8.GetBytes($normalized))

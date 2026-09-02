@@ -1066,7 +1066,7 @@ $mapMarker = if ($env:OTMATCH_FAKE_NON_TIME_RESTORE -eq "1" -and
 }
 [System.IO.File]::WriteAllText(
     $env:OTMATCH_FAKE_MAP,
-    ((" Timestamp is {0:x8} (Thu Jul 16 14:17:07 2026)`n" -f $callNumber) +
+    ((" Timestamp is {0:x8} (Thu Jul 06 14:17:07 2026)`n" -f $callNumber) +
         " Non-time marker is $mapMarker`n"))
 '@
     $fakeVariantDiff = Join-Path $variantRoot "fake-diff.ps1"
