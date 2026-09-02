@@ -142,6 +142,7 @@ src/otwin/trail/draw_trail_condition_gauge_runtime.cpp
 src/otwin/trail/draw_trail_scene_caption_direct_20260603.cpp
 src/otwin/trail/draw_trail_scene_caption.cpp
 src/otwin/trail/drop_supplies_dialog_runtime.cpp
+src/otwin/trail/epitaph_dialog_callback.cpp
 src/otwin/trail/event_handlers.cpp
 src/otwin/trail/food_spoilage_event.cpp
 src/otwin/trail/format_delay_days_text.cpp
@@ -238,6 +239,7 @@ src/otwin/trail/update_trail_mode_after_action_20260604.cpp
 src/otwin/trail/validate_trail_continue_request.cpp
 src/otwin/trail/wagon_fire_event_20260604.cpp
 src/otwin/trail/welcome_loss_event_setup_20260605.cpp
+src/otwin/trail/write_grave_record_to_ini.cpp
 src/otwin/trail/willamette_valley_arrival_dialog_callback.cpp
 src/otwin/trail/willamette_valley_summary_dialog_runtime.cpp
 src/otwin/trail/wild_fruit_event.cpp

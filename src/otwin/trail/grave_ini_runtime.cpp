@@ -24,6 +24,8 @@ extern "C" __declspec(allocate(".otsem"))
 const char g_graveLastLandmark_00439c14[] = "GraveLastLandmark";
 extern "C" __declspec(allocate(".otsem"))
 const char g_zoneFormat_00439c28[] = "Zone %d";
+extern "C" __declspec(allocate(".otsem"))
+const char g_graveIntegerFormat_00439c30[] = "%d";
 
 #pragma code_seg()
 

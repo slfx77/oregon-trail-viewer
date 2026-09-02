@@ -51,6 +51,7 @@
 "src/otwin/trail/construct_talk_dialog_state.cpp","/GX","Authentic dialog-state constructor cleanup funclets"
 "src/otwin/trail/construct_trail_game_dialog_state.cpp","/GX","Authentic dialog-state constructor cleanup funclets"
 "src/otwin/trail/death_dialog_callback.cpp","/GX","Authentic Death dialog callback exception frame and ownership cleanup"
+"src/otwin/trail/epitaph_dialog_callback.cpp","/GX","Authentic Epitaph callback exception frame and inline four-bitmap ownership cleanup"
 "src/otwin/trail/destroy_trail_travel_viewport.cpp","/GX","Authentic viewport teardown exception cleanup"
 "src/otwin/trail/guide_book_dialog_runtime.cpp","/GX","Authentic Guide Book dialog ownership and exception cleanup"
 "src/otwin/trail/init_landmark_display_20260603.cpp","/GX","Authentic landmark setup exception cleanup"

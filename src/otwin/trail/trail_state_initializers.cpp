@@ -2,6 +2,8 @@
 #error "This match-candidate file must be compiled with 32-bit MSVC."
 #endif
 
+#include "grave_site_runtime.h"
+
 #pragma pack(push, 1)
 struct GameDateTextState_00419300 {
     char formatted_date[0x14];
@@ -26,12 +28,6 @@ struct PendingMileageState_0041a100 {
     short applied_miles;
     char reserved_5e[0x2c];
     short pending_miles;
-};
-
-struct GraveSiteRuntime_00411ee0 {
-    short active_grave_index;
-
-    GraveSiteRuntime_00411ee0* OtInitGraveSiteRuntime_RealCpp();
 };
 #pragma pack(pop)
 
@@ -60,7 +56,7 @@ extern "C" void __fastcall OtFlushPendingMileageAdjustment_RealCpp(
 GraveSiteRuntime_00411ee0*
 GraveSiteRuntime_00411ee0::OtInitGraveSiteRuntime_RealCpp()
 {
-    active_grave_index = -1;
+    cached_zone = -1;
     return this;
 }
 
