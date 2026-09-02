@@ -41,6 +41,13 @@ struct RiverTradeDialogState_004277b0_20260604 {
 
     static void* __cdecl operator new(unsigned int bytes);
 
+    void OtMoveRaftTowardPointer_Product_004267b0(
+        void* dc,
+        int target_x);
+    void OtAdvanceRaftObstacles_Product_00426c20(void* dc);
+    int OtRunRaftingRoundLoop_Product_004270b0(
+        void* dialog);
+
     RiverTradeDialogState_004277b0_20260604();
 };
 #pragma pack(pop)

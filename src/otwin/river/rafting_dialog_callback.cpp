@@ -64,11 +64,13 @@ extern "C" __declspec(dllimport) int __stdcall sndPlaySoundA(
 
 #pragma comment(lib, "winmm.lib")
 
+struct RaftingJourneyState_004270b0;
+
 extern "C" int g_cdMediaMode_00439108;
 extern "C" int DAT_004390e8;
 extern "C" unsigned int g_wavePlaybackActive_0040d110;
 extern "C" void* g_mainAccelerator_00402ed0;
-extern "C" void* g_journeyState;
+extern "C" RaftingJourneyState_004270b0* g_journeyState;
 
 extern "C" void __cdecl
 OtTradeOfferListCursor_000277b0_20260604_SetupDialog(
@@ -91,6 +93,8 @@ extern "C" int __cdecl OtRunSharedMessageDialog_00401e70_RealCpp(
     void* message_text,
     void* caption_text,
     int use_alternate_template);
+extern "C" char* __cdecl
+OtWelcomePartyNameCommit_20260605_Wip();
 
 #pragma pack(push, 1)
 struct RaftingState_00426740 {
@@ -113,6 +117,11 @@ struct RaftingObstacleAdvanceState_00426880 {
 
 struct RaftingDialogState_00426680 {
     void OtDestroyRaftingDialogState_00426680_RealCpp();
+};
+
+struct RaftingJourneyState_004270b0 {
+    char reserved_000[0x116];
+    short member_state[5];
 };
 
 struct RaftPaletteEntry_Product {
@@ -139,6 +148,8 @@ static const char g_raftingWaterRushWave_00427340[] = "wtrrush.wav";
 static char g_raftingEndText_00427340[] =
     "You made it down the river!";
 static char g_raftingEndCaption_00427340[] = "Rafting End";
+static char g_raftingRockCaption_004270b0[] =
+    "You hit a rock!";
 
 static void OtPaintRaftingDialog_Product_00427340(
     OtDialogHandle_Product dialog,
@@ -190,11 +201,48 @@ static int OtRaftSpritesOverlap_Product_00427340(
            raft_bottom >= obstacle->requested_y + 10;
 }
 
-static void OtMoveRaftTowardPointer_Product_004267b0(
-    RiverTradeDialogState_004277b0_20260604* state)
+static int OtResolveRaftObstacleCollision_Product_00426ed0(
+    RiverTradeDialogState_004277b0_20260604* state,
+    void* dc)
 {
     SpriteBlitter_00410660_Product* raft = state->loss_sprites[0];
-    int target_x = state->mouse_x - 0x30;
+    int result = 0;
+    int slot;
+
+    for (slot = 1; slot < 4; ++slot) {
+        SpriteBlitter_00410660_Product* obstacle =
+            state->loss_sprites[slot];
+        if (obstacle->active_state != 0 &&
+            OtRaftSpritesOverlap_Product_00427340(raft, obstacle)) {
+            int raft_center =
+                raft->requested_x + (raft->source_width >> 1);
+            int obstacle_center =
+                obstacle->requested_x + (obstacle->source_width >> 1);
+            raft->source_frame =
+                raft_center < obstacle_center ? 3 : 5;
+            reinterpret_cast<RaftingState_00426740*>(state)->
+                OtRiver_RenderRaftSpriteRow_00426740_RealCpp(dc, 0);
+            result = slot;
+            if (DAT_004390e8 != 0) {
+                if (g_cdMediaMode_00439108 != 0) {
+                    OtCloseWaveAudioDevice_0040d0a0_RealCpp();
+                }
+                sndPlaySoundA(0, 0);
+                sndPlaySoundA(
+                    reinterpret_cast<const char*>(state->resource_c22_bits),
+                    5);
+            }
+        }
+    }
+    return result;
+}
+
+void RiverTradeDialogState_004277b0_20260604::
+    OtMoveRaftTowardPointer_Product_004267b0(
+        void* dc,
+        int target_x)
+{
+    SpriteBlitter_00410660_Product* raft = loss_sprites[0];
     unsigned long now = timeGetTime();
 
     if (now - *reinterpret_cast<unsigned long*>(raft) <
@@ -212,13 +260,16 @@ static void OtMoveRaftTowardPointer_Product_004267b0(
     } else {
         raft->source_frame = 1;
     }
-    reinterpret_cast<RaftingState_00426740*>(state)->
-        OtRiver_RenderRaftSpriteRow_00426740_RealCpp(state->dc, 0);
+    field_50 =
+        OtResolveRaftObstacleCollision_Product_00426ed0(this, dc);
+    reinterpret_cast<RaftingState_00426740*>(this)->
+        OtRiver_RenderRaftSpriteRow_00426740_RealCpp(dc, 0);
 }
 
-static void OtAdvanceRaftObstacles_Product_00426c20(
-    RiverTradeDialogState_004277b0_20260604* state)
+void RiverTradeDialogState_004277b0_20260604::
+    OtAdvanceRaftObstacles_Product_00426c20(void* dc)
 {
+    RiverTradeDialogState_004277b0_20260604* state = this;
     static const short top_x[12] = {
         0x0af, 0x0c8, 0x0e1, 0x0f0, 0x0fa, 0x0ff,
         0x109, 0x10e, 0x118, 0x122, 0x136, 0x154
@@ -269,45 +320,34 @@ static void OtAdvanceRaftObstacles_Product_00426c20(
                 static_cast<short>(0x1ae - obstacle->source_width);
         }
 
-        if (OtRaftSpritesOverlap_Product_00427340(
-                state->loss_sprites[0],
-                obstacle)) {
-            state->field_50 = slot;
-            state->loss_sprites[0]->source_frame =
-                state->loss_sprites[0]->requested_x < obstacle->requested_x ?
-                    3 : 5;
-            reinterpret_cast<RaftingState_00426740*>(state)->
-                OtRiver_RenderRaftSpriteRow_00426740_RealCpp(state->dc, 0);
-            if (DAT_004390e8 != 0) {
-                if (g_cdMediaMode_00439108 != 0) {
-                    OtCloseWaveAudioDevice_0040d0a0_RealCpp();
-                }
-                sndPlaySoundA(0, 0);
-                sndPlaySoundA(
-                    reinterpret_cast<const char*>(state->resource_c22_bits),
-                    5);
-            }
-            obstacle->active_state = 0;
-            state->field_50 = 0;
+        if (obstacle->requested_y < 0x114) {
+            state->field_50 =
+                OtResolveRaftObstacleCollision_Product_00426ed0(
+                    state,
+                    dc);
         }
         reinterpret_cast<RaftingState_00426740*>(state)->
-            OtRiver_RenderRaftSpriteRow_00426740_RealCpp(state->dc, slot);
+            OtRiver_RenderRaftSpriteRow_00426740_RealCpp(dc, slot);
         if (obstacle->requested_y >= 0x114) {
             obstacle->active_state = 0;
         }
     }
 }
 
-static int OtRunRaftingRoundLoop_Product_004270b0(
-    OtDialogHandle_Product dialog,
-    RiverTradeDialogState_004277b0_20260604* state)
+#pragma optimize("s", off)
+#pragma optimize("t", on)
+#pragma optimize("y", on)
+
+int RiverTradeDialogState_004277b0_20260604::
+    OtRunRaftingRoundLoop_Product_004270b0(void* dialog)
 {
-    RaftPaletteEntry_Product entries[8];
-    RaftMessage_Product message;
     int result = 1;
+    register int collision_handled = 0;
+    RaftMessage_Product message;
+    RaftPaletteEntry_Product entries[8];
 
     GetPaletteEntries(g_gamePalette, 0x71, 8, entries);
-    state->reserved_30 = 0;
+    reserved_30 = 0;
     if (g_cdMediaMode_00439108 != 0 && DAT_004390e8 != 0) {
         OtOpenWaveAudioFile_0000d110_RealCpp(
             dialog,
@@ -315,10 +355,10 @@ static int OtRunRaftingRoundLoop_Product_004270b0(
         OtPlayWaveAudioDirectImport_0040d3e0_RealCpp();
     }
 
-    while (state->sound_started == 0) {
+    while (sound_started == 0) {
         if (PeekMessageA(&message, 0, 0, 0, 0) != 0) {
             if (message.message == 0x12) {
-                state->sound_started = 1;
+                sound_started = 1;
                 result = 0;
             } else {
                 PeekMessageA(&message, 0, 0, 0, 1);
@@ -331,29 +371,71 @@ static int OtRunRaftingRoundLoop_Product_004270b0(
                     DispatchMessageA(&message);
                 }
             }
-        } else if (state->audio_mode == 1) {
+        } else if (audio_mode == 1) {
             unsigned long now = timeGetTime();
-            if (now - static_cast<unsigned long>(state->reserved_30) > 0x78) {
+            if (now - static_cast<unsigned long>(reserved_30) > 0x78) {
+                reserved_30 = static_cast<int>(now);
                 RaftPaletteEntry_Product first = entries[0];
                 int index;
-                state->reserved_30 = static_cast<int>(now);
                 for (index = 0; index < 7; ++index) {
                     entries[index] = entries[index + 1];
                 }
                 entries[7] = first;
                 AnimatePalette(g_gamePalette, 0x71, 8, entries);
             }
-            OtMoveRaftTowardPointer_Product_004267b0(state);
-            reinterpret_cast<RaftAnimationState_00426ad0*>(state)->
-                OtRiver_TickRaftAnimation_00426ad0_RealCpp(state->dc);
-            if (reinterpret_cast<RaftingObstacleAdvanceState_00426880*>(
-                    state)->OtRaftingObstacleAdvance_00426880_RealCpp(
-                        state->dc) != 0) {
-                state->sound_started = 1;
+            if (field_50 == 0) {
+                OtMoveRaftTowardPointer_Product_004267b0(
+                    dc,
+                    mouse_x - 0x30);
+                reinterpret_cast<RaftAnimationState_00426ad0*>(this)->
+                    OtRiver_TickRaftAnimation_00426ad0_RealCpp(dc);
+                sound_started =
+                    reinterpret_cast<RaftingObstacleAdvanceState_00426880*>(
+                        this)->OtRaftingObstacleAdvance_00426880_RealCpp(dc);
+                reinterpret_cast<RaftingState_00426b70*>(this)->
+                    OtRiver_BeginRaftSession_00426b70_RealCpp();
+                OtAdvanceRaftObstacles_Product_00426c20(dc);
+                collision_handled = 0;
+            } else if (!collision_handled) {
+                collision_handled = 1;
+                char* collision_message =
+                    OtWelcomePartyNameCommit_20260605_Wip();
+                OtRunSharedMessageDialog_00401e70_RealCpp(
+                    dialog,
+                    collision_message,
+                    g_raftingRockCaption_004270b0,
+                    0);
+                sndPlaySoundA(0, 0);
+                if (g_journeyState->member_state[0] != 0x0f) {
+                    if (g_cdMediaMode_00439108 != 0 &&
+                        DAT_004390e8 != 0) {
+                        OtOpenWaveAudioFile_0000d110_RealCpp(
+                            dialog,
+                            g_raftingWaterRushWave_00427340);
+                        OtPlayWaveAudioDirectImport_0040d3e0_RealCpp();
+                    }
+                    loss_sprites[0]->source_frame = 1;
+                    loss_sprites[field_50]->active_state = 0;
+                    loss_sprites[field_50]->
+                        OtExtractSpriteRegionToBuffer_Product_00410840(
+                            raw_background,
+                            reinterpret_cast<unsigned char*>(scratch_bits));
+                    loss_sprites[0]->
+                        OtCompositeSpriteIntoBuffer_Product_00410a30(
+                            loss_sprites[field_50],
+                            reinterpret_cast<unsigned char*>(scratch_bits),
+                            raw_background);
+                    loss_sprites[field_50]->
+                        OtBlitSpriteBuffer_Product_004106e0(
+                            dc,
+                            raw_background,
+                            scratch_bits);
+                    field_4c = static_cast<int>(timeGetTime());
+                } else {
+                    sound_started = 1;
+                }
+                field_50 = 0;
             }
-            reinterpret_cast<RaftingState_00426b70*>(state)->
-                OtRiver_BeginRaftSession_00426b70_RealCpp();
-            OtAdvanceRaftObstacles_Product_00426c20(state);
         }
     }
 
@@ -363,6 +445,8 @@ static int OtRunRaftingRoundLoop_Product_004270b0(
     }
     return result;
 }
+
+#pragma optimize("", on)
 
 #pragma optimize("s", off)
 #pragma optimize("t", on)
@@ -465,7 +549,7 @@ extern "C" int __stdcall OtRaftingDialogProc_00027340_Wip(
 
     case 0x0475:
         if (state != 0 &&
-            OtRunRaftingRoundLoop_Product_004270b0(dialog, state) != 0) {
+            state->OtRunRaftingRoundLoop_Product_004270b0(dialog) != 0) {
             if (OtCountLivingPartyMembers_RealCpp(g_journeyState) > 0) {
                 OtRunSharedMessageDialog_00401e70_RealCpp(
                     dialog,
