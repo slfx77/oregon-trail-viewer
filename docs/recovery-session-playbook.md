@@ -302,13 +302,24 @@ orchestrator measures it against the latest passed ancestral boundary after the
 metrics step. If the accepted set gains identities, a repository-relative
 schema-1 promotion-evidence JSON file is mandatory. Its identity set must
 exactly equal that delta. Each entry binds by SHA-256 a generated dossier, the
-reviewed source under `src/`, and the current runner's schema-1
-`*.evidence.json`. The dossier must be a reviewed schema-1 JSON that binds the
+reviewed source under `src/`, and a schema-1 focused `*.evidence.json`. This is
+normally the current source-shape runner's artifact. A manifest-only Product
+reanchor instead uses `otwin-product-reanchor-evidence` and must be the sole
+entry in its promotion document; it cannot be mixed with source-shape evidence
+or another reanchor. The dossier must be a reviewed schema-1 JSON that binds the
 current accepted pure-C++ row, completed checklist, passed `promotion_review`,
 exact warning disposition, current source/Product/TU state, and current nested
-original/candidate/map provenance. The focused artifact must bind this
+original/candidate/map provenance. A source-shape artifact must bind this
 identity/checkpoint/prior boundary/source and dossier symbol, a meaningful
-zero-hard trial, and passing non-trusting restoration. The outer entry still
+zero-hard trial, and passing non-trusting restoration. A Product-reanchor
+artifact instead requires an unchanged Product-listed TU, a prior boundary
+whose start and end bind the same clean commit, and a clean current worktree at
+the committed one-row promotion. Its whole half-open candidate byte range
+`[base+offset, base+offset+size)` must remain before the next public in the
+qualified Product object's VC4 map interval; the orchestrator independently
+recomputes that containment from both the evidence-build map and the promotion
+checkpoint's metrics-bound schema-4 map/result during validation and at the
+execution end boundary. The outer entry still
 records `semantic_review_passed`, `type_review_passed`, `abi_review_passed`, and
 `mask_review_passed` as true; those required booleans do not replace the
 structured dossier review. The schema-4 recovery-wave ledger records the
@@ -483,8 +494,9 @@ machine-checked, while non-import data/rel32 target identity remains
 provisional until reviewed. Record that review in the dossier's completed
 checklist and passed `promotion_review`; the promotion gate verifies that
 structured review, its warning disposition and current nested binary/map
-provenance, plus the current runner's schema-1 focused artifact, instead of
-treating a mask-only pass or generic result file as self-explanatory.
+provenance, plus either the current runner's schema-1 focused artifact or the
+one-row schema-1 Product-reanchor artifact, instead of treating a mask-only
+pass or generic result file as self-explanatory.
 
 After validating a summary destination, the reporter deletes any previous
 summary before report validation. It parses immutable in-memory byte snapshots

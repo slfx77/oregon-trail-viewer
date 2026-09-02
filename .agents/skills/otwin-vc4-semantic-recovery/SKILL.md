@@ -130,6 +130,22 @@ Core sources of truth:
      nonblank-hypothesis trial at zero hard residual and a passing non-trusting
      restoration. `-NoRestoreBuild` is diagnostic only. Do not call the build
      script's hidden focused switches directly.
+   - A manifest-only reanchor may use
+     `invoke-product-reanchor-evidence.ps1` only when one Oregon32.exe WIP row
+     moves from its recovery RVA/symbol to an already-existing, byte-exact
+     symbol in a Product-listed TU. The current row must use the main candidate
+     image and a symbol/object locator. Its whole half-open byte range
+     `[base+offset, base+offset+size)` must remain before the next public in the
+     qualified Product object's VC4 map interval. The Product source must be
+     unchanged from a prior passed boundary whose start and end both bind the
+     same clean commit. Generate the evidence, commit the one-row manifest
+     promotion, and execute its wave only from that clean committed current
+     worktree. Run and pass one reanchor wave at a time. Product-reanchor
+     evidence cannot share a promotion document with another row or with
+     source-shape evidence; the orchestrator independently recomputes
+     containment from both the evidence build map and the promotion
+     checkpoint's metrics-bound schema-4 map/result at validation and end
+     boundaries.
    - Use one ignored `-WarmBaselineProofPath` per stable lane boundary. A missing
      proof takes the cold normal seed plus two fixed-point relinks (three setup
      calls) and is published only after successful restoration. A current proof
@@ -185,11 +201,15 @@ Core sources of truth:
      positive `-MinimumInstructionGain` against the prior passed ancestral
      boundary. When new accepted identities are introduced, bind the exact set
      with `-PromotionEvidencePath`: each schema-1 outer entry must hash a
-     reviewed schema-1 dossier JSON, the current source file, and the current
-     runner's schema-1 `*.evidence.json`. The outer semantic, type, ABI, and mask
-     booleans remain required, while the gate also validates the dossier's
-     completed checklist/review/warning disposition, current nested binary/map
-     provenance, and the focused artifact's zero-hard trial and restoration.
+     reviewed schema-1 dossier JSON, the current source file, and a schema-1
+     focused `*.evidence.json`. This is normally the current source-shape
+     runner artifact with a meaningful zero-hard trial and passing restoration.
+     The one-entry Product-reanchor exception uses the current generator's
+     artifact with zero raw/hard differences, no source mutation, and both its
+     evidence-build and checkpoint-build map-containment proofs. The outer
+     semantic, type, ABI, and mask booleans remain required, while the gate also
+     validates the dossier's completed checklist/review/warning disposition
+     and current nested binary/map provenance.
      Generic text, Markdown, and CSV results are not promotion evidence. The
      schema-4 recovery-wave ledger revalidates all bindings at execution end.
    - The final phase must receive and satisfy the requested

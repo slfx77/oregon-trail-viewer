@@ -862,7 +862,9 @@ function Initialize-ContractSandbox {
             "test-recovery-wave-contract.ps1",
             "generate-function-dossier.ps1",
             "test-function-dossier-contract.ps1",
-            "invoke-source-shape-variants.ps1")) {
+            "invoke-source-shape-variants.ps1",
+            "invoke-product-reanchor-evidence.ps1",
+            "test-product-reanchor-evidence-contract.ps1")) {
         [System.IO.File]::WriteAllText(
             (Join-Path (Split-Path -Parent $orchestratorPath) $scriptName),
             "# recovery-wave contract gate stub`r`n")
@@ -1070,6 +1072,7 @@ try {
             "test-wip-queue-contract",
             "test-recovery-wave-contract",
             "test-function-dossier-contract",
+            "test-product-reanchor-evidence-contract",
             "cmake-build",
             "ctest",
             "viewer-tests",
@@ -1435,7 +1438,9 @@ try {
                 "recovery_wave_contract",
                 "dossier_generator",
                 "dossier_contract",
-                "source_shape_runner")) {
+                "source_shape_runner",
+                "product_reanchor_generator",
+                "product_reanchor_contract")) {
             Assert-True ($boundToolNames -ccontains $requiredToolName) `
                 "Executed baseline did not bind gate tool '$requiredToolName'."
         }
@@ -2055,6 +2060,24 @@ try {
             "Gate-semantics drift was not explained."
         [System.IO.File]::WriteAllText(
             $matcherStubPath, "# recovery-wave contract gate stub`r`n")
+
+        $productReanchorStubPath = Join-Path $sandboxRepoRoot `
+            "tools\otmatch\invoke-product-reanchor-evidence.ps1"
+        [System.IO.File]::AppendAllText(
+            $productReanchorStubPath, "# Product reanchor gate drift`r`n")
+        $productReanchorToolDrift = Invoke-Wave `
+            -Phase "promotion-wave" `
+            -SessionId $executeSession `
+            -CheckpointId "wave-product-reanchor-tool-drift" `
+            -Execute `
+            -Runner $fakeRunnerPath
+        Assert-True ($productReanchorToolDrift.ExitCode -ne 0 -and
+            $productReanchorToolDrift.Text -match
+                'Recovery gate semantics changed since the baseline') `
+            "Product-reanchor gate-tool drift was not rejected and explained."
+        [System.IO.File]::WriteAllText(
+            $productReanchorStubPath,
+            "# recovery-wave contract gate stub`r`n")
 
         $c2Path = Join-Path $sandboxRepoRoot "vc4\BIN\C2.EXE"
         [System.IO.File]::AppendAllText($c2Path, " drift")

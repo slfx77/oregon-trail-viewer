@@ -566,13 +566,15 @@ be distinct, repository-contained files; the source must remain under `src/`.
 The dossier must be a reviewed schema-1 generator JSON with a current accepted
 pure-C++ manifest/verifier row, completed checklist, passed `promotion_review`,
 exact warning disposition, current source/TU/Product evidence, and current
-nested original/candidate/map provenance. The focused result must be the
-schema-1 `otwin-source-shape-evidence` JSON from the current runner, for this
-identity, checkpoint, prior boundary, source, and dossier candidate symbol; it
-must contain a meaningful zero-hard-residual trial and passing non-trusting
-restoration. The orchestrator verifies those contents, all hashes, the exact
-identity delta, and every outer review boolean, then revalidates the bindings
-at the end boundary. The four outer `*_review_passed` booleans shown above are
+nested original/candidate/map provenance. The focused result normally must be
+the schema-1 `otwin-source-shape-evidence` JSON from the current runner, for
+this identity, checkpoint, prior boundary, source, and dossier candidate
+symbol; it must contain a meaningful zero-hard-residual trial and passing
+non-trusting restoration. The one-row Product-reanchor exception below instead
+uses an `otwin-product-reanchor-evidence` artifact. The orchestrator verifies
+either artifact's contents, all hashes, the exact identity delta, and every
+outer review boolean, then revalidates the bindings at the end boundary. The
+four outer `*_review_passed` booleans shown above are
 still mandatory even though the dossier carries the detailed review. Manual
 review and the automated match/Product gates remain authoritative. Evidence is
 unnecessary only when the phase adds no accepted identities. Unlike a promotion
@@ -580,6 +582,39 @@ wave, a final run may use zero instruction gain; if it carries new promotions,
 provide exact evidence and set an intentional gain threshold. Baseline rejects
 a promotion-evidence path, and plan mode does not validate evidence contents
 until `-Execute`.
+
+For the narrower case where the readable Product TU is already unchanged and
+contains an exact occurrence, first edit exactly one Oregon32.exe manifest row
+from its recovery RVA/symbol to the Product symbol/object, then generate the
+focused-result artifact with:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass `
+  -File tools\otmatch\invoke-product-reanchor-evidence.ps1 `
+  -FunctionName <exact-manifest-name> -Program Oregon32.exe `
+  -SourcePath src\otwin\<subsystem>\<product-tu>.cpp `
+  -CheckpointId <one-row-wave> `
+  -PriorBoundaryRunId <latest-passed-run-id> `
+  -SessionLedgerPath artifacts\otmatch\sessions\55pct\session-ledger.json `
+  -BuildOutputDirectory artifacts\otmatch\sessions\55pct\lanes\<row>\reanchor-vc40 `
+  -OutputPath artifacts\otmatch\sessions\55pct\lanes\<row>\product-reanchor.evidence.json
+```
+
+This mode requires a prior passed boundary whose start and end bind the same
+clean commit. The manifest must be the sole tracked delta from that boundary,
+and only the locator/status/notes fields needed for the reanchor may change.
+The entire half-open candidate range `[base+offset, base+offset+size)` must be
+bounded by the next public in the qualified Product object's VC4 map interval.
+A fresh normal rebuild, zero-raw/zero-hard diff, schema-4 match, validated
+masks, and Product-source audit are required, and source mutation is recorded
+as not applicable. Its promotion document must contain exactly that one row;
+do not mix it with source-shape evidence. Commit the row, start the promotion
+execution from a clean worktree at that current commit, and pass the wave
+before starting the next reanchor. The orchestrator recomputes containment
+from both the evidence-build map and the promotion checkpoint's metrics-bound
+schema-4 map/result during validation and again at the end boundary.
+Validate the contract with
+`tools\otmatch\test-product-reanchor-evidence-contract.ps1`.
 
 Use the one-symbol diff for each variant before a wave. Baseline/final rebuild
 the complete graph with `-Rebuild`; promotion waves may reuse cached objects.

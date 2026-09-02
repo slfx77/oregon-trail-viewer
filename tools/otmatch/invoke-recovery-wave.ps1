@@ -649,7 +649,8 @@ function Test-GitAncestor {
         [string]$Descendant
     )
 
-    $output = @(& git "merge-base" "--is-ancestor" $Ancestor $Descendant 2>&1 |
+    $output = @(& git -C $repoRoot "merge-base" "--is-ancestor" `
+        $Ancestor $Descendant 2>&1 |
         ForEach-Object { [string]$_ })
     $exitCode = $LASTEXITCODE
     if ($exitCode -eq 0) {
@@ -1025,6 +1026,575 @@ function Get-SafePromotionProvenanceFile {
     }
 }
 
+function Get-SafeProductReanchorFile {
+    param(
+        $Record,
+        [string]$Role,
+        [string[]]$AllowedExtensions,
+        [switch]$RequireIgnoredOutput
+    )
+
+    Assert-JsonObjectShape $Record @("path", "sha256", "length") `
+        "Product reanchor $Role provenance"
+    $relativePath = [string]$Record.path
+    if ([string]::IsNullOrWhiteSpace($relativePath) -or
+        [System.IO.Path]::IsPathRooted($relativePath)) {
+        throw "Product reanchor $Role path must be repository-relative."
+    }
+    $segments = @($relativePath.Replace('\', '/').Split('/') |
+        Where-Object { $_ -ne "" })
+    if ($segments.Count -eq 0 -or
+        @($segments | Where-Object {
+            $_ -eq "." -or $_ -eq ".."
+        }).Count -ne 0) {
+        throw "Product reanchor $Role path is not canonical."
+    }
+    $absolute = Get-ContainedRepoPath $relativePath `
+        "Product reanchor $Role"
+    if (-not (Test-Path -LiteralPath $absolute -PathType Leaf)) {
+        throw "Product reanchor $Role file was not found: '$absolute'."
+    }
+    $repoPrefix = $repoRoot.TrimEnd('\', '/') +
+        [System.IO.Path]::DirectorySeparatorChar
+    $normalized = $absolute.Substring($repoPrefix.Length).Replace('\', '/')
+    $extension = [System.IO.Path]::GetExtension($normalized).ToLowerInvariant()
+    if (-not ($AllowedExtensions -ccontains $extension)) {
+        throw "Product reanchor $Role has forbidden extension '$extension'."
+    }
+    if ($RequireIgnoredOutput) {
+        if ($normalized -notmatch '^(?i:a|artifacts)/') {
+            throw "Product reanchor $Role must remain below ignored a/ or artifacts/."
+        }
+        & git -C $repoRoot check-ignore --quiet -- $normalized 2>$null
+        if ($LASTEXITCODE -ne 0) {
+            throw "Product reanchor $Role must be Git-ignored."
+        }
+    }
+    $current = $absolute
+    while (-not $current.Equals(
+            $repoRoot,
+            [System.StringComparison]::OrdinalIgnoreCase)) {
+        $item = Get-Item -LiteralPath $current -Force
+        if (($item.Attributes -band
+                [System.IO.FileAttributes]::ReparsePoint) -ne 0) {
+            throw "Product reanchor $Role traverses a reparse point."
+        }
+        $parent = [System.IO.Path]::GetDirectoryName($current)
+        if ([string]::IsNullOrWhiteSpace($parent) -or
+            $parent -ceq $current) {
+            throw "Could not validate Product reanchor $Role ancestry."
+        }
+        $current = $parent
+    }
+    $file = Get-Item -LiteralPath $absolute -Force
+    if (-not ($Record.length -is [byte]) -and
+        -not ($Record.length -is [int16]) -and
+        -not ($Record.length -is [int32]) -and
+        -not ($Record.length -is [int64]) -and
+        -not ($Record.length -is [uint16]) -and
+        -not ($Record.length -is [uint32]) -and
+        -not ($Record.length -is [uint64])) {
+        throw "Product reanchor $Role length must be a JSON integer."
+    }
+    if ([long]$Record.length -le 0 -or
+        [long]$file.Length -ne [long]$Record.length) {
+        throw "Product reanchor $Role length is stale or invalid."
+    }
+    $expectedHash = Assert-Sha256Value $Record.sha256 `
+        "Product reanchor $Role SHA256"
+    $actualHash = Get-FileSha256Hex $absolute
+    if ($actualHash -cne $expectedHash) {
+        throw "Product reanchor $Role SHA256 is stale."
+    }
+    return [pscustomobject][ordered]@{
+        role = $Role
+        path = $normalized
+        absolute_path = $absolute
+        sha256 = $actualHash
+        length = [long]$file.Length
+    }
+}
+
+function Get-CurrentProductReanchorFile {
+    param(
+        [string]$Path,
+        [string]$Role,
+        [string[]]$AllowedExtensions
+    )
+
+    if ([string]::IsNullOrWhiteSpace($Path) -or
+        [System.IO.Path]::IsPathRooted($Path)) {
+        throw "Current Product reanchor $Role path must be repository-relative."
+    }
+    $absolute = Get-ContainedRepoPath $Path "Current Product reanchor $Role"
+    if (-not (Test-Path -LiteralPath $absolute -PathType Leaf)) {
+        throw "Current Product reanchor $Role file was not found: '$absolute'."
+    }
+    $repoPrefix = $repoRoot.TrimEnd('\', '/') +
+        [System.IO.Path]::DirectorySeparatorChar
+    $relative = $absolute.Substring($repoPrefix.Length).Replace('\', '/')
+    $file = Get-Item -LiteralPath $absolute -Force
+    $record = [pscustomobject][ordered]@{
+        path = $relative
+        sha256 = Get-FileSha256Hex $absolute
+        length = [long]$file.Length
+    }
+    return Get-SafeProductReanchorFile $record $Role $AllowedExtensions `
+        -RequireIgnoredOutput
+}
+
+function Get-ReanchorCsvField {
+    param($Row, [string]$Name)
+
+    $property = $Row.PSObject.Properties[$Name]
+    if ($null -eq $property -or $null -eq $property.Value) {
+        return ""
+    }
+    return [string]$property.Value
+}
+
+function ConvertFrom-ReanchorNumber {
+    param([string]$Value, [string]$Description)
+
+    if ([string]::IsNullOrWhiteSpace($Value)) {
+        throw "Product reanchor $Description is empty."
+    }
+    $text = $Value.Trim()
+    if ($text.StartsWith(
+            "0x", [System.StringComparison]::OrdinalIgnoreCase)) {
+        return [uint64]::Parse(
+            $text.Substring(2),
+            [System.Globalization.NumberStyles]::HexNumber,
+            [System.Globalization.CultureInfo]::InvariantCulture)
+    }
+    return [uint64]::Parse(
+        $text,
+        [System.Globalization.NumberStyles]::Integer,
+        [System.Globalization.CultureInfo]::InvariantCulture)
+}
+
+function Get-ProductReanchorSymbolContainment {
+    param(
+        [string]$MapPath,
+        [string]$CandidateSymbol,
+        [string]$ExpectedObject,
+        [uint64]$CandidateRva,
+        [uint64]$Size
+    )
+
+    if ($Size -eq 0) {
+        throw "Product symbol-containment size must be positive."
+    }
+    $expression = $CandidateSymbol.Trim()
+    if ($expression -notmatch
+        '^(?<symbol>.+?)(?:\s*\+\s*(?<offset>0x[0-9A-Fa-f]+|[0-9]+))?$') {
+        throw "Invalid Product candidate_symbol expression '$CandidateSymbol'."
+    }
+    $baseSymbol = $Matches["symbol"].Trim()
+    $symbolOffset = [uint64]0
+    if ($Matches.ContainsKey("offset") -and
+        -not [string]::IsNullOrWhiteSpace($Matches["offset"])) {
+        $symbolOffset = ConvertFrom-ReanchorNumber $Matches["offset"] `
+            "candidate_symbol.offset"
+    }
+
+    $mapLines = @(Get-Content -LiteralPath $MapPath)
+    $imageBases = @($mapLines | ForEach-Object {
+        if ($_ -match
+            '^\s*Preferred load address is\s+([0-9A-Fa-f]+)\s*$') {
+            [uint64]::Parse(
+                $Matches[1],
+                [System.Globalization.NumberStyles]::HexNumber,
+                [System.Globalization.CultureInfo]::InvariantCulture)
+        }
+    })
+    if ($imageBases.Count -ne 1) {
+        throw "Candidate map does not contain exactly one preferred load address."
+    }
+    $imageBase = [uint64]$imageBases[0]
+    $publics = @()
+    $inPublics = $false
+    foreach ($line in $mapLines) {
+        if ($line -match
+            '^\s*Address\s+Publics by Value\s+Rva\+Base\s+Lib:Object\s*$') {
+            $inPublics = $true
+            continue
+        }
+        if (-not $inPublics) {
+            continue
+        }
+        if ($line -match '^\s*(?:entry point at|Static symbols)\b') {
+            break
+        }
+        $publicMatch = [regex]::Match(
+            $line,
+            '^\s*(?<segment>[0-9A-Fa-f]{4}):(?<offset>[0-9A-Fa-f]{8,16})\s+(?<symbol>\S+)\s+(?<va>[0-9A-Fa-f]{8,16})(?:\s+(?<tail>.*\S))?\s*$')
+        if ($publicMatch.Success) {
+            $symbolVa = [uint64]::Parse(
+                $publicMatch.Groups["va"].Value,
+                [System.Globalization.NumberStyles]::HexNumber,
+                [System.Globalization.CultureInfo]::InvariantCulture)
+            if ($symbolVa -lt $imageBase) {
+                continue
+            }
+            $objectName = ""
+            if (-not [string]::IsNullOrWhiteSpace(
+                    $publicMatch.Groups["tail"].Value)) {
+                $tailTokens = @(
+                    $publicMatch.Groups["tail"].Value.Trim() -split '\s+')
+                if ($tailTokens.Count -ne 0 -and
+                    $tailTokens[$tailTokens.Count - 1] -notmatch '^[fFiI]+$') {
+                    $objectName = $tailTokens[$tailTokens.Count - 1]
+                }
+            }
+            $publics += [pscustomobject]@{
+                Symbol = $publicMatch.Groups["symbol"].Value
+                Segment = $publicMatch.Groups["segment"].Value.
+                    ToLowerInvariant()
+                Offset = [uint64]::Parse(
+                    $publicMatch.Groups["offset"].Value,
+                    [System.Globalization.NumberStyles]::HexNumber,
+                    [System.Globalization.CultureInfo]::InvariantCulture)
+                Rva = $symbolVa - $imageBase
+                Object = $objectName
+            }
+        }
+    }
+    if (-not $inPublics -or $publics.Count -eq 0) {
+        throw "Candidate map does not contain a usable Publics by Value table."
+    }
+    $baseMatches = @($publics | Where-Object {
+        [string]$_.Symbol -ceq $baseSymbol -and
+        [string]$_.Object -ieq $ExpectedObject
+    })
+    if ($baseMatches.Count -ne 1) {
+        throw (("Product candidate base public '{0}' in object '{1}' is " +
+            "missing or ambiguous in the candidate map.") -f
+            $baseSymbol, $ExpectedObject)
+    }
+    $base = $baseMatches[0]
+    if ($symbolOffset -gt ([uint64]::MaxValue - [uint64]$base.Rva)) {
+        throw "Product candidate_symbol offset overflows the candidate RVA."
+    }
+    $resolvedRva = [uint64]$base.Rva + $symbolOffset
+    if ($resolvedRva -ne $CandidateRva) {
+        throw ("Product candidate RVA does not equal its qualified map base " +
+            "public plus offset.")
+    }
+    if ($Size -gt ([uint64]::MaxValue - $resolvedRva)) {
+        throw "Product candidate byte range overflows the candidate RVA."
+    }
+    $rangeEnd = $resolvedRva + $Size
+    $nextPublics = @($publics | Where-Object {
+        [string]$_.Segment -ceq [string]$base.Segment -and
+        [uint64]$_.Offset -gt [uint64]$base.Offset
+    } | Sort-Object -Property @{ Expression = { [uint64]$_.Offset } })
+    if ($nextPublics.Count -eq 0) {
+        throw "Product candidate base public has no next-public containment bound."
+    }
+    $nextPublic = $nextPublics[0]
+    if ([uint64]$nextPublic.Rva -le [uint64]$base.Rva -or
+        $rangeEnd -gt [uint64]$nextPublic.Rva) {
+        throw ("Product candidate byte range escapes its qualified base-public " +
+            "extent before the next public symbol.")
+    }
+
+    return [pscustomobject][ordered]@{
+        proof_method = "msvc-map-qualified-base-to-next-public"
+        map_sha256 = Get-FileSha256Hex $MapPath
+        candidate_symbol_expression = $expression
+        base_symbol = $baseSymbol
+        base_rva = ("0x{0:x}" -f [uint64]$base.Rva)
+        base_object = [string]$base.Object
+        offset = ("0x{0:x}" -f $symbolOffset)
+        target_rva = ("0x{0:x}" -f $resolvedRva)
+        target_size = [uint64]$Size
+        target_end_rva_exclusive = ("0x{0:x}" -f $rangeEnd)
+        next_public_symbol = [string]$nextPublic.Symbol
+        next_public_rva = ("0x{0:x}" -f [uint64]$nextPublic.Rva)
+        next_public_object = [string]$nextPublic.Object
+        segment = [string]$base.Segment
+        within_base_public_extent = $true
+    }
+}
+
+function Assert-ProductReanchorSymbolContainment {
+    param($Reported, $Expected)
+
+    $fields = @(
+        "proof_method", "map_sha256", "candidate_symbol_expression",
+        "base_symbol", "base_rva", "base_object", "offset",
+        "target_rva", "target_size", "target_end_rva_exclusive",
+        "next_public_symbol", "next_public_rva", "next_public_object",
+        "segment", "within_base_public_extent")
+    Assert-JsonObjectShape $Reported $fields `
+        "Product reanchor symbol-containment proof"
+    foreach ($field in @($fields | Where-Object {
+            $_ -ne "target_size" -and
+            $_ -ne "within_base_public_extent"
+        })) {
+        if ([string]$Reported.PSObject.Properties[$field].Value -cne
+            [string]$Expected.PSObject.Properties[$field].Value) {
+            throw "Product reanchor symbol-containment proof is stale at '$field'."
+        }
+    }
+    if ((Assert-JsonNonnegativeInteger $Reported.target_size `
+            "Product reanchor containment target_size") -ne
+        [uint64]$Expected.target_size) {
+        throw "Product reanchor symbol-containment target size is stale."
+    }
+    Assert-JsonTrue $Reported.within_base_public_extent `
+        "Product reanchor containment within_base_public_extent"
+    if (-not [bool]$Expected.within_base_public_extent) {
+        throw "Internal Product reanchor containment recomputation failed."
+    }
+}
+
+function Get-ReanchorIdentity {
+    param($Row)
+
+    $program = (Get-ReanchorCsvField $Row "program").ToLowerInvariant()
+    if ($program -cne "oregon32.exe") {
+        throw "Product reanchor is restricted to the Oregon32.exe main image."
+    }
+    $rva = ConvertFrom-ReanchorNumber `
+        (Get-ReanchorCsvField $Row "original_rva") "original_rva"
+    return ("{0}|0x{1:x}" -f $program, $rva)
+}
+
+function Get-GitFileRowsAtCommit {
+    param(
+        [string]$Commit,
+        [string]$RelativePath,
+        [string]$Description
+    )
+
+    $oldPreference = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    try {
+        $output = @(& git -C $repoRoot show `
+            ($Commit + ":" + $RelativePath) 2>&1 |
+            ForEach-Object { [string]$_ })
+        $exitCode = $LASTEXITCODE
+    }
+    finally {
+        $ErrorActionPreference = $oldPreference
+    }
+    if ($exitCode -ne 0) {
+        throw "$Description could not be read from Git commit '$Commit'."
+    }
+    $text = [string]::Join([Environment]::NewLine, $output)
+    return @($text | ConvertFrom-Csv)
+}
+
+function Get-ReanchorGitBlobOid {
+    param(
+        [string]$Commit,
+        [string]$RelativePath,
+        [string]$Description
+    )
+
+    $oldPreference = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    try {
+        $output = @(& git -C $repoRoot rev-parse `
+            ($Commit + ":" + $RelativePath) 2>&1 |
+            ForEach-Object { [string]$_ })
+        $exitCode = $LASTEXITCODE
+    }
+    finally {
+        $ErrorActionPreference = $oldPreference
+    }
+    if ($exitCode -ne 0 -or $output.Count -ne 1) {
+        throw "$Description could not be resolved from Git commit '$Commit'."
+    }
+    $oid = $output[0].Trim().ToLowerInvariant()
+    if ($oid -notmatch '^[0-9a-f]{40,64}$') {
+        throw "$Description returned an invalid Git blob object ID."
+    }
+    return $oid
+}
+
+function Get-ReanchorWorktreeBlobOid {
+    param([string]$Path, [string]$Description)
+
+    $oldPreference = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    try {
+        $output = @(& git -C $repoRoot hash-object -- $Path 2>&1 |
+            ForEach-Object { [string]$_ })
+        $exitCode = $LASTEXITCODE
+    }
+    finally {
+        $ErrorActionPreference = $oldPreference
+    }
+    if ($exitCode -ne 0 -or $output.Count -ne 1) {
+        throw "$Description could not be hashed by Git."
+    }
+    $oid = $output[0].Trim().ToLowerInvariant()
+    if ($oid -notmatch '^[0-9a-f]{40,64}$') {
+        throw "$Description returned an invalid Git blob object ID."
+    }
+    return $oid
+}
+
+function Get-DirectProductSourcePaths {
+    param([string]$Path)
+
+    $sources = @()
+    foreach ($line in Get-Content -LiteralPath $Path) {
+        $trimmed = $line.Trim()
+        if ($trimmed.Length -eq 0 -or $trimmed.StartsWith("#")) {
+            continue
+        }
+        $normalized = $trimmed.Replace('\', '/').TrimStart('./')
+        if ($normalized -notmatch '^(?i:src/).+\.cpp$') {
+            throw "Product source manifest contains invalid entry '$trimmed'."
+        }
+        $sources += $normalized
+    }
+    return @($sources)
+}
+
+function Get-ProductObjectName {
+    param([string]$SourcePath)
+
+    return (($SourcePath -replace '[\\/]', '_') -replace
+        '\.cpp$', '.obj')
+}
+
+function Get-ReanchorManifestChange {
+    param(
+        [object[]]$PriorRows,
+        [object[]]$CurrentRows,
+        [string]$RequiredIdentity
+    )
+
+    $fields = @(
+        "name", "program", "original_va", "original_rva", "size",
+        "candidate_va", "candidate_rva", "candidate_symbol",
+        "candidate_dll", "candidate_object", "expected_status",
+        "implementation_kind", "mask", "notes")
+    $allowedFields = @(
+        "candidate_rva", "candidate_symbol", "candidate_object",
+        "expected_status", "notes")
+    $requiredFields = @(
+        "candidate_object", "expected_status", "notes")
+    foreach ($set in @(
+            [pscustomobject]@{ Rows = $PriorRows; Name = "Prior manifest" },
+            [pscustomobject]@{ Rows = $CurrentRows; Name = "Current manifest" })) {
+        foreach ($row in @($set.Rows)) {
+            [string[]]$propertyNames = @(
+                $row.PSObject.Properties | ForEach-Object { $_.Name })
+            if (($propertyNames -join "`n") -cne ($fields -join "`n")) {
+                throw "$($set.Name) has noncanonical fields or field order."
+            }
+        }
+    }
+    if ($PriorRows.Count -ne $CurrentRows.Count) {
+        throw "Product reanchor manifest row count changed."
+    }
+    $changes = @()
+    for ($index = 0; $index -lt $CurrentRows.Count; $index++) {
+        $changedFields = @()
+        foreach ($field in $fields) {
+            if ((Get-ReanchorCsvField $PriorRows[$index] $field) -cne
+                (Get-ReanchorCsvField $CurrentRows[$index] $field)) {
+                $changedFields += $field
+            }
+        }
+        if ($changedFields.Count -ne 0) {
+            $changes += [pscustomobject]@{
+                prior = $PriorRows[$index]
+                current = $CurrentRows[$index]
+                fields = @($changedFields)
+            }
+        }
+    }
+    if ($changes.Count -ne 1) {
+        throw ("Product reanchor requires exactly one changed manifest row; " +
+            "found $($changes.Count).")
+    }
+    $change = $changes[0]
+    if ((Get-ReanchorIdentity $change.prior) -cne $RequiredIdentity -or
+        (Get-ReanchorIdentity $change.current) -cne $RequiredIdentity) {
+        throw "Product reanchor manifest delta changed or missed its identity."
+    }
+    $disallowed = @($change.fields | Where-Object {
+        -not ($allowedFields -ccontains $_)
+    })
+    if ($disallowed.Count -ne 0) {
+        throw ("Product reanchor changed forbidden manifest fields: " +
+            ($disallowed -join ", ") + ".")
+    }
+    $missing = @($requiredFields | Where-Object {
+        -not ($change.fields -ccontains $_)
+    })
+    if ($missing.Count -ne 0) {
+        throw ("Product reanchor did not change required manifest fields: " +
+            ($missing -join ", ") + ".")
+    }
+    if ((Get-ReanchorCsvField $change.prior "expected_status") -cne "wip" -or
+        (Get-ReanchorCsvField $change.current "expected_status") -cne "match") {
+        throw "Product reanchor requires expected_status wip-to-match."
+    }
+    if ((Get-ReanchorCsvField $change.prior "implementation_kind") -cne
+            "cpp" -or
+        (Get-ReanchorCsvField $change.current "implementation_kind") -cne
+            "cpp") {
+        throw "Product reanchor requires pure-C++ prior and current rows."
+    }
+    if ((Get-ReanchorCsvField $change.prior "mask") -cne
+        (Get-ReanchorCsvField $change.current "mask")) {
+        throw "Product reanchor cannot alter its mask."
+    }
+    if (-not [string]::IsNullOrWhiteSpace(
+            (Get-ReanchorCsvField $change.prior "candidate_va")) -or
+        -not [string]::IsNullOrWhiteSpace(
+            (Get-ReanchorCsvField $change.prior "candidate_dll"))) {
+        throw "Product reanchor prior row must use the main candidate image."
+    }
+    $priorRva = Get-ReanchorCsvField $change.prior "candidate_rva"
+    $priorSymbol = Get-ReanchorCsvField $change.prior "candidate_symbol"
+    if ([string]::IsNullOrWhiteSpace($priorRva) -eq
+        [string]::IsNullOrWhiteSpace($priorSymbol)) {
+        throw "Product reanchor prior row must use exactly one recovery RVA or symbol locator."
+    }
+    if (-not [string]::IsNullOrWhiteSpace($priorRva) -and
+        -not [string]::IsNullOrWhiteSpace(
+            (Get-ReanchorCsvField $change.prior "candidate_object"))) {
+        throw "Product reanchor prior candidate_rva cannot carry candidate_object."
+    }
+    if (-not [string]::IsNullOrWhiteSpace($priorSymbol) -and
+        [string]::IsNullOrWhiteSpace(
+            (Get-ReanchorCsvField $change.prior "candidate_object"))) {
+        throw "Product reanchor prior candidate_symbol requires candidate_object."
+    }
+    if (-not [string]::IsNullOrWhiteSpace(
+            (Get-ReanchorCsvField $change.current "candidate_va")) -or
+        -not [string]::IsNullOrWhiteSpace(
+            (Get-ReanchorCsvField $change.current "candidate_rva")) -or
+        -not [string]::IsNullOrWhiteSpace(
+            (Get-ReanchorCsvField $change.current "candidate_dll")) -or
+        [string]::IsNullOrWhiteSpace(
+            (Get-ReanchorCsvField $change.current "candidate_symbol"))) {
+        throw ("Product reanchor current row must use only a main-image " +
+            "candidate_symbol locator (no candidate_va, candidate_rva, or " +
+            "candidate_dll).")
+    }
+    if ([string]::IsNullOrWhiteSpace(
+            (Get-ReanchorCsvField $change.current "notes"))) {
+        throw "Product reanchor current row must carry a nonblank semantic note."
+    }
+    return [pscustomobject]@{
+        prior = $change.prior
+        current = $change.current
+        fields = @($change.fields)
+        allowed_fields = @($allowedFields)
+        all_fields = @($fields)
+    }
+}
+
 function Assert-JsonRequiredProperties {
     param(
         $Value,
@@ -1163,6 +1733,29 @@ function Test-SameEvidencePath {
     return $Left.Replace('\', '/').Equals(
         $Right.Replace('\', '/'),
         [System.StringComparison]::OrdinalIgnoreCase)
+}
+
+function Test-ReanchorToolRecord {
+    param($Record, [string]$ExpectedPath, [string]$Description)
+    Assert-JsonObjectShape $Record @("path", "sha256") $Description
+    if (-not (Test-SameEvidencePath ([string]$Record.path) $ExpectedPath)) {
+        throw "$Description path is not canonical."
+    }
+    $hash = Assert-Sha256Value $Record.sha256 "$Description SHA256"
+    if ($hash -cne (Get-FileSha256Hex (Join-Path $repoRoot $ExpectedPath))) {
+        throw "$Description SHA256 is stale."
+    }
+    return $hash
+}
+
+function Assert-ReanchorRowRecord {
+    param($Record, $ExpectedRow, [string[]]$Fields, [string]$Description)
+    Assert-JsonObjectShape $Record $Fields $Description
+    foreach ($field in $Fields) {
+        if ([string]$Record.PSObject.Properties[$field].Value -cne (Get-ReanchorCsvField $ExpectedRow $field)) {
+            throw "$Description field '$field' is stale or mismatched."
+        }
+    }
 }
 
 function Test-AllowedCompletedChecklistState {
@@ -1506,6 +2099,7 @@ function Test-PromotionDossier {
         warning_count = [uint64]$warnings.Count
         checklist_count = [uint64]$requiredChecklistIds.Count
         candidate_symbol = [string]$dossier.manifest.candidate_symbol
+        candidate_object = [string]$dossier.manifest.candidate_object
         provenance_files = @($provenanceFiles)
     }
 }
@@ -1793,13 +2387,671 @@ function Test-FocusedPromotionResult {
     }
 }
 
+function Test-ProductReanchorPromotionResult {
+    param(
+        $File,
+        [string]$Identity,
+        $Source,
+        [string]$CheckpointId,
+        $BoundaryRun,
+        [string]$ExpectedCandidateSymbol,
+        [string]$ExpectedCandidateObject,
+        $CurrentMetricsSummary,
+        [string]$CheckpointCandidateMapPath,
+        [string]$CheckpointVerifierResultsPath
+    )
+
+    if ([string]$File.path -notmatch '^(?i:a|artifacts)/') {
+        throw "Product reanchor focused evidence must remain below ignored a/ or artifacts/."
+    }
+    & git -C $repoRoot check-ignore --quiet -- ([string]$File.path) 2>$null
+    if ($LASTEXITCODE -ne 0) {
+        throw "Product reanchor focused evidence must be Git-ignored."
+    }
+    $artifact = Read-JsonEvidenceArtifact $File "Product reanchor promotion evidence"
+    Assert-JsonObjectShape $artifact @(
+        "schema_version", "artifact_type", "generator", "identity",
+        "checkpoint", "manifest_delta", "source", "build",
+        "focused_diff", "symbol_containment", "verifier", "mask_audit",
+        "product_source_audit", "source_mutation", "promotion_eligible") "Product reanchor promotion evidence"
+    if ([int]$artifact.schema_version -ne 1 -or [string]$artifact.artifact_type -cne "otwin-product-reanchor-evidence") {
+        throw "Product reanchor evidence must use its canonical schema-1 artifact type."
+    }
+    Assert-JsonTrue $artifact.promotion_eligible "Product reanchor promotion_eligible"
+
+    Assert-JsonObjectShape $artifact.generator @(
+        "name", "schema_version", "script_path", "script_sha256") "Product reanchor generator"
+    $generatorRelative = "tools/otmatch/invoke-product-reanchor-evidence.ps1"
+    if ([string]$artifact.generator.name -cne "otmatch-product-reanchor-evidence" -or [int]$artifact.generator.schema_version -ne 1 -or -not (Test-SameEvidencePath ([string]$artifact.generator.script_path) $generatorRelative)) {
+        throw "Product reanchor generator provenance is not canonical schema 1."
+    }
+    $generatorHash = Assert-Sha256Value $artifact.generator.script_sha256 "Product reanchor generator SHA256"
+    if ($generatorHash -cne (Get-FileSha256Hex (Join-Path $repoRoot $generatorRelative))) {
+        throw "Product reanchor generator SHA256 is stale."
+    }
+
+    Assert-JsonObjectShape $artifact.identity @(
+        "key", "program", "name", "original_rva", "size") "Product reanchor identity"
+    if ([string]$artifact.identity.key -cne $Identity) {
+        throw "Product reanchor identity does not match the promoted identity."
+    }
+    if ([string]$artifact.identity.program -cne "Oregon32.exe" -or
+        $Identity -cnotmatch '^oregon32\.exe\|') {
+        throw "Product reanchor evidence is restricted to the Oregon32.exe main image."
+    }
+    $artifactRva = ConvertFrom-ReanchorNumber ([string]$artifact.identity.original_rva) "artifact original_rva"
+    $artifactSize = Assert-JsonNonnegativeInteger $artifact.identity.size "Product reanchor identity size"
+    if ($artifactSize -le 0) {
+        throw "Product reanchor identity size must be positive."
+    }
+
+    Assert-JsonObjectShape $artifact.checkpoint @(
+        "checkpoint_id", "prior_boundary_run_id", "prior_boundary_git_commit") "Product reanchor checkpoint"
+    $boundaryCommit = ([string]$BoundaryRun.git_commit_sha).Trim().ToLowerInvariant()
+    foreach ($propertyName in @(
+            "git_snapshot_captured", "git_commit_sha",
+            "worktree_state_sha256", "worktree_dirty",
+            "git_end_snapshot_captured", "git_end_commit_sha",
+            "end_worktree_state_sha256", "end_worktree_dirty")) {
+        if ($null -eq $BoundaryRun.PSObject.Properties[$propertyName]) {
+            throw "Product reanchor prior boundary lacks clean committed evidence."
+        }
+    }
+    if ([string]$BoundaryRun.mode -cne "execute" -or
+        [string]$BoundaryRun.status -cne "passed" -or
+        -not ($BoundaryRun.git_snapshot_captured -is [bool]) -or
+        -not [bool]$BoundaryRun.git_snapshot_captured -or
+        -not ($BoundaryRun.git_end_snapshot_captured -is [bool]) -or
+        -not [bool]$BoundaryRun.git_end_snapshot_captured -or
+        -not ($BoundaryRun.worktree_dirty -is [bool]) -or
+        [bool]$BoundaryRun.worktree_dirty -or
+        -not ($BoundaryRun.end_worktree_dirty -is [bool]) -or
+        [bool]$BoundaryRun.end_worktree_dirty) {
+        throw "Product reanchor prior boundary must be clean and committed at a passed executed run."
+    }
+    $boundaryStartState = ([string]$BoundaryRun.worktree_state_sha256).
+        Trim().ToLowerInvariant()
+    $boundaryEndState = ([string]$BoundaryRun.end_worktree_state_sha256).
+        Trim().ToLowerInvariant()
+    if ([string]$BoundaryRun.git_end_commit_sha -cne $boundaryCommit -or
+        $boundaryStartState -notmatch '^[0-9a-f]{64}$' -or
+        $boundaryEndState -cne $boundaryStartState) {
+        throw "Product reanchor prior boundary must bind one clean, stable commit."
+    }
+    if ($boundaryCommit -notmatch '^[0-9a-f]{40}$' -or [string]$artifact.checkpoint.checkpoint_id -cne $CheckpointId -or [string]$artifact.checkpoint.prior_boundary_run_id -cne [string]$BoundaryRun.run_id -or [string]$artifact.checkpoint.prior_boundary_git_commit -cne $boundaryCommit) {
+        throw "Product reanchor checkpoint, boundary run, or Git commit is stale."
+    }
+
+    $manifestAbsolute = if ([System.IO.Path]::IsPathRooted($ManifestPath)) {
+        [System.IO.Path]::GetFullPath($ManifestPath)
+    }
+    else {
+        [System.IO.Path]::GetFullPath((Join-Path $repoRoot $ManifestPath))
+    }
+    if (-not (Test-Path -LiteralPath $manifestAbsolute -PathType Leaf)) {
+        throw "Current Product reanchor manifest is missing."
+    }
+    $repoPrefix = $repoRoot.TrimEnd('\', '/') + [System.IO.Path]::DirectorySeparatorChar
+    if (-not $manifestAbsolute.StartsWith($repoPrefix, [System.StringComparison]::OrdinalIgnoreCase)) {
+        throw "Current Product reanchor manifest escaped the repository."
+    }
+    $manifestRelative = $manifestAbsolute.Substring($repoPrefix.Length).Replace('\', '/')
+    $manifestHash = Get-FileSha256Hex $manifestAbsolute
+    $oldPreference = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    try {
+        $currentStatus = @(& git -C $repoRoot status --porcelain=v1 `
+            --untracked-files=all 2>&1 | ForEach-Object { [string]$_ })
+        $currentStatusExit = $LASTEXITCODE
+        $headOutput = @(& git -C $repoRoot rev-parse HEAD 2>&1 |
+            ForEach-Object { [string]$_ })
+        $headExit = $LASTEXITCODE
+    }
+    finally {
+        $ErrorActionPreference = $oldPreference
+    }
+    $currentStatus = @($currentStatus | Where-Object {
+        -not [string]::IsNullOrWhiteSpace($_)
+    })
+    if ($currentStatusExit -ne 0 -or $currentStatus.Count -ne 0) {
+        throw "Product reanchor promotion requires a clean current worktree."
+    }
+    if ($headExit -ne 0 -or $headOutput.Count -ne 1 -or
+        $headOutput[0].Trim().ToLowerInvariant() -notmatch '^[0-9a-f]{40}$') {
+        throw "Product reanchor promotion could not resolve current HEAD."
+    }
+    $headCommit = $headOutput[0].Trim().ToLowerInvariant()
+    if (-not (Test-GitAncestor $boundaryCommit $headCommit)) {
+        throw "Product reanchor prior boundary is not an ancestor of current committed HEAD."
+    }
+    $headManifestOid = Get-ReanchorGitBlobOid $headCommit $manifestRelative `
+        "Current Product reanchor manifest blob"
+    $worktreeManifestOid = Get-ReanchorWorktreeBlobOid $manifestAbsolute `
+        "Current Product reanchor manifest worktree blob"
+    if ($headManifestOid -cne $worktreeManifestOid) {
+        throw "Product reanchor current manifest is not committed at HEAD."
+    }
+    $priorRows = Get-GitFileRowsAtCommit $boundaryCommit $manifestRelative "Prior Product reanchor manifest"
+    $currentRows = @(Import-Csv -LiteralPath $manifestAbsolute)
+    $manifestChange = Get-ReanchorManifestChange $priorRows $currentRows $Identity
+
+    $oldPreference = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    try {
+        $trackedDelta = @(& git -C $repoRoot diff --name-only $boundaryCommit -- 2>&1 | ForEach-Object { [string]$_ })
+        $trackedDeltaExit = $LASTEXITCODE
+    }
+    finally {
+        $ErrorActionPreference = $oldPreference
+    }
+    $trackedDelta = @($trackedDelta | Where-Object { -not [string]::IsNullOrWhiteSpace($_) } | ForEach-Object { $_.Trim().Replace('\', '/') })
+    if ($trackedDeltaExit -ne 0 -or $trackedDelta.Count -ne 1 -or $trackedDelta[0] -cne $manifestRelative) {
+        throw "Product reanchor requires the manifest to be the sole tracked delta from the prior boundary."
+    }
+
+    Assert-JsonObjectShape $artifact.manifest_delta @(
+        "path", "current_sha256", "prior_git_blob_oid",
+        "changed_row_count", "changed_identity", "tracked_paths",
+        "changed_fields", "allowed_fields", "prior_row", "current_row") "Product reanchor manifest delta"
+    if (-not (Test-SameEvidencePath ([string]$artifact.manifest_delta.path) $manifestRelative) -or (Assert-Sha256Value $artifact.manifest_delta.current_sha256 "Product reanchor current manifest SHA256") -cne $manifestHash -or (Assert-JsonNonnegativeInteger $artifact.manifest_delta.changed_row_count "Product reanchor changed_row_count") -ne 1 -or [string]$artifact.manifest_delta.changed_identity -cne $Identity) {
+        throw "Product reanchor manifest binding is stale or not a one-row delta."
+    }
+    [string[]]$reportedTrackedPaths = @($artifact.manifest_delta.tracked_paths | ForEach-Object { [string]$_ })
+    Assert-ExactStringSet $reportedTrackedPaths @($manifestRelative) "Product reanchor tracked paths"
+    [string[]]$reportedChangedFields = @($artifact.manifest_delta.changed_fields | ForEach-Object { [string]$_ })
+    [string[]]$reportedAllowedFields = @($artifact.manifest_delta.allowed_fields | ForEach-Object { [string]$_ })
+    Assert-ExactStringSet $reportedChangedFields @($manifestChange.fields) "Product reanchor changed fields"
+    Assert-ExactStringSet $reportedAllowedFields @($manifestChange.allowed_fields) "Product reanchor allowed fields"
+    Assert-ReanchorRowRecord $artifact.manifest_delta.prior_row $manifestChange.prior @($manifestChange.all_fields) "Product reanchor prior row"
+    Assert-ReanchorRowRecord $artifact.manifest_delta.current_row $manifestChange.current @($manifestChange.all_fields) "Product reanchor current row"
+
+    $priorBlob = Get-ReanchorGitBlobOid $boundaryCommit $manifestRelative `
+        "Prior Product reanchor manifest blob"
+    if ([string]$artifact.manifest_delta.prior_git_blob_oid -cne $priorBlob) {
+        throw "Product reanchor prior manifest blob binding is stale."
+    }
+
+    $currentName = Get-ReanchorCsvField $manifestChange.current "name"
+    $currentProgram = Get-ReanchorCsvField $manifestChange.current "program"
+    $currentRva = ConvertFrom-ReanchorNumber (Get-ReanchorCsvField $manifestChange.current "original_rva") "current original_rva"
+    $currentSize = ConvertFrom-ReanchorNumber (Get-ReanchorCsvField $manifestChange.current "size") "current size"
+    $currentMask = Get-ReanchorCsvField $manifestChange.current "mask"
+    $currentObject = Get-ReanchorCsvField $manifestChange.current "candidate_object"
+    $priorObject = Get-ReanchorCsvField $manifestChange.prior "candidate_object"
+    if ([string]$artifact.identity.name -cne $currentName -or
+        [string]$currentProgram -cne "Oregon32.exe" -or
+        [string]$artifact.identity.program -cne $currentProgram -or
+        $artifactRva -ne $currentRva -or $artifactSize -ne $currentSize -or
+        $ExpectedCandidateSymbol -cne
+            (Get-ReanchorCsvField $manifestChange.current "candidate_symbol") -or
+        -not $ExpectedCandidateObject.Equals(
+            $currentObject,
+            [System.StringComparison]::OrdinalIgnoreCase)) {
+        throw "Product reanchor identity disagrees with the current manifest row."
+    }
+
+    Assert-JsonObjectShape $artifact.source @(
+        "path", "before_sha256", "after_sha256",
+        "unchanged_from_boundary", "boundary_git_blob_oid",
+        "current_git_blob_oid", "object_name",
+        "product_manifest_path", "product_manifest_sha256",
+        "product_reachable") "Product reanchor source"
+    if (-not (Test-SameEvidencePath ([string]$artifact.source.path) ([string]$Source.path))) {
+        throw "Product reanchor source path does not match promotion evidence."
+    }
+    $beforeHash = Assert-Sha256Value $artifact.source.before_sha256 "Product reanchor source before SHA256"
+    $afterHash = Assert-Sha256Value $artifact.source.after_sha256 "Product reanchor source after SHA256"
+    if ($beforeHash -cne [string]$Source.sha256 -or $afterHash -cne [string]$Source.sha256) {
+        throw "Product reanchor source hash changed before or after the normal build."
+    }
+    Assert-JsonTrue $artifact.source.unchanged_from_boundary "Product reanchor source unchanged_from_boundary"
+    Assert-JsonTrue $artifact.source.product_reachable "Product reanchor source product_reachable"
+    $sourceBoundaryOid = Get-ReanchorGitBlobOid $boundaryCommit `
+        ([string]$Source.path) "Product reanchor boundary source blob"
+    $sourceHeadOid = Get-ReanchorGitBlobOid $headCommit `
+        ([string]$Source.path) "Product reanchor current committed source blob"
+    $sourceCurrentOid = Get-ReanchorWorktreeBlobOid `
+        ([string]$Source.absolute_path) "Product reanchor current source blob"
+    if ([string]$artifact.source.boundary_git_blob_oid -cne
+            $sourceBoundaryOid -or
+        [string]$artifact.source.current_git_blob_oid -cne $sourceCurrentOid -or
+        $sourceBoundaryOid -cne $sourceHeadOid -or
+        $sourceHeadOid -cne $sourceCurrentOid) {
+        throw "Product reanchor source does not exactly match the prior boundary bytes."
+    }
+
+    $productManifestRelative = "tools/otmatch/vc4-exe-product-sources.txt"
+    $productManifestAbsolute = Join-Path $repoRoot $productManifestRelative
+    if (-not (Test-SameEvidencePath ([string]$artifact.source.product_manifest_path) $productManifestRelative) -or (Assert-Sha256Value $artifact.source.product_manifest_sha256 "Product reanchor Product manifest SHA256") -cne (Get-FileSha256Hex $productManifestAbsolute)) {
+        throw "Product reanchor Product source-manifest binding is stale."
+    }
+    $productSources = Get-DirectProductSourcePaths $productManifestAbsolute
+    $sourceMatches = @($productSources | Where-Object { Test-SameEvidencePath $_ ([string]$Source.path) })
+    if ($sourceMatches.Count -ne 1) {
+        throw "Product reanchor source is not exactly once in the Product source list."
+    }
+    $sourceObject = Get-ProductObjectName ([string]$Source.path)
+    if ([string]$artifact.source.object_name -cne $sourceObject -or -not $currentObject.Equals($sourceObject, [System.StringComparison]::OrdinalIgnoreCase)) {
+        throw "Product reanchor candidate object is not owned by its Product source."
+    }
+    $productObjects = @($productSources | ForEach-Object { Get-ProductObjectName $_ })
+    if (@($productObjects | Where-Object {
+            $_.Equals($currentObject,
+                [System.StringComparison]::OrdinalIgnoreCase)
+        }).Count -ne 1) {
+        throw "Product reanchor candidate object is not uniquely owned by one Product source."
+    }
+    if (-not [string]::IsNullOrWhiteSpace($priorObject) -and @($productObjects | Where-Object { $_.Equals($priorObject, [System.StringComparison]::OrdinalIgnoreCase) }).Count -ne 0) {
+        throw "Product reanchor prior WIP owner was already Product-reachable."
+    }
+
+    Assert-JsonObjectShape $artifact.build @(
+        "tool", "mode", "toolchain", "vc_tools_root",
+        "default_optimization", "semantic_optimization", "tu_metadata",
+        "rebuild", "used_trusted_graph",
+        "output_directory", "duration_ms", "candidate_file",
+        "candidate_map", "candidate_object") "Product reanchor build"
+    $buildToolHash = Test-ReanchorToolRecord $artifact.build.tool "tools/otmatch/build-match-candidates.ps1" "Product reanchor build tool"
+    if ([string]$artifact.build.mode -cne "normal-rebuild") {
+        throw "Product reanchor evidence must use a fresh normal rebuild."
+    }
+    if ([string]$artifact.build.toolchain -cne "LegacyMsvc" -or
+        -not [System.IO.Path]::GetFullPath(
+            [string]$artifact.build.vc_tools_root).Equals(
+                [System.IO.Path]::GetFullPath("C:\MSDEV"),
+                [System.StringComparison]::OrdinalIgnoreCase) -or
+        [string]$artifact.build.default_optimization -cne "/Od" -or
+        [string]$artifact.build.semantic_optimization -cne "/O1") {
+        throw "Product reanchor build configuration is not canonical VC4 /Od+/O1."
+    }
+    $tuMetadataFile = Get-SafeProductReanchorFile `
+        $artifact.build.tu_metadata "TU metadata" @(".csv")
+    if (-not (Test-SameEvidencePath ([string]$tuMetadataFile.path) `
+            "tools/otmatch/vc4-tu-metadata.csv")) {
+        throw "Product reanchor TU-metadata provenance is not canonical."
+    }
+    Assert-JsonTrue $artifact.build.rebuild "Product reanchor build rebuild"
+    if (-not ($artifact.build.used_trusted_graph -is [bool]) -or [bool]$artifact.build.used_trusted_graph) {
+        throw "Product reanchor build cannot use a trusted graph shortcut."
+    }
+    [void](Assert-JsonNonnegativeInteger $artifact.build.duration_ms "Product reanchor build duration_ms")
+    $candidateFile = Get-SafeProductReanchorFile `
+        $artifact.build.candidate_file "candidate file" @(".dll") `
+        -RequireIgnoredOutput
+    $candidateMap = Get-SafeProductReanchorFile `
+        $artifact.build.candidate_map "candidate map" @(".map") `
+        -RequireIgnoredOutput
+    $candidateObjectFile = Get-SafeProductReanchorFile `
+        $artifact.build.candidate_object "candidate object" @(".obj") `
+        -RequireIgnoredOutput
+    $outputDirectory = ([string]$artifact.build.output_directory).Replace('\', '/').TrimEnd('/')
+    foreach ($builtEvidence in @($candidateFile, $candidateMap, $candidateObjectFile)) {
+        $parent = [System.IO.Path]::GetDirectoryName(([string]$builtEvidence.path).Replace('/', '\')).Replace('\', '/')
+        if ($parent -cne $outputDirectory) {
+            throw "Product reanchor build files do not share the declared output directory."
+        }
+    }
+    if ([System.IO.Path]::GetFileName($candidateFile.path) -cne "otwin-match-candidates.dll" -or [System.IO.Path]::GetFileName($candidateMap.path) -cne "otwin-match-candidates.map" -or -not [System.IO.Path]::GetFileName($candidateObjectFile.path).Equals($currentObject, [System.StringComparison]::OrdinalIgnoreCase)) {
+        throw "Product reanchor normal build files do not bind the intended object."
+    }
+
+    Assert-JsonObjectShape $artifact.focused_diff @(
+        "tool", "candidate_symbol", "candidate_object", "candidate_rva",
+        "original_rva", "size", "mask", "raw_diff_count",
+        "raw_compared_bytes", "hard_diff_count", "hard_compared_bytes",
+        "duration_ms") "Product reanchor focused diff"
+    $diffToolHash = Test-ReanchorToolRecord $artifact.focused_diff.tool "tools/otmatch/diff-symbol-bytes.ps1" "Product reanchor focused-diff tool"
+    if ([string]$artifact.focused_diff.candidate_symbol -cne $ExpectedCandidateSymbol -or -not ([string]$artifact.focused_diff.candidate_object).Equals($currentObject, [System.StringComparison]::OrdinalIgnoreCase) -or [string]$artifact.focused_diff.mask -cne $currentMask -or (ConvertFrom-ReanchorNumber ([string]$artifact.focused_diff.original_rva) "focused original_rva") -ne $currentRva -or (Assert-JsonNonnegativeInteger $artifact.focused_diff.size "Product reanchor focused size") -ne $currentSize) {
+        throw "Product reanchor focused diff locator or identity is stale."
+    }
+    Assert-NonBlankString $artifact.focused_diff.candidate_rva "Product reanchor focused candidate_rva"
+    $focusedCandidateRva = ConvertFrom-ReanchorNumber `
+        ([string]$artifact.focused_diff.candidate_rva) `
+        "focused candidate_rva"
+    $rawDiff = Assert-JsonNonnegativeInteger $artifact.focused_diff.raw_diff_count "Product reanchor raw_diff_count"
+    $rawCompared = Assert-JsonNonnegativeInteger $artifact.focused_diff.raw_compared_bytes "Product reanchor raw_compared_bytes"
+    $hardDiff = Assert-JsonNonnegativeInteger $artifact.focused_diff.hard_diff_count "Product reanchor hard_diff_count"
+    $hardCompared = Assert-JsonNonnegativeInteger $artifact.focused_diff.hard_compared_bytes "Product reanchor hard_compared_bytes"
+    if ($rawDiff -ne 0 -or $hardDiff -ne 0 -or $rawCompared -ne $currentSize -or $hardCompared -le 0) {
+        throw "Product reanchor focused diff is not zero raw and zero hard."
+    }
+    [void](Assert-JsonNonnegativeInteger $artifact.focused_diff.duration_ms "Product reanchor focused diff duration_ms")
+
+    $expectedContainment = Get-ProductReanchorSymbolContainment `
+        ([string]$candidateMap.absolute_path) $ExpectedCandidateSymbol `
+        $currentObject $focusedCandidateRva $currentSize
+    Assert-ProductReanchorSymbolContainment `
+        $artifact.symbol_containment $expectedContainment
+
+    Assert-JsonObjectShape $artifact.verifier @(
+        "tool", "results", "result_schema_version",
+        "verification_status", "actual_status", "expected_status",
+        "raw_match", "mask_shape_valid", "candidate_symbol",
+        "candidate_object", "candidate_object_qualifier", "candidate_rva", "candidate_dll",
+        "candidate_locator_kind", "duration_ms") "Product reanchor verifier"
+    $matcherHash = Test-ReanchorToolRecord $artifact.verifier.tool "tools/otmatch/match-functions.ps1" "Product reanchor matcher tool"
+    $verifierFile = Get-SafeProductReanchorFile `
+        $artifact.verifier.results "verifier results" @(".csv") `
+        -RequireIgnoredOutput
+    if ([int]$artifact.verifier.result_schema_version -ne 4 -or [string]$artifact.verifier.verification_status -cne "pass" -or [string]$artifact.verifier.actual_status -cne "match" -or [string]$artifact.verifier.expected_status -cne "match") {
+        throw "Product reanchor verifier summary is not an accepted schema-4 match."
+    }
+    Assert-JsonTrue $artifact.verifier.raw_match "Product reanchor verifier raw_match"
+    Assert-JsonTrue $artifact.verifier.mask_shape_valid "Product reanchor verifier mask_shape_valid"
+    if ([string]$artifact.verifier.candidate_symbol -cne
+            $ExpectedCandidateSymbol -or
+        -not ([string]$artifact.verifier.candidate_object).Equals(
+            $currentObject, [System.StringComparison]::OrdinalIgnoreCase) -or
+        -not ([string]$artifact.verifier.candidate_object_qualifier).Equals(
+            $currentObject, [System.StringComparison]::OrdinalIgnoreCase) -or
+        [string]$artifact.verifier.candidate_rva -cne
+            [string]$artifact.focused_diff.candidate_rva -or
+        -not [string]::IsNullOrWhiteSpace(
+            [string]$artifact.verifier.candidate_dll) -or
+        [string]$artifact.verifier.candidate_locator_kind -cne
+            "candidate_symbol") {
+        throw "Product reanchor verifier locator disagrees with the focused diff."
+    }
+    [void](Assert-JsonNonnegativeInteger $artifact.verifier.duration_ms "Product reanchor verifier duration_ms")
+    $verifierRows = @(Import-Csv -LiteralPath $verifierFile.absolute_path | Where-Object {
+        (Get-ReanchorCsvField $_ "name").Equals($currentName, [System.StringComparison]::OrdinalIgnoreCase) -and
+        (Get-ReanchorCsvField $_ "program").Equals($currentProgram, [System.StringComparison]::OrdinalIgnoreCase)
+    })
+    if ($verifierRows.Count -ne 1) {
+        throw "Product reanchor schema-4 result row is missing or ambiguous."
+    }
+    $verified = $verifierRows[0]
+    if ((Get-ReanchorCsvField $verified "result_schema_version") -cne "4" -or
+        (Get-ReanchorCsvField $verified "manifest_sha256") -cne $manifestHash -or
+        (Get-ReanchorCsvField $verified "verification_status") -cne "pass" -or
+        (Get-ReanchorCsvField $verified "actual_status") -cne "match" -or
+        (Get-ReanchorCsvField $verified "expected_status") -cne "match" -or
+        (Get-ReanchorCsvField $verified "raw_match") -cne "True" -or
+        (Get-ReanchorCsvField $verified "mask_shape_valid") -cne "True" -or
+        (Get-ReanchorCsvField $verified "candidate_locator_kind") -cne
+            "candidate_symbol" -or
+        -not [string]::IsNullOrWhiteSpace(
+            (Get-ReanchorCsvField $verified "candidate_dll")) -or
+        (Get-ReanchorCsvField $verified "candidate_symbol") -cne
+            $ExpectedCandidateSymbol -or
+        -not (Get-ReanchorCsvField $verified "candidate_object").Equals(
+            $currentObject, [System.StringComparison]::OrdinalIgnoreCase) -or
+        -not (Get-ReanchorCsvField $verified "candidate_object_qualifier").Equals(
+            $currentObject, [System.StringComparison]::OrdinalIgnoreCase) -or
+        (Get-ReanchorCsvField $verified "candidate_rva") -cne
+            [string]$artifact.focused_diff.candidate_rva -or
+        (Get-ReanchorCsvField $verified "candidate_file_sha256") -cne
+            [string]$candidateFile.sha256 -or
+        (Get-ReanchorCsvField $verified "candidate_map_sha256") -cne
+            [string]$candidateMap.sha256 -or
+        -not [string]::IsNullOrWhiteSpace(
+            (Get-ReanchorCsvField $verified "error_message"))) {
+        throw "Product reanchor schema-4 result does not bind the exact current build."
+    }
+
+    $checkpointMap = Get-CurrentProductReanchorFile `
+        $CheckpointCandidateMapPath "checkpoint candidate map" @(".map")
+    $checkpointVerifierFile = Get-CurrentProductReanchorFile `
+        $CheckpointVerifierResultsPath "checkpoint verifier results" @(".csv")
+    if ($null -eq $CurrentMetricsSummary -or
+        $null -eq $CurrentMetricsSummary.inputs -or
+        $null -eq $CurrentMetricsSummary.inputs.verifier_results) {
+        throw "Product reanchor current metrics lack checkpoint verifier provenance."
+    }
+    $metricsVerifier = $CurrentMetricsSummary.inputs.verifier_results
+    Assert-JsonRequiredProperties $metricsVerifier @("path", "sha256") `
+        "Product reanchor current metrics verifier provenance"
+    $metricsVerifierAbsolute = if ([System.IO.Path]::IsPathRooted(
+            [string]$metricsVerifier.path)) {
+        [System.IO.Path]::GetFullPath([string]$metricsVerifier.path)
+    }
+    else {
+        [System.IO.Path]::GetFullPath((Join-Path $repoRoot `
+            ([string]$metricsVerifier.path)))
+    }
+    if (-not $metricsVerifierAbsolute.Equals(
+            [string]$checkpointVerifierFile.absolute_path,
+            [System.StringComparison]::OrdinalIgnoreCase) -or
+        (Assert-Sha256Value $metricsVerifier.sha256 `
+            "Product reanchor current metrics verifier SHA256") -cne
+            [string]$checkpointVerifierFile.sha256) {
+        throw "Product reanchor checkpoint verifier is not the metrics-accepted result."
+    }
+    $checkpointRows = @(Import-Csv -LiteralPath `
+        $checkpointVerifierFile.absolute_path | Where-Object {
+            (Get-ReanchorCsvField $_ "name").Equals(
+                $currentName,
+                [System.StringComparison]::OrdinalIgnoreCase) -and
+            (Get-ReanchorCsvField $_ "program").Equals(
+                $currentProgram,
+                [System.StringComparison]::OrdinalIgnoreCase)
+        })
+    if ($checkpointRows.Count -ne 1) {
+        throw "Product reanchor checkpoint schema-4 result row is missing or ambiguous."
+    }
+    $checkpointVerified = $checkpointRows[0]
+    if ((Get-ReanchorCsvField $checkpointVerified "result_schema_version") -cne
+            "4" -or
+        (Get-ReanchorCsvField $checkpointVerified "manifest_sha256") -cne
+            $manifestHash -or
+        (Get-ReanchorCsvField $checkpointVerified "verification_status") -cne
+            "pass" -or
+        (Get-ReanchorCsvField $checkpointVerified "actual_status") -cne
+            "match" -or
+        (Get-ReanchorCsvField $checkpointVerified "expected_status") -cne
+            "match" -or
+        (Get-ReanchorCsvField $checkpointVerified "raw_match") -cne "True" -or
+        (Get-ReanchorCsvField $checkpointVerified "mask_shape_valid") -cne
+            "True" -or
+        (Get-ReanchorCsvField $checkpointVerified `
+            "candidate_locator_kind") -cne "candidate_symbol" -or
+        -not [string]::IsNullOrWhiteSpace(
+            (Get-ReanchorCsvField $checkpointVerified "candidate_dll")) -or
+        (Get-ReanchorCsvField $checkpointVerified "candidate_symbol") -cne
+            $ExpectedCandidateSymbol -or
+        -not (Get-ReanchorCsvField $checkpointVerified `
+            "candidate_object").Equals(
+                $currentObject,
+                [System.StringComparison]::OrdinalIgnoreCase) -or
+        -not (Get-ReanchorCsvField $checkpointVerified `
+            "candidate_object_qualifier").Equals(
+                $currentObject,
+                [System.StringComparison]::OrdinalIgnoreCase) -or
+        (Get-ReanchorCsvField $checkpointVerified "candidate_map_sha256") -cne
+            [string]$checkpointMap.sha256 -or
+        -not [string]::IsNullOrWhiteSpace(
+            (Get-ReanchorCsvField $checkpointVerified "error_message"))) {
+        throw "Product reanchor checkpoint schema-4 result does not bind its current map and locator."
+    }
+    $checkpointCandidateRva = ConvertFrom-ReanchorNumber `
+        (Get-ReanchorCsvField $checkpointVerified "candidate_rva") `
+        "checkpoint candidate_rva"
+    $checkpointContainment = Get-ProductReanchorSymbolContainment `
+        ([string]$checkpointMap.absolute_path) $ExpectedCandidateSymbol `
+        $currentObject $checkpointCandidateRva $currentSize
+
+    Assert-JsonObjectShape $artifact.mask_audit @(
+        "tool", "results", "state", "target_row_count",
+        "validated", "duration_ms") "Product reanchor mask audit"
+    $maskToolHash = Test-ReanchorToolRecord $artifact.mask_audit.tool "tools/otmatch/audit-function-masks.ps1" "Product reanchor mask-audit tool"
+    $maskFile = Get-SafeProductReanchorFile `
+        $artifact.mask_audit.results "mask audit results" @(".csv") `
+        -RequireIgnoredOutput
+    Assert-JsonTrue $artifact.mask_audit.validated "Product reanchor mask audit validated"
+    [void](Assert-JsonNonnegativeInteger $artifact.mask_audit.duration_ms "Product reanchor mask audit duration_ms")
+    $maskRows = @(Import-Csv -LiteralPath $maskFile.absolute_path | Where-Object {
+        (Get-ReanchorCsvField $_ "name").Equals($currentName, [System.StringComparison]::OrdinalIgnoreCase) -and
+        (Get-ReanchorCsvField $_ "program").Equals($currentProgram, [System.StringComparison]::OrdinalIgnoreCase)
+    })
+    if ((Assert-JsonNonnegativeInteger $artifact.mask_audit.target_row_count "Product reanchor mask target_row_count") -ne $maskRows.Count) {
+        throw "Product reanchor mask target-row count is stale."
+    }
+    if ([string]::IsNullOrWhiteSpace($currentMask)) {
+        if ([string]$artifact.mask_audit.state -cne "not-required-no-mask" -or $maskRows.Count -ne 0) {
+            throw "Maskless Product reanchor lacks a not-applicable mask audit."
+        }
+    }
+    elseif ([string]$artifact.mask_audit.state -cne "validated-original-operands" -or $maskRows.Count -eq 0 -or @($maskRows | Where-Object { -not [string]::IsNullOrWhiteSpace((Get-ReanchorCsvField $_ "issue")) -or (Get-ReanchorCsvField $_ "classification") -cne "full_known_address_operand" }).Count -ne 0) {
+        throw "Masked Product reanchor lacks fully validated mask rows."
+    }
+
+    Assert-JsonObjectShape $artifact.product_source_audit @(
+        "tool", "results", "passed", "duration_ms") "Product reanchor Product source audit"
+    $productAuditHash = Test-ReanchorToolRecord $artifact.product_source_audit.tool "tools/otmatch/audit-vc4-product-sources.ps1" "Product reanchor Product-audit tool"
+    $productAuditFile = Get-SafeProductReanchorFile `
+        $artifact.product_source_audit.results `
+        "Product source audit results" @(".json") -RequireIgnoredOutput
+    Assert-JsonTrue $artifact.product_source_audit.passed "Product reanchor Product source audit passed"
+    [void](Assert-JsonNonnegativeInteger $artifact.product_source_audit.duration_ms "Product reanchor Product audit duration_ms")
+    $productAudit = Get-Content -LiteralPath $productAuditFile.absolute_path -Raw | ConvertFrom-Json
+    $zeroProductCounts = @(
+        "null_import_anchor_count", "null_callback_anchor_count",
+        "absolute_code_pointer_anchor_count", "empty_dependency_body_count",
+        "trivial_dependency_body_count", "sink_dependency_body_count",
+        "empty_deallocator_body_count", "recovery_cpp_include_count",
+        "volatile_token_count", "compiler_entropy_marker_count")
+    Assert-JsonRequiredProperties $productAudit (@("schema_version", "manifest_path") + $zeroProductCounts) "Product reanchor Product audit result"
+    if ([int]$productAudit.schema_version -ne 2 -or -not (Test-SameEvidencePath ([string]$productAudit.manifest_path) $productManifestRelative)) {
+        throw "Product reanchor Product audit has stale schema or manifest."
+    }
+    foreach ($countName in $zeroProductCounts) {
+        if ((Assert-JsonNonnegativeInteger $productAudit.PSObject.Properties[$countName].Value "Product reanchor Product audit $countName") -ne 0) {
+            throw "Product reanchor Product source audit contains policy debt."
+        }
+    }
+
+    Assert-JsonObjectShape $artifact.source_mutation @(
+        "attempted", "restoration", "disposition") "Product reanchor source mutation"
+    if (-not ($artifact.source_mutation.attempted -is [bool]) -or [bool]$artifact.source_mutation.attempted -or [string]$artifact.source_mutation.restoration -cne "not-applicable") {
+        throw "Product reanchor source mutation must be unattempted and not applicable."
+    }
+    Assert-NonBlankString $artifact.source_mutation.disposition "Product reanchor source-mutation disposition"
+
+    return [pscustomobject][ordered]@{
+        schema_version = 1
+        evidence_mode = "product-reanchor"
+        generator_sha256 = $generatorHash
+        identity = $Identity
+        checkpoint_id = $CheckpointId
+        prior_boundary_run_id = [string]$BoundaryRun.run_id
+        prior_boundary_git_commit = $boundaryCommit
+        current_git_commit = $headCommit
+        source_path = [string]$Source.path
+        source_sha256 = [string]$Source.sha256
+        candidate_symbol = $ExpectedCandidateSymbol
+        candidate_object = $currentObject
+        symbol_containment = $expectedContainment
+        checkpoint_symbol_containment = $checkpointContainment
+        manifest_file = [pscustomobject][ordered]@{
+            role = "current manifest"
+            path = $manifestRelative
+            absolute_path = $manifestAbsolute
+            sha256 = $manifestHash
+            length = [long](Get-Item -LiteralPath $manifestAbsolute).Length
+        }
+        raw_diff_count = [uint64]$rawDiff
+        hard_diff_count = [uint64]$hardDiff
+        hard_compared_bytes = [uint64]$hardCompared
+        source_mutation = "not-applicable"
+        tool_sha256 = [pscustomobject][ordered]@{
+            build = $buildToolHash
+            diff = $diffToolHash
+            matcher = $matcherHash
+            mask_audit = $maskToolHash
+            product_audit = $productAuditHash
+            tu_metadata = [string]$tuMetadataFile.sha256
+        }
+        provenance_files = @(
+            $candidateFile, $candidateMap, $candidateObjectFile,
+            $verifierFile, $maskFile, $productAuditFile)
+        checkpoint_provenance_files = @(
+            $checkpointMap, $checkpointVerifierFile)
+    }
+}
+
+function Get-PromotionFocusedArtifactType {
+    param($File)
+
+    $artifact = Read-JsonEvidenceArtifact $File `
+        "Promotion focused-result evidence"
+    Assert-JsonRequiredProperties $artifact @(
+        "schema_version", "artifact_type") `
+        "Promotion focused-result evidence"
+    if ([int]$artifact.schema_version -ne 1) {
+        throw "Promotion focused-result evidence must use schema_version 1."
+    }
+    $artifactType = [string]$artifact.artifact_type
+    if ($artifactType -cne "otwin-source-shape-evidence" -and
+        $artifactType -cne "otwin-product-reanchor-evidence") {
+        throw "Unsupported promotion focused-result artifact_type '$artifactType'."
+    }
+    return $artifactType
+}
+
+function Assert-PromotionFocusedArtifactComposition {
+    param([string[]]$ArtifactTypes)
+
+    $productCount = @($ArtifactTypes | Where-Object {
+        $_ -ceq "otwin-product-reanchor-evidence"
+    }).Count
+    if ($productCount -ne 0 -and
+        ($ArtifactTypes.Count -ne 1 -or $productCount -ne 1)) {
+        throw ("Product-reanchor promotion evidence must be the only entry in " +
+            "a one-promotion document; mixed or multi-row reanchor waves are " +
+            "forbidden.")
+    }
+}
+
+function Test-PromotionFocusedResult {
+    param(
+        $File,
+        [string]$ArtifactType,
+        [string]$Identity,
+        $Source,
+        [string]$CheckpointId,
+        $BoundaryRun,
+        $DossierValidation,
+        $CurrentMetricsSummary,
+        [string]$CheckpointCandidateMapPath,
+        [string]$CheckpointVerifierResultsPath
+    )
+
+    switch ($ArtifactType) {
+        "otwin-source-shape-evidence" {
+            return Test-FocusedPromotionResult `
+                $File $Identity $Source $CheckpointId `
+                ([string]$BoundaryRun.run_id) `
+                ([string]$DossierValidation.candidate_symbol)
+        }
+        "otwin-product-reanchor-evidence" {
+            return Test-ProductReanchorPromotionResult `
+                $File $Identity $Source $CheckpointId $BoundaryRun `
+                ([string]$DossierValidation.candidate_symbol) `
+                ([string]$DossierValidation.candidate_object) `
+                $CurrentMetricsSummary $CheckpointCandidateMapPath `
+                $CheckpointVerifierResultsPath
+        }
+        default {
+            throw "Unsupported promotion focused-result artifact_type '$ArtifactType'."
+        }
+    }
+}
+
 function Read-PromotionEvidence {
     param(
         [string]$EvidencePath,
         [string]$RequiredCheckpointId,
-        [string]$RequiredBoundaryRunId,
-        [string[]]$RequiredIdentities
+        $RequiredBoundaryRun,
+        [string[]]$RequiredIdentities,
+        $CurrentMetricsSummary,
+        [string]$CheckpointCandidateMapPath,
+        [string]$CheckpointVerifierResultsPath
     )
+
+    $RequiredBoundaryRunId = [string]$RequiredBoundaryRun.run_id
+    if ([string]::IsNullOrWhiteSpace($RequiredBoundaryRunId)) {
+        throw "Promotion evidence requires a concrete prior boundary run."
+    }
 
     $documentFile = Get-SafePromotionEvidenceFile `
         $EvidencePath "document"
@@ -1881,9 +3133,7 @@ function Read-PromotionEvidence {
             $(if ($extra.Count -eq 0) { "none" } else { $extra -join ", " }))
     }
 
-    $dossierOwners = @{}
-    $focusedResultOwners = @{}
-    $bindings = @()
+    $preparedEntries = @()
     foreach ($entry in $entries) {
         $identity = [string]$entry.identity
         $dossier = Get-SafePromotionEvidenceFile `
@@ -1904,6 +3154,31 @@ function Read-PromotionEvidence {
             throw "Promotion evidence '$identity' cannot use its JSON document as a bound evidence file."
         }
 
+        $preparedEntries += [pscustomobject][ordered]@{
+            entry = $entry
+            identity = $identity
+            dossier = $dossier
+            source = $source
+            focused_result = $focusedResult
+            focused_artifact_type = Get-PromotionFocusedArtifactType `
+                $focusedResult
+        }
+    }
+
+    [string[]]$focusedArtifactTypes = @($preparedEntries |
+        ForEach-Object { [string]$_.focused_artifact_type })
+    Assert-PromotionFocusedArtifactComposition $focusedArtifactTypes
+
+    $dossierOwners = @{}
+    $focusedResultOwners = @{}
+    $bindings = @()
+    foreach ($prepared in $preparedEntries) {
+        $entry = $prepared.entry
+        $identity = [string]$prepared.identity
+        $dossier = $prepared.dossier
+        $source = $prepared.source
+        $focusedResult = $prepared.focused_result
+
         $dossierKey = $dossier.path.ToLowerInvariant()
         if ($dossierOwners.ContainsKey($dossierKey)) {
             throw ("Promotion dossier '{0}' is reused across identities '{1}' " +
@@ -1923,9 +3198,11 @@ function Read-PromotionEvidence {
 
         $dossierValidation = Test-PromotionDossier `
             $dossier $identity $source
-        $focusedValidation = Test-FocusedPromotionResult `
-            $focusedResult $identity $source $RequiredCheckpointId `
-            $RequiredBoundaryRunId $dossierValidation.candidate_symbol
+        $focusedValidation = Test-PromotionFocusedResult `
+            $focusedResult ([string]$prepared.focused_artifact_type) `
+            $identity $source $RequiredCheckpointId `
+            $RequiredBoundaryRun $dossierValidation $CurrentMetricsSummary `
+            $CheckpointCandidateMapPath $CheckpointVerifierResultsPath
 
         $bindings += [pscustomobject][ordered]@{
             identity = $identity
@@ -1933,6 +3210,7 @@ function Read-PromotionEvidence {
             dossier_validation = $dossierValidation
             source = $source
             focused_result = $focusedResult
+            focused_artifact_type = [string]$prepared.focused_artifact_type
             focused_result_validation = $focusedValidation
             semantic_review_passed = $true
             type_review_passed = $true
@@ -1968,7 +3246,9 @@ function Invoke-PromotionDeltaEvidenceCheck {
         [long]$RequiredInstructionGain,
         [string]$EvidencePath,
         [string]$RequiredCheckpointId,
-        $Run
+        $Run,
+        [string]$CheckpointCandidateMapPath,
+        [string]$CheckpointVerifierResultsPath
     )
 
     try {
@@ -2047,7 +3327,8 @@ function Invoke-PromotionDeltaEvidenceCheck {
             $Run.promotion_evidence.status = "validating"
             $Run.promotion_evidence = Read-PromotionEvidence `
                 $EvidencePath $RequiredCheckpointId `
-                ([string]$BoundaryRun.run_id) $newIdentityArray
+                $BoundaryRun $newIdentityArray $CurrentSummary `
+                $CheckpointCandidateMapPath $CheckpointVerifierResultsPath
         }
         else {
             $Run.promotion_evidence.status = "not-required"
@@ -2111,6 +3392,97 @@ function Assert-PromotionEvidenceEndBoundary {
                     ([string]$provenance.sha256) `
                     ([long]$provenance.length) `
                     ([string]$provenance.role))
+            }
+            $focusedValidation = $binding.focused_result_validation
+            $evidenceModeProperty = if ($null -eq $focusedValidation) {
+                $null
+            }
+            else {
+                $focusedValidation.PSObject.Properties["evidence_mode"]
+            }
+            if ($null -ne $evidenceModeProperty -and
+                [string]$evidenceModeProperty.Value -ceq "product-reanchor") {
+                $manifestRecord = [pscustomobject][ordered]@{
+                    path = [string]$focusedValidation.manifest_file.path
+                    sha256 = [string]$focusedValidation.manifest_file.sha256
+                    length = [long]$focusedValidation.manifest_file.length
+                }
+                [void](Get-SafeProductReanchorFile `
+                    $manifestRecord "current manifest" @(".csv"))
+                foreach ($provenance in @(
+                        $focusedValidation.provenance_files)) {
+                    $record = [pscustomobject][ordered]@{
+                        path = [string]$provenance.path
+                        sha256 = [string]$provenance.sha256
+                        length = [long]$provenance.length
+                    }
+                    $extension = [System.IO.Path]::GetExtension(
+                        [string]$provenance.path).ToLowerInvariant()
+                    [void](Get-SafeProductReanchorFile `
+                        $record ([string]$provenance.role) @($extension) `
+                        -RequireIgnoredOutput)
+                }
+                foreach ($provenance in @(
+                        $focusedValidation.checkpoint_provenance_files)) {
+                    $record = [pscustomobject][ordered]@{
+                        path = [string]$provenance.path
+                        sha256 = [string]$provenance.sha256
+                        length = [long]$provenance.length
+                    }
+                    $extension = [System.IO.Path]::GetExtension(
+                        [string]$provenance.path).ToLowerInvariant()
+                    [void](Get-SafeProductReanchorFile `
+                        $record ([string]$provenance.role) @($extension) `
+                        -RequireIgnoredOutput)
+                }
+                $candidateMaps = @(
+                    $focusedValidation.provenance_files | Where-Object {
+                        [string]$_.role -ceq "candidate map"
+                    })
+                if ($candidateMaps.Count -ne 1) {
+                    throw ("Product reanchor end boundary lacks exactly one " +
+                        "candidate-map containment input.")
+                }
+                $endContainment = Get-ProductReanchorSymbolContainment `
+                    ([string]$candidateMaps[0].absolute_path) `
+                    ([string]$focusedValidation.candidate_symbol) `
+                    ([string]$focusedValidation.candidate_object) `
+                    (ConvertFrom-ReanchorNumber `
+                        ([string]$focusedValidation.symbol_containment.target_rva) `
+                        "end-boundary containment target_rva") `
+                    ([uint64]$focusedValidation.symbol_containment.target_size)
+                Assert-ProductReanchorSymbolContainment `
+                    $focusedValidation.symbol_containment $endContainment
+                $checkpointMaps = @(
+                    $focusedValidation.checkpoint_provenance_files |
+                        Where-Object {
+                            [string]$_.role -ceq "checkpoint candidate map"
+                        })
+                $checkpointVerifierFiles = @(
+                    $focusedValidation.checkpoint_provenance_files |
+                        Where-Object {
+                            [string]$_.role -ceq
+                                "checkpoint verifier results"
+                        })
+                if ($checkpointMaps.Count -ne 1 -or
+                    $checkpointVerifierFiles.Count -ne 1) {
+                    throw ("Product reanchor end boundary lacks its exact " +
+                        "checkpoint map/result containment inputs.")
+                }
+                $endCheckpointContainment =
+                    Get-ProductReanchorSymbolContainment `
+                        ([string]$checkpointMaps[0].absolute_path) `
+                        ([string]$focusedValidation.candidate_symbol) `
+                        ([string]$focusedValidation.candidate_object) `
+                        (ConvertFrom-ReanchorNumber `
+                            ([string]$focusedValidation.
+                                checkpoint_symbol_containment.target_rva) `
+                            "end-boundary checkpoint containment target_rva") `
+                        ([uint64]$focusedValidation.
+                            checkpoint_symbol_containment.target_size)
+                Assert-ProductReanchorSymbolContainment `
+                    $focusedValidation.checkpoint_symbol_containment `
+                    $endCheckpointContainment
             }
         }
         $Evidence.end_verified = $true
@@ -2263,7 +3635,7 @@ function Invoke-InternalStep {
             $lines = @(Invoke-PromotionDeltaEvidenceCheck `
                 $run.metrics_summary $priorBoundaryRun `
                 $MinimumInstructionGain $promotionEvidenceRelative `
-                $CheckpointId $run)
+                $CheckpointId $run $candidateMap $matchResults)
         }
         default {
             throw "Unknown internal recovery-wave step '$($Step.name)'."
@@ -2374,6 +3746,10 @@ $dossierGeneratorScript = Join-Path $PSScriptRoot "generate-function-dossier.ps1
 $dossierContractScript = Join-Path $PSScriptRoot "test-function-dossier-contract.ps1"
 $sourceShapeRunnerScript = Join-Path $PSScriptRoot `
     "invoke-source-shape-variants.ps1"
+$productReanchorGeneratorScript = Join-Path $PSScriptRoot `
+    "invoke-product-reanchor-evidence.ps1"
+$productReanchorContractScript = Join-Path $PSScriptRoot `
+    "test-product-reanchor-evidence-contract.ps1"
 $gateToolPaths = [ordered]@{
     orchestrator = $PSCommandPath
     build_candidates = $buildCandidateScript
@@ -2391,6 +3767,8 @@ $gateToolPaths = [ordered]@{
     dossier_generator = $dossierGeneratorScript
     dossier_contract = $dossierContractScript
     source_shape_runner = $sourceShapeRunnerScript
+    product_reanchor_generator = $productReanchorGeneratorScript
+    product_reanchor_contract = $productReanchorContractScript
 }
 
 $steps = New-Object System.Collections.ArrayList
@@ -2489,6 +3867,11 @@ if ($Phase -eq "final") {
         "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", $recoveryWaveContractScript)))
     [void]$steps.Add((New-ProcessStep "test-function-dossier-contract" "repository-test" $PowerShellExecutable @(
         "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", $dossierContractScript)))
+    [void]$steps.Add((New-ProcessStep `
+        "test-product-reanchor-evidence-contract" "repository-test" `
+        $PowerShellExecutable @(
+            "-NoProfile", "-ExecutionPolicy", "Bypass", "-File",
+            $productReanchorContractScript)))
     [void]$steps.Add((New-ProcessStep "cmake-build" "repository-test" "cmake" @(
         "--build", $BuildDirectory)))
     [void]$steps.Add((New-ProcessStep "ctest" "repository-test" "ctest" @(
