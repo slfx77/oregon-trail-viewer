@@ -62,6 +62,7 @@
 "src/otwin/trail/run_theft_event_20260605.cpp","/GX","Authentic event exception cleanup"
 "src/otwin/trail/start_date_dialog_callback.cpp","/GX","Authentic Start Date callback exception frame and ownership cleanup"
 "src/otwin/trail/talk_dialog_runtime.cpp","/GX","Authentic Talk dialog callback exception cleanup"
+"src/otwin/trail/trade_selection_dialog_proc_runtime.cpp","/GX","Authentic Trade Selection callback and initializer ownership cleanup"
 "src/otwin/trail/trail_game_dialog_constructor_dependencies.cpp","/GX","Authentic viewport member construction and reverse exception cleanup"
 "src/otwin/trail/trail_divide_dialog_runtime.cpp","/GX","Authentic dialog exception cleanup"
 "src/otwin/trail/trail_game_dialog_callback.cpp","/GX","Authentic Trail Game callback exception frame and ownership cleanup"
