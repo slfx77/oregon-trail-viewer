@@ -9,6 +9,8 @@
 #error "This product source must be compiled with 32-bit MSVC."
 #endif
 
+#include "../graphics/positioned_bitmap_descriptor_state.h"
+
 typedef void* HGLOBAL_0042c2e0;
 typedef void* HMODULE_0042c2e0;
 typedef void* HWND_0042c2e0;
@@ -53,36 +55,6 @@ extern "C" void* g_resourceModule;
 
 #pragma pack(push, 1)
 
-struct PositionedBitmapDescriptorState_0040ba40 {
-    void* bitmap_info_handle;
-    void* indexed_pixels_handle;
-    void* bitmap_info;
-    void* indexed_pixels;
-    short x;
-    short y;
-    short width;
-    short height;
-    int x_mirror;
-    int y_mirror;
-    int right;
-    int bottom;
-
-    int OtLoadIndexedBitmapFromResource_0040b870_ProductWip(
-        void* module,
-        short bitmap_resource_id,
-        short left,
-        short top,
-        short width,
-        short height);
-    int OtLoadPositionedBitmapDescriptor_0040ba40_RealCpp(
-        void* module,
-        short descriptor_id);
-};
-
-extern "C" PositionedBitmapDescriptorState_0040ba40* __fastcall
-OtInitPositionedBitmap_RealCpp(
-    PositionedBitmapDescriptorState_0040ba40* bitmap);
-
 struct TrailJournalWindow_0040fc00_20260605 {
     char reserved_00[0x20];
 
@@ -116,8 +88,8 @@ struct TrailMapCompositeDescriptor_00406010 {
     short top;
     short width;
     short height;
-    short bitmap_resource_id;
-    short polyline_resource_ids[4];
+    unsigned short bitmap_resource_id;
+    unsigned short polyline_resource_ids[4];
 };
 
 struct TrailMapComposite_00406010_20260603 {
@@ -156,17 +128,17 @@ struct TrailTravelViewportDescriptor_004069c0 {
     short background_width;
     short background_height;
     short background_limit;
-    short background_bitmap_id;
+    unsigned short background_bitmap_id;
     short landscape_top;
     short landscape_width;
     short landscape_height;
     short landscape_limit;
-    short landscape_bitmap_id;
+    unsigned short landscape_bitmap_id;
     short frame_left;
     short frame_top;
     short frame_width;
     short frame_height;
-    short ox_bitmap_ids[5];
+    unsigned short ox_bitmap_ids[5];
     short route_strip_descriptor_id;
 };
 
@@ -258,17 +230,6 @@ static HGLOBAL_0042c2e0 OtLoadTrailPolylineResource_00406010(
     return resource_handle;
 }
 
-static void OtInitializePositionedBitmapArray_004069c0(
-    PositionedBitmapDescriptorState_0040ba40* bitmaps,
-    int count)
-{
-    do {
-        OtInitPositionedBitmap_RealCpp(bitmaps);
-        ++bitmaps;
-        --count;
-    } while (count != 0);
-}
-
 #pragma optimize("s", off)
 #pragma optimize("t", on)
 
@@ -333,7 +294,6 @@ TrailMapComposite_00406010_20260603::
     if (descriptor->bitmap_resource_id != 0) {
         PositionedBitmapDescriptorState_0040ba40* bitmap =
             new PositionedBitmapDescriptorState_0040ba40;
-        OtInitPositionedBitmap_RealCpp(bitmap);
         base_bitmap = bitmap;
         bitmap->OtLoadIndexedBitmapFromResource_0040b870_ProductWip(
             module,
@@ -368,23 +328,22 @@ TrailTravelViewportInitializer_004069c0::
         HWND_0042c2e0 parent,
         LPCSTR_0042c2e0 descriptor_id)
 {
-    OtInitPositionedBitmap_RealCpp(&background_strip);
-    OtInitPositionedBitmap_RealCpp(&distant_landscape);
-    OtInitializePositionedBitmapArray_004069c0(ox_frames, 5);
-    OtInitPositionedBitmap_RealCpp(&wagon);
-    OtInitializePositionedBitmapArray_004069c0(wagon_frames, 5);
-    OtInitPositionedBitmap_RealCpp(&route_strip);
-
+    int load_failed = 0;
     HGLOBAL_0042c2e0 descriptor_handle = 0;
-    if (descriptor_id != 0) {
+    if (descriptor_id == 0) {
+        load_failed = 1;
+    } else {
         HRSRC_0042c2e0 descriptor_resource = FindResourceA(
             module,
             descriptor_id,
             (LPCSTR_0042c2e0)0x07d7);
         descriptor_handle = LoadResource(module, descriptor_resource);
+        if (descriptor_handle == 0) {
+            load_failed = 1;
+        }
     }
 
-    if (descriptor_handle == 0) {
+    if (load_failed != 0) {
         MessageBoxA(
             parent,
             g_travelViewportLoadErrorText_004069c0,
@@ -428,10 +387,10 @@ TrailTravelViewportInitializer_004069c0::
     background_strip.width = descriptor->width;
 
     if (descriptor->landscape_bitmap_id != 0) {
-        landscape_top = descriptor->landscape_top;
         landscape_width = descriptor->landscape_width;
-        landscape_height = descriptor->landscape_height;
         landscape_limit = descriptor->landscape_limit;
+        landscape_top = descriptor->landscape_top;
+        landscape_height = descriptor->landscape_height;
         distant_landscape.
             OtLoadIndexedBitmapFromResource_0040b870_ProductWip(
                 module,
@@ -463,27 +422,27 @@ TrailTravelViewportInitializer_004069c0::
 
     current_wagon_frame = 0;
     wagon.OtLoadIndexedBitmapFromResource_0040b870_ProductWip(
-        module, 0x3b12,
+        module, (unsigned short)0x3b12,
         (short)frame_left, (short)frame_top,
         (short)frame_width, (short)frame_height);
     wagon_frames[0].OtLoadIndexedBitmapFromResource_0040b870_ProductWip(
-        module, 0x3b15,
+        module, (unsigned short)0x3b15,
         (short)frame_left, (short)frame_top,
         (short)frame_width, (short)frame_height);
     wagon_frames[1].OtLoadIndexedBitmapFromResource_0040b870_ProductWip(
-        module, 0x3b13,
+        module, (unsigned short)0x3b13,
         (short)frame_left, (short)frame_top,
         (short)frame_width, (short)frame_height);
     wagon_frames[2].OtLoadIndexedBitmapFromResource_0040b870_ProductWip(
-        module, 0x3b14,
+        module, (unsigned short)0x3b14,
         (short)frame_left, (short)frame_top,
         (short)frame_width, (short)frame_height);
     wagon_frames[3].OtLoadIndexedBitmapFromResource_0040b870_ProductWip(
-        module, 0x3b17,
+        module, (unsigned short)0x3b17,
         (short)frame_left, (short)frame_top,
         (short)frame_width, (short)frame_height);
     wagon_frames[4].OtLoadIndexedBitmapFromResource_0040b870_ProductWip(
-        module, 0x3b16,
+        module, (unsigned short)0x3b16,
         (short)frame_left, (short)frame_top,
         (short)frame_width, (short)frame_height);
 
@@ -492,15 +451,20 @@ TrailTravelViewportInitializer_004069c0::
             g_resourceModule,
             descriptor->route_strip_descriptor_id);
 
-        route_segment_span =
-            ((ox_frames[0].x_mirror - ox_frames[0].right) - left - 2 + right) /
-            0x41;
-        int strip_origin = frame_left - 2;
+        int segment_span = ox_frames[0].left_int;
+        segment_span -= ox_frames[0].right;
+        segment_span -= left;
+        segment_span += right - 2;
+        segment_span /= 0x41;
+        route_segment_span = segment_span;
         int traveled_span =
-            g_journeyState->current_segment_distance * route_segment_span;
-        route_strip_offset = strip_origin - route_strip.width;
+            g_journeyState->current_segment_distance * segment_span;
+        int strip_origin = frame_left - 2;
         if (traveled_span > 0) {
-            route_strip_offset -= traveled_span;
+            route_strip_offset =
+                (strip_origin - route_strip.width) - traveled_span;
+        } else {
+            route_strip_offset = strip_origin - route_strip.width;
         }
     }
 
