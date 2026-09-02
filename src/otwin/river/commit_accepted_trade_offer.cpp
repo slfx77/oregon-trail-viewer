@@ -7,9 +7,25 @@
 #include "../trail/trail_event_text_runtime.h"
 #include "../trade/trade_adjustment_list.h"
 
+extern "C" __declspec(dllimport) int __stdcall LoadStringA(
+    void* instance,
+    unsigned int string_id,
+    char* buffer,
+    int buffer_maximum);
+extern "C" __declspec(dllimport) int __cdecl wsprintfA(
+    char* buffer,
+    const char* format,
+    ...);
+
+#pragma comment(lib, "user32.lib")
+
 extern "C" void* __cdecl OtAllocateNewBlock_RealCpp(unsigned int size);
 extern "C" short* __fastcall OtClearEventAdjustmentList_RealCpp(short* adjustments);
+extern "C" int __cdecl OtRandomBelow_RealCpp(int upper_bound);
+extern "C" void* g_applicationModule_00405a40_20260603;
 extern "C" int g_tradeOfferAccepted;
+extern "C" int g_generalStorePriceTable_00409560_Product[7];
+extern "C" const char g_delayDaysFormat_0041ac20[];
 
 extern "C" short g_tradeOfferedItem_00427d70 = 0;
 extern "C" short g_tradeOfferedQuantity_00427d70 = 0;
@@ -35,9 +51,19 @@ struct TradeJourneyState_0041a430_Product {
     short member_state[5];
 };
 
+struct TradeOfferRouteDescriptor_00427950_Product {
+    unsigned short landmark_id;
+    short route_stop_kind;
+    short store_price_percent;
+};
 #pragma pack(pop)
 
 extern "C" TradeJourneyState_0041a430_Product* g_journeyState;
+extern "C" TradeOfferRouteDescriptor_00427950_Product*
+    g_activeRouteDescriptor;
+
+extern "C" char g_tradeOfferResponseText_00427950_Product[40] = "";
+extern "C" char g_tradeOfferRequestText_00427950_Product[40] = "";
 
 #pragma optimize("s", off)
 #pragma optimize("t", on)
@@ -221,6 +247,203 @@ extern "C" void __cdecl OtCommitAcceptedTradeOffer_00027d70_RealCpp()
     delete received_adjustments;
 
     g_tradeOfferAccepted = 1;
+}
+
+#pragma optimize("", on)
+
+#pragma optimize("s", off)
+#pragma optimize("t", on)
+
+static __inline int OtTradeOfferUnitValue_00427950_Product(short item)
+{
+    if (item == 7) {
+        return 100;
+    }
+
+    return
+        (int)g_activeRouteDescriptor->store_price_percent *
+        g_generalStorePriceTable_00409560_Product[(int)item] / 100;
+}
+
+extern "C" int __stdcall OtBuildTradeOffer_00427950_ProductWip(
+    short offered_item,
+    short wanted_quantity)
+{
+    short requested_adjustment_storage[13];
+    int tried_items[8];
+    char item_text[40];
+    register int accepted;
+    register short attempts;
+    register short offered;
+    int requested_quantity;
+    int random_factor;
+    int requested_value;
+    int candidate_item;
+    int candidate_unit_value;
+    short available_quantity;
+    int message_id;
+
+    OtClearEventAdjustmentList_RealCpp(
+        requested_adjustment_storage);
+    accepted = 0;
+    attempts = 1;
+    offered = offered_item;
+    g_tradeOfferAccepted = 0;
+
+    tried_items[0] = 1;
+    tried_items[1] = 1;
+    tried_items[2] = 1;
+    tried_items[3] = 1;
+    tried_items[4] = 1;
+    tried_items[5] = 1;
+    tried_items[6] = 1;
+    tried_items[7] = 1;
+
+    random_factor = OtRandomBelow_RealCpp(0x78) + 100;
+    requested_quantity = (int)wanted_quantity;
+    g_tradeOfferedItem_00427d70 = offered;
+    g_tradeReceivedItem_00427d70 = offered;
+    g_tradeOfferedQuantity_00427d70 = wanted_quantity;
+
+    LoadStringA(
+        g_applicationModule_00405a40_20260603,
+        (offered * 2) + 900 + (wanted_quantity > 1),
+        item_text,
+        0x27);
+    wsprintfA(
+        g_tradeOfferRequestText_00427950_Product,
+        g_delayDaysFormat_0041ac20,
+        requested_quantity,
+        item_text);
+    g_trailEventRuntimeState.event_argument_pointer =
+        g_tradeOfferRequestText_00427950_Product;
+
+    if (OtRandomBelow_RealCpp(2) != 0) {
+        g_trailEventRuntimeState.
+            OtFormatGameMessageText_0001ac80_ProductWip(0x44d);
+        return 0;
+    }
+
+    if (reinterpret_cast<TradeAdjustmentList_00427d70*>(
+            requested_adjustment_storage)->
+            OtWouldExceedInventoryLimit_0041a960_RealCpp(
+                offered, wanted_quantity) != 0) {
+        g_trailEventRuntimeState.
+            OtFormatGameMessageText_0001ac80_ProductWip(
+                (offered == 0) + 0x44e);
+        return 0;
+    }
+
+    tried_items[(int)offered] = 0;
+    if (offered == 7) {
+        requested_value =
+            random_factor * requested_quantity * 100 / 100;
+    } else {
+        requested_value =
+            ((int)g_activeRouteDescriptor->store_price_percent *
+                 g_generalStorePriceTable_00409560_Product[(int)offered] /
+             100) *
+            random_factor * requested_quantity / 100;
+    }
+
+    do {
+        if (attempts > 7) {
+            break;
+        }
+
+        g_tradeReceivedItem_00427d70 =
+            (short)OtRandomBelow_RealCpp(8);
+        candidate_item = (int)g_tradeReceivedItem_00427d70;
+        if (tried_items[candidate_item] == 0) {
+            goto candidate_rejected;
+        }
+
+        ++attempts;
+        tried_items[candidate_item] = 0;
+        candidate_unit_value =
+            OtTradeOfferUnitValue_00427950_Product(
+                g_tradeReceivedItem_00427d70);
+        g_tradeReceivedQuantity_00427d70 =
+            (short)(requested_value / candidate_unit_value);
+        if (g_tradeReceivedQuantity_00427d70 < 1) {
+            goto candidate_rejected;
+        }
+
+        switch (candidate_item) {
+        case 0:
+            if (g_journeyState->oxen_count <=
+                g_tradeReceivedQuantity_00427d70) {
+                goto candidate_rejected;
+            }
+            accepted = 1;
+            break;
+
+        case 1:
+            available_quantity = g_journeyState->clothing;
+            goto compare_available_quantity;
+
+        case 2:
+            available_quantity = g_journeyState->bullets;
+            goto compare_available_quantity;
+
+        case 3:
+            available_quantity = g_journeyState->wheel_count;
+            goto compare_available_quantity;
+
+        case 4:
+            available_quantity = g_journeyState->axle_count;
+            goto compare_available_quantity;
+
+        case 5:
+            available_quantity = g_journeyState->tongue_count;
+            goto compare_available_quantity;
+
+        case 6:
+            available_quantity = (short)(
+                g_journeyState->food_whole +
+                g_journeyState->food_fraction);
+
+compare_available_quantity:
+            if (available_quantity >=
+                g_tradeReceivedQuantity_00427d70) {
+                accepted = 1;
+            }
+            break;
+
+        case 7:
+            if ((int)g_tradeReceivedQuantity_00427d70 * 100 <=
+                g_journeyState->cash_cents) {
+                accepted = 1;
+            }
+            break;
+        }
+
+candidate_rejected:
+        ;
+    } while (accepted == 0);
+
+    if (accepted == 0) {
+        message_id = 0x44d;
+    } else {
+        LoadStringA(
+            g_applicationModule_00405a40_20260603,
+            (g_tradeReceivedItem_00427d70 * 2) + 900 +
+                (g_tradeReceivedQuantity_00427d70 > 1),
+            item_text,
+            0x27);
+        wsprintfA(
+            g_tradeOfferResponseText_00427950_Product,
+            g_delayDaysFormat_0041ac20,
+            (int)g_tradeReceivedQuantity_00427d70,
+            item_text);
+        g_trailEventRuntimeState.name_pointer =
+            g_tradeOfferResponseText_00427950_Product;
+        message_id = 0x44c;
+    }
+
+    g_trailEventRuntimeState.
+        OtFormatGameMessageText_0001ac80_ProductWip(message_id);
+    return accepted;
 }
 
 #pragma optimize("", on)
