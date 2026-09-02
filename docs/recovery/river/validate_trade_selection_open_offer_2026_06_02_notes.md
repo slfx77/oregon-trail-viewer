@@ -1,5 +1,9 @@
 # OtValidateTradeSelectionAndOpenOfferDialog_0000eb20
 
+> Historical recovery-probe record. The Product dependencies were recovered
+> and the ownership issues below were resolved on 2026-09-02; see
+> `docs/recovery/trail/validate_trade_selection_open_offer_2026_09_02_notes.md`.
+
 Target: Oregon32.exe RVA `0x0000eb20`, size `0x102`.
 
 Candidate file:

@@ -198,6 +198,7 @@ src/otwin/trail/status_dialog_proc_runtime.cpp
 src/otwin/trail/talk_dialog_runtime.cpp
 src/otwin/trail/talk_dialog_response_paint_20260603.cpp
 src/otwin/trail/trade_selection_dialog_proc_runtime.cpp
+src/otwin/trail/validate_trade_selection_and_open_offer_dialog.cpp
 src/otwin/trail/trail_action_dialog_case_a_20260605.cpp
 src/otwin/trail/trail_action_dialog_case_b_20260605.cpp
 src/otwin/trail/trail_action_dialog_case_c_20260604.cpp

@@ -16,6 +16,7 @@ extern "C" void* g_gamePalette;
 extern "C" void* g_journeyState;
 extern "C" void* g_sharedDialogBackgroundBrush_004390c0;
 extern "C" int g_appBusyCursorActive_Product_004034d0;
+extern "C" int g_lastSelectedTradeItem_Product_0043995c;
 
 extern "C" __declspec(dllimport) void* __stdcall SelectPalette(
     void* dc,
@@ -103,6 +104,11 @@ extern "C" void __cdecl OtResizeControl_RealCpp(
 extern "C" int __cdecl OtSelectDialogCursor_0040d530_RealCpp(
     int force_busy_cursor,
     void* window);
+extern "C" int __cdecl
+OtValidateTradeSelectionAndOpenOfferDialog_0040eb20_Product(
+    void* dialog,
+    short* selected_item,
+    short* wanted_quantity);
 
 #pragma pack(push, 1)
 struct TradeRect_0040ded0 {
@@ -336,7 +342,16 @@ OtInitializeTradeSelectionDialog_0040ded0(
 
     OtPopulateTradeInventory_0040ded0(dialog);
     SetWindowTextA(GetDlgItem(dialog, 0x64dd), "1");
-    SendMessageA(GetDlgItem(dialog, 0x64e1), 0xf1, 1, 0);
+    if (g_lastSelectedTradeItem_Product_0043995c >= 0 &&
+        g_lastSelectedTradeItem_Product_0043995c < 8) {
+        SendMessageA(
+            GetDlgItem(
+                dialog,
+                0x64e1 + g_lastSelectedTradeItem_Product_0043995c),
+            0xf1,
+            1,
+            0);
+    }
     PostMessageA(GetDlgItem(dialog, 0x64dd), 0xc5, 4, 0);
     OtResizeControl_RealCpp(
         dialog,
@@ -393,63 +408,6 @@ static long OtDrawTradeSelectionButton_0040ded0(
         draw_item->dc,
         0,
         0);
-    return 1;
-}
-
-static int OtValidateTradeSelection_0040ded0(
-    void* dialog,
-    TradeSelectionDialogState_0040ded0* state)
-{
-    TradeJourneyView_0040ded0* journey =
-        static_cast<TradeJourneyView_0040ded0*>(g_journeyState);
-    char quantity_text[8];
-    int quantity;
-    int selected_item;
-
-    quantity_text[0] = '\0';
-    GetWindowTextA(
-        GetDlgItem(dialog, 0x64dd),
-        quantity_text,
-        5);
-    quantity = atoi(quantity_text);
-    selected_item = 0;
-    while (selected_item < 8 &&
-           SendMessageA(
-               GetDlgItem(dialog, selected_item + 0x64e1),
-               0xf0,
-               0,
-               0) == 0) {
-        ++selected_item;
-    }
-
-    if (quantity <= 0) {
-        if (state != 0 && state->accepted_result != 0) {
-            *state->accepted_result = 0;
-        }
-        return 1;
-    }
-    if (selected_item >= 8) {
-        MessageBoxA(
-            dialog,
-            "You must select an item to trade.",
-            "Trading Error",
-            0);
-        return 0;
-    }
-    if (quantity > OtGetTradeInventoryCount_0040ded0(
-                       journey,
-                       selected_item)) {
-        MessageBoxA(
-            dialog,
-            "You do not have that many items to trade.",
-            "Trading Error",
-            0);
-        return 0;
-    }
-
-    if (state != 0 && state->accepted_result != 0) {
-        *state->accepted_result = 1;
-    }
     return 1;
 }
 
@@ -510,7 +468,12 @@ OtTradeSelectionDialogProc_0040ded0_ProductWip(
                 GetWindowLongA(dialog, 8));
 
         if (control_id == 0x12c) {
-            if (OtValidateTradeSelection_0040ded0(dialog, state) != 0) {
+            short selected_item;
+            short wanted_quantity;
+            if (OtValidateTradeSelectionAndOpenOfferDialog_0040eb20_Product(
+                    dialog,
+                    &selected_item,
+                    &wanted_quantity) != 0) {
                 EndDialog(dialog, 1);
             }
             return 1;
