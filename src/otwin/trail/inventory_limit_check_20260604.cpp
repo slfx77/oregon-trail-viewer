@@ -5,6 +5,8 @@
 #error "This match-candidate file must be compiled with 32-bit MSVC."
 #endif
 
+#include "../trade/trade_adjustment_list.h"
+
 #pragma pack(push, 1)
 struct JourneyInventoryLimits_0041a960 {
     char reserved_000[0x96];
@@ -25,9 +27,10 @@ extern "C" JourneyInventoryLimits_0041a960* g_journeyState;
 #pragma optimize("s", off)
 #pragma optimize("t", on)
 
-extern "C" int __stdcall OtWouldExceedInventoryLimit_0041a960_RealCpp(
-    short inventory_kind,
-    short added_count)
+int TradeAdjustmentList_00427d70::
+    OtWouldExceedInventoryLimit_0041a960_RealCpp(
+        short inventory_kind,
+        short added_count)
 {
     switch (inventory_kind) {
     case 0:

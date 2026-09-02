@@ -13,6 +13,14 @@ struct TradeAdjustmentList_00427d70 {
     TradeAdjustmentList_00427d70();
     void OtApplyEventAdjustmentList_Product_0041a430();
     void OtApplyLossEventAdjustmentList_Product_0041a660();
+
+    // Original callers load this with the adjustment-list address and pass
+    // both shorts on the stack. The method does not inspect member storage,
+    // but its genuine ABI is __thiscall with eight callee-cleaned argument
+    // bytes, not a free __stdcall function.
+    int OtWouldExceedInventoryLimit_0041a960_RealCpp(
+        short inventory_kind,
+        short added_count);
 };
 #pragma pack(pop)
 
