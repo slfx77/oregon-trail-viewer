@@ -41,10 +41,12 @@ public sealed class McidiPlayer : IDisposable
         _ = mciSendStringW($"pause {_alias}", null, 0, IntPtr.Zero);
     }
 
+    /// <summary>Continues the open sequencer from its paused position using its supported play command.</summary>
+    /// <exception cref="InvalidOperationException">The native sequencer rejects the playback command.</exception>
     public void Resume()
     {
         if (_alias is null) return;
-        _ = mciSendStringW($"resume {_alias}", null, 0, IntPtr.Zero);
+        Send($"play {_alias}");
     }
 
     public void Seek(int ms)

@@ -22,9 +22,8 @@ public sealed class EmbeddedWaveConverterTests : IDisposable
     [Fact]
     public void Convert_RealEmbeddedWav_WritesValidRiffFile()
     {
-        if (!OperatingSystem.IsWindows()) return;
         var dll = FindOregon32Dll();
-        if (dll is null) return;
+        Assert.SkipUnless(dll is not null, "The required game corpus fixture is unavailable.");
 
         // 0x09C4 is the smallest embedded WAV in OREGON32.DLL (~4.6 KB).
         var node = new ScanNode(NodeKind.EmbeddedWav, "Embedded WAV 0x09C4", dll)

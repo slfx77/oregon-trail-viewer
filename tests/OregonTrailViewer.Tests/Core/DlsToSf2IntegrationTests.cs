@@ -9,9 +9,9 @@ public sealed class DlsToSf2IntegrationTests
     [Fact]
     public void Convert_RealGmDls_ProducesSf2LoadableByMeltySynth()
     {
-        if (!OperatingSystem.IsWindows()) return;
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "This test requires the local Windows gm.dls bank.");
         var gmDls = GmDlsPath();
-        if (!File.Exists(gmDls)) return;
+        Assert.SkipUnless(File.Exists(gmDls), "The required Windows bank is unavailable.");
 
         var dls = DownloadableSounds.Load(gmDls);
         var sf2Bytes = DlsToSf2Converter.Convert(dls);
@@ -31,12 +31,12 @@ public sealed class DlsToSf2IntegrationTests
     [Fact]
     public void Convert_RealGmDls_RendersMidiThroughMeltySynth()
     {
-        if (!OperatingSystem.IsWindows()) return;
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "This test requires the local Windows gm.dls bank.");
         var gmDls = GmDlsPath();
-        if (!File.Exists(gmDls)) return;
+        Assert.SkipUnless(File.Exists(gmDls), "The required Windows bank is unavailable.");
 
         var midiPath = FindSampleMidi();
-        if (midiPath is null) return;
+        Assert.SkipUnless(midiPath is not null, "The required game corpus fixture is unavailable.");
 
         var dls = DownloadableSounds.Load(gmDls);
         var sf2Bytes = DlsToSf2Converter.Convert(dls);

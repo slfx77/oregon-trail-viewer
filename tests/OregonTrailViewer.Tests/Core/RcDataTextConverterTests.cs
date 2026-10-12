@@ -23,12 +23,12 @@ public sealed class RcDataTextConverterTests : IDisposable
     public void Convert_TrailGuideEntry_WritesAsciiText()
     {
         var otwin = FindOtwinFolder();
-        if (otwin is null) return;
+        Assert.SkipUnless(otwin is not null, "The required game corpus fixture is unavailable.");
 
         var dll = Path.Combine(otwin, "OREGONSP.DLL");
-        if (!File.Exists(dll)) return;
+        Assert.SkipUnless(File.Exists(dll), "The required game corpus fixture is unavailable.");
 
-        var scan = GameFolderScanner.Scan(otwin);
+        var scan = GameFolderScanner.Scan(otwin, TestContext.Current.CancellationToken);
         // 0x5654 is the very first trail-guide entry (Alcove Spring blurb).
         var node = scan.Root.Descendants().FirstOrDefault(n =>
             n.Kind == NodeKind.RcDataText
@@ -47,12 +47,12 @@ public sealed class RcDataTextConverterTests : IDisposable
     public void Convert_CreditsPage_IncludesDeveloperName()
     {
         var otwin = FindOtwinFolder();
-        if (otwin is null) return;
+        Assert.SkipUnless(otwin is not null, "The required game corpus fixture is unavailable.");
 
         var exe = Path.Combine(otwin, "OREGON.EXE");
-        if (!File.Exists(exe)) return;
+        Assert.SkipUnless(File.Exists(exe), "The required game corpus fixture is unavailable.");
 
-        var scan = GameFolderScanner.Scan(otwin);
+        var scan = GameFolderScanner.Scan(otwin, TestContext.Current.CancellationToken);
         // 0x5DC0 is "Programmed By:" — recognisable, unlikely to drift.
         var node = scan.Root.Descendants().FirstOrDefault(n =>
             n.Kind == NodeKind.RcDataText

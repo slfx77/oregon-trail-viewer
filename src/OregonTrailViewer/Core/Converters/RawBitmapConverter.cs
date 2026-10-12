@@ -57,8 +57,9 @@ public static class RawBitmapConverter
     // resource name itself is the unique suffix.
     private static string BuildFileName(ScanNode node)
     {
-        if (node.ResourceNameString is string resourceName)
+        if (node.ResourceNameString is not null)
         {
+            var resourceName = OutputPathNames.ResourceKey(node);
             return string.IsNullOrEmpty(node.FileNameSlug)
                 ? $"rcdata_{resourceName}.png"
                 : $"{node.FileNameSlug}_{resourceName}.png";
@@ -79,7 +80,7 @@ public static class RawBitmapConverter
                 $"Resource {key} has no dimensions recorded on the scan node");
         }
 
-        using var module = ResourceContainer.Load(node.FilePath);
+        using var module = ResourceContainer.Load(node.FilePath, node.ResourceLanguageId);
         var palette = PalettedImageRenderer.GetPalette(module, node.FilePath);
         var pixels = LoadPixels(module, node);
         return PalettedImageRenderer.Render(pixels, width, height, palette);
@@ -92,7 +93,7 @@ public static class RawBitmapConverter
             var entry = new ResourceEntry(
                 ResourceId.FromId(PeResources.RtRcData),
                 ResourceId.FromName(resourceName));
-            return module.LoadResourceBytesById(entry);
+            return module.LoadResourceBytesById(entry with { LanguageId = node.ResourceLanguageId });
         }
 
         if (node.ResourceNameId is not int resourceId)

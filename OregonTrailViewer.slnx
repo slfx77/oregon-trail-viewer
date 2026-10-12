@@ -2,4 +2,10 @@
   <Project Path="src/OregonTrailViewer/OregonTrailViewer.csproj" />
   <Project Path="tests/OregonTrailViewer.Tests/OregonTrailViewer.Tests.csproj" />
   <Project Path="tools/otnedump/otnedump.csproj" />
+  <Folder Name="/Shared/">
+    <Project Path="shared/Multitool.Shared/third_party/SharpGLTF/SharpGLTF.Core.csproj" />
+    <Project Path="shared/Multitool.Shared/src/Slfx77.Multitool.Core/Slfx77.Multitool.Core.csproj" />
+    <Project Path="shared/Multitool.Shared/src/Slfx77.Multitool.Media/Slfx77.Multitool.Media.csproj" />
+    <Project Path="shared/Multitool.Shared/src/Slfx77.Multitool.WinUI/Slfx77.Multitool.WinUI.csproj" />
+  </Folder>
 </Solution>

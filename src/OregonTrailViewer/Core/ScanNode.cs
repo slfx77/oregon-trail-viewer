@@ -28,6 +28,20 @@ public sealed class ScanNode : INotifyPropertyChanged
 
     public string? ResourceNameString { get; init; }
 
+    /// <summary>The language variant selected by the scanner, or null for loose/NE assets.</summary>
+    public ushort? ResourceLanguageId { get; internal set; }
+
+    /// <summary>The complete resource identity used for loading and stable selection.</summary>
+    public ResourceEntry? ResourceIdentity
+    {
+        get
+        {
+            if (ResourceTypeId is not { } type || ResourceNameId is not { } name) return null;
+            var resourceName = ResourceNameString is { } text ? ResourceId.FromName(text) : ResourceId.FromId((ushort)name);
+            return new ResourceEntry(ResourceId.FromId((ushort)type), resourceName, ResourceLanguageId);
+        }
+    }
+
     public long SizeBytes { get; init; }
 
     public int? BitmapWidth { get; init; }
@@ -117,43 +131,6 @@ public sealed class ScanNode : INotifyPropertyChanged
     {
         child.Parent = this;
         Children.Add(child);
-    }
-
-    public void SetCheckedRecursive(bool state)
-    {
-        IsChecked = state;
-        foreach (var child in Children)
-        {
-            child.SetCheckedRecursive(state);
-        }
-    }
-
-    public void RecomputeAncestorCheckStates()
-    {
-        var parent = Parent;
-        while (parent is not null)
-        {
-            parent.RecomputeCheckFromChildren();
-            parent = parent.Parent;
-        }
-    }
-
-    private void RecomputeCheckFromChildren()
-    {
-        if (Children.Count == 0) return;
-        if (Children.All(c => c.IsChecked == true))
-        {
-            IsChecked = true;
-            return;
-        }
-
-        if (Children.All(c => c.IsChecked == false))
-        {
-            IsChecked = false;
-            return;
-        }
-
-        IsChecked = null;
     }
 
     private void OnPropertyChanged([CallerMemberName] string? propertyName = null)

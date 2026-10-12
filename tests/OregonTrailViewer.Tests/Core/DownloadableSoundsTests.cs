@@ -8,12 +8,12 @@ public sealed class DownloadableSoundsTests
     [Fact]
     public void Load_RealWindowsGmDls_ReturnsPopulatedSamplesAndInstruments()
     {
-        if (!OperatingSystem.IsWindows()) return;
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "This test requires the local Windows gm.dls bank.");
         var gmDls = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.System),
             "drivers",
             "gm.dls");
-        if (!File.Exists(gmDls)) return;
+        Assert.SkipUnless(File.Exists(gmDls), "The required Windows bank is unavailable.");
 
         var dls = DownloadableSounds.Load(gmDls);
 
@@ -28,12 +28,12 @@ public sealed class DownloadableSoundsTests
     [Fact]
     public void Load_RealWindowsGmDls_HasDrumKit()
     {
-        if (!OperatingSystem.IsWindows()) return;
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "This test requires the local Windows gm.dls bank.");
         var gmDls = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.System),
             "drivers",
             "gm.dls");
-        if (!File.Exists(gmDls)) return;
+        Assert.SkipUnless(File.Exists(gmDls), "The required Windows bank is unavailable.");
 
         var dls = DownloadableSounds.Load(gmDls);
 
@@ -43,12 +43,12 @@ public sealed class DownloadableSoundsTests
     [Fact]
     public void Load_RealWindowsGmDls_SamplesHaveAudioData()
     {
-        if (!OperatingSystem.IsWindows()) return;
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "This test requires the local Windows gm.dls bank.");
         var gmDls = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.System),
             "drivers",
             "gm.dls");
-        if (!File.Exists(gmDls)) return;
+        Assert.SkipUnless(File.Exists(gmDls), "The required Windows bank is unavailable.");
 
         var dls = DownloadableSounds.Load(gmDls);
 
@@ -63,12 +63,12 @@ public sealed class DownloadableSoundsTests
     [Fact]
     public void Load_RealWindowsGmDls_InstrumentsHaveRegions()
     {
-        if (!OperatingSystem.IsWindows()) return;
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "This test requires the local Windows gm.dls bank.");
         var gmDls = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.System),
             "drivers",
             "gm.dls");
-        if (!File.Exists(gmDls)) return;
+        Assert.SkipUnless(File.Exists(gmDls), "The required Windows bank is unavailable.");
 
         var dls = DownloadableSounds.Load(gmDls);
 

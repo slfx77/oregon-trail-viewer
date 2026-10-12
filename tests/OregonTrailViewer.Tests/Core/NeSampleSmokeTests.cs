@@ -15,11 +15,11 @@ public sealed class NeSampleSmokeTests
     public void ResourceContainer_DetectsNe_ForBothOregonBinaries()
     {
         var otwin = FindOtwinFolder();
-        if (otwin is null) return;
+        Assert.SkipUnless(otwin is not null, "The required game corpus fixture is unavailable.");
 
         var exe = Path.Combine(otwin, "OREGON.EXE");
         var dll = Path.Combine(otwin, "OREGONSP.DLL");
-        if (!File.Exists(exe) || !File.Exists(dll)) return;
+        Assert.SkipUnless(File.Exists(exe) && File.Exists(dll), "The required NE corpus fixtures are unavailable.");
 
         Assert.Equal(ContainerFormat.Ne, ResourceContainer.DetectFormat(exe));
         Assert.Equal(ContainerFormat.Ne, ResourceContainer.DetectFormat(dll));
@@ -29,10 +29,10 @@ public sealed class NeSampleSmokeTests
     public void NeResources_Load_OregonExe_ExposesKnownResourceTypes()
     {
         var otwin = FindOtwinFolder();
-        if (otwin is null) return;
+        Assert.SkipUnless(otwin is not null, "The required game corpus fixture is unavailable.");
 
         var exe = Path.Combine(otwin, "OREGON.EXE");
-        if (!File.Exists(exe)) return;
+        Assert.SkipUnless(File.Exists(exe), "The required game corpus fixture is unavailable.");
 
         using var module = ResourceContainer.Load(exe);
         var entries = module.EnumerateResources();
@@ -53,12 +53,12 @@ public sealed class NeSampleSmokeTests
     public void Scanner_Scan_OtwinFolder_PopulatesNeContainers()
     {
         var otwin = FindOtwinFolder();
-        if (otwin is null) return;
+        Assert.SkipUnless(otwin is not null, "The required game corpus fixture is unavailable.");
 
         var exe = Path.Combine(otwin, "OREGON.EXE");
-        if (!File.Exists(exe)) return;
+        Assert.SkipUnless(File.Exists(exe), "The required game corpus fixture is unavailable.");
 
-        var scan = GameFolderScanner.Scan(otwin);
+        var scan = GameFolderScanner.Scan(otwin, TestContext.Current.CancellationToken);
         var containers = scan.Root.Descendants()
             .Where(n => n.Kind == NodeKind.Container)
             .ToDictionary(n => n.DisplayName, StringComparer.OrdinalIgnoreCase);
@@ -82,16 +82,16 @@ public sealed class NeSampleSmokeTests
     public void EmbeddedWaveConverter_ExtractsRiffPayload_FromOregonExe()
     {
         var otwin = FindOtwinFolder();
-        if (otwin is null) return;
+        Assert.SkipUnless(otwin is not null, "The required game corpus fixture is unavailable.");
 
         var exe = Path.Combine(otwin, "OREGON.EXE");
-        if (!File.Exists(exe)) return;
+        Assert.SkipUnless(File.Exists(exe), "The required game corpus fixture is unavailable.");
 
-        var scan = GameFolderScanner.Scan(otwin);
+        var scan = GameFolderScanner.Scan(otwin, TestContext.Current.CancellationToken);
         var wavNode = scan.Root.Descendants().FirstOrDefault(n =>
             n.Kind == NodeKind.EmbeddedWav
             && string.Equals(Path.GetFileName(n.FilePath), "OREGON.EXE", StringComparison.OrdinalIgnoreCase));
-        if (wavNode is null) return;
+        Assert.NotNull(wavNode);
 
         var outputRoot = Path.Combine(Path.GetTempPath(), $"OtvNeWav_{Guid.NewGuid():N}");
         Directory.CreateDirectory(outputRoot);
@@ -120,17 +120,17 @@ public sealed class NeSampleSmokeTests
     public void StringTableConverter_ExtractsMonthNames_FromOregonExe()
     {
         var otwin = FindOtwinFolder();
-        if (otwin is null) return;
+        Assert.SkipUnless(otwin is not null, "The required game corpus fixture is unavailable.");
 
         var exe = Path.Combine(otwin, "OREGON.EXE");
-        if (!File.Exists(exe)) return;
+        Assert.SkipUnless(File.Exists(exe), "The required game corpus fixture is unavailable.");
 
-        var scan = GameFolderScanner.Scan(otwin);
+        var scan = GameFolderScanner.Scan(otwin, TestContext.Current.CancellationToken);
         var firstStringBlock = scan.Root.Descendants().FirstOrDefault(n =>
             n.Kind == NodeKind.StringTable
             && string.Equals(Path.GetFileName(n.FilePath), "OREGON.EXE", StringComparison.OrdinalIgnoreCase)
             && n.ResourceNameId == 1);
-        if (firstStringBlock is null) return;
+        Assert.NotNull(firstStringBlock);
 
         Assert.Equal(StringTableLayout.NePascalAscii, firstStringBlock.StringTableLayout);
 
@@ -155,16 +155,16 @@ public sealed class NeSampleSmokeTests
     public void IconConverter_ExtractsPng_FromOregonExe()
     {
         var otwin = FindOtwinFolder();
-        if (otwin is null) return;
+        Assert.SkipUnless(otwin is not null, "The required game corpus fixture is unavailable.");
 
         var exe = Path.Combine(otwin, "OREGON.EXE");
-        if (!File.Exists(exe)) return;
+        Assert.SkipUnless(File.Exists(exe), "The required game corpus fixture is unavailable.");
 
-        var scan = GameFolderScanner.Scan(otwin);
+        var scan = GameFolderScanner.Scan(otwin, TestContext.Current.CancellationToken);
         var iconNode = scan.Root.Descendants().FirstOrDefault(n =>
             n.Kind == NodeKind.Icon
             && string.Equals(Path.GetFileName(n.FilePath), "OREGON.EXE", StringComparison.OrdinalIgnoreCase));
-        if (iconNode is null) return;
+        Assert.NotNull(iconNode);
 
         var outputRoot = Path.Combine(Path.GetTempPath(), $"OtvNeIcon_{Guid.NewGuid():N}");
         Directory.CreateDirectory(outputRoot);
@@ -184,16 +184,16 @@ public sealed class NeSampleSmokeTests
     public void CursorConverter_ExtractsPng_FromOregonspDll()
     {
         var otwin = FindOtwinFolder();
-        if (otwin is null) return;
+        Assert.SkipUnless(otwin is not null, "The required game corpus fixture is unavailable.");
 
         var dll = Path.Combine(otwin, "OREGONSP.DLL");
-        if (!File.Exists(dll)) return;
+        Assert.SkipUnless(File.Exists(dll), "The required game corpus fixture is unavailable.");
 
-        var scan = GameFolderScanner.Scan(otwin);
+        var scan = GameFolderScanner.Scan(otwin, TestContext.Current.CancellationToken);
         var cursorNode = scan.Root.Descendants().FirstOrDefault(n =>
             n.Kind == NodeKind.Cursor
             && string.Equals(Path.GetFileName(n.FilePath), "OREGONSP.DLL", StringComparison.OrdinalIgnoreCase));
-        if (cursorNode is null) return;
+        Assert.NotNull(cursorNode);
 
         var outputRoot = Path.Combine(Path.GetTempPath(), $"OtvNeCursor_{Guid.NewGuid():N}");
         Directory.CreateDirectory(outputRoot);
@@ -213,12 +213,12 @@ public sealed class NeSampleSmokeTests
     public void Scanner_OregonspHuntTarget0x07D4_HasExplicitNeRegistryDimensions()
     {
         var otwin = FindOtwinFolder();
-        if (otwin is null) return;
+        Assert.SkipUnless(otwin is not null, "The required game corpus fixture is unavailable.");
 
         var dll = Path.Combine(otwin, "OREGONSP.DLL");
-        if (!File.Exists(dll)) return;
+        Assert.SkipUnless(File.Exists(dll), "The required game corpus fixture is unavailable.");
 
-        var scan = GameFolderScanner.Scan(otwin);
+        var scan = GameFolderScanner.Scan(otwin, TestContext.Current.CancellationToken);
         var node = scan.Root.Descendants().FirstOrDefault(n =>
             n.Kind == NodeKind.RawBitmap
             && string.Equals(Path.GetFileName(n.FilePath), "OREGONSP.DLL", StringComparison.OrdinalIgnoreCase)
@@ -237,9 +237,9 @@ public sealed class NeSampleSmokeTests
     public void Scanner_NeRegistry_SurfacesAllExpectedCategories()
     {
         var otwin = FindOtwinFolder();
-        if (otwin is null) return;
+        Assert.SkipUnless(otwin is not null, "The required game corpus fixture is unavailable.");
 
-        var scan = GameFolderScanner.Scan(otwin);
+        var scan = GameFolderScanner.Scan(otwin, TestContext.Current.CancellationToken);
         var rawBitmaps = scan.Root.Descendants()
             .Where(n => n.Kind == NodeKind.RawBitmap)
             .ToLookup(n => Path.GetFileName(n.FilePath), StringComparer.OrdinalIgnoreCase);

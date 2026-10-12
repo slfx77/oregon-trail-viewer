@@ -1,75 +1,280 @@
-using System.Globalization;
 using Windows.Media.Core;
 using Windows.Media.Playback;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Controls.Primitives;
-using Microsoft.UI.Xaml.Media.Imaging;
+using Microsoft.UI.Xaml.Automation;
 using OregonTrailViewer.Core;
+using OregonTrailViewer.Core.Browsing;
 using OregonTrailViewer.Core.Converters;
+using OregonTrailViewer.Core.Localization;
+using Slfx77.Multitool.Core.Browsing;
+using Slfx77.Multitool.Core.Localization;
+using Slfx77.Multitool.Core.Playback;
+using Slfx77.Multitool.WinUI.Layout;
+using Slfx77.Multitool.WinUI.Playback;
 
 namespace OregonTrailViewer;
 
-public sealed partial class BatchConverterPage : UserControl, IDisposable
+public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyncDisposable
 {
-    private const int TimerIntervalMs = 200;
-    private readonly McidiPlayer _midiPlayer = new();
+    private IStringCatalog _strings = AppStrings.Create();
+    private MidiPlaybackSession? _midiSession;
     private MediaPlayer? _mediaPlayer;
-    private int _midiLengthMs;
-    private DispatcherTimer? _positionTimer;
-    private PreviewMode _previewMode = PreviewMode.None;
 
     private ScanResult? _scan;
+    private BrowserSnapshot? _snapshot;
+    private ScanCheckSelection? _selection;
+    private readonly CancellationTokenSource _shutdown = new();
+    private readonly PresentationActivity _categoryActivity;
+    private CancellationTokenSource? _previewCts;
+    private CancellationTokenSource? _batchCts;
+    private Windows.Storage.Streams.IRandomAccessStream? _mediaStream;
+    private bool _disposed;
+    private Task? _disposeTask;
+    private readonly HashSet<Task> _pageWork = [];
     private SortColumn _sortColumn = SortColumn.Name;
     private bool _sortDescending;
-    private bool _updatingSlider;
 
     public BatchConverterPage()
     {
         InitializeComponent();
+        _ = new PanelWidthClamp(PreviewPanels, TreeColumn, PreviewColumn);
+        _categoryActivity = new PresentationActivity(this, DismissCategories);
+        SetLocalizedText(PreviewTitleText, "Preview.Title");
         UpdateSelectionText();
+        RefreshLocalization(_strings);
         Unloaded += OnUnloaded;
     }
 
-    public void Dispose()
+    /// <summary>Refreshes existing controls and retained messages without changing tree, checkbox or player state.</summary>
+    /// <param name="strings">The active display catalog, independent of machine and source identifiers.</param>
+    internal void RefreshLocalization(IStringCatalog strings)
     {
-        StopPositionTimer();
-        TeardownMediaPlayer();
-        _midiPlayer.Dispose();
+        ArgumentNullException.ThrowIfNull(strings);
+        if (_disposed) return;
+        _strings = strings;
+        SetLocalizedText(PageTitleText, "Assets.Title");
+        SetLocalizedText(PageInstructionsText, "Assets.Instructions");
+        SetCaption(LegacyOpenFolderButton, "Assets.OpenFolder");
+        GameFolderPathText.PlaceholderText = strings.GetString("Source.EmptyShort");
+        SetCaption(CategoriesButton, "Assets.Categories");
+        SetLocalizedText(CategoriesDescription, "Assets.CategoriesDescription");
+        AutomationProperties.SetName(CategoriesButton, strings.GetString("Assets.CategoriesAutomationName"));
+        foreach (var toggle in CategoryToggles())
+        {
+            var key = "Assets.Category." + (string)toggle.Tag;
+            SetCaption(toggle, key);
+            AutomationProperties.SetAutomationId(toggle, key);
+        }
+        SetCaption(SelectAllButton, "Assets.SelectAll");
+        SetCaption(DeselectAllButton, "Assets.DeselectAll");
+        SetLocalizedText(NameHeaderText, "Assets.Name");
+        SetLocalizedText(DetailsHeaderText, "Assets.Details");
+        SetLocalizedText(SizeHeaderText, "Assets.Size");
+        SetAccessibility(NameHeaderButton, "Assets.Name", "Assets.Sort.Name");
+        SetAccessibility(DetailsHeaderButton, "Assets.Details", "Assets.Sort.Detail");
+        SetAccessibility(SizeHeaderButton, "Assets.Size", "Assets.Sort.Size");
+        SetLocalizedText(StringIdHeaderText, "Preview.Id");
+        SetLocalizedText(StringValueHeaderText, "Preview.Value");
+        SetLocalizedText(PreviewPlaceholder, "Preview.Empty");
+        SetCaption(CancelConvertButton, "Batch.Cancel");
+        SetCaption(BatchConvertButton, "Batch.Convert");
+        SetAccessibility(CancelConvertButton, "Batch.Cancel", "Assets.CancelConversion");
+        SetAccessibility(BatchConvertButton, "Batch.Convert", "Assets.BatchConvert");
+        SetAccessibility(FilesTree, "Assets.Tree", "Assets.Tree");
+        SetAccessibility(ConversionProgress, "Batch.ProgressAutomationName", "Assets.ConversionProgress");
+        AudioTransport.RefreshLocalization(PlaybackStrings.Create(strings.Culture,
+            strings is DisplayLanguage { IsPseudoLocalized: true } or StringCatalog { PseudoLocalize: true }));
+        if (MainWindow.Instance is { } window) ImagePreview.SetLocalization(window.Localization);
     }
+
+    /// <summary>Returns the existing category controls, including those whose flyout has never opened.</summary>
+    private CheckBox[] CategoryToggles() =>
+    [
+        BitmapFilterToggle, RawBitmapFilterToggle, StandardBitmapFilterToggle, CursorFilterToggle,
+        IconFilterToggle, EmbeddedWavFilterToggle, StringsFilterToggle, RcDataTextFilterToggle,
+        LooseBmpFilterToggle, MidiFilterToggle, WaveFilterToggle
+    ];
+
+    /// <summary>Changes a plain content caption and its accessible name without touching selection or tags.</summary>
+    private void SetCaption(ContentControl control, string key)
+    {
+        var text = _strings.GetString(key);
+        control.Content = text;
+        AutomationProperties.SetName(control, text);
+        ToolTipService.SetToolTip(control, text);
+    }
+
+    /// <summary>Updates an existing control's display name and tooltip while retaining its invariant automation ID.</summary>
+    private void SetAccessibility(DependencyObject control, string key, string automationId)
+    {
+        var text = _strings.GetString(key);
+        AutomationProperties.SetName(control, text);
+        AutomationProperties.SetAutomationId(control, automationId);
+        ToolTipService.SetToolTip(control, text);
+    }
+
+    /// <summary>Registers a deferred message with the common window-owned localization controller.</summary>
+    private void SetMessage(TextBlock control, LocalizedMessage message)
+    {
+        if (MainWindow.Instance is { } window)
+            window.Localization.Bind(control, TextBlock.TextProperty, message.Render);
+        else
+            control.Text = message.Render(_strings);
+    }
+
+    /// <summary>Retains a localization key and its argument values for a changing caption.</summary>
+    private void SetLocalizedText(TextBlock control, string key, params object?[] arguments) =>
+        SetMessage(control, LocalizedMessage.FromKey(key, arguments));
+
+    /// <summary>Retains an exact source value without applying localization to its identity or contents.</summary>
+    private void SetSourceText(TextBlock control, string text) => SetMessage(control, LocalizedMessage.FromText(text));
+
+    /// <summary>Starts observed cleanup for the native unload event and legacy synchronous owners.</summary>
+    public void Dispose() => _ = DisposeAndReportAsync();
+
+    /// <summary>Cancels and drains selected-preview and conversion work before source ownership can retire.</summary>
+    /// <returns>The same complete cleanup task for every caller.</returns>
+    public ValueTask DisposeAsync()
+    {
+        if (_disposeTask is null)
+        {
+            var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            _disposeTask = completion.Task;
+            _ = CompleteDisposalAsync(completion);
+        }
+        return new ValueTask(_disposeTask);
+    }
+
+    /// <summary>Runs cleanup only after publishing its marker to any reentrant unload or owner callback.</summary>
+    /// <param name="completion">The retained marker observed by every disposal caller.</param>
+    private async Task CompleteDisposalAsync(TaskCompletionSource completion)
+    {
+        try { await DisposeCoreAsync(); completion.SetResult(); }
+        catch (Exception exception) { completion.SetException(exception); }
+    }
+
+    /// <summary>Observes errors when cleanup began through an event that cannot await owner retirement.</summary>
+    private async Task DisposeAndReportAsync()
+    {
+        try { await DisposeAsync(); }
+        catch (Exception exception) { System.Diagnostics.Trace.TraceError("Asset page cleanup failed: {0}", exception); }
+    }
+
+    /// <summary>Retires all active work and attempts every page-owned resource even if another cleanup fails.</summary>
+    private async Task DisposeCoreAsync()
+    {
+        if (_disposed) return;
+        _disposed = true;
+        RetireSelection();
+        Unloaded -= OnUnloaded;
+        FilesTree.SelectionChanged -= FilesTree_SelectionChanged;
+        var failures = new List<Exception>();
+        Release(_categoryActivity.Dispose, failures);
+        Release(DismissCategories, failures);
+        try { await _shutdown.CancelAsync(); }
+        catch (Exception exception) { failures.Add(exception); }
+        Release(TeardownMediaPlayer, failures);
+        Release(TeardownMidiPlayer, failures);
+        await Task.WhenAll(_pageWork.ToArray());
+        Release(AudioTransport.Dispose, failures);
+        Release(NativeAudioPreview.Dispose, failures);
+        Release(ImagePreview.Clear, failures);
+        try { _shutdown.Dispose(); }
+        catch (Exception exception) { failures.Add(exception); }
+        if (failures.Count > 0) throw new AggregateException("Asset page owner cleanup failed.", failures);
+    }
+
+    /// <summary>Attempts one synchronous owner release while retaining failures for the final aggregate.</summary>
+    private static void Release(Action release, List<Exception> failures)
+    {
+        try { release(); }
+        catch (Exception exception) { failures.Add(exception); }
+    }
+
+    /// <summary>Registers work before invoking callbacks so reentrant shutdown cannot miss an active owner.</summary>
+    /// <param name="operation">The UI-context operation that owns its cancellation and source lease.</param>
+    private async Task RunPageWorkAsync(Func<Task> operation)
+    {
+        if (_disposed) return;
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _pageWork.Add(completion.Task);
+        try { await operation(); }
+        catch (OperationCanceledException) when (_disposed)
+        {
+            // Owner retirement intentionally cancels pending preview and conversion work.
+        }
+        catch (Exception exception)
+        {
+            if (!_disposed) SetLocalizedText(PreviewDetailText, "Preview.Error", exception.Message);
+            else System.Diagnostics.Trace.TraceError("Retired asset operation failed: {0}", exception);
+        }
+        finally
+        {
+            _pageWork.Remove(completion.Task);
+            completion.SetResult();
+        }
+    }
+
+    /// <summary>Closes this page's category popup when its presentation ends, preserving the existing checkboxes.</summary>
+    private void DismissCategories() => CategoriesButton.Flyout?.Hide();
 
     private void OnUnloaded(object sender, RoutedEventArgs e)
     {
         Dispose();
     }
 
-    private async void OpenGameFolder_Click(object sender, RoutedEventArgs e)
+    /// <summary>Retires preview state before a new source scan begins.</summary>
+    internal void ResetSource(BrowserSnapshot snapshot)
     {
-        var path = await FolderPickerHelper.PickFolderAsync();
-        if (string.IsNullOrEmpty(path)) return;
+        RetireSelection();
+        CancelPreview();
+        _snapshot = snapshot;
+        _scan = null;
+        FilesTree.RootNodes.Clear();
+        SetSourceText(SummaryText, string.Empty);
+        ClearPreview();
+        UpdateSelectionText();
+    }
 
-        try
-        {
-            MainWindow.Instance?.SetStatus($"Scanning {path}...");
-            _scan = await Task.Run(() => GameFolderScanner.Scan(path));
-            GameFolderPathText.Text = path;
+    /// <summary>Publishes only the completed selection attached to this page's current source opening.</summary>
+    /// <param name="selection">The adapter created from the exact source-owned catalog.</param>
+    internal void SetSelection(ScanCheckSelection selection)
+    {
+        var snapshot = selection.Checks.Snapshot;
+        if (_disposed || !ReferenceEquals(snapshot, _snapshot) ||
+            MainWindow.Instance?.Workspace.Session.IsCurrent(snapshot) != true) return;
+        RetireSelection();
+        _selection = selection;
+        selection.Checks.Changed += OnChecksChanged;
+        var scan = selection.Content.Scan;
+        _scan = scan;
+        GameFolderPathText.Text = scan.RootPath;
+        SetLocalizedText(SummaryText, "Assets.ConvertibleCount", CountConvertible(scan.Root));
+        PopulateTree();
+        ApplyTypeFilters();
+        UpdateSelectionText();
+    }
 
-            var convertibleCount = CountConvertible(_scan.Root);
-            SummaryText.Text = $"{convertibleCount} convertible items";
-            MainWindow.Instance?.SetStatus($"Scanned {path} — {convertibleCount} convertible items");
+    /// <summary>Detaches page notifications before retiring a catalog or closing its source owner.</summary>
+    private void RetireSelection()
+    {
+        if (_selection is not null) _selection.Checks.Changed -= OnChecksChanged;
+        _selection = null;
+    }
 
-            PopulateTree();
-            ApplyTypeFilters();
-            UpdateSelectionText();
-            ClearPreview();
-        }
-        catch (Exception ex)
-        {
-            _scan = null;
-            GameFolderPathText.Text = path;
-            SummaryText.Text = "Scan failed";
-            MainWindow.Instance?.SetStatus($"Error: {ex.Message}");
-        }
+    /// <summary>Returns checks only for the currently published, nonretired source opening.</summary>
+    /// <returns>The current catalog adapter, or null while scanning, retired or disposed.</returns>
+    private ScanCheckSelection? CurrentSelection() => !_disposed && _snapshot is not null &&
+        ReferenceEquals(_selection?.Checks.Snapshot, _snapshot) &&
+        MainWindow.Instance?.Workspace.Session.IsCurrent(_snapshot) == true ? _selection : null;
+
+    /// <summary>Updates the count once after shared checks and mirrored row states have committed.</summary>
+    /// <param name="sender">The shared controller that published the batch.</param>
+    /// <param name="args">The final changed-only state batch.</param>
+    private void OnChecksChanged(object? sender, AssetChecksChangedEventArgs<ScanNode> args)
+    {
+        if (ReferenceEquals(sender, CurrentSelection()?.Checks)) UpdateSelectionText();
     }
 
     private void PopulateTree()
@@ -78,7 +283,8 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable
         if (_scan is null) return;
 
         var comparer = GetNodeComparer();
-        foreach (var child in _scan.Root.Children.OrderBy(c => c, comparer))
+        var roots = _scan.Root.Kind == NodeKind.Folder ? _scan.Root.Children.AsEnumerable() : [_scan.Root];
+        foreach (var child in roots.OrderBy(c => c, comparer))
         {
             FilesTree.RootNodes.Add(BuildTreeNode(child, comparer));
         }
@@ -99,49 +305,43 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable
         return tvn;
     }
 
+    /// <summary>Updates matching asset selections when a batch category checkbox changes.</summary>
+    /// <param name="sender">The category checkbox whose tag identifies the asset kind.</param>
+    /// <param name="e">The checkbox click notification.</param>
     private void TypeFilter_Click(object sender, RoutedEventArgs e)
     {
-        if (sender is ToggleButton toggle && toggle.Tag is string tagString
+        var selection = CurrentSelection();
+        if (selection is null) return;
+        if (sender is CheckBox toggle && toggle.Tag is string tagString
                                           && Enum.TryParse<NodeKind>(tagString, out var kind))
         {
             var selected = toggle.IsChecked == true;
-            foreach (var node in AllNodes())
-            {
-                if (node.Kind == kind)
-                {
-                    node.IsChecked = selected;
-                    node.RecomputeAncestorCheckStates();
-                }
-            }
-
-            UpdateSelectionText();
+            selection.Checks.Apply(_snapshot!, AllNodes().Where(node => node.Kind == kind)
+                .Select(node => new AssetCheckChange<ScanNode>(node, selected)));
         }
     }
 
     private void SelectAll_Click(object sender, RoutedEventArgs e)
     {
-        if (_scan is null) return;
-        foreach (var node in AllNodes())
-        {
-            if (node.IsConvertible && NodePassesFilters(node))
-            {
-                node.IsChecked = true;
-            }
-        }
-
-        RecomputeAllContainerStates();
-        UpdateSelectionText();
+        var selection = CurrentSelection();
+        if (selection is null) return;
+        selection.Checks.Apply(_snapshot!, AllNodes().Where(node => node.IsConvertible && NodePassesFilters(node))
+            .Select(node => new AssetCheckChange<ScanNode>(node, true)));
     }
 
     private void DeselectAll_Click(object sender, RoutedEventArgs e)
     {
-        if (_scan is null) return;
-        foreach (var node in AllNodes())
-        {
-            node.IsChecked = false;
-        }
+        CurrentSelection()?.Checks.Clear(_snapshot!);
+    }
 
-        UpdateSelectionText();
+    /// <summary>Initializes mounted rows, including mixed states equal to the attached property's null default.</summary>
+    /// <param name="sender">The newly mounted native checkbox.</param>
+    /// <param name="e">The native load notification.</param>
+    private void NodeCheckBox_Loaded(object sender, RoutedEventArgs e)
+    {
+        if (sender is CheckBox { DataContext: TreeViewNode { Content: ScanNode node } } checkBox &&
+            CurrentSelection()?.ContainsCurrentNode(_snapshot!, node) == true)
+            checkBox.IsChecked = node.IsChecked;
     }
 
     private void NodeCheckBox_Click(object sender, RoutedEventArgs e)
@@ -150,33 +350,45 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable
         if (cb.DataContext is not TreeViewNode tvn) return;
         if (tvn.Content is not ScanNode node) return;
 
-        if (node.Children.Count > 0)
-        {
-            var target = cb.IsChecked == true;
-            node.SetCheckedRecursive(target);
-        }
-
-        node.RecomputeAncestorCheckStates();
-        UpdateSelectionText();
+        var selection = CurrentSelection();
+        if (selection is null || !selection.ContainsCurrentNode(_snapshot!, node)) return;
+        selection.Checks.SetChecked(_snapshot!, node, node.Children.Count > 0 ? cb.IsChecked == true : cb.IsChecked);
+        cb.IsChecked = node.IsChecked;
     }
 
     private async void FilesTree_SelectionChanged(
         TreeView sender,
         TreeViewSelectionChangedEventArgs args)
     {
-        if (args.AddedItems.Count == 0) return;
+        if (_disposed) return;
+        if (args.AddedItems.Count == 0)
+        {
+            if (FilesTree.SelectedItem is TreeViewNode current && current.Content is ScanNode focused &&
+                CurrentSelection()?.ContainsCurrentNode(_snapshot!, focused) == true) return;
+            CancelPreview();
+            ClearPreview();
+            return;
+        }
         if (args.AddedItems[0] is not TreeViewNode tvn) return;
         if (tvn.Content is not ScanNode node) return;
-        await UpdatePreviewAsync(node);
+        await RunPageWorkAsync(() => UpdatePreviewAsync(node));
     }
 
     private async Task UpdatePreviewAsync(ScanNode node)
     {
-        PreviewTitleText.Text = node.DisplayName;
-        PreviewDetailText.Text = node.Detail;
+        var selection = CurrentSelection();
+        if (selection is null || !selection.ContainsCurrentNode(_snapshot!, node)) return;
+        var snapshot = selection.Checks.Snapshot;
+        await using var sourceLease = snapshot.AcquireLease();
+        using var operation = CancellationTokenSource.CreateLinkedTokenSource(snapshot.CancellationToken, _shutdown.Token);
+        CancelPreview();
+        _previewCts = operation;
+        var cancellationToken = operation.Token;
+        ImagePreview.Clear();
+        SetSourceText(PreviewTitleText, node.DisplayName);
+        SetSourceText(PreviewDetailText, node.Detail);
         TeardownMediaPlayer();
-        _midiPlayer.Stop();
-        StopPositionTimer();
+        TeardownMidiPlayer();
         ResetTransportUi();
 
         try
@@ -184,41 +396,43 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable
             switch (node.Kind)
             {
                 case NodeKind.LooseBmp:
-                    ShowImagePreview();
-                    PreviewImage.Source = new BitmapImage(new Uri(node.FilePath));
+                    await ShowImagePreviewAsync(node, null, snapshot, cancellationToken);
                     break;
 
                 case NodeKind.BitmapDescriptor:
-                    await ShowImagePreviewAsync(node, BitmapResourceConverter.RenderToPngStream);
+                    await ShowImagePreviewAsync(node, BitmapResourceConverter.RenderToPngStream, snapshot, cancellationToken);
                     break;
 
                 case NodeKind.RawBitmap:
-                    await ShowImagePreviewAsync(node, RawBitmapConverter.RenderToPngStream);
+                    await ShowImagePreviewAsync(node, RawBitmapConverter.RenderToPngStream, snapshot, cancellationToken);
                     break;
 
                 case NodeKind.Cursor:
-                    await ShowImagePreviewAsync(node, CursorConverter.RenderToPngStream);
+                    await ShowImagePreviewAsync(node, CursorConverter.RenderToPngStream, snapshot, cancellationToken);
                     break;
 
                 case NodeKind.Icon:
-                    await ShowImagePreviewAsync(node, IconConverter.RenderToPngStream);
+                    await ShowImagePreviewAsync(node, IconConverter.RenderToPngStream, snapshot, cancellationToken);
                     break;
 
                 case NodeKind.StandardBitmap:
-                    await ShowImagePreviewAsync(node, StandardBitmapConverter.RenderToPngStream);
+                    await ShowImagePreviewAsync(node, StandardBitmapConverter.RenderToPngStream, snapshot, cancellationToken);
                     break;
 
                 case NodeKind.LooseWav:
-                    ShowAudioPreview(node, PreviewMode.Wav);
+                    ShowAudioPreview(node);
                     SetupMediaPlayer(node.FilePath);
                     break;
 
                 case NodeKind.EmbeddedWav:
-                    await ShowEmbeddedWavPreviewAsync(node);
+                    await ShowEmbeddedWavPreviewAsync(node, cancellationToken);
                     break;
 
                 case NodeKind.LooseMid:
-                    ShowAudioPreview(node, PreviewMode.Midi);
+                    ShowAudioPreview(node);
+                    _midiSession = new MidiPlaybackSession(node.FilePath, DispatcherQueue);
+                    AudioTransport.Visibility = Visibility.Visible;
+                    AudioTransport.Session = _midiSession;
                     break;
 
                 case NodeKind.StringTable:
@@ -234,35 +448,39 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable
                     break;
             }
         }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // The superseding source or selection owns the preview now.
+        }
         catch (Exception ex)
         {
-            ClearPreview();
-            PreviewDetailText.Text = $"Preview failed: {ex.Message}";
+            if (!cancellationToken.IsCancellationRequested && !_disposed &&
+                ReferenceEquals(_previewCts, operation) && MainWindow.Instance?.Workspace.Session.IsCurrent(snapshot) == true)
+            {
+                ClearPreview();
+                SetLocalizedText(PreviewDetailText, "Preview.Error", ex.Message);
+            }
         }
+        finally { if (ReferenceEquals(_previewCts, operation)) _previewCts = null; }
     }
 
-    private async Task ShowImagePreviewAsync(ScanNode node, Action<ScanNode, Stream> render)
+    private void CancelPreview() => _previewCts?.Cancel();
+
+    /// <summary>Awaits the selected image's native decode before publishing into the retained shared surface.</summary>
+    /// <param name="node">The exact scan row, including resource language and frame-strip identity.</param>
+    /// <param name="render">The existing game decoder, or null for a loose bitmap file.</param>
+    /// <param name="snapshot">The exact leased source opening that produced this scan row.</param>
+    /// <param name="cancellationToken">The linked source, selection and page lifetime.</param>
+    private async Task ShowImagePreviewAsync(ScanNode node, Action<ScanNode, Stream>? render,
+        BrowserSnapshot snapshot, CancellationToken cancellationToken)
     {
-        var pngBytes = await Task.Run(() =>
-        {
-            using var ms = new MemoryStream();
-            render(node, ms);
-            return ms.ToArray();
-        });
-
-        using var raStream = new Windows.Storage.Streams.InMemoryRandomAccessStream();
-        var writer = new Windows.Storage.Streams.DataWriter(raStream);
-        writer.WriteBytes(pngBytes);
-        await writer.StoreAsync();
-        await writer.FlushAsync();
-        writer.DetachStream();
-        raStream.Seek(0);
-
-        var bitmap = new BitmapImage();
-        await bitmap.SetSourceAsync(raStream);
-
         ShowImagePreview();
-        PreviewImage.Source = bitmap;
+        ImagePreview.SetLoading(true);
+        var bitmap = await ImagePreviewDecoder.DecodeAsync(node, render, cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (_disposed || _previewCts?.Token != cancellationToken || !ReferenceEquals(snapshot, _snapshot) ||
+            MainWindow.Instance?.Workspace.Session.IsCurrent(snapshot) != true) return;
+        ImagePreview.SetSource(bitmap);
     }
 
     private void ShowStringsPreview(ScanNode node)
@@ -270,494 +488,261 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable
         if (node.ResourceNameId is not int blockId)
         {
             ClearPreview();
-            PreviewDetailText.Text = "String table preview unavailable";
+            SetLocalizedText(PreviewDetailText, "Preview.StringTableUnavailable");
             return;
         }
 
         PreviewPlaceholder.Visibility = Visibility.Collapsed;
-        ImagePreviewScroll.Visibility = Visibility.Collapsed;
+        ImagePreview.Visibility = Visibility.Collapsed;
         AudioPreviewPanel.Visibility = Visibility.Collapsed;
         AudioTransportPanel.Visibility = Visibility.Collapsed;
         TextPreviewScroll.Visibility = Visibility.Collapsed;
         StringsPreviewList.Visibility = Visibility.Visible;
-        _previewMode = PreviewMode.Strings;
 
         try
         {
-            using var module = ResourceContainer.Load(node.FilePath);
-            var bytes = module.LoadResource(PeResources.RtString, (ushort)blockId);
+            using var module = ResourceContainer.Load(node.FilePath, node.ResourceLanguageId);
+            var bytes = node.ResourceIdentity is { } identity ? module.LoadResourceBytesById(identity)
+                : module.LoadResource(PeResources.RtString, (ushort)blockId);
             var layout = node.StringTableLayout ?? StringTableLayout.Utf16Block16;
             var strings = StringTableConverter.ParseStringBlock(bytes, blockId, layout);
             var rows = strings.Select(s => new StringPreviewRow(s.Id, s.Value)).ToList();
             StringsPreviewList.ItemsSource = rows;
-            PreviewDetailText.Text = rows.Count == 0
-                ? "(block is empty)"
-                : $"{rows.Count} strings in block {blockId}";
+            SetMessage(PreviewDetailText, rows.Count == 0
+                ? LocalizedMessage.FromKey("Preview.StringBlockEmpty")
+                : LocalizedMessage.FromKey("Preview.StringBlockCount", rows.Count, blockId));
         }
         catch (Exception ex)
         {
             StringsPreviewList.ItemsSource = Array.Empty<StringPreviewRow>();
-            PreviewDetailText.Text = $"Failed to read strings: {ex.Message}";
+            SetLocalizedText(PreviewDetailText, "Preview.StringsError", ex.Message);
         }
     }
 
     private void ShowRcDataTextPreview(ScanNode node)
     {
         PreviewPlaceholder.Visibility = Visibility.Collapsed;
-        ImagePreviewScroll.Visibility = Visibility.Collapsed;
+        ImagePreview.Visibility = Visibility.Collapsed;
         AudioPreviewPanel.Visibility = Visibility.Collapsed;
         AudioTransportPanel.Visibility = Visibility.Collapsed;
         StringsPreviewList.Visibility = Visibility.Collapsed;
         TextPreviewScroll.Visibility = Visibility.Visible;
-        _previewMode = PreviewMode.Strings;
 
         try
         {
             TextPreviewBlock.Text = RcDataTextConverter.LoadText(node);
-            PreviewDetailText.Text = string.IsNullOrEmpty(node.Detail)
+            SetSourceText(PreviewDetailText, string.IsNullOrEmpty(node.Detail)
                 ? node.DisplayName
-                : $"{node.DisplayName}  ·  {node.Detail}";
+                : $"{node.DisplayName}  ·  {node.Detail}");
         }
         catch (Exception ex)
         {
             TextPreviewBlock.Text = string.Empty;
-            PreviewDetailText.Text = $"Failed to read text: {ex.Message}";
+            SetLocalizedText(PreviewDetailText, "Preview.TextError", ex.Message);
         }
     }
 
-    private void ShowAudioPreview(ScanNode node, PreviewMode mode)
+    private void ShowAudioPreview(ScanNode node)
     {
         PreviewPlaceholder.Visibility = Visibility.Collapsed;
-        ImagePreviewScroll.Visibility = Visibility.Collapsed;
+        ImagePreview.Visibility = Visibility.Collapsed;
         StringsPreviewList.Visibility = Visibility.Collapsed;
         TextPreviewScroll.Visibility = Visibility.Collapsed;
         AudioPreviewPanel.Visibility = Visibility.Visible;
         AudioTransportPanel.Visibility = Visibility.Visible;
-        AudioPreviewInfoText.Text = string.IsNullOrEmpty(node.Detail)
+        SetSourceText(AudioPreviewInfoText, string.IsNullOrEmpty(node.Detail)
             ? node.DisplayName
-            : $"{node.DisplayName}  ·  {node.Detail}";
-        _previewMode = mode;
-        PlayPauseButton.IsEnabled = true;
-        StopButton.IsEnabled = false;
-        PlaybackSlider.Value = 0;
-        CurrentTimeText.Text = "0:00";
-        TotalTimeText.Text = "0:00";
-        PlayPauseIcon.Glyph = "\uE768";
+            : $"{node.DisplayName}  ·  {node.Detail}");
     }
 
     private void ShowImagePreview()
     {
         PreviewPlaceholder.Visibility = Visibility.Collapsed;
-        ImagePreviewScroll.Visibility = Visibility.Visible;
+        ImagePreview.Visibility = Visibility.Visible;
         AudioPreviewPanel.Visibility = Visibility.Collapsed;
         AudioTransportPanel.Visibility = Visibility.Collapsed;
         StringsPreviewList.Visibility = Visibility.Collapsed;
         TextPreviewScroll.Visibility = Visibility.Collapsed;
-        _previewMode = PreviewMode.Image;
     }
 
     private void ClearPreview()
     {
         TeardownMediaPlayer();
-        _midiPlayer.Stop();
-        StopPositionTimer();
+        TeardownMidiPlayer();
         PreviewPlaceholder.Visibility = Visibility.Visible;
-        ImagePreviewScroll.Visibility = Visibility.Collapsed;
-        PreviewImage.Source = null;
+        ImagePreview.Visibility = Visibility.Collapsed;
+        ImagePreview.Clear();
         AudioPreviewPanel.Visibility = Visibility.Collapsed;
         AudioTransportPanel.Visibility = Visibility.Collapsed;
         StringsPreviewList.Visibility = Visibility.Collapsed;
         StringsPreviewList.ItemsSource = null;
         TextPreviewScroll.Visibility = Visibility.Collapsed;
         TextPreviewBlock.Text = string.Empty;
-        PreviewTitleText.Text = "Preview";
-        PreviewDetailText.Text = string.Empty;
-        _previewMode = PreviewMode.None;
+        SetLocalizedText(PreviewTitleText, "Preview.Title");
+        SetSourceText(PreviewDetailText, string.Empty);
         ResetTransportUi();
     }
 
+    /// <summary>Clears the shared transport after the page retires the previous preview source.</summary>
     private void ResetTransportUi()
     {
-        _updatingSlider = true;
-        PlaybackSlider.Value = 0;
-        _updatingSlider = false;
-        CurrentTimeText.Text = "0:00";
-        TotalTimeText.Text = "0:00";
-        PlayPauseButton.IsEnabled = false;
-        StopButton.IsEnabled = false;
-        PlayPauseIcon.Glyph = "\uE768";
+        AudioTransport.Session = null;
+        AudioTransport.Visibility = Visibility.Collapsed;
+        NativeAudioPreview.SetPlayer(null);
+        NativeAudioPreview.Visibility = Visibility.Collapsed;
+    }
+
+    /// <summary>Releases only the MIDI session owned by the previous selected source.</summary>
+    private void TeardownMidiPlayer()
+    {
+        if (_midiSession is null) return;
+        if (ReferenceEquals(AudioTransport.Session, _midiSession)) AudioTransport.Session = null;
+        _midiSession.Dispose();
+        _midiSession = null;
     }
 
     private void SetupMediaPlayer(string filePath)
     {
         TeardownMediaPlayer();
         _mediaPlayer = new MediaPlayer { Source = MediaSource.CreateFromUri(new Uri(filePath)) };
-        _mediaPlayer.MediaEnded += MediaPlayer_MediaEnded;
-        _mediaPlayer.MediaFailed += MediaPlayer_MediaFailed;
+        NativeAudioPreview.Visibility = Visibility.Visible;
+        NativeAudioPreview.SetPlayer(_mediaPlayer);
     }
 
-    private async Task ShowEmbeddedWavPreviewAsync(ScanNode node)
+    private async Task ShowEmbeddedWavPreviewAsync(ScanNode node, CancellationToken cancellationToken)
     {
-        var bytes = await Task.Run(() => EmbeddedWaveConverter.LoadBytes(node));
+        var bytes = await Task.Run(() => EmbeddedWaveConverter.LoadBytes(node), cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
 
         TeardownMediaPlayer();
-        var raStream = new Windows.Storage.Streams.InMemoryRandomAccessStream();
-        var writer = new Windows.Storage.Streams.DataWriter(raStream);
+        using var raStream = new Windows.Storage.Streams.InMemoryRandomAccessStream();
+        using var writer = new Windows.Storage.Streams.DataWriter(raStream);
         writer.WriteBytes(bytes);
         await writer.StoreAsync();
         await writer.FlushAsync();
         writer.DetachStream();
         raStream.Seek(0);
 
-        ShowAudioPreview(node, PreviewMode.Wav);
-        _mediaPlayer = new MediaPlayer { Source = MediaSource.CreateFromStream(raStream, "audio/wav") };
-        _mediaPlayer.MediaEnded += MediaPlayer_MediaEnded;
-        _mediaPlayer.MediaFailed += MediaPlayer_MediaFailed;
+        cancellationToken.ThrowIfCancellationRequested();
+        ShowAudioPreview(node);
+        _mediaStream = raStream.CloneStream();
+        _mediaPlayer = new MediaPlayer { Source = MediaSource.CreateFromStream(_mediaStream, "audio/wav") };
+        NativeAudioPreview.Visibility = Visibility.Visible;
+        NativeAudioPreview.SetPlayer(_mediaPlayer);
     }
 
     private void TeardownMediaPlayer()
     {
-        if (_mediaPlayer is null) return;
-        _mediaPlayer.MediaEnded -= MediaPlayer_MediaEnded;
-        _mediaPlayer.MediaFailed -= MediaPlayer_MediaFailed;
+        NativeAudioPreview.SetPlayer(null);
+        if (_mediaPlayer is null)
+        {
+            _mediaStream?.Dispose();
+            _mediaStream = null;
+            return;
+        }
         try
         {
             _mediaPlayer.Pause();
         }
-        catch (Exception)
+        catch (Exception ex)
         {
             // Pause can throw if the playback session is already torn down
             // (common during navigation / unload); we're about to Dispose
             // the player anyway, so swallow and proceed.
+            System.Diagnostics.Debug.WriteLine($"Playback teardown: {ex.Message}");
         }
 
         _mediaPlayer.Source = null;
         _mediaPlayer.Dispose();
         _mediaPlayer = null;
+        _mediaStream?.Dispose();
+        _mediaStream = null;
     }
 
-    private void MediaPlayer_MediaEnded(MediaPlayer sender, object args)
+    private async void BatchConvert_Click(object sender, RoutedEventArgs e) => await RunPageWorkAsync(ConvertSelectedAsync);
+
+    /// <summary>Runs the existing explicit checked-item conversion under the page's tracked lifetime.</summary>
+    private async Task ConvertSelectedAsync()
     {
-        DispatcherQueue.TryEnqueue(() =>
-        {
-            PlayPauseIcon.Glyph = "\uE768";
-            StopButton.IsEnabled = false;
-        });
-    }
-
-    private void MediaPlayer_MediaFailed(MediaPlayer sender, MediaPlayerFailedEventArgs args)
-    {
-        DispatcherQueue.TryEnqueue(() =>
-        {
-            PreviewDetailText.Text = $"Playback error: {args.ErrorMessage}";
-            PlayPauseButton.IsEnabled = false;
-            StopButton.IsEnabled = false;
-        });
-    }
-
-    private void StartPositionTimer()
-    {
-        _positionTimer ??= new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(TimerIntervalMs) };
-        _positionTimer.Tick -= PositionTimer_Tick;
-        _positionTimer.Tick += PositionTimer_Tick;
-        _positionTimer.Start();
-    }
-
-    private void StopPositionTimer()
-    {
-        _positionTimer?.Stop();
-    }
-
-    private void PositionTimer_Tick(object? sender, object e)
-    {
-        switch (_previewMode)
-        {
-            case PreviewMode.Wav when _mediaPlayer is not null:
-                UpdateWavTransport();
-                break;
-            case PreviewMode.Midi:
-                UpdateMidiTransport();
-                break;
-        }
-    }
-
-    private void UpdateWavTransport()
-    {
-        if (_mediaPlayer is null) return;
-        var session = _mediaPlayer.PlaybackSession;
-        var durationMs = session.NaturalDuration.TotalMilliseconds;
-        var positionMs = session.Position.TotalMilliseconds;
-
-        if (durationMs > 0)
-        {
-            _updatingSlider = true;
-            PlaybackSlider.Value = positionMs / durationMs * 100;
-            _updatingSlider = false;
-        }
-
-        CurrentTimeText.Text = FormatTime((int)positionMs);
-        TotalTimeText.Text = FormatTime((int)durationMs);
-
-        if (session.PlaybackState == MediaPlaybackState.Playing)
-        {
-            PlayPauseIcon.Glyph = "\uE769";
-            StopButton.IsEnabled = true;
-        }
-        else
-        {
-            PlayPauseIcon.Glyph = "\uE768";
-        }
-    }
-
-    private void UpdateMidiTransport()
-    {
-        var positionMs = _midiPlayer.GetPositionMs();
-        var mode = _midiPlayer.GetMode();
-
-        if (_midiLengthMs > 0)
-        {
-            _updatingSlider = true;
-            PlaybackSlider.Value = Math.Clamp(positionMs / (double)_midiLengthMs * 100, 0, 100);
-            _updatingSlider = false;
-        }
-
-        CurrentTimeText.Text = FormatTime(positionMs);
-        TotalTimeText.Text = FormatTime(_midiLengthMs);
-
-        if (mode == "playing")
-        {
-            PlayPauseIcon.Glyph = "\uE769";
-            StopButton.IsEnabled = true;
-        }
-        else
-        {
-            PlayPauseIcon.Glyph = "\uE768";
-            if (mode == "stopped")
-            {
-                StopButton.IsEnabled = false;
-                StopPositionTimer();
-            }
-        }
-    }
-
-    private void PlayPauseButton_Click(object sender, RoutedEventArgs e)
-    {
-        switch (_previewMode)
-        {
-            case PreviewMode.Wav:
-                PlayPauseWav();
-                break;
-            case PreviewMode.Midi:
-                PlayPauseMidi();
-                break;
-        }
-    }
-
-    private void PlayPauseWav()
-    {
-        if (_mediaPlayer is null) return;
-        var session = _mediaPlayer.PlaybackSession;
-        if (session.PlaybackState == MediaPlaybackState.Playing)
-        {
-            _mediaPlayer.Pause();
-            PlayPauseIcon.Glyph = "\uE768";
-        }
-        else
-        {
-            _mediaPlayer.Play();
-            PlayPauseIcon.Glyph = "\uE769";
-            StopButton.IsEnabled = true;
-            StartPositionTimer();
-        }
-    }
-
-    private void PlayPauseMidi()
-    {
-        var mode = _midiPlayer.IsOpen ? _midiPlayer.GetMode() : "stopped";
-        try
-        {
-            if (mode == "playing")
-            {
-                _midiPlayer.Pause();
-                PlayPauseIcon.Glyph = "\uE768";
-            }
-            else if (mode == "paused")
-            {
-                _midiPlayer.Resume();
-                PlayPauseIcon.Glyph = "\uE769";
-                StopButton.IsEnabled = true;
-                StartPositionTimer();
-            }
-            else
-            {
-                var path = GetCurrentMidiPath();
-                if (string.IsNullOrEmpty(path)) return;
-                _midiPlayer.Play(path);
-                _midiLengthMs = Math.Max(0, _midiPlayer.GetLengthMs());
-                PlayPauseIcon.Glyph = "\uE769";
-                StopButton.IsEnabled = true;
-                StartPositionTimer();
-            }
-        }
-        catch (Exception ex)
-        {
-            PreviewDetailText.Text = $"MIDI playback failed: {ex.Message}";
-        }
-    }
-
-    private string? GetCurrentMidiPath()
-    {
-        if (FilesTree.SelectedItem is TreeViewNode tvn && tvn.Content is ScanNode node
-                                                       && node.Kind == NodeKind.LooseMid)
-        {
-            return node.FilePath;
-        }
-
-        return null;
-    }
-
-    private void StopButton_Click(object sender, RoutedEventArgs e)
-    {
-        switch (_previewMode)
-        {
-            case PreviewMode.Wav:
-                if (_mediaPlayer is not null)
-                {
-                    _mediaPlayer.Pause();
-                    _mediaPlayer.PlaybackSession.Position = TimeSpan.Zero;
-                }
-
-                break;
-            case PreviewMode.Midi:
-                _midiPlayer.Stop();
-                _midiLengthMs = 0;
-                break;
-        }
-
-        StopPositionTimer();
-        _updatingSlider = true;
-        PlaybackSlider.Value = 0;
-        _updatingSlider = false;
-        CurrentTimeText.Text = "0:00";
-        PlayPauseIcon.Glyph = "\uE768";
-        StopButton.IsEnabled = false;
-    }
-
-    private void PlaybackSlider_ValueChanged(object sender, RangeBaseValueChangedEventArgs e)
-    {
-        if (_updatingSlider) return;
-        switch (_previewMode)
-        {
-            case PreviewMode.Wav:
-                if (_mediaPlayer is null) return;
-                var duration = _mediaPlayer.PlaybackSession.NaturalDuration;
-                if (duration.TotalMilliseconds > 0)
-                {
-                    _mediaPlayer.PlaybackSession.Position = TimeSpan.FromMilliseconds(
-                        e.NewValue / 100.0 * duration.TotalMilliseconds);
-                }
-
-                break;
-            case PreviewMode.Midi:
-                if (_midiLengthMs > 0 && _midiPlayer.IsOpen)
-                {
-                    var ms = (int)(e.NewValue / 100.0 * _midiLengthMs);
-                    _midiPlayer.Seek(ms);
-                }
-
-                break;
-        }
-    }
-
-    private async void BatchConvert_Click(object sender, RoutedEventArgs e)
-    {
-        if (_scan is null) return;
-
-        var selected = AllNodes().Where(n => n.IsChecked == true && n.IsConvertible).ToList();
+        var selection = CurrentSelection();
+        if (selection is null || _batchCts is not null) return;
+        var workspace = MainWindow.Instance?.Workspace;
+        if (workspace is null) return;
+        await using var lease = workspace.Session.AcquireCurrent();
+        if (lease is null || !ReferenceEquals(lease.Snapshot, selection.Checks.Snapshot)) return;
+        var selected = selection.CaptureSelected(lease.Snapshot);
         if (selected.Count == 0) return;
-
-        var outputRoot = await FolderPickerHelper.PickFolderAsync();
-        if (string.IsNullOrEmpty(outputRoot)) return;
-
-        var converter = new BatchConverter(outputRoot);
-        var progress = new Progress<ConversionProgress>(OnProgress);
-
-        ConversionProgress.Visibility = Visibility.Visible;
-        ConversionProgress.Value = 0;
-        BatchConvertButton.IsEnabled = false;
-
+        var sourceRoot = AssetCatalog.SourceRoot(selection.Content.Scan.RootPath);
+        using var operation = CancellationTokenSource.CreateLinkedTokenSource(_shutdown.Token);
+        _batchCts = operation;
+        UpdateSelectionText();
         try
         {
-            if (selected.Any(n => n.Kind == NodeKind.LooseMid)
-                && !SoundFontCache.DefaultInstance.IsPrepared)
-            {
-                const string prepareMessage = "Preparing soundfont from gm.dls...";
-                MainWindow.Instance?.SetStatus(prepareMessage);
-                ProgressText.Text = prepareMessage;
-                await Task.Run(() => SoundFontCache.DefaultInstance.GetOrCreate());
-            }
-
-            var results = await converter.RunAsync(selected, progress);
+            var outputRoot = await FolderPickerHelper.PickFolderAsync();
+            if (string.IsNullOrEmpty(outputRoot)) return;
+            operation.Token.ThrowIfCancellationRequested();
+            ConversionProgress.Visibility = Visibility.Visible;
+            ConversionProgress.Value = 0;
+            CancelConvertButton.Visibility = Visibility.Visible;
+            var converter = new BatchConverter(outputRoot);
+            var progress = new Progress<ConversionProgress>(OnProgress);
+            var results = await converter.RunAsync(selected, new ConversionOptions(sourceRoot), progress, operation.Token);
+            if (_disposed) return;
             var failures = results.Count(r => !r.Success);
-            var summary = failures == 0
-                ? $"Converted {results.Count} items to {outputRoot}"
-                : $"Converted {results.Count - failures} of {results.Count} items ({failures} failed). Output: {outputRoot}";
+            var summary = failures == 0 ? LocalizedMessage.FromKey("Batch.Completed", results.Count, outputRoot)
+                : LocalizedMessage.FromKey("Batch.Partial", results.Count - failures, results.Count, failures, outputRoot);
             MainWindow.Instance?.SetStatus(summary);
-            ProgressText.Text = summary;
+            SetMessage(ProgressText, summary);
         }
+        catch (OperationCanceledException) when (operation.IsCancellationRequested)
+        { if (!_disposed) SetLocalizedText(ProgressText, "Batch.Canceled"); }
         catch (Exception ex)
         {
-            MainWindow.Instance?.SetStatus($"Batch convert failed: {ex.Message}");
-            ProgressText.Text = $"Error: {ex.Message}";
+            if (!_disposed)
+            {
+                var error = LocalizedMessage.FromKey("Batch.Error", ex.Message);
+                MainWindow.Instance?.SetStatus(error);
+                SetMessage(ProgressText, error);
+            }
         }
         finally
         {
-            ConversionProgress.Visibility = Visibility.Collapsed;
-            BatchConvertButton.IsEnabled = true;
-            UpdateSelectionText();
+            _batchCts = null;
+            if (!_disposed)
+            {
+                ConversionProgress.Visibility = Visibility.Collapsed;
+                CancelConvertButton.Visibility = Visibility.Collapsed;
+                UpdateSelectionText();
+            }
         }
     }
 
+    private void CancelConvert_Click(object sender, RoutedEventArgs e) => _batchCts?.Cancel();
+
     private void OnProgress(ConversionProgress progress)
     {
+        if (_disposed) return;
         var percent = progress.Total == 0 ? 0 : (double)progress.Completed / progress.Total * 100;
         ConversionProgress.Value = percent;
-        ProgressText.Text = progress.Current is not null
-            ? $"Converting {progress.Completed}/{progress.Total}: {progress.Current.DisplayName}"
-            : $"Converted {progress.Completed}/{progress.Total}";
+        SetMessage(ProgressText, progress.Current is not null
+            ? LocalizedMessage.FromKey("Batch.Converting", progress.Completed, progress.Total, progress.Current.DisplayName)
+            : LocalizedMessage.FromKey("Batch.Progress", progress.Completed, progress.Total));
     }
 
     private void UpdateSelectionText()
     {
-        var selected = _scan is null
-            ? 0
-            : AllNodes().Count(n => n.IsChecked == true && n.IsConvertible);
-        SelectionText.Text = selected == 1 ? "1 item selected" : $"{selected} items selected";
-        BatchConvertButton.IsEnabled = selected > 0;
+        var selected = CurrentSelection()?.Checks.SelectedCount ?? 0;
+        SetMessage(SelectionText, selected == 1 ? LocalizedMessage.FromKey("Assets.OneSelected")
+            : LocalizedMessage.FromKey("Assets.ManySelected", selected));
+        BatchConvertButton.IsEnabled = selected > 0 && _batchCts is null;
     }
 
     private void ApplyTypeFilters()
     {
-        if (_scan is null) return;
-        foreach (var node in AllNodes())
-        {
-            if (node.IsConvertible)
-            {
-                node.IsChecked = NodePassesFilters(node);
-            }
-        }
-
-        RecomputeAllContainerStates();
-    }
-
-    private void RecomputeAllContainerStates()
-    {
-        if (_scan is null) return;
-        var leaves = AllNodes().Where(n => n.Children.Count == 0).ToList();
-        foreach (var leaf in leaves)
-        {
-            leaf.RecomputeAncestorCheckStates();
-        }
+        var selection = CurrentSelection();
+        if (selection is null) return;
+        selection.Checks.Apply(_snapshot!, AllNodes().Where(node => node.IsConvertible)
+            .Select(node => new AssetCheckChange<ScanNode>(node, NodePassesFilters(node))));
     }
 
     private bool NodePassesFilters(ScanNode node)
@@ -782,6 +767,7 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable
     private IEnumerable<ScanNode> AllNodes()
     {
         if (_scan is null) yield break;
+        yield return _scan.Root;
         foreach (var node in _scan.Root.Descendants())
         {
             yield return node;
@@ -789,15 +775,7 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable
     }
 
     private static int CountConvertible(ScanNode root) =>
-        root.Descendants().Count(n => n.IsConvertible);
-
-    private static string FormatTime(int ms)
-    {
-        var ts = TimeSpan.FromMilliseconds(Math.Max(0, ms));
-        return ts.TotalHours >= 1
-            ? ts.ToString(@"h\:mm\:ss", CultureInfo.InvariantCulture)
-            : ts.ToString(@"m\:ss", CultureInfo.InvariantCulture);
-    }
+        root.Descendants().Count(n => n.IsConvertible) + (root.IsConvertible ? 1 : 0);
 
     private void SortHeader_Click(object sender, RoutedEventArgs e)
     {
@@ -876,15 +854,6 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable
         if (_sortColumn == SortColumn.Name) SortGlyphName.Glyph = glyph;
         else if (_sortColumn == SortColumn.Detail) SortGlyphDetail.Glyph = glyph;
         else if (_sortColumn == SortColumn.Size) SortGlyphSize.Glyph = glyph;
-    }
-
-    private enum PreviewMode
-    {
-        None,
-        Image,
-        Wav,
-        Midi,
-        Strings
     }
 
     private enum SortColumn

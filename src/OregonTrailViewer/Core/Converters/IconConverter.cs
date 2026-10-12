@@ -65,7 +65,7 @@ public static class IconConverter
             throw new InvalidOperationException("Missing resource name id");
         }
 
-        using var module = ResourceContainer.Load(node.FilePath);
+        using var module = ResourceContainer.Load(node.FilePath, node.ResourceLanguageId);
         var groupBytes = module.LoadResource(PeResources.RtGroupIcon, (ushort)groupId);
         var iconId = ReadFirstIconId(groupBytes);
         var iconBytes = module.LoadResource(PeResources.RtIcon, iconId);

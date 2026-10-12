@@ -22,9 +22,8 @@ public sealed class RawBitmapConverterTests : IDisposable
     [Fact]
     public void Convert_RealHuntBackground_WritesNonEmptyPng()
     {
-        if (!OperatingSystem.IsWindows()) return;
         var dll = FindOregon32Dll();
-        if (dll is null) return;
+        Assert.SkipUnless(dll is not null, "The required game corpus fixture is unavailable.");
 
         var node = new ScanNode(NodeKind.RawBitmap, "hunt background 0x4B00", dll)
         {
@@ -46,9 +45,8 @@ public sealed class RawBitmapConverterTests : IDisposable
     [Fact]
     public void Convert_RealEventImage_WritesNonEmptyPng()
     {
-        if (!OperatingSystem.IsWindows()) return;
         var dll = FindOregon32Dll();
-        if (dll is null) return;
+        Assert.SkipUnless(dll is not null, "The required game corpus fixture is unavailable.");
 
         var node = new ScanNode(NodeKind.RawBitmap, "event image 0x4EEA", dll)
         {
@@ -68,9 +66,8 @@ public sealed class RawBitmapConverterTests : IDisposable
     [Fact]
     public void Convert_RealHuntTargetSprite_WritesNonEmptyPng()
     {
-        if (!OperatingSystem.IsWindows()) return;
         var dll = FindOregon32Dll();
-        if (dll is null) return;
+        Assert.SkipUnless(dll is not null, "The required game corpus fixture is unavailable.");
 
         // Target 5 primary is 416×43 (8 frames of 52×43). Known from the
         // CSV plus payload-size division verified in the scanner logic.
@@ -92,9 +89,8 @@ public sealed class RawBitmapConverterTests : IDisposable
     [Fact]
     public void Convert_UnknownResourceId_Fails()
     {
-        if (!OperatingSystem.IsWindows()) return;
         var dll = FindOregon32Dll();
-        if (dll is null) return;
+        Assert.SkipUnless(dll is not null, "The required game corpus fixture is unavailable.");
 
         var node = new ScanNode(NodeKind.RawBitmap, "bogus", dll)
         {

@@ -11,13 +11,23 @@ public interface IResourceContainer : IDisposable
 {
     ContainerFormat Format { get; }
 
+    /// <summary>The preferred language for references to related resources.</summary>
+    ushort? PreferredLanguage => null;
+
     IReadOnlyList<ResourceEntry> EnumerateResources();
 
     byte[] LoadResource(ushort typeId, ushort nameId);
 
     uint GetResourceSize(ushort typeId, ushort nameId);
 
+    /// <summary>Returns the size of an exact resource identity.</summary>
+    uint GetResourceSize(ResourceEntry entry) => (uint)LoadResourceBytesById(entry).Length;
+
     byte[] LoadResourcePreview(ushort typeId, ushort nameId, int maxBytes);
+
+    /// <summary>Reads at most the requested number of bytes from an exact resource identity.</summary>
+    byte[] LoadResourcePreview(ResourceEntry entry, int maxBytes) => maxBytes <= 0
+        ? [] : LoadResourceBytesById(entry).Take(maxBytes).ToArray();
 
     byte[] LoadResourceBytesById(ResourceEntry entry);
 }
@@ -49,4 +59,4 @@ public readonly record struct ResourceId(bool IsName, ushort Id, string? Name)
     public override string ToString() => IsName ? Name ?? string.Empty : $"0x{Id:X4}";
 }
 
-public readonly record struct ResourceEntry(ResourceId Type, ResourceId Name);
+public readonly record struct ResourceEntry(ResourceId Type, ResourceId Name, ushort? LanguageId = null);
