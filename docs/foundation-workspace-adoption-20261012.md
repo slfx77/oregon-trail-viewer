@@ -1,0 +1,33 @@
+# Shared resource workspace adoption
+
+The primary `OTWINRe` checkout preserves its earlier migration source in
+`7aa4b487c8e7aa234cb64e3c6b9f695b7bfb467a`. This captures 76 source, test and
+build paths with exact Shared `2d498be3`; it is a preservation checkpoint, not
+fresh acceptance of every inherited workflow.
+
+This increment adopts exact Shared `82f2fa0a4fe42b67d060a2c30e52be33ac8afd8f`.
+`BatchConverterPage` now instantiates `BrowserWorkspace` instead of owning
+columns, card wrappers, a splitter and a discarded width clamp. Shared owns
+panel widths, collapse state, keyboard focus restoration and layout cleanup.
+The resource tree, category export checks, resource-language identities, image
+controls, audio owners and conversion inputs remain the same application adapters.
+Language refresh retains the workspace; panel state remains session-only.
+
+The tracked build entry point delegates to the pinned maintained coordinator.
+Dependency locks include the new referenced projects and the installed .NET 10
+linker revision; ImageSharp remains 3.1.12. Locked solution restore passes.
+Release portable/test and Windows
+builds pass with 189 and 358 warnings respectively, zero errors. Existing
+diagnostic debt and the initial unavailable vulnerability feed remain open;
+there are no findings in the edited page lines.
+
+All 28 existing focused workspace, recursive-selection, resource, CLI,
+localization and settings tests pass. Actual portable help and capability
+commands pass. The canonical Shared receipt records source and payload hashes.
+
+Native startup, resizing/DPI, collapse/expand keyboard focus, open flyouts and
+live-language interaction await GUI acceptance. List/thumbnail/search adoption,
+waveforms, remaining processing and domain presentation, licensing, analyzer
+remediation and platform/release validation remain unfinished. The deleted
+legacy tri-state API tests are preserved in history; explicit all-true and
+multilevel ancestor assertions still need replacement coverage.

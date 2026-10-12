@@ -5,7 +5,7 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:controls="using:Microsoft.UI.Xaml.Controls"
-    xmlns:toolkit="using:CommunityToolkit.WinUI.Controls"
+    xmlns:layout="using:Slfx77.Multitool.WinUI.Layout"
     xmlns:local="using:OregonTrailViewer"
     xmlns:sharedControls="using:Slfx77.Multitool.WinUI.Controls"
     xmlns:images="using:Slfx77.Multitool.WinUI.Images"
@@ -108,18 +108,13 @@
             </Grid>
         </Border>
 
-        <Grid Grid.Row="3" x:Name="PreviewPanels">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition x:Name="TreeColumn" Width="360" MinWidth="280" />
-                <ColumnDefinition x:Name="SplitterColumn" Width="Auto" />
-                <ColumnDefinition x:Name="PreviewColumn" Width="*" MinWidth="420" />
-            </Grid.ColumnDefinitions>
-
-            <Border
-                Grid.Column="0"
-                Padding="4"
-                Style="{StaticResource MultitoolCardBorderStyle}">
-                <Grid>
+        <layout:BrowserWorkspace Grid.Row="3" x:Name="PreviewPanels"
+                                 HasInspector="False"
+                                 InitialBrowserWidth="360" BrowserMinimumWidth="280"
+                                 PreviewMinimumWidth="420"
+                                 BrowserSplitterAutomationId="Assets.PreviewSplitter">
+            <layout:BrowserWorkspace.BrowserContent>
+                <Grid Margin="4">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="*" />
@@ -242,18 +237,9 @@
                         </controls:TreeView.ItemTemplate>
                     </controls:TreeView>
                 </Grid>
-            </Border>
-
-            <toolkit:GridSplitter
-                Grid.Column="1"
-                Style="{StaticResource MultitoolColumnSplitterStyle}"
-                AutomationProperties.AutomationId="Assets.PreviewSplitter" />
-
-            <Border
-                Grid.Column="2"
-                Padding="12"
-                Style="{StaticResource MultitoolCardBorderStyle}">
-                <Grid>
+            </layout:BrowserWorkspace.BrowserContent>
+            <layout:BrowserWorkspace.PreviewContent>
+                <Grid Margin="12">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="*" />
@@ -377,8 +363,8 @@
                         Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                         TextWrapping="Wrap" />
                 </Grid>
-            </Border>
-        </Grid>
+            </layout:BrowserWorkspace.PreviewContent>
+        </layout:BrowserWorkspace>
 
         <Grid Grid.Row="4" Margin="0,8,0,0" ColumnSpacing="8">
             <Grid.ColumnDefinitions>
