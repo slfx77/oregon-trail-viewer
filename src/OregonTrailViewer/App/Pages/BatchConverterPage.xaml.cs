@@ -38,7 +38,6 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
     public BatchConverterPage()
     {
         InitializeComponent();
-        _ = new PanelWidthClamp(PreviewPanels, TreeColumn, PreviewColumn);
         _categoryActivity = new PresentationActivity(this, DismissCategories);
         SetLocalizedText(PreviewTitleText, "Preview.Title");
         UpdateSelectionText();
@@ -85,7 +84,11 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
         SetAccessibility(ConversionProgress, "Batch.ProgressAutomationName", "Assets.ConversionProgress");
         AudioTransport.RefreshLocalization(PlaybackStrings.Create(strings.Culture,
             strings is DisplayLanguage { IsPseudoLocalized: true } or StringCatalog { PseudoLocalize: true }));
-        if (MainWindow.Instance is { } window) ImagePreview.SetLocalization(window.Localization);
+        if (MainWindow.Instance is { } window)
+        {
+            ImagePreview.SetLocalization(window.Localization);
+            PreviewPanels.Initialize(window.Localization, "Assets.Tree", null, "Assets");
+        }
     }
 
     /// <summary>Returns the existing category controls, including those whose flyout has never opened.</summary>
@@ -180,6 +183,7 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
         Release(AudioTransport.Dispose, failures);
         Release(NativeAudioPreview.Dispose, failures);
         Release(ImagePreview.Clear, failures);
+        Release(PreviewPanels.Dispose, failures);
         try { _shutdown.Dispose(); }
         catch (Exception exception) { failures.Add(exception); }
         if (failures.Count > 0) throw new AggregateException("Asset page owner cleanup failed.", failures);
