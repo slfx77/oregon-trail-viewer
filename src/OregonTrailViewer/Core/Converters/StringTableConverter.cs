@@ -76,7 +76,7 @@ public static class StringTableConverter
 
     private static List<(int BlockId, int Id, string Value)> LoadAllStrings(IReadOnlyList<ScanNode> nodes)
     {
-        using var module = ResourceContainer.Load(nodes[0].FilePath);
+        using var module = ResourceContainer.Load(nodes[0].FilePath, nodes[0].ResourceLanguageId);
         var rows = new List<(int BlockId, int Id, string Value)>();
         foreach (var node in nodes.OrderBy(n => n.ResourceNameId ?? 0))
         {

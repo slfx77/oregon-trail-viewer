@@ -47,3 +47,6 @@ docs/recovery/wip5*.csv
 
 # MSVC /FA compiler listings (transient match-attempt artifacts).
 *.asm
+
+# Private corpus profiles live in the sibling CorpusTool/profiles directory.
+/tools/corpus/corpus.json

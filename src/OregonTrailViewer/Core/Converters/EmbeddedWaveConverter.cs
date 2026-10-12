@@ -19,19 +19,19 @@ public static class EmbeddedWaveConverter
             return ConversionResult.Fail(node, "Not an embedded WAV");
         }
 
-        if (node.ResourceTypeId is not int typeId || node.ResourceNameId is not int nameId)
+        if (node.ResourceIdentity is null)
         {
             return ConversionResult.Fail(node, "Missing resource type/name ids");
         }
 
         try
         {
-            using var module = ResourceContainer.Load(node.FilePath);
-            var bytes = module.LoadResource((ushort)typeId, (ushort)nameId);
+            using var module = ResourceContainer.Load(node.FilePath, node.ResourceLanguageId);
+            var bytes = module.LoadResourceBytesById(node.ResourceIdentity!.Value);
             var container = OutputPathNames.ContainerKey(node.FilePath);
             var outDir = Path.Combine(outputRoot, "audio", container);
             Directory.CreateDirectory(outDir);
-            var outPath = Path.Combine(outDir, $"wav_{nameId:x4}.wav");
+            var outPath = Path.Combine(outDir, $"wav_{OutputPathNames.ResourceKey(node)}.wav");
             File.WriteAllBytes(outPath, bytes);
             return ConversionResult.Ok(node, outPath);
         }
@@ -49,12 +49,12 @@ public static class EmbeddedWaveConverter
             throw new InvalidOperationException("Not an embedded WAV");
         }
 
-        if (node.ResourceTypeId is not int typeId || node.ResourceNameId is not int nameId)
+        if (node.ResourceIdentity is null)
         {
             throw new InvalidOperationException("Missing resource type/name ids");
         }
 
-        using var module = ResourceContainer.Load(node.FilePath);
-        return module.LoadResource((ushort)typeId, (ushort)nameId);
+        using var module = ResourceContainer.Load(node.FilePath, node.ResourceLanguageId);
+        return module.LoadResourceBytesById(node.ResourceIdentity!.Value);
     }
 }

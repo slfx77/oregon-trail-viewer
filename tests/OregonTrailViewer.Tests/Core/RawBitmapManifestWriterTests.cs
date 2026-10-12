@@ -23,7 +23,7 @@ public sealed class RawBitmapManifestWriterTests : IDisposable
     public void Write_PeContainer_ClassifiesShopBackdropsAsRegistered()
     {
         var dll = FindContainer("OTWIN32", "OREGON32.DLL");
-        if (dll is null) return;
+        Assert.SkipUnless(dll is not null, "The required game corpus fixture is unavailable.");
 
         var path = RawBitmapManifestWriter.Write(dll, _outputRoot);
         var rows = File.ReadAllLines(path);
@@ -42,10 +42,12 @@ public sealed class RawBitmapManifestWriterTests : IDisposable
         // Oregon32.exe; whichever binary actually contains a given id should
         // keep the legacy cut_content status with the registry's slug intact.
         var hits = 0;
+        var containers = 0;
         foreach (var binary in new[] { "OREGON32.DLL", "Oregon32.exe" })
         {
             var path = FindContainer("OTWIN32", binary);
             if (path is null) continue;
+            containers++;
             var manifest = RawBitmapManifestWriter.Write(path, _outputRoot);
             var rows = File.ReadAllLines(manifest);
 
@@ -66,6 +68,7 @@ public sealed class RawBitmapManifestWriterTests : IDisposable
 
         // We need to have found at least one review-candidate row across both
         // binaries — otherwise the classifier isn't doing its job.
+        Assert.SkipWhen(containers == 0, "The private Oregon Trail PE corpus is not installed.");
         Assert.True(hits > 0, "no cut_content rows surfaced in either PE binary");
     }
 
@@ -73,7 +76,7 @@ public sealed class RawBitmapManifestWriterTests : IDisposable
     public void Write_PeContainer_RecognizesDescriptorReferencedBitmaps()
     {
         var dll = FindContainer("OTWIN32", "OREGON32.DLL");
-        if (dll is null) return;
+        Assert.SkipUnless(dll is not null, "The required game corpus fixture is unavailable.");
 
         var path = RawBitmapManifestWriter.Write(dll, _outputRoot);
         var rows = File.ReadAllLines(path);
@@ -86,7 +89,7 @@ public sealed class RawBitmapManifestWriterTests : IDisposable
     public void Write_PeContainer_CountsAreReasonable()
     {
         var dll = FindContainer("OTWIN32", "OREGON32.DLL");
-        if (dll is null) return;
+        Assert.SkipUnless(dll is not null, "The required game corpus fixture is unavailable.");
 
         var path = RawBitmapManifestWriter.Write(dll, _outputRoot);
         var rows = File.ReadAllLines(path).Skip(1).ToList();
@@ -108,7 +111,7 @@ public sealed class RawBitmapManifestWriterTests : IDisposable
     public void Write_NeContainer_ProducesManifestWithTextRows()
     {
         var dll = FindContainer("OTWIN", "OREGONSP.DLL");
-        if (dll is null) return;
+        Assert.SkipUnless(dll is not null, "The required game corpus fixture is unavailable.");
 
         var path = RawBitmapManifestWriter.Write(dll, _outputRoot);
         var rows = File.ReadAllLines(path);
@@ -128,7 +131,7 @@ public sealed class RawBitmapManifestWriterTests : IDisposable
         // + category so the manifest distinguishes them from heuristic-only
         // text rows.
         var path = FindContainer(subdir, filename);
-        if (path is null) return;
+        Assert.SkipUnless(path is not null, "The required game corpus fixture is unavailable.");
 
         var manifest = RawBitmapManifestWriter.Write(path, _outputRoot);
         var rows = File.ReadAllLines(manifest);
@@ -154,7 +157,7 @@ public sealed class RawBitmapManifestWriterTests : IDisposable
     public void Write_Resource00C8_ClassifiesWaveAudioSupportFlag(string subdir, string filename)
     {
         var dll = FindContainer(subdir, filename);
-        if (dll is null) return;
+        Assert.SkipUnless(dll is not null, "The required game corpus fixture is unavailable.");
 
         var path = RawBitmapManifestWriter.Write(dll, _outputRoot);
         var row = File.ReadLines(path).FirstOrDefault(r => r.StartsWith("0x00C8,", StringComparison.Ordinal));
@@ -168,7 +171,7 @@ public sealed class RawBitmapManifestWriterTests : IDisposable
     public void Write_HeaderRowMatchesSchema()
     {
         var dll = FindContainer("OTWIN32", "OREGON32.DLL");
-        if (dll is null) return;
+        Assert.SkipUnless(dll is not null, "The required game corpus fixture is unavailable.");
 
         var path = RawBitmapManifestWriter.Write(dll, _outputRoot);
         var header = File.ReadLines(path).First();
@@ -181,7 +184,7 @@ public sealed class RawBitmapManifestWriterTests : IDisposable
     {
         var dll = FindContainer("OTWIN32", "OREGON32.DLL");
         var exe = FindContainer("OTWIN32", "Oregon32.exe");
-        if (dll is null || exe is null) return;
+        Assert.SkipUnless(dll is not null && exe is not null, "The required PE corpus fixtures are unavailable.");
 
         var dllManifest = RawBitmapManifestWriter.Write(dll, _outputRoot);
         var exeManifest = RawBitmapManifestWriter.Write(exe, _outputRoot);

@@ -24,9 +24,8 @@ public sealed class CursorConverterTests : IDisposable
     [Fact]
     public void Convert_RealRifleCursor_Writes32x32Png()
     {
-        if (!OperatingSystem.IsWindows()) return;
         var dll = FindOregon32Dll();
-        if (dll is null) return;
+        Assert.SkipUnless(dll is not null, "The required game corpus fixture is unavailable.");
 
         var node = new ScanNode(NodeKind.Cursor, "Cursor 0x0960", dll)
         {

@@ -31,16 +31,18 @@ namespace OregonTrailViewer.Core.Converters;
 /// </summary>
 public static class RawBitmapManifestWriter
 {
-    public static string Write(string containerPath, string outputRoot)
+    public static string Write(string containerPath, string outputRoot, ushort? languageId = null)
     {
         ArgumentException.ThrowIfNullOrEmpty(containerPath);
         ArgumentException.ThrowIfNullOrEmpty(outputRoot);
 
-        using var module = ResourceContainer.Load(containerPath);
+        using var module = ResourceContainer.Load(containerPath, languageId);
         var registry = module.Format == ContainerFormat.Ne
             ? NeRawBitmapRegistry.Instance
             : PeRawBitmapRegistry.Instance;
-        var entries = module.EnumerateResources();
+        var entries = module.EnumerateResources().GroupBy(e => (e.Type, e.Name))
+            .Select(group => group.OrderBy(e => LanguageRank(e.LanguageId, languageId))
+                .ThenBy(e => e.LanguageId).First()).ToArray();
 
         var descriptorReferencedIds = CollectDescriptorReferencedIds(module, entries);
         var rcdataEntries = entries
@@ -74,6 +76,12 @@ public static class RawBitmapManifestWriter
         }
 
         return outPath;
+    }
+
+    private static int LanguageRank(ushort? actual, ushort? preferred)
+    {
+        if (actual == preferred) return 0;
+        return actual == 0 ? 1 : 2;
     }
 
     private static ManifestRow ClassifyNamedEntry(
@@ -124,7 +132,7 @@ public static class RawBitmapManifestWriter
         IRawBitmapRegistry registry,
         HashSet<ushort> descriptorReferencedIds)
     {
-        var size = module.GetResourceSize(entry.Type.Id, entry.Name.Id);
+        var size = module.GetResourceSize(entry);
 
         if (descriptorReferencedIds.Contains(entry.Name.Id))
         {

@@ -14,6 +14,7 @@ public partial class App : Application
     public new static App Current => (App)Application.Current;
 
     public Window? MainWindow { get; private set; }
+    public static string? StartupSource { get; set; }
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {

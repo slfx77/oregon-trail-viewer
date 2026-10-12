@@ -14,6 +14,7 @@ namespace OregonTrailViewer.Core.Converters;
 /// </summary>
 public static class RcDataTextConverter
 {
+    static RcDataTextConverter() => Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
     public static ConversionResult Convert(ScanNode node, string outputRoot)
     {
         ArgumentNullException.ThrowIfNull(node);
@@ -54,7 +55,7 @@ public static class RcDataTextConverter
             {
                 writer.WriteLine(string.Create(
                     CultureInfo.InvariantCulture,
-                    $"0x{id:X4},{CsvEscape(label)},{CsvEscape(text)}"));
+                    $"{CsvEscape(id)},{CsvEscape(label)},{CsvEscape(text)}"));
             }
 
             return [.. nodes.Select(n => ConversionResult.Ok(n, outPath))];
@@ -73,36 +74,36 @@ public static class RcDataTextConverter
             throw new InvalidOperationException("Not an RCDATA text payload");
         }
 
-        if (node.ResourceTypeId is not int typeId || node.ResourceNameId is not int nameId)
+        if (node.ResourceIdentity is null)
         {
             throw new InvalidOperationException("Missing resource type/name ids");
         }
 
-        using var module = ResourceContainer.Load(node.FilePath);
-        return DecodeText(module, (ushort)typeId, (ushort)nameId);
+        using var module = ResourceContainer.Load(node.FilePath, node.ResourceLanguageId);
+        return DecodeText(module, node.ResourceIdentity!.Value);
     }
 
-    private static List<(int Id, string Label, string Text)> LoadAllText(IReadOnlyList<ScanNode> nodes)
+    private static List<(string Id, string Label, string Text)> LoadAllText(IReadOnlyList<ScanNode> nodes)
     {
-        using var module = ResourceContainer.Load(nodes[0].FilePath);
-        var rows = new List<(int Id, string Label, string Text)>();
+        using var module = ResourceContainer.Load(nodes[0].FilePath, nodes[0].ResourceLanguageId);
+        var rows = new List<(string Id, string Label, string Text)>();
         foreach (var node in nodes.OrderBy(n => n.ResourceNameId ?? 0))
         {
-            if (node.ResourceTypeId is not int typeId || node.ResourceNameId is not int nameId)
+            if (node.ResourceIdentity is null)
             {
                 continue;
             }
 
-            var text = DecodeText(module, (ushort)typeId, (ushort)nameId);
-            rows.Add((nameId, node.DisplayName, text));
+            var text = DecodeText(module, node.ResourceIdentity!.Value);
+            rows.Add((node.ResourceNameString ?? $"0x{node.ResourceNameId:X4}", node.DisplayName, text));
         }
 
         return rows;
     }
 
-    private static string DecodeText(IResourceContainer module, ushort typeId, ushort nameId)
+    private static string DecodeText(IResourceContainer module, ResourceEntry entry)
     {
-        var bytes = module.LoadResource(typeId, nameId);
+        var bytes = module.LoadResourceBytesById(entry);
         // Trim trailing zeros (NE allocations always pad up to a sector
         // boundary; the engine treats the first NUL as end-of-string).
         var len = bytes.Length;

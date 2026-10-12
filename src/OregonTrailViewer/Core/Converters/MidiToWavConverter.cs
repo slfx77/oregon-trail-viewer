@@ -1,98 +1,114 @@
 using System.Buffers.Binary;
 using MeltySynth;
+using OregonTrailViewer.Core.Dls;
 
 namespace OregonTrailViewer.Core.Converters;
 
+/// <summary>Renders MIDI to stereo PCM using bounded sample buffers and a caller-selected bank.</summary>
 public static class MidiToWavConverter
 {
     private const int SampleRate = 44100;
+    internal const int BlockFrames = 4096;
 
-    public static ConversionResult Convert(ScanNode node, string outputRoot)
+    /// <summary>Renders with the local Windows bank, preserving the GUI's default behavior.</summary>
+    public static ConversionResult Convert(ScanNode node, string outputRoot) => Convert(node, outputRoot, new MidiRenderOptions());
+
+    internal static ConversionResult Convert(ScanNode node, string outputRoot, SoundFontCache cache) =>
+        ConvertCore(node, outputRoot, () => new SoundFont(cache.GetOrCreate()), default);
+
+    /// <summary>Renders with an explicit SF2 or DLS bank; cancellation leaves no incomplete WAV.</summary>
+    public static ConversionResult Convert(ScanNode node, string outputRoot, MidiRenderOptions options,
+        CancellationToken cancellationToken = default)
     {
-        return Convert(node, outputRoot, SoundFontCache.DefaultInstance);
+        ArgumentNullException.ThrowIfNull(options);
+        if (options.SoundFontPath is not null && options.DlsPath is not null)
+            throw new ArgumentException("Specify either a SoundFont or a DLS bank, not both.", nameof(options));
+        return ConvertCore(node, outputRoot, () => LoadBank(options), cancellationToken);
     }
 
-    internal static ConversionResult Convert(ScanNode node, string outputRoot, SoundFontCache cache)
+    private static SoundFont LoadBank(MidiRenderOptions options)
+    {
+        if (options.SoundFontPath is { } sf2) return new SoundFont(sf2);
+        if (options.DlsPath is { } dls)
+        {
+            var bytes = DlsToSf2Converter.Convert(DownloadableSounds.Load(dls));
+            using var stream = new MemoryStream(bytes, false);
+            return new SoundFont(stream);
+        }
+        if (!OperatingSystem.IsWindows())
+            throw new InvalidOperationException("MIDI rendering requires --soundfont <bank.sf2> or --dls <bank.dls> on this platform.");
+        return new SoundFont(SoundFontCache.DefaultInstance.GetOrCreate());
+    }
+
+    private static ConversionResult ConvertCore(ScanNode node, string outputRoot, Func<SoundFont> loadBank,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(node);
         ArgumentException.ThrowIfNullOrEmpty(outputRoot);
-        ArgumentNullException.ThrowIfNull(cache);
-
-        if (node.Kind != NodeKind.LooseMid)
-        {
-            return ConversionResult.Fail(node, "Not a MIDI file");
-        }
-
-        string soundFontPath;
+        cancellationToken.ThrowIfCancellationRequested();
+        if (node.Kind != NodeKind.LooseMid) return ConversionResult.Fail(node, "Not a MIDI file");
+        string? temporary = null;
         try
         {
-            soundFontPath = cache.GetOrCreate();
+            var bank = loadBank();
+            cancellationToken.ThrowIfCancellationRequested();
+            var midi = new MidiFile(node.FilePath);
+            var sequencer = new MidiFileSequencer(new Synthesizer(bank, new SynthesizerSettings(SampleRate)));
+            sequencer.Play(midi, false);
+            var frames = checked((long)Math.Ceiling(midi.Length.TotalSeconds * SampleRate));
+            if (frames < 0 || frames > (uint.MaxValue - 36L) / 4)
+                throw new InvalidDataException("Rendered MIDI exceeds the RIFF WAVE size limit.");
+            var directory = Path.Combine(outputRoot, "audio");
+            Directory.CreateDirectory(directory);
+            var output = Path.Combine(directory, Path.GetFileNameWithoutExtension(node.FilePath) + ".wav");
+            temporary = output + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write))
+                WriteWave(stream, sequencer, frames, cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+            File.Move(temporary, output, true);
+            return ConversionResult.Ok(node, output);
         }
-        catch (Exception ex)
-        {
-            return ConversionResult.Fail(node, $"SoundFont unavailable: {ex.Message}");
-        }
-
-        try
-        {
-            var outDir = Path.Combine(outputRoot, "audio");
-            Directory.CreateDirectory(outDir);
-            var outName = Path.GetFileNameWithoutExtension(node.FilePath) + ".wav";
-            var outPath = Path.Combine(outDir, outName);
-
-            var soundFont = new SoundFont(soundFontPath);
-            var synthSettings = new SynthesizerSettings(SampleRate);
-            var sequencer = new MidiFileSequencer(new Synthesizer(soundFont, synthSettings));
-            var midiFile = new MidiFile(node.FilePath);
-            sequencer.Play(midiFile, false);
-
-            var totalSamples = (int)Math.Ceiling(midiFile.Length.TotalSeconds * SampleRate);
-            var left = new float[totalSamples];
-            var right = new float[totalSamples];
-            sequencer.Render(left, right);
-
-            WriteWav(outPath, left, right, SampleRate);
-            return ConversionResult.Ok(node, outPath);
-        }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
             return ConversionResult.Fail(node, ex.Message);
         }
+        finally
+        {
+            if (temporary is not null && File.Exists(temporary)) File.Delete(temporary);
+        }
     }
 
-    private static void WriteWav(string path, float[] left, float[] right, int sampleRate)
+    /// <summary>Streams interleaved PCM while retaining at most one block of rendered samples.</summary>
+    internal static void WriteWave(Stream stream, IAudioRenderer renderer, long frames, CancellationToken cancellationToken)
     {
-        var sampleCount = left.Length;
-        var byteCount = sampleCount * 2 * 2;
-        var fileSize = 44 + byteCount;
-
-        using var stream = File.Create(path);
-        using var writer = new BinaryWriter(stream);
-
-        writer.Write("RIFF"u8.ToArray());
-        writer.Write(fileSize - 8);
-        writer.Write("WAVE"u8.ToArray());
-
-        writer.Write("fmt "u8.ToArray());
+        if (frames < 0 || frames > (uint.MaxValue - 36L) / 4) throw new ArgumentOutOfRangeException(nameof(frames));
+        using var writer = new BinaryWriter(stream, System.Text.Encoding.UTF8, true);
+        writer.Write("RIFF"u8);
+        writer.Write((uint)(36 + frames * 4));
+        writer.Write("WAVEfmt "u8);
         writer.Write(16);
         writer.Write((short)1);
         writer.Write((short)2);
-        writer.Write(sampleRate);
-        writer.Write(sampleRate * 4);
+        writer.Write(SampleRate);
+        writer.Write(SampleRate * 4);
         writer.Write((short)4);
         writer.Write((short)16);
-
-        writer.Write("data"u8.ToArray());
-        writer.Write(byteCount);
-
-        Span<byte> buffer = stackalloc byte[4];
-        for (var i = 0; i < sampleCount; i++)
+        writer.Write("data"u8);
+        writer.Write((uint)(frames * 4));
+        var left = new float[BlockFrames];
+        var right = new float[BlockFrames];
+        var pcm = new byte[BlockFrames * 4];
+        for (long completed = 0; completed < frames; completed += BlockFrames)
         {
-            var l = (short)Math.Clamp(left[i] * 32767f, short.MinValue, short.MaxValue);
-            var r = (short)Math.Clamp(right[i] * 32767f, short.MinValue, short.MaxValue);
-            BinaryPrimitives.WriteInt16LittleEndian(buffer[..2], l);
-            BinaryPrimitives.WriteInt16LittleEndian(buffer[2..], r);
-            writer.Write(buffer);
+            cancellationToken.ThrowIfCancellationRequested();
+            var count = (int)Math.Min(BlockFrames, frames - completed);
+            renderer.Render(left.AsSpan(0, count), right.AsSpan(0, count));
+            for (var i = 0; i < count; i++)
+            {
+                BinaryPrimitives.WriteInt16LittleEndian(pcm.AsSpan(i * 4), (short)Math.Clamp(left[i] * 32767f, short.MinValue, short.MaxValue));
+                BinaryPrimitives.WriteInt16LittleEndian(pcm.AsSpan(i * 4 + 2), (short)Math.Clamp(right[i] * 32767f, short.MinValue, short.MaxValue));
+            }
+            writer.Write(pcm.AsSpan(0, count * 4));
         }
     }
 }

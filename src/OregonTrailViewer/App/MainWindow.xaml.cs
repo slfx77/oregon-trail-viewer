@@ -1,19 +1,59 @@
+using Slfx77.Multitool.WinUI.Browsing;
+using Slfx77.Multitool.WinUI.Localization;
+using Slfx77.Multitool.WinUI.Settings;
+using System.Globalization;
+using System.Text.Json;
 using Windows.Graphics;
-using Windows.UI;
-using Microsoft.UI;
-using Microsoft.UI.Composition.SystemBackdrops;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
-using Microsoft.UI.Xaml.Media;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Automation;
+using OregonTrailViewer.Core;
+using OregonTrailViewer.Core.Browsing;
+using OregonTrailViewer.Core.Localization;
+using Slfx77.Multitool.Core.Localization;
+using Slfx77.Multitool.Core.Settings;
+using Slfx77.Multitool.WinUI.Controls;
 
 namespace OregonTrailViewer;
 
-public sealed partial class MainWindow : Window
+public sealed partial class MainWindow : Window, IAsyncDisposable
 {
+    private Slfx77.Multitool.WinUI.Shell.WindowChrome? _windowChrome;
+
+    /// <summary>The shared navigation owning implemented application destinations.</summary>
+    private NavigationView NavView => ApplicationFrame.Navigation;
+    /// <summary>The retained root used for theme and lifecycle bindings.</summary>
+    private FrameworkElement WindowRoot => ApplicationFrame;
+    /// <summary>The shared status display for the application's current operation.</summary>
+    private TextBlock GlobalStatusTextBlock => ApplicationFrame.StatusElement;
+
+
+    private static readonly JsonSerializerOptions MetadataJson = new() { WriteIndented = true };
+    private ThemeLanguageSettings? _sharedSettings;
+    private readonly DisplayLanguage _displayLanguage = new(AppStrings.Create);
+    private NavigationViewItem? _exploreItem;
+    private readonly ListView _catalog = new() { DisplayMemberPath = nameof(AssetCatalogEntry.Id) };
+    private readonly TextBox _metadata = new() { IsReadOnly = true, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap };
+    private readonly SourceToolbar _sourceToolbar = new();
+    private ExploreShell? _shell;
+    private FrameworkElement? _settingsPage;
+    private NavigationViewItem? _settingsItem;
+    private AppBarButton? _refreshButton;
+    private bool _closed;
+    private readonly Slfx77.Multitool.WinUI.Shell.WindowLifetime _lifetime;
+    public ExploreWorkspace Workspace { get; } = new();
+    /// <summary>The display service owned by this window.</summary>
+    public DisplayLanguage DisplayLanguage => _displayLanguage;
+    /// <summary>The common controller shared by this window's persistent controls.</summary>
+    public LocalizationController Localization { get; }
     public MainWindow()
     {
         Instance = this;
+        Localization = new LocalizationController(_displayLanguage);
         InitializeComponent();
+        ApplicationFrame.BindLocalization(Localization);
+        Slfx77.Multitool.WinUI.Localization.Localization.SetContext(WindowRoot, Localization);
 
         var appWindow = AppWindow;
         appWindow.Resize(new SizeInt32(1280, 820));
@@ -32,68 +72,190 @@ public sealed partial class MainWindow : Window
                 (displayArea.WorkArea.Height - appWindow.Size.Height) / 2));
         }
 
-        TrySetMicaBackdrop();
-        SetupTitleBar();
+        _windowChrome = new Slfx77.Multitool.WinUI.Shell.WindowChrome(this, ApplicationFrame);
+
+        BuildShell();
+        _displayLanguage.Changed += OnDisplayLanguageChanged;
+        RefreshLocalization();
+        Workspace.Changed += OnSourceChanged;
+        WindowRoot.Loaded += OnLoaded;
+        _lifetime = new Slfx77.Multitool.WinUI.Shell.WindowLifetime(
+            this, ApplicationFrame, DisposeCoreAsync,
+            exception => System.Diagnostics.Trace.TraceError("Window cleanup failed: {0}", exception));
     }
 
     public static MainWindow? Instance { get; private set; }
+    /// <summary>Displays an exact caller-provided value that is not a localization key.</summary>
+    public void SetStatus(string message) => SetStatus(LocalizedMessage.FromText(message));
 
-    public void SetStatus(string message) => GlobalStatusTextBlock.Text = message;
-
-    private void TrySetMicaBackdrop()
+    /// <summary>Retains a display message so a language change can update an existing status.</summary>
+    internal void SetStatus(LocalizedMessage message)
     {
-        if (MicaController.IsSupported())
+        Localization.Bind(GlobalStatusTextBlock, TextBlock.TextProperty, message.Render);
+    }
+
+    /// <summary>Displays a resource-keyed status with stable source values supplied as arguments.</summary>
+    private void SetLocalizedStatus(string key, params object?[] arguments) =>
+        SetStatus(LocalizedMessage.FromKey(key, arguments));
+
+    /// <summary>Mounts persistent Explore views in left navigation with one source toolbar.</summary>
+    private void BuildShell()
+    {
+        Title = _displayLanguage.GetString("Application.Title");
+        ApplicationFrame.Title = Title;
+        ShellHost.Children.Remove(BatchConverterPageContent);
+        var shell = new ExploreShell { AssetsContent = BatchConverterPageContent };
+        _shell = shell;
+        shell.SetViewAvailable("maps", false);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(_catalog, "Explore.Catalog");
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(_metadata, "Explore.Metadata");
+        var data = new Grid { ColumnSpacing = 8 };
+        data.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        data.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        data.Children.Add(_catalog);
+        Grid.SetColumn(_metadata, 1); data.Children.Add(_metadata);
+        _catalog.SelectionChanged += (_, _) => _metadata.Text = _catalog.SelectedItem is AssetCatalogEntry entry
+            ? JsonSerializer.Serialize(entry, MetadataJson) : "";
+        shell.DataContent = data;
+        _sourceToolbar.Margin = new Thickness(0, 0, 0, 8);
+        _sourceToolbar.SetLocalization(Localization, "Source.Empty");
+        _sourceToolbar.AddCommand("Source.OpenFolder", "Explore.OpenFolder", new SymbolIcon(Symbol.OpenFile), OpenFolder_Click);
+        _sourceToolbar.AddCommand("Source.OpenFile", "Explore.OpenFile", new SymbolIcon(Symbol.Library), OpenFile_Click);
+        _refreshButton = _sourceToolbar.AddCommand("Source.Refresh", "Explore.Refresh", new SymbolIcon(Symbol.Refresh), Refresh_Click);
+        _refreshButton.IsEnabled = false;
+        shell.SourceHeader = _sourceToolbar;
+        ShellHost.Children.Add(shell);
+        var explore = ApplicationFrame.ExploreNavigationItem;
+        foreach (var item in shell.NavigationItems) explore.MenuItems.Add(item);
+        _exploreItem = explore;
+        _settingsItem = ApplicationFrame.SettingsNavigationItem;
+        _settingsPage = BuildSettingsPage();
+        _settingsPage.Visibility = Visibility.Collapsed;
+        ShellHost.Children.Add(_settingsPage);
+        NavView.SelectionChanged += OnNavigationChanged;
+        NavView.SelectedItem = shell.SelectedNavigationItem;
+    }
+
+    /// <summary>Shows the selected persistent view without recreating previews or changing the source.</summary>
+    private void OnNavigationChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
+    {
+        if (_shell is null || _settingsPage is null) return;
+        if (_shell.TrySelectView(args.SelectedItem))
         {
-            SystemBackdrop = new MicaBackdrop { Kind = MicaKind.BaseAlt };
+            _shell.Visibility = Visibility.Visible;
+            _settingsPage.Visibility = Visibility.Collapsed;
         }
-        else if (DesktopAcrylicController.IsSupported())
+        else if (ReferenceEquals(args.SelectedItem, _settingsItem))
         {
-            SystemBackdrop = new DesktopAcrylicBackdrop();
+            _shell.Visibility = Visibility.Collapsed;
+            _settingsPage.Visibility = Visibility.Visible;
         }
     }
 
-    private void SetupTitleBar()
+    /// <summary>Loads persisted preferences and applies the display language to the mounted controls.</summary>
+    private async void OnLoaded(object sender, RoutedEventArgs args)
     {
-        ExtendsContentIntoTitleBar = true;
-        SetTitleBar(AppTitleBar);
-        AppWindow.TitleBar.IconShowOptions = IconShowOptions.HideIconAndSystemMenu;
-        UpdateCaptionButtonColors();
-
-        if (Content is FrameworkElement root)
+        WindowRoot.Loaded -= OnLoaded;
+        try
         {
-            root.ActualThemeChanged += (_, _) => UpdateCaptionButtonColors();
+            if (_sharedSettings is not null) await _sharedSettings.InitializeAsync();
+            if (_closed) return;
+            if (App.StartupSource is { } input) await Workspace.OpenAsync(input);
         }
+        catch (Exception ex) { if (!_closed) SetLocalizedStatus("Settings.Error", ex.Message); }
     }
 
-    private void UpdateCaptionButtonColors()
+    private async void OpenFolder_Click(object sender, RoutedEventArgs args)
     {
-        var titleBar = AppWindow.TitleBar;
-        if (titleBar is null) return;
-
-        var isDark = (Content as FrameworkElement)?.ActualTheme == ElementTheme.Dark
-                     || ((Content as FrameworkElement)?.ActualTheme == ElementTheme.Default
-                         && Application.Current.RequestedTheme == ApplicationTheme.Dark);
-
-        if (isDark)
-        {
-            titleBar.ButtonForegroundColor = Colors.White;
-            titleBar.ButtonHoverForegroundColor = Colors.White;
-            titleBar.ButtonHoverBackgroundColor = Color.FromArgb(0x20, 0xFF, 0xFF, 0xFF);
-            titleBar.ButtonPressedForegroundColor = Color.FromArgb(0xC0, 0xFF, 0xFF, 0xFF);
-            titleBar.ButtonPressedBackgroundColor = Color.FromArgb(0x10, 0xFF, 0xFF, 0xFF);
-            titleBar.ButtonInactiveForegroundColor = Color.FromArgb(0x80, 0xFF, 0xFF, 0xFF);
-        }
-        else
-        {
-            titleBar.ButtonForegroundColor = Colors.Black;
-            titleBar.ButtonHoverForegroundColor = Colors.Black;
-            titleBar.ButtonHoverBackgroundColor = Color.FromArgb(0x20, 0x00, 0x00, 0x00);
-            titleBar.ButtonPressedForegroundColor = Color.FromArgb(0xC0, 0x00, 0x00, 0x00);
-            titleBar.ButtonPressedBackgroundColor = Color.FromArgb(0x10, 0x00, 0x00, 0x00);
-            titleBar.ButtonInactiveForegroundColor = Color.FromArgb(0x80, 0x00, 0x00, 0x00);
-        }
-
-        titleBar.ButtonBackgroundColor = Colors.Transparent;
-        titleBar.ButtonInactiveBackgroundColor = Colors.Transparent;
+        try { var path = await FolderPickerHelper.PickFolderAsync(); if (path is not null && !_closed) await Workspace.OpenAsync(path, refresh: true); }
+        catch (Exception ex) { if (!_closed) SetLocalizedStatus("Source.Error", ex.Message); }
     }
+
+    private async void OpenFile_Click(object sender, RoutedEventArgs args)
+    {
+        try { var path = await FolderPickerHelper.PickFileAsync(); if (path is not null && !_closed) await Workspace.OpenAsync(path, refresh: true); }
+        catch (Exception ex) { if (!_closed) SetLocalizedStatus("Source.Error", ex.Message); }
+    }
+
+    private async void Refresh_Click(object sender, RoutedEventArgs args)
+    {
+        try { if (Workspace.Input is { } path) await Workspace.OpenAsync(path, refresh: true); }
+        catch (Exception ex) { if (!_closed) SetLocalizedStatus("Source.Error", ex.Message); }
+    }
+
+    private async void OnSourceChanged(object? sender, EventArgs args)
+    {
+        await using var lease = Workspace.Session.AcquireCurrent();
+        if (lease is null) return;
+        var snapshot = lease.Snapshot;
+        try
+        {
+            _sourceToolbar.SourcePath = Workspace.Input ?? "";
+            if (_refreshButton is not null) _refreshButton.IsEnabled = true;
+            _catalog.ItemsSource = null;
+            _metadata.Text = "";
+            BatchConverterPageContent.ResetSource(snapshot);
+            SetLocalizedStatus("Source.Scanning");
+            var selection = await ScanCheckSelection.CreateAsync(snapshot, snapshot.CancellationToken);
+            if (_closed || !Workspace.Session.IsCurrent(snapshot)) return;
+            var content = selection.Content;
+            _catalog.ItemsSource = content.Catalog;
+            BatchConverterPageContent.SetSelection(selection);
+            SetLocalizedStatus("Source.Loaded", content.Catalog.Count);
+        }
+        catch (OperationCanceledException) when (snapshot.CancellationToken.IsCancellationRequested) { return; }
+        catch (Exception ex) { if (!_closed && Workspace.Session.IsCurrent(snapshot)) SetLocalizedStatus("Source.Error", ex.Message); }
+    }
+
+    /// <summary>Drains retained owners through the shared window lifetime before native destruction.</summary>
+    public ValueTask DisposeAsync() => _lifetime.DisposeAsync();
+    /// <summary>Drains page operations before its source, then attempts settings and presentation owner cleanup.</summary>
+    private async Task DisposeCoreAsync()
+    {
+        _closed = true;
+        Workspace.Changed -= OnSourceChanged;
+        _displayLanguage.Changed -= OnDisplayLanguageChanged;
+        List<Exception> failures = [];
+        try { await BatchConverterPageContent.DisposeAsync(); }
+        catch (Exception exception) { failures.Add(exception); }
+        try { await Workspace.DisposeAsync(); }
+        catch (Exception exception) { failures.Add(exception); }
+        try { if (_sharedSettings is not null) await _sharedSettings.DisposeAsync(); }
+        catch (Exception exception) { failures.Add(exception); }
+        try { _windowChrome?.Dispose(); }
+        catch (Exception exception) { failures.Add(exception); }
+        try { Localization.Dispose(); }
+        catch (Exception exception) { failures.Add(exception); }
+        Instance = null;
+        if (failures.Count > 0) throw new AggregateException("Window owner cleanup failed.", failures);
+    }
+    /// <summary>Mounts the same settings control used by all Multitool windows.</summary>
+    /// <returns>The retained common settings view.</returns>
+    private ThemeLanguageSettings BuildSettingsPage()
+        => _sharedSettings = new ThemeLanguageSettings(Localization, ViewerPreferences.ApplicationId, WindowRoot);
+
+    /// <summary>Refreshes existing labels when the display-language controller publishes a new catalog.</summary>
+    private void OnDisplayLanguageChanged(object? sender, EventArgs args)
+    {
+        if (!_closed) RefreshLocalization();
+    }
+
+    /// <summary>Updates captions and accessibility text while retaining views, source, selections and preview players.</summary>
+    private void RefreshLocalization()
+    {
+        Title = _displayLanguage.GetString("Application.Title");
+        ApplicationFrame.Title = Title;
+        var shared = SharedStrings.Create(_displayLanguage.Culture, _displayLanguage.IsPseudoLocalized);
+        _shell?.RefreshLocalization(shared);
+        if (_exploreItem is not null)
+        {
+            _exploreItem.Content = shared.GetString("Explore.Title");
+            AutomationProperties.SetName(_exploreItem, shared.GetString("Explore.Title"));
+        }
+        _sourceToolbar.SourcePath = Workspace.Input ?? "";
+        AutomationProperties.SetName(_catalog, _displayLanguage.GetString("Data.Catalog"));
+        AutomationProperties.SetName(_metadata, _displayLanguage.GetString("Data.Metadata"));
+        BatchConverterPageContent.RefreshLocalization(_displayLanguage);
+    }
+
 }

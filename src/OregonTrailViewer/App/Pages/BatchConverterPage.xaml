@@ -6,13 +6,16 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:controls="using:Microsoft.UI.Xaml.Controls"
     xmlns:toolkit="using:CommunityToolkit.WinUI.Controls"
-    xmlns:local="using:OregonTrailViewer">
+    xmlns:local="using:OregonTrailViewer"
+    xmlns:sharedControls="using:Slfx77.Multitool.WinUI.Controls"
+    xmlns:images="using:Slfx77.Multitool.WinUI.Images"
+    xmlns:playback="using:Slfx77.Multitool.WinUI.Playback">
 
     <UserControl.Resources>
         <local:BoolToVisibilityConverter x:Key="BoolToVisibility" />
     </UserControl.Resources>
 
-    <Grid Padding="16" VerticalAlignment="Stretch">
+    <Grid VerticalAlignment="Stretch">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
@@ -22,18 +25,18 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <StackPanel Grid.Row="0" Margin="0,0,0,12">
+        <StackPanel Grid.Row="0" Margin="0,0,0,12" Visibility="Collapsed">
             <TextBlock
-                Text="Oregon Trail Converter"
+                x:Name="PageTitleText"
                 Style="{StaticResource SubtitleTextBlockStyle}" />
             <TextBlock
                 Margin="0,4,0,0"
-                Text="Select a game folder. Supported files and resources are auto-detected. Check the items you want and click Batch Convert."
+                x:Name="PageInstructionsText"
                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                 TextWrapping="Wrap" />
         </StackPanel>
 
-        <Grid Grid.Row="1" Margin="0,0,0,12" ColumnSpacing="8">
+        <Grid Grid.Row="1" Margin="0,0,0,12" ColumnSpacing="8" Visibility="Collapsed">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto" />
                 <ColumnDefinition Width="*" />
@@ -41,14 +44,12 @@
             </Grid.ColumnDefinitions>
             <Button
                 Grid.Column="0"
-                Content="Open Game Folder..."
-                Style="{StaticResource AccentButtonStyle}"
-                Click="OpenGameFolder_Click" />
+                x:Name="LegacyOpenFolderButton"
+                Style="{StaticResource AccentButtonStyle}" />
             <TextBox
                 Grid.Column="1"
                 x:Name="GameFolderPathText"
-                IsReadOnly="True"
-                PlaceholderText="No game folder selected" />
+                IsReadOnly="True" />
             <TextBlock
                 Grid.Column="2"
                 x:Name="SummaryText"
@@ -56,132 +57,68 @@
                 Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
         </Grid>
 
-        <Border
-            Grid.Row="2"
-            Margin="0,0,0,12"
-            Padding="8"
-            CornerRadius="8"
-            Background="{ThemeResource CardBackgroundFillColorDefaultBrush}">
+        <Border Grid.Row="2" Margin="0,0,0,12" Padding="8"
+                Style="{StaticResource MultitoolCardBorderStyle}">
             <Grid ColumnSpacing="8">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
-                <TextBlock
-                    Grid.Column="0"
-                    Text="Filters:"
-                    VerticalAlignment="Center"
-                    FontWeight="SemiBold" />
-                <toolkit:WrapPanel
-                    Grid.Column="1"
-                    Orientation="Horizontal"
-                    HorizontalSpacing="8"
-                    VerticalSpacing="8"
-                    VerticalAlignment="Center">
-                    <toolkit:WrapPanel.Resources>
-                        <SolidColorBrush x:Key="ToggleButtonBackgroundChecked"
-                                         Color="{ThemeResource ControlFillColorSecondary}" />
-                        <SolidColorBrush x:Key="ToggleButtonBackgroundCheckedPointerOver"
-                                         Color="{ThemeResource ControlFillColorSecondary}" />
-                        <SolidColorBrush x:Key="ToggleButtonBackgroundCheckedPressed"
-                                         Color="{ThemeResource ControlFillColorTertiary}" />
-                        <SolidColorBrush x:Key="ToggleButtonForegroundChecked"
-                                         Color="{ThemeResource TextFillColorPrimary}" />
-                        <SolidColorBrush x:Key="ToggleButtonForegroundCheckedPointerOver"
-                                         Color="{ThemeResource TextFillColorPrimary}" />
-                        <SolidColorBrush x:Key="ToggleButtonForegroundCheckedPressed"
-                                         Color="{ThemeResource TextFillColorPrimary}" />
-                    </toolkit:WrapPanel.Resources>
-                    <ToggleButton
-                        x:Name="BitmapFilterToggle"
-                        Content="Bitmaps"
-                        IsChecked="True"
-                        Click="TypeFilter_Click"
-                        Tag="BitmapDescriptor" />
-                    <ToggleButton
-                        x:Name="RawBitmapFilterToggle"
-                        Content="Raw Bitmaps"
-                        IsChecked="True"
-                        Click="TypeFilter_Click"
-                        Tag="RawBitmap" />
-                    <ToggleButton
-                        x:Name="StandardBitmapFilterToggle"
-                        Content="DIBs"
-                        IsChecked="True"
-                        Click="TypeFilter_Click"
-                        Tag="StandardBitmap" />
-                    <ToggleButton
-                        x:Name="CursorFilterToggle"
-                        Content="Cursors"
-                        IsChecked="True"
-                        Click="TypeFilter_Click"
-                        Tag="Cursor" />
-                    <ToggleButton
-                        x:Name="IconFilterToggle"
-                        Content="Icons"
-                        IsChecked="True"
-                        Click="TypeFilter_Click"
-                        Tag="Icon" />
-                    <ToggleButton
-                        x:Name="EmbeddedWavFilterToggle"
-                        Content="Embedded WAVs"
-                        IsChecked="True"
-                        Click="TypeFilter_Click"
-                        Tag="EmbeddedWav" />
-                    <ToggleButton
-                        x:Name="StringsFilterToggle"
-                        Content="Strings"
-                        IsChecked="True"
-                        Click="TypeFilter_Click"
-                        Tag="StringTable" />
-                    <ToggleButton
-                        x:Name="RcDataTextFilterToggle"
-                        Content="Text"
-                        IsChecked="True"
-                        Click="TypeFilter_Click"
-                        Tag="RcDataText" />
-                    <ToggleButton
-                        x:Name="LooseBmpFilterToggle"
-                        Content="Loose BMPs"
-                        IsChecked="True"
-                        Click="TypeFilter_Click"
-                        Tag="LooseBmp" />
-                    <ToggleButton
-                        x:Name="MidiFilterToggle"
-                        Content="MIDI Files"
-                        IsChecked="True"
-                        Click="TypeFilter_Click"
-                        Tag="LooseMid" />
-                    <ToggleButton
-                        x:Name="WaveFilterToggle"
-                        Content="WAVE Audio"
-                        IsChecked="True"
-                        Click="TypeFilter_Click"
-                        Tag="LooseWav" />
-                </toolkit:WrapPanel>
-                <StackPanel
-                    Grid.Column="2"
-                    Orientation="Horizontal"
-                    Spacing="8">
-                    <Button Content="Select All" Click="SelectAll_Click" />
-                    <Button Content="Deselect All" Click="DeselectAll_Click" />
+                <DropDownButton x:Name="CategoriesButton" AutomationProperties.AutomationId="Assets.Categories">
+                    <DropDownButton.Flyout>
+                        <Flyout>
+                            <StackPanel Width="260" Spacing="8">
+                                <TextBlock x:Name="CategoriesDescription" TextWrapping="Wrap" />
+                                <ScrollViewer MaxHeight="360" VerticalScrollBarVisibility="Auto"
+                                              HorizontalScrollBarVisibility="Disabled">
+                                    <StackPanel Spacing="4">
+                                    <CheckBox x:Name="BitmapFilterToggle"
+                                              IsChecked="True" Click="TypeFilter_Click" Tag="BitmapDescriptor" />
+                                    <CheckBox x:Name="RawBitmapFilterToggle"
+                                              IsChecked="True" Click="TypeFilter_Click" Tag="RawBitmap" />
+                                    <CheckBox x:Name="StandardBitmapFilterToggle"
+                                              IsChecked="True" Click="TypeFilter_Click" Tag="StandardBitmap" />
+                                    <CheckBox x:Name="CursorFilterToggle"
+                                              IsChecked="True" Click="TypeFilter_Click" Tag="Cursor" />
+                                    <CheckBox x:Name="IconFilterToggle"
+                                              IsChecked="True" Click="TypeFilter_Click" Tag="Icon" />
+                                    <CheckBox x:Name="EmbeddedWavFilterToggle"
+                                              IsChecked="True" Click="TypeFilter_Click" Tag="EmbeddedWav" />
+                                    <CheckBox x:Name="StringsFilterToggle"
+                                              IsChecked="True" Click="TypeFilter_Click" Tag="StringTable" />
+                                    <CheckBox x:Name="RcDataTextFilterToggle"
+                                              IsChecked="True" Click="TypeFilter_Click" Tag="RcDataText" />
+                                    <CheckBox x:Name="LooseBmpFilterToggle"
+                                              IsChecked="True" Click="TypeFilter_Click" Tag="LooseBmp" />
+                                    <CheckBox x:Name="MidiFilterToggle"
+                                              IsChecked="True" Click="TypeFilter_Click" Tag="LooseMid" />
+                                    <CheckBox x:Name="WaveFilterToggle"
+                                              IsChecked="True" Click="TypeFilter_Click" Tag="LooseWav" />
+                                    </StackPanel>
+                                </ScrollViewer>
+                            </StackPanel>
+                        </Flyout>
+                    </DropDownButton.Flyout>
+                </DropDownButton>
+                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8">
+                    <Button x:Name="SelectAllButton" Click="SelectAll_Click" AutomationProperties.AutomationId="Assets.SelectAll" />
+                    <Button x:Name="DeselectAllButton" Click="DeselectAll_Click" AutomationProperties.AutomationId="Assets.DeselectAll" />
                 </StackPanel>
             </Grid>
         </Border>
 
-        <Grid Grid.Row="3">
+        <Grid Grid.Row="3" x:Name="PreviewPanels">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition x:Name="TreeColumn" Width="2*" MinWidth="360" />
+                <ColumnDefinition x:Name="TreeColumn" Width="360" MinWidth="280" />
                 <ColumnDefinition x:Name="SplitterColumn" Width="Auto" />
-                <ColumnDefinition x:Name="PreviewColumn" Width="3*" MinWidth="280" />
+                <ColumnDefinition x:Name="PreviewColumn" Width="*" MinWidth="420" />
             </Grid.ColumnDefinitions>
 
             <Border
                 Grid.Column="0"
                 Padding="4"
-                CornerRadius="8"
-                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}">
+                Style="{StaticResource MultitoolCardBorderStyle}">
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
@@ -205,7 +142,7 @@
                         </Grid.ColumnDefinitions>
                         <Button
                             Grid.Column="0"
-                            Tag="Name"
+                            x:Name="NameHeaderButton" Tag="Name"
                             Click="SortHeader_Click"
                             Background="Transparent"
                             BorderThickness="0"
@@ -214,13 +151,13 @@
                             HorizontalAlignment="Stretch"
                             HorizontalContentAlignment="Left">
                             <StackPanel Orientation="Horizontal" Spacing="4">
-                                <TextBlock Text="Name" FontWeight="SemiBold" FontSize="12" />
+                                <TextBlock x:Name="NameHeaderText" FontWeight="SemiBold" FontSize="12" />
                                 <FontIcon x:Name="SortGlyphName" Glyph="&#xE70E;" FontSize="10" Visibility="Visible" />
                             </StackPanel>
                         </Button>
                         <Button
                             Grid.Column="1"
-                            Tag="Detail"
+                            x:Name="DetailsHeaderButton" Tag="Detail"
                             Click="SortHeader_Click"
                             Background="Transparent"
                             BorderThickness="0"
@@ -229,14 +166,14 @@
                             HorizontalAlignment="Stretch"
                             HorizontalContentAlignment="Left">
                             <StackPanel Orientation="Horizontal" Spacing="4">
-                                <TextBlock Text="Details" FontWeight="SemiBold" FontSize="12" />
+                                <TextBlock x:Name="DetailsHeaderText" FontWeight="SemiBold" FontSize="12" />
                                 <FontIcon x:Name="SortGlyphDetail" Glyph="&#xE70E;" FontSize="10"
                                           Visibility="Collapsed" />
                             </StackPanel>
                         </Button>
                         <Button
                             Grid.Column="2"
-                            Tag="Size"
+                            x:Name="SizeHeaderButton" Tag="Size"
                             Click="SortHeader_Click"
                             Background="Transparent"
                             BorderThickness="0"
@@ -245,7 +182,7 @@
                             HorizontalAlignment="Stretch"
                             HorizontalContentAlignment="Right">
                             <StackPanel Orientation="Horizontal" Spacing="4">
-                                <TextBlock Text="Size" FontWeight="SemiBold" FontSize="12" />
+                                <TextBlock x:Name="SizeHeaderText" FontWeight="SemiBold" FontSize="12" />
                                 <FontIcon x:Name="SortGlyphSize" Glyph="&#xE70E;" FontSize="10" Visibility="Collapsed" />
                             </StackPanel>
                         </Button>
@@ -274,9 +211,10 @@
                                         MinWidth="20"
                                         Margin="0,0,8,0"
                                         IsThreeState="True"
-                                        IsChecked="{Binding Content.IsChecked, Mode=TwoWay}"
+                                        sharedControls:CheckBoxState.Value="{Binding Content.IsChecked, Mode=OneWay}"
                                         Visibility="{Binding Content.IsCheckable, Converter={StaticResource BoolToVisibility}}"
-                                        Click="NodeCheckBox_Click" />
+                                        AutomationProperties.Name="{Binding Content.DisplayName}"
+                                        Loaded="NodeCheckBox_Loaded" Click="NodeCheckBox_Click" />
                                     <TextBlock
                                         Grid.Column="1"
                                         Text="{Binding Content.DisplayName}"
@@ -308,15 +246,13 @@
 
             <toolkit:GridSplitter
                 Grid.Column="1"
-                Width="8"
-                ResizeBehavior="PreviousAndNext"
-                ResizeDirection="Columns" />
+                Style="{StaticResource MultitoolColumnSplitterStyle}"
+                AutomationProperties.AutomationId="Assets.PreviewSplitter" />
 
             <Border
                 Grid.Column="2"
                 Padding="12"
-                CornerRadius="8"
-                Background="{ThemeResource CardBackgroundFillColorDefaultBrush}">
+                Style="{StaticResource MultitoolCardBorderStyle}">
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
@@ -328,28 +264,16 @@
                     <TextBlock
                         Grid.Row="0"
                         x:Name="PreviewTitleText"
-                        Text="Preview"
                         Style="{StaticResource BodyStrongTextBlockStyle}"
                         Margin="0,0,0,8" />
 
                     <Grid Grid.Row="1">
-                        <ScrollViewer
-                            x:Name="ImagePreviewScroll"
-                            ZoomMode="Enabled"
-                            MinZoomFactor="0.25"
-                            MaxZoomFactor="16"
-                            HorizontalScrollBarVisibility="Auto"
-                            VerticalScrollBarVisibility="Auto"
-                            HorizontalScrollMode="Enabled"
-                            VerticalScrollMode="Enabled"
-                            Visibility="Collapsed"
-                            Background="#FF1E1E1E">
-                            <Image
-                                x:Name="PreviewImage"
-                                Stretch="None"
-                                HorizontalAlignment="Center"
-                                VerticalAlignment="Center" />
-                        </ScrollViewer>
+                        <images:ImagePreviewControl
+                            x:Name="ImagePreview"
+                            AutomationProperties.AutomationId="Assets.ImagePreview"
+                            ContinuousZoomEnabled="True"
+                            FilteringEnabled="True"
+                            Visibility="Collapsed" />
 
                         <Border
                             x:Name="AudioPreviewPanel"
@@ -383,9 +307,9 @@
                                         <ColumnDefinition Width="60" />
                                         <ColumnDefinition Width="*" />
                                     </Grid.ColumnDefinitions>
-                                    <TextBlock Grid.Column="0" Text="ID" FontWeight="SemiBold" FontSize="12"
+                                    <TextBlock Grid.Column="0" x:Name="StringIdHeaderText" FontWeight="SemiBold" FontSize="12"
                                                HorizontalAlignment="Right" />
-                                    <TextBlock Grid.Column="1" Text="Value" FontWeight="SemiBold" FontSize="12"
+                                    <TextBlock Grid.Column="1" x:Name="StringValueHeaderText" FontWeight="SemiBold" FontSize="12"
                                                Margin="12,0,0,0" />
                                 </Grid>
                             </ListView.Header>
@@ -431,63 +355,19 @@
 
                         <TextBlock
                             x:Name="PreviewPlaceholder"
-                            Text="Select a bitmap, audio file, or text resource to preview"
-                            HorizontalAlignment="Center"
+                            MaxWidth="240"
+                                HorizontalAlignment="Center"
                             VerticalAlignment="Center"
                             Foreground="{ThemeResource TextFillColorTertiaryBrush}"
                             TextWrapping="Wrap"
                             TextAlignment="Center" />
                     </Grid>
 
-                    <StackPanel
-                        Grid.Row="2"
-                        x:Name="AudioTransportPanel"
-                        Visibility="Collapsed"
-                        Margin="0,12,0,0"
-                        Spacing="6">
-                        <Slider
-                            x:Name="PlaybackSlider"
-                            Minimum="0"
-                            Maximum="100"
-                            Value="0"
-                            HorizontalAlignment="Stretch"
-                            ValueChanged="PlaybackSlider_ValueChanged" />
-                        <Grid Margin="0,-8,0,0">
-                            <TextBlock
-                                x:Name="CurrentTimeText"
-                                Text="0:00"
-                                FontSize="11"
-                                Foreground="{ThemeResource TextFillColorTertiaryBrush}"
-                                HorizontalAlignment="Left" />
-                            <TextBlock
-                                x:Name="TotalTimeText"
-                                Text="0:00"
-                                FontSize="11"
-                                Foreground="{ThemeResource TextFillColorTertiaryBrush}"
-                                HorizontalAlignment="Right" />
-                        </Grid>
-                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="8">
-                            <Button
-                                x:Name="StopButton"
-                                Click="StopButton_Click"
-                                Padding="8"
-                                MinWidth="0"
-                                IsEnabled="False"
-                                ToolTipService.ToolTip="Stop">
-                                <FontIcon FontSize="14" Glyph="&#xE71A;" />
-                            </Button>
-                            <Button
-                                x:Name="PlayPauseButton"
-                                Click="PlayPauseButton_Click"
-                                Padding="8"
-                                MinWidth="0"
-                                IsEnabled="False"
-                                Style="{StaticResource AccentButtonStyle}"
-                                ToolTipService.ToolTip="Play">
-                                <FontIcon x:Name="PlayPauseIcon" FontSize="16" Glyph="&#xE768;" />
-                            </Button>
-                        </StackPanel>
-                    </StackPanel>
+                    <Grid Grid.Row="2" x:Name="AudioTransportPanel"
+                          Visibility="Collapsed" Margin="0,12,0,0">
+                        <playback:NativeMediaPreview x:Name="NativeAudioPreview" AutomationProperties.AutomationId="Assets.NativePlayback" Height="72" IsAudioOnly="True" Visibility="Collapsed" />
+                        <playback:ExternalPlaybackTransport x:Name="AudioTransport" AutomationPrefix="Assets.MidiPlayback" Visibility="Collapsed" />
+                    </Grid>
 
                     <TextBlock
                         Grid.Row="3"
@@ -530,13 +410,14 @@
                 x:Name="SelectionText"
                 VerticalAlignment="Center"
                 Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+            <Button x:Name="CancelConvertButton" Visibility="Collapsed" Click="CancelConvert_Click" />
             <Button
-                Grid.Column="1"
                 x:Name="BatchConvertButton"
-                Content="Batch Convert..."
                 IsEnabled="False"
                 Style="{StaticResource AccentButtonStyle}"
                 Click="BatchConvert_Click" />
+            </StackPanel>
         </Grid>
     </Grid>
 </UserControl>

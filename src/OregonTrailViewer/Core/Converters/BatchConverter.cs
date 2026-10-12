@@ -1,115 +1,132 @@
 namespace OregonTrailViewer.Core.Converters;
 
+/// <summary>Converts explicitly selected nodes with independent results and collision-safe output paths.</summary>
 public sealed class BatchConverter
 {
-    public BatchConverter(string outputRoot)
-    {
-        OutputRoot = outputRoot;
-    }
-
+    public BatchConverter(string outputRoot) => OutputRoot = Path.GetFullPath(outputRoot);
     public string OutputRoot { get; }
 
-    public async Task<IReadOnlyList<ConversionResult>> RunAsync(
-        IEnumerable<ScanNode> selected,
-        IProgress<ConversionProgress>? progress = null,
-        CancellationToken cancellationToken = default)
+    /// <summary>Converts supplied nodes; checkbox state belongs to the caller and is not read here.</summary>
+    public Task<IReadOnlyList<ConversionResult>> RunAsync(IEnumerable<ScanNode> selected,
+        IProgress<ConversionProgress>? progress = null, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(selected);
+        var items = selected.ToArray();
+        var sourceRoot = CommonRoot(items);
+        return RunAsync(items, new ConversionOptions(sourceRoot), progress, cancellationToken);
+    }
 
-        var items = selected.Where(n => n.IsConvertible && n.IsChecked == true).ToList();
-        var results = new List<ConversionResult>(items.Count);
-
-        BitmapResourceConverter.ClearPaletteCache();
-
-        await Task.Run(() =>
+    /// <summary>Stages each source/language group before installing output; existing files require explicit overwrite.</summary>
+    public async Task<IReadOnlyList<ConversionResult>> RunAsync(IEnumerable<ScanNode> selected, ConversionOptions options,
+        IProgress<ConversionProgress>? progress = null, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(selected);
+        ArgumentNullException.ThrowIfNull(options);
+        var items = selected.Where(n => n.IsConvertible).Distinct().ToArray();
+        return await Task.Run<IReadOnlyList<ConversionResult>>(() =>
         {
-            var stringGroups = GroupByContainer(items, NodeKind.StringTable);
-            var textGroups = GroupByContainer(items, NodeKind.RcDataText);
-            var stringCache = new Dictionary<string, IReadOnlyDictionary<ScanNode, ConversionResult>>(
-                StringComparer.OrdinalIgnoreCase);
-            var textCache = new Dictionary<string, IReadOnlyDictionary<ScanNode, ConversionResult>>(
-                StringComparer.OrdinalIgnoreCase);
-
-            for (var i = 0; i < items.Count; i++)
+            var results = new List<ConversionResult>(items.Length);
+            BitmapResourceConverter.ClearPaletteCache();
+            foreach (var group in items.GroupBy(n => (Path.GetFullPath(n.FilePath), n.ResourceLanguageId)))
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                var node = items[i];
-                progress?.Report(new ConversionProgress(i, items.Count, node));
-
-                var result = node.Kind switch
+                var nodes = group.ToArray();
+                var relative = OutputPathNames.SourceDirectory(options.SourceRoot, group.Key.Item1);
+                var destination = Path.Combine(OutputRoot, relative,
+                    group.Key.ResourceLanguageId is { } language ? $"language-{language:x4}" : "default");
+                var stage = Path.Combine(Path.GetTempPath(), "OtvConvert-" + Guid.NewGuid().ToString("N"));
+                Directory.CreateDirectory(stage);
+                try
                 {
-                    NodeKind.BitmapDescriptor => BitmapResourceConverter.Convert(node, OutputRoot),
-                    NodeKind.RawBitmap => RawBitmapConverter.Convert(node, OutputRoot),
-                    NodeKind.StandardBitmap => StandardBitmapConverter.Convert(node, OutputRoot),
-                    NodeKind.Cursor => CursorConverter.Convert(node, OutputRoot),
-                    NodeKind.Icon => IconConverter.Convert(node, OutputRoot),
-                    NodeKind.EmbeddedWav => EmbeddedWaveConverter.Convert(node, OutputRoot),
-                    NodeKind.StringTable => ResolveGroup(node, stringGroups, stringCache,
-                        StringTableConverter.ConvertContainer),
-                    NodeKind.RcDataText => ResolveGroup(node, textGroups, textCache,
-                        RcDataTextConverter.ConvertContainer),
-                    NodeKind.LooseBmp => LooseBmpConverter.Convert(node, OutputRoot),
-                    NodeKind.LooseMid => MidiToWavConverter.Convert(node, OutputRoot),
-                    NodeKind.LooseWav => WaveAudioConverter.Convert(node, OutputRoot),
-                    _ => ConversionResult.Fail(node, $"Unsupported node kind: {node.Kind}")
-                };
-                results.Add(result);
-            }
+                    var pending = new List<ConversionResult>();
+                    foreach (var kindGroup in nodes.GroupBy(n => n.Kind))
+                    {
+                        cancellationToken.ThrowIfCancellationRequested();
+                        var sameKind = kindGroup.ToArray();
+                        progress?.Report(new ConversionProgress(results.Count + pending.Count, items.Length, sameKind[0]));
+                        if (kindGroup.Key == NodeKind.StringTable)
+                            pending.AddRange(StringTableConverter.ConvertContainer(sameKind, stage));
+                        else if (kindGroup.Key == NodeKind.RcDataText)
+                            pending.AddRange(RcDataTextConverter.ConvertContainer(sameKind, stage));
+                        else
+                            foreach (var node in sameKind)
+                            {
+                                cancellationToken.ThrowIfCancellationRequested();
+                                pending.Add(ConvertOne(node, stage, options.Midi ?? new MidiRenderOptions(), cancellationToken));
+                            }
+                    }
 
-            EmitManifests(items);
-            progress?.Report(new ConversionProgress(items.Count, items.Count, null));
+                    foreach (var outputGroup in pending.GroupBy(r => r.OutputPath))
+                    {
+                        cancellationToken.ThrowIfCancellationRequested();
+                        if (outputGroup.Key is not { } staged)
+                        {
+                            results.AddRange(outputGroup);
+                            continue;
+                        }
+                        var output = Path.Combine(destination, Path.GetRelativePath(stage, staged));
+                        try
+                        {
+                            Directory.CreateDirectory(Path.GetDirectoryName(output)!);
+                            File.Move(staged, output, options.Overwrite);
+                            results.AddRange(outputGroup.Select(r => r with { OutputPath = output }));
+                        }
+                        catch (IOException ex)
+                        {
+                            results.AddRange(outputGroup.Select(r => ConversionResult.Fail(r.Source, ex.Message)));
+                        }
+                    }
+                    if (nodes.Any(n => n.ResourceIdentity is not null))
+                    {
+                        try
+                        {
+                            var manifest = RawBitmapManifestWriter.Write(group.Key.Item1, stage, group.Key.ResourceLanguageId);
+                            Directory.CreateDirectory(destination);
+                            File.Move(manifest, Path.Combine(destination, Path.GetFileName(manifest)), options.Overwrite);
+                        }
+                        catch (Exception ex) when (ex is IOException or InvalidOperationException or UnauthorizedAccessException)
+                        {
+                            // Resource manifests are supplemental; per-item conversion results remain authoritative.
+                        }
+                    }
+                }
+                finally
+                {
+                    Directory.Delete(stage, true);
+                }
+            }
+            progress?.Report(new ConversionProgress(items.Length, items.Length, null));
+            return results;
         }, cancellationToken).ConfigureAwait(false);
-
-        return results;
     }
 
-    private void EmitManifests(IEnumerable<ScanNode> items)
+    private static ConversionResult ConvertOne(ScanNode node, string output, MidiRenderOptions midi, CancellationToken token) => node.Kind switch
     {
-        // Per-container manifest CSV beside the batch output. We emit one for
-        // every container that contributed at least one bitmap-shaped node so
-        // the user always has the "what's in this binary, what's classified"
-        // index after a batch convert.
-        var containers = items
-            .Where(n => n.Kind is NodeKind.BitmapDescriptor or NodeKind.RawBitmap or NodeKind.RcDataText
-                or NodeKind.EmbeddedWav or NodeKind.StringTable or NodeKind.StandardBitmap)
-            .Select(n => n.FilePath)
-            .Distinct(StringComparer.OrdinalIgnoreCase);
+        NodeKind.BitmapDescriptor => BitmapResourceConverter.Convert(node, output),
+        NodeKind.RawBitmap => RawBitmapConverter.Convert(node, output),
+        NodeKind.StandardBitmap => StandardBitmapConverter.Convert(node, output),
+        NodeKind.Cursor => CursorConverter.Convert(node, output),
+        NodeKind.Icon => IconConverter.Convert(node, output),
+        NodeKind.EmbeddedWav => EmbeddedWaveConverter.Convert(node, output),
+        NodeKind.LooseBmp => LooseBmpConverter.Convert(node, output),
+        NodeKind.LooseMid => MidiToWavConverter.Convert(node, output, midi, token),
+        NodeKind.LooseWav => WaveAudioConverter.Convert(node, output),
+        _ => ConversionResult.Fail(node, $"Unsupported node kind: {node.Kind}")
+    };
 
-        foreach (var containerPath in containers)
-        {
-            try
-            {
-                RawBitmapManifestWriter.Write(containerPath, OutputRoot);
-            }
-            catch
-            {
-                // A failed manifest write shouldn't fail the batch — the
-                // converted PNGs/CSVs are still on disk.
-            }
-        }
-    }
-
-    private static Dictionary<string, IReadOnlyList<ScanNode>> GroupByContainer(
-        IEnumerable<ScanNode> nodes, NodeKind kind) => nodes
-            .Where(n => n.Kind == kind)
-            .GroupBy(n => n.FilePath, StringComparer.OrdinalIgnoreCase)
-            .ToDictionary(g => g.Key, g => (IReadOnlyList<ScanNode>)g.ToList(), StringComparer.OrdinalIgnoreCase);
-
-    private ConversionResult ResolveGroup(
-        ScanNode node,
-        Dictionary<string, IReadOnlyList<ScanNode>> groups,
-        Dictionary<string, IReadOnlyDictionary<ScanNode, ConversionResult>> cache,
-        Func<IReadOnlyList<ScanNode>, string, IReadOnlyList<ConversionResult>> convert)
+    private static string CommonRoot(ScanNode[] nodes)
     {
-        if (!cache.TryGetValue(node.FilePath, out var resolved))
+        if (nodes.Length == 0) return Directory.GetCurrentDirectory();
+        var root = Path.GetDirectoryName(Path.GetFullPath(nodes[0].FilePath))!;
+        foreach (var node in nodes.Skip(1))
         {
-            var batch = convert(groups[node.FilePath], OutputRoot);
-            resolved = batch.ToDictionary(r => r.Source);
-            cache[node.FilePath] = resolved;
+            while (Path.GetRelativePath(root, Path.GetFullPath(node.FilePath)) is var relative &&
+                   (Path.IsPathRooted(relative) || relative == ".." || relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal)))
+                root = Path.GetDirectoryName(root) ?? throw new ArgumentException("Selected sources must share a filesystem root.", nameof(nodes));
         }
-
-        return resolved[node];
+        return root;
     }
 }
 
+/// <summary>Reports completed items and the source currently being converted.</summary>
 public sealed record ConversionProgress(int Completed, int Total, ScanNode? Current);

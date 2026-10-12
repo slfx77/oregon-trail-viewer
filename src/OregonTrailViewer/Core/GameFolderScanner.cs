@@ -8,19 +8,33 @@ public static class GameFolderScanner
     private static readonly ConcurrentDictionary<string, bool>
         SiblingPaletteCache = new(StringComparer.OrdinalIgnoreCase);
 
-    public static ScanResult Scan(string rootPath)
+    public static ScanResult Scan(string rootPath) => Scan(rootPath, default);
+
+    /// <summary>Scans a file or directory and checks cancellation between filesystem entries.</summary>
+    public static ScanResult Scan(string rootPath, CancellationToken cancellationToken) => Scan(rootPath, null, cancellationToken);
+
+    /// <summary>Scans while excluding an output directory from recursive discovery.</summary>
+    public static ScanResult Scan(string rootPath, string? excludedDirectory, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrEmpty(rootPath);
+        cancellationToken.ThrowIfCancellationRequested();
+        rootPath = Path.GetFullPath(rootPath);
+        if (File.Exists(rootPath))
+        {
+            var single = ClassifyFile(rootPath) ?? new ScanNode(NodeKind.Unsupported, Path.GetFileName(rootPath), rootPath);
+            return new ScanResult(Path.GetDirectoryName(rootPath)!, single);
+        }
         if (!Directory.Exists(rootPath))
         {
             throw new DirectoryNotFoundException($"Game folder does not exist: {rootPath}");
         }
 
-        var root = BuildFolderNode(rootPath, rootPath);
+        SiblingPaletteCache.Clear();
+        var root = BuildFolderNode(rootPath, excludedDirectory is null ? null : Path.GetFullPath(excludedDirectory), cancellationToken);
         return new ScanResult(rootPath, root);
     }
 
-    private static ScanNode BuildFolderNode(string path, string displayRoot)
+    private static ScanNode BuildFolderNode(string path, string? excludedDirectory, CancellationToken cancellationToken)
     {
         var name = Path.GetFileName(path.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
         if (string.IsNullOrEmpty(name)) name = path;
@@ -29,7 +43,10 @@ public static class GameFolderScanner
 
         foreach (var dir in Directory.EnumerateDirectories(path).OrderBy(p => p, StringComparer.OrdinalIgnoreCase))
         {
-            var childFolder = BuildFolderNode(dir, displayRoot);
+            cancellationToken.ThrowIfCancellationRequested();
+            if ((File.GetAttributes(dir) & FileAttributes.ReparsePoint) != 0) continue;
+            if (string.Equals(Path.GetFullPath(dir), excludedDirectory, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal)) continue;
+            var childFolder = BuildFolderNode(dir, excludedDirectory, cancellationToken);
             if (HasConvertibleDescendant(childFolder))
             {
                 node.AddChild(childFolder);
@@ -38,6 +55,8 @@ public static class GameFolderScanner
 
         foreach (var file in Directory.EnumerateFiles(path).OrderBy(p => p, StringComparer.OrdinalIgnoreCase))
         {
+            cancellationToken.ThrowIfCancellationRequested();
+            if ((File.GetAttributes(file) & FileAttributes.ReparsePoint) != 0) continue;
             var child = ClassifyFile(file);
             if (child is not null)
             {
@@ -146,8 +165,6 @@ public static class GameFolderScanner
 
     private static ScanNode? BuildResourceContainerNode(string path, FileInfo info, ContainerFormat format)
     {
-        if (format == ContainerFormat.Pe && !OperatingSystem.IsWindows()) return null;
-
         IResourceContainer? module;
         try
         {
@@ -179,11 +196,22 @@ public static class GameFolderScanner
                 SizeBytes = info.Length
             };
 
-            foreach (var entry in entries.OrderBy(e => e.Type.ToString()).ThenBy(e => e.Name.ToString()))
+            var languages = new Dictionary<ushort, IResourceContainer>();
+            foreach (var entry in entries.OrderBy(e => e.Type.ToString(), StringComparer.Ordinal).ThenBy(e => e.Name.ToString(), StringComparer.Ordinal).ThenBy(e => e.LanguageId))
             {
-                if (entry.Type.IsName || entry.Name.IsName) continue;
-                var child = TryBuildChildNode(module, entry, path, hasPalette, format);
-                if (child is not null) container.AddChild(child);
+                if (entry.Type.IsName || (entry.Name.IsName && entry.Type.Id != PeResources.RtRcData)) continue;
+                var scoped = module;
+                if (entry.LanguageId is { } language && !languages.TryGetValue(language, out scoped))
+                {
+                    scoped = new LanguageResourceContainer(module, language);
+                    languages.Add(language, scoped);
+                }
+                var child = TryBuildChildNode(scoped, entry, path, hasPalette, format);
+                if (child is not null)
+                {
+                    child.ResourceLanguageId = entry.LanguageId;
+                    container.AddChild(child);
+                }
             }
 
             if (container.Children.Count == 0) return null;
@@ -224,14 +252,14 @@ public static class GameFolderScanner
         string containerPath)
     {
         // Peek the BITMAPINFOHEADER to surface dimensions in the tree.
-        var header = module.LoadResourcePreview(entry.Type.Id, entry.Name.Id, 40);
+        var header = module.LoadResourcePreview(entry, 40);
         if (header.Length < 40) return null;
         var width = System.Buffers.Binary.BinaryPrimitives.ReadInt32LittleEndian(header.AsSpan(4));
         var height = System.Buffers.Binary.BinaryPrimitives.ReadInt32LittleEndian(header.AsSpan(8));
         var bitCount = System.Buffers.Binary.BinaryPrimitives.ReadUInt16LittleEndian(header.AsSpan(14));
         if (width <= 0 || height == 0) return null;
 
-        var size = module.GetResourceSize(entry.Type.Id, entry.Name.Id);
+        var size = module.GetResourceSize(entry);
         return new ScanNode(
             NodeKind.StandardBitmap,
             $"Standard bitmap 0x{entry.Name.Id:X4}",
@@ -239,6 +267,7 @@ public static class GameFolderScanner
         {
             ResourceTypeId = entry.Type.Id,
             ResourceNameId = entry.Name.Id,
+            ResourceNameString = entry.Name.IsName ? entry.Name.Name : null,
             SizeBytes = size,
             BitmapWidth = width,
             BitmapHeight = Math.Abs(height),
@@ -255,7 +284,7 @@ public static class GameFolderScanner
         // CURSORDIR) to surface dimensions in the tree.
         try
         {
-            var group = module.LoadResource(entry.Type.Id, entry.Name.Id);
+            var group = module.LoadResourceBytesById(entry);
             if (group.Length < 6 + 14) return null;
             var count = (ushort)(group[4] | (group[5] << 8));
             if (count == 0) return null;
@@ -275,6 +304,7 @@ public static class GameFolderScanner
             {
                 ResourceTypeId = entry.Type.Id,
                 ResourceNameId = entry.Name.Id,
+            ResourceNameString = entry.Name.IsName ? entry.Name.Name : null,
                 SizeBytes = pixelSize,
                 BitmapWidth = width,
                 BitmapHeight = height,
@@ -300,6 +330,7 @@ public static class GameFolderScanner
         {
             ResourceTypeId = entry.Type.Id,
             ResourceNameId = entry.Name.Id,
+            ResourceNameString = entry.Name.IsName ? entry.Name.Name : null,
             SizeBytes = descriptor.PixelBytes,
             Detail = $"{descriptor.Width}x{descriptor.Height}, 8bpp"
         };
@@ -312,7 +343,7 @@ public static class GameFolderScanner
         ContainerFormat format)
     {
         var firstId = (entry.Name.Id - 1) * 16;
-        var size = module.GetResourceSize(entry.Type.Id, entry.Name.Id);
+        var size = module.GetResourceSize(entry);
         var layout = format == ContainerFormat.Ne
             ? StringTableLayout.NePascalAscii
             : StringTableLayout.Utf16Block16;
@@ -323,6 +354,7 @@ public static class GameFolderScanner
         {
             ResourceTypeId = entry.Type.Id,
             ResourceNameId = entry.Name.Id,
+            ResourceNameString = entry.Name.IsName ? entry.Name.Name : null,
             SizeBytes = size,
             StringTableLayout = layout,
             Detail = $"strings {firstId}..{firstId + 15}"
@@ -406,7 +438,7 @@ public static class GameFolderScanner
         // copy is fine.
         uint size = entry.Name.IsName
             ? (uint)module.LoadResourceBytesById(entry).Length
-            : module.GetResourceSize(entry.Type.Id, entry.Name.Id);
+            : module.GetResourceSize(entry);
         if (size == 0) return null;
 
         int width;
@@ -445,7 +477,7 @@ public static class GameFolderScanner
 
     internal static bool IsRiffWaveResource(IResourceContainer module, ResourceEntry entry)
     {
-        var header = module.LoadResourcePreview(entry.Type.Id, entry.Name.Id, 12);
+        var header = module.LoadResourcePreview(entry, 12);
         if (header.Length < 12) return false;
         return header[0] == (byte)'R' && header[1] == (byte)'I' && header[2] == (byte)'F' && header[3] == (byte)'F'
             && header[8] == (byte)'W' && header[9] == (byte)'A' && header[10] == (byte)'V' && header[11] == (byte)'E';
@@ -460,10 +492,10 @@ public static class GameFolderScanner
         // letters; bitmap palette runs have neither. Cap at 4 KB since
         // bitmap RCDATA typically far exceeds that and we don't want to
         // pay the load cost on large bitmaps.
-        var size = module.GetResourceSize(entry.Type.Id, entry.Name.Id);
+        var size = module.GetResourceSize(entry);
         if (size == 0 || size > 4096) return false;
 
-        var preview = module.LoadResourcePreview(entry.Type.Id, entry.Name.Id, 256);
+        var preview = module.LoadResourcePreview(entry, 256);
         if (preview.Length < 16) return false;
 
         var spaces = 0;
@@ -504,7 +536,7 @@ public static class GameFolderScanner
         ResourceEntry entry,
         string containerPath)
     {
-        var size = module.GetResourceSize(entry.Type.Id, entry.Name.Id);
+        var size = module.GetResourceSize(entry);
         var (label, detail) = LabelTextResource(entry.Name.Id, size);
         return new ScanNode(
             NodeKind.RcDataText,
@@ -513,6 +545,7 @@ public static class GameFolderScanner
         {
             ResourceTypeId = entry.Type.Id,
             ResourceNameId = entry.Name.Id,
+            ResourceNameString = entry.Name.IsName ? entry.Name.Name : null,
             SizeBytes = size,
             Detail = detail
         };
@@ -550,7 +583,7 @@ public static class GameFolderScanner
         ResourceEntry entry,
         string containerPath)
     {
-        var size = module.GetResourceSize(entry.Type.Id, entry.Name.Id);
+        var size = module.GetResourceSize(entry);
         if (size == 0) return null;
 
         return new ScanNode(
@@ -560,6 +593,7 @@ public static class GameFolderScanner
         {
             ResourceTypeId = entry.Type.Id,
             ResourceNameId = entry.Name.Id,
+            ResourceNameString = entry.Name.IsName ? entry.Name.Name : null,
             SizeBytes = size,
             Detail = "RIFF/WAVE"
         };
@@ -574,7 +608,7 @@ public static class GameFolderScanner
         // in the tree without fully decoding it at scan time.
         try
         {
-            var group = module.LoadResource(entry.Type.Id, entry.Name.Id);
+            var group = module.LoadResourceBytesById(entry);
             if (group.Length < 6 + 14) return null;
             var count = (ushort)(group[4] | (group[5] << 8));
             if (count == 0) return null;
@@ -598,6 +632,7 @@ public static class GameFolderScanner
             {
                 ResourceTypeId = entry.Type.Id,
                 ResourceNameId = entry.Name.Id,
+            ResourceNameString = entry.Name.IsName ? entry.Name.Name : null,
                 SizeBytes = pixelSize,
                 BitmapWidth = width,
                 BitmapHeight = visibleHeight,

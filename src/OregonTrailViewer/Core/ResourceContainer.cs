@@ -4,25 +4,23 @@ namespace OregonTrailViewer.Core;
 
 /// <summary>
 ///     Factory that detects a binary's resource-container format and dispatches
-///     to the appropriate loader. PE binaries (32/64-bit .exe and .dll) go
-///     through <see cref="PeResources.Load" /> which uses <c>LoadLibraryExW</c>;
-///     NE binaries (16-bit Windows 3.x) go through <see cref="NeResources.Load" />
-///     which parses the resource table directly from file bytes.
+    ///     to the appropriate managed loader. PE and NE resources are read from file bytes.
 /// </summary>
 public static class ResourceContainer
 {
-    public static IResourceContainer Load(string path)
+    public static IResourceContainer Load(string path, ushort? languageId = null)
     {
         ArgumentException.ThrowIfNullOrEmpty(path);
         var format = DetectFormat(path)
             ?? throw new InvalidOperationException(
                 $"'{path}' is not a recognised PE or NE binary");
-        return format switch
+        IResourceContainer source = format switch
         {
             ContainerFormat.Pe => PeResources.Load(path),
             ContainerFormat.Ne => NeResources.Load(path),
             _ => throw new InvalidOperationException($"Unsupported container format {format}")
         };
+        return languageId is { } language ? new LanguageResourceContainer(source, language, true) : source;
     }
 
     public static ContainerFormat? DetectFormat(string path)

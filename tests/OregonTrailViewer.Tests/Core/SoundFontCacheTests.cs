@@ -29,11 +29,11 @@ public sealed class SoundFontCacheTests : IDisposable
     [Fact]
     public void GetOrCreate_RealGmDls_ProducesCachedSf2()
     {
-        if (!OperatingSystem.IsWindows()) return;
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "This test requires the local Windows gm.dls bank.");
         var gmDls = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.System),
             "drivers", "gm.dls");
-        if (!File.Exists(gmDls)) return;
+        Assert.SkipUnless(File.Exists(gmDls), "The required Windows bank is unavailable.");
 
         var cache = new SoundFontCache(_tempDir, gmDls);
 

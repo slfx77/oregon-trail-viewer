@@ -1,7 +1,10 @@
-using System.Runtime.InteropServices;
+using System.Buffers.Binary;
+using System.Reflection.PortableExecutable;
+using System.Text;
 
 namespace OregonTrailViewer.Core;
 
+/// <summary>Reads PE resource directories from file bytes without loading executable code.</summary>
 public static class PeResources
 {
     public const ushort RtRcData = 10;
@@ -11,210 +14,147 @@ public static class PeResources
     public const ushort RtIcon = 3;
     public const ushort RtGroupCursor = 12;
     public const ushort RtGroupIcon = 14;
-
     public const ushort PositionedBitmapType = 0x07d2;
     public const ushort PaletteType = 0x07d8;
     public const ushort DefaultPaletteId = 0x0258;
 
-    public static PeModule Load(string path)
-    {
-        ArgumentException.ThrowIfNullOrEmpty(path);
-        var handle = PeModule.LoadLibraryExW(path, IntPtr.Zero, PeModule.LoadLibraryAsDataFile);
-        if (handle == IntPtr.Zero)
-        {
-            throw new InvalidOperationException(
-                $"LoadLibraryExW failed for '{path}': error 0x{Marshal.GetLastPInvokeError():X8}");
-        }
+    /// <summary>Opens a PE32 or PE32+ file and validates its complete resource directory.</summary>
+    public static PeModule Load(string path) => PeModule.Parse(File.ReadAllBytes(path));
 
-        return new PeModule(handle);
-    }
-
+    /// <summary>An immutable resource index retaining type, name, and language identity.</summary>
     public sealed class PeModule : IResourceContainer
     {
-        internal const uint LoadLibraryAsDataFile = 0x00000002u;
+        private readonly byte[] _bytes;
+        private readonly Dictionary<ResourceEntry, (int Offset, int Length)> _resources = [];
+        private readonly Dictionary<(ResourceId Type, ResourceId Name), ResourceEntry> _defaults = [];
 
-        internal PeModule(IntPtr handle)
-        {
-            Handle = handle;
-        }
+        private PeModule(byte[] bytes) => _bytes = bytes;
 
-        public IntPtr Handle { get; private set; }
-
-#pragma warning disable S2325 // Interface implementation — must be instance.
         public ContainerFormat Format => ContainerFormat.Pe;
-#pragma warning restore S2325
 
-        public void Dispose()
+        /// <summary>Parses resource tables, rejecting truncated, cyclic, or incorrectly nested directories.</summary>
+        internal static PeModule Parse(byte[] bytes)
         {
-            if (Handle != IntPtr.Zero)
+            ArgumentNullException.ThrowIfNull(bytes);
+            try
             {
-                _ = FreeLibrary(Handle);
-                Handle = IntPtr.Zero;
+                using var stream = new MemoryStream(bytes, false);
+                using var reader = new PEReader(stream);
+                var headers = reader.PEHeaders;
+                var header = headers.PEHeader ?? throw new InvalidDataException("Missing PE optional header.");
+                var module = new PeModule(bytes);
+                var directory = header.ResourceTableDirectory;
+                if (directory.RelativeVirtualAddress == 0 || directory.Size == 0) return module;
+                if (directory.Size < 16) throw new InvalidDataException("Truncated PE resource directory.");
+
+                var root = MapRva((uint)directory.RelativeVirtualAddress, directory.Size, headers, bytes.Length);
+                var visited = new HashSet<int>();
+                module.ReadDirectory(root, directory.Size, 0, [], headers, visited);
+                foreach (var entry in module._resources.Keys.OrderBy(e => e.LanguageId))
+                    module._defaults.TryAdd((entry.Type, entry.Name), entry);
+                return module;
+            }
+            catch (Exception ex) when (ex is BadImageFormatException or OverflowException or ArgumentOutOfRangeException)
+            {
+                throw new InvalidDataException("Invalid PE resource structure.", ex);
             }
         }
 
-        public IReadOnlyList<ResourceEntry> EnumerateResources()
+        /// <summary>Returns every language variant in resource-directory order.</summary>
+        public IReadOnlyList<ResourceEntry> EnumerateResources() => _resources.Keys.ToArray();
+
+        /// <summary>Loads the neutral language, or the lowest language ID if neutral is absent.</summary>
+        public byte[] LoadResource(ushort typeId, ushort nameId) => LoadResourceBytesById(
+            new ResourceEntry(ResourceId.FromId(typeId), ResourceId.FromId(nameId)));
+
+        public uint GetResourceSize(ushort typeId, ushort nameId) => GetResourceSize(
+            new ResourceEntry(ResourceId.FromId(typeId), ResourceId.FromId(nameId)));
+
+        public uint GetResourceSize(ResourceEntry entry) => TryResolve(entry, out var location) ? (uint)location.Length : 0;
+
+        public byte[] LoadResourcePreview(ushort typeId, ushort nameId, int maxBytes) => LoadResourcePreview(
+            new ResourceEntry(ResourceId.FromId(typeId), ResourceId.FromId(nameId)), maxBytes);
+
+        public byte[] LoadResourcePreview(ResourceEntry entry, int maxBytes)
         {
-            var entries = new List<ResourceEntry>();
-
-            bool TypeCallback(IntPtr hMod, IntPtr typePtr, IntPtr param)
-            {
-                _ = param;
-                var type = ResourceId.FromIntPtr(typePtr);
-
-                bool NameCallback(IntPtr hModInner, IntPtr typeInner, IntPtr namePtr, IntPtr paramInner)
-                {
-                    _ = hModInner;
-                    _ = typeInner;
-                    _ = paramInner;
-                    entries.Add(new ResourceEntry(type, ResourceId.FromIntPtr(namePtr)));
-                    return true;
-                }
-
-                return EnumResourceNamesW(hMod, typePtr, NameCallback, IntPtr.Zero);
-            }
-
-            if (!EnumResourceTypesW(Handle, TypeCallback, IntPtr.Zero))
-            {
-                var err = Marshal.GetLastPInvokeError();
-                if (err != 0)
-                {
-                    throw new InvalidOperationException(
-                        $"EnumResourceTypesW failed: error 0x{err:X8}");
-                }
-            }
-
-            return entries;
+            if (maxBytes <= 0 || !TryResolve(entry, out var location)) return [];
+            return _bytes.AsSpan(location.Offset, Math.Min(maxBytes, location.Length)).ToArray();
         }
 
-        public byte[] LoadResource(ushort typeId, ushort nameId)
-        {
-            var hResInfo = FindResourceW(Handle, nameId, typeId);
-            if (hResInfo == IntPtr.Zero)
-            {
-                throw new InvalidOperationException(
-                    $"FindResourceW failed for type=0x{typeId:X4} name=0x{nameId:X4}");
-            }
-
-            return ReadResourceBytes(hResInfo);
-        }
-
-        public uint GetResourceSize(ushort typeId, ushort nameId)
-        {
-            var hResInfo = FindResourceW(Handle, nameId, typeId);
-            return hResInfo == IntPtr.Zero ? 0u : SizeofResource(Handle, hResInfo);
-        }
-
-        public byte[] LoadResourcePreview(ushort typeId, ushort nameId, int maxBytes)
-        {
-            if (maxBytes <= 0) return [];
-            var hResInfo = FindResourceW(Handle, nameId, typeId);
-            if (hResInfo == IntPtr.Zero) return [];
-            var size = SizeofResource(Handle, hResInfo);
-            if (size == 0) return [];
-            var hRes = LoadResourceHandle(Handle, hResInfo);
-            if (hRes == IntPtr.Zero) return [];
-            var ptr = LockResource(hRes);
-            if (ptr == IntPtr.Zero) return [];
-            var count = Math.Min(maxBytes, (int)size);
-            var bytes = new byte[count];
-            Marshal.Copy(ptr, bytes, 0, count);
-            return bytes;
-        }
-
+        /// <summary>Loads one exact language variant; omitted language selects the deterministic default.</summary>
         public byte[] LoadResourceBytesById(ResourceEntry entry)
         {
-            if (entry.Type.IsName)
-            {
-                throw new NotSupportedException("Named resource types are not supported here");
-            }
-
-            if (entry.Name.IsName)
-            {
-                // Named RT_RCDATA payloads (e.g. BMP_SNAKE_RIVERSNOW in
-                // OREGON32.DLL) are looked up by passing a wide-string pointer
-                // to FindResourceW. Free the marshaled buffer in finally so a
-                // throw from FindResourceW/ReadResourceBytes does not leak it.
-                var namePtr = Marshal.StringToHGlobalUni(entry.Name.Name ?? string.Empty);
-                try
-                {
-                    var hResInfo = FindResourceW(Handle, namePtr, entry.Type.Id);
-                    if (hResInfo == IntPtr.Zero)
-                    {
-                        throw new InvalidOperationException(
-                            $"FindResourceW failed for type=0x{entry.Type.Id:X4} name='{entry.Name.Name}'");
-                    }
-
-                    return ReadResourceBytes(hResInfo);
-                }
-                finally
-                {
-                    Marshal.FreeHGlobal(namePtr);
-                }
-            }
-
-            var numericHResInfo = FindResourceW(Handle, entry.Name.Id, entry.Type.Id);
-            if (numericHResInfo == IntPtr.Zero)
-            {
-                throw new InvalidOperationException(
-                    $"FindResourceW failed for type=0x{entry.Type.Id:X4} name=0x{entry.Name.Id:X4}");
-            }
-
-            return ReadResourceBytes(numericHResInfo);
+            if (!TryResolve(entry, out var location)) throw new InvalidOperationException($"Resource not found: {entry}.");
+            return _bytes.AsSpan(location.Offset, location.Length).ToArray();
         }
 
-        private byte[] ReadResourceBytes(IntPtr hResInfo)
+        /// <summary>Releases no unmanaged resources.</summary>
+        public void Dispose() { }
+
+        private bool TryResolve(ResourceEntry entry, out (int Offset, int Length) location)
         {
-            var hRes = LoadResourceHandle(Handle, hResInfo);
-            if (hRes == IntPtr.Zero)
-            {
-                throw new InvalidOperationException("LoadResource failed");
-            }
-
-            var size = SizeofResource(Handle, hResInfo);
-            var ptr = LockResource(hRes);
-            if (ptr == IntPtr.Zero || size == 0)
-            {
-                throw new InvalidOperationException("LockResource failed");
-            }
-
-            var bytes = new byte[size];
-            Marshal.Copy(ptr, bytes, 0, (int)size);
-            return bytes;
+            if (entry.LanguageId is null && _defaults.TryGetValue((entry.Type, entry.Name), out var selected)) entry = selected;
+            return _resources.TryGetValue(entry, out location);
         }
 
-        [DllImport("kernel32.dll", EntryPoint = "LoadLibraryExW", CharSet = CharSet.Unicode, SetLastError = true)]
-        internal static extern IntPtr LoadLibraryExW(string lpLibFileName, IntPtr hFile, uint dwFlags);
+        private void ReadDirectory(int root, int length, int relative, IReadOnlyList<ResourceId> path,
+            PEHeaders headers, HashSet<int> visited)
+        {
+            if (path.Count > 2 || !visited.Add(relative)) throw new InvalidDataException("Cyclic or nested PE resource directory.");
+            var table = Slice(root, length, relative, 16);
+            var count = BinaryPrimitives.ReadUInt16LittleEndian(table[12..]) + BinaryPrimitives.ReadUInt16LittleEndian(table[14..]);
+            var entries = checked(relative + 16);
+            _ = Slice(root, length, entries, checked(count * 8));
+            for (var i = 0; i < count; i++)
+            {
+                var row = Slice(root, length, checked(entries + i * 8), 8);
+                var token = ReadToken(root, length, BinaryPrimitives.ReadUInt32LittleEndian(row));
+                var target = BinaryPrimitives.ReadUInt32LittleEndian(row[4..]);
+                if ((target & 0x80000000u) != 0)
+                {
+                    if (path.Count == 2) throw new InvalidDataException("Language entry points to a directory.");
+                    ReadDirectory(root, length, checked((int)(target & 0x7fffffffu)), [.. path, token], headers, visited);
+                    continue;
+                }
+                if (path.Count != 2 || token.IsName) throw new InvalidDataException("Invalid PE resource language entry.");
+                var data = Slice(root, length, checked((int)target), 16);
+                var rva = BinaryPrimitives.ReadUInt32LittleEndian(data);
+                var size = checked((int)BinaryPrimitives.ReadUInt32LittleEndian(data[4..]));
+                var offset = MapRva(rva, size, headers, _bytes.Length);
+                if (!_resources.TryAdd(new ResourceEntry(path[0], path[1], token.Id), (offset, size)))
+                    throw new InvalidDataException("Duplicate PE resource identity.");
+            }
+        }
 
-        [DllImport("kernel32.dll", EntryPoint = "FindResourceW", CharSet = CharSet.Unicode, SetLastError = true)]
-        private static extern IntPtr FindResourceW(IntPtr hModule, IntPtr lpName, IntPtr lpType);
+        private ResourceId ReadToken(int root, int length, uint raw)
+        {
+            if ((raw & 0x80000000u) == 0)
+            {
+                if (raw > ushort.MaxValue) throw new InvalidDataException("Resource ID exceeds 16 bits.");
+                return ResourceId.FromId((ushort)raw);
+            }
+            var offset = checked((int)(raw & 0x7fffffffu));
+            var count = BinaryPrimitives.ReadUInt16LittleEndian(Slice(root, length, offset, 2));
+            return ResourceId.FromName(Encoding.Unicode.GetString(Slice(root, length, checked(offset + 2), count * 2)));
+        }
 
-        [DllImport("kernel32.dll", EntryPoint = "LoadResource", SetLastError = true)]
-        private static extern IntPtr LoadResourceHandle(IntPtr hModule, IntPtr hResInfo);
+        private ReadOnlySpan<byte> Slice(int root, int length, int offset, int count)
+        {
+            if (offset < 0 || count < 0 || offset > length - count) throw new InvalidDataException("Resource directory extends beyond its declared bounds.");
+            return _bytes.AsSpan(checked(root + offset), count);
+        }
 
-        [DllImport("kernel32.dll", EntryPoint = "LockResource")]
-        private static extern IntPtr LockResource(IntPtr hResData);
-
-        [DllImport("kernel32.dll", EntryPoint = "SizeofResource", SetLastError = true)]
-        private static extern uint SizeofResource(IntPtr hModule, IntPtr hResInfo);
-
-        [DllImport("kernel32.dll", EntryPoint = "EnumResourceTypesW", CharSet = CharSet.Unicode, SetLastError = true)]
-        [return: MarshalAs(UnmanagedType.Bool)]
-        private static extern bool EnumResourceTypesW(IntPtr hModule, EnumResTypeProc lpEnumFunc, IntPtr lParam);
-
-        [DllImport("kernel32.dll", EntryPoint = "EnumResourceNamesW", CharSet = CharSet.Unicode, SetLastError = true)]
-        [return: MarshalAs(UnmanagedType.Bool)]
-        private static extern bool EnumResourceNamesW(IntPtr hModule, IntPtr lpType, EnumResNameProc lpEnumFunc,
-            IntPtr lParam);
-
-        [DllImport("kernel32.dll", SetLastError = true)]
-        [return: MarshalAs(UnmanagedType.Bool)]
-        private static extern bool FreeLibrary(IntPtr hModule);
-
-        [UnmanagedFunctionPointer(CallingConvention.StdCall, CharSet = CharSet.Unicode)]
-        private delegate bool EnumResTypeProc(IntPtr hModule, IntPtr lpType, IntPtr lParam);
-
-        [UnmanagedFunctionPointer(CallingConvention.StdCall, CharSet = CharSet.Unicode)]
-        private delegate bool EnumResNameProc(IntPtr hModule, IntPtr lpType, IntPtr lpName, IntPtr lParam);
+        private static int MapRva(uint rva, int count, PEHeaders headers, int fileLength)
+        {
+            foreach (var section in headers.SectionHeaders)
+            {
+                var delta = (long)rva - section.VirtualAddress;
+                if (delta < 0 || delta > (long)section.SizeOfRawData - count) continue;
+                var offset = (long)section.PointerToRawData + delta;
+                if (offset < 0 || offset > (long)fileLength - count) break;
+                return checked((int)offset);
+            }
+            throw new InvalidDataException("Resource RVA is outside file-backed PE sections.");
+        }
     }
 }

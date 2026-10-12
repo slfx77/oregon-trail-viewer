@@ -28,7 +28,7 @@ public sealed class GameFolderScannerTests : IDisposable
         File.WriteAllText(Path.Combine(_root, "SONG.MID"), "MThd" + new string('\0', 100));
         File.WriteAllText(Path.Combine(_root, "readme.txt"), "ignored");
 
-        var result = GameFolderScanner.Scan(_root);
+        var result = GameFolderScanner.Scan(_root, TestContext.Current.CancellationToken);
 
         var kinds = result.Root.Descendants().Select(n => n.Kind).ToList();
         Assert.Contains(NodeKind.LooseBmp, kinds);
@@ -43,7 +43,7 @@ public sealed class GameFolderScannerTests : IDisposable
         HeaderFixtures.WriteWave(_root, "LAND1.S", 22050, 2, 8, 1000);
         File.WriteAllText(Path.Combine(_root, "NOTAUDIO.M"), "not wave");
 
-        var result = GameFolderScanner.Scan(_root);
+        var result = GameFolderScanner.Scan(_root, TestContext.Current.CancellationToken);
 
         var waves = result.Root.Descendants().Where(n => n.Kind == NodeKind.LooseWav).ToList();
         Assert.Equal(["LAND1.M", "LAND1.S"], waves.Select(n => n.DisplayName).Order().ToArray());
@@ -63,7 +63,7 @@ public sealed class GameFolderScannerTests : IDisposable
         Directory.CreateDirectory(useful);
         File.WriteAllText(Path.Combine(useful, "image.bmp"), "BM");
 
-        var result = GameFolderScanner.Scan(_root);
+        var result = GameFolderScanner.Scan(_root, TestContext.Current.CancellationToken);
 
         var folders = result.Root.Children.Select(c => c.DisplayName).ToList();
         Assert.Contains("useful", folders);
@@ -73,7 +73,7 @@ public sealed class GameFolderScannerTests : IDisposable
     [Fact]
     public void Scan_ThrowsWhenRootMissing()
     {
-        Assert.Throws<DirectoryNotFoundException>(() => GameFolderScanner.Scan(Path.Combine(_root, "nonexistent")));
+        Assert.Throws<DirectoryNotFoundException>(() => GameFolderScanner.Scan(Path.Combine(_root, "nonexistent"), TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -81,7 +81,7 @@ public sealed class GameFolderScannerTests : IDisposable
     {
         File.WriteAllBytes(Path.Combine(_root, "fake.exe"), [(byte)'Z', (byte)'Z', 0, 0]);
 
-        var result = GameFolderScanner.Scan(_root);
+        var result = GameFolderScanner.Scan(_root, TestContext.Current.CancellationToken);
 
         Assert.Empty(result.Root.Children);
     }

@@ -1,0 +1,81 @@
+namespace OregonTrailViewer.Core;
+
+/// <summary>Indexes loose files and every original PE/NE resource for GUI-independent selection.</summary>
+public static class AssetCatalog
+{
+    /// <summary>Builds deterministic identities; unreadable containers fail explicitly instead of disappearing.</summary>
+    public static IReadOnlyList<AssetCatalogEntry> Scan(string input, CancellationToken cancellationToken = default) => Scan(input, null, cancellationToken);
+
+    /// <summary>Scans source assets while excluding a conversion/extraction output directory.</summary>
+    public static IReadOnlyList<AssetCatalogEntry> Scan(string input, string? excludedDirectory, CancellationToken cancellationToken)
+        => Scan(input, excludedDirectory, null, cancellationToken);
+
+    /// <summary>Builds original resource metadata while reusing an existing conversion scan.</summary>
+    internal static IReadOnlyList<AssetCatalogEntry> Scan(string input, string? excludedDirectory, ScanResult? existingScan, CancellationToken cancellationToken)
+    {
+        var full = Path.GetFullPath(input);
+        var root = SourceRoot(full);
+        var scan = existingScan ?? GameFolderScanner.Scan(full, excludedDirectory, cancellationToken);
+        var nodes = new[] { scan.Root }.Concat(scan.Root.Descendants()).Where(n => n.IsConvertible)
+            .ToDictionary(n => Identity(root, n.FilePath, n.ResourceIdentity), StringComparer.Ordinal);
+        var excluded = excludedDirectory is null ? null : Path.GetFullPath(excludedDirectory);
+        var files = File.Exists(full) ? [full] : EnumerateFiles(full, excluded, cancellationToken).ToArray();
+        var output = new List<AssetCatalogEntry>();
+        foreach (var file in files.Order(StringComparer.Ordinal))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var relative = Path.GetRelativePath(root, file).Replace('\\', '/');
+            if (ResourceContainer.DetectFormat(file) is not null)
+            {
+                using var module = ResourceContainer.Load(file);
+                foreach (var resource in module.EnumerateResources())
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    var id = Identity(root, file, resource);
+                    nodes.TryGetValue(id, out var node);
+                    output.Add(new AssetCatalogEntry(id, relative, node?.Kind.ToString() ?? "Resource",
+                        module.GetResourceSize(resource), resource, file, node));
+                }
+            }
+            else
+            {
+                var id = Identity(root, file, null);
+                nodes.TryGetValue(id, out var node);
+                output.Add(new AssetCatalogEntry(id, relative, node?.Kind.ToString() ?? "File", new FileInfo(file).Length, null, file, node));
+            }
+        }
+        return output.OrderBy(e => e.Id, StringComparer.Ordinal).ToArray();
+    }
+
+    /// <summary>Returns the selected folder, or a selected file's parent folder.</summary>
+    public static string SourceRoot(string input) => File.Exists(input)
+        ? Path.GetDirectoryName(Path.GetFullPath(input))!
+        : Path.GetFullPath(input);
+
+    /// <summary>Distinguishes named/numeric resources and every language without depending on discovery order.</summary>
+    public static string Identity(string root, string file, ResourceEntry? resource)
+    {
+        var path = Uri.EscapeDataString(Path.GetRelativePath(root, file).Replace('\\', '/'));
+        return resource is { } entry
+            ? $"{path}#type={Token(entry.Type)}&name={Token(entry.Name)}&language={entry.LanguageId?.ToString("x4", System.Globalization.CultureInfo.InvariantCulture) ?? "none"}"
+            : path;
+    }
+
+    private static string Token(ResourceId id) => id.IsName ? "name:" + Uri.EscapeDataString(id.Name ?? "") : $"id:{id.Id:x4}";
+
+    private static IEnumerable<string> EnumerateFiles(string directory, string? excludedDirectory, CancellationToken cancellationToken)
+    {
+        foreach (var file in Directory.EnumerateFiles(directory))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if ((File.GetAttributes(file) & FileAttributes.ReparsePoint) == 0) yield return file;
+        }
+        foreach (var child in Directory.EnumerateDirectories(directory))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if ((File.GetAttributes(child) & FileAttributes.ReparsePoint) != 0) continue;
+            if (string.Equals(Path.GetFullPath(child), excludedDirectory, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal)) continue;
+            foreach (var file in EnumerateFiles(child, excludedDirectory, cancellationToken)) yield return file;
+        }
+    }
+}

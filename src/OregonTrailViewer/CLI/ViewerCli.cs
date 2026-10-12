@@ -1,0 +1,177 @@
+using System.Text.Json;
+using OregonTrailViewer.Core;
+using OregonTrailViewer.Core.Converters;
+using Slfx77.Multitool.Core.Settings;
+
+namespace OregonTrailViewer.CLI;
+
+/// <summary>Provides portable discovery, inspection, extraction, and conversion commands.</summary>
+public static class ViewerCli
+{
+    private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
+    private const string Help = """
+        OregonTrailViewer <command> [input] [options]
+          scan          List files and PE/NE resources with stable asset IDs.
+          inspect       Show asset metadata; --id selects individual resources.
+          extract       Copy original assets without conversion.
+          convert       Convert supported assets to PNG, CSV, or WAV.
+          capabilities  Describe portable features and platform limitations.
+          preferences   Show or change shared theme and language preferences.
+          help          Show this help.
+        Options:
+          --json                    Write machine-readable JSON.
+          --id <asset-id>            Select an exact ID from scan; repeat to select several.
+          -o, --output <directory>   Required for extract and convert.
+          --force                   Replace existing output files.
+          --soundfont <bank.sf2>     Use a local SF2 bank for MIDI rendering.
+          --dls <bank.dls>           Use a local DLS bank for MIDI rendering.
+          --theme <mode>            Preferences only: system, light, or dark.
+          --language <name>         Preferences only: system or en-US.
+          -h, --help                Show help.
+        Windows with no arguments opens the GUI; --gui [input] opens a GUI source.
+        CLI commands run on .NET 10 platforms.
+        Exit codes: 0 success, 1 failed operation/item, 2 invalid arguments, 130 canceled.
+        """;
+
+    /// <summary>Executes commands with injectable output and cancellation for hosts and tests.</summary>
+    public static async Task<int> RunAsync(string[] args, TextWriter output, TextWriter error,
+        CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            var options = Parse(args);
+            if (options.Command == "help") { await output.WriteLineAsync(Help); return 0; }
+            if (options.Command == "preferences")
+            {
+                using var store = new PreferencesStore(SettingsLocation.ForApplication(ViewerPreferences.ApplicationId));
+                var preferences = await ViewerPreferences.UpdateAsync(store, options.Theme, options.Language, cancellationToken);
+                if (options.Json) await WriteAsync(output, preferences);
+                else
+                {
+                    await output.WriteLineAsync($"theme={preferences.Theme.ToString().ToLowerInvariant()}");
+                    await output.WriteLineAsync($"language={(string.IsNullOrEmpty(preferences.Language) ? "system" : preferences.Language)}");
+                }
+                return 0;
+            }
+            if (options.Command == "capabilities")
+            {
+                await WriteAsync(output, new { SchemaVersion = 1, Commands = (string[])["scan", "inspect", "extract", "convert", "preferences"],
+                    Containers = (string[])["PE32", "PE32+", "NE (numeric resources)"],
+                    Conversion = (string[])["PNG", "CSV", "WAVE extraction", "MIDI to PCM WAV"],
+                    Midi = "An explicit SF2/DLS bank is required outside Windows; Windows defaults to its local gm.dls.",
+                    Gui = "Windows only", Playback = "Windows GUI only", MeshVideoAndMapRendering = false });
+                return 0;
+            }
+            var catalog = AssetCatalog.Scan(options.Input!, options.Output, cancellationToken);
+            var selected = catalog.Where(e => options.Ids.Count == 0 || options.Ids.Contains(e.Id)).ToArray();
+            var unknown = options.Ids.Except(catalog.Select(e => e.Id), StringComparer.Ordinal).FirstOrDefault();
+            if (unknown is not null) throw new ArgumentException($"Unknown asset ID: {unknown}");
+            if (options.Command is "scan" or "inspect")
+            {
+                if (options.Json) await WriteAsync(output, selected);
+                else foreach (var entry in selected) await output.WriteLineAsync($"{entry.Id}\t{entry.Kind}\t{entry.SizeBytes}\tconvert={entry.CanConvert}");
+                return 0;
+            }
+            var results = new List<OperationResult>();
+            var root = AssetCatalog.SourceRoot(options.Input!);
+            if (options.Command == "extract")
+            {
+                foreach (var entry in selected)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    try
+                    {
+                        var path = AssetExtractor.Extract(entry, root, options.Output!, options.Force, cancellationToken);
+                        results.Add(new OperationResult(entry.Id, true, path, null));
+                    }
+                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+                    { results.Add(new OperationResult(entry.Id, false, null, ex.Message)); }
+                }
+            }
+            else
+            {
+                var convertible = selected.Where(e => e.CanConvert).ToArray();
+                if (options.Ids.Count > 0)
+                    results.AddRange(selected.Where(e => !e.CanConvert).Select(e => new OperationResult(e.Id, false, null, "No converter is registered for this asset; use extract for original bytes.")));
+                if (convertible.Length == 0 && results.Count == 0)
+                    throw new InvalidOperationException("No convertible assets were found.");
+                var converted = await new BatchConverter(options.Output!).RunAsync(convertible.Select(e => e.ConvertibleNode!),
+                    new ConversionOptions(root, options.Force, new MidiRenderOptions(options.SoundFont, options.Dls)), cancellationToken: cancellationToken);
+                results.AddRange(converted.Select(r => new OperationResult(AssetCatalog.Identity(root, r.Source.FilePath, r.Source.ResourceIdentity), r.Success, r.OutputPath, r.Message)));
+            }
+            if (options.Json) await WriteAsync(output, results);
+            else foreach (var result in results) await output.WriteLineAsync($"{(result.Success ? "OK" : "FAILED")}\t{result.Id}\t{result.OutputPath ?? result.Message}");
+            return results.All(r => r.Success) ? 0 : 1;
+        }
+        catch (OperationCanceledException) { await error.WriteLineAsync("Canceled."); return 130; }
+        catch (ArgumentException ex) { await error.WriteLineAsync(ex.Message); return 2; }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or JsonException)
+        { await error.WriteLineAsync(ex.Message); return 1; }
+    }
+
+    private static Task WriteAsync<T>(TextWriter output, T value) => output.WriteLineAsync(JsonSerializer.Serialize(value, JsonOptions));
+
+    private static CliOptions Parse(string[] args)
+    {
+        if (args.Length == 0 || args.Any(a => a is "--help" or "-h")) return new CliOptions { Command = "help" };
+        var options = new CliOptions { Command = args[0].ToLowerInvariant() };
+        if (options.Command is not ("help" or "capabilities" or "scan" or "inspect" or "extract" or "convert" or "preferences"))
+            throw new ArgumentException($"Unknown command: {args[0]}. Use help to list commands.");
+        var remaining = new Queue<string>(args.Skip(1));
+        while (remaining.TryDequeue(out var argument))
+        {
+            string Value()
+            {
+                if (!remaining.TryDequeue(out var value) || value.StartsWith("--", StringComparison.Ordinal)) throw new ArgumentException($"Missing value for {argument}.");
+                return value;
+            }
+            switch (argument)
+            {
+                case "--json": options.Json = true; break;
+                case "--force": options.Force = true; break;
+                case "--id": options.Ids.Add(Value()); break;
+                case "--output": case "-o": options.Output = Value(); break;
+                case "--soundfont": options.SoundFont = Value(); break;
+                case "--dls": options.Dls = Value(); break;
+                case "--theme": options.Theme = Value(); break;
+                case "--language": options.Language = Value(); break;
+                default:
+                    if (argument.StartsWith('-') || options.Input is not null) throw new ArgumentException($"Unexpected argument: {argument}.");
+                    options.Input = argument; break;
+            }
+        }
+        if (options.Command is "help" or "capabilities") return options;
+        if (options.Command == "preferences")
+        {
+            if (options.Input is not null || options.Output is not null || options.Force || options.Ids.Count > 0 || options.SoundFont is not null || options.Dls is not null)
+                throw new ArgumentException("Preferences accepts only --theme, --language, and --json.");
+            return options;
+        }
+        if (options.Theme is not null || options.Language is not null) throw new ArgumentException("Theme and language options apply only to preferences.");
+        if (options.Input is null) throw new ArgumentException("An input file or directory is required.");
+        if (options.Command is "extract" or "convert" && options.Output is null) throw new ArgumentException("--output is required.");
+        if (options.Output is { } destination && string.Equals(Path.GetFullPath(options.Input), Path.GetFullPath(destination),
+                OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
+            throw new ArgumentException("The output directory must differ from the input.");
+        if (options.SoundFont is not null && options.Dls is not null) throw new ArgumentException("Specify --soundfont or --dls, not both.");
+        if (options.Command != "convert" && (options.SoundFont is not null || options.Dls is not null)) throw new ArgumentException("MIDI bank options apply only to convert.");
+        if (options.Command is "scan" or "inspect" && (options.Output is not null || options.Force)) throw new ArgumentException("Output options apply only to extract and convert.");
+        return options;
+    }
+
+    private sealed class CliOptions
+    {
+        public required string Command { get; init; }
+        public string? Input { get; set; }
+        public string? Output { get; set; }
+        public bool Json { get; set; }
+        public bool Force { get; set; }
+        public string? SoundFont { get; set; }
+        public string? Dls { get; set; }
+        public string? Theme { get; set; }
+        public string? Language { get; set; }
+        public HashSet<string> Ids { get; } = new(StringComparer.Ordinal);
+    }
+
+    private sealed record OperationResult(string Id, bool Success, string? OutputPath, string? Message);
+}

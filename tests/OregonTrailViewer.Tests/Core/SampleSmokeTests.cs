@@ -8,18 +8,10 @@ public sealed class SampleSmokeTests
     [Fact]
     public void Scan_RealOtwin32Directory_ReportsExpectedNodes()
     {
-        if (!OperatingSystem.IsWindows())
-        {
-            return;
-        }
-
         var samplePath = FindSampleOtwin32();
-        if (samplePath is null)
-        {
-            return;
-        }
+        Assert.SkipUnless(samplePath is not null, "The required PE corpus folder is unavailable.");
 
-        var result = GameFolderScanner.Scan(samplePath);
+        var result = GameFolderScanner.Scan(samplePath, TestContext.Current.CancellationToken);
 
         var descendants = result.Root.Descendants().ToList();
         var midi = descendants.Count(n => n.Kind == NodeKind.LooseMid);

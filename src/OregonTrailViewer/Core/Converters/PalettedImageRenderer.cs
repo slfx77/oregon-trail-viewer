@@ -1,4 +1,4 @@
-using System.Collections.Concurrent;
+using System.Security.Cryptography;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
 
@@ -12,7 +12,10 @@ namespace OregonTrailViewer.Core.Converters;
 /// </summary>
 public static class PalettedImageRenderer
 {
-    private static readonly ConcurrentDictionary<string, IReadOnlyList<Rgb24>> PaletteCache = new();
+    private const int MaximumCachedPalettes = 64;
+    private static readonly object PaletteCacheGate = new();
+    private static readonly Dictionary<string, IReadOnlyList<Rgb24>> PaletteCache = new(StringComparer.Ordinal);
+    private static readonly Queue<string> PaletteCacheOrder = new();
 
     public static Image<Rgba32> Render(
         ReadOnlySpan<byte> pixels,
@@ -47,18 +50,33 @@ public static class PalettedImageRenderer
         return image;
     }
 
+    /// <summary>Resolves current container or sibling palette bytes before reusing immutable decoded colors.</summary>
+    /// <param name="module">The exact resource-container view, including its preferred language.</param>
+    /// <param name="containerPath">The original path used only to locate fallback sibling containers.</param>
+    /// <returns>Colors from the resolved payload, independent of any earlier file at the same path.</returns>
+    /// <exception cref="InvalidDataException">No readable, structurally valid palette can be resolved.</exception>
     public static IReadOnlyList<Rgb24> GetPalette(IResourceContainer module, string containerPath)
     {
         ArgumentNullException.ThrowIfNull(module);
         ArgumentException.ThrowIfNullOrEmpty(containerPath);
-        return PaletteCache.GetOrAdd(containerPath, key => LoadPaletteWithFallback(module, key));
+        return LoadPaletteWithFallback(module, containerPath);
     }
 
+    /// <summary>Releases cached decoded colors without changing any caller's retained immutable palette.</summary>
     public static void ClearPaletteCache()
     {
-        PaletteCache.Clear();
+        lock (PaletteCacheGate)
+        {
+            PaletteCache.Clear();
+            PaletteCacheOrder.Clear();
+        }
     }
 
+    /// <summary>Prefers the selected container, then preserves the existing sibling search order.</summary>
+    /// <param name="module">The selected container and language.</param>
+    /// <param name="containerPath">The selected file's physical location.</param>
+    /// <returns>The first readable palette under the existing resolution policy.</returns>
+    /// <exception cref="InvalidDataException">The container and its siblings have no readable palette.</exception>
     private static IReadOnlyList<Rgb24> LoadPaletteWithFallback(
         IResourceContainer module, string containerPath)
     {
@@ -90,14 +108,11 @@ public static class PalettedImageRenderer
                 continue;
             }
 
-            if (PaletteCache.TryGetValue(sibling, out var cached)) return cached;
             if (ResourceContainer.DetectFormat(sibling) is null) continue;
             try
             {
-                using var sibMod = ResourceContainer.Load(sibling);
-                var palette = LoadPalette(sibMod);
-                PaletteCache.TryAdd(sibling, palette);
-                return palette;
+                using var sibMod = ResourceContainer.Load(sibling, module.PreferredLanguage);
+                return LoadPalette(sibMod);
             }
             catch
             {
@@ -109,11 +124,31 @@ public static class PalettedImageRenderer
             "No readable palette (type 0x07D8) resource found in container or siblings");
     }
 
-    private static Rgb24[] LoadPalette(IResourceContainer module)
+    /// <summary>Keys a bounded color cache by validated palette bytes instead of filename or language alone.</summary>
+    /// <param name="module">The exact container whose resource lookup selects the palette language.</param>
+    /// <returns>Immutable decoded colors; at most 64 distinct palettes are retained globally.</returns>
+    /// <exception cref="InvalidDataException">The selected palette is missing, too short or truncated.</exception>
+    private static IReadOnlyList<Rgb24> LoadPalette(IResourceContainer module)
     {
         var bytes = LoadPaletteBytes(module)
             ?? throw new InvalidDataException("No readable palette (type 0x07D8) resource found in container");
-        return ParsePalette(bytes);
+        var length = ValidatedPaletteLength(bytes);
+        var key = Convert.ToHexString(SHA256.HashData(bytes.AsSpan(0, length)));
+        lock (PaletteCacheGate)
+        {
+            if (PaletteCache.TryGetValue(key, out var existing)) return existing;
+        }
+
+        IReadOnlyList<Rgb24> palette = Array.AsReadOnly(ParsePalette(bytes));
+        lock (PaletteCacheGate)
+        {
+            if (PaletteCache.TryGetValue(key, out var existing)) return existing;
+            if (PaletteCache.Count == MaximumCachedPalettes)
+                PaletteCache.Remove(PaletteCacheOrder.Dequeue());
+            PaletteCache.Add(key, palette);
+            PaletteCacheOrder.Enqueue(key);
+        }
+        return palette;
     }
 
     private static byte[]? LoadPaletteBytes(IResourceContainer module)
@@ -144,7 +179,11 @@ public static class PalettedImageRenderer
         return null;
     }
 
-    private static Rgb24[] ParsePalette(byte[] bytes)
+    /// <summary>Validates the declared entry table without hashing or parsing unrelated trailing resource bytes.</summary>
+    /// <param name="bytes">The original palette resource.</param>
+    /// <returns>The header and declared color-table length.</returns>
+    /// <exception cref="InvalidDataException">The header or declared table is truncated.</exception>
+    private static int ValidatedPaletteLength(byte[] bytes)
     {
         if (bytes.Length < 0x18)
         {
@@ -158,6 +197,15 @@ public static class PalettedImageRenderer
             throw new InvalidDataException("Palette resource is truncated");
         }
 
+        return needed;
+    }
+
+    /// <summary>Decodes the validated RGB entries while retaining the format's existing flag-byte handling.</summary>
+    /// <param name="bytes">A structurally validated original palette resource.</param>
+    /// <returns>A new array containing each declared RGB color.</returns>
+    private static Rgb24[] ParsePalette(byte[] bytes)
+    {
+        var count = (ushort)(bytes[0x16] | (bytes[0x17] << 8));
         var palette = new Rgb24[count];
         var offset = 0x18;
         for (var i = 0; i < count; i++)
