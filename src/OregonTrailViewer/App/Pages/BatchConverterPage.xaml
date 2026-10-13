@@ -130,6 +130,7 @@
                     </browsing:BrowserFilterToolbar>
 
                     <Grid
+                        x:Name="TreeHeaders"
                         Grid.Row="1"
                         Padding="0,0,16,0"
                         Margin="0,0,0,4"
@@ -245,6 +246,9 @@
                             </DataTemplate>
                         </controls:TreeView.ItemTemplate>
                     </controls:TreeView>
+                    <browsing:ThumbnailGallery x:Name="AssetThumbnails" Grid.Row="1" Grid.RowSpan="2"
+                                               ViewMode="List" Visibility="Collapsed"
+                                               AutomationProperties.AutomationId="Assets.Thumbnails" />
                 </Grid>
             </layout:BrowserWorkspace.BrowserContent>
             <layout:BrowserWorkspace.PreviewContent>

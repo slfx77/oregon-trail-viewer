@@ -75,6 +75,10 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         _windowChrome = new Slfx77.Multitool.WinUI.Shell.WindowChrome(this, ApplicationFrame);
 
         BuildShell();
+        var workflowPath = Path.Combine(Path.GetDirectoryName(SettingsLocation.ForApplication(ViewerPreferences.ApplicationId))!, "workflow.json");
+        BatchConverterPageContent.ConfigureThumbnailBrowser(Localization,
+            new BrowserViewSettings(new WorkflowSettingsStore(workflowPath), "Assets"),
+            new Slfx77.Multitool.Core.Caching.ApplicationThumbnailCache(ViewerPreferences.ApplicationId));
         _displayLanguage.Changed += OnDisplayLanguageChanged;
         RefreshLocalization();
         Workspace.Changed += OnSourceChanged;
