@@ -25,7 +25,7 @@ public sealed class RawBitmapManifestWriterTests : IDisposable
         var dll = FindContainer("OTWIN32", "OREGON32.DLL");
         Assert.SkipUnless(dll is not null, "The required game corpus fixture is unavailable.");
 
-        var path = RawBitmapManifestWriter.Write(dll, _outputRoot);
+        var path = RawBitmapManifestWriter.Write(dll, _outputRoot, null, TestContext.Current.CancellationToken);
         var rows = File.ReadAllLines(path);
 
         // 0x4A56 (Independence, Missouri shop backdrop) is registered + has slug.
@@ -48,7 +48,7 @@ public sealed class RawBitmapManifestWriterTests : IDisposable
             var path = FindContainer("OTWIN32", binary);
             if (path is null) continue;
             containers++;
-            var manifest = RawBitmapManifestWriter.Write(path, _outputRoot);
+            var manifest = RawBitmapManifestWriter.Write(path, _outputRoot, null, TestContext.Current.CancellationToken);
             var rows = File.ReadAllLines(manifest);
 
             foreach (var (id, slug) in new (string Id, string Slug)[]
@@ -78,7 +78,7 @@ public sealed class RawBitmapManifestWriterTests : IDisposable
         var dll = FindContainer("OTWIN32", "OREGON32.DLL");
         Assert.SkipUnless(dll is not null, "The required game corpus fixture is unavailable.");
 
-        var path = RawBitmapManifestWriter.Write(dll, _outputRoot);
+        var path = RawBitmapManifestWriter.Write(dll, _outputRoot, null, TestContext.Current.CancellationToken);
         var rows = File.ReadAllLines(path);
 
         // At least one descriptor-referenced bitmap should appear.
@@ -91,7 +91,7 @@ public sealed class RawBitmapManifestWriterTests : IDisposable
         var dll = FindContainer("OTWIN32", "OREGON32.DLL");
         Assert.SkipUnless(dll is not null, "The required game corpus fixture is unavailable.");
 
-        var path = RawBitmapManifestWriter.Write(dll, _outputRoot);
+        var path = RawBitmapManifestWriter.Write(dll, _outputRoot, null, TestContext.Current.CancellationToken);
         var rows = File.ReadAllLines(path).Skip(1).ToList();
 
         var counts = rows
@@ -113,7 +113,7 @@ public sealed class RawBitmapManifestWriterTests : IDisposable
         var dll = FindContainer("OTWIN", "OREGONSP.DLL");
         Assert.SkipUnless(dll is not null, "The required game corpus fixture is unavailable.");
 
-        var path = RawBitmapManifestWriter.Write(dll, _outputRoot);
+        var path = RawBitmapManifestWriter.Write(dll, _outputRoot, null, TestContext.Current.CancellationToken);
         var rows = File.ReadAllLines(path);
 
         // OREGONSP.DLL has the trail-guidebook text payloads detected via
@@ -133,7 +133,7 @@ public sealed class RawBitmapManifestWriterTests : IDisposable
         var path = FindContainer(subdir, filename);
         Assert.SkipUnless(path is not null, "The required game corpus fixture is unavailable.");
 
-        var manifest = RawBitmapManifestWriter.Write(path, _outputRoot);
+        var manifest = RawBitmapManifestWriter.Write(path, _outputRoot, null, TestContext.Current.CancellationToken);
         var rows = File.ReadAllLines(manifest);
 
         var creditsRow = rows.FirstOrDefault(r => r.StartsWith("0x5DC0,", StringComparison.Ordinal));
@@ -159,7 +159,7 @@ public sealed class RawBitmapManifestWriterTests : IDisposable
         var dll = FindContainer(subdir, filename);
         Assert.SkipUnless(dll is not null, "The required game corpus fixture is unavailable.");
 
-        var path = RawBitmapManifestWriter.Write(dll, _outputRoot);
+        var path = RawBitmapManifestWriter.Write(dll, _outputRoot, null, TestContext.Current.CancellationToken);
         var row = File.ReadLines(path).FirstOrDefault(r => r.StartsWith("0x00C8,", StringComparison.Ordinal));
 
         Assert.NotNull(row);
@@ -173,7 +173,7 @@ public sealed class RawBitmapManifestWriterTests : IDisposable
         var dll = FindContainer("OTWIN32", "OREGON32.DLL");
         Assert.SkipUnless(dll is not null, "The required game corpus fixture is unavailable.");
 
-        var path = RawBitmapManifestWriter.Write(dll, _outputRoot);
+        var path = RawBitmapManifestWriter.Write(dll, _outputRoot, null, TestContext.Current.CancellationToken);
         var header = File.ReadLines(path).First();
         Assert.Equal("resource_id,slug,category,status,dimensions,size_bytes", header,
             StringComparer.Ordinal);
@@ -186,8 +186,8 @@ public sealed class RawBitmapManifestWriterTests : IDisposable
         var exe = FindContainer("OTWIN32", "Oregon32.exe");
         Assert.SkipUnless(dll is not null && exe is not null, "The required PE corpus fixtures are unavailable.");
 
-        var dllManifest = RawBitmapManifestWriter.Write(dll, _outputRoot);
-        var exeManifest = RawBitmapManifestWriter.Write(exe, _outputRoot);
+        var dllManifest = RawBitmapManifestWriter.Write(dll, _outputRoot, null, TestContext.Current.CancellationToken);
+        var exeManifest = RawBitmapManifestWriter.Write(exe, _outputRoot, null, TestContext.Current.CancellationToken);
 
         Assert.NotEqual(dllManifest, exeManifest, StringComparer.OrdinalIgnoreCase);
         Assert.Equal("manifest_OREGON32.DLL.csv", Path.GetFileName(dllManifest));

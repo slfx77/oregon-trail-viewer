@@ -45,9 +45,9 @@ public sealed class BatchConverter
                         var sameKind = kindGroup.ToArray();
                         progress?.Report(new ConversionProgress(results.Count + pending.Count, items.Length, sameKind[0]));
                         if (kindGroup.Key == NodeKind.StringTable)
-                            pending.AddRange(StringTableConverter.ConvertContainer(sameKind, stage));
+                            pending.AddRange(StringTableConverter.ConvertContainer(sameKind, stage, cancellationToken));
                         else if (kindGroup.Key == NodeKind.RcDataText)
-                            pending.AddRange(RcDataTextConverter.ConvertContainer(sameKind, stage));
+                            pending.AddRange(RcDataTextConverter.ConvertContainer(sameKind, stage, cancellationToken));
                         else
                             foreach (var node in sameKind)
                             {
@@ -80,11 +80,12 @@ public sealed class BatchConverter
                     {
                         try
                         {
-                            var manifest = RawBitmapManifestWriter.Write(group.Key.Item1, stage, group.Key.ResourceLanguageId);
+                            var manifest = RawBitmapManifestWriter.Write(group.Key.Item1, stage, group.Key.ResourceLanguageId, cancellationToken);
                             Directory.CreateDirectory(destination);
                             File.Move(manifest, Path.Combine(destination, Path.GetFileName(manifest)), options.Overwrite);
                         }
-                        catch (Exception ex) when (ex is IOException or InvalidOperationException or UnauthorizedAccessException)
+                        catch (Exception ex) when (!ResourceContainer.HasPendingRetirement(ex) &&
+                            (ex is IOException or InvalidOperationException or UnauthorizedAccessException))
                         {
                             // Resource manifests are supplemental; per-item conversion results remain authoritative.
                         }
@@ -102,15 +103,15 @@ public sealed class BatchConverter
 
     private static ConversionResult ConvertOne(ScanNode node, string output, MidiRenderOptions midi, CancellationToken token) => node.Kind switch
     {
-        NodeKind.BitmapDescriptor => BitmapResourceConverter.Convert(node, output),
-        NodeKind.RawBitmap => RawBitmapConverter.Convert(node, output),
-        NodeKind.StandardBitmap => StandardBitmapConverter.Convert(node, output),
-        NodeKind.Cursor => CursorConverter.Convert(node, output),
-        NodeKind.Icon => IconConverter.Convert(node, output),
-        NodeKind.EmbeddedWav => EmbeddedWaveConverter.Convert(node, output),
-        NodeKind.LooseBmp => LooseBmpConverter.Convert(node, output),
+        NodeKind.BitmapDescriptor => BitmapResourceConverter.Convert(node, output, token),
+        NodeKind.RawBitmap => RawBitmapConverter.Convert(node, output, token),
+        NodeKind.StandardBitmap => StandardBitmapConverter.Convert(node, output, token),
+        NodeKind.Cursor => CursorConverter.Convert(node, output, token),
+        NodeKind.Icon => IconConverter.Convert(node, output, token),
+        NodeKind.EmbeddedWav => EmbeddedWaveConverter.Convert(node, output, token),
+        NodeKind.LooseBmp => LooseBmpConverter.Convert(node, output, token),
         NodeKind.LooseMid => MidiToWavConverter.Convert(node, output, midi, token),
-        NodeKind.LooseWav => WaveAudioConverter.Convert(node, output),
+        NodeKind.LooseWav => WaveAudioConverter.Convert(node, output, token),
         _ => ConversionResult.Fail(node, $"Unsupported node kind: {node.Kind}")
     };
 

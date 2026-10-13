@@ -7,8 +7,8 @@ namespace OregonTrailViewer.Core.Playback;
 /// <summary>Stages an original loose or embedded WAVE in an independently owned immutable preview file.</summary>
 /// <remarks>
 /// The caller validates catalog membership and retains its exact source snapshot lease throughout preparation
-/// and playback. Embedded extraction retains the original synchronous resource reader's whole-module buffering;
-/// only loose-file copying uses bounded auxiliary buffers. This helper neither decodes nor validates WAVE samples.
+/// and playback. Both loose and captured resource streams use bounded shared-file staging. Resource capture
+/// retains only its indexed payload union. This helper neither decodes nor validates WAVE samples.
 /// </remarks>
 public static class ScanWavePreparation
 {
@@ -17,7 +17,7 @@ public static class ScanWavePreparation
 
     /// <summary>Copies one original WAVE payload without changing its resource name, language or encoded bytes.</summary>
     /// <param name="node">The current source's loose WAVE or fully identified embedded WAVE occurrence.</param>
-    /// <param name="cancellationToken">Cancels staging; legacy extraction observes cancellation before and after its worker.</param>
+    /// <param name="cancellationToken">Cancels resource capture, bounded staging and ownership transfer.</param>
     /// <returns>An independent file owner that the caller transfers to playback or disposes.</returns>
     /// <exception cref="ArgumentException">The source path or embedded resource identity is missing or invalid.</exception>
     /// <exception cref="NotSupportedException">The node is not an existing WAVE kind.</exception>
@@ -38,9 +38,10 @@ public static class ScanWavePreparation
         if (node.Kind == NodeKind.LooseWav)
             return await PrepareLooseAsync(node.FilePath, cancellationToken).ConfigureAwait(false);
 
-        var bytes = await Task.Run(() => EmbeddedWaveConverter.LoadBytes(node), cancellationToken).ConfigureAwait(false);
-        cancellationToken.ThrowIfCancellationRequested();
-        return await PreparedMediaFile.CreateAsync(bytes, ".wav", cancellationToken).ConfigureAwait(false);
+        var input = await Task.Run(() => EmbeddedWaveConverter.OpenRead(node, cancellationToken), cancellationToken)
+            .ConfigureAwait(false);
+        return await PrepareLooseAsync(input, static (source, token) => PreparedMediaFile.CreateAsync(source, ".wav",
+            source.Length, cancellationToken: token), cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Closes the original read handle before transferring the independently prepared file.</summary>
@@ -55,7 +56,7 @@ public static class ScanWavePreparation
             source.Length, cancellationToken: token), cancellationToken);
     }
 
-    /// <summary>Transfers one opened input through staging, retaining unfinished prerequisites if cleanup fails.</summary>
+    /// <summary>Transfers one loose or captured resource input through staging, retaining unfinished prerequisites if cleanup fails.</summary>
     /// <param name="input">The exclusive original stream, owned on entry and retired before a successful return.</param>
     /// <param name="prepare">The awaited shared-file staging operation borrowing the stream until it returns.</param>
     /// <param name="cancellationToken">Cancels staging or adoption after the original stream has closed.</param>

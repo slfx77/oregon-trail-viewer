@@ -54,7 +54,7 @@ public static class ScanDocumentPreparation
         var caption = DocumentText.Raw(node.Detail);
         if (node.Kind == NodeKind.RcDataText)
             return new StructuredDocument(domain, title, target, caption,
-                text: DocumentText.Raw(RcDataTextConverter.LoadText(node)));
+                text: DocumentText.Raw(RcDataTextConverter.LoadText(node, cancellationToken)));
 
         var blockId = node.ResourceNameId!.Value;
         using var module = ResourceContainer.Load(node.FilePath, node.ResourceLanguageId, cancellationToken);
@@ -62,7 +62,8 @@ public static class ScanDocumentPreparation
             : module.LoadResource(PeResources.RtString, (ushort)blockId);
         ThrowIfCanceled(snapshot, cancellationToken);
         var rows = StringTableConverter.ParseStringBlock(bytes, blockId,
-            node.StringTableLayout ?? StringTableLayout.Utf16Block16);
+            node.StringTableLayout ?? StringTableLayout.Utf16Block16, cancellationToken);
+        ThrowIfCanceled(snapshot, cancellationToken);
         return new StructuredDocument(domain, title, target, caption,
             properties: rows.Select(row => new DocumentProperty(
                 DocumentText.Raw(row.Id.ToString(CultureInfo.InvariantCulture)), DocumentText.Raw(row.Value))),

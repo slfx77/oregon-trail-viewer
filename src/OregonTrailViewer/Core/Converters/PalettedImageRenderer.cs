@@ -17,12 +17,24 @@ public static class PalettedImageRenderer
     private static readonly Dictionary<string, IReadOnlyList<Rgb24>> PaletteCache = new(StringComparer.Ordinal);
     private static readonly Queue<string> PaletteCacheOrder = new();
 
+    /// <summary>Renders the original indexed pixels with the existing palette policy and no cancellation request.</summary>
     public static Image<Rgba32> Render(
         ReadOnlySpan<byte> pixels,
         int width,
         int height,
-        IReadOnlyList<Rgb24> palette)
+        IReadOnlyList<Rgb24> palette) => Render(pixels, width, height, palette, default);
+
+    /// <summary>Renders the original bottom-up indexed pixels, checking cancellation for every output row.</summary>
+    /// <param name="pixels">The original padded source bytes.</param>
+    /// <param name="width">The original bitmap width.</param>
+    /// <param name="height">The original bitmap height.</param>
+    /// <param name="palette">The resolved immutable palette colors.</param>
+    /// <param name="cancellationToken">Cancels preparation, row processing and publication.</param>
+    /// <returns>A caller-owned opaque RGBA image using the existing missing-pixel fallback.</returns>
+    public static Image<Rgba32> Render(ReadOnlySpan<byte> pixels, int width, int height,
+        IReadOnlyList<Rgb24> palette, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if (width <= 0 || height <= 0)
         {
             throw new InvalidDataException($"Invalid bitmap dimensions {width}x{height}");
@@ -30,24 +42,36 @@ public static class PalettedImageRenderer
 
         var stride = (width + 3) / 4 * 4;
         var image = new Image<Rgba32>(width, height);
-        var pixelsArray = pixels.ToArray();
-        image.ProcessPixelRows(accessor =>
+        try
         {
-            for (var row = 0; row < height; row++)
+            cancellationToken.ThrowIfCancellationRequested();
+            var pixelsArray = pixels.ToArray();
+            cancellationToken.ThrowIfCancellationRequested();
+            image.ProcessPixelRows(accessor =>
             {
-                var sourceRow = height - 1 - row;
-                var sourceOffset = sourceRow * stride;
-                var pixelRow = accessor.GetRowSpan(row);
-                for (var col = 0; col < width; col++)
+                for (var row = 0; row < height; row++)
                 {
-                    var idx = sourceOffset + col;
-                    var index = idx < pixelsArray.Length ? pixelsArray[idx] : (byte)0;
-                    var rgb = index < palette.Count ? palette[index] : new Rgb24(0, 0, 0);
-                    pixelRow[col] = new Rgba32(rgb.R, rgb.G, rgb.B, 255);
+                    cancellationToken.ThrowIfCancellationRequested();
+                    var sourceRow = height - 1 - row;
+                    var sourceOffset = sourceRow * stride;
+                    var pixelRow = accessor.GetRowSpan(row);
+                    for (var col = 0; col < width; col++)
+                    {
+                        var idx = sourceOffset + col;
+                        var index = idx < pixelsArray.Length ? pixelsArray[idx] : (byte)0;
+                        var rgb = index < palette.Count ? palette[index] : new Rgb24(0, 0, 0);
+                        pixelRow[col] = new Rgba32(rgb.R, rgb.G, rgb.B, 255);
+                    }
                 }
-            }
-        });
-        return image;
+            });
+            cancellationToken.ThrowIfCancellationRequested();
+            return image;
+        }
+        catch
+        {
+            image.Dispose();
+            throw;
+        }
     }
 
     /// <summary>Resolves current container or sibling palette bytes before reusing immutable decoded colors.</summary>
@@ -55,11 +79,21 @@ public static class PalettedImageRenderer
     /// <param name="containerPath">The original path used only to locate fallback sibling containers.</param>
     /// <returns>Colors from the resolved payload, independent of any earlier file at the same path.</returns>
     /// <exception cref="InvalidDataException">No readable, structurally valid palette can be resolved.</exception>
-    public static IReadOnlyList<Rgb24> GetPalette(IResourceContainer module, string containerPath)
+    public static IReadOnlyList<Rgb24> GetPalette(IResourceContainer module, string containerPath) =>
+        GetPalette(module, containerPath, default);
+
+    /// <summary>Preserves palette and sibling selection while canceling resource preparation and palette decoding.</summary>
+    /// <param name="module">The exact resource-container view, including its preferred language.</param>
+    /// <param name="containerPath">The original path used to locate fallback sibling containers.</param>
+    /// <param name="cancellationToken">Cancels resource capture, sibling enumeration and palette processing.</param>
+    /// <returns>The same immutable colors selected by the existing palette policy.</returns>
+    public static IReadOnlyList<Rgb24> GetPalette(IResourceContainer module, string containerPath,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(module);
         ArgumentException.ThrowIfNullOrEmpty(containerPath);
-        return LoadPaletteWithFallback(module, containerPath);
+        cancellationToken.ThrowIfCancellationRequested();
+        return LoadPaletteWithFallback(module, containerPath, cancellationToken);
     }
 
     /// <summary>Releases cached decoded colors without changing any caller's retained immutable palette.</summary>
@@ -75,16 +109,17 @@ public static class PalettedImageRenderer
     /// <summary>Prefers the selected container, then preserves the existing sibling search order.</summary>
     /// <param name="module">The selected container and language.</param>
     /// <param name="containerPath">The selected file's physical location.</param>
+    /// <param name="cancellationToken">Cancels palette preparation and sibling traversal.</param>
     /// <returns>The first readable palette under the existing resolution policy.</returns>
     /// <exception cref="InvalidDataException">The container and its siblings have no readable palette.</exception>
     private static IReadOnlyList<Rgb24> LoadPaletteWithFallback(
-        IResourceContainer module, string containerPath)
+        IResourceContainer module, string containerPath, CancellationToken cancellationToken)
     {
         try
         {
-            return LoadPalette(module);
+            return LoadPalette(module, cancellationToken);
         }
-        catch (InvalidDataException)
+        catch (InvalidDataException error) when (!ResourceContainer.HasPendingRetirement(error))
         {
             // The game's runtime uses a single shared palette across sibling
             // modules (EXE + DLL pair). If this container has none, probe
@@ -100,6 +135,7 @@ public static class PalettedImageRenderer
 
         foreach (var sibling in Directory.EnumerateFiles(dir))
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (string.Equals(sibling, containerPath, StringComparison.OrdinalIgnoreCase)) continue;
             var ext = Path.GetExtension(sibling);
             if (!string.Equals(ext, ".exe", StringComparison.OrdinalIgnoreCase)
@@ -108,40 +144,47 @@ public static class PalettedImageRenderer
                 continue;
             }
 
-            if (ResourceContainer.DetectFormat(sibling) is null) continue;
+            if (ResourceContainer.DetectFormat(sibling, cancellationToken) is null) continue;
             try
             {
-                using var sibMod = ResourceContainer.Load(sibling, module.PreferredLanguage);
-                return LoadPalette(sibMod);
+                using var sibMod = ResourceContainer.Load(sibling, module.PreferredLanguage, cancellationToken);
+                return LoadPalette(sibMod, cancellationToken);
             }
-            catch
+            catch (Exception error) when (!ResourceContainer.HasPendingRetirement(error)
+                                          && !(error is OperationCanceledException && cancellationToken.IsCancellationRequested))
             {
                 // Try the next sibling
             }
         }
 
+        cancellationToken.ThrowIfCancellationRequested();
         throw new InvalidDataException(
             "No readable palette (type 0x07D8) resource found in container or siblings");
     }
 
     /// <summary>Keys a bounded color cache by validated palette bytes instead of filename or language alone.</summary>
     /// <param name="module">The exact container whose resource lookup selects the palette language.</param>
+    /// <param name="cancellationToken">Cancels reading, hashing and decoding before cache publication.</param>
     /// <returns>Immutable decoded colors; at most 64 distinct palettes are retained globally.</returns>
     /// <exception cref="InvalidDataException">The selected palette is missing, too short or truncated.</exception>
-    private static IReadOnlyList<Rgb24> LoadPalette(IResourceContainer module)
+    private static IReadOnlyList<Rgb24> LoadPalette(IResourceContainer module, CancellationToken cancellationToken)
     {
-        var bytes = LoadPaletteBytes(module)
+        cancellationToken.ThrowIfCancellationRequested();
+        var bytes = LoadPaletteBytes(module, cancellationToken)
             ?? throw new InvalidDataException("No readable palette (type 0x07D8) resource found in container");
         var length = ValidatedPaletteLength(bytes);
         var key = Convert.ToHexString(SHA256.HashData(bytes.AsSpan(0, length)));
+        cancellationToken.ThrowIfCancellationRequested();
         lock (PaletteCacheGate)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (PaletteCache.TryGetValue(key, out var existing)) return existing;
         }
 
-        IReadOnlyList<Rgb24> palette = Array.AsReadOnly(ParsePalette(bytes));
+        IReadOnlyList<Rgb24> palette = Array.AsReadOnly(ParsePalette(bytes, cancellationToken));
         lock (PaletteCacheGate)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (PaletteCache.TryGetValue(key, out var existing)) return existing;
             if (PaletteCache.Count == MaximumCachedPalettes)
                 PaletteCache.Remove(PaletteCacheOrder.Dequeue());
@@ -151,31 +194,42 @@ public static class PalettedImageRenderer
         return palette;
     }
 
-    private static byte[]? LoadPaletteBytes(IResourceContainer module)
+    /// <summary>Reads the same default or first readable numeric palette without swallowing caller cancellation.</summary>
+    /// <param name="module">The original module and preferred language.</param>
+    /// <param name="cancellationToken">Cancels between resource reads and enumerated entries.</param>
+    /// <returns>The selected palette bytes, or null under the existing missing-palette rules.</returns>
+    private static byte[]? LoadPaletteBytes(IResourceContainer module, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         try
         {
-            return module.LoadResource(PeResources.PaletteType, PeResources.DefaultPaletteId);
+            var bytes = module.LoadResource(PeResources.PaletteType, PeResources.DefaultPaletteId);
+            cancellationToken.ThrowIfCancellationRequested();
+            return bytes;
         }
-        catch (InvalidOperationException)
+        catch (InvalidOperationException error) when (!ResourceContainer.HasPendingRetirement(error))
         {
             // Default id missing — fall through to an enumeration scan.
         }
 
         foreach (var entry in module.EnumerateResources())
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (entry.Type.IsName || entry.Name.IsName) continue;
             if (entry.Type.Id != PeResources.PaletteType) continue;
             try
             {
-                return module.LoadResourceBytesById(entry);
+                var bytes = module.LoadResourceBytesById(entry);
+                cancellationToken.ThrowIfCancellationRequested();
+                return bytes;
             }
-            catch (InvalidOperationException)
+            catch (InvalidOperationException error) when (!ResourceContainer.HasPendingRetirement(error))
             {
                 // Corrupt or unreadable entry — try the next palette.
             }
         }
 
+        cancellationToken.ThrowIfCancellationRequested();
         return null;
     }
 
@@ -202,14 +256,16 @@ public static class PalettedImageRenderer
 
     /// <summary>Decodes the validated RGB entries while retaining the format's existing flag-byte handling.</summary>
     /// <param name="bytes">A structurally validated original palette resource.</param>
+    /// <param name="cancellationToken">Cancels between decoded colors.</param>
     /// <returns>A new array containing each declared RGB color.</returns>
-    private static Rgb24[] ParsePalette(byte[] bytes)
+    private static Rgb24[] ParsePalette(byte[] bytes, CancellationToken cancellationToken)
     {
         var count = (ushort)(bytes[0x16] | (bytes[0x17] << 8));
         var palette = new Rgb24[count];
         var offset = 0x18;
         for (var i = 0; i < count; i++)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             palette[i] = new Rgb24(bytes[offset], bytes[offset + 1], bytes[offset + 2]);
             offset += 4;
         }

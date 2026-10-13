@@ -38,9 +38,9 @@ public sealed class PaletteIdentityTests : IDisposable
         using var retired = ResourceContainer.Load(path, TestContext.Current.CancellationToken);
         WritePalette("retained.dll", new Rgb24(10, 220, 30));
         using var current = ResourceContainer.Load(path, TestContext.Current.CancellationToken);
-        Assert.Equal(new Rgb24(10, 220, 30), PalettedImageRenderer.GetPalette(current, path)[0]);
-        Assert.Equal(new Rgb24(220, 10, 30), PalettedImageRenderer.GetPalette(retired, path)[0]);
-        Assert.Equal(new Rgb24(10, 220, 30), PalettedImageRenderer.GetPalette(current, path)[0]);
+        Assert.Equal(new Rgb24(10, 220, 30), PalettedImageRenderer.GetPalette(current, path, TestContext.Current.CancellationToken)[0]);
+        Assert.Equal(new Rgb24(220, 10, 30), PalettedImageRenderer.GetPalette(retired, path, TestContext.Current.CancellationToken)[0]);
+        Assert.Equal(new Rgb24(10, 220, 30), PalettedImageRenderer.GetPalette(current, path, TestContext.Current.CancellationToken)[0]);
     }
 
     /// <summary>Preferred PE resource language selects the palette before content reuse.</summary>
@@ -54,9 +54,9 @@ public sealed class PaletteIdentityTests : IDisposable
         ]));
         using var english = ResourceContainer.Load(path, 0x409, TestContext.Current.CancellationToken);
         using var german = ResourceContainer.Load(path, 0x407, TestContext.Current.CancellationToken);
-        Assert.Equal(new Rgb24(210, 20, 30), PalettedImageRenderer.GetPalette(english, path)[0]);
-        Assert.Equal(new Rgb24(30, 20, 210), PalettedImageRenderer.GetPalette(german, path)[0]);
-        Assert.Equal(new Rgb24(210, 20, 30), PalettedImageRenderer.GetPalette(english, path)[0]);
+        Assert.Equal(new Rgb24(210, 20, 30), PalettedImageRenderer.GetPalette(english, path, TestContext.Current.CancellationToken)[0]);
+        Assert.Equal(new Rgb24(30, 20, 210), PalettedImageRenderer.GetPalette(german, path, TestContext.Current.CancellationToken)[0]);
+        Assert.Equal(new Rgb24(210, 20, 30), PalettedImageRenderer.GetPalette(english, path, TestContext.Current.CancellationToken)[0]);
     }
 
     /// <summary>A changed sibling palette is re-read even when the target resource reader is retained.</summary>
@@ -67,9 +67,9 @@ public sealed class PaletteIdentityTests : IDisposable
         File.WriteAllBytes(target, PeFixtures.Build([]));
         WritePalette("palette.dll", new Rgb24(220, 30, 40));
         using var module = ResourceContainer.Load(target, TestContext.Current.CancellationToken);
-        Assert.Equal(new Rgb24(220, 30, 40), PalettedImageRenderer.GetPalette(module, target)[0]);
+        Assert.Equal(new Rgb24(220, 30, 40), PalettedImageRenderer.GetPalette(module, target, TestContext.Current.CancellationToken)[0]);
         WritePalette("palette.dll", new Rgb24(40, 30, 220));
-        Assert.Equal(new Rgb24(40, 30, 220), PalettedImageRenderer.GetPalette(module, target)[0]);
+        Assert.Equal(new Rgb24(40, 30, 220), PalettedImageRenderer.GetPalette(module, target, TestContext.Current.CancellationToken)[0]);
     }
 
     /// <summary>Cached color lists cannot be modified through a writable collection interface.</summary>
@@ -78,10 +78,10 @@ public sealed class PaletteIdentityTests : IDisposable
     {
         var path = WritePalette("immutable.dll", new Rgb24(12, 34, 56));
         using var module = ResourceContainer.Load(path, TestContext.Current.CancellationToken);
-        var colors = PalettedImageRenderer.GetPalette(module, path);
+        var colors = PalettedImageRenderer.GetPalette(module, path, TestContext.Current.CancellationToken);
         var list = Assert.IsAssignableFrom<IList<Rgb24>>(colors);
         Assert.Throws<NotSupportedException>(() => list[0] = new Rgb24(255, 0, 0));
-        Assert.Equal(new Rgb24(12, 34, 56), PalettedImageRenderer.GetPalette(module, path)[0]);
+        Assert.Equal(new Rgb24(12, 34, 56), PalettedImageRenderer.GetPalette(module, path, TestContext.Current.CancellationToken)[0]);
     }
 
     /// <summary>Clearing cache storage leaves already returned palette values intact.</summary>
@@ -90,10 +90,10 @@ public sealed class PaletteIdentityTests : IDisposable
     {
         var path = WritePalette("clear.dll", new Rgb24(7, 80, 190));
         using var module = ResourceContainer.Load(path, TestContext.Current.CancellationToken);
-        var colors = PalettedImageRenderer.GetPalette(module, path);
+        var colors = PalettedImageRenderer.GetPalette(module, path, TestContext.Current.CancellationToken);
         PalettedImageRenderer.ClearPaletteCache();
         Assert.Equal(new Rgb24(7, 80, 190), colors[0]);
-        Assert.Equal(colors[0], PalettedImageRenderer.GetPalette(module, path)[0]);
+        Assert.Equal(colors[0], PalettedImageRenderer.GetPalette(module, path, TestContext.Current.CancellationToken)[0]);
     }
 
     /// <summary>A previous valid file cannot mask a truncated replacement at the same path.</summary>
@@ -104,7 +104,7 @@ public sealed class PaletteIdentityTests : IDisposable
         AssertPixel(path, new Rgba32(50, 60, 70, 255));
         File.WriteAllBytes(path, PeFixtures.Build([(PaletteEntry(), new byte[8])]));
         using var module = ResourceContainer.Load(path, TestContext.Current.CancellationToken);
-        Assert.Throws<InvalidDataException>(() => PalettedImageRenderer.GetPalette(module, path));
+        Assert.Throws<InvalidDataException>(() => PalettedImageRenderer.GetPalette(module, path, TestContext.Current.CancellationToken));
     }
 
     /// <summary>Writes a complete synthetic PE container with one declared opaque palette entry.</summary>

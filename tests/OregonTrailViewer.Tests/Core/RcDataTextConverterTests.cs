@@ -36,7 +36,7 @@ public sealed class RcDataTextConverterTests : IDisposable
             && n.ResourceNameId == 0x5654);
         Assert.NotNull(node);
 
-        var result = RcDataTextConverter.Convert(node!, _outputRoot);
+        var result = RcDataTextConverter.Convert(node!, _outputRoot, TestContext.Current.CancellationToken);
         Assert.True(result.Success, result.Message);
         var text = File.ReadAllText(result.OutputPath!);
         Assert.Contains("Alcove Spring", text, StringComparison.Ordinal);
@@ -60,7 +60,7 @@ public sealed class RcDataTextConverterTests : IDisposable
             && n.ResourceNameId == 0x5DC0);
         Assert.NotNull(node);
 
-        var result = RcDataTextConverter.Convert(node!, _outputRoot);
+        var result = RcDataTextConverter.Convert(node!, _outputRoot, TestContext.Current.CancellationToken);
         Assert.True(result.Success, result.Message);
         var text = File.ReadAllText(result.OutputPath!);
         Assert.Contains("Programmed By", text, StringComparison.Ordinal);
@@ -71,7 +71,7 @@ public sealed class RcDataTextConverterTests : IDisposable
     public void Convert_WrongKind_Fails()
     {
         var node = new ScanNode(NodeKind.LooseBmp, "bogus", Path.Combine(_outputRoot, "x.bmp"));
-        var result = RcDataTextConverter.Convert(node, _outputRoot);
+        var result = RcDataTextConverter.Convert(node, _outputRoot, TestContext.Current.CancellationToken);
         Assert.False(result.Success);
     }
 

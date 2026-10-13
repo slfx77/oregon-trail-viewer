@@ -75,7 +75,7 @@ public sealed class ScanThumbnailProducer
         else
         {
             cancellationToken.ThrowIfCancellationRequested();
-            render(node, encoded);
+            render(node, encoded, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
         }
         encoded.Position = 0;
@@ -122,11 +122,9 @@ public sealed class ScanThumbnailProducer
         if (node.Kind != NodeKind.EmbeddedWav) return null;
         using var source = OpenBounded(node.FilePath, MaximumEncodedBytes);
         cancellationToken.ThrowIfCancellationRequested();
-        var payload = EmbeddedWaveConverter.LoadBytes(node);
-        cancellationToken.ThrowIfCancellationRequested();
-        if (payload.Length > MaximumEncodedBytes)
+        using var wave = EmbeddedWaveConverter.OpenRead(node, cancellationToken);
+        if (wave.Length > MaximumEncodedBytes)
             throw new NotSupportedException("The embedded audio exceeds the gallery input byte budget.");
-        using var wave = new BorrowedMemoryReadStream(payload);
         return InspectWave(wave, cancellationToken);
     }
 
@@ -163,7 +161,7 @@ public sealed class ScanThumbnailProducer
     /// <summary>Selects only the existing resource-rendering entrypoints, preserving language, palette and frame policy.</summary>
     /// <param name="kind">The original scanner's image kind.</param>
     /// <returns>The current original renderer, or null when no resource renderer applies.</returns>
-    private static Action<ScanNode, Stream>? Renderer(NodeKind kind) => kind switch
+    private static Action<ScanNode, Stream, CancellationToken>? Renderer(NodeKind kind) => kind switch
     {
         NodeKind.BitmapDescriptor => BitmapResourceConverter.RenderToPngStream,
         NodeKind.RawBitmap => RawBitmapConverter.RenderToPngStream,
