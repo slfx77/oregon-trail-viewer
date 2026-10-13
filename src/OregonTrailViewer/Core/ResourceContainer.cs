@@ -4,7 +4,8 @@ namespace OregonTrailViewer.Core;
 
 /// <summary>
 ///     Factory that detects a binary's resource-container format and dispatches
-    ///     to the appropriate managed loader. PE and NE resources are read from file bytes.
+///     to the appropriate managed loader. Metadata is read through bounded cursors;
+///     referenced resource payloads are captured independently of the original file.
 /// </summary>
 public static class ResourceContainer
 {
