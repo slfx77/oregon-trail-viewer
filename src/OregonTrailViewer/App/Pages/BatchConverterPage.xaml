@@ -10,6 +10,7 @@
     xmlns:sharedControls="using:Slfx77.Multitool.WinUI.Controls"
     xmlns:browsing="using:Slfx77.Multitool.WinUI.Browsing"
     xmlns:images="using:Slfx77.Multitool.WinUI.Images"
+    xmlns:documents="using:Slfx77.Multitool.WinUI.Documents"
     xmlns:playback="using:Slfx77.Multitool.WinUI.Playback">
 
     <UserControl.Resources>
@@ -293,63 +294,10 @@
                             </StackPanel>
                         </Border>
 
-                        <ListView
-                            x:Name="StringsPreviewList"
-                            Visibility="Collapsed"
-                            SelectionMode="None">
-                            <ListView.Header>
-                                <Grid Padding="12,6,12,6"
-                                      Background="{ThemeResource SystemControlBackgroundListLowBrush}" CornerRadius="4"
-                                      Margin="0,0,0,4">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="60" />
-                                        <ColumnDefinition Width="*" />
-                                    </Grid.ColumnDefinitions>
-                                    <TextBlock Grid.Column="0" x:Name="StringIdHeaderText" FontWeight="SemiBold" FontSize="12"
-                                               HorizontalAlignment="Right" />
-                                    <TextBlock Grid.Column="1" x:Name="StringValueHeaderText" FontWeight="SemiBold" FontSize="12"
-                                               Margin="12,0,0,0" />
-                                </Grid>
-                            </ListView.Header>
-                            <ListView.ItemTemplate>
-                                <DataTemplate x:DataType="local:StringPreviewRow">
-                                    <Grid Padding="0,2">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="60" />
-                                            <ColumnDefinition Width="*" />
-                                        </Grid.ColumnDefinitions>
-                                        <TextBlock
-                                            Grid.Column="0"
-                                            Text="{x:Bind Id}"
-                                            HorizontalAlignment="Right"
-                                            VerticalAlignment="Top"
-                                            FontFamily="Consolas,Cascadia Mono,Courier New"
-                                            FontSize="12"
-                                            Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                                        <TextBlock
-                                            Grid.Column="1"
-                                            Text="{x:Bind Value}"
-                                            Margin="12,0,0,0"
-                                            TextWrapping="Wrap"
-                                            FontSize="12" />
-                                    </Grid>
-                                </DataTemplate>
-                            </ListView.ItemTemplate>
-                        </ListView>
-
-                        <ScrollViewer
-                            x:Name="TextPreviewScroll"
-                            Visibility="Collapsed"
-                            VerticalScrollBarVisibility="Auto"
-                            HorizontalScrollBarVisibility="Disabled">
-                            <TextBlock
-                                x:Name="TextPreviewBlock"
-                                FontFamily="Consolas,Cascadia Mono,Courier New"
-                                FontSize="12"
-                                TextWrapping="Wrap"
-                                IsTextSelectionEnabled="True"
-                                Padding="8" />
-                        </ScrollViewer>
+                        <documents:StructuredDetailsView
+                            x:Name="DocumentPreview"
+                            AutomationProperties.AutomationId="Assets.DocumentPreview"
+                            Visibility="Collapsed" />
 
                         <TextBlock
                             x:Name="PreviewPlaceholder"

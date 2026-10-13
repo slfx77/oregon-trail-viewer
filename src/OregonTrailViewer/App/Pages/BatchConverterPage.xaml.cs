@@ -6,6 +6,7 @@ using OregonTrailViewer.Core.Browsing;
 using OregonTrailViewer.Core.Converters;
 using OregonTrailViewer.Core.Localization;
 using OregonTrailViewer.Core.Playback;
+using OregonTrailViewer.Core.Presentation;
 using Slfx77.Multitool.Core.Assets;
 using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Media.Playback;
@@ -86,8 +87,7 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
         SetAccessibility(NameHeaderButton, "Assets.Name", "Assets.Sort.Name");
         SetAccessibility(DetailsHeaderButton, "Assets.Details", "Assets.Sort.Detail");
         SetAccessibility(SizeHeaderButton, "Assets.Size", "Assets.Sort.Size");
-        SetLocalizedText(StringIdHeaderText, "Preview.Id");
-        SetLocalizedText(StringValueHeaderText, "Preview.Value");
+        SetAccessibility(DocumentPreview, "Preview.Title", "Assets.DocumentPreview");
         SetLocalizedText(PreviewPlaceholder, "Preview.Empty");
         SetCaption(CancelConvertButton, "Batch.Cancel");
         SetCaption(BatchConvertButton, "Batch.Convert");
@@ -197,6 +197,7 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
         try { await DisposeThumbnailBrowserAsync(); }
         catch (Exception exception) { failures.Add(exception); }
         Release(_browser.Dispose, failures);
+        Release(DocumentPreview.Dispose, failures);
         _treeNodes.Clear();
         _focusedNode = null;
         try { await BrowserFilters.DisposeAsync(); }
@@ -467,6 +468,9 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
         _previewCts = operation;
         var cancellationToken = operation.Token;
         ImagePreview.Clear();
+        DocumentPreview.Clear();
+        DocumentPreview.Visibility = Visibility.Collapsed;
+        PreviewTitleText.Visibility = Visibility.Visible;
         SetSourceText(PreviewTitleText, node.DisplayName);
         SetSourceText(PreviewDetailText, node.Detail);
         TeardownMediaPlayer();
@@ -514,11 +518,8 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
                     break;
 
                 case NodeKind.StringTable:
-                    ShowStringsPreview(node);
-                    break;
-
                 case NodeKind.RcDataText:
-                    ShowRcDataTextPreview(node);
+                    await ShowDocumentPreviewAsync(node, snapshot, cancellationToken);
                     break;
 
                 default:
@@ -561,9 +562,14 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
         ImagePreview.SetSource(bitmap);
     }
 
-    private void ShowStringsPreview(ScanNode node)
+    /// <summary>Adapts original resource text to the shared native inspector after cancellable background preparation.</summary>
+    /// <param name="node">The current string-table block or language-specific prose resource.</param>
+    /// <param name="snapshot">The source generation retained by the caller's preview lease.</param>
+    /// <param name="cancellationToken">Cancels obsolete selection, source or window work before publication.</param>
+    private async Task ShowDocumentPreviewAsync(ScanNode node, BrowserSnapshot snapshot,
+        CancellationToken cancellationToken)
     {
-        if (node.ResourceNameId is not int blockId)
+        if (node.Kind == NodeKind.StringTable && node.ResourceNameId is null)
         {
             ClearPreview();
             SetLocalizedText(PreviewDetailText, "Preview.StringTableUnavailable");
@@ -574,58 +580,43 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
         ImagePreview.Visibility = Visibility.Collapsed;
         AudioPreviewPanel.Visibility = Visibility.Collapsed;
         AudioTransportPanel.Visibility = Visibility.Collapsed;
-        TextPreviewScroll.Visibility = Visibility.Collapsed;
-        StringsPreviewList.Visibility = Visibility.Visible;
 
         try
         {
-            using var module = ResourceContainer.Load(node.FilePath, node.ResourceLanguageId);
-            var bytes = node.ResourceIdentity is { } identity ? module.LoadResourceBytesById(identity)
-                : module.LoadResource(PeResources.RtString, (ushort)blockId);
-            var layout = node.StringTableLayout ?? StringTableLayout.Utf16Block16;
-            var strings = StringTableConverter.ParseStringBlock(bytes, blockId, layout);
-            var rows = strings.Select(s => new StringPreviewRow(s.Id, s.Value)).ToList();
-            StringsPreviewList.ItemsSource = rows;
-            SetMessage(PreviewDetailText, rows.Count == 0
-                ? LocalizedMessage.FromKey("Preview.StringBlockEmpty")
-                : LocalizedMessage.FromKey("Preview.StringBlockCount", rows.Count, blockId));
+            var document = await ScanDocumentPreparation.PrepareAsync(node, snapshot, cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!IsCurrentDocumentPreview(snapshot, cancellationToken)) return;
+            DocumentPreview.SetDocument(document, sourceCancellation: snapshot.CancellationToken);
+            DocumentPreview.Visibility = Visibility.Visible;
+            PreviewTitleText.Visibility = Visibility.Collapsed;
+            SetSourceText(PreviewDetailText, string.Empty);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // The replacement source or selection owns the visible preview.
         }
         catch (Exception ex)
         {
-            StringsPreviewList.ItemsSource = Array.Empty<StringPreviewRow>();
-            SetLocalizedText(PreviewDetailText, "Preview.StringsError", ex.Message);
+            if (!IsCurrentDocumentPreview(snapshot, cancellationToken)) return;
+            DocumentPreview.Clear();
+            SetLocalizedText(PreviewDetailText,
+                node.Kind == NodeKind.StringTable ? "Preview.StringsError" : "Preview.TextError", ex.Message);
         }
     }
 
-    private void ShowRcDataTextPreview(ScanNode node)
-    {
-        PreviewPlaceholder.Visibility = Visibility.Collapsed;
-        ImagePreview.Visibility = Visibility.Collapsed;
-        AudioPreviewPanel.Visibility = Visibility.Collapsed;
-        AudioTransportPanel.Visibility = Visibility.Collapsed;
-        StringsPreviewList.Visibility = Visibility.Collapsed;
-        TextPreviewScroll.Visibility = Visibility.Visible;
-
-        try
-        {
-            TextPreviewBlock.Text = RcDataTextConverter.LoadText(node);
-            SetSourceText(PreviewDetailText, string.IsNullOrEmpty(node.Detail)
-                ? node.DisplayName
-                : $"{node.DisplayName}  ·  {node.Detail}");
-        }
-        catch (Exception ex)
-        {
-            TextPreviewBlock.Text = string.Empty;
-            SetLocalizedText(PreviewDetailText, "Preview.TextError", ex.Message);
-        }
-    }
+    /// <summary>Rejects delayed resource completion or errors after selection, source replacement or shutdown.</summary>
+    /// <param name="snapshot">The source that began resource preparation.</param>
+    /// <param name="cancellationToken">The exact selection operation still owning this preview.</param>
+    /// <returns>Whether that operation can update the current native inspector.</returns>
+    private bool IsCurrentDocumentPreview(BrowserSnapshot snapshot, CancellationToken cancellationToken) =>
+        !_disposed && !cancellationToken.IsCancellationRequested && _previewCts?.Token == cancellationToken &&
+        ReferenceEquals(snapshot, _snapshot) && MainWindow.Instance?.Workspace.Session.IsCurrent(snapshot) == true;
 
     private void ShowAudioPreview(ScanNode node)
     {
         PreviewPlaceholder.Visibility = Visibility.Collapsed;
         ImagePreview.Visibility = Visibility.Collapsed;
-        StringsPreviewList.Visibility = Visibility.Collapsed;
-        TextPreviewScroll.Visibility = Visibility.Collapsed;
+        DocumentPreview.Visibility = Visibility.Collapsed;
         AudioPreviewPanel.Visibility = Visibility.Visible;
         AudioTransportPanel.Visibility = Visibility.Visible;
         SetSourceText(AudioPreviewInfoText, string.IsNullOrEmpty(node.Detail)
@@ -639,8 +630,7 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
         ImagePreview.Visibility = Visibility.Visible;
         AudioPreviewPanel.Visibility = Visibility.Collapsed;
         AudioTransportPanel.Visibility = Visibility.Collapsed;
-        StringsPreviewList.Visibility = Visibility.Collapsed;
-        TextPreviewScroll.Visibility = Visibility.Collapsed;
+        DocumentPreview.Visibility = Visibility.Collapsed;
     }
 
     private void ClearPreview()
@@ -652,10 +642,9 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
         ImagePreview.Clear();
         AudioPreviewPanel.Visibility = Visibility.Collapsed;
         AudioTransportPanel.Visibility = Visibility.Collapsed;
-        StringsPreviewList.Visibility = Visibility.Collapsed;
-        StringsPreviewList.ItemsSource = null;
-        TextPreviewScroll.Visibility = Visibility.Collapsed;
-        TextPreviewBlock.Text = string.Empty;
+        DocumentPreview.Visibility = Visibility.Collapsed;
+        DocumentPreview.Clear();
+        PreviewTitleText.Visibility = Visibility.Visible;
         SetLocalizedText(PreviewTitleText, "Preview.Title");
         SetSourceText(PreviewDetailText, string.Empty);
         ResetTransportUi();
@@ -964,5 +953,3 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
         }
     }
 }
-
-public sealed record StringPreviewRow(int Id, string Value);
