@@ -23,7 +23,7 @@ public sealed class SoundFontCacheTests : IDisposable
     {
         var cache = new SoundFontCache(_tempDir, Path.Combine(_tempDir, "nonexistent.dls"));
 
-        Assert.Throws<FileNotFoundException>(() => cache.GetOrCreate());
+        Assert.Throws<FileNotFoundException>(() => cache.GetOrCreate(TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -39,13 +39,13 @@ public sealed class SoundFontCacheTests : IDisposable
 
         Assert.False(cache.IsPrepared);
 
-        var path = cache.GetOrCreate();
+        var path = cache.GetOrCreate(TestContext.Current.CancellationToken);
 
         Assert.True(File.Exists(path));
         Assert.True(cache.IsPrepared);
         Assert.True(new FileInfo(path).Length > 1_000_000);
 
-        var secondCall = cache.GetOrCreate();
+        var secondCall = cache.GetOrCreate(TestContext.Current.CancellationToken);
         Assert.Equal(path, secondCall);
     }
 }

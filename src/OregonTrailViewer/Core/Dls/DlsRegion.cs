@@ -26,20 +26,36 @@ public sealed class DlsRegion
 
     public DlsArticulation Articulation { get; set; } = new();
 
-    public static DlsRegion? Read(IReadOnlyList<DlsSample> samples, RiffChunk chunk)
+    /// <summary>Reads an original region or skips a chunk without the existing required region fields.</summary>
+    /// <param name="samples">The sample table providing wave references and inherited sample defaults.</param>
+    /// <param name="chunk">The borrowed candidate region chunk.</param>
+    /// <returns>The original region representation, or null for an unsupported or incomplete region.</returns>
+    public static DlsRegion? Read(IReadOnlyList<DlsSample> samples, RiffChunk chunk) =>
+        Read(samples, chunk, default);
+
+    /// <summary>Reads a region with cancellation while preserving inherited defaults and tolerant skip rules.</summary>
+    /// <param name="samples">The sample table providing wave references and inherited sample defaults.</param>
+    /// <param name="chunk">The borrowed candidate region chunk.</param>
+    /// <param name="cancellationToken">Cancellation during searches, subordinate parsing and result publication.</param>
+    /// <returns>The original region representation, or null for an unsupported or incomplete region.</returns>
+    public static DlsRegion? Read(IReadOnlyList<DlsSample> samples, RiffChunk chunk,
+        CancellationToken cancellationToken)
     {
-        if (chunk.Header != "LIST" || (chunk.ListType != "rgn " && chunk.ListType != "rgn2"))
+        cancellationToken.ThrowIfCancellationRequested();
+        var isRegion = chunk.Header == "LIST" && (chunk.ListType == "rgn " || chunk.ListType == "rgn2");
+        cancellationToken.ThrowIfCancellationRequested();
+        if (!isRegion)
         {
             return null;
         }
 
-        var children = chunk.ReadListChildren();
+        var children = chunk.ReadListChildren(cancellationToken);
 
-        var waveLinkChunk = children.FindByHeader("wlnk");
+        var waveLinkChunk = children.FindByHeader("wlnk", cancellationToken);
         if (waveLinkChunk is null) return null;
-        var waveLink = DlsWaveLink.Read(waveLinkChunk);
+        var waveLink = DlsWaveLink.Read(waveLinkChunk, cancellationToken);
 
-        var headerChunk = children.FindByHeader("rgnh");
+        var headerChunk = children.FindByHeader("rgnh", cancellationToken);
         if (headerChunk is null) return null;
 
         if (waveLink.TableIndex < 0 || waveLink.TableIndex >= samples.Count)
@@ -48,12 +64,13 @@ public sealed class DlsRegion
                 $"DLS region references invalid sample index {waveLink.TableIndex} (only {samples.Count} samples)");
         }
 
-        var wsmpChunk = children.FindByHeader("wsmp");
+        var wsmpChunk = children.FindByHeader("wsmp", cancellationToken);
         var waveSample = wsmpChunk is not null
-            ? DlsWaveSample.Read(wsmpChunk)
+            ? DlsWaveSample.Read(wsmpChunk, cancellationToken)
             : samples[waveLink.TableIndex].WaveSample;
 
         var headerSpan = headerChunk.Data.Span;
+        cancellationToken.ThrowIfCancellationRequested();
         if (headerSpan.Length < 12)
         {
             throw new InvalidDataException("DLS rgnh chunk is truncated");
@@ -86,8 +103,9 @@ public sealed class DlsRegion
             Options = fusOptions,
             KeyGroup = keyGroup,
             Layer = layer,
-            Articulation = DlsArticulation.ReadFrom(children)
+            Articulation = DlsArticulation.ReadFrom(children, cancellationToken)
         };
+        cancellationToken.ThrowIfCancellationRequested();
         return region;
     }
 }

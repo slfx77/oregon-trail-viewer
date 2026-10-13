@@ -2,7 +2,7 @@
 
 ## Current route disposition — October 13
 
-This disposition extends primary OTV `51c9062` with streamed SF2 generation and
+This disposition extends primary OTV `55314ae` with cancellable DLS parsing and default-bank publication and
 retains exact Shared `d7080cceff754bc0c04a9a83447a235b52aa6022`.
 It records implementation and remaining work, not application or program completion. The canonical `routes-otv.md/json` inventory remains the
 historical OTV `27b1e64e` / Shared `2d498be3` census; its counts, registration hashes
@@ -28,6 +28,26 @@ result cases; native cancellation/close acceptance remains open. Staging cleanup
 keeps its prior behavior, including the possibility of replacing an execution
 exception when cleanup itself fails.
 
+
+### Cancellable DLS parsing and default-bank publication - October 13
+
+Existing DLS readers now accept cancellation through chunk searches, samples,
+instruments, regions, loops, articulation connections and result publication.
+Old overloads, borrowed sample slices, ordering, permissive tails and malformed
+input errors remain. The default Windows cache also forwards cancellation and
+streams SF2 through Shared's existing staged writer. A failed replacement keeps
+the prior bank and metadata; a retry can finish. Paths, source fingerprints,
+cache-hit behavior and missing-bank messages are unchanged.
+
+All 55 affected cases pass without skips, including ten new parser/cache cases.
+Full portable and Windows builds pass with 6 and 21 warnings respectively and
+zero errors. Initial test-token diagnostics have corrected successors; no
+changed-file findings remain. Four existing test files only forward test tokens;
+their inputs, assertions and fixture gates are unchanged. Narrow documented
+exceptions retain explicit legacy-overload checks. Native acceptance is still
+pending. The existing cache lock, complete DLS bytes/decoded model allocations,
+synchronous public Load file read and separate bank/metadata publication remain
+limits. Evidence: canonical `docs/validation/otv-dls-cancellation-20261013.json`.
 
 ### Streamed sound-bank generation - October 13
 
@@ -148,8 +168,8 @@ asserted by this update.
 
 ### Performance, fidelity and release boundaries
 
-Whole parsed-bank/DLS allocations, synchronous decoder/parser cancellation
-boundaries and lazy source path opening remain explicit limits. Thumbnail inputs
+Whole parsed-bank/DLS allocations, synchronous decoder work, the public DLS Load
+file-read boundary, cache-lock waiting and lazy source path opening remain explicit limits. Thumbnail inputs
 are prepared once before cache lookup; cache hits avoid rendering. MIDI capture begins at execution after the
 output picker. Wider resource/palette/image fidelity, stress and performance
 acceptance remain distinct from route availability and bounded prior measurements.

@@ -22,15 +22,27 @@ public sealed class DlsSample
 
     public DlsWaveSample WaveSample { get; set; } = new();
 
-    public static DlsSample Read(RiffChunk waveChunk)
+    /// <summary>Reads the original sample metadata and borrows its encoded data slice.</summary>
+    /// <param name="waveChunk">The retained LIST/wave chunk.</param>
+    /// <returns>The original sample defaults, optional name and loop metadata.</returns>
+    public static DlsSample Read(RiffChunk waveChunk) => Read(waveChunk, default);
+
+    /// <summary>Reads a borrowed DLS sample with cancellation during chunk searches and metadata iteration.</summary>
+    /// <param name="waveChunk">The retained LIST/wave chunk whose sample payload remains borrowed.</param>
+    /// <param name="cancellationToken">Cancellation checked before parsing and result publication.</param>
+    /// <returns>The original sample defaults, optional name and loop metadata.</returns>
+    public static DlsSample Read(RiffChunk waveChunk, CancellationToken cancellationToken)
     {
-        if (waveChunk.Header != "LIST" || waveChunk.ListType != "wave")
+        cancellationToken.ThrowIfCancellationRequested();
+        var isWave = waveChunk.Header == "LIST" && waveChunk.ListType == "wave";
+        cancellationToken.ThrowIfCancellationRequested();
+        if (!isWave)
         {
             throw new InvalidDataException($"Expected LIST/wave chunk, got {waveChunk.Header}/{waveChunk.ListType}");
         }
 
-        var children = waveChunk.ReadListChildren();
-        var fmt = children.FindByHeader("fmt ")
+        var children = waveChunk.ReadListChildren(cancellationToken);
+        var fmt = children.FindByHeader("fmt ", cancellationToken)
                   ?? throw new InvalidDataException("DLS wave has no fmt chunk");
         if (fmt.Size < 16)
         {
@@ -38,6 +50,7 @@ public sealed class DlsSample
         }
 
         var fmtSpan = fmt.Data.Span;
+        cancellationToken.ThrowIfCancellationRequested();
         var formatTag = BinaryPrimitives.ReadUInt16LittleEndian(fmtSpan[..2]);
         var channels = BinaryPrimitives.ReadUInt16LittleEndian(fmtSpan[2..4]);
         if (channels != 1)
@@ -48,7 +61,7 @@ public sealed class DlsSample
         var sampleRate = (int)BinaryPrimitives.ReadUInt32LittleEndian(fmtSpan[4..8]);
         var bitsPerSample = BinaryPrimitives.ReadUInt16LittleEndian(fmtSpan[14..16]);
 
-        var data = children.FindByHeader("data")
+        var data = children.FindByHeader("data", cancellationToken)
                    ?? throw new InvalidDataException("DLS wave has no data chunk");
 
         var sample = new DlsSample
@@ -59,33 +72,48 @@ public sealed class DlsSample
             SampleData = data.Data
         };
 
-        var info = children.FindList("INFO");
+        var info = children.FindList("INFO", cancellationToken);
         if (info is not null)
         {
-            foreach (var part in info.ReadListChildren())
+            foreach (var part in info.ReadListChildren(cancellationToken))
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 if (part.Header == "INAM")
                 {
-                    sample.Name = DecodeAsciiz(part.Data.Span);
+                    sample.Name = DecodeAsciiz(part.Data.Span, cancellationToken);
                     break;
                 }
             }
         }
 
-        var wsmp = children.FindByHeader("wsmp");
+        var wsmp = children.FindByHeader("wsmp", cancellationToken);
         if (wsmp is not null)
         {
-            sample.WaveSample = DlsWaveSample.Read(wsmp);
+            sample.WaveSample = DlsWaveSample.Read(wsmp, cancellationToken);
         }
 
+        cancellationToken.ThrowIfCancellationRequested();
         return sample;
     }
 
-    internal static string DecodeAsciiz(ReadOnlySpan<byte> bytes)
+    /// <summary>Decodes the original zero-terminated Latin-1 metadata and trims surrounding whitespace.</summary>
+    /// <param name="bytes">The borrowed metadata bytes.</param>
+    /// <returns>The original decoded string representation.</returns>
+    internal static string DecodeAsciiz(ReadOnlySpan<byte> bytes) => DecodeAsciiz(bytes, default);
+
+    /// <summary>Preserves metadata decoding with cancellation around scanning, decoding and publication.</summary>
+    /// <param name="bytes">The borrowed metadata bytes.</param>
+    /// <param name="cancellationToken">Cancellation checked around synchronous string operations.</param>
+    /// <returns>The original decoded and trimmed string.</returns>
+    internal static string DecodeAsciiz(ReadOnlySpan<byte> bytes, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var end = bytes.IndexOf((byte)0);
         var length = end >= 0 ? end : bytes.Length;
-        return Encoding.Latin1.GetString(bytes[..length]).Trim();
+        cancellationToken.ThrowIfCancellationRequested();
+        var text = Encoding.Latin1.GetString(bytes[..length]).Trim();
+        cancellationToken.ThrowIfCancellationRequested();
+        return text;
     }
 }
 
@@ -107,14 +135,25 @@ public sealed class DlsWaveSample
 
     public List<DlsLoop> Loops { get; } = new();
 
-    public static DlsWaveSample Read(RiffChunk wsmp)
+    /// <summary>Reads the original wave defaults and complete loop records from a wsmp chunk.</summary>
+    /// <param name="wsmp">The borrowed wave-sample metadata chunk.</param>
+    /// <returns>The defaults and loops, preserving tolerant truncated-loop handling.</returns>
+    public static DlsWaveSample Read(RiffChunk wsmp) => Read(wsmp, default);
+
+    /// <summary>Reads wave defaults with cancellation before each loop and result publication.</summary>
+    /// <param name="wsmp">The borrowed wave-sample metadata chunk.</param>
+    /// <param name="cancellationToken">Cancellation for header and loop parsing.</param>
+    /// <returns>The defaults and complete loops in their original order.</returns>
+    public static DlsWaveSample Read(RiffChunk wsmp, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if (wsmp.Header != "wsmp")
         {
             throw new InvalidDataException($"Expected wsmp chunk, got {wsmp.Header}");
         }
 
         var span = wsmp.Data.Span;
+        cancellationToken.ThrowIfCancellationRequested();
         if (span.Length < 20)
         {
             throw new InvalidDataException("wsmp chunk is truncated");
@@ -131,6 +170,7 @@ public sealed class DlsWaveSample
         var offset = (int)cbSize;
         for (var i = 0; i < loopCount; i++)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (offset + 16 > span.Length)
             {
                 break;
@@ -144,6 +184,7 @@ public sealed class DlsWaveSample
             offset += 16;
         }
 
+        cancellationToken.ThrowIfCancellationRequested();
         return result;
     }
 }
@@ -169,25 +210,38 @@ public sealed class DlsWaveLink
 
     public ushort PhaseGroup { get; init; }
 
-    public static DlsWaveLink Read(RiffChunk wlnk)
+    /// <summary>Reads the original wave-table reference and channel metadata.</summary>
+    /// <param name="wlnk">The borrowed wave-link chunk.</param>
+    /// <returns>The original wave-link fields.</returns>
+    public static DlsWaveLink Read(RiffChunk wlnk) => Read(wlnk, default);
+
+    /// <summary>Reads a wave link with cancellation before parsing and result publication.</summary>
+    /// <param name="wlnk">The borrowed wave-link chunk.</param>
+    /// <param name="cancellationToken">Cancellation for this synchronous header parse.</param>
+    /// <returns>The original wave-link fields.</returns>
+    public static DlsWaveLink Read(RiffChunk wlnk, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if (wlnk.Header != "wlnk")
         {
             throw new InvalidDataException($"Expected wlnk chunk, got {wlnk.Header}");
         }
 
         var span = wlnk.Data.Span;
+        cancellationToken.ThrowIfCancellationRequested();
         if (span.Length < 12)
         {
             throw new InvalidDataException("wlnk chunk is truncated");
         }
 
-        return new DlsWaveLink
+        var result = new DlsWaveLink
         {
             Options = BinaryPrimitives.ReadUInt16LittleEndian(span[..2]),
             PhaseGroup = BinaryPrimitives.ReadUInt16LittleEndian(span[2..4]),
             Channel = BinaryPrimitives.ReadUInt32LittleEndian(span[4..8]),
             TableIndex = (int)BinaryPrimitives.ReadUInt32LittleEndian(span[8..12])
         };
+        cancellationToken.ThrowIfCancellationRequested();
+        return result;
     }
 }

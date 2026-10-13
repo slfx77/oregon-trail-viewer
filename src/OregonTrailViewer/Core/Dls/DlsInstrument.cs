@@ -23,15 +23,31 @@ public sealed class DlsInstrument
 
     public DlsArticulation Articulation { get; set; } = new();
 
-    public static DlsInstrument Read(IReadOnlyList<DlsSample> samples, RiffChunk chunk)
+    /// <summary>Reads the original instrument defaults and ordered regions against the borrowed sample table.</summary>
+    /// <param name="samples">The original sample table used by region wave links.</param>
+    /// <param name="chunk">The retained LIST/ins chunk.</param>
+    /// <returns>The instrument with existing region-count and missing-list tolerance.</returns>
+    public static DlsInstrument Read(IReadOnlyList<DlsSample> samples, RiffChunk chunk) =>
+        Read(samples, chunk, default);
+
+    /// <summary>Reads an instrument with cancellation through metadata, articulation and region parsing.</summary>
+    /// <param name="samples">The original sample table used by region wave links.</param>
+    /// <param name="chunk">The retained LIST/ins chunk.</param>
+    /// <param name="cancellationToken">Cancellation checked during iteration and before publishing the instrument.</param>
+    /// <returns>The instrument with original defaults, ordering and tolerant parsing behavior.</returns>
+    public static DlsInstrument Read(IReadOnlyList<DlsSample> samples, RiffChunk chunk,
+        CancellationToken cancellationToken)
     {
-        if (chunk.Header != "LIST" || chunk.ListType != "ins ")
+        cancellationToken.ThrowIfCancellationRequested();
+        var isInstrument = chunk.Header == "LIST" && chunk.ListType == "ins ";
+        cancellationToken.ThrowIfCancellationRequested();
+        if (!isInstrument)
         {
             throw new InvalidDataException($"Expected LIST/ins chunk, got {chunk.Header}/{chunk.ListType}");
         }
 
-        var children = chunk.ReadListChildren();
-        var insh = children.FindByHeader("insh")
+        var children = chunk.ReadListChildren(cancellationToken);
+        var insh = children.FindByHeader("insh", cancellationToken)
                    ?? throw new InvalidDataException("DLS instrument has no insh header");
         if (insh.Size < 12)
         {
@@ -39,6 +55,7 @@ public sealed class DlsInstrument
         }
 
         var inshSpan = insh.Data.Span;
+        cancellationToken.ThrowIfCancellationRequested();
         var regionCount = (int)BinaryPrimitives.ReadUInt32LittleEndian(inshSpan[..4]);
         var ulBank = BinaryPrimitives.ReadUInt32LittleEndian(inshSpan[4..8]);
         var ulInstrument = BinaryPrimitives.ReadUInt32LittleEndian(inshSpan[8..12]);
@@ -49,35 +66,38 @@ public sealed class DlsInstrument
             BankMsb = (int)((ulBank >> 8) & 0x7F),
             BankLsb = (int)(ulBank & 0x7F),
             IsDrumKit = ulBank >> 31 != 0,
-            Articulation = DlsArticulation.ReadFrom(children)
+            Articulation = DlsArticulation.ReadFrom(children, cancellationToken)
         };
 
-        var info = children.FindList("INFO");
+        var info = children.FindList("INFO", cancellationToken);
         if (info is not null)
         {
-            foreach (var part in info.ReadListChildren())
+            foreach (var part in info.ReadListChildren(cancellationToken))
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 if (part.Header == "INAM")
                 {
-                    var name = DlsSample.DecodeAsciiz(part.Data.Span);
+                    var name = DlsSample.DecodeAsciiz(part.Data.Span, cancellationToken);
                     if (!string.IsNullOrWhiteSpace(name)) instrument.Name = name;
                     break;
                 }
             }
         }
 
-        var regionList = children.FindList("lrgn");
+        var regionList = children.FindList("lrgn", cancellationToken);
         if (regionList is null)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             return instrument;
         }
 
-        var regionChildren = regionList.ReadListChildren();
+        var regionChildren = regionList.ReadListChildren(cancellationToken);
         var regionsRead = 0;
         foreach (var regionChunk in regionChildren)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (regionsRead >= regionCount && regionCount > 0) break;
-            var region = DlsRegion.Read(samples, regionChunk);
+            var region = DlsRegion.Read(samples, regionChunk, cancellationToken);
             if (region is not null)
             {
                 instrument.Regions.Add(region);
@@ -85,6 +105,7 @@ public sealed class DlsInstrument
             }
         }
 
+        cancellationToken.ThrowIfCancellationRequested();
         return instrument;
     }
 }

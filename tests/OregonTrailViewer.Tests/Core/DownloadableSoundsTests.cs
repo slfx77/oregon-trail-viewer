@@ -15,7 +15,7 @@ public sealed class DownloadableSoundsTests
             "gm.dls");
         Assert.SkipUnless(File.Exists(gmDls), "The required Windows bank is unavailable.");
 
-        var dls = DownloadableSounds.Load(gmDls);
+        var dls = DownloadableSounds.Load(gmDls, TestContext.Current.CancellationToken);
 
         Assert.NotEmpty(dls.Samples);
         Assert.NotEmpty(dls.Instruments);
@@ -35,7 +35,7 @@ public sealed class DownloadableSoundsTests
             "gm.dls");
         Assert.SkipUnless(File.Exists(gmDls), "The required Windows bank is unavailable.");
 
-        var dls = DownloadableSounds.Load(gmDls);
+        var dls = DownloadableSounds.Load(gmDls, TestContext.Current.CancellationToken);
 
         Assert.Contains(dls.Instruments, i => i.IsDrumKit);
     }
@@ -50,7 +50,7 @@ public sealed class DownloadableSoundsTests
             "gm.dls");
         Assert.SkipUnless(File.Exists(gmDls), "The required Windows bank is unavailable.");
 
-        var dls = DownloadableSounds.Load(gmDls);
+        var dls = DownloadableSounds.Load(gmDls, TestContext.Current.CancellationToken);
 
         Assert.All(dls.Samples, sample =>
         {
@@ -70,7 +70,7 @@ public sealed class DownloadableSoundsTests
             "gm.dls");
         Assert.SkipUnless(File.Exists(gmDls), "The required Windows bank is unavailable.");
 
-        var dls = DownloadableSounds.Load(gmDls);
+        var dls = DownloadableSounds.Load(gmDls, TestContext.Current.CancellationToken);
 
         Assert.All(dls.Instruments, i =>
         {
