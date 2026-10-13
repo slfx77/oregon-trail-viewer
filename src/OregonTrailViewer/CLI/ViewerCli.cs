@@ -77,12 +77,14 @@ public static class ViewerCli
             var root = AssetCatalog.SourceRoot(options.Input!);
             if (options.Command == "extract")
             {
+                var operations = new OregonOperations();
                 foreach (var entry in selected)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
                     try
                     {
-                        var path = AssetExtractor.Extract(entry, root, options.Output!, options.Force, cancellationToken);
+                        var request = new AssetExtractionRequest(entry, root, options.Output!, options.Force);
+                        var path = await operations.ExecuteAsync(request, cancellationToken);
                         results.Add(new OperationResult(entry.Id, true, path, null));
                     }
                     catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
