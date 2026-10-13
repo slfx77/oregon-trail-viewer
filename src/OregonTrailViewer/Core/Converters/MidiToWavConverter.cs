@@ -1,6 +1,7 @@
-using System.Buffers.Binary;
 using MeltySynth;
 using OregonTrailViewer.Core.Dls;
+using OregonTrailViewer.Core.Playback;
+using Slfx77.Multitool.Media.Audio;
 
 namespace OregonTrailViewer.Core.Converters;
 
@@ -8,7 +9,7 @@ namespace OregonTrailViewer.Core.Converters;
 public static class MidiToWavConverter
 {
     private const int SampleRate = 44100;
-    internal const int BlockFrames = 4096;
+    internal const int BlockFrames = MidiPcmSource.BlockFrames;
 
     /// <summary>Renders with the local Windows bank, preserving the GUI's default behavior.</summary>
     public static ConversionResult Convert(ScanNode node, string outputRoot) => Convert(node, outputRoot, new MidiRenderOptions());
@@ -82,33 +83,21 @@ public static class MidiToWavConverter
     internal static void WriteWave(Stream stream, IAudioRenderer renderer, long frames, CancellationToken cancellationToken)
     {
         if (frames < 0 || frames > (uint.MaxValue - 36L) / 4) throw new ArgumentOutOfRangeException(nameof(frames));
-        using var writer = new BinaryWriter(stream, System.Text.Encoding.UTF8, true);
-        writer.Write("RIFF"u8);
-        writer.Write((uint)(36 + frames * 4));
-        writer.Write("WAVEfmt "u8);
-        writer.Write(16);
-        writer.Write((short)1);
-        writer.Write((short)2);
-        writer.Write(SampleRate);
-        writer.Write(SampleRate * 4);
-        writer.Write((short)4);
-        writer.Write((short)16);
-        writer.Write("data"u8);
-        writer.Write((uint)(frames * 4));
-        var left = new float[BlockFrames];
-        var right = new float[BlockFrames];
-        var pcm = new byte[BlockFrames * 4];
-        for (long completed = 0; completed < frames; completed += BlockFrames)
+        var source = new MidiPcmSource(renderer, frames);
+        try
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            var count = (int)Math.Min(BlockFrames, frames - completed);
-            renderer.Render(left.AsSpan(0, count), right.AsSpan(0, count));
-            for (var i = 0; i < count; i++)
-            {
-                BinaryPrimitives.WriteInt16LittleEndian(pcm.AsSpan(i * 4), (short)Math.Clamp(left[i] * 32767f, short.MinValue, short.MaxValue));
-                BinaryPrimitives.WriteInt16LittleEndian(pcm.AsSpan(i * 4 + 2), (short)Math.Clamp(right[i] * 32767f, short.MinValue, short.MaxValue));
-            }
-            writer.Write(pcm.AsSpan(0, count * 4));
+            WaveExporter.WritePcm16Async(source, stream, frames, Pcm16Quantization.Truncate32767, cancellationToken)
+                .GetAwaiter().GetResult();
+        }
+        catch (TaskCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // Preserve this synchronous converter's original cancellation exception contract.
+            throw new OperationCanceledException(cancellationToken);
+        }
+        finally
+        {
+            source.DisposeAsync().AsTask().GetAwaiter().GetResult();
+            stream.Flush();
         }
     }
 }

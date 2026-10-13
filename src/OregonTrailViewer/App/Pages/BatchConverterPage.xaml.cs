@@ -21,7 +21,6 @@ namespace OregonTrailViewer;
 public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyncDisposable
 {
     private IStringCatalog _strings = AppStrings.Create();
-    private MidiPlaybackSession? _midiSession;
     private readonly NativeMediaSession _nativeMedia;
     private readonly DecodedMediaProviderChain _waveDecoders = new([]);
     private readonly MediaWaveformCacheOptions? _waveformCache =
@@ -95,8 +94,7 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
         SetAccessibility(BatchConvertButton, "Batch.Convert", "Assets.BatchConvert");
         SetAccessibility(FilesTree, "Assets.Tree", "Assets.Tree");
         SetAccessibility(ConversionProgress, "Batch.ProgressAutomationName", "Assets.ConversionProgress");
-        AudioTransport.RefreshLocalization(PlaybackStrings.Create(strings.Culture,
-            strings is DisplayLanguage { IsPseudoLocalized: true } or StringCatalog { PseudoLocalize: true }));
+        RefreshMidiLocalization();
         if (MainWindow.Instance is { } window)
         {
             ImagePreview.SetLocalization(window.Localization);
@@ -211,9 +209,7 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
             try { await nativeRetirement; }
             catch (Exception exception) { failures.Add(exception); }
         }
-        Release(TeardownMidiPlayer, failures);
         await Task.WhenAll(_pageWork.ToArray());
-        Release(AudioTransport.Dispose, failures);
         Release(NativeAudioPreview.Dispose, failures);
         Release(ImagePreview.Clear, failures);
         Release(PreviewPanels.Dispose, failures);
@@ -254,7 +250,11 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
     }
 
     /// <summary>Closes this page's category popup when its presentation ends, preserving the existing checkboxes.</summary>
-    private void DismissCategories() => CategoriesButton.Flyout?.Hide();
+    private void DismissCategories()
+    {
+        CategoriesButton.Flyout?.Hide();
+        MidiOptionsButton.Flyout?.Hide();
+    }
 
     private void OnUnloaded(object sender, RoutedEventArgs e)
     {
@@ -474,7 +474,6 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
         SetSourceText(PreviewTitleText, node.DisplayName);
         SetSourceText(PreviewDetailText, node.Detail);
         TeardownMediaPlayer();
-        TeardownMidiPlayer();
         ResetTransportUi();
 
         try
@@ -511,10 +510,7 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
                     break;
 
                 case NodeKind.LooseMid:
-                    ShowAudioPreview(node);
-                    _midiSession = new MidiPlaybackSession(node.FilePath, DispatcherQueue);
-                    AudioTransport.Visibility = Visibility.Visible;
-                    AudioTransport.Session = _midiSession;
+                    await ShowWavePreviewAsync(node, selection, cancellationToken);
                     break;
 
                 case NodeKind.StringTable:
@@ -636,7 +632,6 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
     private void ClearPreview()
     {
         TeardownMediaPlayer();
-        TeardownMidiPlayer();
         PreviewPlaceholder.Visibility = Visibility.Visible;
         ImagePreview.Visibility = Visibility.Collapsed;
         ImagePreview.Clear();
@@ -653,21 +648,10 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
     /// <summary>Clears the shared transport after the page retires the previous preview source.</summary>
     private void ResetTransportUi()
     {
-        AudioTransport.Session = null;
-        AudioTransport.Visibility = Visibility.Collapsed;
         NativeAudioPreview.Visibility = Visibility.Collapsed;
     }
 
-    /// <summary>Releases only the MIDI session owned by the previous selected source.</summary>
-    private void TeardownMidiPlayer()
-    {
-        if (_midiSession is null) return;
-        if (ReferenceEquals(AudioTransport.Session, _midiSession)) AudioTransport.Session = null;
-        _midiSession.Dispose();
-        _midiSession = null;
-    }
-
-    /// <summary>Prepares one exact WAVE occurrence through the shared Windows-first player and independent waveform cursor.</summary>
+    /// <summary>Prepares one exact WAVE or MIDI occurrence through the shared Windows-first player and independent waveform cursor.</summary>
     /// <param name="node">The selected original loose or language-specific embedded resource.</param>
     /// <param name="selection">The current source catalog containing that exact node.</param>
     /// <param name="cancellationToken">Cancels obsolete selection work before the shared session assumes ownership.</param>
@@ -681,31 +665,38 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
         ShowAudioPreview(node);
         NativeAudioPreview.Visibility = Visibility.Visible;
         // Selection changes call ClearAsync; the snapshot token remains alive after this method's preview lease ends.
-        await _nativeMedia.ReplaceAsync(token => PrepareWaveInputAsync(node, snapshot, reference, token),
+        var midiOptions = _midiOptions;
+        await _nativeMedia.ReplaceAsync(token => PrepareAudioInputAsync(node, snapshot, reference, midiOptions, token),
             autoPlay: false, cancellationToken: snapshot.CancellationToken);
     }
 
     /// <summary>Transfers immutable encoded bytes and a separate source lease to native playback and waveform ownership.</summary>
-    /// <param name="node">The original WAVE node with its resource-language interpretation.</param>
+    /// <param name="node">The original audio node with its resource-language interpretation.</param>
     /// <param name="snapshot">The exact source generation retained through playback and analysis.</param>
     /// <param name="reference">The source catalog identity; display names do not replace occurrence identity.</param>
     /// <param name="cancellationToken">The shared session's current preparation and source lifetime.</param>
     /// <returns>An owned input whose retirement drains readers before deleting staging and releasing its source.</returns>
-    private async Task<PreparedMediaInput> PrepareWaveInputAsync(ScanNode node, BrowserSnapshot snapshot,
-        AssetReference reference, CancellationToken cancellationToken)
+    /// <param name="midiOptions">The captured bank policy, independent of later controls or jobs.</param>
+    private async Task<PreparedMediaInput> PrepareAudioInputAsync(ScanNode node, BrowserSnapshot snapshot,
+        AssetReference reference, MidiRenderOptions midiOptions, CancellationToken cancellationToken)
     {
         BrowserLease? lease = snapshot.AcquireLease();
         PreparedMediaFile? prepared = null;
         try
         {
-            prepared = await ScanWavePreparation.PrepareAsync(node, cancellationToken);
+            var isMidi = node.Kind == NodeKind.LooseMid;
+            prepared = isMidi ? await ScanMidiPreparation.PrepareAsync(node, cancellationToken)
+                : await ScanWavePreparation.PrepareAsync(node, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
             var input = new MediaDecoderInput(prepared.FilePath, Path.GetFileName(node.FilePath), reference);
             var owner = new MediaInputOwner(prepared, lease);
             prepared = null;
             lease = null; // WindowsFirstMediaInput owns both prerequisites on entry, including failed admission.
-            return await WindowsFirstMediaInput.CreateAsync(input, owner, _waveDecoders, _waveformCache,
-                cancellationToken);
+            var decoders = isMidi ? new DecodedMediaProviderChain([new OregonMidiDecoderProvider(midiOptions)]) : _waveDecoders;
+            // A file codec cannot honor a caller-selected synthesis bank. Keep the native player but supply its PCM.
+            if (isMidi && (midiOptions.SoundFontPath is not null || midiOptions.DlsPath is not null))
+                return await WindowsFirstMediaInput.CreateDecodedAsync(input, owner, decoders, _waveformCache, cancellationToken);
+            return await WindowsFirstMediaInput.CreateAsync(input, owner, decoders, _waveformCache, cancellationToken);
         }
         catch (Exception failure)
         {
@@ -769,6 +760,7 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
         var selected = selection.CaptureSelected(lease.Snapshot);
         if (selected.Count == 0) return;
         var sourceRoot = AssetCatalog.SourceRoot(selection.Content.Scan.RootPath);
+        var midiOptions = _midiOptions;
         using var operation = CancellationTokenSource.CreateLinkedTokenSource(_shutdown.Token);
         _batchCts = operation;
         UpdateSelectionText();
@@ -782,7 +774,7 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
             CancelConvertButton.Visibility = Visibility.Visible;
             var converter = new BatchConverter(outputRoot);
             var progress = new Progress<ConversionProgress>(OnProgress);
-            var results = await converter.RunAsync(selected, new ConversionOptions(sourceRoot), progress, operation.Token);
+            var results = await converter.RunAsync(selected, new ConversionOptions(sourceRoot, Midi: midiOptions), progress, operation.Token);
             if (_disposed) return;
             var failures = results.Count(r => !r.Success);
             var summary = failures == 0 ? LocalizedMessage.FromKey("Batch.Completed", results.Count, outputRoot)
