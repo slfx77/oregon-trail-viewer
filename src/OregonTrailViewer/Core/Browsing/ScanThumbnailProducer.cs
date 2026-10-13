@@ -14,8 +14,8 @@ namespace OregonTrailViewer.Core.Browsing;
 /// <summary>Produces requested Oregon artwork and audio metadata through the existing decoders and shared caches.</summary>
 /// <remarks>
 /// The caller retains the exact source lease and runs these methods on its bounded thumbnail worker.
-/// Original resource renderers may resolve sibling palettes and allocate before the post-render admission check;
-/// they remain synchronous. Disk identities hash their actual encoded output, so a cache hit still renders resources.
+/// Resource preparation resolves the original bytes and sibling palette before lookup; only a cache miss renders.
+/// Resource capture and synchronous decoders may still allocate before the post-render dimension check.
 /// </remarks>
 public sealed class ScanThumbnailProducer
 {
@@ -24,7 +24,7 @@ public sealed class ScanThumbnailProducer
     internal const int MaximumDecodedPixels = 16 * 1024 * 1024;
     internal const int MaximumDecodedEdge = 16_384;
     internal const int MaximumCellPixels = 1024;
-    private const string Recipe = "otv-original-png-rgba8-shared-fit-v1";
+    private const string Recipe = "otv-prepared-original-png-rgba8-shared-fit-v2";
     private static readonly UTF8Encoding IdentityEncoding = new(false, true);
     private readonly string _sourceId;
     private readonly ApplicationThumbnailCache _cache;
@@ -62,25 +62,27 @@ public sealed class ScanThumbnailProducer
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(cellPixels);
         if (cellPixels > MaximumCellPixels)
             throw new NotSupportedException("The thumbnail cell exceeds the gallery pixel budget.");
-        var render = Renderer(node.Kind);
-        if (render is null && node.Kind != NodeKind.LooseBmp) return null;
+        var prepare = Preparation(node.Kind);
+        if (prepare is null && node.Kind != NodeKind.LooseBmp) return null;
         if (node.BitmapWidth is { } width && node.BitmapHeight is { } height &&
             !ImageThumbnailDecoder.FitsDimensions(width, height, MaximumDecodedPixels, MaximumDecodedEdge))
             throw new NotSupportedException("The original image dimensions exceed the gallery pixel budget.");
 
         using var source = OpenBounded(node.FilePath, MaximumEncodedBytes);
         using var encoded = new ScanThumbnailRenderStream(cancellationToken);
-        if (render is null)
+        PreparedResourceImage? prepared = null;
+        byte[] digest;
+        if (prepare is null)
+        {
             SourceFileRead.CopyToEnd(source, encoded, MaximumEncodedBytes, cancellationToken);
+            digest = HashEncoded(encoded.GetBuffer().AsSpan(0, checked((int)encoded.Length)), cancellationToken);
+        }
         else
         {
-            cancellationToken.ThrowIfCancellationRequested();
-            render(node, encoded, cancellationToken);
-            cancellationToken.ThrowIfCancellationRequested();
+            prepared = prepare(node, cancellationToken);
+            digest = prepared.ComputeDigest(cancellationToken);
         }
-        encoded.Position = 0;
-        var key = CreateKey(identity, cellPixels,
-            encoded.GetBuffer().AsSpan(0, checked((int)encoded.Length)), cancellationToken);
+        var key = CreateKey(identity, node.Kind, cellPixels, digest, cancellationToken);
         var cache = _cache.TryOpen(cancellationToken);
         var cached = cache?.TryRead(key, cancellationToken);
         if (cached is not null)
@@ -88,6 +90,8 @@ public sealed class ScanThumbnailProducer
             cancellationToken.ThrowIfCancellationRequested();
             return cached;
         }
+        prepared?.RenderToPngStream(encoded, cancellationToken);
+        encoded.Position = 0;
         var image = ImageThumbnailDecoder.Decode(encoded, MaximumDecodedPixels, MaximumDecodedEdge, cancellationToken);
         var fitted = ImageThumbnailFitter.Fit(image, cellPixels, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
@@ -158,16 +162,16 @@ public sealed class ScanThumbnailProducer
             : throw new ArgumentException("The node is not an occurrence in this thumbnail source.", nameof(node));
     }
 
-    /// <summary>Selects only the existing resource-rendering entrypoints, preserving language, palette and frame policy.</summary>
+    /// <summary>Selects existing resource preparation, preserving language, palette and first-frame policy.</summary>
     /// <param name="kind">The original scanner's image kind.</param>
-    /// <returns>The current original renderer, or null when no resource renderer applies.</returns>
-    private static Action<ScanNode, Stream, CancellationToken>? Renderer(NodeKind kind) => kind switch
+    /// <returns>The original preparer, or null when no resource renderer applies.</returns>
+    private static Func<ScanNode, CancellationToken, PreparedResourceImage>? Preparation(NodeKind kind) => kind switch
     {
-        NodeKind.BitmapDescriptor => BitmapResourceConverter.RenderToPngStream,
-        NodeKind.RawBitmap => RawBitmapConverter.RenderToPngStream,
-        NodeKind.StandardBitmap => StandardBitmapConverter.RenderToPngStream,
-        NodeKind.Cursor => CursorConverter.RenderToPngStream,
-        NodeKind.Icon => IconConverter.RenderToPngStream,
+        NodeKind.BitmapDescriptor => BitmapResourceConverter.PrepareImage,
+        NodeKind.RawBitmap => RawBitmapConverter.PrepareImage,
+        NodeKind.StandardBitmap => StandardBitmapConverter.PrepareImage,
+        NodeKind.Cursor => CursorConverter.PrepareImage,
+        NodeKind.Icon => IconConverter.PrepareImage,
         _ => null
     };
 
@@ -187,32 +191,44 @@ public sealed class ScanThumbnailProducer
         catch { input.Dispose(); throw; }
     }
 
-    /// <summary>Frames exact source and occurrence identity with a digest of resolved artwork and the fitting recipe.</summary>
-    /// <param name="catalogId">The original catalog identity, including resource language where applicable.</param>
-    /// <param name="cellPixels">The output fitting extent.</param>
+    /// <summary>Hashes captured loose-file bytes before decoding, with cancellation between bounded segments.</summary>
     /// <param name="encoded">The same owned encoded bytes subsequently decoded on a miss.</param>
-    /// <param name="token">Cancellation between bounded hashing segments and before publication.</param>
-    /// <returns>The shared immutable disk key; no session generation or localized display label participates.</returns>
-    private ThumbnailCacheKey CreateKey(string catalogId, int cellPixels, ReadOnlySpan<byte> encoded, CancellationToken token)
+    /// <param name="token">The request cancellation.</param>
+    /// <returns>The SHA-256 content digest.</returns>
+    private static byte[] HashEncoded(ReadOnlySpan<byte> encoded, CancellationToken token)
     {
-        if ((long)IdentityEncoding.GetByteCount(_sourceId) + IdentityEncoding.GetByteCount(catalogId)
-            > ThumbnailCacheKey.MaximumIdentityBytes - 1024)
-            throw new NotSupportedException("The source occurrence exceeds the gallery cache-key budget.");
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         for (var offset = 0; offset < encoded.Length; offset += 64 * 1024)
         {
             token.ThrowIfCancellationRequested();
             hash.AppendData(encoded.Slice(offset, Math.Min(64 * 1024, encoded.Length - offset)));
         }
+        token.ThrowIfCancellationRequested();
+        return hash.GetHashAndReset();
+    }
+
+    /// <summary>Frames exact source and occurrence identity with a digest of captured inputs and the fitting recipe.</summary>
+    /// <param name="catalogId">The original catalog identity, including resource language where applicable.</param>
+    /// <param name="kind">The decoder selected for the original resource.</param>
+    /// <param name="cellPixels">The output fitting extent.</param>
+    /// <param name="digest">The digest of prepared bytes and decoder parameters subsequently rendered on a miss.</param>
+    /// <param name="token">Cancellation before key publication.</param>
+    /// <returns>The shared immutable disk key; no session generation or localized display label participates.</returns>
+    private ThumbnailCacheKey CreateKey(string catalogId, NodeKind kind, int cellPixels, ReadOnlySpan<byte> digest, CancellationToken token)
+    {
+        if ((long)IdentityEncoding.GetByteCount(_sourceId) + IdentityEncoding.GetByteCount(catalogId)
+            > ThumbnailCacheKey.MaximumIdentityBytes - 1024)
+            throw new NotSupportedException("The source occurrence exceeds the gallery cache-key budget.");
         using var identity = new MemoryStream();
         using (var writer = new BinaryWriter(identity, IdentityEncoding, leaveOpen: true))
         {
             writer.Write(Recipe);
             writer.Write(_sourceId);
             writer.Write(catalogId);
+            writer.Write((int)kind);
             writer.Write(cellPixels);
-            writer.Write(encoded.Length);
-            writer.Write(hash.GetHashAndReset());
+            writer.Write(digest.Length);
+            writer.Write(digest);
         }
         token.ThrowIfCancellationRequested();
         return new ThumbnailCacheKey(identity.GetBuffer().AsSpan(0, checked((int)identity.Length)));

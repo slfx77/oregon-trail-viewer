@@ -54,3 +54,31 @@ GUI implementation paths are excluded from the portable target, so unchanged
 portable tests were not repeated. Native picker, closing, live-language and
 multi-window isolation checks remain pending; no GUI was launched. Source and
 payload evidence: canonical `docs/validation/otv-window-context-20261013.json`.
+
+## Prepared thumbnail inputs — October 13
+
+With exact Shared `15601f48` unchanged, resource thumbnails now consult the
+persistent cache before rendering or PNG encoding. The five original image
+converters expose one preparation step, retaining selected bytes, resolved
+palette colors and decoder parameters. Hashing and cache-miss rendering use
+those same inputs after the resource container closes. Ordinary conversion
+keeps its original decoders and PNG output without computing cache digests.
+The versioned key retains source, occurrence, language, kind and fitting extent;
+palette changes still invalidate it. The 512 MiB cache and bounded workers stay.
+
+All 41 affected cases pass, including 14 new cases and original game images.
+The first run passed 38 cases; one benchmark fixture exceeded its small PE
+builder. Reusing the existing NE builder fixes that fixture, and its successor
+plus two real-game NE conversions pass. Original assertions are unchanged.
+Release/Full portable and Windows builds pass with 6 and 21 existing warnings,
+zero errors. Two initial hash-loop analyzer findings have a passing successor.
+
+Five measured 1024x768 requests fitted to 128 pixels took 539.693 ms on cache
+misses and 131.178 ms on hits; calling-thread managed allocations were
+29,729,768 and 8,664,784 bytes respectively. These are a bounded cold/warm
+comparison on one synthetic resource, not a previous-version benchmark or a
+total-memory bound. Resource preparation still reads and captures inputs;
+synchronous decoders and their internal allocations remain explicit limits.
+Native interaction, wider performance, global quality and release acceptance
+remain open. The canonical receipt is
+`docs/validation/otv-prepared-thumbnails-20261013.json`.
