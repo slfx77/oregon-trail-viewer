@@ -9,7 +9,8 @@ namespace OregonTrailViewer.Core.Presentation;
 /// <summary>Admits an exact catalog occurrence to a leased original-byte reader without changing source ownership.</summary>
 /// <remarks>
 /// The reader opens the retained source on a worker and owns its independent snapshot lease until cleanup completes.
-/// Shared bounds page and search buffers; embedded resources still use the existing whole-module and resource readers.
+/// Shared bounds page and search buffers; embedded streams retain a compact immutable resource capture until disposal.
+/// Module capture bounds payload memory and spills larger resource ranges to Shared's private temporary storage.
 /// No bytes are opened during reader construction, and no new source session or converted payload is created.
 /// </remarks>
 public static class CatalogContentPreparation

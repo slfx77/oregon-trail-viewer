@@ -57,7 +57,7 @@ public static class ScanDocumentPreparation
                 text: DocumentText.Raw(RcDataTextConverter.LoadText(node)));
 
         var blockId = node.ResourceNameId!.Value;
-        using var module = ResourceContainer.Load(node.FilePath, node.ResourceLanguageId);
+        using var module = ResourceContainer.Load(node.FilePath, node.ResourceLanguageId, cancellationToken);
         var bytes = node.ResourceIdentity is { } identity ? module.LoadResourceBytesById(identity)
             : module.LoadResource(PeResources.RtString, (ushort)blockId);
         ThrowIfCanceled(snapshot, cancellationToken);

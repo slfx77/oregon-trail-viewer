@@ -22,21 +22,15 @@ public static class AssetExtractor
         {
             using (var destination = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write))
             {
-                if (entry.Resource is { } identity)
+                using var source = entry.Resource is { } identity
+                    ? ResourceContainer.OpenRead(entry.SourcePath, identity, cancellationToken)
+                    : File.OpenRead(entry.SourcePath);
+                var buffer = new byte[81920];
+                int count;
+                while ((count = source.Read(buffer)) != 0)
                 {
-                    using var container = ResourceContainer.Load(entry.SourcePath);
-                    destination.Write(container.LoadResourceBytesById(identity));
-                }
-                else
-                {
-                    using var source = File.OpenRead(entry.SourcePath);
-                    var buffer = new byte[81920];
-                    int count;
-                    while ((count = source.Read(buffer)) != 0)
-                    {
-                        cancellationToken.ThrowIfCancellationRequested();
-                        destination.Write(buffer.AsSpan(0, count));
-                    }
+                    cancellationToken.ThrowIfCancellationRequested();
+                    destination.Write(buffer.AsSpan(0, count));
                 }
             }
             cancellationToken.ThrowIfCancellationRequested();

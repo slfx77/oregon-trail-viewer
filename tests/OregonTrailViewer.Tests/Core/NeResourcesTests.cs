@@ -89,10 +89,10 @@ public sealed class NeResourcesTests
         try
         {
             File.WriteAllBytes(tempPath, bytes);
-            var format = ResourceContainer.DetectFormat(tempPath);
+            var format = ResourceContainer.DetectFormat(tempPath, TestContext.Current.CancellationToken);
             Assert.Equal(ContainerFormat.Ne, format);
 
-            using var container = ResourceContainer.Load(tempPath);
+            using var container = ResourceContainer.Load(tempPath, TestContext.Current.CancellationToken);
             Assert.Equal(ContainerFormat.Ne, container.Format);
             Assert.Single(container.EnumerateResources());
         }
@@ -109,7 +109,7 @@ public sealed class NeResourcesTests
         try
         {
             File.WriteAllBytes(tempPath, [0x00, 0x01, 0x02, 0x03]);
-            Assert.ThrowsAny<Exception>(() => NeResources.Load(tempPath));
+            Assert.ThrowsAny<Exception>(() => NeResources.Load(tempPath, TestContext.Current.CancellationToken));
         }
         finally
         {

@@ -46,3 +46,42 @@ No GUI was launched or controlled. Native acceptance, original-byte streaming
 APIs, wider allocation/performance work, quality and platform/release checks
 remain open. See canonical `docs/validation/otv-resource-capture-20261013.json`
 for source/payload hashes and the exact test receipt.
+
+## Cancellable resource streams
+
+The follow-up adopts Shared `15601f485f127168fd977e191800b4b88430a880`.
+PE/NE modules now expose independent read-only resource cursors over their compact
+capture. `ResourceContainer.OpenRead` transfers the module with its cursor to
+Shared `OwnedReadStream`; the cursor retires before the captured storage. Failed
+retirement retains the unfinished owner for retry. Borrowed module cursors require
+their module to remain alive; per-read cancellation does not cancel sibling cursors.
+
+Original-byte Data inspection and extraction use these streams instead of making
+another resource-sized array. Extraction retains its existing temporary output,
+relative resource paths, overwrite policy and 80 KiB copy buffer. Resource capture
+and metadata loading observe the existing scan/request token, including format
+probes and string-table document preparation. Existing public overloads and
+byte-returning APIs remain available, with original language and NE padding rules.
+
+The new stream tests cover captured bytes after source replacement, actual catalog
+and extraction calls, independent offsets, header/table/payload cancellation and
+bounded allocation when opening memory-backed and file-backed cursors. The
+allocation bound excludes initial capture and decoding. Five existing test files
+only forward the test token to new overloads; their original assertions remain.
+
+Capture is still synchronous and retains all indexed resource payloads. Individual
+decoders and byte APIs can still allocate arrays; legacy conversion helpers do not
+all propagate cancellation yet. A catalog still opens paths lazily: a stream retains
+the bytes captured when it opens, not a snapshot of the earlier folder scan. Native
+interaction, broader real-game performance and platform/release acceptance remain
+open. The follow-up qualification is recorded separately in canonical
+`docs/validation/otv-resource-streams-20261013.json`.
+
+Qualification: Shared's 26 affected cases pass. OTV's 58 focused cases and two
+affected real-game NE checks pass without skips. Release/Full isolated portable
+and Windows builds pass with six and 125 warnings respectively, zero errors and
+no diagnostics in changed files. The larger Windows count includes recompiled
+Shared code; it does not clear existing analyzer debt. The first consumer build
+started before its local pin update finished and could not resolve the two new
+APIs; the correctly pinned successor passes. Initial token-forwarding diagnostics
+and Shared disposal diagnostics were repaired before the final builds.

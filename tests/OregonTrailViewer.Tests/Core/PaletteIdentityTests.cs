@@ -35,9 +35,9 @@ public sealed class PaletteIdentityTests : IDisposable
     public void RetiredReaderKeepsItsOwnPayloadWithoutOverwritingCurrentColors()
     {
         var path = WritePalette("retained.dll", new Rgb24(220, 10, 30));
-        using var retired = ResourceContainer.Load(path);
+        using var retired = ResourceContainer.Load(path, TestContext.Current.CancellationToken);
         WritePalette("retained.dll", new Rgb24(10, 220, 30));
-        using var current = ResourceContainer.Load(path);
+        using var current = ResourceContainer.Load(path, TestContext.Current.CancellationToken);
         Assert.Equal(new Rgb24(10, 220, 30), PalettedImageRenderer.GetPalette(current, path)[0]);
         Assert.Equal(new Rgb24(220, 10, 30), PalettedImageRenderer.GetPalette(retired, path)[0]);
         Assert.Equal(new Rgb24(10, 220, 30), PalettedImageRenderer.GetPalette(current, path)[0]);
@@ -52,8 +52,8 @@ public sealed class PaletteIdentityTests : IDisposable
             (PaletteEntry(0x409), Palette(new Rgb24(210, 20, 30))),
             (PaletteEntry(0x407), Palette(new Rgb24(30, 20, 210)))
         ]));
-        using var english = ResourceContainer.Load(path, 0x409);
-        using var german = ResourceContainer.Load(path, 0x407);
+        using var english = ResourceContainer.Load(path, 0x409, TestContext.Current.CancellationToken);
+        using var german = ResourceContainer.Load(path, 0x407, TestContext.Current.CancellationToken);
         Assert.Equal(new Rgb24(210, 20, 30), PalettedImageRenderer.GetPalette(english, path)[0]);
         Assert.Equal(new Rgb24(30, 20, 210), PalettedImageRenderer.GetPalette(german, path)[0]);
         Assert.Equal(new Rgb24(210, 20, 30), PalettedImageRenderer.GetPalette(english, path)[0]);
@@ -66,7 +66,7 @@ public sealed class PaletteIdentityTests : IDisposable
         var target = Path.Combine(_directory, "target.exe");
         File.WriteAllBytes(target, PeFixtures.Build([]));
         WritePalette("palette.dll", new Rgb24(220, 30, 40));
-        using var module = ResourceContainer.Load(target);
+        using var module = ResourceContainer.Load(target, TestContext.Current.CancellationToken);
         Assert.Equal(new Rgb24(220, 30, 40), PalettedImageRenderer.GetPalette(module, target)[0]);
         WritePalette("palette.dll", new Rgb24(40, 30, 220));
         Assert.Equal(new Rgb24(40, 30, 220), PalettedImageRenderer.GetPalette(module, target)[0]);
@@ -77,7 +77,7 @@ public sealed class PaletteIdentityTests : IDisposable
     public void CallerCannotMutateCachedPaletteColors()
     {
         var path = WritePalette("immutable.dll", new Rgb24(12, 34, 56));
-        using var module = ResourceContainer.Load(path);
+        using var module = ResourceContainer.Load(path, TestContext.Current.CancellationToken);
         var colors = PalettedImageRenderer.GetPalette(module, path);
         var list = Assert.IsAssignableFrom<IList<Rgb24>>(colors);
         Assert.Throws<NotSupportedException>(() => list[0] = new Rgb24(255, 0, 0));
@@ -89,7 +89,7 @@ public sealed class PaletteIdentityTests : IDisposable
     public void CacheClearDoesNotChangeRetainedPalette()
     {
         var path = WritePalette("clear.dll", new Rgb24(7, 80, 190));
-        using var module = ResourceContainer.Load(path);
+        using var module = ResourceContainer.Load(path, TestContext.Current.CancellationToken);
         var colors = PalettedImageRenderer.GetPalette(module, path);
         PalettedImageRenderer.ClearPaletteCache();
         Assert.Equal(new Rgb24(7, 80, 190), colors[0]);
@@ -103,7 +103,7 @@ public sealed class PaletteIdentityTests : IDisposable
         var path = WritePalette("malformed.dll", new Rgb24(50, 60, 70));
         AssertPixel(path, new Rgba32(50, 60, 70, 255));
         File.WriteAllBytes(path, PeFixtures.Build([(PaletteEntry(), new byte[8])]));
-        using var module = ResourceContainer.Load(path);
+        using var module = ResourceContainer.Load(path, TestContext.Current.CancellationToken);
         Assert.Throws<InvalidDataException>(() => PalettedImageRenderer.GetPalette(module, path));
     }
 

@@ -51,6 +51,10 @@ public sealed class OregonAssetSource : IAssetSource
         }
     }
 
+    /// <summary>Opens one exact original with an independent cursor, transferring its resource capture when embedded.</summary>
+    /// <param name="reference">The original source and catalog occurrence identity.</param>
+    /// <param name="cancellationToken">Cancellation during admission and resource preparation.</param>
+    /// <returns>A caller-owned loose-file stream or resource stream that retires its captured module.</returns>
     public async ValueTask<Stream> OpenReadAsync(AssetReference reference, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(reference);
@@ -61,8 +65,7 @@ public sealed class OregonAssetSource : IAssetSource
         cancellationToken.ThrowIfCancellationRequested();
         if (entry.Resource is { } resource)
         {
-            using var module = ResourceContainer.Load(entry.SourcePath);
-            return new MemoryStream(module.LoadResourceBytesById(resource), writable: false);
+            return ResourceContainer.OpenRead(entry.SourcePath, resource, cancellationToken);
         }
         return new FileStream(entry.SourcePath, FileMode.Open, FileAccess.Read, FileShare.Read, 65536,
             FileOptions.Asynchronous | FileOptions.SequentialScan);

@@ -15,7 +15,7 @@ public sealed class PortableResourceTests
         var numeric = new ResourceEntry(ResourceId.FromId(10), ResourceId.FromId(7), 0x409);
         var otherLanguage = numeric with { LanguageId = 0x407 };
         var named = new ResourceEntry(ResourceId.FromName("CUSTOM"), ResourceId.FromName("../image"), 0);
-        using var module = PeResources.PeModule.Parse(PeFixtures.Build([(numeric, [1, 2]), (otherLanguage, [3]), (named, [4, 5, 6])], pe64));
+        using var module = PeResources.PeModule.Parse(PeFixtures.Build([(numeric, [1, 2]), (otherLanguage, [3]), (named, [4, 5, 6])], pe64), TestContext.Current.CancellationToken);
         Assert.Equal(3, module.EnumerateResources().Count);
         Assert.Equal([1, 2], module.LoadResourceBytesById(numeric));
         Assert.Equal([3], module.LoadResource(10, 7));
@@ -28,7 +28,7 @@ public sealed class PortableResourceTests
     {
         var bytes = Fixture();
         PeFixtures.U32(bytes, PeFixtures.ResourceOffset + 20, 0x80000000u);
-        Assert.Throws<InvalidDataException>(() => PeResources.PeModule.Parse(bytes));
+        Assert.Throws<InvalidDataException>(() => PeResources.PeModule.Parse(bytes, TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -36,14 +36,14 @@ public sealed class PortableResourceTests
     {
         var bytes = Fixture();
         PeFixtures.U32(bytes, PeFixtures.ResourceOffset + 16, 0x8000ffffu);
-        Assert.Throws<InvalidDataException>(() => PeResources.PeModule.Parse(bytes));
+        Assert.Throws<InvalidDataException>(() => PeResources.PeModule.Parse(bytes, TestContext.Current.CancellationToken));
         bytes = Fixture();
         var typeDirectory = (int)(BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(PeFixtures.ResourceOffset + 20)) & 0x7fffffffu);
         var nameDirectory = (int)(BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(PeFixtures.ResourceOffset + typeDirectory + 20)) & 0x7fffffffu);
         var dataEntry = (int)BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(PeFixtures.ResourceOffset + nameDirectory + 20));
         PeFixtures.U32(bytes, PeFixtures.ResourceOffset + dataEntry, 0xffff0000u);
-        Assert.Throws<InvalidDataException>(() => PeResources.PeModule.Parse(bytes));
-        Assert.Throws<InvalidDataException>(() => PeResources.PeModule.Parse(bytes[..64]));
+        Assert.Throws<InvalidDataException>(() => PeResources.PeModule.Parse(bytes, TestContext.Current.CancellationToken));
+        Assert.Throws<InvalidDataException>(() => PeResources.PeModule.Parse(bytes[..64], TestContext.Current.CancellationToken));
     }
 
     [Fact]

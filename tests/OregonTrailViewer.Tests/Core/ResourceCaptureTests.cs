@@ -33,7 +33,7 @@ public sealed class ResourceCaptureTests
             Position = 13, ReadBudget = 65536, FillByte = 0xcc
         };
 
-        using var module = PeResources.PeModule.Parse(input);
+        using var module = PeResources.PeModule.Parse(input, TestContext.Current.CancellationToken);
 
         Assert.Equal(4, module.EnumerateResources().Count);
         Assert.Equal(English, module.LoadResourceBytesById(english));
@@ -54,7 +54,7 @@ public sealed class ResourceCaptureTests
     {
         var bytes = NeFixtures.BuildMinimalNe(4, [new NeFixtures.ResourceSpec(NeFixtures.RtRcData, 7, NePadded[..5])]);
         using var input = new ResourceCaptureTestStream(LargeImageLength, (0, bytes)) { Position = 7, ReadBudget = 4096 };
-        using var module = NeResources.NeModule.Parse(input, "sparse-ne");
+        using var module = NeResources.NeModule.Parse(input, "sparse-ne", TestContext.Current.CancellationToken);
 
         Assert.Null(Assert.Single(module.EnumerateResources()).LanguageId);
         Assert.Equal(16u, module.GetResourceSize(NeFixtures.RtRcData, 7));
@@ -68,7 +68,7 @@ public sealed class ResourceCaptureTests
 
         var truncated = bytes[..^8];
         using var shortInput = new ResourceCaptureTestStream(truncated.Length, (0, truncated)) { Position = 11 };
-        using var partial = NeResources.NeModule.Parse(shortInput, "clipped-ne");
+        using var partial = NeResources.NeModule.Parse(shortInput, "clipped-ne", TestContext.Current.CancellationToken);
         Assert.Equal(16u, partial.GetResourceSize(NeFixtures.RtRcData, 7));
         Assert.Equal(NePadded[..8], partial.LoadResourcePreview(NeFixtures.RtRcData, 7, 8));
         Assert.Throws<InvalidDataException>(() => partial.LoadResource(NeFixtures.RtRcData, 7));
