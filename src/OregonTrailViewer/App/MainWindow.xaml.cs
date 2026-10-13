@@ -3,7 +3,6 @@ using Slfx77.Multitool.WinUI.Localization;
 using Slfx77.Multitool.WinUI.Settings;
 using Slfx77.Multitool.WinUI.Workflows;
 using System.Globalization;
-using System.Text.Json;
 using Windows.Graphics;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
@@ -30,12 +29,11 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
     private TextBlock GlobalStatusTextBlock => ApplicationFrame.StatusElement;
 
 
-    private static readonly JsonSerializerOptions MetadataJson = new() { WriteIndented = true };
     private ThemeLanguageSettings? _sharedSettings;
     private readonly DisplayLanguage _displayLanguage = new(AppStrings.Create);
     private NavigationViewItem? _exploreItem;
-    private readonly ListView _catalog = new() { DisplayMemberPath = nameof(AssetCatalogEntry.Id) };
-    private readonly TextBox _metadata = new() { IsReadOnly = true, AcceptsReturn = true, TextWrapping = TextWrapping.Wrap };
+    private readonly CatalogTableView _catalog = new();
+    private readonly Slfx77.Multitool.WinUI.Documents.StructuredDetailsView _metadata = new();
     private readonly SourceToolbar _sourceToolbar = new();
     private ExploreShell? _shell;
     private FrameworkElement? _settingsPage;
@@ -209,7 +207,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
             if (_closed || !Workspace.Session.IsCurrent(snapshot)) return;
             var content = selection.Content;
             _dataSnapshot = snapshot;
-            _catalog.ItemsSource = content.Catalog;
+            _catalog.SetSource(content.Catalog);
             BatchConverterPageContent.SetSelection(selection);
             SetLocalizedStatus("Source.Loaded", content.Catalog.Count);
         }

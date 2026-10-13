@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<UserControl
+    x:Class="OregonTrailViewer.CatalogTableView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:OregonTrailViewer"
+    xmlns:core="using:OregonTrailViewer.Core"
+    xmlns:browsing="using:Slfx77.Multitool.WinUI.Browsing"
+    xmlns:tables="using:Slfx77.Multitool.WinUI.Tables"
+    MinWidth="0">
+    <Grid MinWidth="0" RowSpacing="8">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <browsing:BrowserFilterToolbar x:Name="FilterToolbar"
+                                      AutomationProperties.AutomationId="Explore.CatalogToolbar" />
+        <Grid x:Name="TableHost" Grid.Row="1" MinWidth="0">
+            <!-- The header and rows share the ListView's native horizontal scroll extent. -->
+            <ListView x:Name="CatalogList" Padding="0"
+                      SelectionMode="Single" HorizontalContentAlignment="Stretch"
+                      ScrollViewer.HorizontalScrollMode="Enabled"
+                      ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                      AutomationProperties.AutomationId="Explore.Catalog">
+                <ListView.Header>
+                    <Grid x:Name="ColumnHeader" MinWidth="520"
+                          Background="{ThemeResource CardBackgroundBrush}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="264" MinWidth="96" />
+                            <ColumnDefinition Width="112" MinWidth="80" />
+                            <ColumnDefinition Width="*" MinWidth="96" />
+                        </Grid.ColumnDefinitions>
+                        <Button x:Name="IdentityHeader" HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Left" Padding="8,8,12,8"
+                                tables:FileTableBehavior.SortProperty="Id"
+                                AutomationProperties.AutomationId="Explore.Catalog.Identity" />
+                        <Button x:Name="KindHeader" Grid.Column="1" HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Left" Padding="8,8,12,8"
+                                tables:FileTableBehavior.SortProperty="Kind"
+                                AutomationProperties.AutomationId="Explore.Catalog.Kind" />
+                        <Button x:Name="SizeHeader" Grid.Column="2" HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Right" Padding="8,8,12,8"
+                                tables:FileTableBehavior.SortProperty="SizeBytes"
+                                AutomationProperties.AutomationId="Explore.Catalog.SizeBytes" />
+                    </Grid>
+                </ListView.Header>
+                <ListView.ItemContainerStyle>
+                    <Style TargetType="ListViewItem" BasedOn="{StaticResource DefaultListViewItemStyle}">
+                        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                        <Setter Property="Padding" Value="0" />
+                        <Setter Property="Margin" Value="0" />
+                        <Setter Property="MinHeight" Value="36" />
+                    </Style>
+                </ListView.ItemContainerStyle>
+                <ListView.ItemTemplate>
+                    <DataTemplate x:DataType="core:AssetCatalogEntry">
+                        <Grid MinWidth="520" MinHeight="36" Padding="0,4"
+                              tables:FileTableBehavior.IsRow="True">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="264" MinWidth="96" />
+                                <ColumnDefinition Width="112" MinWidth="80" />
+                                <ColumnDefinition Width="*" MinWidth="96" />
+                            </Grid.ColumnDefinitions>
+                            <!-- Catalog records are immutable; replacing a row binds its new original entry. -->
+                            <TextBlock Text="{x:Bind Id, Mode=OneTime}" Margin="8,0,12,0"
+                                       VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Grid.Column="1" Text="{x:Bind Kind, Mode=OneTime}" Margin="8,0,12,0"
+                                       VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Grid.Column="2"
+                                       Text="{x:Bind local:CatalogTableView.FormatSizeBytes(SizeBytes), Mode=OneTime}"
+                                       Margin="8,0,12,0" VerticalAlignment="Center"
+                                       TextAlignment="Right" TextTrimming="CharacterEllipsis" />
+                        </Grid>
+                    </DataTemplate>
+                </ListView.ItemTemplate>
+            </ListView>
+        </Grid>
+    </Grid>
+</UserControl>

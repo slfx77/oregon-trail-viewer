@@ -82,3 +82,29 @@ synchronous decoders and their internal allocations remain explicit limits.
 Native interaction, wider performance, global quality and release acceptance
 remain open. The canonical receipt is
 `docs/validation/otv-prepared-thumbnails-20261013.json`.
+
+## Data catalog presentation — October 13
+
+The Data pane now uses Shared search, sorting, column sizing and table copying
+through an application row template for identity, kind and exact byte count.
+Filtering preserves preview focus and its extraction target when a row is hidden;
+source replacement retains only original entry references that actually survive.
+Late native selection events cannot select entries from a retired source.
+
+Shared `StructuredDetailsView` replaces the local metadata textbox. It presents
+localized property labels and retains the original indented JSON as copyable text.
+Numeric and named resource identities, absent versus neutral language, invariant
+values and the existing text/hex reader and extraction operation remain distinct.
+The same window/source/localization owners remain; Shared stays pinned at `15601f48`.
+
+All 25 affected metadata, reader, extraction and localization cases pass, including
+four new cases. Final Release/Full portable and Windows builds pass with 6 and 21
+existing warnings and zero errors. Initial test allocations, two code findings and
+three immutable-row binding warnings have passing successors. Scoped post-build
+review found no actionable defect. These checks do not establish native acceptance.
+
+The pending GUI batch must cover search and sorting without reopening previews,
+hidden-selection extraction, source replacement, recycled rows, header/row alignment
+and horizontal scrolling, keyboard access, metadata/JSON copying, themes and live
+language changes. Bethesda currently owns the desktop; no GUI was launched here.
+The canonical receipt is `docs/validation/otv-catalog-presentation-20261013.json`.
