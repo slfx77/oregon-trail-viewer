@@ -28,7 +28,7 @@ public sealed partial class BatchConverterPage
     /// <summary>Serializes bank selection and rejects a late picker result after the page retires.</summary>
     private async Task PickMidiBankAsync()
     {
-        if (_disposed || _choosingMidiBank) return;
+        if (IsWindowClosing || _choosingMidiBank || _windowServices is not { } services) return;
         _choosingMidiBank = true;
         MidiBrowseButton.IsEnabled = false;
         MidiApplyButton.IsEnabled = false;
@@ -36,8 +36,9 @@ public sealed partial class BatchConverterPage
         try
         {
             MidiOptionsButton.Flyout?.Hide();
-            var path = await FolderPickerHelper.PickFileAsync();
-            if (_disposed || string.IsNullOrEmpty(path)) return;
+            if (IsWindowClosing) return;
+            var path = await services.PickFileAsync(["*"]);
+            if (IsWindowClosing || string.IsNullOrEmpty(path)) return;
             MidiBankPathText.Text = path;
             await ApplyMidiBankAsync();
         }
@@ -66,7 +67,7 @@ public sealed partial class BatchConverterPage
     /// <summary>Validates one workflow option, then refreshes only an affected selected MIDI preview.</summary>
     private async Task ApplyMidiBankAsync()
     {
-        if (_disposed) return;
+        if (IsWindowClosing) return;
         var text = MidiBankPathText.Text.Trim();
         MidiRenderOptions options;
         try

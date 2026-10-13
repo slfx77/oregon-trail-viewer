@@ -31,3 +31,26 @@ waveforms, remaining processing and domain presentation, licensing, analyzer
 remediation and platform/release validation remain unfinished. The deleted
 legacy tri-state API tests are preserved in history; explicit all-true and
 multilevel ancestor assertions still need replacement coverage.
+
+## Window-owned services — October 13
+
+This follow-up retains exact Shared `15601f48`. The original window composes
+Shared `WindowWorkflowServices` once and injects its existing `BrowserSession`,
+service interface and closing predicate into the retained Assets pane. Source
+opening, Data extraction, batch output and MIDI-bank selection use the shared
+native pickers. The duplicate `FolderPickerHelper` and `MainWindow.Instance` are
+removed. Wildcard filters, native default locations, source/check selection,
+independent jobs, live keyed status and the existing localization owner remain.
+
+A pane cannot be reassigned to another window. Admission and late picker/preview
+results check the original window's closing state; existing source and job leases
+still drain through their established owners. This adds no second workspace,
+navigation owner, operation implementation or localization controller.
+
+The Release/Full Windows consumer build passes with 21 existing warnings and
+zero errors. One initial private-field CA1859 finding has a passing successor;
+no introduced findings remain. Scoped post-build WinUI review passes. The six
+GUI implementation paths are excluded from the portable target, so unchanged
+portable tests were not repeated. Native picker, closing, live-language and
+multi-window isolation checks remain pending; no GUI was launched. Source and
+payload evidence: canonical `docs/validation/otv-window-context-20261013.json`.

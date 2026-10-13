@@ -31,10 +31,8 @@ public sealed partial class BatchConverterPage
     private async Task ConvertSelectedAsync()
     {
         var selection = CurrentSelection();
-        if (selection is null || _batchActive) return;
-        var workspace = MainWindow.Instance?.Workspace;
-        if (workspace is null) return;
-        BrowserLease? lease = workspace.Session.AcquireCurrent();
+        if (selection is null || _batchActive || _session is null || _windowServices is not { } services) return;
+        BrowserLease? lease = _session.AcquireCurrent();
         if (lease is null) return;
         try
         {
@@ -46,8 +44,9 @@ public sealed partial class BatchConverterPage
             _batchCancellationRequested = false;
             UpdateSelectionText();
             await RetireFailedBatchInputsAsync();
-            var outputRoot = await FolderPickerHelper.PickFolderAsync();
-            if (string.IsNullOrEmpty(outputRoot)) return;
+            if (IsWindowClosing) return;
+            var outputRoot = await services.PickFolderAsync();
+            if (IsWindowClosing || string.IsNullOrEmpty(outputRoot)) return;
             _shutdown.Token.ThrowIfCancellationRequested();
             if (_batchCancellationRequested)
             {
@@ -62,7 +61,7 @@ public sealed partial class BatchConverterPage
             long? jobId = null;
             var progress = new Progress<ConversionProgress>(update =>
             {
-                if (!_disposed && !_batchCancellationRequested && ReferenceEquals(_batchRequest, request)
+                if (!IsWindowClosing && !_batchCancellationRequested && ReferenceEquals(_batchRequest, request)
                     && jobId is { } expected && _conversionJobs.CurrentJobId == expected && _conversionJobs.IsRunning)
                     OnConversionProgress(update);
             });
@@ -76,7 +75,7 @@ public sealed partial class BatchConverterPage
             if (result.FailedInputOwner is { } failedOwner) _failedBatchInputs.Add(failedOwner);
             if (result.Outcome == OperationJobOutcome.Faulted)
                 throw BatchFailure(result);
-            if (_disposed) return;
+            if (IsWindowClosing) return;
             if (result.Outcome == OperationJobOutcome.Canceled || _batchCancellationRequested)
             {
                 SetLocalizedText(ProgressText, "Batch.Canceled");
@@ -86,12 +85,13 @@ public sealed partial class BatchConverterPage
             var failures = results.Count(item => !item.Success);
             var summary = failures == 0 ? LocalizedMessage.FromKey("Batch.Completed", results.Count, outputRoot)
                 : LocalizedMessage.FromKey("Batch.Partial", results.Count - failures, results.Count, failures, outputRoot);
-            MainWindow.Instance?.SetStatus(summary);
+            if (failures == 0) services.SetStatusResource("Batch.Completed", results.Count, outputRoot);
+            else services.SetStatusResource("Batch.Partial", results.Count - failures, results.Count, failures, outputRoot);
             SetMessage(ProgressText, summary);
         }
         catch (OperationCanceledException) when (_shutdown.IsCancellationRequested || _batchCancellationRequested)
         {
-            if (!_disposed) SetLocalizedText(ProgressText, "Batch.Canceled");
+            if (!IsWindowClosing) SetLocalizedText(ProgressText, "Batch.Canceled");
         }
         catch (Exception error)
         {
@@ -130,13 +130,13 @@ public sealed partial class BatchConverterPage
     /// <param name="error">The operation or source-retirement failure.</param>
     private void ReportBatchFailure(Exception error)
     {
-        if (_disposed)
+        if (IsWindowClosing)
         {
             System.Diagnostics.Trace.TraceError("Retired conversion failed: {0}", error);
             return;
         }
         var message = LocalizedMessage.FromKey("Batch.Error", error.Message);
-        MainWindow.Instance?.SetStatus(message);
+        _windowServices?.SetStatusResource("Batch.Error", error.Message);
         SetMessage(ProgressText, message);
     }
 

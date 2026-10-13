@@ -72,7 +72,7 @@ public sealed partial class MainWindow
     /// <param name="args">The native click notification.</param>
     private async void ExtractOriginal_Click(object sender, RoutedEventArgs args)
     {
-        if (_closed || _extractionAction is not null || _extractionJobs is null) return;
+        if (_closed || _lifetime.IsClosing || _extractionAction is not null || _extractionJobs is null) return;
         var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         _extractionAction = completion.Task;
         RefreshExtractionAvailability();
@@ -82,14 +82,15 @@ public sealed partial class MainWindow
         {
             _extractionAction = null;
             completion.TrySetResult();
-            if (!_closed) RefreshExtractionAvailability();
+            if (!_closed && !_lifetime.IsClosing) RefreshExtractionAvailability();
         }
     }
 
     /// <summary>Captures the original catalog occurrence and options before the picker, retaining its source through drain.</summary>
     private async Task ExtractOriginalAsync()
     {
-        if (_catalog.SelectedItem is not AssetCatalogEntry entry || _dataSnapshot is not { } snapshot) return;
+        if (_closed || _lifetime.IsClosing || _catalog.SelectedItem is not AssetCatalogEntry entry ||
+            _dataSnapshot is not { } snapshot) return;
         BrowserLease? lease = Workspace.Session.AcquireCurrent();
         if (lease is null) return;
         try
@@ -98,8 +99,9 @@ public sealed partial class MainWindow
             var sourceRoot = AssetCatalog.SourceRoot(source.Input);
             var overwrite = _replaceExtraction.IsChecked == true;
             await RetireExtractionInputsAsync();
-            var outputRoot = await FolderPickerHelper.PickFolderAsync();
-            if (_closed || string.IsNullOrEmpty(outputRoot)) return;
+            if (_closed || _lifetime.IsClosing) return;
+            var outputRoot = await _windowServices.PickFolderAsync();
+            if (_closed || _lifetime.IsClosing || string.IsNullOrEmpty(outputRoot)) return;
             var request = new AssetExtractionRequest(entry, sourceRoot, outputRoot, overwrite);
             var plan = new SequentialOperationRequest<AssetExtractionRequest, string>([request]);
             var run = _extractionJobs!.RunAsync(plan, inputOwner: lease);
@@ -107,7 +109,7 @@ public sealed partial class MainWindow
             var result = await run;
             if (result.Operation.FailedInputOwner is { } failedOwner) _failedExtractionInputs.Add(failedOwner);
             result.ThrowIfUnreportedFailure();
-            if (!_closed && result.Operation.Outcome == OperationJobOutcome.Completed)
+            if (!_closed && !_lifetime.IsClosing && result.Operation.Outcome == OperationJobOutcome.Completed)
             {
                 var message = LocalizedMessage.FromKey("Data.Extracted", result.Operation.Results.Single().Result);
                 Localization.Bind(_extractionStatus, TextBlock.TextProperty, message.Render);
@@ -126,7 +128,7 @@ public sealed partial class MainWindow
     /// <summary>Enables capture only for the currently displayed source and keeps admitted options fixed.</summary>
     private void RefreshExtractionAvailability()
     {
-        var idle = !_closed && _extractionAction is null;
+        var idle = !_closed && !_lifetime.IsClosing && _extractionAction is null;
         _extractOriginal.IsEnabled = idle && _catalog.SelectedItem is AssetCatalogEntry
             && _dataSnapshot is { } snapshot && Workspace.Session.IsCurrent(snapshot);
         _replaceExtraction.IsEnabled = idle;
@@ -142,7 +144,7 @@ public sealed partial class MainWindow
     private void ReportExtractionFailure(Exception error)
     {
         System.Diagnostics.Trace.TraceError("Original extraction failed: {0}", error);
-        if (_closed) return;
+        if (_closed || _lifetime.IsClosing) return;
         var message = LocalizedMessage.FromKey("Data.ExtractionFailed", error.Message);
         Localization.Bind(_extractionStatus, TextBlock.TextProperty, message.Render);
     }

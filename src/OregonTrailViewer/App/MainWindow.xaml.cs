@@ -1,6 +1,7 @@
 using Slfx77.Multitool.WinUI.Browsing;
 using Slfx77.Multitool.WinUI.Localization;
 using Slfx77.Multitool.WinUI.Settings;
+using Slfx77.Multitool.WinUI.Workflows;
 using System.Globalization;
 using System.Text.Json;
 using Windows.Graphics;
@@ -42,6 +43,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
     private AppBarButton? _refreshButton;
     private bool _closed;
     private readonly Slfx77.Multitool.WinUI.Shell.WindowLifetime _lifetime;
+    private readonly WindowWorkflowServices _windowServices;
     public ExploreWorkspace Workspace { get; } = new();
     /// <summary>The display service owned by this window.</summary>
     public DisplayLanguage DisplayLanguage => _displayLanguage;
@@ -49,7 +51,6 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
     public LocalizationController Localization { get; }
     public MainWindow()
     {
-        Instance = this;
         Localization = new LocalizationController(_displayLanguage);
         InitializeComponent();
         ApplicationFrame.BindLocalization(Localization);
@@ -74,6 +75,13 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
 
         _windowChrome = new Slfx77.Multitool.WinUI.Shell.WindowChrome(this, ApplicationFrame);
 
+        _lifetime = new Slfx77.Multitool.WinUI.Shell.WindowLifetime(
+            this, ApplicationFrame, DisposeCoreAsync,
+            exception => System.Diagnostics.Trace.TraceError("Window cleanup failed: {0}", exception));
+        _windowServices = new WindowWorkflowServices(this, Localization, SetStatus, SetLocalizedStatus,
+            static (workflow, exception) => System.Diagnostics.Trace.TraceError(
+                "Window workflow '{0}' failed: {1}", workflow, exception));
+        BatchConverterPageContent.ConfigureWindow(Workspace.Session, _windowServices, () => _closed || _lifetime.IsClosing);
         BuildShell();
         var workflowPath = Path.Combine(Path.GetDirectoryName(SettingsLocation.ForApplication(ViewerPreferences.ApplicationId))!, "workflow.json");
         BatchConverterPageContent.ConfigureThumbnailBrowser(Localization,
@@ -83,12 +91,8 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         RefreshLocalization();
         Workspace.Changed += OnSourceChanged;
         WindowRoot.Loaded += OnLoaded;
-        _lifetime = new Slfx77.Multitool.WinUI.Shell.WindowLifetime(
-            this, ApplicationFrame, DisposeCoreAsync,
-            exception => System.Diagnostics.Trace.TraceError("Window cleanup failed: {0}", exception));
     }
 
-    public static MainWindow? Instance { get; private set; }
     /// <summary>Displays an exact caller-provided value that is not a localization key.</summary>
     public void SetStatus(string message) => SetStatus(LocalizedMessage.FromText(message));
 
@@ -163,14 +167,24 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
 
     private async void OpenFolder_Click(object sender, RoutedEventArgs args)
     {
-        try { var path = await FolderPickerHelper.PickFolderAsync(); if (path is not null && !_closed) await Workspace.OpenAsync(path, refresh: true); }
-        catch (Exception ex) { if (!_closed) SetLocalizedStatus("Source.Error", ex.Message); }
+        if (_closed || _lifetime.IsClosing) return;
+        try
+        {
+            var path = await _windowServices.PickFolderAsync();
+            if (path is not null && !_closed && !_lifetime.IsClosing) await Workspace.OpenAsync(path, refresh: true);
+        }
+        catch (Exception ex) { if (!_closed && !_lifetime.IsClosing) SetLocalizedStatus("Source.Error", ex.Message); }
     }
 
     private async void OpenFile_Click(object sender, RoutedEventArgs args)
     {
-        try { var path = await FolderPickerHelper.PickFileAsync(); if (path is not null && !_closed) await Workspace.OpenAsync(path, refresh: true); }
-        catch (Exception ex) { if (!_closed) SetLocalizedStatus("Source.Error", ex.Message); }
+        if (_closed || _lifetime.IsClosing) return;
+        try
+        {
+            var path = await _windowServices.PickFileAsync(["*"]);
+            if (path is not null && !_closed && !_lifetime.IsClosing) await Workspace.OpenAsync(path, refresh: true);
+        }
+        catch (Exception ex) { if (!_closed && !_lifetime.IsClosing) SetLocalizedStatus("Source.Error", ex.Message); }
     }
 
     private async void Refresh_Click(object sender, RoutedEventArgs args)
@@ -224,7 +238,6 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         catch (Exception exception) { failures.Add(exception); }
         try { Localization.Dispose(); }
         catch (Exception exception) { failures.Add(exception); }
-        Instance = null;
         if (failures.Count > 0) throw new AggregateException("Window owner cleanup failed.", failures);
     }
     /// <summary>Mounts the same settings control used by all Multitool windows.</summary>
