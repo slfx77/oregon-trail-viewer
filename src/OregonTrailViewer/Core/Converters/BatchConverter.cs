@@ -26,8 +26,27 @@ public sealed class BatchConverter
     /// <param name="cancellationToken">Cancels bank capture, group processing and bounded synthesis.</param>
     /// <returns>Original per-item results; ordinary bank errors affect MIDI items only.</returns>
     /// <remarks>Existing files require explicit overwrite. The parsed bank is private to this execution.</remarks>
-    public async Task<IReadOnlyList<ConversionResult>> RunAsync(IEnumerable<ScanNode> selected, ConversionOptions options,
-        IProgress<ConversionProgress>? progress = null, CancellationToken cancellationToken = default)
+    public Task<IReadOnlyList<ConversionResult>> RunAsync(IEnumerable<ScanNode> selected, ConversionOptions options,
+        IProgress<ConversionProgress>? progress = null, CancellationToken cancellationToken = default) =>
+        RunAsync(selected, options, progress, null, cancellationToken);
+
+    /// <summary>Reports immutable output-group results once their final installation or ordinary failure is confirmed.</summary>
+    /// <param name="selected">Borrowed source nodes whose captured membership ignores checkbox changes.</param>
+    /// <param name="options">The existing output policy and explicit or default MIDI bank selection.</param>
+    /// <param name="progress">A borrowed sink retaining its original dispatch behavior.</param>
+    /// <param name="confirmedResults">An optional borrowed observer called synchronously on the conversion worker.</param>
+    /// <param name="cancellationToken">Cancels preparation and processing without removing installed output.</param>
+    /// <returns>The complete original per-item results when the batch finishes normally.</returns>
+    /// <remarks>
+    /// Each observed chunk has fixed membership and retains the original borrowed source nodes. The caller must keep
+    /// those nodes and the observer valid until this task finishes. Every identity sharing an installed output appears
+    /// together, before another cancellation check. Observer exceptions stop processing without translation or retry.
+    /// No staged success is published. Existing staging cleanup still runs and can replace an execution exception
+    /// if cleanup itself fails.
+    /// </remarks>
+    internal async Task<IReadOnlyList<ConversionResult>> RunAsync(IEnumerable<ScanNode> selected, ConversionOptions options,
+        IProgress<ConversionProgress>? progress, Action<IReadOnlyList<ConversionResult>>? confirmedResults,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(selected);
         ArgumentNullException.ThrowIfNull(options);
@@ -72,20 +91,22 @@ public sealed class BatchConverter
                         cancellationToken.ThrowIfCancellationRequested();
                         if (outputGroup.Key is not { } staged)
                         {
-                            results.AddRange(outputGroup);
+                            ConfirmResults(outputGroup.ToArray(), results, confirmedResults);
                             continue;
                         }
                         var output = Path.Combine(destination, Path.GetRelativePath(stage, staged));
+                        ConversionResult[] confirmed;
                         try
                         {
                             Directory.CreateDirectory(Path.GetDirectoryName(output)!);
                             File.Move(staged, output, options.Overwrite);
-                            results.AddRange(outputGroup.Select(r => r with { OutputPath = output }));
+                            confirmed = outputGroup.Select(r => r with { OutputPath = output }).ToArray();
                         }
                         catch (IOException ex)
                         {
-                            results.AddRange(outputGroup.Select(r => ConversionResult.Fail(r.Source, ex.Message)));
+                            confirmed = outputGroup.Select(r => ConversionResult.Fail(r.Source, ex.Message)).ToArray();
                         }
+                        ConfirmResults(confirmed, results, confirmedResults);
                     }
                     if (nodes.Any(n => n.ResourceIdentity is not null))
                     {
@@ -110,6 +131,17 @@ public sealed class BatchConverter
             progress?.Report(new ConversionProgress(items.Length, items.Length, null));
             return results;
         }, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Records a final output group and synchronously publishes it without checking cancellation.</summary>
+    /// <param name="confirmed">Private final results whose array is never mutated after publication.</param>
+    /// <param name="results">The execution's accumulated final results.</param>
+    /// <param name="observer">A borrowed worker-thread callback whose exceptions propagate without translation or retry.</param>
+    private static void ConfirmResults(ConversionResult[] confirmed, List<ConversionResult> results,
+        Action<IReadOnlyList<ConversionResult>>? observer)
+    {
+        results.AddRange(confirmed);
+        observer?.Invoke(Array.AsReadOnly(confirmed));
     }
 
     /// <summary>Admits one private parsed bank before progress and replays ordinary failures for each MIDI item.</summary>

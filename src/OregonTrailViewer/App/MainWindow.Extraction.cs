@@ -1,5 +1,6 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Automation.Peers;
 using Microsoft.UI.Xaml.Controls;
 using OregonTrailViewer.Core;
 using OregonTrailViewer.Core.Browsing;
@@ -7,6 +8,7 @@ using OregonTrailViewer.Core.Localization;
 using OregonTrailViewer.Core.Operations;
 using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Operations;
+using Slfx77.Multitool.WinUI.Layout;
 using Slfx77.Multitool.WinUI.Operations;
 
 namespace OregonTrailViewer;
@@ -14,11 +16,15 @@ namespace OregonTrailViewer;
 public sealed partial class MainWindow
 {
     private readonly Button _extractOriginal = new() { HorizontalAlignment = HorizontalAlignment.Stretch, IsEnabled = false };
+    private readonly Button _extractChecked = new() { HorizontalAlignment = HorizontalAlignment.Stretch, IsEnabled = false };
     private readonly Button _cancelExtraction = new() { Visibility = Visibility.Collapsed, HorizontalAlignment = HorizontalAlignment.Stretch };
     private readonly CheckBox _replaceExtraction = new();
     private readonly TextBlock _extractionStatus = new() { TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true };
+    private readonly TextBlock _extractionContext = new()
+        { TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true, Visibility = Visibility.Collapsed };
+    private readonly TextBlock _checkedOriginals = new() { TextWrapping = TextWrapping.Wrap };
     private readonly HashSet<IAsyncDisposable> _failedExtractionInputs = [];
-    private ExportJobPresenter<AssetExtractionRequest, string>? _extractionJobs;
+    private ExportJobPresenter<AssetExtractionRequest, OperationAttempt<string>>? _extractionJobs;
     private Task? _extractionAction;
 
     /// <summary>Mounts native original-byte actions beside the catalog and delegates job status to Shared.</summary>
@@ -26,6 +32,7 @@ public sealed partial class MainWindow
     private StackPanel BuildExtractionCommands()
     {
         BindExtractionCaption(_extractOriginal, "Data.Extract", "Explore.ExtractOriginal");
+        BindExtractionCaption(_extractChecked, "Data.ExtractChecked", "Explore.ExtractChecked");
         BindExtractionCaption(_cancelExtraction, "Data.CancelExtraction", "Explore.CancelExtraction");
         BindExtractionCaption(_replaceExtraction, "Data.ReplaceOriginal", "Explore.ReplaceOriginal");
         AutomationProperties.SetAutomationId(_extractionStatus, "Explore.ExtractionStatus");
@@ -33,17 +40,31 @@ public sealed partial class MainWindow
         AutomationProperties.SetAutomationId(progress, "Explore.ExtractionProgress");
         Localization.Bind(progress, AutomationProperties.NameProperty, "Data.ExtractionProgress");
         _extractOriginal.Click += ExtractOriginal_Click;
+        _extractChecked.Click += ExtractChecked_Click;
         _cancelExtraction.Click += CancelExtraction_Click;
-        _extractionJobs = new ExportJobPresenter<AssetExtractionRequest, string>(new OregonOperations(),
-            progress, _extractionStatus, _cancelExtraction, Localization, static _ => true);
+        var extraction = new RecoverableOperation<AssetExtractionRequest, string>(new OregonOperations(),
+            AssetExtractionOperation.IsRecoverableFailure);
+        _extractionJobs = new ExportJobPresenter<AssetExtractionRequest, OperationAttempt<string>>(extraction,
+            progress, _extractionStatus, _cancelExtraction, Localization, static result => result.IsSuccess);
         var commands = new StackPanel { Spacing = 4 };
-        commands.Children.Add(_extractOriginal);
-        commands.Children.Add(_replaceExtraction);
-        commands.Children.Add(_cancelExtraction);
+        AutomationProperties.SetAutomationId(_checkedOriginals, "Explore.CheckedOriginalCount");
+        AutomationProperties.SetLiveSetting(_checkedOriginals, AutomationLiveSetting.Polite);
+        Localization.Bind(_checkedOriginals, TextBlock.TextProperty, "Data.CheckedCount", _catalog.SelectedCount);
+        commands.Children.Add(_checkedOriginals);
+        var actions = new ResponsiveCommandPanel();
+        actions.Children.Add(_extractOriginal);
+        actions.Children.Add(_extractChecked);
+        actions.Children.Add(_replaceExtraction);
+        actions.Children.Add(_cancelExtraction);
+        commands.Children.Add(actions);
         commands.Children.Add(progress);
+        var resultText = new StackPanel { Spacing = 4 };
+        AutomationProperties.SetAutomationId(_extractionContext, "Explore.ExtractionContext");
+        resultText.Children.Add(_extractionContext);
+        resultText.Children.Add(_extractionStatus);
         var statusArea = new ScrollViewer
         {
-            Content = _extractionStatus, MaxHeight = 96, IsTabStop = true,
+            Content = resultText, MaxHeight = 96, IsTabStop = true,
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
             HorizontalScrollMode = ScrollMode.Disabled
@@ -70,13 +91,22 @@ public sealed partial class MainWindow
     /// <summary>Tracks the picker and complete export before callbacks can begin window retirement.</summary>
     /// <param name="sender">The original-byte extraction button.</param>
     /// <param name="args">The native click notification.</param>
-    private async void ExtractOriginal_Click(object sender, RoutedEventArgs args)
+    private async void ExtractOriginal_Click(object sender, RoutedEventArgs args) => await BeginExtractionAsync(false);
+
+    /// <summary>Captures the checked originals without changing the current preview selection.</summary>
+    /// <param name="sender">The checked original-byte extraction button.</param>
+    /// <param name="args">The native click notification.</param>
+    private async void ExtractChecked_Click(object sender, RoutedEventArgs args) => await BeginExtractionAsync(true);
+
+    /// <summary>Tracks one picker and export action through the existing window retirement boundary.</summary>
+    /// <param name="checkedOnly">True to capture checked entries; false to keep the focused-entry action.</param>
+    private async Task BeginExtractionAsync(bool checkedOnly)
     {
         if (_closed || _lifetime.IsClosing || _extractionAction is not null || _extractionJobs is null) return;
         var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         _extractionAction = completion.Task;
         RefreshExtractionAvailability();
-        try { await ExtractOriginalAsync(); }
+        try { await ExtractOriginalAsync(checkedOnly); }
         catch (Exception error) { ReportExtractionFailure(error); }
         finally
         {
@@ -86,32 +116,41 @@ public sealed partial class MainWindow
         }
     }
 
-    /// <summary>Captures the original catalog occurrence and options before the picker, retaining its source through drain.</summary>
-    private async Task ExtractOriginalAsync()
+    /// <summary>Captures original catalog occurrences and options before the picker, retaining their source through drain.</summary>
+    /// <param name="checkedOnly">Selects independent checked originals or the one preview-focused original.</param>
+    private async Task ExtractOriginalAsync(bool checkedOnly)
     {
-        if (_closed || _lifetime.IsClosing || _catalog.SelectedItem is not AssetCatalogEntry entry ||
-            _dataSnapshot is not { } snapshot) return;
+        if (_closed || _lifetime.IsClosing || _dataSnapshot is not { } snapshot) return;
         BrowserLease? lease = Workspace.Session.AcquireCurrent();
         if (lease is null) return;
         try
         {
             if (!ReferenceEquals(lease.Snapshot, snapshot) || snapshot.Source is not OregonAssetSource source) return;
+            IReadOnlyList<AssetCatalogEntry> entries;
+            if (checkedOnly) entries = _catalog.CaptureChecked(snapshot);
+            else entries = _catalog.SelectedItem is { } entry ? [entry] : Array.Empty<AssetCatalogEntry>();
+            if (entries.Count == 0) return;
             var sourceRoot = AssetCatalog.SourceRoot(source.Input);
             var overwrite = _replaceExtraction.IsChecked == true;
             await RetireExtractionInputsAsync();
             if (_closed || _lifetime.IsClosing) return;
             var outputRoot = await _windowServices.PickFolderAsync();
             if (_closed || _lifetime.IsClosing || string.IsNullOrEmpty(outputRoot)) return;
-            var request = new AssetExtractionRequest(entry, sourceRoot, outputRoot, overwrite);
-            var plan = new SequentialOperationRequest<AssetExtractionRequest, string>([request]);
-            var run = _extractionJobs!.RunAsync(plan, inputOwner: lease);
+            var requests = entries.Select(item => new AssetExtractionRequest(item, sourceRoot, outputRoot, overwrite));
+            var plan = new SequentialOperationRequest<AssetExtractionRequest, OperationAttempt<string>>(requests);
+            var status = RecoverableExportStatus.Create<AssetExtractionRequest, string>(static _ => true,
+                static request => request.Entry.Id);
+            Localization.Bind(_extractionContext, TextBlock.TextProperty, "Data.ExtractionContext", sourceRoot, outputRoot);
+            _extractionContext.Visibility = Visibility.Visible;
+            var run = _extractionJobs!.RunAsync(plan, status, inputOwner: lease);
             lease = null; // Successful admission transfers the source owner, including failed retirement accounting.
             var result = await run;
             if (result.Operation.FailedInputOwner is { } failedOwner) _failedExtractionInputs.Add(failedOwner);
             result.ThrowIfUnreportedFailure();
-            if (!_closed && !_lifetime.IsClosing && result.Operation.Outcome == OperationJobOutcome.Completed)
+            if (!_closed && !_lifetime.IsClosing && result.Operation.Outcome == OperationJobOutcome.Completed &&
+                !checkedOnly && result.Operation.Results.Single().Result is { IsSuccess: true } attempt)
             {
-                var message = LocalizedMessage.FromKey("Data.Extracted", result.Operation.Results.Single().Result);
+                var message = LocalizedMessage.FromKey("Data.Extracted", attempt.Value);
                 Localization.Bind(_extractionStatus, TextBlock.TextProperty, message.Render);
             }
         }
@@ -131,7 +170,18 @@ public sealed partial class MainWindow
         var idle = !_closed && !_lifetime.IsClosing && _extractionAction is null;
         _extractOriginal.IsEnabled = idle && _catalog.SelectedItem is not null
             && _dataSnapshot is { } snapshot && Workspace.Session.IsCurrent(snapshot);
+        _extractChecked.IsEnabled = idle && _catalog.SelectedCount > 0
+            && _dataSnapshot is { } checkedSnapshot && Workspace.Session.IsCurrent(checkedSnapshot);
         _replaceExtraction.IsEnabled = idle;
+        Localization.Bind(_checkedOriginals, TextBlock.TextProperty, "Data.CheckedCount", _catalog.SelectedCount);
+    }
+
+    /// <summary>Updates extraction admission and counts without changing the preview or its source lease.</summary>
+    /// <param name="sender">The catalog's independent checked selection.</param>
+    /// <param name="args">A committed check change or source replacement.</param>
+    private void OnCatalogChecksChanged(object? sender, EventArgs args)
+    {
+        if (!_closed && !_lifetime.IsClosing) RefreshExtractionAvailability();
     }
 
     /// <summary>Requests Shared cancellation while retaining the active input and completed output.</summary>
@@ -165,6 +215,7 @@ public sealed partial class MainWindow
     private async Task DisposeExtractionAsync()
     {
         _extractOriginal.Click -= ExtractOriginal_Click;
+        _extractChecked.Click -= ExtractChecked_Click;
         _cancelExtraction.Click -= CancelExtraction_Click;
         List<Exception> failures = [];
         try { if (_extractionJobs is not null) await _extractionJobs.DisposeAsync(); }

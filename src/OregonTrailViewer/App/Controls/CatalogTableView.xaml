@@ -15,7 +15,12 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
         <browsing:BrowserFilterToolbar x:Name="FilterToolbar"
-                                      AutomationProperties.AutomationId="Explore.CatalogToolbar" />
+                                      AutomationProperties.AutomationId="Explore.CatalogToolbar">
+            <browsing:BrowserFilterToolbar.Actions>
+                <Button x:Name="ClearChecksButton" IsEnabled="False" Click="OnClearChecksClick"
+                        AutomationProperties.AutomationId="Explore.Catalog.ClearChecks" />
+            </browsing:BrowserFilterToolbar.Actions>
+        </browsing:BrowserFilterToolbar>
         <Grid x:Name="TableHost" Grid.Row="1" MinWidth="0">
             <!-- The header and rows share the ListView's native horizontal scroll extent. -->
             <ListView x:Name="CatalogList" Padding="0"
@@ -24,22 +29,27 @@
                       ScrollViewer.HorizontalScrollBarVisibility="Auto"
                       AutomationProperties.AutomationId="Explore.Catalog">
                 <ListView.Header>
-                    <Grid x:Name="ColumnHeader" MinWidth="520"
+                    <Grid x:Name="ColumnHeader" MinWidth="560"
                           Background="{ThemeResource CardBackgroundBrush}">
                         <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="40" MinWidth="40" MaxWidth="40" />
                             <ColumnDefinition Width="264" MinWidth="96" />
                             <ColumnDefinition Width="112" MinWidth="80" />
                             <ColumnDefinition Width="*" MinWidth="96" />
                         </Grid.ColumnDefinitions>
-                        <Button x:Name="IdentityHeader" HorizontalAlignment="Stretch"
+                        <CheckBox x:Name="VisibleCheckBox" MinWidth="0" Margin="8,0,4,0"
+                                  IsEnabled="False" IsThreeState="True" VerticalAlignment="Center"
+                                  Click="OnVisibleCheckBoxClick"
+                                  AutomationProperties.AutomationId="Explore.Catalog.CheckVisible" />
+                        <Button x:Name="IdentityHeader" Grid.Column="1" HorizontalAlignment="Stretch"
                                 HorizontalContentAlignment="Left" Padding="8,8,12,8"
                                 tables:FileTableBehavior.SortProperty="Id"
                                 AutomationProperties.AutomationId="Explore.Catalog.Identity" />
-                        <Button x:Name="KindHeader" Grid.Column="1" HorizontalAlignment="Stretch"
+                        <Button x:Name="KindHeader" Grid.Column="2" HorizontalAlignment="Stretch"
                                 HorizontalContentAlignment="Left" Padding="8,8,12,8"
                                 tables:FileTableBehavior.SortProperty="Kind"
                                 AutomationProperties.AutomationId="Explore.Catalog.Kind" />
-                        <Button x:Name="SizeHeader" Grid.Column="2" HorizontalAlignment="Stretch"
+                        <Button x:Name="SizeHeader" Grid.Column="3" HorizontalAlignment="Stretch"
                                 HorizontalContentAlignment="Right" Padding="8,8,12,8"
                                 tables:FileTableBehavior.SortProperty="SizeBytes"
                                 AutomationProperties.AutomationId="Explore.Catalog.SizeBytes" />
@@ -55,19 +65,26 @@
                 </ListView.ItemContainerStyle>
                 <ListView.ItemTemplate>
                     <DataTemplate x:DataType="core:AssetCatalogEntry">
-                        <Grid MinWidth="520" MinHeight="36" Padding="0,4"
+                        <Grid MinWidth="560" MinHeight="36" Padding="0,4"
                               tables:FileTableBehavior.IsRow="True">
                             <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="40" MinWidth="40" MaxWidth="40" />
                                 <ColumnDefinition Width="264" MinWidth="96" />
                                 <ColumnDefinition Width="112" MinWidth="80" />
                                 <ColumnDefinition Width="*" MinWidth="96" />
                             </Grid.ColumnDefinitions>
+                            <CheckBox x:Name="RowCheckBox" MinWidth="0" Margin="8,0,4,0"
+                                      VerticalAlignment="Center" IsEnabled="False"
+                                      Click="OnRowCheckBoxClick" Loaded="OnRowCheckBoxLoaded" Unloaded="OnRowCheckBoxUnloaded"
+                                      PointerPressed="OnRowCheckBoxPointer" PointerReleased="OnRowCheckBoxPointer"
+                                      Tapped="OnRowCheckBoxTapped"
+                                      AutomationProperties.AutomationId="Explore.Catalog.Check" />
                             <!-- Catalog records are immutable; replacing a row binds its new original entry. -->
-                            <TextBlock Text="{x:Bind Id, Mode=OneTime}" Margin="8,0,12,0"
+                            <TextBlock Grid.Column="1" Text="{x:Bind Id, Mode=OneTime}" Margin="8,0,12,0"
                                        VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                            <TextBlock Grid.Column="1" Text="{x:Bind Kind, Mode=OneTime}" Margin="8,0,12,0"
+                            <TextBlock Grid.Column="2" Text="{x:Bind Kind, Mode=OneTime}" Margin="8,0,12,0"
                                        VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                            <TextBlock Grid.Column="2"
+                            <TextBlock Grid.Column="3"
                                        Text="{x:Bind local:CatalogTableView.FormatSizeBytes(SizeBytes), Mode=OneTime}"
                                        Margin="8,0,12,0" VerticalAlignment="Center"
                                        TextAlignment="Right" TextTrimming="CharacterEllipsis" />

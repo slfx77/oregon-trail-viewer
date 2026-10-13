@@ -207,7 +207,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
             if (_closed || !Workspace.Session.IsCurrent(snapshot)) return;
             var content = selection.Content;
             _dataSnapshot = snapshot;
-            _catalog.SetSource(content.Catalog);
+            _catalog.SetSource(new CatalogCheckSelection(snapshot, content.Catalog));
             BatchConverterPageContent.SetSelection(selection);
             SetLocalizedStatus("Source.Loaded", content.Catalog.Count);
         }

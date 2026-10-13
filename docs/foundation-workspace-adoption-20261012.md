@@ -2,8 +2,9 @@
 
 ## Current route disposition — October 13
 
-This disposition extends primary OTV `0d4d670` with exact Shared
-`15601f48` through the conversion options/results increment described below. It records implementation and remaining work, not application
+This disposition extends primary OTV `6d91638` with exact Shared
+`15601f48` through the checked extraction and retained conversion-result changes
+described below. It records implementation and remaining work, not application
 or program completion. The canonical `routes-otv.md/json` inventory remains the
 historical OTV `27b1e64e` / Shared `2d498be3` census; its counts, registration hashes
 and acceptance evidence are not a fresh survey of this source. Earlier sections
@@ -13,17 +14,46 @@ below retain their own source and receipt attribution.
 | --- | --- | --- |
 | Data, Assets, Settings; source open-file/open-folder/refresh | Persistent Shared shell, source toolbar, window services and one browser session. Maps is explicitly hidden. | No new destination is implied; unsupported actor, 3D, video, semantic-script and map capabilities remain out of OTV scope. |
 | Data browsing and inspection; CLI scan/inspect | Shared table search, sorting, sizing and copying; exact catalog metadata in `StructuredDetailsView`; original text/hex in `AssetContentView`. | Native interaction acceptance remains separate from implemented controls. |
-| Data original extraction; CLI extract | Registered `otv.extract`, Shared export presentation and retained source ownership. GUI exposes focused-entry extraction and overwrite; CLI supports repeated exact IDs and independent results. | Checked multi-original GUI export is absent. Add selection independent of preview focus and Assets conversion checks, using the existing operation. |
+| Data original extraction; CLI extract | Registered `otv.extract`, Shared export presentation and retained source ownership. GUI offers focused or checked original extraction and overwrite. Shared checks remain independent of preview focus and Assets conversion intent; visible header checks preserve hidden entries. CLI retains repeated exact IDs and independent results. | All 21 focused extraction/selection/CLI cases pass. Full portable6/0 and Windows21/0 pass; native checkbox/extraction interaction remains pending. |
 | Assets categories/checks/search/List-Thumbnail/sort | Shared checks, visibility-only filtering, gallery, cache and workspace; category checkboxes still express conversion intent. | The hierarchical list retains local headers, sorting and fixed row columns. Shared table sizing/cell-copy adoption needs a hierarchy-aware adapter preserving sibling order, expansion, focus and checks. |
-| Assets convert/cancel; CLI convert | Registered `otv.convert`, captured selection/options, Shared job ownership and existing grouped outputs. | GUI captures an explicit overwrite option before its picker and presents copied completed results through Shared table sorting, sizing and copying, with original source/output roots. Portable and Windows Full builds pass (6/21 existing warnings, no errors); all 14 affected cases pass without skips. Native result interaction remains unverified. |
+| Assets convert/cancel; CLI convert | Registered `otv.convert`, captured selection/options, Shared job ownership and existing grouped outputs. | GUI captures an explicit overwrite option before its picker and presents copied completed results through Shared table sorting, sizing and copying, with original source/output roots. Current portable and Windows Full builds pass (6/21 existing warnings, no errors); all 20 conversion/results/CLI cases pass without skips. Native completed/partial-result interaction remains unverified. |
 | Image, WAVE/MIDI and document previews; theme/language; CLI help/capabilities/preferences | Existing shared viewers, playback/session controls, documents and settings remain mounted with application format adapters. | Native acceptance, fidelity and performance limits below remain; this disposition does not repeat earlier component testing. |
 
-The conversion result view covers successes and failures returned by a
-**completed** batch. The current converter returns its per-item list only when
-the batch completes. Canceled or faulted batches retain files already installed,
-but expose no accumulated item list. Cancellation/fault result reporting remains
-open; completed-result presentation does not establish per-item cancellation
-acceptance. Documentation here does not replace any of these implementation steps.
+The retained-result implementation reports immutable confirmed outcome groups at the
+existing final output installation boundary. After Shared drains the job, the
+GUI presents the returned full result list or the confirmed partial list before
+its canceled/faulted status. Staged and unattempted items are never successful
+rows. Grouped CSV output, manifests, public overloads and CLI cancellation/exit
+behavior stay unchanged. All 20 focused cases pass, including six new retained
+result cases; native cancellation/close acceptance remains open. Staging cleanup
+keeps its prior behavior, including the possibility of replacing an execution
+exception when cleanup itself fails.
+
+
+### Checked originals and interrupted conversion results — October 13
+
+The native Data catalog now uses Shared `AssetCheckSelection` over exact original
+entries. Row checks, visible-only header checks and clear-all remain independent
+of preview focus and Assets conversion checks. The extraction action captures
+membership and overwrite before the picker, retains its original source through
+Shared job drain, preserves successful files and reports individual ordinary
+failures. Unknown/nonconvertible originals remain extractable. Captured source
+and output roots label the result even after source navigation.
+
+The same registered grouped conversion operation now supplies immutable result
+chunks after final output installation or ordinary terminal failure. Interrupted
+jobs preserve those confirmed rows without reporting staged or unattempted files
+as successes. Complete returned lists remain authoritative. This changes neither
+CLI output nor cancellation/exit behavior; grouped CSVs and manifests stay intact.
+
+The two affected test sets pass 21 and 20 cases, including 17 new cases and four
+CLI cases shared between the runs. Full portable builds pass with six existing
+warnings; the final combined Windows build passes with 21 existing warnings and
+zero errors. Initial CA1068, missing accessibility namespace and nested-ternary
+findings have passing successors. Two XAML input handlers retain a narrow S2325
+exception because generated code explicitly wires them through `this`. Scoped
+post-build WinUI review passes. No native GUI acceptance is claimed. Evidence:
+canonical `docs/validation/otv-originals-retained-results-20261013.json`.
 
 ### Deferred native acceptance
 
@@ -31,11 +61,13 @@ Bethesda's reserved desktop must remain undisturbed. Run one later OTV native
 acceptance batch when the desktop is available, binding evidence to the actual
 tested source and payload. Cover source replacement and retirement; Data search,
 sorting, hidden focused-entry extraction, table alignment/scrolling and metadata/
-JSON copying; Assets category checks versus visibility filters, mode-specific
+JSON copying; Data row/header checks, hidden checked entries, checkbox focus and
+recycling, checked extraction options and partial failures; Assets category
+checks versus visibility filters, mode-specific
 focus/scroll state and hierarchy; image and playback/waveform interaction;
 keyboard access, collapse/expand, resize/DPI, themes, unopened flyouts and live
-language. Include overwrite and completed-result copy/localization. Exercise job cancellation/close without
-claiming an accumulated-result UI that is not implemented. No GUI acceptance is
+language. Include overwrite and completed/partial-result copy/localization.
+Exercise job cancellation/close, source replacement and retained output results. No GUI acceptance is
 asserted by this update.
 
 ### Performance, fidelity and release boundaries
