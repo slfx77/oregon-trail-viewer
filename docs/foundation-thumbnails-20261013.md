@@ -1,4 +1,4 @@
-# Shared thumbnail adoption — October 13, 2026
+# Shared thumbnail adoption â€” October 13, 2026
 
 This increment extends primary Oregon Trail's search checkpoint `b393ec74` and retains exact Shared submodule `82f2fa0a4fe42b67d060a2c30e52be33ac8afd8f`. It does not complete the application migration.
 
