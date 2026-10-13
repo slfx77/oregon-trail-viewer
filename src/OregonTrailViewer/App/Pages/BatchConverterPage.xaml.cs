@@ -82,6 +82,7 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
         _session = session;
         _windowServices = services;
         _isWindowClosing = isClosing;
+        ConversionResults.Initialize(services.Localization);
         RefreshLocalization(_strings);
         SetLocalizedText(PreviewTitleText, "Preview.Title");
         UpdateSelectionText();
@@ -119,6 +120,8 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
         SetLocalizedText(PreviewPlaceholder, "Preview.Empty");
         SetCaption(CancelConvertButton, "Batch.Cancel");
         SetCaption(BatchConvertButton, "Batch.Convert");
+        SetLocalizedText(ReplaceExistingOutputsText, "Batch.ReplaceExistingOutputs");
+        SetAccessibility(ReplaceExistingOutputsCheckBox, "Batch.ReplaceExistingOutputs", "Assets.ReplaceExistingOutputs");
         SetAccessibility(CancelConvertButton, "Batch.Cancel", "Assets.CancelConversion");
         SetAccessibility(BatchConvertButton, "Batch.Convert", "Assets.BatchConvert");
         SetAccessibility(FilesTree, "Assets.Tree", "Assets.Tree");
@@ -229,6 +232,7 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
         catch (Exception exception) { failures.Add(exception); }
         Release(_browser.Dispose, failures);
         Release(DocumentPreview.Dispose, failures);
+        Release(ConversionResults.Dispose, failures);
         _treeNodes.Clear();
         _focusedNode = null;
         try { await BrowserFilters.DisposeAsync(); }
@@ -792,6 +796,7 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
         SetMessage(SelectionText, selected == 1 ? LocalizedMessage.FromKey("Assets.OneSelected")
             : LocalizedMessage.FromKey("Assets.ManySelected", selected));
         BatchConvertButton.IsEnabled = selected > 0 && !_batchActive;
+        ReplaceExistingOutputsCheckBox.IsEnabled = !_batchActive;
     }
 
     private void ApplyTypeFilters()

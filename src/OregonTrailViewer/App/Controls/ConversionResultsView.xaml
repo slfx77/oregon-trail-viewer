@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<UserControl
+    x:Class="OregonTrailViewer.ConversionResultsView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:presentation="using:OregonTrailViewer.Core.Presentation"
+    xmlns:tables="using:Slfx77.Multitool.WinUI.Tables"
+    MinWidth="0" Visibility="Collapsed">
+    <Expander x:Name="ResultsExpander" IsExpanded="False"
+              HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+              AutomationProperties.AutomationId="Assets.ConversionResults.Expand">
+        <Grid x:Name="TableHost" MinWidth="0" MaxHeight="220">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+            <TextBlock x:Name="ProvenanceText" Margin="0,0,0,8"
+                       TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis"
+                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                       AutomationProperties.AutomationId="Assets.ConversionResults.SourceOutput" />
+            <!-- One native scroll extent contains both schema headers and virtualized result rows. -->
+            <ListView x:Name="ResultsList" Grid.Row="1" Padding="0" MaxHeight="220"
+                      SelectionMode="Single" HorizontalContentAlignment="Stretch"
+                      ScrollViewer.HorizontalScrollMode="Enabled"
+                      ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                      ScrollViewer.VerticalScrollBarVisibility="Auto"
+                      AutomationProperties.AutomationId="Assets.ConversionResults">
+                <ListView.Header>
+                    <Grid x:Name="ColumnHeader" MinWidth="960"
+                          Background="{ThemeResource CardBackgroundBrush}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="264" MinWidth="96" />
+                            <ColumnDefinition Width="112" MinWidth="80" />
+                            <ColumnDefinition Width="320" MinWidth="128" />
+                            <ColumnDefinition Width="*" MinWidth="160" />
+                        </Grid.ColumnDefinitions>
+                        <Button x:Name="IdentityHeader" HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Left" Padding="8,8,12,8"
+                                tables:FileTableBehavior.SortProperty="Identity"
+                                AutomationProperties.AutomationId="Assets.ConversionResults.Identity" />
+                        <Button x:Name="StatusHeader" Grid.Column="1" HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Left" Padding="8,8,12,8"
+                                tables:FileTableBehavior.SortProperty="Success"
+                                AutomationProperties.AutomationId="Assets.ConversionResults.Status" />
+                        <Button x:Name="OutputHeader" Grid.Column="2" HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Left" Padding="8,8,12,8"
+                                tables:FileTableBehavior.SortProperty="OutputPath"
+                                AutomationProperties.AutomationId="Assets.ConversionResults.Output" />
+                        <Button x:Name="ErrorHeader" Grid.Column="3" HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Left" Padding="8,8,12,8"
+                                tables:FileTableBehavior.SortProperty="Message"
+                                AutomationProperties.AutomationId="Assets.ConversionResults.Error" />
+                    </Grid>
+                </ListView.Header>
+                <ListView.ItemContainerStyle>
+                    <Style TargetType="ListViewItem" BasedOn="{StaticResource DefaultListViewItemStyle}">
+                        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                        <Setter Property="Padding" Value="0" />
+                        <Setter Property="Margin" Value="0" />
+                        <Setter Property="MinHeight" Value="36" />
+                    </Style>
+                </ListView.ItemContainerStyle>
+                <ListView.ItemTemplate>
+                    <DataTemplate x:DataType="presentation:ConversionResultRow">
+                        <Grid MinWidth="960" MinHeight="36" Padding="0,4"
+                              tables:FileTableBehavior.IsRow="True">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="264" MinWidth="96" />
+                                <ColumnDefinition Width="112" MinWidth="80" />
+                                <ColumnDefinition Width="320" MinWidth="128" />
+                                <ColumnDefinition Width="*" MinWidth="160" />
+                            </Grid.ColumnDefinitions>
+                            <!-- Result values are immutable; live status captions are window-localized separately. -->
+                            <TextBlock Text="{x:Bind Identity, Mode=OneTime}" Margin="8,0,12,0"
+                                       VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                            <TextBlock x:Name="ResultStatus" Grid.Column="1" Margin="8,0,12,0"
+                                       VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Grid.Column="2" Text="{x:Bind OutputPath, Mode=OneTime}" Margin="8,0,12,0"
+                                       VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Grid.Column="3" Text="{x:Bind Message, Mode=OneTime}" Margin="8,0,12,0"
+                                       VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                        </Grid>
+                    </DataTemplate>
+                </ListView.ItemTemplate>
+            </ListView>
+        </Grid>
+    </Expander>
+</UserControl>

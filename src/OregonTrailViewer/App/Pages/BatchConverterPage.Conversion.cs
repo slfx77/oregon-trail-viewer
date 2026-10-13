@@ -3,6 +3,7 @@ using OregonTrailViewer.Core;
 using OregonTrailViewer.Core.Converters;
 using OregonTrailViewer.Core.Localization;
 using OregonTrailViewer.Core.Operations;
+using OregonTrailViewer.Core.Presentation;
 using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Operations;
 
@@ -39,7 +40,8 @@ public sealed partial class BatchConverterPage
             if (!ReferenceEquals(lease.Snapshot, selection.Checks.Snapshot)) return;
             var selected = selection.CaptureSelected(lease.Snapshot);
             if (selected.Count == 0) return;
-            var options = new ConversionOptions(AssetCatalog.SourceRoot(selection.Content.Scan.RootPath), Midi: _midiOptions);
+            var options = new ConversionOptions(AssetCatalog.SourceRoot(selection.Content.Scan.RootPath),
+                Overwrite: ReplaceExistingOutputsCheckBox.IsChecked == true, Midi: _midiOptions);
             _batchActive = true;
             _batchCancellationRequested = false;
             UpdateSelectionText();
@@ -70,6 +72,7 @@ public sealed partial class BatchConverterPage
             var plan = new SequentialOperationRequest<BatchConversionRequest, IReadOnlyList<ConversionResult>>([request]);
             var completion = _conversionJobs.RunAsync(plan, lease, _shutdown.Token);
             lease = null; // Successful admission transfers ownership, including cancellation and failed cleanup accounting.
+            ConversionResults.Clear();
             jobId = _conversionJobs.CurrentJobId;
             var result = await completion;
             if (result.FailedInputOwner is { } failedOwner) _failedBatchInputs.Add(failedOwner);
@@ -82,6 +85,11 @@ public sealed partial class BatchConverterPage
                 return;
             }
             var results = result.Results.Single().Result;
+            CancelConvertButton.Visibility = Visibility.Collapsed;
+            var rows = await Task.Run(() => ConversionResultPreparation.Create(request, results, _shutdown.Token),
+                _shutdown.Token);
+            if (IsWindowClosing) return;
+            ConversionResults.SetResults(rows, request.Options.SourceRoot, request.OutputRoot);
             var failures = results.Count(item => !item.Success);
             var summary = failures == 0 ? LocalizedMessage.FromKey("Batch.Completed", results.Count, outputRoot)
                 : LocalizedMessage.FromKey("Batch.Partial", results.Count - failures, results.Count, failures, outputRoot);
@@ -161,7 +169,7 @@ public sealed partial class BatchConverterPage
     /// <param name="args">The native click notification.</param>
     private void CancelConvert_Click(object sender, RoutedEventArgs args)
     {
-        if (!_batchActive) return;
+        if (!_batchActive || !_conversionJobs.IsRunning) return;
         _batchCancellationRequested = true;
         _conversionJobs.Cancel();
     }

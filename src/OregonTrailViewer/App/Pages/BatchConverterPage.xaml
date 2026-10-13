@@ -25,6 +25,7 @@
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
         <StackPanel Grid.Row="0" Margin="0,0,0,12" Visibility="Collapsed">
@@ -342,13 +343,13 @@
             </layout:BrowserWorkspace.PreviewContent>
         </layout:BrowserWorkspace>
 
-        <Grid Grid.Row="4" Margin="0,8,0,0" ColumnSpacing="8">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
+        <Grid Grid.Row="4" Margin="0,8,0,0" RowSpacing="4">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
             <ProgressBar
-                Grid.Column="0"
+                Grid.Row="0"
                 x:Name="ConversionProgress"
                 Minimum="0"
                 Maximum="100"
@@ -356,30 +357,32 @@
                 VerticalAlignment="Center"
                 Visibility="Collapsed" />
             <TextBlock
-                Grid.Column="1"
+                Grid.Row="1"
                 x:Name="ProgressText"
                 VerticalAlignment="Center"
+                TextWrapping="Wrap"
                 Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
         </Grid>
 
-        <Grid Grid.Row="5" Margin="0,12,0,0" ColumnSpacing="8">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
-            </Grid.ColumnDefinitions>
+        <layout:ResponsiveCommandPanel Grid.Row="5" Margin="0,12,0,0">
             <TextBlock
-                Grid.Column="0"
                 x:Name="SelectionText"
                 VerticalAlignment="Center"
+                TextWrapping="Wrap"
                 Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+            <CheckBox x:Name="ReplaceExistingOutputsCheckBox" IsChecked="False"
+                      VerticalAlignment="Center"
+                      AutomationProperties.AutomationId="Assets.ReplaceExistingOutputs">
+                <TextBlock x:Name="ReplaceExistingOutputsText" TextWrapping="Wrap" />
+            </CheckBox>
             <Button x:Name="CancelConvertButton" Visibility="Collapsed" Click="CancelConvert_Click" />
             <Button
                 x:Name="BatchConvertButton"
                 IsEnabled="False"
                 Style="{StaticResource AccentButtonStyle}"
                 Click="BatchConvert_Click" />
-            </StackPanel>
-        </Grid>
+        </layout:ResponsiveCommandPanel>
+        <local:ConversionResultsView x:Name="ConversionResults" Grid.Row="6" Margin="0,8,0,0"
+                                     AutomationProperties.AutomationId="Assets.ConversionResultsHost" />
     </Grid>
 </UserControl>
