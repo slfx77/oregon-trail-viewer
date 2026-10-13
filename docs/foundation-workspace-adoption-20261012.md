@@ -2,37 +2,48 @@
 
 ## Current route disposition — October 13
 
-This disposition extends primary OTV `55314ae` with cancellable DLS parsing and default-bank publication and
-retains exact Shared `d7080cceff754bc0c04a9a83447a235b52aa6022`.
-It records implementation and remaining work, not application or program completion. The canonical `routes-otv.md/json` inventory remains the
+This common-workflow handoff describes primary OTV `026b58a` with exact Shared
+`d7080cceff754bc0c04a9a83447a235b52aa6022`. The listed common controls and operations
+are adopted; source/format adapters and native acceptance retain the boundaries
+below. This is not completion of the application, all migration work or the
+program. The canonical `routes-otv.md/json` inventory remains the
 historical OTV `27b1e64e` / Shared `2d498be3` census; its counts, registration hashes
 and acceptance evidence are not a fresh survey of this source. Earlier sections
-below retain their own source and receipt attribution.
+below retain their own source and receipt attribution. Component test/build counts
+apply to those recorded components, not a new combined acceptance run.
 
-| Routes | Common implementation and adoption | Remaining implementation |
-| --- | --- | --- |
-| Data, Assets, Settings; source open-file/open-folder/refresh | Persistent Shared shell, source toolbar, window services and one browser session. Maps is explicitly hidden. | No new destination is implied; unsupported actor, 3D, video, semantic-script and map capabilities remain out of OTV scope. |
-| Data browsing and inspection; CLI scan/inspect | Shared table search, sorting, sizing and copying; exact catalog metadata in `StructuredDetailsView`; original text/hex in `AssetContentView`. | Native interaction acceptance remains separate from implemented controls. |
-| Data original extraction; CLI extract | Registered `otv.extract`, Shared export presentation and retained source ownership. GUI offers focused or checked original extraction and overwrite. Shared checks remain independent of preview focus and Assets conversion intent; visible header checks preserve hidden entries. CLI retains repeated exact IDs and independent results. | All 21 focused extraction/selection/CLI cases pass. Full portable6/0 and Windows21/0 pass; native checkbox/extraction interaction remains pending. |
-| Assets categories/checks/search/List-Thumbnail/sort | Shared checks, visibility-only filtering, gallery, cache and workspace; category checkboxes still express conversion intent. The existing native hierarchy now borrows Shared table headers, resizing/autofit, indentation-aware sizing and cell copying. | Sibling comparison remains the original portable application policy; the native tree retains wrappers, expansion, focus and checks. Nine focused cases pass. Native alignment, recycling, copying and accessibility remain pending. |
-| Assets convert/cancel; CLI convert | Registered `otv.convert`, captured selection/options, Shared job ownership and existing grouped outputs. | GUI captures an explicit overwrite option before its picker and presents copied completed results through Shared table sorting, sizing and copying, with original source/output roots. Current portable and Windows Full builds pass (6/21 existing warnings, no errors); all 20 conversion/results/CLI cases pass without skips. Native completed/partial-result interaction remains unverified. |
-| Image, WAVE/MIDI and document previews; theme/language; CLI help/capabilities/preferences | Existing shared viewers, playback/session controls, documents and settings remain mounted with application format adapters. | Native acceptance, fidelity and performance limits below remain; this disposition does not repeat earlier component testing. |
+| Routes | Common implementation and adoption | Remaining source/adapter work or limits | Deferred native acceptance |
+| --- | --- | --- | --- |
+| Data, Assets, Settings; source open-file/open-folder/refresh | Persistent Shared shell, source toolbar, window services and one browser session. | Lazy payload paths still open the original source later; retained source ownership alone does not capture all bytes at listing time. | Picker/refresh/replacement, source retirement, navigation and window isolation. |
+| Data browsing and inspection; CLI scan/inspect | Shared table search, sorting, sizing and pointer/keyboard copying; exact catalog metadata in `StructuredDetailsView`; original text/hex in `AssetContentView`. | Resource interpretation and wider format fidelity remain application adapters; no further common presentation gap is identified by this handoff. | Search/sort, metadata and JSON copying, stale rows, native editor menus and table layout. |
+| Data original extraction; CLI extract | Registered `otv.extract`, Shared export presentation, focused or checked originals and overwrite. Checks are independent of preview focus and Assets conversion intent; visible header checks preserve hidden entries. CLI retains repeated exact IDs and independent results. | Original-byte access retains the source boundary above; selection and extraction adoption are implemented. | Hidden checks/focus, checkbox recycling, overwrite, ordinary failures and source replacement during jobs. |
+| Assets categories/checks/search/List-Thumbnail/sort | Shared checks, visibility-only filtering, gallery, cache and workspace. The native hierarchy borrows Shared headers, resizing/autofit, indentation-aware sizing and cell copying. | Original sibling ordering, hierarchy and conversion intent remain application policy. Thumbnail inputs are prepared before cache lookup; hits avoid rendering but still incur preparation. | Deep/narrow/RTL alignment, expansion, recycling, accessibility, mode-specific focus/scroll and remount. |
+| Assets convert/cancel; CLI convert | Registered `otv.convert`, captured selection/options, Shared job ownership and original grouped outputs. GUI overwrite and completed/confirmed partial results use Shared tables with captured source/output roots. | MIDI bank capture starts at execution after the picker. Existing staging cleanup can replace a primary execution exception if cleanup also fails. CLI JSON/default/exit behavior is unchanged. | Overwrite, grouped output, completed/partial result copying and cancellation/close after installed outputs. |
+| Image and document previews | Shared image/document controls with application format adapters. | Synchronous decoder work, internal allocations and resource/palette/image fidelity remain. | Preview replacement, fitting, keyboard use and disposal. |
+| WAVE/MIDI preview, waveform and SF2/DLS selection | Shared transport, session and waveform controls; independent synthesis cursors; one captured bank per job; streamed SF2, cancellable DLS parsing and staged default-bank generation. | Whole DLS/sample-model/parsed-bank allocations, coarse metadata-builder cancellation, replay-based MIDI seek, public DLS Load reads, cache-lock waiting and separate bank/metadata publication remain. | Playback/seek/waveform, SF2 and DLS selection, cold/warm default cache, cancel/retry and shutdown. |
+| Theme/language; CLI help/capabilities/preferences | Shared settings and live localization remain mounted with existing CLI contracts. | Quality, licensing, platform and release gates below remain distinct from route adoption. | Light/Dark/High Contrast, live labels/flyouts, collapse/DPI and keyboard focus. |
+
+Maps remains explicitly hidden. Unsupported actor, 3D, video, semantic-script and
+map capabilities are outside OTV's supported routes; this handoff adds no such
+destination. Native checks below remain unrun; compilation and portable checks
+do not establish native acceptance.
 
 The retained-result implementation reports immutable confirmed outcome groups at the
 existing final output installation boundary. After Shared drains the job, the
 GUI presents the returned full result list or the confirmed partial list before
 its canceled/faulted status. Staged and unattempted items are never successful
 rows. Grouped CSV output, manifests, public overloads and CLI cancellation/exit
-behavior stay unchanged. All 20 focused cases pass, including six new retained
-result cases; native cancellation/close acceptance remains open. Staging cleanup
+behavior stay unchanged. The extraction/results receipt below records 20 focused
+conversion/result cases, including six retained-result cases; native
+cancellation/close acceptance remains open. Staging cleanup
 keeps its prior behavior, including the possibility of replacing an execution
 exception when cleanup itself fails.
 
 
 ### Cancellable DLS parsing and default-bank publication - October 13
 
-Existing DLS readers now accept cancellation through chunk searches, samples,
-instruments, regions, loops, articulation connections and result publication.
+At OTV `026b58a`, existing DLS readers accept cancellation through chunk searches,
+samples, instruments, regions, loops, articulation connections and result publication.
 Old overloads, borrowed sample slices, ordering, permissive tails and malformed
 input errors remain. The default Windows cache also forwards cancellation and
 streams SF2 through Shared's existing staged writer. A failed replacement keeps
@@ -51,8 +62,8 @@ limits. Evidence: canonical `docs/validation/otv-dls-cancellation-20261013.json`
 
 ### Streamed sound-bank generation - October 13
 
-SF2 serialization now supports a borrowed, forward-only destination with writes
-bounded to 64 KiB and cancellation between writes. The byte-array API remains
+At OTV `55314ae`, SF2 serialization gained a borrowed, forward-only destination
+with writes bounded to 64 KiB and cancellation between writes. The byte-array API remains
 available and allocates one final encoded bank. Four predecessor fixtures retain
 their exact serialized hashes, including the original odd-byte sample behavior.
 DLS playback generates into the existing Shared seekable snapshot, reuses its
@@ -155,26 +166,42 @@ canonical `docs/validation/otv-originals-retained-results-20261013.json`.
 
 Bethesda's reserved desktop must remain undisturbed. Run one later OTV native
 acceptance batch when the desktop is available, binding evidence to the actual
-tested source and payload. Cover source replacement and retirement; Data search,
-sorting, hidden focused-entry extraction, table alignment/scrolling and metadata/
-JSON copying; Data row/header checks, hidden checked entries, checkbox focus and
-recycling, checked extraction options and partial failures; Assets category
-checks versus visibility filters, mode-specific
-focus/scroll state and hierarchy; image and playback/waveform interaction;
-keyboard access, collapse/expand, resize/DPI, themes, unopened flyouts and live
-language. Include overwrite and completed/partial-result copy/localization.
-Exercise job cancellation/close, source replacement and retained output results. No GUI acceptance is
-asserted by this update.
+tested source, exact pin and payload. This queue does not authorize taking the
+peer's desktop. No native acceptance is asserted by this update.
+
+- Open/refresh/replace a source during preview and work; confirm old work drains,
+  stale rows cannot act, and closing one window leaves another independent.
+- Exercise Data row/header checks with hidden entries and focused preview;
+  extract focused/checked originals with overwrite and an ordinary failure.
+  Verify Assets category checks remain independent of visibility filters.
+- Exercise hierarchical tables at deep/narrow/RTL layouts, sort, resize/autofit,
+  expansion and recycled rows. Copy by pointer and Shift+F10/Menu; preserve native
+  editor menus and reject a menu's retired source. Switch List/Thumbnail and
+  remount, checking gallery popup ownership and focus/scroll continuity.
+- Collapse/expand panes using the keyboard, then resize/change DPI. Check
+  Light/Dark/High Contrast and live language, including unopened flyouts, headers,
+  metadata, result labels and preserved preview position.
+- Play WAVE and MIDI; seek and inspect progressive waveforms. Select explicit
+  SF2 and DLS banks, exercise cold/warm Windows default cache and cancel/retry
+  preparation. Leaving the pane must stop playback; returning must not auto-play.
+- Convert grouped outputs with overwrite, cancel after an installed group and
+  inspect/copy confirmed partial results. Close during playback/preparation and
+  a job; verify drain, retained files/results and shutdown retirement.
 
 ### Performance, fidelity and release boundaries
 
-Whole parsed-bank/DLS allocations, synchronous decoder work, the public DLS Load
-file-read boundary, cache-lock waiting and lazy source path opening remain explicit limits. Thumbnail inputs
-are prepared once before cache lookup; cache hits avoid rendering. MIDI capture begins at execution after the
-output picker. Wider resource/palette/image fidelity, stress and performance
-acceptance remain distinct from route availability and bounded prior measurements.
+Remaining source/adapter work is bounded by whole DLS/sample-model/parsed-bank
+allocations, synchronous decoder work and public DLS Load reads, coarse SF2
+metadata-builder cancellation, cache-lock waiting, separate bank/metadata
+publication, replay-based MIDI seek and lazy source path opening. Thumbnail
+inputs are prepared once before cache lookup; cache hits avoid rendering. MIDI
+capture begins at execution after the output picker. These boundaries are not
+resolved by the streamed writer or parser cancellation changes. Wider
+resource/palette/image fidelity, stress and performance acceptance remain
+distinct from route availability and the recorded allocation measurements.
 
-Full application/program acceptance, applicable M1–M6 and TB1–TB6 requirements,
+All six milestones M1–M6 and TB1–TB6 retain their applicable requirements and
+acceptance gates. Full application/program acceptance,
 licensing/notices, quality/analyzer/callable/benchmark work and final platform
 restore/build/publish validation remain open. Public publication is separate.
 
