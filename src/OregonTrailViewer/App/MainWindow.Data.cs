@@ -50,6 +50,7 @@ public sealed partial class MainWindow
         _assetContents.Initialize(Localization, "Explore.Content");
         _assetContents.Failed += OnDataContentFailed;
         _catalog.SelectionChanged += OnCatalogSelectionChanged;
+        _catalog.CheckedSelectionChanged += OnCatalogChecksChanged;
         _dataPanels = new BrowserWorkspace
         {
             HasInspector = false, BrowserContent = browser, PreviewContent = _assetContents,
@@ -88,7 +89,7 @@ public sealed partial class MainWindow
     private void ClearDataCatalog()
     {
         _dataSnapshot = null;
-        _catalog.SetSource(Array.Empty<AssetCatalogEntry>());
+        _catalog.SetSource(null);
         _metadata.Clear();
         QueueDataContent(null, null);
         RefreshExtractionAvailability();
@@ -190,6 +191,7 @@ public sealed partial class MainWindow
         ++_dataRevision;
         _dataSnapshot = null;
         _catalog.SelectionChanged -= OnCatalogSelectionChanged;
+        _catalog.CheckedSelectionChanged -= OnCatalogChecksChanged;
         _assetContents.Failed -= OnDataContentFailed;
         var cancellation = _dataRequest?.CancelAsync() ?? Task.CompletedTask;
         var retirement = _assetContents.DisposeAsync().AsTask();

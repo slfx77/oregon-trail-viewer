@@ -1,8 +1,11 @@
 using System.Collections;
 using System.Globalization;
+using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
 using OregonTrailViewer.Core;
+using OregonTrailViewer.Core.Browsing;
 using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Localization;
 using Slfx77.Multitool.WinUI.Localization;
@@ -20,10 +23,17 @@ public sealed partial class CatalogTableView : UserControl, IAsyncDisposable
 {
     private readonly BrowserFilterController<AssetCatalogEntry> _filter = new(SearchFields);
     private HashSet<AssetCatalogEntry> _sourceItems = new(ReferenceEqualityComparer.Instance);
+    private readonly Dictionary<CheckBox, (CatalogCheckSelection Selection, AssetCatalogEntry Entry)> _rowChecks =
+        new(ReferenceEqualityComparer.Instance);
+    private readonly Dictionary<AssetCatalogEntry, bool> _visibleChecks = new(ReferenceEqualityComparer.Instance);
+    private int _visibleCheckedCount;
+    private CatalogCheckSelection? _selection;
     private LocalizationController? _localization;
     private AssetCatalogEntry? _selectedItem;
     private bool _changingSource;
     private bool _restoringSelection;
+    private bool _updatingChecks;
+    private bool _notifyingChecks;
     private bool _disposed;
     private Task? _disposeTask;
 
@@ -38,8 +48,27 @@ public sealed partial class CatalogTableView : UserControl, IAsyncDisposable
     /// <summary>The original preview-focused entry, including when search temporarily hides its row.</summary>
     public AssetCatalogEntry? SelectedItem => _selectedItem;
 
+    /// <summary>The shared model's count of checked originals, including those hidden by the current search.</summary>
+    public int SelectedCount => _selection?.Checks.SelectedCount ?? 0;
+
     /// <summary>Reports a new valid preview focus or removal of that focus from the complete source.</summary>
     public event EventHandler? SelectionChanged;
+
+    /// <summary>Reports committed check changes or replacement of the original checked catalog, independently of preview focus.</summary>
+    public event EventHandler? CheckedSelectionChanged;
+
+    /// <summary>Captures checked originals in catalog order against the caller's exact retained source snapshot.</summary>
+    /// <param name="snapshot">The snapshot already retained by the extraction caller.</param>
+    /// <returns>A fixed list of the original checked entries, or an empty list when no catalog is attached.</returns>
+    /// <exception cref="ArgumentNullException">The supplied snapshot is null.</exception>
+    /// <exception cref="InvalidOperationException">The supplied source opening differs from the checked catalog or has retired.</exception>
+    /// <exception cref="ObjectDisposedException">The control has retired.</exception>
+    public IReadOnlyList<AssetCatalogEntry> CaptureChecked(BrowserSnapshot snapshot)
+    {
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        ArgumentNullException.ThrowIfNull(snapshot);
+        return _selection?.CaptureSelected(snapshot) ?? Array.Empty<AssetCatalogEntry>();
+    }
 
     /// <summary>Connects the retained controls to their window's display controller once.</summary>
     /// <param name="localization">The borrowed window-owned controller used by headers and accessible row text.</param>
@@ -65,37 +94,43 @@ public sealed partial class CatalogTableView : UserControl, IAsyncDisposable
         localization.Bind(IdentityHeader, ContentControl.ContentProperty, "Data.Column.Identity");
         localization.Bind(KindHeader, ContentControl.ContentProperty, "Data.Column.Kind");
         localization.Bind(SizeHeader, ContentControl.ContentProperty, "Data.Column.SizeBytes");
+        localization.Bind(VisibleCheckBox, AutomationProperties.NameProperty, "Data.CheckVisible");
+        localization.Bind(VisibleCheckBox, ToolTipService.ToolTipProperty, "Data.CheckVisible");
+        localization.Bind(ClearChecksButton, ContentControl.ContentProperty, "Data.ClearChecks");
+        localization.Bind(ClearChecksButton, AutomationProperties.NameProperty, "Data.ClearChecks");
 
         FileTableBehavior.SetHeader(TableHost, ColumnHeader);
         FileTableBehavior.SetItemsView(TableHost, CatalogList);
         FileTableBehavior.SetIsEnabled(TableHost, true);
-        FileTableBehavior.SetProjectionChangedHandler(TableHost, RestoreNativeSelection);
+        FileTableBehavior.SetProjectionChangedHandler(TableHost, OnProjectionChanged);
         FileTableBehavior.SetSource(TableHost, (IList)_filter.VisibleItems);
         FilterToolbar.SearchChanged += OnSearchChanged;
     }
 
-    /// <summary>Replaces borrowed entries while preserving only an identical surviving selected reference.</summary>
-    /// <param name="items">The complete current source, independent of the current search and sort.</param>
+    /// <summary>Attaches one original checked catalog while preserving only an identical surviving preview-focused entry.</summary>
+    /// <param name="selection">The borrowed original catalog and shared checks, or null to clear the current source.</param>
     /// <remarks>Equal record values from an earlier source cannot retain or acquire preview focus.</remarks>
-    /// <exception cref="ArgumentNullException">The source is null.</exception>
-    /// <exception cref="ArgumentException">The source contains a null entry.</exception>
-    /// <exception cref="InvalidOperationException">The control has not been initialized.</exception>
+    /// <exception cref="InvalidOperationException">The control has not been initialized or the new source has retired.</exception>
     /// <exception cref="ObjectDisposedException">The control has been disposed.</exception>
-    public void SetSource(IReadOnlyList<AssetCatalogEntry> items)
+    public void SetSource(CatalogCheckSelection? selection)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        ArgumentNullException.ThrowIfNull(items);
         if (_localization is null)
             throw new InvalidOperationException("Initialize the catalog table before supplying its source.");
-        var replacement = items.ToArray();
-        if (replacement.Any(item => item is null))
-            throw new ArgumentException("Catalog entries cannot be null.", nameof(items));
+        if (selection?.Checks.Snapshot.CancellationToken.IsCancellationRequested == true)
+            throw new InvalidOperationException("The checked catalog belongs to a retired source opening.");
+        if (ReferenceEquals(selection, _selection)) return;
+        var replacement = selection?.Entries.ToArray() ?? Array.Empty<AssetCatalogEntry>();
         var members = new HashSet<AssetCatalogEntry>(replacement, ReferenceEqualityComparer.Instance);
         var selectionRemoved = _selectedItem is not null && !members.Contains(_selectedItem);
 
         _changingSource = true;
         try
         {
+            if (_selection is not null) _selection.Checks.Changed -= OnChecksChanged;
+            ClearRealizedChecks();
+            _selection = selection;
+            if (_selection is not null) _selection.Checks.Changed += OnChecksChanged;
             // Commit membership before native notifications so retired objects cannot reopen a reader.
             _sourceItems = members;
             if (selectionRemoved) _selectedItem = null;
@@ -107,8 +142,9 @@ public sealed partial class CatalogTableView : UserControl, IAsyncDisposable
         {
             _changingSource = false;
         }
-        RestoreNativeSelection();
+        OnProjectionChanged();
         if (selectionRemoved) SelectionChanged?.Invoke(this, EventArgs.Empty);
+        RaiseCheckedSelectionChanged();
     }
 
     /// <summary>Formats a raw machine byte count identically across display-language changes.</summary>
@@ -131,7 +167,18 @@ public sealed partial class CatalogTableView : UserControl, IAsyncDisposable
     /// <summary>Updates the shared filtered projection without changing the logical preview focus.</summary>
     private void OnSearchChanged(object? sender, EventArgs args)
     {
-        if (!_disposed) _filter.SetFilter(FilterToolbar.Query);
+        if (_disposed) return;
+        _filter.SetFilter(FilterToolbar.Query);
+        RebuildVisibleChecks();
+        RefreshChecks();
+    }
+
+    /// <summary>Reconciles both independent native presentations after Shared publishes a new row projection.</summary>
+    private void OnProjectionChanged()
+    {
+        RestoreNativeSelection();
+        RebuildVisibleChecks();
+        RefreshChecks();
     }
 
     /// <summary>Accepts only current original row objects outside shared projection updates.</summary>
@@ -177,10 +224,18 @@ public sealed partial class CatalogTableView : UserControl, IAsyncDisposable
         var container = args.ItemContainer;
         if (args.InRecycleQueue || args.Item is not AssetCatalogEntry entry)
         {
+            if (container.ContentTemplateRoot is Grid oldCells && oldCells.FindName("RowCheckBox") is CheckBox oldCheck)
+                RetireRowCheck(oldCheck);
             _localization.SetRaw(container, ToolTipService.ToolTipProperty, null);
             _localization.SetRaw(container, AutomationProperties.NameProperty, string.Empty);
             return;
         }
+        if (!ReferenceEquals(container.Content, entry) || !_sourceItems.Contains(entry)) return;
+
+        if (args.Phase == 0)
+            args.RegisterUpdateCallback(OnContainerContentChanging);
+        else if (container.ContentTemplateRoot is Grid cells && cells.FindName("RowCheckBox") is CheckBox checkBox)
+            BindRowCheck(checkBox, entry);
 
         // Capture display values only, so recycled tooltips cannot retain an entry's source-related metadata.
         var identity = entry.Id;
@@ -197,10 +252,210 @@ public sealed partial class CatalogTableView : UserControl, IAsyncDisposable
         _localization.Bind(container, AutomationProperties.NameProperty, Describe);
     }
 
+    /// <summary>Returns only the currently attached, nonretired shared check model.</summary>
+    /// <returns>The borrowed check selection, or null when its opening is no longer current.</returns>
+    private CatalogCheckSelection? CurrentChecks() => !_disposed && _selection is { } selection &&
+        !selection.Checks.Snapshot.CancellationToken.IsCancellationRequested ? selection : null;
+
+    /// <summary>Associates a realized checkbox with its exact original row and source opening.</summary>
+    /// <param name="checkBox">The native template checkbox retained by this row container.</param>
+    /// <param name="entry">The exact original catalog object supplied by the current native binding phase.</param>
+    private void BindRowCheck(CheckBox checkBox, AssetCatalogEntry entry)
+    {
+        if (CurrentChecks() is not { } selection || !_sourceItems.Contains(entry) || !selection.Checks.ContainsNode(entry))
+        {
+            RetireRowCheck(checkBox);
+            return;
+        }
+        _rowChecks[checkBox] = (selection, entry);
+        _localization!.Bind(checkBox, AutomationProperties.NameProperty, "Data.CheckOriginal", entry.Id);
+        _localization.Bind(checkBox, ToolTipService.ToolTipProperty, "Data.CheckOriginal", entry.Id);
+        var wasUpdating = _updatingChecks;
+        _updatingChecks = true;
+        try
+        {
+            checkBox.IsEnabled = true;
+            checkBox.IsChecked = selection.Checks.GetState(entry) == true;
+        }
+        finally
+        {
+            _updatingChecks = wasUpdating;
+        }
+    }
+
+    /// <summary>Caches membership and aggregate state once when the visible projection changes.</summary>
+    private void RebuildVisibleChecks()
+    {
+        if (_disposed) return;
+        _visibleChecks.Clear();
+        _visibleCheckedCount = 0;
+        if (CurrentChecks() is not { } selection) return;
+        foreach (var entry in _filter.VisibleItems)
+        {
+            var isChecked = selection.Checks.GetState(entry) == true;
+            _visibleChecks.Add(entry, isChecked);
+            if (isChecked) _visibleCheckedCount++;
+        }
+    }
+
+    /// <summary>Reflects committed state with work bounded by realized rows, independently of total catalog size.</summary>
+    private void RefreshChecks()
+    {
+        if (_disposed) return;
+        var wasUpdating = _updatingChecks;
+        _updatingChecks = true;
+        try
+        {
+            var selection = CurrentChecks();
+            foreach (var (checkBox, binding) in _rowChecks)
+            {
+                var current = ReferenceEquals(binding.Selection, selection) && _sourceItems.Contains(binding.Entry);
+                checkBox.IsEnabled = current;
+                checkBox.IsChecked = current && selection!.Checks.GetState(binding.Entry) == true;
+            }
+            var checkedCount = selection is null ? 0 : _visibleCheckedCount;
+            VisibleCheckBox.IsEnabled = selection is not null && _visibleChecks.Count != 0;
+            bool? visibleState = null;
+            if (checkedCount == 0) visibleState = false;
+            else if (checkedCount == _visibleChecks.Count) visibleState = true;
+            VisibleCheckBox.IsChecked = visibleState;
+            ClearChecksButton.IsEnabled = selection?.Checks.SelectedCount > 0;
+        }
+        finally
+        {
+            _updatingChecks = wasUpdating;
+        }
+    }
+
+    /// <summary>Applies one user row command only while its original checkbox binding and snapshot still match.</summary>
+    /// <param name="sender">The native row checkbox.</param>
+    /// <param name="args">The native pointer, keyboard or automation activation.</param>
+    private void OnRowCheckBoxClick(object sender, RoutedEventArgs args)
+    {
+        try
+        {
+            if (_changingSource || _updatingChecks || _notifyingChecks || sender is not CheckBox checkBox || !checkBox.IsLoaded ||
+                !_rowChecks.TryGetValue(checkBox, out var binding) || CurrentChecks() is not { } selection ||
+                !ReferenceEquals(checkBox.DataContext, binding.Entry) ||
+                !ReferenceEquals(binding.Selection, selection) || !_sourceItems.Contains(binding.Entry) ||
+                !selection.Checks.ContainsNode(binding.Entry) || !_visibleChecks.ContainsKey(binding.Entry)) return;
+            selection.Checks.Apply(selection.Checks.Snapshot,
+                [new AssetCheckChange<AssetCatalogEntry>(binding.Entry, checkBox.IsChecked == true)]);
+        }
+        finally
+        {
+            // A stale or reentrant native activation must not leave an uncommitted visual toggle.
+            RefreshChecks();
+        }
+    }
+
+#pragma warning disable S2325 // WinUI's generated XAML event connections require instance handlers.
+    /// <summary>Stops a row checkbox's pointer gesture from reaching the native preview-selection container.</summary>
+    /// <param name="sender">The checkbox that has already processed its own native pointer input.</param>
+    /// <param name="args">The bubbling pointer press or release.</param>
+    private void OnRowCheckBoxPointer(object sender, PointerRoutedEventArgs args) => args.Handled = true;
+
+    /// <summary>Stops the checkbox's tap from invoking the surrounding native preview row.</summary>
+    /// <param name="sender">The activated native checkbox.</param>
+    /// <param name="args">The bubbling tap after the checkbox has processed its activation.</param>
+    private void OnRowCheckBoxTapped(object sender, TappedRoutedEventArgs args) => args.Handled = true;
+#pragma warning restore S2325
+
+    /// <summary>Checks or unchecks only the current filtered entries in one shared atomic change.</summary>
+    /// <param name="sender">The retained three-state header checkbox.</param>
+    /// <param name="args">The native click; mixed state means the next command checks every visible original.</param>
+    private void OnVisibleCheckBoxClick(object sender, RoutedEventArgs args)
+    {
+        try
+        {
+            if (_changingSource || _updatingChecks || _notifyingChecks || CurrentChecks() is not { } selection ||
+                _visibleChecks.Count == 0) return;
+            var check = _visibleCheckedCount != _visibleChecks.Count;
+            selection.Checks.Apply(selection.Checks.Snapshot,
+                _filter.VisibleItems.Select(entry => new AssetCheckChange<AssetCatalogEntry>(entry, check)));
+        }
+        finally
+        {
+            RefreshChecks();
+        }
+    }
+
+    /// <summary>Clears all shared checks, including hidden entries, without changing search or preview focus.</summary>
+    /// <param name="sender">The native clear command in the shared toolbar.</param>
+    /// <param name="args">The native command notification.</param>
+    private void OnClearChecksClick(object sender, RoutedEventArgs args)
+    {
+        if (_changingSource || _updatingChecks || _notifyingChecks || CurrentChecks() is not { } selection) return;
+        selection.Checks.Clear(selection.Checks.Snapshot);
+    }
+
+    /// <summary>Updates native state and publishes one notification for a committed change on the current model.</summary>
+    /// <param name="sender">The shared selection controller that completed the change.</param>
+    /// <param name="args">The committed change set and count, including entries currently hidden by search.</param>
+    private void OnChecksChanged(object? sender, AssetChecksChangedEventArgs<AssetCatalogEntry> args)
+    {
+        if (CurrentChecks() is not { } selection || !ReferenceEquals(sender, selection.Checks)) return;
+        foreach (var change in args.Changes)
+        {
+            if (!_visibleChecks.TryGetValue(change.Node, out var wasChecked)) continue;
+            var isChecked = change.IsChecked == true;
+            _visibleChecks[change.Node] = isChecked;
+            _visibleCheckedCount += (isChecked ? 1 : 0) - (wasChecked ? 1 : 0);
+        }
+        RefreshChecks();
+        RaiseCheckedSelectionChanged();
+    }
+
+    /// <summary>Prevents event subscribers from reentering native check commands during Shared's notification.</summary>
+    private void RaiseCheckedSelectionChanged()
+    {
+        var wasNotifying = _notifyingChecks;
+        _notifyingChecks = true;
+        try { CheckedSelectionChanged?.Invoke(this, EventArgs.Empty); }
+        finally { _notifyingChecks = wasNotifying; }
+    }
+
+    /// <summary>Restores the exact row association after navigation remounts an already realized native template.</summary>
+    /// <param name="sender">The native checkbox whose existing template has loaded.</param>
+    /// <param name="args">The native lifecycle notification.</param>
+    private void OnRowCheckBoxLoaded(object sender, RoutedEventArgs args)
+    {
+        if (!_disposed && sender is CheckBox checkBox && checkBox.DataContext is AssetCatalogEntry entry)
+            BindRowCheck(checkBox, entry);
+    }
+
+    /// <summary>Releases the stale binding whenever a native row leaves the realized presentation.</summary>
+    /// <param name="sender">The native checkbox whose template has unloaded.</param>
+    /// <param name="args">The native lifecycle notification.</param>
+    private void OnRowCheckBoxUnloaded(object sender, RoutedEventArgs args)
+    {
+        if (sender is CheckBox checkBox) RetireRowCheck(checkBox);
+    }
+
+    /// <summary>Clears one recycled checkbox so delayed events cannot mutate a different source opening.</summary>
+    /// <param name="checkBox">The existing row checkbox being detached.</param>
+    private void RetireRowCheck(CheckBox checkBox)
+    {
+        _rowChecks.Remove(checkBox);
+        checkBox.IsEnabled = false;
+        checkBox.IsChecked = false;
+        _localization?.SetRaw(checkBox, AutomationProperties.NameProperty, string.Empty);
+        _localization?.SetRaw(checkBox, ToolTipService.ToolTipProperty, null);
+    }
+
+    /// <summary>Releases every realized row-to-source association before source replacement or disposal.</summary>
+    private void ClearRealizedChecks()
+    {
+        foreach (var checkBox in _rowChecks.Keys.ToArray()) RetireRowCheck(checkBox);
+    }
+
     /// <summary>Retires callbacks before clearing projections, then awaits accepted toolbar work.</summary>
     private async Task DisposeCoreAsync()
     {
         _disposed = true;
+        if (_selection is not null) _selection.Checks.Changed -= OnChecksChanged;
+        ClearRealizedChecks();
+        _selection = null;
         FilterToolbar.SearchChanged -= OnSearchChanged;
         CatalogList.SelectionChanged -= OnNativeSelectionChanged;
         CatalogList.ContainerContentChanging -= OnContainerContentChanging;
@@ -211,9 +466,12 @@ public sealed partial class CatalogTableView : UserControl, IAsyncDisposable
         }
         CatalogList.ItemsSource = null;
         _filter.Dispose();
+        _visibleChecks.Clear();
+        _visibleCheckedCount = 0;
         _sourceItems.Clear();
         _selectedItem = null;
         SelectionChanged = null;
+        CheckedSelectionChanged = null;
         _localization = null;
         await FilterToolbar.DisposeAsync();
     }

@@ -61,13 +61,15 @@ public sealed partial class BatchConverterPage
             CancelConvertButton.Visibility = Visibility.Visible;
             BatchConversionRequest? request = null;
             long? jobId = null;
+            // The converter calls this observer synchronously. Read only after Shared drains execution.
+            var retainedResults = new List<ConversionResult>();
             var progress = new Progress<ConversionProgress>(update =>
             {
                 if (!IsWindowClosing && !_batchCancellationRequested && ReferenceEquals(_batchRequest, request)
                     && jobId is { } expected && _conversionJobs.CurrentJobId == expected && _conversionJobs.IsRunning)
                     OnConversionProgress(update);
             });
-            request = new BatchConversionRequest(selected, outputRoot, options, progress);
+            request = new BatchConversionRequest(selected, outputRoot, options, progress, retainedResults.AddRange);
             _batchRequest = request;
             var plan = new SequentialOperationRequest<BatchConversionRequest, IReadOnlyList<ConversionResult>>([request]);
             var completion = _conversionJobs.RunAsync(plan, lease, _shutdown.Token);
@@ -76,6 +78,28 @@ public sealed partial class BatchConverterPage
             jobId = _conversionJobs.CurrentJobId;
             var result = await completion;
             if (result.FailedInputOwner is { } failedOwner) _failedBatchInputs.Add(failedOwner);
+            // A returned whole-batch list is authoritative; interrupted execution supplies confirmed receipts.
+            IReadOnlyList<ConversionResult> results = result.Results.Count == 0
+                ? retainedResults : result.Results.Single().Result;
+            CancelConvertButton.Visibility = Visibility.Collapsed;
+            if (!IsWindowClosing)
+            {
+                try
+                {
+                    var rows = await Task.Run(() => ConversionResultPreparation.Create(request, results, _shutdown.Token),
+                        _shutdown.Token);
+                    if (!IsWindowClosing)
+                        ConversionResults.SetResults(rows, request.Options.SourceRoot, request.OutputRoot);
+                }
+                catch (OperationCanceledException) when (_shutdown.IsCancellationRequested)
+                {
+                    // Closing can retire presentation, but an independent operation failure still needs reporting.
+                }
+                catch (Exception error) when (result.Outcome == OperationJobOutcome.Faulted)
+                {
+                    throw new AggregateException("Conversion and result presentation failed.", BatchFailure(result), error);
+                }
+            }
             if (result.Outcome == OperationJobOutcome.Faulted)
                 throw BatchFailure(result);
             if (IsWindowClosing) return;
@@ -84,12 +108,6 @@ public sealed partial class BatchConverterPage
                 SetLocalizedText(ProgressText, "Batch.Canceled");
                 return;
             }
-            var results = result.Results.Single().Result;
-            CancelConvertButton.Visibility = Visibility.Collapsed;
-            var rows = await Task.Run(() => ConversionResultPreparation.Create(request, results, _shutdown.Token),
-                _shutdown.Token);
-            if (IsWindowClosing) return;
-            ConversionResults.SetResults(rows, request.Options.SourceRoot, request.OutputRoot);
             var failures = results.Count(item => !item.Success);
             var summary = failures == 0 ? LocalizedMessage.FromKey("Batch.Completed", results.Count, outputRoot)
                 : LocalizedMessage.FromKey("Batch.Partial", results.Count - failures, results.Count, failures, outputRoot);
