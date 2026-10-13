@@ -29,6 +29,27 @@ keeps its prior behavior, including the possibility of replacing an execution
 exception when cleanup itself fails.
 
 
+### Keyboard table copying - October 13
+
+The existing Data, results and hierarchical Assets tables now receive keyboard
+column-copy menus through the pinned Shared implementation. Shift+F10/Menu
+requests offer named nonempty text columns, with live localized captions and
+captured displayed values. Checkbox-only columns are omitted. Pointer cell
+copying remains available; text editors retain their own native context menus.
+Current native row and source identity are checked again before copying, so a
+removed or recycled row cannot supply a newer selection's text. Gallery item
+commands and copying share one popup; handler-driven source replacement opens
+no stale menu. No application source, source/selection owner or CLI changes.
+
+The Shared ControlGallery Full build passes with 952 warnings/0 errors; the
+actual OTV Full Windows build against the settled exact pin passes with 558
+warnings/0 errors. No new changed-line diagnostic was reported. Existing warning
+debt remains. The extended native probes were compiled, not run: keyboard origin,
+unselected-row behavior, live labels, native editor menus, source replacement,
+clipboard activation, gallery composition and disposal still need the reserved
+native acceptance session. Portable processing is unchanged and was not retested.
+Evidence: canonical `docs/validation/otv-keyboard-copy-20261013.json`.
+
 ### Hierarchical Assets table — October 13
 
 The existing TreeView now uses Shared `FileTableBehavior` with explicit hierarchy
