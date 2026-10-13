@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Text;
+using Slfx77.Multitool.Core.IO;
 
 namespace OregonTrailViewer.Core;
 
@@ -14,35 +15,57 @@ namespace OregonTrailViewer.Core;
 /// </summary>
 public static class NeResources
 {
+    /// <summary>Reads NE metadata and captures indexed original payloads before closing the source file.</summary>
+    /// <param name="path">The original NE module path.</param>
+    /// <returns>A module owning immutable resource payloads independently of the source file.</returns>
     public static NeModule Load(string path)
     {
         ArgumentException.ThrowIfNullOrEmpty(path);
-        var bytes = File.ReadAllBytes(path);
-        return NeModule.Parse(bytes, path);
+        using var input = File.OpenRead(path);
+        return NeModule.Parse(input, path);
     }
 
+    /// <summary>Retains the original resource index and compact immutable payload capture for one NE module.</summary>
     public sealed class NeModule : IResourceContainer
     {
-        private readonly byte[] _bytes;
+        private readonly ResourcePayloadStore _payloads;
+        private readonly long _sourceLength;
         private readonly Dictionary<(ushort Type, ushort Name), NeResource> _index;
         private readonly IReadOnlyList<ResourceEntry> _entries;
 
+        /// <summary>Accepts the completed payload capture and the parser's original resource identities.</summary>
+        /// <param name="payloads">The immutable payload owner transferred to this module.</param>
+        /// <param name="sourceLength">The original file extent used for deferred resource-overrun diagnostics.</param>
+        /// <param name="index">The last numeric occurrence of each resource identity.</param>
+        /// <param name="entries">All enumerated occurrences, including unsupported named resources.</param>
         private NeModule(
-            byte[] bytes,
+            ResourcePayloadStore payloads,
+            long sourceLength,
             Dictionary<(ushort Type, ushort Name), NeResource> index,
             IReadOnlyList<ResourceEntry> entries)
         {
-            _bytes = bytes;
+            _payloads = payloads;
+            _sourceLength = sourceLength;
             _index = index;
             _entries = entries;
         }
 
+        /// <summary>Gets the retained module's NE format.</summary>
         public ContainerFormat Format => ContainerFormat.Ne;
 
-        public void Dispose() { }
+        /// <summary>Releases the compact resource payload capture.</summary>
+        public void Dispose() => _payloads.Dispose();
 
+        /// <summary>Returns resource occurrences in their original table order, including duplicate and named entries.</summary>
+        /// <returns>The original resource enumeration.</returns>
         public IReadOnlyList<ResourceEntry> EnumerateResources() => _entries;
 
+        /// <summary>Copies the last indexed numeric resource, retaining its complete sector-rounded length.</summary>
+        /// <param name="typeId">The numeric resource type.</param>
+        /// <param name="nameId">The numeric resource name.</param>
+        /// <returns>The unchanged original resource bytes, including sector padding.</returns>
+        /// <exception cref="InvalidOperationException">The numeric identity was not indexed.</exception>
+        /// <exception cref="InvalidDataException">The requested resource extends beyond the original file.</exception>
         public byte[] LoadResource(ushort typeId, ushort nameId)
         {
             if (!_index.TryGetValue((typeId, nameId), out var res))
@@ -54,11 +77,20 @@ public static class NeResources
             return CopyResourceBytes(res, (int)res.Length);
         }
 
+        /// <summary>Returns the declared sector-rounded size without reading or validating the payload.</summary>
+        /// <param name="typeId">The numeric resource type.</param>
+        /// <param name="nameId">The numeric resource name.</param>
+        /// <returns>The indexed size, or zero when the identity is missing.</returns>
         public uint GetResourceSize(ushort typeId, ushort nameId)
         {
             return _index.TryGetValue((typeId, nameId), out var res) ? res.Length : 0u;
         }
 
+        /// <summary>Copies at most the requested prefix while retaining deferred full-resource range validation.</summary>
+        /// <param name="typeId">The numeric resource type.</param>
+        /// <param name="nameId">The numeric resource name.</param>
+        /// <param name="maxBytes">The maximum prefix length.</param>
+        /// <returns>The requested original prefix, or empty bytes for a missing or nonpositive request.</returns>
         public byte[] LoadResourcePreview(ushort typeId, ushort nameId, int maxBytes)
         {
             if (maxBytes <= 0) return [];
@@ -67,6 +99,10 @@ public static class NeResources
             return count <= 0 ? [] : CopyResourceBytes(res, count);
         }
 
+        /// <summary>Loads an exact numeric identity while preserving the existing rejection of named NE resources.</summary>
+        /// <param name="entry">The resource identity returned by enumeration.</param>
+        /// <returns>The complete sector-rounded resource bytes.</returns>
+        /// <exception cref="NotSupportedException">The type or name is a string identity.</exception>
         public byte[] LoadResourceBytesById(ResourceEntry entry)
         {
             if (entry.Type.IsName || entry.Name.IsName)
@@ -77,93 +113,139 @@ public static class NeResources
             return LoadResource(entry.Type.Id, entry.Name.Id);
         }
 
+        /// <summary>Checks the original file extent before reading a clipped immutable payload capture.</summary>
+        /// <param name="res">The indexed resource range.</param>
+        /// <param name="count">The original requested byte count.</param>
+        /// <returns>An independent copy of the captured bytes.</returns>
+        /// <exception cref="InvalidDataException">The requested range extends beyond the original file.</exception>
+        /// <exception cref="OverflowException">The shifted resource size exceeds the original array-length envelope.</exception>
         private byte[] CopyResourceBytes(NeResource res, int count)
         {
-            if (res.Offset > (ulong)_bytes.Length || res.Offset + (ulong)count > (ulong)_bytes.Length)
+            if (res.Offset > (ulong)_sourceLength || res.Offset + (ulong)count > (ulong)_sourceLength)
             {
                 throw new InvalidDataException(
                     $"Resource at offset 0x{res.Offset:X} extends past end of file");
             }
 
-            var bytes = new byte[count];
-            Array.Copy(_bytes, (long)res.Offset, bytes, 0, count);
-            return bytes;
+            // Preserve the former negative array-length failure after the original unsigned extent check.
+            if (count < 0) throw new OverflowException();
+            return _payloads.Read(res.Offset, count);
         }
 
+        /// <summary>Parses existing bytes through the same bounded metadata and payload-capture path as files.</summary>
+        /// <param name="bytes">The borrowed original module bytes.</param>
+        /// <param name="path">The original path used in established parser diagnostics.</param>
+        /// <returns>A module independent of the borrowed array after capture completes.</returns>
         internal static NeModule Parse(byte[] bytes, string path)
         {
-            if (bytes.Length < 0x40)
+            using var input = new MemoryStream(bytes, writable: false);
+            return Parse(input, path);
+        }
+
+        /// <summary>Parses an entire borrowed seekable module while preserving its position and ownership.</summary>
+        /// <param name="input">The original module stream; offsets are absolute from its beginning.</param>
+        /// <param name="path">The original path used in established parser diagnostics.</param>
+        /// <returns>A module owning only captured indexed payload ranges and resource metadata.</returns>
+        /// <remarks>The caller retains and serializes access to the source until capture finishes.</remarks>
+        internal static NeModule Parse(Stream input, string path)
+        {
+            ArgumentNullException.ThrowIfNull(input);
+            using var source = new BorrowedReadOnlyRangeStream(input, 0, input.Length);
+            var reader = new BorrowedBinaryReader(source);
+            if (reader.Length < 0x40)
             {
                 throw new InvalidDataException($"'{path}' is too small to be an NE binary");
             }
 
-            if (bytes[0] != (byte)'M' || bytes[1] != (byte)'Z')
+            Span<byte> header = stackalloc byte[0x40];
+            reader.Read(0, header);
+            if (header[0] != (byte)'M' || header[1] != (byte)'Z')
             {
                 throw new InvalidDataException($"'{path}' lacks an MZ DOS header");
             }
 
-            var neHeader = BinaryPrimitives.ReadInt32LittleEndian(bytes.AsSpan(0x3C));
-            if (neHeader <= 0 || neHeader + 0x40 > bytes.Length)
+            var neHeader = BinaryPrimitives.ReadInt32LittleEndian(header[0x3C..]);
+            if (neHeader <= 0 || neHeader > reader.Length - header.Length)
             {
                 throw new InvalidDataException($"'{path}' has an invalid e_lfanew offset");
             }
 
-            if (bytes[neHeader] != (byte)'N' || bytes[neHeader + 1] != (byte)'E')
+            reader.Read(neHeader, header);
+            if (header[0] != (byte)'N' || header[1] != (byte)'E')
             {
                 throw new InvalidDataException($"'{path}' is not an NE binary (missing NE signature)");
             }
 
-            var rsrcOffset = BinaryPrimitives.ReadUInt16LittleEndian(bytes.AsSpan(neHeader + 0x24));
-            var rsrcAbs = neHeader + rsrcOffset;
-            if (rsrcOffset == 0 || rsrcAbs + 2 > bytes.Length)
+            var rsrcOffset = BinaryPrimitives.ReadUInt16LittleEndian(header[0x24..]);
+            var rsrcAbs = (long)neHeader + rsrcOffset;
+            Dictionary<(ushort Type, ushort Name), NeResource> index = [];
+            IReadOnlyList<ResourceEntry> entries = [];
+            if (rsrcOffset != 0 && rsrcAbs <= reader.Length - 2)
             {
-                // No resource table.
-                return new NeModule(bytes,
-                    new Dictionary<(ushort, ushort), NeResource>(),
-                    []);
+                var resources = new NeResourceReader(reader, rsrcAbs);
+                index = resources.Index;
+                entries = resources.Entries;
             }
 
-            var reader = new NeResourceReader(bytes, rsrcAbs);
-            return new NeModule(bytes, reader.Index, reader.Entries);
+            var payloads = ResourcePayloadStore.Capture(source,
+                index.Values.Select(static resource => ((long)resource.Offset, (long)resource.Length)));
+            return new NeModule(payloads, reader.Length, index, entries);
         }
     }
 
+    /// <summary>Reads the original permissive NE resource-table grammar through bounded metadata buffers.</summary>
     private sealed class NeResourceReader
     {
         internal readonly Dictionary<(ushort Type, ushort Name), NeResource> Index = new();
         internal readonly List<ResourceEntry> Entries = new();
 
-        internal NeResourceReader(byte[] bytes, int resourceTableOffset)
+        /// <summary>Enumerates table entries and indexes only numeric identities, retaining the last duplicate.</summary>
+        /// <param name="reader">The borrowed metadata reader covering the whole module.</param>
+        /// <param name="resourceTableOffset">The absolute table offset relative to the NE module's beginning.</param>
+        internal NeResourceReader(BorrowedBinaryReader reader, long resourceTableOffset)
         {
-            var shift = BinaryPrimitives.ReadUInt16LittleEndian(bytes.AsSpan(resourceTableOffset));
+            Span<byte> record = stackalloc byte[8];
+            reader.Read(resourceTableOffset, record[..2]);
+            var shift = BinaryPrimitives.ReadUInt16LittleEndian(record);
             var cursor = resourceTableOffset + 2;
-            while (cursor + 8 <= bytes.Length)
+            while (cursor <= reader.Length - record.Length)
             {
-                var rtTypeRaw = BinaryPrimitives.ReadUInt16LittleEndian(bytes.AsSpan(cursor));
+                reader.Read(cursor, record);
+                var rtTypeRaw = BinaryPrimitives.ReadUInt16LittleEndian(record);
                 if (rtTypeRaw == 0) break;
-                var count = BinaryPrimitives.ReadUInt16LittleEndian(bytes.AsSpan(cursor + 2));
+                var count = BinaryPrimitives.ReadUInt16LittleEndian(record[2..]);
                 // cursor + 4..8 is rtReserved (u32), ignored.
-                var typeId = ResolveId(bytes, rtTypeRaw, resourceTableOffset);
+                var typeId = ResolveId(reader, rtTypeRaw, resourceTableOffset);
                 cursor += 8;
-                cursor = ReadNameInfos(bytes, cursor, count, shift, typeId, resourceTableOffset);
+                cursor = ReadNameInfos(reader, cursor, count, shift, typeId, resourceTableOffset);
                 if (cursor < 0) break;
             }
         }
 
-        private int ReadNameInfos(
-            byte[] bytes, int cursor, int count, int shift, ResourceId typeId, int resourceTableOffset)
+        /// <summary>Reads complete NAMEINFO records and preserves the already parsed prefix when the table ends early.</summary>
+        /// <param name="reader">The borrowed whole-module metadata reader.</param>
+        /// <param name="cursor">The next absolute NAMEINFO offset.</param>
+        /// <param name="count">The declared number of entries for this type.</param>
+        /// <param name="shift">The original table alignment shift, retaining the existing unsigned shift behavior.</param>
+        /// <param name="typeId">The original numeric or named type identity.</param>
+        /// <param name="resourceTableOffset">The base used for resource-name string offsets.</param>
+        /// <returns>The next table offset, or minus one when a partial NAMEINFO ends parsing.</returns>
+        private long ReadNameInfos(
+            BorrowedBinaryReader reader, long cursor, int count, int shift, ResourceId typeId, long resourceTableOffset)
         {
             const int NameInfoBytes = 12;
+            Span<byte> record = stackalloc byte[NameInfoBytes];
             for (var i = 0; i < count; i++)
             {
-                if (cursor + NameInfoBytes > bytes.Length) return -1;
-                var rnOffset = BinaryPrimitives.ReadUInt16LittleEndian(bytes.AsSpan(cursor));
-                var rnLength = BinaryPrimitives.ReadUInt16LittleEndian(bytes.AsSpan(cursor + 2));
-                var rnFlags = BinaryPrimitives.ReadUInt16LittleEndian(bytes.AsSpan(cursor + 4));
-                var rnIdRaw = BinaryPrimitives.ReadUInt16LittleEndian(bytes.AsSpan(cursor + 6));
+                if (cursor > reader.Length - NameInfoBytes) return -1;
+                reader.Read(cursor, record);
+                var rnOffset = BinaryPrimitives.ReadUInt16LittleEndian(record);
+                var rnLength = BinaryPrimitives.ReadUInt16LittleEndian(record[2..]);
+                var rnFlags = BinaryPrimitives.ReadUInt16LittleEndian(record[4..]);
+                var rnIdRaw = BinaryPrimitives.ReadUInt16LittleEndian(record[6..]);
                 cursor += NameInfoBytes;
 
-                var nameId = ResolveId(bytes, rnIdRaw, resourceTableOffset);
+                var nameId = ResolveId(reader, rnIdRaw, resourceTableOffset);
                 var absOffset = (uint)rnOffset << shift;
                 var absLength = (uint)rnLength << shift;
 
@@ -177,7 +259,12 @@ public static class NeResources
             return cursor;
         }
 
-        private static ResourceId ResolveId(byte[] bytes, ushort raw, int resourceTableOffset)
+        /// <summary>Resolves low-15-bit numeric IDs or table-relative Pascal ASCII names using the existing fallback rules.</summary>
+        /// <param name="reader">The borrowed whole-module metadata reader.</param>
+        /// <param name="raw">The original NE identifier or relative string offset.</param>
+        /// <param name="resourceTableOffset">The base of table-relative names.</param>
+        /// <returns>The original identity, or an empty named identity when its Pascal string is invalid.</returns>
+        private static ResourceId ResolveId(BorrowedBinaryReader reader, ushort raw, long resourceTableOffset)
         {
             // High bit set → integer id in the low 15 bits.
             if ((raw & 0x8000) != 0)
@@ -188,21 +275,28 @@ public static class NeResources
             // Otherwise 'raw' is a byte offset from the start of the resource
             // table to a Pascal string (u8 length + ASCII bytes).
             var stringOffset = resourceTableOffset + raw;
-            if (stringOffset <= 0 || stringOffset >= bytes.Length)
+            if (stringOffset <= 0 || stringOffset >= reader.Length)
             {
                 return ResourceId.FromName(string.Empty);
             }
 
-            int length = bytes[stringOffset];
-            if (length == 0 || stringOffset + 1 + length > bytes.Length)
+            Span<byte> nameBytes = stackalloc byte[byte.MaxValue];
+            reader.Read(stringOffset, nameBytes[..1]);
+            int length = nameBytes[0];
+            if (length == 0 || length > reader.Length - stringOffset - 1)
             {
                 return ResourceId.FromName(string.Empty);
             }
 
-            var name = Encoding.ASCII.GetString(bytes, stringOffset + 1, length);
+            reader.Read(stringOffset + 1, nameBytes[..length]);
+            var name = Encoding.ASCII.GetString(nameBytes[..length]);
             return ResourceId.FromName(name);
         }
     }
 
+    /// <summary>Retains the original sector-expanded range and flags for a numeric resource.</summary>
+    /// <param name="Offset">The original unsigned, shifted payload offset.</param>
+    /// <param name="Length">The original unsigned, shifted payload length.</param>
+    /// <param name="Flags">The unchanged NE resource flags.</param>
     private sealed record NeResource(uint Offset, uint Length, ushort Flags);
 }
