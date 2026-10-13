@@ -37,7 +37,6 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
     private readonly CancellationTokenSource _shutdown = new();
     private readonly PresentationActivity _categoryActivity;
     private CancellationTokenSource? _previewCts;
-    private CancellationTokenSource? _batchCts;
     private bool _disposed;
     private Task? _disposeTask;
     private readonly HashSet<Task> _pageWork = [];
@@ -189,6 +188,10 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
         _browser.Changed -= OnBrowserChanged;
         var failures = new List<Exception>();
         Task? nativeRetirement = null;
+        Task? batchRetirement = null;
+        _batchCancellationRequested = true;
+        try { batchRetirement = _conversionJobs.DisposeAsync().AsTask(); }
+        catch (Exception exception) { failures.Add(exception); }
         try { nativeRetirement = _nativeMedia.DisposeAsync().AsTask(); }
         catch (Exception exception) { failures.Add(exception); }
         Release(VisibilityFilters.Dispose, failures);
@@ -209,7 +212,14 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
             try { await nativeRetirement; }
             catch (Exception exception) { failures.Add(exception); }
         }
+        if (batchRetirement is not null)
+        {
+            try { await batchRetirement; }
+            catch (Exception exception) { failures.Add(exception); }
+        }
         await Task.WhenAll(_pageWork.ToArray());
+        try { await RetireFailedBatchInputsAsync(); }
+        catch (Exception exception) { failures.Add(exception); }
         Release(NativeAudioPreview.Dispose, failures);
         Release(ImagePreview.Clear, failures);
         Release(PreviewPanels.Dispose, failures);
@@ -746,83 +756,12 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
             SetLocalizedText(PreviewDetailText, "Preview.Error", message);
     }
 
-    private async void BatchConvert_Click(object sender, RoutedEventArgs e) => await RunPageWorkAsync(ConvertSelectedAsync);
-
-    /// <summary>Runs the existing explicit checked-item conversion under the page's tracked lifetime.</summary>
-    private async Task ConvertSelectedAsync()
-    {
-        var selection = CurrentSelection();
-        if (selection is null || _batchCts is not null) return;
-        var workspace = MainWindow.Instance?.Workspace;
-        if (workspace is null) return;
-        await using var lease = workspace.Session.AcquireCurrent();
-        if (lease is null || !ReferenceEquals(lease.Snapshot, selection.Checks.Snapshot)) return;
-        var selected = selection.CaptureSelected(lease.Snapshot);
-        if (selected.Count == 0) return;
-        var sourceRoot = AssetCatalog.SourceRoot(selection.Content.Scan.RootPath);
-        var midiOptions = _midiOptions;
-        using var operation = CancellationTokenSource.CreateLinkedTokenSource(_shutdown.Token);
-        _batchCts = operation;
-        UpdateSelectionText();
-        try
-        {
-            var outputRoot = await FolderPickerHelper.PickFolderAsync();
-            if (string.IsNullOrEmpty(outputRoot)) return;
-            operation.Token.ThrowIfCancellationRequested();
-            ConversionProgress.Visibility = Visibility.Visible;
-            ConversionProgress.Value = 0;
-            CancelConvertButton.Visibility = Visibility.Visible;
-            var converter = new BatchConverter(outputRoot);
-            var progress = new Progress<ConversionProgress>(OnProgress);
-            var results = await converter.RunAsync(selected, new ConversionOptions(sourceRoot, Midi: midiOptions), progress, operation.Token);
-            if (_disposed) return;
-            var failures = results.Count(r => !r.Success);
-            var summary = failures == 0 ? LocalizedMessage.FromKey("Batch.Completed", results.Count, outputRoot)
-                : LocalizedMessage.FromKey("Batch.Partial", results.Count - failures, results.Count, failures, outputRoot);
-            MainWindow.Instance?.SetStatus(summary);
-            SetMessage(ProgressText, summary);
-        }
-        catch (OperationCanceledException) when (operation.IsCancellationRequested)
-        { if (!_disposed) SetLocalizedText(ProgressText, "Batch.Canceled"); }
-        catch (Exception ex)
-        {
-            if (!_disposed)
-            {
-                var error = LocalizedMessage.FromKey("Batch.Error", ex.Message);
-                MainWindow.Instance?.SetStatus(error);
-                SetMessage(ProgressText, error);
-            }
-        }
-        finally
-        {
-            _batchCts = null;
-            if (!_disposed)
-            {
-                ConversionProgress.Visibility = Visibility.Collapsed;
-                CancelConvertButton.Visibility = Visibility.Collapsed;
-                UpdateSelectionText();
-            }
-        }
-    }
-
-    private void CancelConvert_Click(object sender, RoutedEventArgs e) => _batchCts?.Cancel();
-
-    private void OnProgress(ConversionProgress progress)
-    {
-        if (_disposed) return;
-        var percent = progress.Total == 0 ? 0 : (double)progress.Completed / progress.Total * 100;
-        ConversionProgress.Value = percent;
-        SetMessage(ProgressText, progress.Current is not null
-            ? LocalizedMessage.FromKey("Batch.Converting", progress.Completed, progress.Total, progress.Current.DisplayName)
-            : LocalizedMessage.FromKey("Batch.Progress", progress.Completed, progress.Total));
-    }
-
     private void UpdateSelectionText()
     {
         var selected = CurrentSelection()?.Checks.SelectedCount ?? 0;
         SetMessage(SelectionText, selected == 1 ? LocalizedMessage.FromKey("Assets.OneSelected")
             : LocalizedMessage.FromKey("Assets.ManySelected", selected));
-        BatchConvertButton.IsEnabled = selected > 0 && _batchCts is null;
+        BatchConvertButton.IsEnabled = selected > 0 && !_batchActive;
     }
 
     private void ApplyTypeFilters()
