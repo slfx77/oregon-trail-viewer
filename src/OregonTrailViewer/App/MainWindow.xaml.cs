@@ -111,16 +111,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         var shell = new ExploreShell { AssetsContent = BatchConverterPageContent };
         _shell = shell;
         shell.SetViewAvailable("maps", false);
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(_catalog, "Explore.Catalog");
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetAutomationId(_metadata, "Explore.Metadata");
-        var data = new Grid { ColumnSpacing = 8 };
-        data.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        data.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-        data.Children.Add(_catalog);
-        Grid.SetColumn(_metadata, 1); data.Children.Add(_metadata);
-        _catalog.SelectionChanged += (_, _) => _metadata.Text = _catalog.SelectedItem is AssetCatalogEntry entry
-            ? JsonSerializer.Serialize(entry, MetadataJson) : "";
-        shell.DataContent = data;
+        shell.DataContent = BuildDataView();
         _sourceToolbar.Margin = new Thickness(0, 0, 0, 8);
         _sourceToolbar.SetLocalization(Localization, "Source.Empty");
         _sourceToolbar.AddCommand("Source.OpenFolder", "Explore.OpenFolder", new SymbolIcon(Symbol.OpenFile), OpenFolder_Click);
@@ -154,6 +145,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
             _shell.Visibility = Visibility.Collapsed;
             _settingsPage.Visibility = Visibility.Visible;
         }
+        _assetContents.SetPresentationActive(_shell.Visibility == Visibility.Visible && _shell.SelectedView == "data");
     }
 
     /// <summary>Loads persisted preferences and applies the display language to the mounted controls.</summary>
@@ -196,13 +188,13 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         {
             _sourceToolbar.SourcePath = Workspace.Input ?? "";
             if (_refreshButton is not null) _refreshButton.IsEnabled = true;
-            _catalog.ItemsSource = null;
-            _metadata.Text = "";
+            ClearDataCatalog();
             BatchConverterPageContent.ResetSource(snapshot);
             SetLocalizedStatus("Source.Scanning");
             var selection = await ScanCheckSelection.CreateAsync(snapshot, snapshot.CancellationToken);
             if (_closed || !Workspace.Session.IsCurrent(snapshot)) return;
             var content = selection.Content;
+            _dataSnapshot = snapshot;
             _catalog.ItemsSource = content.Catalog;
             BatchConverterPageContent.SetSelection(selection);
             SetLocalizedStatus("Source.Loaded", content.Catalog.Count);
@@ -220,6 +212,8 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         Workspace.Changed -= OnSourceChanged;
         _displayLanguage.Changed -= OnDisplayLanguageChanged;
         List<Exception> failures = [];
+        try { await DisposeDataAsync(); }
+        catch (Exception exception) { failures.Add(exception); }
         try { await BatchConverterPageContent.DisposeAsync(); }
         catch (Exception exception) { failures.Add(exception); }
         try { await Workspace.DisposeAsync(); }
