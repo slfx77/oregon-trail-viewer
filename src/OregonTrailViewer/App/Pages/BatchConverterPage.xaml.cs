@@ -1,5 +1,3 @@
-using Windows.Media.Core;
-using Windows.Media.Playback;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Automation;
@@ -7,6 +5,10 @@ using OregonTrailViewer.Core;
 using OregonTrailViewer.Core.Browsing;
 using OregonTrailViewer.Core.Converters;
 using OregonTrailViewer.Core.Localization;
+using OregonTrailViewer.Core.Playback;
+using Slfx77.Multitool.Core.Assets;
+using Slfx77.Multitool.Core.Media;
+using Slfx77.Multitool.Media.Playback;
 using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Localization;
 using Slfx77.Multitool.Core.Playback;
@@ -19,7 +21,10 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
 {
     private IStringCatalog _strings = AppStrings.Create();
     private MidiPlaybackSession? _midiSession;
-    private MediaPlayer? _mediaPlayer;
+    private readonly NativeMediaSession _nativeMedia;
+    private readonly DecodedMediaProviderChain _waveDecoders = new([]);
+    private readonly MediaWaveformCacheOptions? _waveformCache =
+        MediaWaveformCacheOptions.ForApplication(ViewerPreferences.ApplicationId);
 
     private ScanResult? _scan;
     private BrowserSnapshot? _snapshot;
@@ -33,7 +38,6 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
     private readonly PresentationActivity _categoryActivity;
     private CancellationTokenSource? _previewCts;
     private CancellationTokenSource? _batchCts;
-    private Windows.Storage.Streams.IRandomAccessStream? _mediaStream;
     private bool _disposed;
     private Task? _disposeTask;
     private readonly HashSet<Task> _pageWork = [];
@@ -43,6 +47,8 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
     public BatchConverterPage()
     {
         InitializeComponent();
+        _nativeMedia = new NativeMediaSession(NativeAudioPreview);
+        _nativeMedia.Failed += OnNativeMediaFailed;
         BrowserFilters.SearchChanged += OnSearchChanged;
         _browser.Changed += OnBrowserChanged;
         _categoryActivity = new PresentationActivity(this, DismissCategories);
@@ -177,12 +183,16 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
     {
         if (_disposed) return;
         _disposed = true;
+        _nativeMedia.Failed -= OnNativeMediaFailed;
         RetireSelection();
         Unloaded -= OnUnloaded;
         FilesTree.SelectionChanged -= FilesTree_SelectionChanged;
         BrowserFilters.SearchChanged -= OnSearchChanged;
         _browser.Changed -= OnBrowserChanged;
         var failures = new List<Exception>();
+        Task? nativeRetirement = null;
+        try { nativeRetirement = _nativeMedia.DisposeAsync().AsTask(); }
+        catch (Exception exception) { failures.Add(exception); }
         Release(VisibilityFilters.Dispose, failures);
         try { await DisposeThumbnailBrowserAsync(); }
         catch (Exception exception) { failures.Add(exception); }
@@ -195,7 +205,11 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
         Release(DismissCategories, failures);
         try { await _shutdown.CancelAsync(); }
         catch (Exception exception) { failures.Add(exception); }
-        Release(TeardownMediaPlayer, failures);
+        if (nativeRetirement is not null)
+        {
+            try { await nativeRetirement; }
+            catch (Exception exception) { failures.Add(exception); }
+        }
         Release(TeardownMidiPlayer, failures);
         await Task.WhenAll(_pageWork.ToArray());
         Release(AudioTransport.Dispose, failures);
@@ -488,12 +502,8 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
                     break;
 
                 case NodeKind.LooseWav:
-                    ShowAudioPreview(node);
-                    SetupMediaPlayer(node.FilePath);
-                    break;
-
                 case NodeKind.EmbeddedWav:
-                    await ShowEmbeddedWavPreviewAsync(node, cancellationToken);
+                    await ShowWavePreviewAsync(node, selection, cancellationToken);
                     break;
 
                 case NodeKind.LooseMid:
@@ -656,7 +666,6 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
     {
         AudioTransport.Session = null;
         AudioTransport.Visibility = Visibility.Collapsed;
-        NativeAudioPreview.SetPlayer(null);
         NativeAudioPreview.Visibility = Visibility.Collapsed;
     }
 
@@ -669,62 +678,92 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
         _midiSession = null;
     }
 
-    private void SetupMediaPlayer(string filePath)
+    /// <summary>Prepares one exact WAVE occurrence through the shared Windows-first player and independent waveform cursor.</summary>
+    /// <param name="node">The selected original loose or language-specific embedded resource.</param>
+    /// <param name="selection">The current source catalog containing that exact node.</param>
+    /// <param name="cancellationToken">Cancels obsolete selection work before the shared session assumes ownership.</param>
+    private async Task ShowWavePreviewAsync(ScanNode node, ScanCheckSelection selection,
+        CancellationToken cancellationToken)
     {
-        TeardownMediaPlayer();
-        _mediaPlayer = new MediaPlayer { Source = MediaSource.CreateFromUri(new Uri(filePath)) };
-        NativeAudioPreview.Visibility = Visibility.Visible;
-        NativeAudioPreview.SetPlayer(_mediaPlayer);
-    }
-
-    private async Task ShowEmbeddedWavPreviewAsync(ScanNode node, CancellationToken cancellationToken)
-    {
-        var bytes = await Task.Run(() => EmbeddedWaveConverter.LoadBytes(node), cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
-
-        TeardownMediaPlayer();
-        using var raStream = new Windows.Storage.Streams.InMemoryRandomAccessStream();
-        using var writer = new Windows.Storage.Streams.DataWriter(raStream);
-        writer.WriteBytes(bytes);
-        await writer.StoreAsync();
-        await writer.FlushAsync();
-        writer.DetachStream();
-        raStream.Seek(0);
-
-        cancellationToken.ThrowIfCancellationRequested();
+        var snapshot = selection.Checks.Snapshot;
+        var entry = selection.Content.Catalog.First(item => ReferenceEquals(item.ConvertibleNode, node));
+        var reference = new AssetReference(snapshot.Source.Id, entry.Id);
         ShowAudioPreview(node);
-        _mediaStream = raStream.CloneStream();
-        _mediaPlayer = new MediaPlayer { Source = MediaSource.CreateFromStream(_mediaStream, "audio/wav") };
         NativeAudioPreview.Visibility = Visibility.Visible;
-        NativeAudioPreview.SetPlayer(_mediaPlayer);
+        // Selection changes call ClearAsync; the snapshot token remains alive after this method's preview lease ends.
+        await _nativeMedia.ReplaceAsync(token => PrepareWaveInputAsync(node, snapshot, reference, token),
+            autoPlay: false, cancellationToken: snapshot.CancellationToken);
     }
 
-    private void TeardownMediaPlayer()
+    /// <summary>Transfers immutable encoded bytes and a separate source lease to native playback and waveform ownership.</summary>
+    /// <param name="node">The original WAVE node with its resource-language interpretation.</param>
+    /// <param name="snapshot">The exact source generation retained through playback and analysis.</param>
+    /// <param name="reference">The source catalog identity; display names do not replace occurrence identity.</param>
+    /// <param name="cancellationToken">The shared session's current preparation and source lifetime.</param>
+    /// <returns>An owned input whose retirement drains readers before deleting staging and releasing its source.</returns>
+    private async Task<PreparedMediaInput> PrepareWaveInputAsync(ScanNode node, BrowserSnapshot snapshot,
+        AssetReference reference, CancellationToken cancellationToken)
     {
-        NativeAudioPreview.SetPlayer(null);
-        if (_mediaPlayer is null)
-        {
-            _mediaStream?.Dispose();
-            _mediaStream = null;
-            return;
-        }
+        BrowserLease? lease = snapshot.AcquireLease();
+        PreparedMediaFile? prepared = null;
         try
         {
-            _mediaPlayer.Pause();
+            prepared = await ScanWavePreparation.PrepareAsync(node, cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+            var input = new MediaDecoderInput(prepared.FilePath, Path.GetFileName(node.FilePath), reference);
+            var owner = new MediaInputOwner(prepared, lease);
+            prepared = null;
+            lease = null; // WindowsFirstMediaInput owns both prerequisites on entry, including failed admission.
+            return await WindowsFirstMediaInput.CreateAsync(input, owner, _waveDecoders, _waveformCache,
+                cancellationToken);
         }
-        catch (Exception ex)
+        catch (Exception failure)
         {
-            // Pause can throw if the playback session is already torn down
-            // (common during navigation / unload); we're about to Dispose
-            // the player anyway, so swallow and proceed.
-            System.Diagnostics.Debug.WriteLine($"Playback teardown: {ex.Message}");
+            if (lease is not null)
+            {
+                if (failure.Data[ScanWavePreparation.RetirementDataKey] is IAsyncDisposable staging)
+                {
+                    // Failed staging still depends on this source. Shared retains and reports failed cleanup.
+                    failure.Data[WindowsFirstMediaInput.RetirementDataKey] = new MediaInputOwner(staging, lease);
+                }
+                else
+                {
+                    var owner = prepared is null ? new MediaInputOwner(lease) : new MediaInputOwner(prepared, lease);
+                    try { await owner.DisposeAsync(); }
+                    catch (Exception cleanup)
+                    {
+                        // Retain unfinished prerequisites before Shared suppresses an obsolete preparation error.
+                        failure.Data[WindowsFirstMediaInput.RetirementDataKey] = owner;
+                        failure.Data[WindowsFirstMediaInput.CleanupFailureDataKey] = cleanup;
+                    }
+                }
+            }
+            throw;
         }
+    }
 
-        _mediaPlayer.Source = null;
-        _mediaPlayer.Dispose();
-        _mediaPlayer = null;
-        _mediaStream?.Dispose();
-        _mediaStream = null;
+    /// <summary>Detaches current playback immediately and observes its asynchronous waveform/input retirement.</summary>
+    private void TeardownMediaPlayer() => _ = RunPageWorkAsync(RetireNativeMediaAsync);
+
+    /// <summary>Reports obsolete cleanup failures diagnostically, preserving the newly selected preview's details.</summary>
+    /// <returns>Completion after the shared owner attempted retirement; failed owners remain with that session.</returns>
+    private async Task RetireNativeMediaAsync()
+    {
+        try { await _nativeMedia.ClearAsync(); }
+        catch (Exception failure)
+        {
+            System.Diagnostics.Trace.TraceError("Previous audio cleanup failed: {0}", failure);
+        }
+    }
+
+    /// <summary>Reports a current native source failure without replacing the independently controlled media pane.</summary>
+    /// <param name="sender">The retained shared native session.</param>
+    /// <param name="message">The current platform or decoder failure description.</param>
+    private void OnNativeMediaFailed(object? sender, string message)
+    {
+        if (!_disposed && NativeAudioPreview.Visibility == Visibility.Visible && CurrentSelection() is not null)
+            SetLocalizedText(PreviewDetailText, "Preview.Error", message);
     }
 
     private async void BatchConvert_Click(object sender, RoutedEventArgs e) => await RunPageWorkAsync(ConvertSelectedAsync);
