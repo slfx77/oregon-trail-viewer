@@ -12,28 +12,120 @@ namespace OregonTrailViewer.Core.Sf2;
 public static class Sf2Writer
 {
     private const int SampleTerminatorZeroes = 46;
+    private const int WriteBlockSize = 65536;
 
+    /// <summary>Serializes the bank into one exact-sized result buffer using the same layout as stream output.</summary>
+    /// <param name="soundFont">The sample and metadata model, which must remain unchanged during serialization.</param>
+    /// <returns>The complete RIFF SoundFont bytes.</returns>
+    /// <exception cref="ArgumentNullException">The model is null.</exception>
+    /// <exception cref="OverflowException">The result cannot fit a RIFF size field or a managed byte array.</exception>
     public static byte[] Write(SoundFont2 soundFont)
     {
+        var layout = Prepare(soundFont, CancellationToken.None);
+        var result = new byte[checked((int)((long)layout.BodySize + 8))];
+        using var output = new MemoryStream(result, writable: true);
+        WritePrepared(soundFont, output, layout, CancellationToken.None);
+        return result;
+    }
+
+    /// <summary>Writes a bank sequentially without materializing its serialized samples or accessing output position.</summary>
+    /// <param name="soundFont">The borrowed model, which must remain unchanged during serialization.</param>
+    /// <param name="destination">Writable borrowed output; it is neither flushed nor closed and need not support seeking.</param>
+    /// <param name="cancellationToken">Cancellation checked during layout preparation and before each bounded write.</param>
+    /// <exception cref="ArgumentNullException">The model or destination is null.</exception>
+    /// <exception cref="ArgumentException">The destination is not writable or sample extents cannot fit the declared layout.</exception>
+    /// <exception cref="OverflowException">The bank exceeds RIFF's unsigned size fields.</exception>
+    /// <exception cref="OperationCanceledException">The caller canceled; output can contain an incomplete prefix.</exception>
+    /// <remarks>Metadata chunks remain buffered. Output failures propagate unchanged; the caller owns partial-output retirement.</remarks>
+    public static void Write(SoundFont2 soundFont, Stream destination, CancellationToken cancellationToken = default)
+    {
         ArgumentNullException.ThrowIfNull(soundFont);
+        ArgumentNullException.ThrowIfNull(destination);
+        if (!destination.CanWrite) throw new ArgumentException("The SoundFont destination must be writable.", nameof(destination));
+        var layout = Prepare(soundFont, cancellationToken);
+        WritePrepared(soundFont, destination, layout, cancellationToken);
+    }
 
+    /// <summary>Measures sample extents and prepares the existing metadata before writing any output bytes.</summary>
+    /// <param name="soundFont">The unchanged sample and metadata model.</param>
+    /// <param name="token">Cancellation between model entries and metadata builders.</param>
+    /// <returns>Metadata and checked RIFF sizes; no serialized PCM buffer is allocated.</returns>
+    private static (byte[] Info, byte[] Pdta, uint SampleBytes, uint BodySize) Prepare(SoundFont2 soundFont, CancellationToken token)
+    {
+        ArgumentNullException.ThrowIfNull(soundFont);
+        token.ThrowIfCancellationRequested();
         var info = BuildInfoList(soundFont);
+        var (sampleBytes, starts) = MeasureSamples(soundFont, token);
+        token.ThrowIfCancellationRequested();
+        var pdta = BuildPdtaList(soundFont, starts);
+        token.ThrowIfCancellationRequested();
+        var bodySize = checked((uint)(4L + info.Length + 20L + sampleBytes + pdta.Length));
+        return (info, pdta, sampleBytes, bodySize);
+    }
 
-        var (sdta, sampleOffsets) = BuildSampleData(soundFont);
+    /// <summary>Emits one measured bank without seeking, flushing or closing the borrowed stream.</summary>
+    /// <param name="soundFont">The sample model used to compute the layout.</param>
+    /// <param name="output">The borrowed writable stream.</param>
+    /// <param name="layout">Checked sizes and buffered metadata from this model.</param>
+    /// <param name="token">Cancellation before each output write.</param>
+    private static void WritePrepared(SoundFont2 soundFont, Stream output,
+        (byte[] Info, byte[] Pdta, uint SampleBytes, uint BodySize) layout, CancellationToken token)
+    {
+        WriteChunkHeader(output, "RIFF"u8, layout.BodySize, token);
+        WriteBounded(output, "sfbk"u8, token);
+        WriteBounded(output, layout.Info, token);
+        WriteChunkHeader(output, "LIST"u8, checked(12 + layout.SampleBytes), token);
+        WriteBounded(output, "sdta"u8, token);
+        WriteChunkHeader(output, "smpl"u8, layout.SampleBytes, token);
+        Span<byte> guard = stackalloc byte[SampleTerminatorZeroes * 2];
+        guard.Clear();
+        long emitted = 0;
+        for (var index = 0; index < soundFont.Samples.Count; index++)
+        {
+            if (index > 0)
+            {
+                WriteBounded(output, guard, token);
+                emitted += guard.Length;
+            }
+            var data = soundFont.Samples[index].Data;
+            WriteBounded(output, data, token);
+            emitted += data.Length;
+        }
+        // Legacy odd-byte samples used raw copy offsets but truncated word counts in the headers.
+        // Preserve those accepted bytes, including the shortened final zero tail, without another PCM array.
+        WriteBounded(output, guard[..checked((int)(layout.SampleBytes - emitted))], token);
+        WriteBounded(output, layout.Pdta, token);
+        token.ThrowIfCancellationRequested();
+    }
 
-        var pdta = BuildPdtaList(soundFont, sampleOffsets);
+    /// <summary>Writes a four-byte RIFF identifier and its little-endian size without touching stream position.</summary>
+    /// <param name="output">The borrowed destination.</param>
+    /// <param name="identifier">The four-byte chunk identifier.</param>
+    /// <param name="size">The precomputed chunk body size.</param>
+    /// <param name="token">Cancellation before output.</param>
+    private static void WriteChunkHeader(Stream output, ReadOnlySpan<byte> identifier, uint size, CancellationToken token)
+    {
+        Span<byte> header = stackalloc byte[8];
+        identifier.CopyTo(header);
+        BinaryPrimitives.WriteUInt32LittleEndian(header[4..], size);
+        token.ThrowIfCancellationRequested();
+        output.Write(header);
+    }
 
-        using var ms = new MemoryStream();
-        using var writer = new BinaryWriter(ms);
-
-        var bodySize = 4 + info.Length + sdta.Length + pdta.Length;
-        writer.Write(Ascii("RIFF"));
-        writer.Write((uint)bodySize);
-        writer.Write(Ascii("sfbk"));
-        writer.Write(info);
-        writer.Write(sdta);
-        writer.Write(pdta);
-        return ms.ToArray();
+    /// <summary>Forwards existing bytes in bounded spans, checking cancellation before every write.</summary>
+    /// <param name="output">The borrowed destination.</param>
+    /// <param name="data">Bytes already owned by the model or metadata layout.</param>
+    /// <param name="token">Cancellation before each write, including empty segments.</param>
+    private static void WriteBounded(Stream output, ReadOnlySpan<byte> data, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        while (!data.IsEmpty)
+        {
+            var count = Math.Min(data.Length, WriteBlockSize);
+            output.Write(data[..count]);
+            data = data[count..];
+            token.ThrowIfCancellationRequested();
+        }
     }
 
     private static byte[] BuildInfoList(SoundFont2 soundFont)
@@ -63,38 +155,29 @@ public static class Sf2Writer
         return list;
     }
 
-    private static (byte[] Chunk, uint[] SampleStarts) BuildSampleData(SoundFont2 soundFont)
+    /// <summary>Preserves word-based header offsets and validates the legacy raw-byte copy extent.</summary>
+    /// <param name="soundFont">The unchanged model, including any previously accepted odd-byte sample.</param>
+    /// <param name="token">Cancellation between samples.</param>
+    /// <returns>The declared PCM byte count and original word offsets, including their terminal entry.</returns>
+    private static (uint SampleBytes, uint[] SampleStarts) MeasureSamples(SoundFont2 soundFont, CancellationToken token)
     {
         var starts = new uint[soundFont.Samples.Count + 1];
-        var totalShorts = 0;
+        long totalShorts = 0;
+        long copyExtent = 0;
         for (var i = 0; i < soundFont.Samples.Count; i++)
         {
-            starts[i] = (uint)totalShorts;
+            token.ThrowIfCancellationRequested();
+            starts[i] = checked((uint)totalShorts);
             var sampleShorts = soundFont.Samples[i].Data.Length / 2;
-            totalShorts += sampleShorts + SampleTerminatorZeroes;
+            totalShorts = checked(totalShorts + sampleShorts + SampleTerminatorZeroes);
+            copyExtent = checked(copyExtent + soundFont.Samples[i].Data.Length + (i == 0 ? 0 : SampleTerminatorZeroes * 2));
         }
 
-        starts[^1] = (uint)totalShorts;
-
-        var totalBytes = totalShorts * 2;
-        var smplData = new byte[totalBytes];
-        var offset = 0;
-        foreach (var data in soundFont.Samples.Select(s => s.Data))
-        {
-            Array.Copy(data, 0, smplData, offset, data.Length);
-            offset += data.Length + SampleTerminatorZeroes * 2;
-        }
-
-        using var ms = new MemoryStream();
-        using var writer = new BinaryWriter(ms);
-        writer.Write(Ascii("LIST"));
-        writer.Write((uint)(4 + 8 + totalBytes));
-        writer.Write(Ascii("sdta"));
-        writer.Write(Ascii("smpl"));
-        writer.Write((uint)totalBytes);
-        writer.Write(smplData);
-        PadEven(writer);
-        return (ms.ToArray(), starts);
+        starts[^1] = checked((uint)totalShorts);
+        var totalBytes = checked((uint)(totalShorts * 2));
+        if (copyExtent > totalBytes)
+            throw new ArgumentException("The sample byte extents exceed the SoundFont sample-data layout.", nameof(soundFont));
+        return (totalBytes, starts);
     }
 
     private static byte[] BuildPdtaList(SoundFont2 soundFont, uint[] sampleStarts)
@@ -285,11 +368,6 @@ public static class Sf2Writer
         var copyLen = Math.Min(bytes.Length, length - 1);
         Array.Copy(bytes, 0, buf, 0, copyLen);
         writer.Write(buf);
-    }
-
-    private static void PadEven(BinaryWriter writer)
-    {
-        if (writer.BaseStream.Length % 2 == 1) writer.Write((byte)0);
     }
 
     private static byte[] Ascii(string s)

@@ -2,8 +2,8 @@
 
 ## Current route disposition — October 13
 
-This disposition retains primary OTV `052e68e` and adopts exact Shared
-`d7080cceff754bc0c04a9a83447a235b52aa6022` for keyboard table copying.
+This disposition extends primary OTV `51c9062` with streamed SF2 generation and
+retains exact Shared `d7080cceff754bc0c04a9a83447a235b52aa6022`.
 It records implementation and remaining work, not application or program completion. The canonical `routes-otv.md/json` inventory remains the
 historical OTV `27b1e64e` / Shared `2d498be3` census; its counts, registration hashes
 and acceptance evidence are not a fresh survey of this source. Earlier sections
@@ -28,6 +28,32 @@ result cases; native cancellation/close acceptance remains open. Staging cleanup
 keeps its prior behavior, including the possibility of replacing an execution
 exception when cleanup itself fails.
 
+
+### Streamed sound-bank generation - October 13
+
+SF2 serialization now supports a borrowed, forward-only destination with writes
+bounded to 64 KiB and cancellation between writes. The byte-array API remains
+available and allocates one final encoded bank. Four predecessor fixtures retain
+their exact serialized hashes, including the original odd-byte sample behavior.
+DLS playback generates into the existing Shared seekable snapshot, reuses its
+content hash, and retires the generated input after parsing. It no longer builds
+an intermediate complete SF2 array or separately hashes that array. The original
+input admission limit remains independent of the generated bank size.
+
+All 41 affected tests pass without skips, including 12 new cases, available
+Windows gm.dls integration, stream ownership, cancellation, PCM endpoints and
+retained synthesis after deleting the source. Full portable and actual Windows
+consumer builds pass with 6 and 21 warnings respectively, zero errors and no
+diagnostics in the seven changed source/test files. Existing diagnostic debt
+remains. For the same 132,264-byte bank, calling-thread writer allocation fell
+from 929,384 to 138,320 bytes with the byte-array API; streaming to Stream.Null
+allocated 5,968 bytes. These are writer allocations, not peak playback memory.
+
+The DLS parser, sample-model copies, parsed MeltySynth bank and small metadata
+builders still allocate. Metadata-builder cancellation remains coarse. Native
+playback and shutdown acceptance remain queued under Bethesda's desktop
+ownership. No Shared runtime, pin, dependency, GUI or CLI contract changed.
+Evidence: canonical `docs/validation/otv-sf2-streaming-20261013.json`.
 
 ### Keyboard table copying - October 13
 
@@ -123,8 +149,8 @@ asserted by this update.
 ### Performance, fidelity and release boundaries
 
 Whole parsed-bank/DLS allocations, synchronous decoder/parser cancellation
-boundaries, resource preparation before thumbnail cache lookup and lazy source
-path opening remain explicit limits. MIDI capture begins at execution after the
+boundaries and lazy source path opening remain explicit limits. Thumbnail inputs
+are prepared once before cache lookup; cache hits avoid rendering. MIDI capture begins at execution after the
 output picker. Wider resource/palette/image fidelity, stress and performance
 acceptance remain distinct from route availability and bounded prior measurements.
 
