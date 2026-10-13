@@ -92,5 +92,12 @@
   "Batch.Progress": "Converted {0}/{1}",
   "Batch.ProgressAutomationName": "Conversion progress",
   "Data.Catalog": "Source assets",
-  "Data.Metadata": "Selected asset metadata"
+  "Data.Metadata": "Selected asset metadata",
+  "Data.Extract": "Extract original...",
+  "Data.ReplaceOriginal": "Replace existing output",
+  "Data.CancelExtraction": "Cancel extraction",
+  "Data.ExtractionProgress": "Original extraction progress",
+  "Data.ExtractionStatus": "Original extraction result",
+  "Data.Extracted": "Extracted original to {0}",
+  "Data.ExtractionFailed": "Original extraction failed: {0}"
 }

@@ -39,9 +39,13 @@ public sealed partial class MainWindow
         var browser = new Grid { RowSpacing = 8, Margin = new Thickness(4) };
         browser.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
         browser.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        browser.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         browser.Children.Add(_catalog);
         Grid.SetRow(metadata, 1);
         browser.Children.Add(metadata);
+        var extraction = BuildExtractionCommands();
+        Grid.SetRow(extraction, 2);
+        browser.Children.Add(extraction);
         _assetContents.Initialize(Localization, "Explore.Content");
         _assetContents.Failed += OnDataContentFailed;
         _catalog.SelectionChanged += OnCatalogSelectionChanged;
@@ -64,6 +68,7 @@ public sealed partial class MainWindow
         var entry = _catalog.SelectedItem as AssetCatalogEntry;
         _metadata.Text = entry is null ? "" : JsonSerializer.Serialize(entry, MetadataJson);
         QueueDataContent(_dataSnapshot, entry);
+        RefreshExtractionAvailability();
     }
 
     /// <summary>Invalidates the old catalog and immediately cancels its reader before asynchronous scanning begins.</summary>
@@ -73,6 +78,7 @@ public sealed partial class MainWindow
         _catalog.ItemsSource = null;
         _metadata.Text = "";
         QueueDataContent(null, null);
+        RefreshExtractionAvailability();
     }
 
     /// <summary>Serializes factories while Shared immediately cancels and retains the previous content reader.</summary>
@@ -174,8 +180,9 @@ public sealed partial class MainWindow
         _assetContents.Failed -= OnDataContentFailed;
         var cancellation = _dataRequest?.CancelAsync() ?? Task.CompletedTask;
         var retirement = _assetContents.DisposeAsync().AsTask();
+        var extraction = DisposeExtractionAsync();
         List<Exception> failures = [];
-        try { await Task.WhenAll(_dataTransition, retirement, cancellation); }
+        try { await Task.WhenAll(_dataTransition, retirement, cancellation, extraction); }
         catch (Exception error) { failures.Add(error); }
         try { await RetireUnsubmittedOwnersAsync(); }
         catch (Exception error) { failures.Add(error); }
