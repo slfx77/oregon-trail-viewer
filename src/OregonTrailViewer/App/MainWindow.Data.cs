@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
@@ -25,9 +24,11 @@ public sealed partial class MainWindow
     /// <returns>The shared two-pane layout with session-only widths and collapse state.</returns>
     private BrowserWorkspace BuildDataView()
     {
-        AutomationProperties.SetAutomationId(_catalog, "Explore.Catalog");
+        _catalog.Initialize(Localization);
+        AutomationProperties.SetAutomationId(_catalog, "Explore.CatalogHost");
         AutomationProperties.SetAutomationId(_metadata, "Explore.Metadata");
-        _metadata.MaxHeight = 180;
+        Slfx77.Multitool.WinUI.Localization.Localization.SetContext(_metadata, Localization);
+        _metadata.MaxHeight = 260;
         var metadata = new Expander
         {
             Content = _metadata, HorizontalAlignment = HorizontalAlignment.Stretch,
@@ -52,21 +53,33 @@ public sealed partial class MainWindow
         _dataPanels = new BrowserWorkspace
         {
             HasInspector = false, BrowserContent = browser, PreviewContent = _assetContents,
-            InitialBrowserWidth = new GridLength(320), BrowserMinimumWidth = 200,
+            InitialBrowserWidth = new GridLength(420), BrowserMinimumWidth = 240,
             PreviewMinimumWidth = 400
         };
         _dataPanels.Initialize(Localization, "Data.Catalog", null, "Explore.Data");
         return _dataPanels;
     }
 
-    /// <summary>Retains original metadata serialization while replacing only the selected raw-byte dependency.</summary>
+    /// <summary>Presents exact catalog metadata while replacing only the selected raw-byte dependency.</summary>
     /// <param name="sender">The retained catalog list.</param>
     /// <param name="args">The native selection-change notification.</param>
-    private void OnCatalogSelectionChanged(object sender, SelectionChangedEventArgs args)
+    private void OnCatalogSelectionChanged(object? sender, EventArgs args)
     {
         if (_closed) return;
-        var entry = _catalog.SelectedItem as AssetCatalogEntry;
-        _metadata.Text = entry is null ? "" : JsonSerializer.Serialize(entry, MetadataJson);
+        var entry = _catalog.SelectedItem;
+        _metadata.Clear();
+        if (entry is not null && _dataSnapshot is { } snapshot && Workspace.Session.IsCurrent(snapshot))
+        {
+            try
+            {
+                _metadata.SetDocument(CatalogDocumentPreparation.Create(entry, snapshot),
+                    sourceCancellation: snapshot.CancellationToken);
+            }
+            catch (OperationCanceledException) when (snapshot.CancellationToken.IsCancellationRequested)
+            {
+                // The replacement source owns the next metadata publication.
+            }
+        }
         QueueDataContent(_dataSnapshot, entry);
         RefreshExtractionAvailability();
     }
@@ -75,8 +88,8 @@ public sealed partial class MainWindow
     private void ClearDataCatalog()
     {
         _dataSnapshot = null;
-        _catalog.ItemsSource = null;
-        _metadata.Text = "";
+        _catalog.SetSource(Array.Empty<AssetCatalogEntry>());
+        _metadata.Clear();
         QueueDataContent(null, null);
         RefreshExtractionAvailability();
     }
@@ -181,10 +194,13 @@ public sealed partial class MainWindow
         var cancellation = _dataRequest?.CancelAsync() ?? Task.CompletedTask;
         var retirement = _assetContents.DisposeAsync().AsTask();
         var extraction = DisposeExtractionAsync();
+        var catalog = _catalog.DisposeAsync().AsTask();
         List<Exception> failures = [];
-        try { await Task.WhenAll(_dataTransition, retirement, cancellation, extraction); }
+        try { await Task.WhenAll(_dataTransition, retirement, cancellation, extraction, catalog); }
         catch (Exception error) { failures.Add(error); }
         try { await RetireUnsubmittedOwnersAsync(); }
+        catch (Exception error) { failures.Add(error); }
+        try { _metadata.Dispose(); }
         catch (Exception error) { failures.Add(error); }
         _dataPanels?.Dispose();
         if (failures.Count > 0) throw new AggregateException("Catalog content cleanup failed.", failures);

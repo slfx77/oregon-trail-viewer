@@ -129,7 +129,7 @@ public sealed partial class MainWindow
     private void RefreshExtractionAvailability()
     {
         var idle = !_closed && !_lifetime.IsClosing && _extractionAction is null;
-        _extractOriginal.IsEnabled = idle && _catalog.SelectedItem is AssetCatalogEntry
+        _extractOriginal.IsEnabled = idle && _catalog.SelectedItem is not null
             && _dataSnapshot is { } snapshot && Workspace.Session.IsCurrent(snapshot);
         _replaceExtraction.IsEnabled = idle;
     }
