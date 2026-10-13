@@ -2,9 +2,9 @@
 
 ## Current route disposition — October 13
 
-This disposition extends primary OTV `6d91638` with exact Shared
-`15601f48` through the checked extraction and retained conversion-result changes
-described below. It records implementation and remaining work, not application
+This disposition extends primary OTV `8ff0462` with exact Shared
+`5c506e5a95fa3b8ac754387c9e16b25206d69e34` through hierarchical Assets table
+adoption, retaining the checked extraction and conversion-result changes below. It records implementation and remaining work, not application
 or program completion. The canonical `routes-otv.md/json` inventory remains the
 historical OTV `27b1e64e` / Shared `2d498be3` census; its counts, registration hashes
 and acceptance evidence are not a fresh survey of this source. Earlier sections
@@ -15,7 +15,7 @@ below retain their own source and receipt attribution.
 | Data, Assets, Settings; source open-file/open-folder/refresh | Persistent Shared shell, source toolbar, window services and one browser session. Maps is explicitly hidden. | No new destination is implied; unsupported actor, 3D, video, semantic-script and map capabilities remain out of OTV scope. |
 | Data browsing and inspection; CLI scan/inspect | Shared table search, sorting, sizing and copying; exact catalog metadata in `StructuredDetailsView`; original text/hex in `AssetContentView`. | Native interaction acceptance remains separate from implemented controls. |
 | Data original extraction; CLI extract | Registered `otv.extract`, Shared export presentation and retained source ownership. GUI offers focused or checked original extraction and overwrite. Shared checks remain independent of preview focus and Assets conversion intent; visible header checks preserve hidden entries. CLI retains repeated exact IDs and independent results. | All 21 focused extraction/selection/CLI cases pass. Full portable6/0 and Windows21/0 pass; native checkbox/extraction interaction remains pending. |
-| Assets categories/checks/search/List-Thumbnail/sort | Shared checks, visibility-only filtering, gallery, cache and workspace; category checkboxes still express conversion intent. | The hierarchical list retains local headers, sorting and fixed row columns. Shared table sizing/cell-copy adoption needs a hierarchy-aware adapter preserving sibling order, expansion, focus and checks. |
+| Assets categories/checks/search/List-Thumbnail/sort | Shared checks, visibility-only filtering, gallery, cache and workspace; category checkboxes still express conversion intent. The existing native hierarchy now borrows Shared table headers, resizing/autofit, indentation-aware sizing and cell copying. | Sibling comparison remains the original portable application policy; the native tree retains wrappers, expansion, focus and checks. Nine focused cases pass. Native alignment, recycling, copying and accessibility remain pending. |
 | Assets convert/cancel; CLI convert | Registered `otv.convert`, captured selection/options, Shared job ownership and existing grouped outputs. | GUI captures an explicit overwrite option before its picker and presents copied completed results through Shared table sorting, sizing and copying, with original source/output roots. Current portable and Windows Full builds pass (6/21 existing warnings, no errors); all 20 conversion/results/CLI cases pass without skips. Native completed/partial-result interaction remains unverified. |
 | Image, WAVE/MIDI and document previews; theme/language; CLI help/capabilities/preferences | Existing shared viewers, playback/session controls, documents and settings remain mounted with application format adapters. | Native acceptance, fidelity and performance limits below remain; this disposition does not repeat earlier component testing. |
 
@@ -29,6 +29,36 @@ result cases; native cancellation/close acceptance remains open. Staging cleanup
 keeps its prior behavior, including the possibility of replacing an execution
 exception when cleanup itself fails.
 
+
+### Hierarchical Assets table — October 13
+
+The existing TreeView now uses Shared `FileTableBehavior` with explicit hierarchy
+composition. The behavior cannot install a flat source or filter into the native
+tree. Header requests delegate sibling ordering to the application; rejected
+requests retain the previous indicator. The extracted comparer keeps nonempty
+branches first in both directions, numeric sizes, case-insensitive names/details
+and stable ties. Original source order and recursive conversion checks remain
+unchanged; thumbnail order still follows the displayed hierarchy.
+
+Shared owns localized headers, resize handles, realized-row autofit and cell
+copying. It accounts for native indentation in the leading column, releases
+unloaded row subscriptions and preserves column widths during navigation.
+The first composite cell copies its filename rather than its checkbox state.
+The application uses the platform TreeViewItem template with stretch alignment;
+no new source, selection, navigation or processing owner is introduced.
+
+All nine focused portable sibling-order/topology/check cases pass. The Full
+portable build passes 6 warnings/0 errors; the final settled-pin Windows build
+passes 558 warnings/0 errors after rebuilding dependencies, with no diagnostics
+in the changed source. Scoped post-build review found no remaining code issue.
+This does not clear preexisting dependency or repository diagnostic debt. Windows
+qualification is recorded in canonical
+`docs/validation/otv-hierarchical-table-20261013.json`; compilation is separate
+from the deferred native probe and actual application interaction. Native checks
+must include deeply indented rows at narrow widths, removing the deepest/final
+row, expand/collapse, column autofit/resize, cell copy, live labels, recycled
+checks, List/Thumbnail focus/scroll continuity and remount. The existing tree
+horizontal-scrolling policy remains; narrow/deep layout is not yet accepted.
 
 ### Checked originals and interrupted conversion results — October 13
 
