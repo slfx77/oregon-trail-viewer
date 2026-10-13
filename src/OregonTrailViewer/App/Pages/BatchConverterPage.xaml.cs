@@ -95,13 +95,8 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
         {
             ImagePreview.SetLocalization(window.Localization);
             PreviewPanels.Initialize(window.Localization, "Assets.Tree", null, "Assets");
-            if (!_browserInitialized)
-            {
-                BrowserFilters.InitializeSearch(window.Localization);
-                VisibilityFilters.Initialize(_browser.Types, window.Localization, "Assets.Visibility");
-                _browserInitialized = true;
-            }
         }
+        foreach (var tile in _thumbnailTiles.Values) tile.SetDisplayCatalog(strings);
     }
 
     /// <summary>Returns the existing category controls, including those whose flyout has never opened.</summary>
@@ -189,6 +184,8 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
         _browser.Changed -= OnBrowserChanged;
         var failures = new List<Exception>();
         Release(VisibilityFilters.Dispose, failures);
+        try { await DisposeThumbnailBrowserAsync(); }
+        catch (Exception exception) { failures.Add(exception); }
         Release(_browser.Dispose, failures);
         _treeNodes.Clear();
         _focusedNode = null;
@@ -257,6 +254,7 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
         _snapshot = snapshot;
         _scan = null;
         _focusedNode = null;
+        ResetThumbnailSource();
         _browser.Clear();
         _treeNodes.Clear();
         SetSourceText(SummaryText, string.Empty);
@@ -276,6 +274,7 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
         selection.Checks.Changed += OnChecksChanged;
         var scan = selection.Content.Scan;
         _scan = scan;
+        PrepareThumbnailSource(selection);
         GameFolderPathText.Text = scan.RootPath;
         SetLocalizedText(SummaryText, "Assets.ConvertibleCount", CountConvertible(scan.Root));
         PopulateTree();
@@ -301,7 +300,10 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
     /// <param name="args">The final changed-only state batch.</param>
     private void OnChecksChanged(object? sender, AssetChecksChangedEventArgs<ScanNode> args)
     {
-        if (ReferenceEquals(sender, CurrentSelection()?.Checks)) UpdateSelectionText();
+        if (!ReferenceEquals(sender, CurrentSelection()?.Checks)) return;
+        foreach (var change in args.Changes)
+            if (_thumbnailTiles.TryGetValue(change.Node, out var tile)) tile.RefreshExportCheck();
+        UpdateSelectionText();
     }
 
     /// <summary>Attaches original source nodes once; visibility changes reuse their native wrappers and expansion.</summary>
@@ -356,6 +358,7 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
                 FilesTree.RootNodes.Add(_treeNodes[root]);
             if (_focusedNode is not null && _browser.IsVisible(_focusedNode))
                 FilesTree.SelectedNode = _treeNodes[_focusedNode];
+            ApplyThumbnailProjection();
         }
         finally
         {
@@ -426,6 +429,7 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
                 CurrentSelection()?.ContainsCurrentNode(_snapshot!, focused) == true) return;
             if (_focusedNode is not null && _browser.Contains(_focusedNode) && !_browser.IsVisible(_focusedNode)) return;
             _focusedNode = null;
+            SynchronizeThumbnailFocus();
             CancelPreview();
             ClearPreview();
             return;
@@ -434,6 +438,7 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
         if (tvn.Content is not ScanNode node) return;
         if (!_browser.Contains(node) || ReferenceEquals(_focusedNode, node)) return;
         _focusedNode = node;
+        SynchronizeThumbnailFocus();
         await RunPageWorkAsync(() => UpdatePreviewAsync(node));
     }
 
