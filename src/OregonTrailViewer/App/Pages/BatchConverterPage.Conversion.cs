@@ -5,6 +5,7 @@ using OregonTrailViewer.Core.Localization;
 using OregonTrailViewer.Core.Operations;
 using OregonTrailViewer.Core.Presentation;
 using Slfx77.Multitool.Core.Browsing;
+using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Core.Operations;
 
 namespace OregonTrailViewer;
@@ -69,10 +70,12 @@ public sealed partial class BatchConverterPage
                     && jobId is { } expected && _conversionJobs.CurrentJobId == expected && _conversionJobs.IsRunning)
                     OnConversionProgress(update);
             });
-            request = new BatchConversionRequest(selected, outputRoot, options, progress, retainedResults.AddRange);
+            var stagingRetirement = new BatchConversionRetirement();
+            request = new BatchConversionRequest(selected, outputRoot, options, progress, retainedResults.AddRange,
+                stagingRetirement);
             _batchRequest = request;
             var plan = new SequentialOperationRequest<BatchConversionRequest, IReadOnlyList<ConversionResult>>([request]);
-            var completion = _conversionJobs.RunAsync(plan, lease, _shutdown.Token);
+            var completion = _conversionJobs.RunAsync(plan, new MediaInputOwner(stagingRetirement, lease), _shutdown.Token);
             lease = null; // Successful admission transfers ownership, including cancellation and failed cleanup accounting.
             ConversionResults.Clear();
             jobId = _conversionJobs.CurrentJobId;
@@ -148,7 +151,7 @@ public sealed partial class BatchConverterPage
     private static Exception BatchFailure(OperationJobResult<BatchConversionRequest, IReadOnlyList<ConversionResult>> result)
     {
         var failures = new[] { result.ExecutionFailure, result.CancellationFailure, result.CleanupFailure }
-            .OfType<Exception>().ToArray();
+            .OfType<Exception>().Distinct<Exception>(ReferenceEqualityComparer.Instance).ToArray();
         return failures.Length == 1 ? failures[0] : new AggregateException("Conversion job failed.", failures);
     }
 

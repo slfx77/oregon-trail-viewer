@@ -1,12 +1,33 @@
+using System.Runtime.ExceptionServices;
 using MeltySynth;
 using OregonTrailViewer.Core.Playback;
+using Slfx77.Multitool.Core.Media;
 
 namespace OregonTrailViewer.Core.Converters;
 
 /// <summary>Converts explicitly selected nodes with independent results and collision-safe output paths.</summary>
 public sealed class BatchConverter
 {
-    public BatchConverter(string outputRoot) => OutputRoot = Path.GetFullPath(outputRoot);
+    /// <summary>Names a secondary staging cleanup failure attached to the original execution failure.</summary>
+    public const string StagingCleanupFailureDataKey = "BatchConverter.StagingCleanupFailure";
+
+    /// <summary>Names the same unfinished Shared owner retained for explicit staging cleanup retry.</summary>
+    public const string StagingRetirementDataKey = "BatchConverter.StagingRetirement";
+
+    private readonly BatchConversionRetirement? _stagingRetirement;
+
+    /// <summary>Creates a reusable converter with an absolute destination root and unchanged output policy.</summary>
+    /// <param name="outputRoot">The caller-selected root resolved against the current directory.</param>
+    public BatchConverter(string outputRoot) : this(outputRoot, null) { }
+
+    /// <summary>Uses one opt-in retirement bridge already retained by the enclosing job's input owner.</summary>
+    /// <param name="outputRoot">The unchanged destination root.</param>
+    /// <param name="stagingRetirement">A single-execution bridge, or null for the reusable public converter contract.</param>
+    internal BatchConverter(string outputRoot, BatchConversionRetirement? stagingRetirement)
+    {
+        OutputRoot = Path.GetFullPath(outputRoot);
+        _stagingRetirement = stagingRetirement;
+    }
     public string OutputRoot { get; }
 
     /// <summary>Converts supplied nodes; checkbox state belongs to the caller and is not read here.</summary>
@@ -41,8 +62,8 @@ public sealed class BatchConverter
     /// Each observed chunk has fixed membership and retains the original borrowed source nodes. The caller must keep
     /// those nodes and the observer valid until this task finishes. Every identity sharing an installed output appears
     /// together, before another cancellation check. Observer exceptions stop processing without translation or retry.
-    /// No staged success is published. Existing staging cleanup still runs and can replace an execution exception
-    /// if cleanup itself fails.
+    /// No staged success is published. Failed staging cleanup preserves the execution exception and attaches its
+    /// secondary diagnostic and retry owner. Cleanup-only failures still fail the batch after confirmed output.
     /// </remarks>
     internal async Task<IReadOnlyList<ConversionResult>> RunAsync(IEnumerable<ScanNode> selected, ConversionOptions options,
         IProgress<ConversionProgress>? progress, Action<IReadOnlyList<ConversionResult>>? confirmedResults,
@@ -51,7 +72,7 @@ public sealed class BatchConverter
         ArgumentNullException.ThrowIfNull(selected);
         ArgumentNullException.ThrowIfNull(options);
         var items = selected.Where(n => n.IsConvertible).Distinct().ToArray();
-        return await Task.Run<IReadOnlyList<ConversionResult>>(() =>
+        return await Task.Run<IReadOnlyList<ConversionResult>>(async () =>
         {
             var results = new List<ConversionResult>(items.Length);
             var midiOptions = options.Midi ?? new MidiRenderOptions();
@@ -66,6 +87,8 @@ public sealed class BatchConverter
                     group.Key.ResourceLanguageId is { } language ? $"language-{language:x4}" : "default");
                 var stage = Path.Combine(Path.GetTempPath(), "OtvConvert-" + Guid.NewGuid().ToString("N"));
                 Directory.CreateDirectory(stage);
+                var stageOwner = new MediaInputOwner(new BatchConversionStage(stage, _stagingRetirement?.DeleteDirectory));
+                ExceptionDispatchInfo? executionFailure = null;
                 try
                 {
                     var pending = new List<ConversionResult>();
@@ -123,10 +146,20 @@ public sealed class BatchConverter
                         }
                     }
                 }
-                finally
+                catch (Exception failure)
                 {
-                    Directory.Delete(stage, true);
+                    executionFailure = ExceptionDispatchInfo.Capture(failure);
                 }
+                try { await stageOwner.DisposeAsync().ConfigureAwait(false); }
+                catch (Exception cleanupFailure)
+                {
+                    var failure = executionFailure?.SourceException ?? cleanupFailure;
+                    failure.Data[StagingRetirementDataKey] = stageOwner;
+                    _stagingRetirement?.Retain(cleanupFailure, stageOwner);
+                    if (executionFailure is null) throw;
+                    failure.Data[StagingCleanupFailureDataKey] = cleanupFailure;
+                }
+                executionFailure?.Throw();
             }
             progress?.Report(new ConversionProgress(items.Length, items.Length, null));
             return results;

@@ -18,7 +18,7 @@ apply to those recorded components, not a new combined acceptance run.
 | Data browsing and inspection; CLI scan/inspect | Shared table search, sorting, sizing and pointer/keyboard copying; exact catalog metadata in `StructuredDetailsView`; original text/hex in `AssetContentView`. | Resource interpretation and wider format fidelity remain application adapters; no further common presentation gap is identified by this handoff. | Search/sort, metadata and JSON copying, stale rows, native editor menus and table layout. |
 | Data original extraction; CLI extract | Registered `otv.extract`, Shared export presentation, focused or checked originals and overwrite. Checks are independent of preview focus and Assets conversion intent; visible header checks preserve hidden entries. CLI retains repeated exact IDs and independent results. | Original-byte access retains the source boundary above; selection and extraction adoption are implemented. | Hidden checks/focus, checkbox recycling, overwrite, ordinary failures and source replacement during jobs. |
 | Assets categories/checks/search/List-Thumbnail/sort | Shared checks, visibility-only filtering, gallery, cache and workspace. The native hierarchy borrows Shared headers, resizing/autofit, indentation-aware sizing and cell copying. | Original sibling ordering, hierarchy and conversion intent remain application policy. Thumbnail inputs are prepared before cache lookup; hits avoid rendering but still incur preparation. | Deep/narrow/RTL alignment, expansion, recycling, accessibility, mode-specific focus/scroll and remount. |
-| Assets convert/cancel; CLI convert | Registered `otv.convert`, captured selection/options, Shared job ownership and original grouped outputs. GUI overwrite and completed/confirmed partial results use Shared tables with captured source/output roots. | MIDI bank capture starts at execution after the picker. Existing staging cleanup can replace a primary execution exception if cleanup also fails. CLI JSON/default/exit behavior is unchanged. | Overwrite, grouped output, completed/partial result copying and cancellation/close after installed outputs. |
+| Assets convert/cancel; CLI convert | Registered `otv.convert`, captured selection/options, Shared job ownership and original grouped outputs. GUI overwrite and completed/confirmed partial results use Shared tables with captured source/output roots. | MIDI bank capture starts at execution after the picker. Staging retirement preserves primary failures and retains explicit cleanup ownership through cancellation; focused qualification is recorded below. CLI JSON/default/exit behavior is unchanged. | Overwrite, grouped output, completed/partial result copying and cancellation/close after installed outputs. |
 | Image and document previews | Shared image/document controls with application format adapters. | Synchronous decoder work, internal allocations and resource/palette/image fidelity remain. | Preview replacement, fitting, keyboard use and disposal. |
 | WAVE/MIDI preview, waveform and SF2/DLS selection | Shared transport, session and waveform controls; independent synthesis cursors; one captured bank per job; streamed SF2, cancellable DLS parsing and staged default-bank generation. | Whole DLS/sample-model/parsed-bank allocations, coarse metadata-builder cancellation, replay-based MIDI seek, public DLS Load reads, cache-lock waiting and separate bank/metadata publication remain. | Playback/seek/waveform, SF2 and DLS selection, cold/warm default cache, cancel/retry and shutdown. |
 | Theme/language; CLI help/capabilities/preferences | Shared settings and live localization remain mounted with existing CLI contracts. | Quality, licensing, platform and release gates below remain distinct from route adoption. | Light/Dark/High Contrast, live labels/flyouts, collapse/DPI and keyboard focus. |
@@ -35,9 +35,41 @@ its canceled/faulted status. Staged and unattempted items are never successful
 rows. Grouped CSV output, manifests, public overloads and CLI cancellation/exit
 behavior stay unchanged. The extraction/results receipt below records 20 focused
 conversion/result cases, including six retained-result cases; native
-cancellation/close acceptance remains open. Staging cleanup
-keeps its prior behavior, including the possibility of replacing an execution
-exception when cleanup itself fails.
+cancellation/close acceptance remains open.
+
+### Conversion staging retirement - October 13
+
+The component over OTV `045c251c` keeps the original execution or
+cancellation exception when deleting a private conversion stage also fails.
+The secondary failure and the same Shared retry owner are attached under
+`BatchConverter.StagingCleanupFailureDataKey` and `StagingRetirementDataKey`.
+A cleanup-only error still fails execution. Installed files and confirmed result
+groups remain intact; public reusable requests, CLI fields and exit policy do
+not change.
+
+The GUI composes a single-execution staging bridge before its existing source
+lease in Shared `MediaInputOwner`. Shared drains the job before retirement;
+the bridge reports the first observed cleanup error without an implicit retry,
+so `FailedInputOwner` retains the stage and source even when Shared classifies
+cooperative cancellation without retaining its exception. Existing page retry
+and shutdown paths then retry that owner explicitly. Directory deletion runs on
+a worker, including retries, and never targets installed output. Direct callers
+can retry the exception's retained stage owner independently.
+
+All 35 focused cases pass without skips, including five new cases for direct
+primary I/O/cancellation identity, cleanup-only failure while the stage remains,
+and registered Shared jobs retaining source leases and installed results until
+explicit cleanup succeeds. Full portable and Windows builds pass with 6 and
+21 existing warnings respectively and zero errors. These are isolated,
+one-node, no-restore builds with locked-mode properties; this component did not
+perform a fresh locked restore. Initial throwing-from-finally diagnostics were
+corrected by preserving the original exception with `ExceptionDispatchInfo` and
+propagating cleanup outcomes outside `finally`, without suppressions. The initial
+test console reports 35 passes, but its per-case report was accidentally
+overwritten by runner step metadata; the authentic successor CTRF supplies the
+qualified per-case evidence. Native cancellation, failure presentation and
+close/retry acceptance remain pending. The Shared pin is unchanged. Evidence:
+canonical `docs/validation/otv-staging-retirement-20261013.json`.
 
 
 ### Cancellable DLS parsing and default-bank publication - October 13

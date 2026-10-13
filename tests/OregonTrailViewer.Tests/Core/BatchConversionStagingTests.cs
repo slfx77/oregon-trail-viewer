@@ -1,0 +1,232 @@
+using OregonTrailViewer.Core;
+using OregonTrailViewer.Core.Browsing;
+using OregonTrailViewer.Core.Converters;
+using OregonTrailViewer.Core.Operations;
+using Slfx77.Multitool.Core.Media;
+using Slfx77.Multitool.Core.Operations;
+using Xunit;
+
+namespace OregonTrailViewer.Tests.Core;
+
+/// <summary>Checks primary failure identity, retained installed output and ordered staging/source cleanup.</summary>
+public sealed class BatchConversionStagingTests : IDisposable
+{
+    private readonly string _root = Path.Combine(Path.GetTempPath(), "OtvStageRetirement-" + Guid.NewGuid().ToString("N"));
+
+    /// <summary>Creates an isolated root for synthetic source and installed output files.</summary>
+    public BatchConversionStagingTests() => Directory.CreateDirectory(_root);
+
+    /// <summary>Removes fixtures after all workers and explicit staging retries have drained.</summary>
+    public void Dispose() => Directory.Delete(_root, true);
+
+    /// <summary>Failed cleanup cannot replace an observer failure or remove its already-confirmed output.</summary>
+    /// <param name="cancel">Whether the exact primary failure is cooperative cancellation.</param>
+    /// <returns>Original failure propagation followed by two explicit attempts on the same retained stage owner.</returns>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task PrimaryFailureRetainsItsIdentityAndInstalledOutput(bool cancel)
+    {
+        var token = TestContext.Current.CancellationToken;
+        var first = WaveNode("first.wav");
+        var second = WaveNode("second.wav");
+        var originalBytes = await File.ReadAllBytesAsync(first.FilePath, token);
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(token);
+        Exception primary = cancel ? new OperationCanceledException(cancellation.Token) : new IOException("Original observer failure.");
+        var deletion = new StageDeletion(1, 2);
+        var bridge = new BatchConversionRetirement(deletion.Delete);
+        var output = Path.Combine(_root, "output");
+        var receipts = new List<ConversionResult>();
+        Exception? failure = null;
+        try
+        {
+            failure = await Record.ExceptionAsync(() => new BatchConverter(output, bridge).RunAsync(
+                [first, second], new ConversionOptions(_root), null, group =>
+                {
+                    receipts.AddRange(group);
+                    if (cancel) cancellation.Cancel();
+                    throw primary;
+                }, cancellation.Token));
+
+            Assert.Same(primary, failure);
+            Assert.NotNull(failure);
+            Assert.Same(deletion.Failure, failure.Data[BatchConverter.StagingCleanupFailureDataKey]);
+            var owner = Assert.IsAssignableFrom<IAsyncDisposable>(failure.Data[BatchConverter.StagingRetirementDataKey]);
+            Assert.Equal(1, deletion.Attempts);
+            Assert.True(Directory.Exists(deletion.FailedPath));
+            var receipt = Assert.Single(receipts);
+            Assert.Same(first, receipt.Source);
+            Assert.True(receipt.Success);
+            Assert.Equal(receipt.OutputPath, Assert.Single(Directory.GetFiles(output, "*", SearchOption.AllDirectories)));
+            Assert.Equal(originalBytes, await File.ReadAllBytesAsync(receipt.OutputPath!, token));
+
+            Assert.Same(deletion.Failure, await Assert.ThrowsAsync<IOException>(() => RetireAsync(owner)));
+            Assert.True(Directory.Exists(deletion.FailedPath));
+            await owner.DisposeAsync();
+            await owner.DisposeAsync();
+            Assert.Equal(3, deletion.Attempts);
+            Assert.False(Directory.Exists(deletion.FailedPath));
+            Assert.Equal(originalBytes, await File.ReadAllBytesAsync(receipt.OutputPath!, token));
+        }
+        finally
+        {
+            deletion.FailuresRemaining = 0;
+            if (failure?.Data[BatchConverter.StagingRetirementDataKey] is IAsyncDisposable owner)
+                await owner.DisposeAsync();
+        }
+    }
+
+    /// <summary>Cleanup-only failure still fails registered execution after its installed output has been confirmed.</summary>
+    /// <returns>The original cleanup exception and a retry owner that never republishes the installed result.</returns>
+    [Fact]
+    public async Task CleanupOnlyFailureStillFailsAndKeepsConfirmedOutput()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var node = WaveNode("single.wav");
+        var bytes = await File.ReadAllBytesAsync(node.FilePath, token);
+        var deletion = new StageDeletion(1, 1, new DirectoryNotFoundException("A nested entry disappeared but the private stage remains."));
+        var bridge = new BatchConversionRetirement(deletion.Delete);
+        var receipts = new List<ConversionResult>();
+        var request = new BatchConversionRequest([node], Path.Combine(_root, "output"), new ConversionOptions(_root),
+            null, receipts.AddRange, bridge);
+        Exception? failure = null;
+        try
+        {
+            failure = await Record.ExceptionAsync(() => new OregonOperations().ExecuteAsync(request, token));
+
+            Assert.Same(deletion.Failure, failure);
+            Assert.NotNull(failure);
+            Assert.Null(failure.Data[BatchConverter.StagingCleanupFailureDataKey]);
+            var owner = Assert.IsAssignableFrom<IAsyncDisposable>(failure.Data[BatchConverter.StagingRetirementDataKey]);
+            var receipt = Assert.Single(receipts);
+            Assert.Same(node, receipt.Source);
+            Assert.True(receipt.Success);
+            Assert.Equal(bytes, await File.ReadAllBytesAsync(receipt.OutputPath!, token));
+            Assert.True(Directory.Exists(deletion.FailedPath));
+            await owner.DisposeAsync();
+            await owner.DisposeAsync();
+            Assert.Equal(2, deletion.Attempts);
+            Assert.False(Directory.Exists(deletion.FailedPath));
+            Assert.Single(receipts);
+        }
+        finally
+        {
+            deletion.FailuresRemaining = 0;
+            if (failure?.Data[BatchConverter.StagingRetirementDataKey] is IAsyncDisposable owner)
+                await owner.DisposeAsync();
+        }
+    }
+
+    /// <summary>The actual registry and job preserve failed staging ahead of the original source through cancellation or faults.</summary>
+    /// <param name="cancel">Whether the second group observes the job's cooperative token rather than a progress fault.</param>
+    /// <returns>Terminal accounting with a failed owner, followed by an explicit single cleanup retry and source release.</returns>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SharedJobRetainsFailedStageBeforeSourceLease(bool cancel)
+    {
+        var token = TestContext.Current.CancellationToken;
+        var first = WaveNode("first.wav");
+        var second = WaveNode("second.wav");
+        var bytes = await File.ReadAllBytesAsync(first.FilePath, token);
+        var replacement = Directory.CreateDirectory(Path.Combine(_root, "replacement")).FullName;
+        var output = Path.Combine(_root, "output");
+        await using var workspace = new ExploreWorkspace();
+        await workspace.OpenAsync(_root, cancellationToken: token);
+        var lease = workspace.Session.AcquireCurrent()!;
+        var deletion = new StageDeletion(2, 1);
+        var bridge = new BatchConversionRetirement(deletion.Delete);
+        var inputOwner = new MediaInputOwner(bridge, lease);
+        try
+        {
+            var source = (OregonAssetSource)lease.Snapshot.Source;
+            var content = await source.LoadAsync(token);
+            await using var jobs = new OwnedSequentialJob<BatchConversionRequest, IReadOnlyList<ConversionResult>>(new OregonOperations());
+            var primary = new IOException("Original second-group progress failure.");
+            var receipts = new List<ConversionResult>();
+            var progress = new ConverterCancellationProgress(value =>
+            {
+                if (!ReferenceEquals(value.Current, second)) return;
+                if (cancel) jobs.Cancel();
+                else throw primary;
+            });
+            var request = new BatchConversionRequest([first, second], output, new ConversionOptions(_root),
+                progress, receipts.AddRange, bridge);
+            var plan = new SequentialOperationRequest<BatchConversionRequest, IReadOnlyList<ConversionResult>>([request]);
+            var result = await jobs.RunAsync(plan, inputOwner, token);
+
+            Assert.Equal(OperationJobOutcome.Faulted, result.Outcome);
+            Assert.Equal(cancel, result.CancellationRequested);
+            if (cancel) Assert.Null(result.ExecutionFailure);
+            else Assert.Same(primary, result.ExecutionFailure);
+            Assert.Null(result.CancellationFailure);
+            Assert.Same(deletion.Failure, result.CleanupFailure);
+            Assert.Same(inputOwner, result.FailedInputOwner);
+            Assert.Equal(2, deletion.Attempts);
+            Assert.True(Directory.Exists(deletion.FailedPath));
+            var receipt = Assert.Single(receipts);
+            Assert.Same(first, receipt.Source);
+            Assert.True(receipt.Success);
+            Assert.Equal(receipt.OutputPath, Assert.Single(Directory.GetFiles(output, "*", SearchOption.AllDirectories)));
+            Assert.Equal(bytes, await File.ReadAllBytesAsync(receipt.OutputPath!, token));
+
+            await workspace.OpenAsync(replacement, cancellationToken: token);
+            Assert.Same(content, await source.LoadAsync(token));
+            await inputOwner.DisposeAsync();
+            await inputOwner.DisposeAsync();
+            Assert.Equal(3, deletion.Attempts);
+            Assert.False(Directory.Exists(deletion.FailedPath));
+            Assert.Throws<ObjectDisposedException>(() => { _ = source.LoadAsync(token); });
+            Assert.Equal(bytes, await File.ReadAllBytesAsync(receipt.OutputPath!, token));
+        }
+        finally
+        {
+            deletion.FailuresRemaining = 0;
+            await inputOwner.DisposeAsync();
+        }
+    }
+
+    /// <summary>Creates an original loose WAVE node with a stable physical source identity.</summary>
+    /// <param name="name">The source filename within the isolated fixture.</param>
+    /// <returns>The original converter node.</returns>
+    private ScanNode WaveNode(string name) => new(NodeKind.LooseWav, name,
+        HeaderFixtures.WriteWave(_root, name, 8000, 1, 8, 20));
+
+    /// <summary>Awaits exactly one fresh retirement attempt through the assertion runner's Task contract.</summary>
+    /// <param name="owner">The same retained owner whose next cleanup attempt is being asserted.</param>
+    /// <returns>Completion or the original failure of this retirement attempt.</returns>
+    private static async Task RetireAsync(IAsyncDisposable owner) => await owner.DisposeAsync();
+
+    /// <summary>Fails selected actual batch-stage deletions before performing the same recursive filesystem deletion.</summary>
+    /// <param name="failOnAttempt">The first deletion attempt that reports the retained failure.</param>
+    /// <param name="failures">The bounded number of deliberately unsuccessful attempts.</param>
+    /// <param name="failure">The exact simulated failure, or null for an ordinary I/O failure.</param>
+    private sealed class StageDeletion(int failOnAttempt, int failures, IOException? failure = null)
+    {
+        /// <summary>Gets the exact failure instance preserved by converter and job accounting.</summary>
+        internal IOException Failure { get; } = failure ?? new IOException("Synthetic staging cleanup failure.");
+
+        /// <summary>Gets the number of actual deletion attempts, excluding the bridge's first diagnostic report.</summary>
+        internal int Attempts { get; private set; }
+
+        /// <summary>Gets or sets remaining injected failures, allowing unconditional fixture cleanup after assertions.</summary>
+        internal int FailuresRemaining { get; set; } = failures;
+
+        /// <summary>Gets the exact private stage retained by the latest unsuccessful deletion attempt.</summary>
+        internal string? FailedPath { get; private set; }
+
+        /// <summary>Observes the exact owned stage and keeps its directory intact when cleanup fails.</summary>
+        /// <param name="path">The private path supplied by the production staging owner.</param>
+        internal void Delete(string path)
+        {
+            Attempts++;
+            if (Attempts >= failOnAttempt && FailuresRemaining > 0)
+            {
+                FailuresRemaining--;
+                FailedPath = path;
+                throw Failure;
+            }
+            Directory.Delete(path, true);
+        }
+    }
+}

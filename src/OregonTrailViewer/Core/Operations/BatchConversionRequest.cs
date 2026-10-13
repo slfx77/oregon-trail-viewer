@@ -29,6 +29,7 @@ public sealed class BatchConversionRequest
     /// <param name="options">Immutable overwrite and MIDI options with a source root resolved once to an absolute path.</param>
     /// <param name="progress">The original progress sink, retained without changing its dispatch behavior.</param>
     /// <param name="confirmedResults">An optional borrowed observer called synchronously on the conversion worker.</param>
+    /// <param name="stagingRetirement">An optional single-execution bridge composed into the job's input owner before admission.</param>
     /// <remarks>
     /// The observer must remain valid until execution finishes. Its immutable chunks retain the original borrowed
     /// nodes and contain only installed output or ordinary terminal failures. All identities sharing an installed
@@ -38,7 +39,8 @@ public sealed class BatchConversionRequest
     /// <exception cref="ArgumentNullException">The selection, options, or either path is null.</exception>
     /// <exception cref="ArgumentException">Either path cannot be resolved to an absolute path.</exception>
     internal BatchConversionRequest(IEnumerable<ScanNode> selected, string outputRoot, ConversionOptions options,
-        IProgress<ConversionProgress>? progress, Action<IReadOnlyList<ConversionResult>>? confirmedResults)
+        IProgress<ConversionProgress>? progress, Action<IReadOnlyList<ConversionResult>>? confirmedResults,
+        BatchConversionRetirement? stagingRetirement = null)
     {
         ArgumentNullException.ThrowIfNull(selected);
         ArgumentNullException.ThrowIfNull(options);
@@ -47,6 +49,7 @@ public sealed class BatchConversionRequest
         Selected = Array.AsReadOnly(selected.ToArray());
         Progress = progress;
         ConfirmedResults = confirmedResults;
+        StagingRetirement = stagingRetirement;
     }
 
     /// <summary>Gets the independent, read-only membership snapshot containing the original node references.</summary>
@@ -63,4 +66,7 @@ public sealed class BatchConversionRequest
 
     /// <summary>Gets the borrowed synchronous conversion-worker observer for immutable confirmed result chunks.</summary>
     internal Action<IReadOnlyList<ConversionResult>>? ConfirmedResults { get; }
+
+    /// <summary>Gets the opt-in job bridge; public and legacy requests remain reusable and do not own cleanup.</summary>
+    internal BatchConversionRetirement? StagingRetirement { get; }
 }
