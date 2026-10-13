@@ -17,7 +17,7 @@ public sealed class StringTableConverterTests
     {
         var bytes = BuildBlock([("Hello", true), ("", false), ("World!", true)]);
 
-        var strings = StringTableConverter.ParseStringBlock(bytes, 1);
+        var strings = StringTableConverter.ParseStringBlock(bytes, 1, StringTableLayout.Utf16Block16, TestContext.Current.CancellationToken);
 
         Assert.Equal(2, strings.Count);
         Assert.Equal((0, "Hello"), strings[0]);
@@ -29,7 +29,7 @@ public sealed class StringTableConverterTests
     {
         var bytes = BuildBlock([("First", true)]);
 
-        var strings = StringTableConverter.ParseStringBlock(bytes, 3);
+        var strings = StringTableConverter.ParseStringBlock(bytes, 3, StringTableLayout.Utf16Block16, TestContext.Current.CancellationToken);
 
         Assert.Single(strings);
         Assert.Equal(32, strings[0].Id);
@@ -41,7 +41,7 @@ public sealed class StringTableConverterTests
         var valid = BuildBlock([("Full", true)]);
         var truncated = valid[..6];
 
-        var strings = StringTableConverter.ParseStringBlock(truncated, 1);
+        var strings = StringTableConverter.ParseStringBlock(truncated, 1, StringTableLayout.Utf16Block16, TestContext.Current.CancellationToken);
 
         Assert.Empty(strings);
     }
@@ -52,7 +52,7 @@ public sealed class StringTableConverterTests
         // January + February + empty slot + March
         var bytes = BuildPascalBlock([("January", true), ("February", true), ("", false), ("March", true)]);
 
-        var strings = StringTableConverter.ParseStringBlock(bytes, 1, StringTableLayout.NePascalAscii);
+        var strings = StringTableConverter.ParseStringBlock(bytes, 1, StringTableLayout.NePascalAscii, TestContext.Current.CancellationToken);
 
         Assert.Equal(3, strings.Count);
         Assert.Equal((0, "January"), strings[0]);
@@ -66,7 +66,7 @@ public sealed class StringTableConverterTests
         // Length byte says 20 but only 3 payload bytes remain.
         var bytes = new byte[] { 20, (byte)'A', (byte)'B', (byte)'C' };
 
-        var strings = StringTableConverter.ParseStringBlock(bytes, 1, StringTableLayout.NePascalAscii);
+        var strings = StringTableConverter.ParseStringBlock(bytes, 1, StringTableLayout.NePascalAscii, TestContext.Current.CancellationToken);
 
         Assert.Empty(strings);
     }
@@ -76,7 +76,7 @@ public sealed class StringTableConverterTests
     {
         var bytes = BuildPascalBlock([("Entry", true)]);
 
-        var strings = StringTableConverter.ParseStringBlock(bytes, 3, StringTableLayout.NePascalAscii);
+        var strings = StringTableConverter.ParseStringBlock(bytes, 3, StringTableLayout.NePascalAscii, TestContext.Current.CancellationToken);
 
         Assert.Single(strings);
         Assert.Equal(32, strings[0].Id);

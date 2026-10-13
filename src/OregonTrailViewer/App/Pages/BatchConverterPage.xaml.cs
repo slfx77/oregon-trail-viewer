@@ -556,7 +556,7 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
     /// <param name="render">The existing game decoder, or null for a loose bitmap file.</param>
     /// <param name="snapshot">The exact leased source opening that produced this scan row.</param>
     /// <param name="cancellationToken">The linked source, selection and page lifetime.</param>
-    private async Task ShowImagePreviewAsync(ScanNode node, Action<ScanNode, Stream>? render,
+    private async Task ShowImagePreviewAsync(ScanNode node, Action<ScanNode, Stream, CancellationToken>? render,
         BrowserSnapshot snapshot, CancellationToken cancellationToken)
     {
         ShowImagePreview();

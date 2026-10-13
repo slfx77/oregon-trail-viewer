@@ -85,3 +85,34 @@ Shared code; it does not clear existing analyzer debt. The first consumer build
 started before its local pin update finished and could not resolve the two new
 APIs; the correctly pinned successor passes. Initial token-forwarding diagnostics
 and Shared disposal diagnostics were repaired before the final builds.
+
+## Converter cancellation and embedded WAVE adoption
+
+The next increment retains exact Shared `15601f48`. Embedded WAVE playback
+staging, gallery header inspection and conversion now consume the owning resource
+cursor instead of allocating another complete payload array. Shared retains the
+existing bounded staging and ordered retirement. PE names/languages and NE sector
+padding remain byte-exact. The compatibility byte-returning API remains available.
+
+Image, palette, text/CSV, manifest and loose-file converter overloads receive the
+existing request token. Batch conversion, structured documents, thumbnails and
+native image-preview delegates forward it. Resource capture and palette rows can
+stop cooperatively; image-library, icon-mask and native loose-WAVE copy calls are
+checked at their synchronous boundaries. Loose WAVE keeps native `File.Copy` and
+its original metadata, alias and overwrite behavior. Decoders can still allocate
+resource-sized arrays; this does not establish a total-memory bound.
+
+The unchanged batch staging preserves earlier installed outputs when a later
+source is canceled. Direct converter APIs retain their prior nontransactional
+output behavior. Output names, CSV encoding/grouping, palettes, frames, resource
+languages and CLI contracts remain. Nine existing test files only add cancellation
+tokens (48 calls); their assertions, inputs and fixture gating are unchanged.
+
+All 76 affected cases and four real-game NE conversion cases pass without skips,
+including ten new stream/cancellation cases. Release/Full Windows and final
+portable builds pass with 21 and six existing warnings respectively, zero errors
+and no introduced diagnostics. The initial 48 test-token findings have a passing
+successor. Scoped post-build WinUI review passes; no GUI was launched. Shared
+runtime/dependencies and the exact consumer pin are unchanged. Native interaction,
+quality, performance and platform/release acceptance remain open. The receipt is
+canonical `docs/validation/otv-converter-cancellation-20261013.json`.

@@ -32,7 +32,7 @@ public sealed class EmbeddedWaveConverterTests : IDisposable
             ResourceNameId = 0x09C4
         };
 
-        var result = EmbeddedWaveConverter.Convert(node, _outputRoot);
+        var result = EmbeddedWaveConverter.Convert(node, _outputRoot, TestContext.Current.CancellationToken);
 
         Assert.True(result.Success, result.Message);
         Assert.NotNull(result.OutputPath);
@@ -52,7 +52,7 @@ public sealed class EmbeddedWaveConverterTests : IDisposable
     public void Convert_WrongKind_Fails()
     {
         var node = new ScanNode(NodeKind.LooseBmp, "bogus", Path.Combine(_outputRoot, "nowhere.bmp"));
-        var result = EmbeddedWaveConverter.Convert(node, _outputRoot);
+        var result = EmbeddedWaveConverter.Convert(node, _outputRoot, TestContext.Current.CancellationToken);
         Assert.False(result.Success);
     }
 

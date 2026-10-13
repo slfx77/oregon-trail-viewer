@@ -1,3 +1,5 @@
+using Slfx77.Multitool.Core.IO;
+
 namespace OregonTrailViewer.Core.Converters;
 
 /// <summary>
@@ -10,9 +12,19 @@ namespace OregonTrailViewer.Core.Converters;
 public static class EmbeddedWaveConverter
 {
     public static ConversionResult Convert(ScanNode node, string outputRoot)
+        => Convert(node, outputRoot, default);
+
+    /// <summary>Copies the exact resource through bounded reads without allocating another complete payload.</summary>
+    /// <param name="node">The original embedded WAVE occurrence, including its language.</param>
+    /// <param name="outputRoot">The existing conversion output or batch staging root.</param>
+    /// <param name="cancellationToken">Cancels resource capture, copying and completion.</param>
+    /// <returns>The existing output path or ordinary per-item failure.</returns>
+    /// <exception cref="OperationCanceledException">The caller canceled the conversion.</exception>
+    public static ConversionResult Convert(ScanNode node, string outputRoot, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(node);
         ArgumentException.ThrowIfNullOrEmpty(outputRoot);
+        cancellationToken.ThrowIfCancellationRequested();
 
         if (node.Kind != NodeKind.EmbeddedWav)
         {
@@ -26,22 +38,31 @@ public static class EmbeddedWaveConverter
 
         try
         {
-            using var module = ResourceContainer.Load(node.FilePath, node.ResourceLanguageId);
-            var bytes = module.LoadResourceBytesById(node.ResourceIdentity!.Value);
+            using var input = OpenRead(node, cancellationToken);
+            using var cursor = new BorrowedReadOnlyRangeStream(input, 0, input.Length, cancellationToken);
             var container = OutputPathNames.ContainerKey(node.FilePath);
             var outDir = Path.Combine(outputRoot, "audio", container);
             Directory.CreateDirectory(outDir);
             var outPath = Path.Combine(outDir, $"wav_{OutputPathNames.ResourceKey(node)}.wav");
-            File.WriteAllBytes(outPath, bytes);
+            using (var destination = File.Create(outPath)) cursor.CopyTo(destination, 65536);
+            cancellationToken.ThrowIfCancellationRequested();
             return ConversionResult.Ok(node, outPath);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (!ResourceContainer.HasPendingRetirement(ex) &&
+            (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested))
         {
             return ConversionResult.Fail(node, ex.Message);
         }
     }
 
     public static byte[] LoadBytes(ScanNode node)
+        => LoadBytes(node, default);
+
+    /// <summary>Retains the compatibility byte API while allowing resource preparation to be canceled.</summary>
+    /// <param name="node">The original embedded WAVE occurrence.</param>
+    /// <param name="cancellationToken">Cancels capture and publication of the copied payload.</param>
+    /// <returns>An independent array with the original resource bytes, including allocation padding.</returns>
+    public static byte[] LoadBytes(ScanNode node, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(node);
         if (node.Kind != NodeKind.EmbeddedWav)
@@ -54,7 +75,23 @@ public static class EmbeddedWaveConverter
             throw new InvalidOperationException("Missing resource type/name ids");
         }
 
-        using var module = ResourceContainer.Load(node.FilePath, node.ResourceLanguageId);
-        return module.LoadResourceBytesById(node.ResourceIdentity!.Value);
+        using var module = ResourceContainer.Load(node.FilePath, node.ResourceLanguageId, cancellationToken);
+        var bytes = module.LoadResourceBytesById(node.ResourceIdentity!.Value);
+        cancellationToken.ThrowIfCancellationRequested();
+        return bytes;
+    }
+
+    /// <summary>Transfers a captured WAVE resource and its module through one owning read-only stream.</summary>
+    /// <param name="node">The original embedded occurrence; no format or sample conversion occurs.</param>
+    /// <param name="cancellationToken">Cancels capture and admission; subsequent reads use their own tokens.</param>
+    /// <returns>A caller-owned cursor that retires the module after the cursor closes.</returns>
+    /// <exception cref="InvalidOperationException">The node kind or resource identity is invalid.</exception>
+    public static Stream OpenRead(ScanNode node, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(node);
+        if (node.Kind != NodeKind.EmbeddedWav) throw new InvalidOperationException("Not an embedded WAV");
+        if (node.ResourceIdentity is not { } identity)
+            throw new InvalidOperationException("Missing resource type/name ids");
+        return ResourceContainer.OpenRead(node.FilePath, identity, cancellationToken);
     }
 }

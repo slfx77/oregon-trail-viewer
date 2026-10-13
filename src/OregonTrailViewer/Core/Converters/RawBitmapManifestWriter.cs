@@ -31,20 +31,33 @@ namespace OregonTrailViewer.Core.Converters;
 /// </summary>
 public static class RawBitmapManifestWriter
 {
-    public static string Write(string containerPath, string outputRoot, ushort? languageId = null)
+    /// <summary>Writes the original per-container CSV with the existing optional language selection.</summary>
+    public static string Write(string containerPath, string outputRoot, ushort? languageId = null) =>
+        Write(containerPath, outputRoot, languageId, default);
+
+    /// <summary>Writes the original manifest while canceling resource capture, classification and CSV row processing.</summary>
+    /// <param name="containerPath">The original PE or NE resource container.</param>
+    /// <param name="outputRoot">The existing directory for the manifest CSV.</param>
+    /// <param name="languageId">The same preferred resource language used by the existing manifest selection.</param>
+    /// <param name="cancellationToken">Cancels preparation and checks between synchronous output operations.</param>
+    /// <returns>The unchanged manifest output path.</returns>
+    public static string Write(string containerPath, string outputRoot, ushort? languageId,
+        CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrEmpty(containerPath);
         ArgumentException.ThrowIfNullOrEmpty(outputRoot);
+        cancellationToken.ThrowIfCancellationRequested();
 
-        using var module = ResourceContainer.Load(containerPath, languageId);
+        using var module = ResourceContainer.Load(containerPath, languageId, cancellationToken);
         var registry = module.Format == ContainerFormat.Ne
             ? NeRawBitmapRegistry.Instance
             : PeRawBitmapRegistry.Instance;
         var entries = module.EnumerateResources().GroupBy(e => (e.Type, e.Name))
             .Select(group => group.OrderBy(e => LanguageRank(e.LanguageId, languageId))
                 .ThenBy(e => e.LanguageId).First()).ToArray();
+        cancellationToken.ThrowIfCancellationRequested();
 
-        var descriptorReferencedIds = CollectDescriptorReferencedIds(module, entries);
+        var descriptorReferencedIds = CollectDescriptorReferencedIds(module, entries, cancellationToken);
         var rcdataEntries = entries
             .Where(e => !e.Type.IsName && !e.Name.IsName && e.Type.Id == PeResources.RtRcData)
             .OrderBy(e => e.Name.Id)
@@ -53,28 +66,38 @@ public static class RawBitmapManifestWriter
             .Where(e => !e.Type.IsName && e.Name.IsName && e.Type.Id == PeResources.RtRcData)
             .OrderBy(e => e.Name.Name, StringComparer.OrdinalIgnoreCase)
             .ToList();
+        cancellationToken.ThrowIfCancellationRequested();
 
         var container = OutputPathNames.ContainerKey(containerPath);
         Directory.CreateDirectory(outputRoot);
+        cancellationToken.ThrowIfCancellationRequested();
         var outPath = Path.Combine(outputRoot, $"manifest_{container}.csv");
 
         using var writer = new StreamWriter(outPath, false, new UTF8Encoding(true));
+        cancellationToken.ThrowIfCancellationRequested();
         writer.WriteLine("resource_id,slug,category,status,dimensions,size_bytes");
 
         foreach (var entry in rcdataEntries)
         {
-            var row = ClassifyEntry(module, entry, registry, descriptorReferencedIds);
+            cancellationToken.ThrowIfCancellationRequested();
+            var row = ClassifyEntry(module, entry, registry, descriptorReferencedIds, cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
             writer.WriteLine(string.Create(CultureInfo.InvariantCulture,
                 $"0x{entry.Name.Id:X4},{CsvEscape(row.Slug)},{CsvEscape(row.Category)},{row.Status},{row.Dimensions},{row.SizeBytes}"));
         }
 
         foreach (var entry in namedRcdataEntries)
         {
-            var row = ClassifyNamedEntry(module, entry, registry);
+            cancellationToken.ThrowIfCancellationRequested();
+            var row = ClassifyNamedEntry(module, entry, registry, cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
             writer.WriteLine(string.Create(CultureInfo.InvariantCulture,
                 $"{CsvEscape(entry.Name.Name ?? string.Empty)},{CsvEscape(row.Slug)},{CsvEscape(row.Category)},{row.Status},{row.Dimensions},{row.SizeBytes}"));
         }
 
+        cancellationToken.ThrowIfCancellationRequested();
+        writer.Flush();
+        cancellationToken.ThrowIfCancellationRequested();
         return outPath;
     }
 
@@ -84,12 +107,21 @@ public static class RawBitmapManifestWriter
         return actual == 0 ? 1 : 2;
     }
 
+    /// <summary>Preserves named-resource registry classification and its original byte-count source.</summary>
+    /// <param name="module">The original module and selected language.</param>
+    /// <param name="entry">The exact named resource occurrence.</param>
+    /// <param name="registry">The existing format-specific image registry.</param>
+    /// <param name="cancellationToken">Checks both sides of the synchronous resource read.</param>
+    /// <returns>The unchanged named-resource manifest fields.</returns>
     private static ManifestRow ClassifyNamedEntry(
         IResourceContainer module,
         ResourceEntry entry,
-        IRawBitmapRegistry registry)
+        IRawBitmapRegistry registry,
+        CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var size = (uint)module.LoadResourceBytesById(entry).Length;
+        cancellationToken.ThrowIfCancellationRequested();
         if (registry.TryGet(entry.Name.Name ?? string.Empty, out var def))
         {
             var status = def.IsUnreferenced ? "cut_content" : "registered";
@@ -102,37 +134,56 @@ public static class RawBitmapManifestWriter
         return new ManifestRow("", "", "unknown", "", size);
     }
 
+    /// <summary>Collects the same readable descriptor targets without treating cancellation as malformed input.</summary>
+    /// <param name="module">The selected original module.</param>
+    /// <param name="entries">The same language-resolved resource enumeration.</param>
+    /// <param name="cancellationToken">Cancels descriptor traversal and checks after each resource read.</param>
+    /// <returns>The original set of positive bitmap references.</returns>
     private static HashSet<ushort> CollectDescriptorReferencedIds(
-        IResourceContainer module, IReadOnlyList<ResourceEntry> entries)
+        IResourceContainer module, IReadOnlyList<ResourceEntry> entries, CancellationToken cancellationToken)
     {
         var referenced = new HashSet<ushort>();
         foreach (var entry in entries)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (entry.Type.IsName || entry.Name.IsName) continue;
             if (entry.Type.Id != PeResources.PositionedBitmapType) continue;
             try
             {
                 var bytes = module.LoadResource(entry.Type.Id, entry.Name.Id);
+                cancellationToken.ThrowIfCancellationRequested();
                 if (bytes.Length < 10) continue;
                 var bitmapId = (short)(bytes[8] | (bytes[9] << 8));
                 if (bitmapId > 0) referenced.Add((ushort)bitmapId);
             }
-            catch
+            catch (Exception error) when (!ResourceContainer.HasPendingRetirement(error)
+                                          && !(error is OperationCanceledException && cancellationToken.IsCancellationRequested))
             {
                 // Skip unreadable descriptors — they don't pin a target.
             }
         }
 
+        cancellationToken.ThrowIfCancellationRequested();
         return referenced;
     }
 
+    /// <summary>Preserves numeric-resource classification order and checks cancellation around existing probes.</summary>
+    /// <param name="module">The original module and selected language.</param>
+    /// <param name="entry">The numeric resource occurrence.</param>
+    /// <param name="registry">The existing format-specific image registry.</param>
+    /// <param name="descriptorReferencedIds">The original readable descriptor targets.</param>
+    /// <param name="cancellationToken">Cancels between synchronous resource metadata and content probes.</param>
+    /// <returns>The unchanged numeric-resource manifest fields.</returns>
     private static ManifestRow ClassifyEntry(
         IResourceContainer module,
         ResourceEntry entry,
         IRawBitmapRegistry registry,
-        HashSet<ushort> descriptorReferencedIds)
+        HashSet<ushort> descriptorReferencedIds,
+        CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var size = module.GetResourceSize(entry);
+        cancellationToken.ThrowIfCancellationRequested();
 
         if (descriptorReferencedIds.Contains(entry.Name.Id))
         {
@@ -155,7 +206,9 @@ public static class RawBitmapManifestWriter
             return new ManifestRow("wave_audio_support_flag", "Audio control", "control", "", size);
         }
 
-        if (GameFolderScanner.IsRiffWaveResource(module, entry))
+        var isWave = GameFolderScanner.IsRiffWaveResource(module, entry);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (isWave)
         {
             return new ManifestRow("", "", "wav", "", size);
         }
@@ -167,7 +220,10 @@ public static class RawBitmapManifestWriter
             return new ManifestRow(known.Slug, known.Category, "text", "", size);
         }
 
-        if (GameFolderScanner.IsLikelyTextResource(module, entry))
+        cancellationToken.ThrowIfCancellationRequested();
+        var isText = GameFolderScanner.IsLikelyTextResource(module, entry);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (isText)
         {
             return new ManifestRow("", "", "text", "", size);
         }

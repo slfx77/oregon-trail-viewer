@@ -16,7 +16,7 @@ internal static class ImagePreviewDecoder
     /// <param name="cancellationToken">The caller's source, selection and shutdown cancellation.</param>
     /// <returns>A complete UI-thread bitmap with premultiplied BGRA pixels.</returns>
     internal static async Task<WriteableBitmap> DecodeAsync(
-        ScanNode node, Action<ScanNode, Stream>? render, CancellationToken cancellationToken)
+        ScanNode node, Action<ScanNode, Stream, CancellationToken>? render, CancellationToken cancellationToken)
     {
         await using Stream stream = render is null
             ? new FileStream(node.FilePath, FileMode.Open, FileAccess.Read, FileShare.Read,
@@ -38,13 +38,13 @@ internal static class ImagePreviewDecoder
     /// <param name="render">The current game-specific PNG renderer.</param>
     /// <param name="cancellationToken">Cancellation checked before and after synchronous game decoding.</param>
     /// <returns>A seekable PNG stream transferred to the awaiting decode operation.</returns>
-    private static MemoryStream Render(ScanNode node, Action<ScanNode, Stream> render, CancellationToken cancellationToken)
+    private static MemoryStream Render(ScanNode node, Action<ScanNode, Stream, CancellationToken> render, CancellationToken cancellationToken)
     {
         var stream = new MemoryStream();
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
-            render(node, stream);
+            render(node, stream, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
             stream.Position = 0;
             return stream;

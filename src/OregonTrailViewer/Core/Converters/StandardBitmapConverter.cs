@@ -13,10 +13,19 @@ namespace OregonTrailViewer.Core.Converters;
 /// </summary>
 public static class StandardBitmapConverter
 {
-    public static ConversionResult Convert(ScanNode node, string outputRoot)
+    /// <summary>Converts the original resource with the existing output policy and no cancellation request.</summary>
+    public static ConversionResult Convert(ScanNode node, string outputRoot) => Convert(node, outputRoot, default);
+
+    /// <summary>Preserves the original PNG output while allowing cancellation during resource preparation and rendering.</summary>
+    /// <param name="node">The original image resource and language.</param>
+    /// <param name="outputRoot">The existing conversion output root.</param>
+    /// <param name="cancellationToken">Cancels resource preparation and checks around image decoding and PNG encoding.</param>
+    /// <returns>The unchanged output result; requested cancellation and pending resource retirement propagate.</returns>
+    public static ConversionResult Convert(ScanNode node, string outputRoot, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(node);
         ArgumentException.ThrowIfNullOrEmpty(outputRoot);
+        cancellationToken.ThrowIfCancellationRequested();
 
         if (node.Kind != NodeKind.StandardBitmap)
         {
@@ -25,47 +34,79 @@ public static class StandardBitmapConverter
 
         try
         {
-            using var image = RenderImage(node);
+            using var image = RenderImage(node, cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
             var container = OutputPathNames.ContainerKey(node.FilePath);
             var outDir = Path.Combine(outputRoot, "images", container);
             Directory.CreateDirectory(outDir);
             var outPath = Path.Combine(outDir,
                 $"dib_{node.ResourceNameId:x4}.png");
 
+            cancellationToken.ThrowIfCancellationRequested();
             image.Save(outPath);
+            cancellationToken.ThrowIfCancellationRequested();
             return ConversionResult.Ok(node, outPath);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (!ResourceContainer.HasPendingRetirement(ex)
+                                   && !(ex is OperationCanceledException && cancellationToken.IsCancellationRequested))
         {
             return ConversionResult.Fail(node, ex.Message);
         }
     }
 
-    public static void RenderToPngStream(ScanNode node, Stream destination)
+    /// <summary>Writes the original PNG to a caller-owned destination without a cancellation request.</summary>
+    public static void RenderToPngStream(ScanNode node, Stream destination) =>
+        RenderToPngStream(node, destination, default);
+
+    /// <summary>Writes the original PNG to a borrowed destination with cancellation during preparation and rendering.</summary>
+    /// <param name="node">The original image resource and language.</param>
+    /// <param name="destination">The caller-owned PNG destination.</param>
+    /// <param name="cancellationToken">Cancels resource preparation and checks both sides of synchronous encoding.</param>
+    public static void RenderToPngStream(ScanNode node, Stream destination, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(node);
         ArgumentNullException.ThrowIfNull(destination);
+        cancellationToken.ThrowIfCancellationRequested();
         if (node.Kind != NodeKind.StandardBitmap)
         {
             throw new InvalidOperationException("Not a standard bitmap");
         }
 
-        using var image = RenderImage(node);
+        using var image = RenderImage(node, cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
         image.SaveAsPng(destination);
+        cancellationToken.ThrowIfCancellationRequested();
     }
 
-    private static Image<Rgba32> RenderImage(ScanNode node)
+    /// <summary>Decodes the original resource while retaining its module through all image preparation.</summary>
+    /// <param name="node">The original resource identity and decoding metadata.</param>
+    /// <param name="cancellationToken">Cancels module capture and checks around synchronous resource decoding.</param>
+    /// <returns>The caller-owned decoded image.</returns>
+    private static Image<Rgba32> RenderImage(ScanNode node, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if (node.ResourceNameId is not int nameId)
         {
             throw new InvalidOperationException("Missing resource name id");
         }
 
-        using var module = ResourceContainer.Load(node.FilePath, node.ResourceLanguageId);
+        using var module = ResourceContainer.Load(node.FilePath, node.ResourceLanguageId, cancellationToken);
         var dib = module.LoadResource(PeResources.RtBitmap, (ushort)nameId);
+        cancellationToken.ThrowIfCancellationRequested();
         var bmpBytes = PrependFileHeader(dib);
+        cancellationToken.ThrowIfCancellationRequested();
         using var ms = new MemoryStream(bmpBytes);
-        return Image.Load<Rgba32>(ms);
+        var image = Image.Load<Rgba32>(ms);
+        try
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            return image;
+        }
+        catch
+        {
+            image.Dispose();
+            throw;
+        }
     }
 
     private static byte[] PrependFileHeader(byte[] dib)

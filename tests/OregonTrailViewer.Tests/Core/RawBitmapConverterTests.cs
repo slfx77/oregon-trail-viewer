@@ -33,7 +33,7 @@ public sealed class RawBitmapConverterTests : IDisposable
             BitmapHeight = 306
         };
 
-        var result = RawBitmapConverter.Convert(node, _outputRoot);
+        var result = RawBitmapConverter.Convert(node, _outputRoot, TestContext.Current.CancellationToken);
 
         Assert.True(result.Success, result.Message);
         Assert.NotNull(result.OutputPath);
@@ -56,7 +56,7 @@ public sealed class RawBitmapConverterTests : IDisposable
             BitmapHeight = 228
         };
 
-        var result = RawBitmapConverter.Convert(node, _outputRoot);
+        var result = RawBitmapConverter.Convert(node, _outputRoot, TestContext.Current.CancellationToken);
 
         Assert.True(result.Success, result.Message);
         Assert.True(new FileInfo(result.OutputPath!).Length > 1_000,
@@ -79,7 +79,7 @@ public sealed class RawBitmapConverterTests : IDisposable
             BitmapHeight = 43
         };
 
-        var result = RawBitmapConverter.Convert(node, _outputRoot);
+        var result = RawBitmapConverter.Convert(node, _outputRoot, TestContext.Current.CancellationToken);
 
         Assert.True(result.Success, result.Message);
         Assert.True(new FileInfo(result.OutputPath!).Length > 500,
@@ -98,7 +98,7 @@ public sealed class RawBitmapConverterTests : IDisposable
             ResourceNameId = 0xFFFE
         };
 
-        var result = RawBitmapConverter.Convert(node, _outputRoot);
+        var result = RawBitmapConverter.Convert(node, _outputRoot, TestContext.Current.CancellationToken);
 
         Assert.False(result.Success);
     }

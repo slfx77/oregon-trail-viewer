@@ -97,7 +97,7 @@ public sealed class NeSampleSmokeTests
         Directory.CreateDirectory(outputRoot);
         try
         {
-            var result = EmbeddedWaveConverter.Convert(wavNode, outputRoot);
+            var result = EmbeddedWaveConverter.Convert(wavNode, outputRoot, TestContext.Current.CancellationToken);
             Assert.True(result.Success, result.Message);
             var bytes = File.ReadAllBytes(result.OutputPath!);
             Assert.True(bytes.Length > 44);
@@ -138,7 +138,7 @@ public sealed class NeSampleSmokeTests
         Directory.CreateDirectory(outputRoot);
         try
         {
-            var result = StringTableConverter.Convert(firstStringBlock, outputRoot);
+            var result = StringTableConverter.Convert(firstStringBlock, outputRoot, TestContext.Current.CancellationToken);
             Assert.True(result.Success, result.Message);
             var csv = File.ReadAllText(result.OutputPath!);
             // The first RT_STRING block in OREGON.EXE starts with month names.
@@ -170,7 +170,7 @@ public sealed class NeSampleSmokeTests
         Directory.CreateDirectory(outputRoot);
         try
         {
-            var result = IconConverter.Convert(iconNode, outputRoot);
+            var result = IconConverter.Convert(iconNode, outputRoot, TestContext.Current.CancellationToken);
             Assert.True(result.Success, result.Message);
             Assert.True(new FileInfo(result.OutputPath!).Length > 0);
         }
@@ -199,7 +199,7 @@ public sealed class NeSampleSmokeTests
         Directory.CreateDirectory(outputRoot);
         try
         {
-            var result = CursorConverter.Convert(cursorNode, outputRoot);
+            var result = CursorConverter.Convert(cursorNode, outputRoot, TestContext.Current.CancellationToken);
             Assert.True(result.Success, result.Message);
             Assert.True(new FileInfo(result.OutputPath!).Length > 0);
         }
