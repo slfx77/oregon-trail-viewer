@@ -15,7 +15,9 @@ using Slfx77.Multitool.Core.Localization;
 using Slfx77.Multitool.Core.Playback;
 using Slfx77.Multitool.WinUI.Layout;
 using Slfx77.Multitool.WinUI.Playback;
+using Slfx77.Multitool.WinUI.Tables;
 using Slfx77.Multitool.WinUI.Workflows;
+using DisplayLocalization = Slfx77.Multitool.WinUI.Localization.Localization;
 
 namespace OregonTrailViewer;
 
@@ -47,7 +49,7 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
     private bool _disposed;
     private Task? _disposeTask;
     private readonly HashSet<Task> _pageWork = [];
-    private SortColumn _sortColumn = SortColumn.Name;
+    private ScanNodeSortColumn _sortColumn = ScanNodeSortColumn.Name;
     private bool _sortDescending;
 
     public BatchConverterPage()
@@ -83,9 +85,28 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
         _windowServices = services;
         _isWindowClosing = isClosing;
         ConversionResults.Initialize(services.Localization);
+        InitializeTreeTable(services);
         RefreshLocalization(_strings);
         SetLocalizedText(PreviewTitleText, "Preview.Title");
         UpdateSelectionText();
+    }
+
+    /// <summary>Shares native sizing, cell copying and sort presentation while the page retains its hierarchy.</summary>
+    /// <param name="services">The original window's borrowed presentation and localization services.</param>
+    private void InitializeTreeTable(IWindowWorkflowServices services)
+    {
+        var localization = services.Localization;
+        DisplayLocalization.SetContext(TreeTable, localization);
+        localization.Bind(NameHeaderButton, ContentControl.ContentProperty, "Assets.Name");
+        localization.Bind(DetailsHeaderButton, ContentControl.ContentProperty, "Assets.Details");
+        localization.Bind(SizeHeaderButton, ContentControl.ContentProperty, "Assets.Size");
+        localization.Bind(NameHeaderButton, AutomationProperties.NameProperty, "Assets.Name");
+        localization.Bind(DetailsHeaderButton, AutomationProperties.NameProperty, "Assets.Details");
+        localization.Bind(SizeHeaderButton, AutomationProperties.NameProperty, "Assets.Size");
+        FileTableBehavior.SetHeader(TreeTable, TreeHeaders);
+        FileTableBehavior.SetTreeView(TreeTable, FilesTree);
+        FileTableBehavior.SetIsEnabled(TreeTable, true);
+        FileTableBehavior.SetSortRequestedHandler(TreeTable, SortTreeSiblings, "Content.DisplayName", ascending: true);
     }
 
     /// <summary>Refreshes existing controls and retained messages without changing tree, checkbox or player state.</summary>
@@ -110,12 +131,12 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
         }
         SetCaption(SelectAllButton, "Assets.SelectAll");
         SetCaption(DeselectAllButton, "Assets.DeselectAll");
-        SetLocalizedText(NameHeaderText, "Assets.Name");
-        SetLocalizedText(DetailsHeaderText, "Assets.Details");
-        SetLocalizedText(SizeHeaderText, "Assets.Size");
-        SetAccessibility(NameHeaderButton, "Assets.Name", "Assets.Sort.Name");
-        SetAccessibility(DetailsHeaderButton, "Assets.Details", "Assets.Sort.Detail");
-        SetAccessibility(SizeHeaderButton, "Assets.Size", "Assets.Sort.Size");
+        if (_windowServices is null)
+        {
+            SetCaption(NameHeaderButton, "Assets.Name");
+            SetCaption(DetailsHeaderButton, "Assets.Details");
+            SetCaption(SizeHeaderButton, "Assets.Size");
+        }
         SetAccessibility(DocumentPreview, "Preview.Title", "Assets.DocumentPreview");
         SetLocalizedText(PreviewPlaceholder, "Preview.Empty");
         SetCaption(CancelConvertButton, "Batch.Cancel");
@@ -220,6 +241,7 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
         BrowserFilters.SearchChanged -= OnSearchChanged;
         _browser.Changed -= OnBrowserChanged;
         var failures = new List<Exception>();
+        Release(() => FileTableBehavior.SetIsEnabled(TreeTable, false), failures);
         Task? nativeRetirement = null;
         Task? batchRetirement = null;
         _batchCancellationRequested = true;
@@ -839,83 +861,28 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
     private static int CountConvertible(ScanNode root) =>
         root.Descendants().Count(n => n.IsConvertible) + (root.IsConvertible ? 1 : 0);
 
-    private void SortHeader_Click(object sender, RoutedEventArgs e)
+    /// <summary>Applies Shared's requested order independently to each visible set of original siblings.</summary>
+    /// <param name="property">The invariant native TreeViewNode property path supplied by the selected header.</param>
+    /// <param name="ascending">Whether that header requests ascending order within the existing structural groups.</param>
+    /// <returns>True when the current page accepted the known sort key without replacing the native tree source.</returns>
+    private bool SortTreeSiblings(string property, bool ascending)
     {
-        if (sender is not Button btn || btn.Tag is not string tag) return;
-        if (!Enum.TryParse<SortColumn>(tag, out var col)) return;
-
-        if (_sortColumn == col)
+        if (IsWindowClosing) return false;
+        ScanNodeSortColumn? column = property switch
         {
-            _sortDescending = !_sortDescending;
-        }
-        else
-        {
-            _sortColumn = col;
-            _sortDescending = false;
-        }
-
+            "Content.DisplayName" => ScanNodeSortColumn.Name,
+            "Content.Detail" => ScanNodeSortColumn.Detail,
+            "Content.SizeBytes" => ScanNodeSortColumn.Size,
+            _ => null
+        };
+        if (column is null) return false;
+        _sortColumn = column.Value;
+        _sortDescending = !ascending;
         ApplyBrowserProjection();
-        UpdateSortIndicators();
+        return true;
     }
 
+    /// <summary>Creates the portable original sibling-order policy for both native tree and thumbnail projection.</summary>
+    /// <returns>The comparer using the current user-selected column and direction.</returns>
     private ScanNodeComparer GetNodeComparer() => new(_sortColumn, _sortDescending);
-
-    private void UpdateSortIndicators()
-    {
-        const string ChevronUp = "\uE70E";
-        const string ChevronDown = "\uE70D";
-        var glyph = _sortDescending ? ChevronDown : ChevronUp;
-
-        SortGlyphName.Visibility = _sortColumn == SortColumn.Name ? Visibility.Visible : Visibility.Collapsed;
-        SortGlyphDetail.Visibility = _sortColumn == SortColumn.Detail ? Visibility.Visible : Visibility.Collapsed;
-        SortGlyphSize.Visibility = _sortColumn == SortColumn.Size ? Visibility.Visible : Visibility.Collapsed;
-
-        if (_sortColumn == SortColumn.Name) SortGlyphName.Glyph = glyph;
-        else if (_sortColumn == SortColumn.Detail) SortGlyphDetail.Glyph = glyph;
-        else if (_sortColumn == SortColumn.Size) SortGlyphSize.Glyph = glyph;
-    }
-
-    private enum SortColumn
-    {
-        Name,
-        Detail,
-        Size
-    }
-
-    private sealed class ScanNodeComparer : IComparer<ScanNode>
-    {
-        private readonly SortColumn _column;
-        private readonly bool _descending;
-
-        public ScanNodeComparer(SortColumn column, bool descending)
-        {
-            _column = column;
-            _descending = descending;
-        }
-
-        public int Compare(ScanNode? x, ScanNode? y)
-        {
-            if (ReferenceEquals(x, y)) return 0;
-            if (x is null) return -1;
-            if (y is null) return 1;
-
-            // Folders and PE containers always sort before leaves within the same parent.
-            var xContainer = x.Children.Count > 0;
-            var yContainer = y.Children.Count > 0;
-            if (xContainer != yContainer) return xContainer ? -1 : 1;
-
-            var result = _column switch
-            {
-                SortColumn.Size => x.SizeBytes.CompareTo(y.SizeBytes),
-                SortColumn.Detail => string.Compare(x.Detail, y.Detail, StringComparison.OrdinalIgnoreCase),
-                _ => string.Compare(x.DisplayName, y.DisplayName, StringComparison.OrdinalIgnoreCase)
-            };
-            if (result == 0 && _column != SortColumn.Name)
-            {
-                result = string.Compare(x.DisplayName, y.DisplayName, StringComparison.OrdinalIgnoreCase);
-            }
-
-            return _descending ? -result : result;
-        }
-    }
 }

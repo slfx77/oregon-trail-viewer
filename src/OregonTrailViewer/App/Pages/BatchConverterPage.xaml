@@ -11,6 +11,7 @@
     xmlns:browsing="using:Slfx77.Multitool.WinUI.Browsing"
     xmlns:images="using:Slfx77.Multitool.WinUI.Images"
     xmlns:documents="using:Slfx77.Multitool.WinUI.Documents"
+    xmlns:tables="using:Slfx77.Multitool.WinUI.Tables"
     xmlns:playback="using:Slfx77.Multitool.WinUI.Playback">
 
     <UserControl.Resources>
@@ -148,123 +149,127 @@
                         </browsing:BrowserFilterToolbar.Filters>
                     </browsing:BrowserFilterToolbar>
 
-                    <Grid
-                        x:Name="TreeHeaders"
-                        Grid.Row="1"
-                        Padding="0,0,16,0"
-                        Margin="0,0,0,4"
-                        Background="{ThemeResource SystemControlBackgroundListLowBrush}"
-                        CornerRadius="4">
-                        <!-- Right padding equals the TreeView's vertical
-                             scrollbar width so this header's right edge lines
-                             up with the right edge of rows (which the
-                             scrollbar trims from inside). -->
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="2*" />
-                            <ColumnDefinition Width="*" MinWidth="80" />
-                            <ColumnDefinition Width="80" />
-                        </Grid.ColumnDefinitions>
-                        <Button
-                            Grid.Column="0"
-                            x:Name="NameHeaderButton" Tag="Name"
-                            Click="SortHeader_Click"
-                            Background="Transparent"
-                            BorderThickness="0"
-                            CornerRadius="4"
-                            Padding="12,6,12,6"
-                            HorizontalAlignment="Stretch"
-                            HorizontalContentAlignment="Left">
-                            <StackPanel Orientation="Horizontal" Spacing="4">
-                                <TextBlock x:Name="NameHeaderText" FontWeight="SemiBold" FontSize="12" />
-                                <FontIcon x:Name="SortGlyphName" Glyph="&#xE70E;" FontSize="10" Visibility="Visible" />
-                            </StackPanel>
-                        </Button>
-                        <Button
-                            Grid.Column="1"
-                            x:Name="DetailsHeaderButton" Tag="Detail"
-                            Click="SortHeader_Click"
-                            Background="Transparent"
-                            BorderThickness="0"
-                            CornerRadius="4"
-                            Padding="12,6,12,6"
-                            HorizontalAlignment="Stretch"
-                            HorizontalContentAlignment="Left">
-                            <StackPanel Orientation="Horizontal" Spacing="4">
-                                <TextBlock x:Name="DetailsHeaderText" FontWeight="SemiBold" FontSize="12" />
-                                <FontIcon x:Name="SortGlyphDetail" Glyph="&#xE70E;" FontSize="10"
-                                          Visibility="Collapsed" />
-                            </StackPanel>
-                        </Button>
-                        <Button
-                            Grid.Column="2"
-                            x:Name="SizeHeaderButton" Tag="Size"
-                            Click="SortHeader_Click"
-                            Background="Transparent"
-                            BorderThickness="0"
-                            CornerRadius="4"
-                            Padding="12,6,4,6"
-                            HorizontalAlignment="Stretch"
-                            HorizontalContentAlignment="Right">
-                            <StackPanel Orientation="Horizontal" Spacing="4">
-                                <TextBlock x:Name="SizeHeaderText" FontWeight="SemiBold" FontSize="12" />
-                                <FontIcon x:Name="SortGlyphSize" Glyph="&#xE70E;" FontSize="10" Visibility="Collapsed" />
-                            </StackPanel>
-                        </Button>
-                    </Grid>
+                    <Grid x:Name="TreeTable" Grid.Row="1" Grid.RowSpan="2" MinWidth="0">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="*" />
+                        </Grid.RowDefinitions>
+                        <Grid
+                            x:Name="TreeHeaders"
+                            Padding="0,0,16,0"
+                            Margin="0,0,0,4"
+                            Background="{ThemeResource SystemControlBackgroundListLowBrush}"
+                            CornerRadius="4">
+                            <!-- Right padding equals the TreeView's vertical
+                                 scrollbar width so this header's right edge lines
+                                 up with the right edge of rows (which the
+                                 scrollbar trims from inside). -->
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="2*" MinWidth="112" />
+                                <ColumnDefinition Width="*" MinWidth="80" />
+                                <ColumnDefinition Width="80" MinWidth="80" />
+                            </Grid.ColumnDefinitions>
+                            <Button
+                                Grid.Column="0"
+                                x:Name="NameHeaderButton"
+                                tables:FileTableBehavior.SortProperty="Content.DisplayName"
+                                AutomationProperties.AutomationId="Assets.Sort.Name"
+                                Background="Transparent"
+                                BorderThickness="0"
+                                CornerRadius="4"
+                                Padding="12,6,12,6"
+                                HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Left" />
+                            <Button
+                                Grid.Column="1"
+                                x:Name="DetailsHeaderButton"
+                                tables:FileTableBehavior.SortProperty="Content.Detail"
+                                AutomationProperties.AutomationId="Assets.Sort.Detail"
+                                Background="Transparent"
+                                BorderThickness="0"
+                                CornerRadius="4"
+                                Padding="12,6,12,6"
+                                HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Left" />
+                            <Button
+                                Grid.Column="2"
+                                x:Name="SizeHeaderButton"
+                                tables:FileTableBehavior.SortProperty="Content.SizeBytes"
+                                AutomationProperties.AutomationId="Assets.Sort.Size"
+                                Background="Transparent"
+                                BorderThickness="0"
+                                CornerRadius="4"
+                                Padding="12,6,4,6"
+                                HorizontalAlignment="Stretch"
+                                HorizontalContentAlignment="Right" />
+                        </Grid>
 
-                    <controls:TreeView
-                        Grid.Row="2"
-                        x:Name="FilesTree"
-                        SelectionMode="Single"
-                        CanDragItems="False"
-                        CanReorderItems="False"
-                        ScrollViewer.HorizontalScrollMode="Disabled"
-                        ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                        SelectionChanged="FilesTree_SelectionChanged">
-                        <controls:TreeView.ItemTemplate>
-                            <DataTemplate>
-                                <Grid Padding="0,2">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto" />
-                                        <ColumnDefinition Width="2*" MinWidth="80" />
-                                        <ColumnDefinition Width="*" MinWidth="60" />
-                                        <ColumnDefinition Width="80" />
-                                    </Grid.ColumnDefinitions>
-                                    <CheckBox
-                                        Grid.Column="0"
-                                        MinWidth="20"
-                                        Margin="0,0,8,0"
-                                        IsThreeState="True"
-                                        sharedControls:CheckBoxState.Value="{Binding Content.IsChecked, Mode=OneWay}"
-                                        Visibility="{Binding Content.IsCheckable, Converter={StaticResource BoolToVisibility}}"
-                                        AutomationProperties.Name="{Binding Content.DisplayName}"
-                                        Loaded="NodeCheckBox_Loaded" Click="NodeCheckBox_Click" />
-                                    <TextBlock
-                                        Grid.Column="1"
-                                        Text="{Binding Content.DisplayName}"
-                                        VerticalAlignment="Center"
-                                        Margin="0,0,12,0"
-                                        TextTrimming="CharacterEllipsis" />
-                                    <TextBlock
-                                        Grid.Column="2"
-                                        Text="{Binding Content.Detail}"
-                                        VerticalAlignment="Center"
-                                        FontSize="11"
-                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                        TextTrimming="CharacterEllipsis" />
-                                    <TextBlock
-                                        Grid.Column="3"
-                                        Text="{Binding Content.SizeDisplay}"
-                                        VerticalAlignment="Center"
-                                        HorizontalAlignment="Right"
-                                        Margin="0,0,4,0"
-                                        FontSize="11"
-                                        TextTrimming="Clip"
-                                        Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
-                                </Grid>
-                            </DataTemplate>
-                        </controls:TreeView.ItemTemplate>
-                    </controls:TreeView>
+                        <controls:TreeView
+                            Grid.Row="1"
+                            x:Name="FilesTree"
+                            SelectionMode="Single"
+                            CanDragItems="False"
+                            CanReorderItems="False"
+                            ScrollViewer.HorizontalScrollMode="Disabled"
+                            ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                            SelectionChanged="FilesTree_SelectionChanged">
+                            <controls:TreeView.ItemContainerStyle>
+                                <Style TargetType="controls:TreeViewItem">
+                                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                </Style>
+                            </controls:TreeView.ItemContainerStyle>
+                            <controls:TreeView.ItemTemplate>
+                                <DataTemplate>
+                                    <!-- Native indentation stays with TreeView; Shared aligns the three schema columns. -->
+                                    <Grid Padding="0,2" tables:FileTableBehavior.IsRow="True">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="2*" MinWidth="112" />
+                                            <ColumnDefinition Width="*" MinWidth="60" />
+                                            <ColumnDefinition Width="80" MinWidth="80" />
+                                        </Grid.ColumnDefinitions>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" />
+                                                <ColumnDefinition Width="*" MinWidth="80" />
+                                            </Grid.ColumnDefinitions>
+                                            <CheckBox
+                                                Grid.Column="0"
+                                                MinWidth="20"
+                                                Margin="0,0,8,0"
+                                                IsThreeState="True"
+                                                sharedControls:CheckBoxState.Value="{Binding Content.IsChecked, Mode=OneWay}"
+                                                Visibility="{Binding Content.IsCheckable, Converter={StaticResource BoolToVisibility}}"
+                                                AutomationProperties.Name="{Binding Content.DisplayName}"
+                                                AutomationProperties.AutomationId="Assets.Tree.Check"
+                                                Loaded="NodeCheckBox_Loaded" Click="NodeCheckBox_Click" />
+                                            <TextBlock
+                                                Grid.Column="1"
+                                                Text="{Binding Content.DisplayName}"
+                                                VerticalAlignment="Center"
+                                                Margin="0,0,12,0"
+                                                TextTrimming="CharacterEllipsis" />
+                                        </Grid>
+                                        <TextBlock
+                                            Grid.Column="1"
+                                            Text="{Binding Content.Detail}"
+                                            VerticalAlignment="Center"
+                                            FontSize="11"
+                                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                            TextTrimming="CharacterEllipsis" />
+                                        <TextBlock
+                                            Grid.Column="2"
+                                            Text="{Binding Content.SizeDisplay}"
+                                            VerticalAlignment="Center"
+                                            HorizontalAlignment="Right"
+                                            Margin="0,0,4,0"
+                                            FontSize="11"
+                                            TextTrimming="Clip"
+                                            Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                                    </Grid>
+                                </DataTemplate>
+                            </controls:TreeView.ItemTemplate>
+                        </controls:TreeView>
+                    </Grid>
                     <browsing:ThumbnailGallery x:Name="AssetThumbnails" Grid.Row="1" Grid.RowSpan="2"
                                                ViewMode="List" Visibility="Collapsed"
                                                AutomationProperties.AutomationId="Assets.Thumbnails" />
