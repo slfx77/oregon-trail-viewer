@@ -1,6 +1,7 @@
 using System.Text.Json;
 using OregonTrailViewer.Core;
 using OregonTrailViewer.Core.Converters;
+using OregonTrailViewer.Core.Operations;
 using Slfx77.Multitool.Core.Settings;
 
 namespace OregonTrailViewer.CLI;
@@ -95,8 +96,9 @@ public static class ViewerCli
                     results.AddRange(selected.Where(e => !e.CanConvert).Select(e => new OperationResult(e.Id, false, null, "No converter is registered for this asset; use extract for original bytes.")));
                 if (convertible.Length == 0 && results.Count == 0)
                     throw new InvalidOperationException("No convertible assets were found.");
-                var converted = await new BatchConverter(options.Output!).RunAsync(convertible.Select(e => e.ConvertibleNode!),
-                    new ConversionOptions(root, options.Force, new MidiRenderOptions(options.SoundFont, options.Dls)), cancellationToken: cancellationToken);
+                var request = new BatchConversionRequest(convertible.Select(e => e.ConvertibleNode!), options.Output!,
+                    new ConversionOptions(root, options.Force, new MidiRenderOptions(options.SoundFont, options.Dls)));
+                var converted = await new OregonOperations().ExecuteAsync(request, cancellationToken);
                 results.AddRange(converted.Select(r => new OperationResult(AssetCatalog.Identity(root, r.Source.FilePath, r.Source.ResourceIdentity), r.Success, r.OutputPath, r.Message)));
             }
             if (options.Json) await WriteAsync(output, results);
