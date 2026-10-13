@@ -78,12 +78,20 @@ public static class StandardBitmapConverter
         cancellationToken.ThrowIfCancellationRequested();
     }
 
-    /// <summary>Decodes the original resource while retaining its module through all image preparation.</summary>
+    /// <summary>Decodes the captured resource with the original renderer without computing a cache digest.</summary>
     /// <param name="node">The original resource identity and decoding metadata.</param>
-    /// <param name="cancellationToken">Cancels module capture and checks around synchronous resource decoding.</param>
+    /// <param name="cancellationToken">Cancels resource preparation and checks around synchronous image decoding.</param>
     /// <returns>The caller-owned decoded image.</returns>
-    private static Image<Rgba32> RenderImage(ScanNode node, CancellationToken cancellationToken)
+    private static Image<Rgba32> RenderImage(ScanNode node, CancellationToken cancellationToken) =>
+        PrepareImage(node, cancellationToken).Render(cancellationToken);
+
+    /// <summary>Captures the selected DIB with its original synthesized BMP file header before releasing the module.</summary>
+    /// <param name="node">The original bitmap resource identity and preferred language.</param>
+    /// <param name="cancellationToken">Cancels module capture and checks around resource and header preparation.</param>
+    /// <returns>Owned rendering inputs that can be hashed and rendered without reopening resources.</returns>
+    internal static PreparedResourceImage PrepareImage(ScanNode node, CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(node);
         cancellationToken.ThrowIfCancellationRequested();
         if (node.ResourceNameId is not int nameId)
         {
@@ -95,18 +103,7 @@ public static class StandardBitmapConverter
         cancellationToken.ThrowIfCancellationRequested();
         var bmpBytes = PrependFileHeader(dib);
         cancellationToken.ThrowIfCancellationRequested();
-        using var ms = new MemoryStream(bmpBytes);
-        var image = Image.Load<Rgba32>(ms);
-        try
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            return image;
-        }
-        catch
-        {
-            image.Dispose();
-            throw;
-        }
+        return PreparedResourceImage.TakeBitmap(bmpBytes);
     }
 
     private static byte[] PrependFileHeader(byte[] dib)

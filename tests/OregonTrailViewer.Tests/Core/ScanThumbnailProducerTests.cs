@@ -1,4 +1,6 @@
 using System.Buffers.Binary;
+using System.Diagnostics;
+using System.Text.Json;
 using OregonTrailViewer.Core;
 using OregonTrailViewer.Core.Browsing;
 using SixLabors.ImageSharp;
@@ -115,6 +117,55 @@ public sealed class ScanThumbnailProducerTests : IDisposable
         Assert.Throws<OperationCanceledException>(() => producer.ProduceImage(node, 64, cancellation.Token));
         Assert.Throws<OperationCanceledException>(() => producer.InspectAudio(node, cancellation.Token));
         Assert.False(Directory.Exists(Path.Combine(_root, "cache")));
+    }
+
+    /// <summary>Measures bounded cold and warm resource requests while checking identical fitted pixels and persistent reuse.</summary>
+    [Fact]
+    public void WarmResourceRequestsReuseFittedPixels()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var path = Path.Combine(_root, "large-image.dll");
+        File.WriteAllBytes(path, NeFixtures.BuildMinimalNe(4, [
+            new(PeResources.PaletteType, PeResources.DefaultPaletteId, Palette(190, 60, 30)),
+            new(PeResources.RtRcData, 7, new byte[1024 * 768])
+        ]));
+        var node = new ScanNode(NodeKind.RawBitmap, "large image", path)
+        {
+            ResourceTypeId = PeResources.RtRcData, ResourceNameId = 7,
+            BitmapWidth = 1024, BitmapHeight = 768
+        };
+        long coldTicks = 0, warmTicks = 0, coldBytes = 0, warmBytes = 0;
+        const int MeasuredRequests = 5;
+        for (var iteration = 0; iteration <= MeasuredRequests; iteration++)
+        {
+            var producer = new ScanThumbnailProducer("measured-source", [Entry(node, $"image-{iteration}")], _cache);
+            var allocated = GC.GetAllocatedBytesForCurrentThread();
+            var started = Stopwatch.GetTimestamp();
+            var cold = Assert.IsType<DecodedImage>(producer.ProduceImage(node, 128, token));
+            var elapsed = Stopwatch.GetTimestamp() - started;
+            var bytes = GC.GetAllocatedBytesForCurrentThread() - allocated;
+            if (iteration > 0) { coldTicks += elapsed; coldBytes += bytes; }
+
+            // A fresh producer demonstrates persistent disk reuse rather than an object-local image cache.
+            producer = new ScanThumbnailProducer("measured-source", [Entry(node, $"image-{iteration}")], _cache);
+            allocated = GC.GetAllocatedBytesForCurrentThread();
+            started = Stopwatch.GetTimestamp();
+            var warm = Assert.IsType<DecodedImage>(producer.ProduceImage(node, 128, token));
+            elapsed = Stopwatch.GetTimestamp() - started;
+            bytes = GC.GetAllocatedBytesForCurrentThread() - allocated;
+            if (iteration > 0) { warmTicks += elapsed; warmBytes += bytes; }
+            Assert.Equal((cold.Width, cold.Height), (warm.Width, warm.Height));
+            Assert.Equal(cold.Pixels.ToArray(), warm.Pixels.ToArray());
+            Pixel(warm, 190, 60, 30);
+        }
+        Assert.Equal(MeasuredRequests + 1, CacheFiles().Length);
+        TestContext.Current.TestOutputHelper!.WriteLine(JsonSerializer.Serialize(new
+        {
+            measuredRequests = MeasuredRequests, width = 1024, height = 768, cellPixels = 128,
+            coldMilliseconds = coldTicks * 1000.0 / Stopwatch.Frequency,
+            warmMilliseconds = warmTicks * 1000.0 / Stopwatch.Frequency,
+            coldCurrentThreadAllocatedBytes = coldBytes, warmCurrentThreadAllocatedBytes = warmBytes
+        }));
     }
 
     /// <summary>Loose and exact-language embedded PCM plus MIDI expose duration without artwork, synthesis or a cache.</summary>

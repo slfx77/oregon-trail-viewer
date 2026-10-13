@@ -95,12 +95,20 @@ public static class RawBitmapConverter
             : $"{node.FileNameSlug}_{id:x4}.png";
     }
 
-    /// <summary>Decodes the original resource while retaining its module through all image preparation.</summary>
+    /// <summary>Decodes the captured resource with the original renderer without computing a cache digest.</summary>
     /// <param name="node">The original resource identity and decoding metadata.</param>
-    /// <param name="cancellationToken">Cancels module capture and checks around synchronous resource decoding.</param>
+    /// <param name="cancellationToken">Cancels resource preparation and image rendering.</param>
     /// <returns>The caller-owned decoded image.</returns>
-    private static Image<Rgba32> RenderImage(ScanNode node, CancellationToken cancellationToken)
+    private static Image<Rgba32> RenderImage(ScanNode node, CancellationToken cancellationToken) =>
+        PrepareImage(node, cancellationToken).Render(cancellationToken);
+
+    /// <summary>Captures the selected raw pixels, recorded dimensions and resolved palette before releasing the module.</summary>
+    /// <param name="node">The original named or numeric raw resource, dimensions and preferred language.</param>
+    /// <param name="cancellationToken">Cancels module capture, palette resolution and resource preparation.</param>
+    /// <returns>Owned rendering inputs that can be hashed and rendered without reopening resources.</returns>
+    internal static PreparedResourceImage PrepareImage(ScanNode node, CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(node);
         cancellationToken.ThrowIfCancellationRequested();
         if (node.BitmapWidth is not int width || node.BitmapHeight is not int height)
         {
@@ -113,7 +121,7 @@ public static class RawBitmapConverter
         var palette = PalettedImageRenderer.GetPalette(module, node.FilePath, cancellationToken);
         var pixels = LoadPixels(module, node);
         cancellationToken.ThrowIfCancellationRequested();
-        return PalettedImageRenderer.Render(pixels, width, height, palette, cancellationToken);
+        return PreparedResourceImage.TakeIndexed(pixels, width, height, palette);
     }
 
     private static byte[] LoadPixels(IResourceContainer module, ScanNode node)
