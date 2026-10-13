@@ -2,10 +2,9 @@
 
 ## Current route disposition — October 13
 
-This disposition extends primary OTV `8ff0462` with exact Shared
-`5c506e5a95fa3b8ac754387c9e16b25206d69e34` through hierarchical Assets table
-adoption, retaining the checked extraction and conversion-result changes below. It records implementation and remaining work, not application
-or program completion. The canonical `routes-otv.md/json` inventory remains the
+This disposition retains primary OTV `052e68e` and adopts exact Shared
+`d7080cceff754bc0c04a9a83447a235b52aa6022` for keyboard table copying.
+It records implementation and remaining work, not application or program completion. The canonical `routes-otv.md/json` inventory remains the
 historical OTV `27b1e64e` / Shared `2d498be3` census; its counts, registration hashes
 and acceptance evidence are not a fresh survey of this source. Earlier sections
 below retain their own source and receipt attribution.
