@@ -14,10 +14,42 @@ namespace OregonTrailViewer.Core.Dls;
 /// </summary>
 public static class DlsToSf2Converter
 {
+    /// <summary>Converts the original DLS model to the established complete SoundFont byte representation.</summary>
+    /// <param name="dls">The borrowed sample, instrument and articulation model.</param>
+    /// <returns>The serialized SoundFont with the existing PCM and generator mappings.</returns>
     public static byte[] Convert(DownloadableSounds dls)
     {
         ArgumentNullException.ThrowIfNull(dls);
+        return Sf2Writer.Write(CreateModel(dls, default));
+    }
 
+    /// <summary>Converts DLS into sequential SoundFont output without allocating the complete encoded bank.</summary>
+    /// <param name="dls">The borrowed model, which must remain unchanged until conversion completes.</param>
+    /// <param name="destination">A borrowed writable stream; it need not seek and remains open.</param>
+    /// <param name="cancellationToken">Cancels model conversion and bounded serialization writes.</param>
+    /// <remarks>
+    /// The existing sample conversion still allocates signed 16-bit PCM for each sample.
+    /// A failed write may leave a partial prefix in the caller-owned destination.
+    /// </remarks>
+    public static void Convert(DownloadableSounds dls, Stream destination, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(dls);
+        ArgumentNullException.ThrowIfNull(destination);
+        if (!destination.CanWrite)
+            throw new ArgumentException("The SoundFont destination must be writable.", nameof(destination));
+        cancellationToken.ThrowIfCancellationRequested();
+        var soundFont = CreateModel(dls, cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        Sf2Writer.Write(soundFont, destination, cancellationToken);
+    }
+
+    /// <summary>Builds the original SoundFont model once for either serialization route.</summary>
+    /// <param name="dls">The borrowed DLS model whose contents and ordering are preserved.</param>
+    /// <param name="token">Cancellation checked between samples, instruments and zones.</param>
+    /// <returns>The converted sample and generator model.</returns>
+    private static SoundFont2 CreateModel(DownloadableSounds dls, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
         var sf2 = new SoundFont2
         {
             Name = string.IsNullOrWhiteSpace(dls.Name) ? "OregonTrailViewer" : dls.Name
@@ -25,30 +57,38 @@ public static class DlsToSf2Converter
 
         foreach (var dlsSample in dls.Samples)
         {
-            sf2.Samples.Add(ConvertSample(dlsSample));
+            token.ThrowIfCancellationRequested();
+            sf2.Samples.Add(ConvertSample(dlsSample, token));
         }
 
         foreach (var dlsInstrument in dls.Instruments)
         {
-            var (instrument, preset) = ConvertInstrument(dlsInstrument, dls.Samples);
+            token.ThrowIfCancellationRequested();
+            var (instrument, preset) = ConvertInstrument(dlsInstrument, dls.Samples, token);
             sf2.Instruments.Add(instrument);
 
             // Point the preset zone at the SF2 instrument we just added.
             var instrumentIndex = (ushort)(sf2.Instruments.Count - 1);
             foreach (var presetZone in preset.Zones)
             {
+                token.ThrowIfCancellationRequested();
                 presetZone.SetInstrument(instrumentIndex);
             }
 
             sf2.Presets.Add(preset);
         }
 
-        return Sf2Writer.Write(sf2);
+        token.ThrowIfCancellationRequested();
+        return sf2;
     }
 
-    private static Sf2Sample ConvertSample(DlsSample dls)
+    /// <summary>Preserves sample metadata and the original unsigned-eight/signed-sixteen PCM conversion.</summary>
+    /// <param name="dls">The borrowed DLS sample and its default loop metadata.</param>
+    /// <param name="token">Cancellation around copying and during eight-bit expansion.</param>
+    /// <returns>A SoundFont sample owning its converted PCM.</returns>
+    private static Sf2Sample ConvertSample(DlsSample dls, CancellationToken token)
     {
-        var pcm16 = ToSigned16BitPcm(dls.SampleData.Span, dls.BytesPerSample);
+        var pcm16 = ToSigned16BitPcm(dls.SampleData.Span, dls.BytesPerSample, token);
         var sample = new Sf2Sample
         {
             Name = TrimName(dls.Name),
@@ -68,13 +108,19 @@ public static class DlsToSf2Converter
         return sample;
     }
 
+    /// <summary>Creates the original paired instrument and preset without changing region order.</summary>
+    /// <param name="dls">The instrument whose bank and program mappings are retained.</param>
+    /// <param name="samples">The original sample table used by region references.</param>
+    /// <param name="token">Cancellation checked before converting each region.</param>
+    /// <returns>The paired SoundFont instrument and preset.</returns>
     private static (Sf2Instrument Instrument, Sf2Preset Preset) ConvertInstrument(
-        DlsInstrument dls, IReadOnlyList<DlsSample> samples)
+        DlsInstrument dls, IReadOnlyList<DlsSample> samples, CancellationToken token)
     {
         var instrument = new Sf2Instrument { Name = TrimName(dls.Name) };
         foreach (var region in dls.Regions)
         {
-            instrument.Zones.Add(ConvertRegion(region, samples));
+            token.ThrowIfCancellationRequested();
+            instrument.Zones.Add(ConvertRegion(region, samples, token));
         }
 
         var preset = new Sf2Preset
@@ -87,7 +133,12 @@ public static class DlsToSf2Converter
         return (instrument, preset);
     }
 
-    private static Sf2InstrumentZone ConvertRegion(DlsRegion region, IReadOnlyList<DlsSample> samples)
+    /// <summary>Maps one region while preserving generator values and the required final sample identifier.</summary>
+    /// <param name="region">The original key, velocity, loop and articulation settings.</param>
+    /// <param name="samples">The original sample table used for default comparisons.</param>
+    /// <param name="token">Cancellation checked during articulation conversion.</param>
+    /// <returns>The existing SoundFont zone representation.</returns>
+    private static Sf2InstrumentZone ConvertRegion(DlsRegion region, IReadOnlyList<DlsSample> samples, CancellationToken token)
     {
         var zone = new Sf2InstrumentZone();
         zone.SetKeyRange(region.KeyRange.Min, region.KeyRange.Max);
@@ -127,7 +178,7 @@ public static class DlsToSf2Converter
             zone.SetGenerator(Sf2Generator.ExclusiveClass, (short)region.KeyGroup);
         }
 
-        ApplyArticulation(region.Articulation, zone);
+        ApplyArticulation(region.Articulation, zone, token);
 
         // SampleId generator MUST come last per the SF2 spec for instrument zones.
         zone.SetSampleId((ushort)sampleIndex);
@@ -135,10 +186,15 @@ public static class DlsToSf2Converter
         return zone;
     }
 
-    private static void ApplyArticulation(DlsArticulation articulation, Sf2InstrumentZone zone)
+    /// <summary>Retains the original constant-connection mapping and ignores unsupported destinations.</summary>
+    /// <param name="articulation">The borrowed connection sequence.</param>
+    /// <param name="zone">The converted zone receiving mapped generators.</param>
+    /// <param name="token">Cancellation checked before each connection.</param>
+    private static void ApplyArticulation(DlsArticulation articulation, Sf2InstrumentZone zone, CancellationToken token)
     {
         foreach (var block in articulation.Connections)
         {
+            token.ThrowIfCancellationRequested();
             // Only convert unmodulated constant connections. DLS uses
             // source=None + control=None for "default value on destination".
             var isConstant = block.Source == (ushort)DlsSource.None
@@ -216,11 +272,19 @@ public static class DlsToSf2Converter
         }
     }
 
-    private static byte[] ToSigned16BitPcm(ReadOnlySpan<byte> source, int bytesPerSample)
+    /// <summary>Copies signed sixteen-bit samples or expands unsigned eight-bit samples with unchanged arithmetic.</summary>
+    /// <param name="source">The borrowed encoded sample payload.</param>
+    /// <param name="bytesPerSample">The original DLS sample width, limited to one or two bytes.</param>
+    /// <param name="token">Cancellation checked around copies and after at most 32 KiB of eight-bit input.</param>
+    /// <returns>The same signed little-endian PCM bytes produced by the original converter.</returns>
+    private static byte[] ToSigned16BitPcm(ReadOnlySpan<byte> source, int bytesPerSample, CancellationToken token)
     {
+        token.ThrowIfCancellationRequested();
         if (bytesPerSample == 2)
         {
-            return source.ToArray();
+            var copy = source.ToArray();
+            token.ThrowIfCancellationRequested();
+            return copy;
         }
 
         if (bytesPerSample == 1)
@@ -228,11 +292,13 @@ public static class DlsToSf2Converter
             var output = new byte[source.Length * 2];
             for (var i = 0; i < source.Length; i++)
             {
+                if ((i & 0x7FFF) == 0) token.ThrowIfCancellationRequested();
                 var s = (short)((source[i] - 128) << 8);
                 output[i * 2] = (byte)(s & 0xFF);
                 output[i * 2 + 1] = (byte)((s >> 8) & 0xFF);
             }
 
+            token.ThrowIfCancellationRequested();
             return output;
         }
 

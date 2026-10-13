@@ -1,4 +1,3 @@
-using System.Security.Cryptography;
 using MeltySynth;
 using OregonTrailViewer.Core.Converters;
 using OregonTrailViewer.Core.Dls;
@@ -9,11 +8,14 @@ namespace OregonTrailViewer.Core.Playback;
 /// <summary>Owns one privately parsed MIDI bank and the hashes of its captured original and SoundFont bytes.</summary>
 /// <remarks>
 /// Encoded capture uses Shared's bounded temporary snapshot and closes the original file before parsing.
-/// SoundFont parsing owns its decoded data; DLS parsing and conversion still allocate complete representations.
+/// Converted SoundFont bytes are written and hashed sequentially into a second temporary snapshot.
+/// SoundFont parsing owns its decoded data; DLS parsing and sample conversion still allocate complete representations.
 /// Consumers share the private bank between fresh synthesizers, never a synthesizer's mutable playback state.
 /// </remarks>
 internal sealed class MidiSoundBank
 {
+    private const long MaximumSoundFontBytes = (long)uint.MaxValue + 8;
+
     /// <summary>Retains parsed data after encoded inputs have been closed.</summary>
     /// <param name="bank">The private parsed SoundFont shared by independent synthesizers.</param>
     /// <param name="originalHash">The lowercase SHA-256 of the exact admitted file.</param>
@@ -53,7 +55,7 @@ internal sealed class MidiSoundBank
     /// <summary>Captures and parses one selected bank without retaining or reopening its original path.</summary>
     /// <param name="options">One explicit bank or the original Windows default policy.</param>
     /// <param name="maximumBytes">The caller's encoded-file admission limit, independent of decoded allocations.</param>
-    /// <param name="cancellationToken">Cancels copying and parser reads, with checks around synchronous conversion.</param>
+    /// <param name="cancellationToken">Cancels copying, conversion and parser reads, with checks around synchronous parsing.</param>
     /// <returns>Private parsed data and content hashes after encoded storage retires.</returns>
     /// <exception cref="ArgumentOutOfRangeException">The encoded-file limit is negative.</exception>
     /// <exception cref="InvalidOperationException">No bank was supplied outside Windows.</exception>
@@ -108,23 +110,15 @@ internal sealed class MidiSoundBank
         catch (Exception failure)
         {
             ResourceContainer.RetireFailedInput(input, failure);
-            if (snapshot is not null)
-            {
-                try { snapshot.Dispose(); }
-                catch (Exception cleanup)
-                {
-                    failure.Data["SeekableInputSnapshot.InputCleanupFailure"] = cleanup;
-                    failure.Data["SeekableInputSnapshot.InputRetirement"] = snapshot;
-                }
-            }
+            if (snapshot is not null) RetireFailedSnapshot(snapshot, failure);
             throw;
         }
     }
 
-    /// <summary>Parses captured SF2 directly or uses the unchanged DLS parser and converter once.</summary>
+    /// <summary>Parses captured SF2 directly or converts the original DLS model into a generated snapshot once.</summary>
     /// <param name="snapshot">The private original bytes, retained until this method finishes.</param>
     /// <param name="isDls">Whether the existing DLS-to-SF2 conversion is required.</param>
-    /// <param name="token">Cancellation for borrowed stream reads and synchronous parser boundaries.</param>
+    /// <param name="token">Cancellation for borrowed reads, conversion writes and synchronous parser boundaries.</param>
     /// <returns>A parsed bank with original and derived content fingerprints.</returns>
     private static MidiSoundBank Parse(SeekableInputSnapshot snapshot, bool isDls, CancellationToken token)
     {
@@ -140,14 +134,37 @@ internal sealed class MidiSoundBank
         token.ThrowIfCancellationRequested();
         var dls = DownloadableSounds.Parse(bytes);
         token.ThrowIfCancellationRequested();
-        var converted = DlsToSf2Converter.Convert(dls);
-        token.ThrowIfCancellationRequested();
-        using var memory = new MemoryStream(converted, writable: false);
-        using var soundFontSource = new BorrowedReadOnlyRangeStream(memory, 0, converted.Length, token);
-        var convertedBank = new SoundFont(soundFontSource);
-        token.ThrowIfCancellationRequested();
-        var soundFontHash = Convert.ToHexStringLower(SHA256.HashData(converted));
-        token.ThrowIfCancellationRequested();
-        return new MidiSoundBank(convertedBank, snapshot.Sha256, soundFontHash, true);
+        var converted = SeekableInputSnapshot.CreateGenerated(
+            (output, writeToken) => DlsToSf2Converter.Convert(dls, output, writeToken), MaximumSoundFontBytes, token);
+        try
+        {
+            SoundFont convertedBank;
+            using (var soundFontSource = new BorrowedReadOnlyRangeStream(converted.Stream, 0, converted.Length, token))
+            {
+                convertedBank = new SoundFont(soundFontSource);
+                token.ThrowIfCancellationRequested();
+            }
+            converted.Dispose();
+            token.ThrowIfCancellationRequested();
+            return new MidiSoundBank(convertedBank, snapshot.Sha256, converted.Sha256, true);
+        }
+        catch (Exception failure)
+        {
+            RetireFailedSnapshot(converted, failure);
+            throw;
+        }
+    }
+
+    /// <summary>Retires an additional snapshot without hiding the primary failure or an original input's failed owner.</summary>
+    /// <param name="snapshot">The snapshot whose creation or consumption failed.</param>
+    /// <param name="failure">The original failure, retaining cleanup diagnostics under Shared's separate snapshot keys.</param>
+    private static void RetireFailedSnapshot(SeekableInputSnapshot snapshot, Exception failure)
+    {
+        try { snapshot.Dispose(); }
+        catch (Exception cleanup)
+        {
+            failure.Data["SeekableInputSnapshot.InputCleanupFailure"] = cleanup;
+            failure.Data["SeekableInputSnapshot.InputRetirement"] = snapshot;
+        }
     }
 }
