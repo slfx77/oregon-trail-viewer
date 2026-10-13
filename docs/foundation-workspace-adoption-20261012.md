@@ -1,5 +1,57 @@
 # Shared resource workspace adoption
 
+## Current route disposition — October 13
+
+This disposition extends primary OTV `0d4d670` with exact Shared
+`15601f48` through the conversion options/results increment described below. It records implementation and remaining work, not application
+or program completion. The canonical `routes-otv.md/json` inventory remains the
+historical OTV `27b1e64e` / Shared `2d498be3` census; its counts, registration hashes
+and acceptance evidence are not a fresh survey of this source. Earlier sections
+below retain their own source and receipt attribution.
+
+| Routes | Common implementation and adoption | Remaining implementation |
+| --- | --- | --- |
+| Data, Assets, Settings; source open-file/open-folder/refresh | Persistent Shared shell, source toolbar, window services and one browser session. Maps is explicitly hidden. | No new destination is implied; unsupported actor, 3D, video, semantic-script and map capabilities remain out of OTV scope. |
+| Data browsing and inspection; CLI scan/inspect | Shared table search, sorting, sizing and copying; exact catalog metadata in `StructuredDetailsView`; original text/hex in `AssetContentView`. | Native interaction acceptance remains separate from implemented controls. |
+| Data original extraction; CLI extract | Registered `otv.extract`, Shared export presentation and retained source ownership. GUI exposes focused-entry extraction and overwrite; CLI supports repeated exact IDs and independent results. | Checked multi-original GUI export is absent. Add selection independent of preview focus and Assets conversion checks, using the existing operation. |
+| Assets categories/checks/search/List-Thumbnail/sort | Shared checks, visibility-only filtering, gallery, cache and workspace; category checkboxes still express conversion intent. | The hierarchical list retains local headers, sorting and fixed row columns. Shared table sizing/cell-copy adoption needs a hierarchy-aware adapter preserving sibling order, expansion, focus and checks. |
+| Assets convert/cancel; CLI convert | Registered `otv.convert`, captured selection/options, Shared job ownership and existing grouped outputs. | GUI captures an explicit overwrite option before its picker and presents copied completed results through Shared table sorting, sizing and copying, with original source/output roots. Portable and Windows Full builds pass (6/21 existing warnings, no errors); all 14 affected cases pass without skips. Native result interaction remains unverified. |
+| Image, WAVE/MIDI and document previews; theme/language; CLI help/capabilities/preferences | Existing shared viewers, playback/session controls, documents and settings remain mounted with application format adapters. | Native acceptance, fidelity and performance limits below remain; this disposition does not repeat earlier component testing. |
+
+The conversion result view covers successes and failures returned by a
+**completed** batch. The current converter returns its per-item list only when
+the batch completes. Canceled or faulted batches retain files already installed,
+but expose no accumulated item list. Cancellation/fault result reporting remains
+open; completed-result presentation does not establish per-item cancellation
+acceptance. Documentation here does not replace any of these implementation steps.
+
+### Deferred native acceptance
+
+Bethesda's reserved desktop must remain undisturbed. Run one later OTV native
+acceptance batch when the desktop is available, binding evidence to the actual
+tested source and payload. Cover source replacement and retirement; Data search,
+sorting, hidden focused-entry extraction, table alignment/scrolling and metadata/
+JSON copying; Assets category checks versus visibility filters, mode-specific
+focus/scroll state and hierarchy; image and playback/waveform interaction;
+keyboard access, collapse/expand, resize/DPI, themes, unopened flyouts and live
+language. Include overwrite and completed-result copy/localization. Exercise job cancellation/close without
+claiming an accumulated-result UI that is not implemented. No GUI acceptance is
+asserted by this update.
+
+### Performance, fidelity and release boundaries
+
+Whole parsed-bank/DLS allocations, synchronous decoder/parser cancellation
+boundaries, resource preparation before thumbnail cache lookup and lazy source
+path opening remain explicit limits. MIDI capture begins at execution after the
+output picker. Wider resource/palette/image fidelity, stress and performance
+acceptance remain distinct from route availability and bounded prior measurements.
+
+Full application/program acceptance, applicable M1–M6 and TB1–TB6 requirements,
+licensing/notices, quality/analyzer/callable/benchmark work and final platform
+restore/build/publish validation remain open. Public publication is separate.
+
+## Historical workspace checkpoint — October 12
+
 The primary `OTWINRe` checkout preserves its earlier migration source in
 `7aa4b487c8e7aa234cb64e3c6b9f695b7bfb467a`. This captures 76 source, test and
 build paths with exact Shared `2d498be3`; it is a preservation checkpoint, not
