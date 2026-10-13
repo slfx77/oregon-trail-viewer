@@ -24,6 +24,11 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
     private ScanResult? _scan;
     private BrowserSnapshot? _snapshot;
     private ScanCheckSelection? _selection;
+    private readonly ScanBrowserProjection _browser = new();
+    private readonly Dictionary<ScanNode, TreeViewNode> _treeNodes = new(ReferenceEqualityComparer.Instance);
+    private ScanNode? _focusedNode;
+    private bool _updatingTree;
+    private bool _browserInitialized;
     private readonly CancellationTokenSource _shutdown = new();
     private readonly PresentationActivity _categoryActivity;
     private CancellationTokenSource? _previewCts;
@@ -38,6 +43,8 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
     public BatchConverterPage()
     {
         InitializeComponent();
+        BrowserFilters.SearchChanged += OnSearchChanged;
+        _browser.Changed += OnBrowserChanged;
         _categoryActivity = new PresentationActivity(this, DismissCategories);
         SetLocalizedText(PreviewTitleText, "Preview.Title");
         UpdateSelectionText();
@@ -88,6 +95,12 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
         {
             ImagePreview.SetLocalization(window.Localization);
             PreviewPanels.Initialize(window.Localization, "Assets.Tree", null, "Assets");
+            if (!_browserInitialized)
+            {
+                BrowserFilters.InitializeSearch(window.Localization);
+                VisibilityFilters.Initialize(_browser.Types, window.Localization, "Assets.Visibility");
+                _browserInitialized = true;
+            }
         }
     }
 
@@ -172,7 +185,15 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
         RetireSelection();
         Unloaded -= OnUnloaded;
         FilesTree.SelectionChanged -= FilesTree_SelectionChanged;
+        BrowserFilters.SearchChanged -= OnSearchChanged;
+        _browser.Changed -= OnBrowserChanged;
         var failures = new List<Exception>();
+        Release(VisibilityFilters.Dispose, failures);
+        Release(_browser.Dispose, failures);
+        _treeNodes.Clear();
+        _focusedNode = null;
+        try { await BrowserFilters.DisposeAsync(); }
+        catch (Exception exception) { failures.Add(exception); }
         Release(_categoryActivity.Dispose, failures);
         Release(DismissCategories, failures);
         try { await _shutdown.CancelAsync(); }
@@ -235,7 +256,9 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
         CancelPreview();
         _snapshot = snapshot;
         _scan = null;
-        FilesTree.RootNodes.Clear();
+        _focusedNode = null;
+        _browser.Clear();
+        _treeNodes.Clear();
         SetSourceText(SummaryText, string.Empty);
         ClearPreview();
         UpdateSelectionText();
@@ -281,32 +304,64 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
         if (ReferenceEquals(sender, CurrentSelection()?.Checks)) UpdateSelectionText();
     }
 
+    /// <summary>Attaches original source nodes once; visibility changes reuse their native wrappers and expansion.</summary>
     private void PopulateTree()
     {
-        FilesTree.RootNodes.Clear();
         if (_scan is null) return;
-
-        var comparer = GetNodeComparer();
-        var roots = _scan.Root.Kind == NodeKind.Folder ? _scan.Root.Children.AsEnumerable() : [_scan.Root];
-        foreach (var child in roots.OrderBy(c => c, comparer))
+        _focusedNode = null;
+        _treeNodes.Clear();
+        foreach (var node in AllNodes())
         {
-            FilesTree.RootNodes.Add(BuildTreeNode(child, comparer));
+            _treeNodes.Add(node, new TreeViewNode
+            {
+                Content = node,
+                IsExpanded = node.Kind is NodeKind.Folder or NodeKind.Container
+            });
         }
+        _browser.Attach(_scan);
     }
 
-    private static TreeViewNode BuildTreeNode(ScanNode node, IComparer<ScanNode> comparer)
+    /// <summary>Changes only visible membership, leaving the original check tree and preview owner intact.</summary>
+    private void OnSearchChanged(object? sender, EventArgs args)
     {
-        var tvn = new TreeViewNode
-        {
-            Content = node,
-            IsExpanded = node.Kind is NodeKind.Folder or NodeKind.Container
-        };
-        foreach (var child in node.Children.OrderBy(c => c, comparer))
-        {
-            tvn.Children.Add(BuildTreeNode(child, comparer));
-        }
+        if (!_disposed) _browser.SetQuery(BrowserFilters.Query);
+    }
 
-        return tvn;
+    /// <summary>Publishes committed search or type-filter results without interpreting them as user selection.</summary>
+    private void OnBrowserChanged(object? sender, EventArgs args)
+    {
+        if (!_disposed) ApplyBrowserProjection();
+    }
+
+    /// <summary>Reuses source wrappers, sorting visible siblings while retaining focus and session-only expansion.</summary>
+    private void ApplyBrowserProjection()
+    {
+        var expansion = _treeNodes.Values.Select(node => (Node: node, Expanded: node.IsExpanded)).ToArray();
+        _updatingTree = true;
+        try
+        {
+            FilesTree.RootNodes.Clear();
+            foreach (var node in _treeNodes.Values) node.Children.Clear();
+            if (_scan is null) return;
+            var comparer = GetNodeComparer();
+            foreach (var source in _browser.VisibleItems)
+            {
+                if (ReferenceEquals(source, _scan.Root) && source.Kind == NodeKind.Folder) continue;
+                var wrapper = _treeNodes[source];
+                foreach (var child in source.Children.Where(_browser.IsVisible).OrderBy(node => node, comparer))
+                    wrapper.Children.Add(_treeNodes[child]);
+            }
+            var roots = _scan.Root.Kind == NodeKind.Folder ? _scan.Root.Children.AsEnumerable() : [_scan.Root];
+            foreach (var root in roots.Where(_browser.IsVisible).OrderBy(node => node, comparer))
+                FilesTree.RootNodes.Add(_treeNodes[root]);
+            if (_focusedNode is not null && _browser.IsVisible(_focusedNode))
+                FilesTree.SelectedNode = _treeNodes[_focusedNode];
+        }
+        finally
+        {
+            foreach (var entry in expansion) entry.Node.IsExpanded = entry.Expanded;
+            _updatingTree = false;
+        }
     }
 
     /// <summary>Updates matching asset selections when a batch category checkbox changes.</summary>
@@ -364,17 +419,21 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
         TreeView sender,
         TreeViewSelectionChangedEventArgs args)
     {
-        if (_disposed) return;
+        if (_disposed || _updatingTree) return;
         if (args.AddedItems.Count == 0)
         {
             if (FilesTree.SelectedItem is TreeViewNode current && current.Content is ScanNode focused &&
                 CurrentSelection()?.ContainsCurrentNode(_snapshot!, focused) == true) return;
+            if (_focusedNode is not null && _browser.Contains(_focusedNode) && !_browser.IsVisible(_focusedNode)) return;
+            _focusedNode = null;
             CancelPreview();
             ClearPreview();
             return;
         }
         if (args.AddedItems[0] is not TreeViewNode tvn) return;
         if (tvn.Content is not ScanNode node) return;
+        if (!_browser.Contains(node) || ReferenceEquals(_focusedNode, node)) return;
+        _focusedNode = node;
         await RunPageWorkAsync(() => UpdatePreviewAsync(node));
     }
 
@@ -796,51 +855,8 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
             _sortDescending = false;
         }
 
-        ApplyTreeSort();
+        ApplyBrowserProjection();
         UpdateSortIndicators();
-    }
-
-    private void ApplyTreeSort()
-    {
-        if (_scan is null) return;
-        var selected = FilesTree.SelectedNode;
-        var comparer = GetNodeComparer();
-
-        var roots = FilesTree.RootNodes.ToList();
-        SortTreeViewNodeList(roots, comparer);
-        FilesTree.RootNodes.Clear();
-        foreach (var root in roots)
-        {
-            FilesTree.RootNodes.Add(root);
-            SortTreeViewNodeChildren(root, comparer);
-        }
-
-        if (selected is not null)
-        {
-            FilesTree.SelectedNode = selected;
-        }
-    }
-
-    private static void SortTreeViewNodeList(List<TreeViewNode> items, IComparer<ScanNode> comparer)
-    {
-        items.Sort((a, b) =>
-        {
-            if (a.Content is ScanNode sa && b.Content is ScanNode sb) return comparer.Compare(sa, sb);
-            return 0;
-        });
-    }
-
-    private static void SortTreeViewNodeChildren(TreeViewNode node, IComparer<ScanNode> comparer)
-    {
-        if (node.Children.Count == 0) return;
-        var items = node.Children.ToList();
-        SortTreeViewNodeList(items, comparer);
-        node.Children.Clear();
-        foreach (var item in items)
-        {
-            node.Children.Add(item);
-            SortTreeViewNodeChildren(item, comparer);
-        }
     }
 
     private ScanNodeComparer GetNodeComparer() => new(_sortColumn, _sortDescending);

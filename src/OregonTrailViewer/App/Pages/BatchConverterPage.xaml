@@ -8,6 +8,7 @@
     xmlns:layout="using:Slfx77.Multitool.WinUI.Layout"
     xmlns:local="using:OregonTrailViewer"
     xmlns:sharedControls="using:Slfx77.Multitool.WinUI.Controls"
+    xmlns:browsing="using:Slfx77.Multitool.WinUI.Browsing"
     xmlns:images="using:Slfx77.Multitool.WinUI.Images"
     xmlns:playback="using:Slfx77.Multitool.WinUI.Playback">
 
@@ -117,11 +118,19 @@
                 <Grid Margin="4">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
                         <RowDefinition Height="*" />
                     </Grid.RowDefinitions>
 
+                    <browsing:BrowserFilterToolbar x:Name="BrowserFilters" Margin="0,0,0,8"
+                                                   AutomationProperties.AutomationId="Assets.SearchToolbar">
+                        <browsing:BrowserFilterToolbar.Filters>
+                            <browsing:BrowserTypeFilterControl x:Name="VisibilityFilters" />
+                        </browsing:BrowserFilterToolbar.Filters>
+                    </browsing:BrowserFilterToolbar>
+
                     <Grid
-                        Grid.Row="0"
+                        Grid.Row="1"
                         Padding="0,0,16,0"
                         Margin="0,0,0,4"
                         Background="{ThemeResource SystemControlBackgroundListLowBrush}"
@@ -184,7 +193,7 @@
                     </Grid>
 
                     <controls:TreeView
-                        Grid.Row="1"
+                        Grid.Row="2"
                         x:Name="FilesTree"
                         SelectionMode="Single"
                         CanDragItems="False"
