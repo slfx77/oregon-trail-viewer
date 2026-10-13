@@ -16,7 +16,7 @@ public sealed class BatchConversionOperation : IExecutableOperation<BatchConvers
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
-        return new BatchConverter(request.OutputRoot).RunAsync(request.Selected, request.Options, request.Progress,
+        return new BatchConverter(request.OutputRoot, request.StagingRetirement).RunAsync(request.Selected, request.Options, request.Progress,
             request.ConfirmedResults, cancellationToken);
     }
 }
