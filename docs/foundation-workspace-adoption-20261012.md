@@ -108,3 +108,29 @@ hidden-selection extraction, source replacement, recycled rows, header/row align
 and horizontal scrolling, keyboard access, metadata/JSON copying, themes and live
 language changes. Bethesda currently owns the desktop; no GUI was launched here.
 The canonical receipt is `docs/validation/otv-catalog-presentation-20261013.json`.
+
+## MIDI bank retention — October 13
+
+Batch conversion now captures and parses its selected bank once before reporting
+the first item. Every MIDI uses that private bank with a fresh synthesizer; later
+replacement or deletion of the original bank cannot change the job. Ordinary bank
+failures remain per-MIDI results, leaving other formats and completed outputs intact.
+The existing GUI/CLI options, grouping, overwrite policy and WAV quantization remain.
+
+Playback and conversion reuse one bank preparation adapter backed by Shared's
+`SeekableInputSnapshot`. Original files close before parsing; encoded snapshots
+retire before returning parsed data. SF2 parses directly from a cancellation-aware
+stream, removing playback's extra whole encoded-bank array. DLS keeps its existing
+memory parser and converter. Preview retains its 16 MiB MIDI/512 MiB bank limits;
+conversion gains no new size restriction. Waveform identity still includes the
+original and converted bank content. Capture occurs when execution begins, after
+the GUI output picker; it does not freeze bank bytes while that picker is open.
+
+All 34 affected cases pass, including ten new bank-retention, partial-failure,
+cancellation and option-compatibility cases using portable SF2/DLS fixtures.
+Final Release/Full portable and Windows builds pass with 6 and 21 existing warnings,
+zero errors and no introduced findings. Scoped review found no actionable defect.
+Full parsed-bank/DLS allocations and synchronous parser cancellation boundaries
+remain limits. Native acceptance and the wider program remain open. Shared is still
+pinned at `15601f48`; no GUI was launched. Canonical evidence:
+`docs/validation/otv-midi-bank-20261013.json`.

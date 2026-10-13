@@ -1,5 +1,4 @@
 using MeltySynth;
-using OregonTrailViewer.Core.Dls;
 using OregonTrailViewer.Core.Playback;
 using Slfx77.Multitool.Media.Audio;
 
@@ -14,6 +13,11 @@ public static class MidiToWavConverter
     /// <summary>Renders with the local Windows bank, preserving the GUI's default behavior.</summary>
     public static ConversionResult Convert(ScanNode node, string outputRoot) => Convert(node, outputRoot, new MidiRenderOptions());
 
+    /// <summary>Retains the explicit cache adapter used by existing Windows-bank callers.</summary>
+    /// <param name="node">The original MIDI node.</param>
+    /// <param name="outputRoot">The destination root used by the existing WAV layout.</param>
+    /// <param name="cache">The caller-selected bank cache.</param>
+    /// <returns>The original single-item conversion result.</returns>
     internal static ConversionResult Convert(ScanNode node, string outputRoot, SoundFontCache cache) =>
         ConvertCore(node, outputRoot, () => new SoundFont(cache.GetOrCreate()), default);
 
@@ -21,26 +25,32 @@ public static class MidiToWavConverter
     public static ConversionResult Convert(ScanNode node, string outputRoot, MidiRenderOptions options,
         CancellationToken cancellationToken = default)
     {
-        ArgumentNullException.ThrowIfNull(options);
-        if (options.SoundFontPath is not null && options.DlsPath is not null)
-            throw new ArgumentException("Specify either a SoundFont or a DLS bank, not both.", nameof(options));
-        return ConvertCore(node, outputRoot, () => LoadBank(options), cancellationToken);
+        MidiSoundBank.ValidateOptions(options);
+        return ConvertCore(node, outputRoot,
+            () => MidiSoundBank.Load(options, long.MaxValue, cancellationToken).Bank, cancellationToken);
     }
 
-    private static SoundFont LoadBank(MidiRenderOptions options)
+    /// <summary>Renders one MIDI with an execution-owned bank and an independent synthesizer.</summary>
+    /// <param name="node">The original MIDI node.</param>
+    /// <param name="outputRoot">The existing staging or destination root.</param>
+    /// <param name="options">The original selection, validated as with the public overload.</param>
+    /// <param name="loadBank">The cached parsed bank or its original preparation failure.</param>
+    /// <param name="cancellationToken">Cancels synthesis and output publication.</param>
+    /// <returns>The original per-item result, including ordinary bank failures.</returns>
+    internal static ConversionResult Convert(ScanNode node, string outputRoot, MidiRenderOptions options,
+        Func<SoundFont> loadBank, CancellationToken cancellationToken)
     {
-        if (options.SoundFontPath is { } sf2) return new SoundFont(sf2);
-        if (options.DlsPath is { } dls)
-        {
-            var bytes = DlsToSf2Converter.Convert(DownloadableSounds.Load(dls));
-            using var stream = new MemoryStream(bytes, false);
-            return new SoundFont(stream);
-        }
-        if (!OperatingSystem.IsWindows())
-            throw new InvalidOperationException("MIDI rendering requires --soundfont <bank.sf2> or --dls <bank.dls> on this platform.");
-        return new SoundFont(SoundFontCache.DefaultInstance.GetOrCreate());
+        MidiSoundBank.ValidateOptions(options);
+        ArgumentNullException.ThrowIfNull(loadBank);
+        return ConvertCore(node, outputRoot, loadBank, cancellationToken);
     }
 
+    /// <summary>Stages bounded PCM and publishes a complete WAV, preserving expected per-item failures.</summary>
+    /// <param name="node">The original MIDI source whose events are parsed independently.</param>
+    /// <param name="outputRoot">The destination root containing the established audio subdirectory.</param>
+    /// <param name="loadBank">A private parsed bank provider; synth state is never shared between items.</param>
+    /// <param name="cancellationToken">Cancellation checked before work and during sample rendering.</param>
+    /// <returns>The successful WAV path or an ordinary conversion failure.</returns>
     private static ConversionResult ConvertCore(ScanNode node, string outputRoot, Func<SoundFont> loadBank,
         CancellationToken cancellationToken)
     {
@@ -69,7 +79,7 @@ public static class MidiToWavConverter
             File.Move(temporary, output, true);
             return ConversionResult.Ok(node, output);
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        catch (Exception ex) when (ex is not OperationCanceledException && !ResourceContainer.HasPendingRetirement(ex))
         {
             return ConversionResult.Fail(node, ex.Message);
         }
