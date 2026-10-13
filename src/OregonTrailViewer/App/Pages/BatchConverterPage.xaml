@@ -103,6 +103,23 @@
                         </Flyout>
                     </DropDownButton.Flyout>
                 </DropDownButton>
+                <DropDownButton Grid.Column="1" x:Name="MidiOptionsButton" HorizontalAlignment="Left"
+                                AutomationProperties.AutomationId="Assets.MidiOptions">
+                    <DropDownButton.Flyout>
+                        <Flyout>
+                            <StackPanel Width="380" Spacing="8">
+                                <TextBlock x:Name="MidiBankDescription" TextWrapping="Wrap" />
+                                <TextBox x:Name="MidiBankPathText" AutomationProperties.AutomationId="Assets.MidiBankPath" />
+                                <StackPanel Spacing="8">
+                                    <Button x:Name="MidiBrowseButton" Click="MidiBrowse_Click" AutomationProperties.AutomationId="Assets.MidiBankBrowse" />
+                                    <Button x:Name="MidiApplyButton" Click="MidiApply_Click" AutomationProperties.AutomationId="Assets.MidiBankApply" />
+                                    <Button x:Name="MidiDefaultButton" Click="MidiDefault_Click" AutomationProperties.AutomationId="Assets.MidiBankDefault" />
+                                </StackPanel>
+                                <TextBlock x:Name="MidiBankStatus" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+                            </StackPanel>
+                        </Flyout>
+                    </DropDownButton.Flyout>
+                </DropDownButton>
                 <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8">
                     <Button x:Name="SelectAllButton" Click="SelectAll_Click" AutomationProperties.AutomationId="Assets.SelectAll" />
                     <Button x:Name="DeselectAllButton" Click="DeselectAll_Click" AutomationProperties.AutomationId="Assets.DeselectAll" />
@@ -312,7 +329,6 @@
                     <Grid Grid.Row="2" x:Name="AudioTransportPanel"
                           Visibility="Collapsed" Margin="0,12,0,0">
                         <playback:NativeMediaPreview x:Name="NativeAudioPreview" AutomationProperties.AutomationId="Assets.NativePlayback" IsAudioOnly="True" ShowAudioWaveform="True" Visibility="Collapsed" />
-                        <playback:ExternalPlaybackTransport x:Name="AudioTransport" AutomationPrefix="Assets.MidiPlayback" Visibility="Collapsed" />
                     </Grid>
 
                     <TextBlock
