@@ -1,0 +1,153 @@
+using System.Security.Cryptography;
+using MeltySynth;
+using OregonTrailViewer.Core.Converters;
+using OregonTrailViewer.Core.Dls;
+using Slfx77.Multitool.Core.IO;
+
+namespace OregonTrailViewer.Core.Playback;
+
+/// <summary>Owns one privately parsed MIDI bank and the hashes of its captured original and SoundFont bytes.</summary>
+/// <remarks>
+/// Encoded capture uses Shared's bounded temporary snapshot and closes the original file before parsing.
+/// SoundFont parsing owns its decoded data; DLS parsing and conversion still allocate complete representations.
+/// Consumers share the private bank between fresh synthesizers, never a synthesizer's mutable playback state.
+/// </remarks>
+internal sealed class MidiSoundBank
+{
+    /// <summary>Retains parsed data after encoded inputs have been closed.</summary>
+    /// <param name="bank">The private parsed SoundFont shared by independent synthesizers.</param>
+    /// <param name="originalHash">The lowercase SHA-256 of the exact admitted file.</param>
+    /// <param name="soundFontHash">The lowercase SHA-256 of the SoundFont passed to the parser.</param>
+    /// <param name="isDls">Whether the admitted original required DLS conversion.</param>
+    private MidiSoundBank(SoundFont bank, string originalHash, string soundFontHash, bool isDls)
+    {
+        Bank = bank;
+        OriginalHash = originalHash;
+        SoundFontHash = soundFontHash;
+        IsDls = isDls;
+    }
+
+    /// <summary>Gets the privately owned bank for creating independent synthesis cursors.</summary>
+    internal SoundFont Bank { get; }
+
+    /// <summary>Gets the lowercase SHA-256 of the original captured SF2 or DLS bytes.</summary>
+    internal string OriginalHash { get; }
+
+    /// <summary>Gets the lowercase SHA-256 of the parsed original or converted SF2 bytes.</summary>
+    internal string SoundFontHash { get; }
+
+    /// <summary>Gets whether the caller explicitly selected a DLS bank.</summary>
+    internal bool IsDls { get; }
+
+    /// <summary>Preserves the existing mutually exclusive explicit-bank option contract.</summary>
+    /// <param name="options">The caller's unchanged SF2, DLS or Windows-default selection.</param>
+    /// <exception cref="ArgumentNullException">Options are null.</exception>
+    /// <exception cref="ArgumentException">Both explicit bank paths were supplied.</exception>
+    internal static void ValidateOptions(MidiRenderOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        if (options.SoundFontPath is not null && options.DlsPath is not null)
+            throw new ArgumentException("Specify either a SoundFont or a DLS bank, not both.", nameof(options));
+    }
+
+    /// <summary>Captures and parses one selected bank without retaining or reopening its original path.</summary>
+    /// <param name="options">One explicit bank or the original Windows default policy.</param>
+    /// <param name="maximumBytes">The caller's encoded-file admission limit, independent of decoded allocations.</param>
+    /// <param name="cancellationToken">Cancels copying and parser reads, with checks around synchronous conversion.</param>
+    /// <returns>Private parsed data and content hashes after encoded storage retires.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">The encoded-file limit is negative.</exception>
+    /// <exception cref="InvalidOperationException">No bank was supplied outside Windows.</exception>
+    /// <exception cref="OperationCanceledException">The caller canceled admission or parsing.</exception>
+    /// <remarks>Independent cleanup failures retain their original owner under the existing resource/snapshot failure-data keys.</remarks>
+    internal static MidiSoundBank Load(MidiRenderOptions options, long maximumBytes, CancellationToken cancellationToken)
+    {
+        ValidateOptions(options);
+        ArgumentOutOfRangeException.ThrowIfNegative(maximumBytes);
+        cancellationToken.ThrowIfCancellationRequested();
+        var path = options.SoundFontPath ?? options.DlsPath;
+        if (path is null)
+        {
+            if (!OperatingSystem.IsWindows())
+                throw new InvalidOperationException("MIDI rendering requires --soundfont <bank.sf2> or --dls <bank.dls> on this platform.");
+            path = SoundFontCache.DefaultInstance.GetOrCreate();
+        }
+        cancellationToken.ThrowIfCancellationRequested();
+        var snapshot = Capture(path, maximumBytes, cancellationToken);
+        try
+        {
+            var result = Parse(snapshot, options.DlsPath is not null, cancellationToken);
+            snapshot.Dispose();
+            cancellationToken.ThrowIfCancellationRequested();
+            return result;
+        }
+        catch (Exception failure)
+        {
+            ResourceContainer.RetireFailedInput(snapshot, failure);
+            throw;
+        }
+    }
+
+    /// <summary>Copies one read-shared handle and closes it before any bank parser can run.</summary>
+    /// <param name="path">The selected original SF2, DLS or resolved default SF2 path.</param>
+    /// <param name="maximumBytes">The maximum encoded input size accepted by the caller.</param>
+    /// <param name="token">Cancellation checked by Shared during bounded copying.</param>
+    /// <returns>The independent seekable snapshot after the original handle closes.</returns>
+    private static SeekableInputSnapshot Capture(string path, long maximumBytes, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        var input = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 65536, FileOptions.SequentialScan);
+        SeekableInputSnapshot? snapshot = null;
+        try
+        {
+            if (input.Length > maximumBytes)
+                throw new InvalidDataException($"MIDI preview input exceeds the {maximumBytes} byte encoded-input limit.");
+            snapshot = SeekableInputSnapshot.Create(input, maximumBytes, token);
+            input.Dispose();
+            return snapshot;
+        }
+        catch (Exception failure)
+        {
+            ResourceContainer.RetireFailedInput(input, failure);
+            if (snapshot is not null)
+            {
+                try { snapshot.Dispose(); }
+                catch (Exception cleanup)
+                {
+                    failure.Data["SeekableInputSnapshot.InputCleanupFailure"] = cleanup;
+                    failure.Data["SeekableInputSnapshot.InputRetirement"] = snapshot;
+                }
+            }
+            throw;
+        }
+    }
+
+    /// <summary>Parses captured SF2 directly or uses the unchanged DLS parser and converter once.</summary>
+    /// <param name="snapshot">The private original bytes, retained until this method finishes.</param>
+    /// <param name="isDls">Whether the existing DLS-to-SF2 conversion is required.</param>
+    /// <param name="token">Cancellation for borrowed stream reads and synchronous parser boundaries.</param>
+    /// <returns>A parsed bank with original and derived content fingerprints.</returns>
+    private static MidiSoundBank Parse(SeekableInputSnapshot snapshot, bool isDls, CancellationToken token)
+    {
+        using var source = new BorrowedReadOnlyRangeStream(snapshot.Stream, 0, snapshot.Length, token);
+        if (!isDls)
+        {
+            var bank = new SoundFont(source);
+            token.ThrowIfCancellationRequested();
+            return new MidiSoundBank(bank, snapshot.Sha256, snapshot.Sha256, false);
+        }
+        var bytes = new byte[checked((int)snapshot.Length)];
+        source.ReadExactly(bytes);
+        token.ThrowIfCancellationRequested();
+        var dls = DownloadableSounds.Parse(bytes);
+        token.ThrowIfCancellationRequested();
+        var converted = DlsToSf2Converter.Convert(dls);
+        token.ThrowIfCancellationRequested();
+        using var memory = new MemoryStream(converted, writable: false);
+        using var soundFontSource = new BorrowedReadOnlyRangeStream(memory, 0, converted.Length, token);
+        var convertedBank = new SoundFont(soundFontSource);
+        token.ThrowIfCancellationRequested();
+        var soundFontHash = Convert.ToHexStringLower(SHA256.HashData(converted));
+        token.ThrowIfCancellationRequested();
+        return new MidiSoundBank(convertedBank, snapshot.Sha256, soundFontHash, true);
+    }
+}

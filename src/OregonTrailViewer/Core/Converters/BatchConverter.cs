@@ -1,3 +1,6 @@
+using MeltySynth;
+using OregonTrailViewer.Core.Playback;
+
 namespace OregonTrailViewer.Core.Converters;
 
 /// <summary>Converts explicitly selected nodes with independent results and collision-safe output paths.</summary>
@@ -16,7 +19,13 @@ public sealed class BatchConverter
         return RunAsync(items, new ConversionOptions(sourceRoot), progress, cancellationToken);
     }
 
-    /// <summary>Stages each source/language group before installing output; existing files require explicit overwrite.</summary>
+    /// <summary>Captures one MIDI bank, then stages each source/language group before installing output.</summary>
+    /// <param name="selected">Borrowed source nodes whose captured membership ignores checkbox changes.</param>
+    /// <param name="options">The existing output policy and explicit or default MIDI bank selection.</param>
+    /// <param name="progress">A borrowed sink notified only after any required bank preparation.</param>
+    /// <param name="cancellationToken">Cancels bank capture, group processing and bounded synthesis.</param>
+    /// <returns>Original per-item results; ordinary bank errors affect MIDI items only.</returns>
+    /// <remarks>Existing files require explicit overwrite. The parsed bank is private to this execution.</remarks>
     public async Task<IReadOnlyList<ConversionResult>> RunAsync(IEnumerable<ScanNode> selected, ConversionOptions options,
         IProgress<ConversionProgress>? progress = null, CancellationToken cancellationToken = default)
     {
@@ -26,6 +35,8 @@ public sealed class BatchConverter
         return await Task.Run<IReadOnlyList<ConversionResult>>(() =>
         {
             var results = new List<ConversionResult>(items.Length);
+            var midiOptions = options.Midi ?? new MidiRenderOptions();
+            var loadMidiBank = PrepareMidiBank(items, midiOptions, cancellationToken);
             BitmapResourceConverter.ClearPaletteCache();
             foreach (var group in items.GroupBy(n => (Path.GetFullPath(n.FilePath), n.ResourceLanguageId)))
             {
@@ -52,7 +63,7 @@ public sealed class BatchConverter
                             foreach (var node in sameKind)
                             {
                                 cancellationToken.ThrowIfCancellationRequested();
-                                pending.Add(ConvertOne(node, stage, options.Midi ?? new MidiRenderOptions(), cancellationToken));
+                                pending.Add(ConvertOne(node, stage, midiOptions, loadMidiBank, cancellationToken));
                             }
                     }
 
@@ -101,7 +112,34 @@ public sealed class BatchConverter
         }, cancellationToken).ConfigureAwait(false);
     }
 
-    private static ConversionResult ConvertOne(ScanNode node, string output, MidiRenderOptions midi, CancellationToken token) => node.Kind switch
+    /// <summary>Admits one private parsed bank before progress and replays ordinary failures for each MIDI item.</summary>
+    /// <param name="items">The complete filtered batch used to avoid bank access when no MIDI is selected.</param>
+    /// <param name="options">The original explicit bank selection or Windows default policy.</param>
+    /// <param name="token">Cancellation checked by captured input and synchronous parser boundaries.</param>
+    /// <returns>A cached bank accessor, or null when this batch has no MIDI.</returns>
+    /// <remarks>Cancellation and failed input retirement escape; per-item conversion handles ordinary bank failures.</remarks>
+    private static Func<SoundFont>? PrepareMidiBank(ScanNode[] items, MidiRenderOptions options, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        if (!items.Any(node => node.Kind == NodeKind.LooseMid)) return null;
+        var bank = new Lazy<SoundFont>(() => MidiSoundBank.Load(options, long.MaxValue, token).Bank);
+        try { _ = bank.Value; }
+        catch (Exception error) when (error is not OperationCanceledException && !ResourceContainer.HasPendingRetirement(error))
+        {
+            // Lazy retains the original failure; each MIDI reports it without suppressing other formats' outputs.
+        }
+        return () => bank.Value;
+    }
+
+    /// <summary>Uses the original converter for each kind and the execution's captured bank for MIDI.</summary>
+    /// <param name="node">The exact original selected node.</param>
+    /// <param name="output">The private staging directory for its source/language group.</param>
+    /// <param name="midi">The unchanged MIDI options, including their validation contract.</param>
+    /// <param name="loadMidiBank">The prepared bank accessor, present whenever MIDI occurs in the batch.</param>
+    /// <param name="token">The job's independent cancellation token.</param>
+    /// <returns>The original converter result without changing output names or quantization.</returns>
+    private static ConversionResult ConvertOne(ScanNode node, string output, MidiRenderOptions midi,
+        Func<SoundFont>? loadMidiBank, CancellationToken token) => node.Kind switch
     {
         NodeKind.BitmapDescriptor => BitmapResourceConverter.Convert(node, output, token),
         NodeKind.RawBitmap => RawBitmapConverter.Convert(node, output, token),
@@ -110,7 +148,7 @@ public sealed class BatchConverter
         NodeKind.Icon => IconConverter.Convert(node, output, token),
         NodeKind.EmbeddedWav => EmbeddedWaveConverter.Convert(node, output, token),
         NodeKind.LooseBmp => LooseBmpConverter.Convert(node, output, token),
-        NodeKind.LooseMid => MidiToWavConverter.Convert(node, output, midi, token),
+        NodeKind.LooseMid => MidiToWavConverter.Convert(node, output, midi, loadMidiBank!, token),
         NodeKind.LooseWav => WaveAudioConverter.Convert(node, output, token),
         _ => ConversionResult.Fail(node, $"Unsupported node kind: {node.Kind}")
     };

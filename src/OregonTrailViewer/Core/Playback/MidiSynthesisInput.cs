@@ -2,7 +2,6 @@ using System.Security.Cryptography;
 using System.Text;
 using MeltySynth;
 using OregonTrailViewer.Core.Converters;
-using OregonTrailViewer.Core.Dls;
 using Slfx77.Multitool.Core.Caching;
 using Slfx77.Multitool.Core.Media;
 
@@ -44,20 +43,13 @@ internal sealed class MidiSynthesisInput
     internal static async Task<MidiSynthesisInput> LoadAsync(string midiPath, MidiRenderOptions options,
         CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(options);
-        if (options.SoundFontPath is not null && options.DlsPath is not null)
-            throw new ArgumentException("Specify either a SoundFont or a DLS bank, not both.", nameof(options));
+        MidiSoundBank.ValidateOptions(options);
         var midiBytes = await ReadBoundedAsync(midiPath, 16 * 1024 * 1024, cancellationToken).ConfigureAwait(false);
-        var bankPath = options.SoundFontPath ?? options.DlsPath;
-        if (bankPath is null)
+        return await Task.Run(() =>
         {
-            if (!OperatingSystem.IsWindows())
-                throw new InvalidOperationException("MIDI rendering requires --soundfont <bank.sf2> or --dls <bank.dls> on this platform.");
-            bankPath = await Task.Run(() => SoundFontCache.DefaultInstance.GetOrCreate(), cancellationToken).ConfigureAwait(false);
-        }
-        var bankBytes = await ReadBoundedAsync(bankPath, 512 * 1024 * 1024, cancellationToken).ConfigureAwait(false);
-        return await Task.Run(() => Parse(midiBytes, bankBytes, options.DlsPath is not null, cancellationToken),
-            cancellationToken).ConfigureAwait(false);
+            var bank = MidiSoundBank.Load(options, 512 * 1024 * 1024, cancellationToken);
+            return Parse(midiBytes, bank, cancellationToken);
+        }, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Creates a fresh MeltySynth cursor over identical private parsed content with unchanged defaults.</summary>
@@ -74,41 +66,25 @@ internal sealed class MidiSynthesisInput
 
     /// <summary>Parses the admitted bytes and fingerprints content, converter and synthesizer implementation.</summary>
     /// <param name="midiBytes">The admitted MIDI bytes.</param>
-    /// <param name="bankBytes">The admitted original bank bytes.</param>
-    /// <param name="isDls">Whether the original bank needs the existing DLS-to-SF2 conversion.</param>
+    /// <param name="bank">The privately parsed bank with original and derived content hashes.</param>
     /// <param name="token">Cancellation checked around synchronous parsing.</param>
     /// <returns>Parsed content whose waveform identity includes original and derived bank bytes.</returns>
-    private static MidiSynthesisInput Parse(byte[] midiBytes, byte[] bankBytes, bool isDls, CancellationToken token)
+    private static MidiSynthesisInput Parse(byte[] midiBytes, MidiSoundBank bank, CancellationToken token)
     {
-        token.ThrowIfCancellationRequested();
-        var originalBankHash = Convert.ToHexStringLower(SHA256.HashData(bankBytes));
-        token.ThrowIfCancellationRequested();
-        var sf2Bytes = bankBytes;
-        if (isDls)
-        {
-            var dls = DownloadableSounds.Parse(bankBytes);
-            token.ThrowIfCancellationRequested();
-            sf2Bytes = DlsToSf2Converter.Convert(dls);
-        }
-        token.ThrowIfCancellationRequested();
-        using var bankStream = new MemoryStream(sf2Bytes, false);
-        var bank = new SoundFont(bankStream);
         token.ThrowIfCancellationRequested();
         using var midiStream = new MemoryStream(midiBytes, false);
         var midi = new MidiFile(midiStream);
-        token.ThrowIfCancellationRequested();
-        var sf2Hash = Convert.ToHexStringLower(SHA256.HashData(sf2Bytes));
         token.ThrowIfCancellationRequested();
         var midiHash = Convert.ToHexStringLower(SHA256.HashData(midiBytes));
         token.ThrowIfCancellationRequested();
         var recipe = $"otv-midi-pcm-v1\n{typeof(Synthesizer).Assembly.ManifestModule.ModuleVersionId:D}\n" +
             $"{typeof(MidiSynthesisInput).Assembly.ManifestModule.ModuleVersionId:D}\n44100;stereo;default-settings;nonloop;no-tail;4096\n" +
-            $"{isDls}\n{originalBankHash}\n{sf2Hash}\n" + midiHash;
-        return new MidiSynthesisInput(bank, midi, new AudioWaveformCacheKey(Encoding.UTF8.GetBytes(recipe)));
+            $"{bank.IsDls}\n{bank.OriginalHash}\n{bank.SoundFontHash}\n" + midiHash;
+        return new MidiSynthesisInput(bank.Bank, midi, new AudioWaveformCacheKey(Encoding.UTF8.GetBytes(recipe)));
     }
 
     /// <summary>Admits a complete encoded input under a fixed bound while preventing concurrent writers.</summary>
-    /// <param name="path">The admitted immutable input or selected bank path.</param>
+    /// <param name="path">The admitted immutable MIDI input path.</param>
     /// <param name="maximumBytes">The encoded-input allocation ceiling.</param>
     /// <param name="token">Cancellation forwarded to the complete bounded read.</param>
     /// <returns>The exact bytes read from one read-shared handle.</returns>
