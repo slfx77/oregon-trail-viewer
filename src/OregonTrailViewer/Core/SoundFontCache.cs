@@ -1,7 +1,9 @@
 using OregonTrailViewer.Core.Dls;
+using Slfx77.Multitool.Core.Operations;
 
 namespace OregonTrailViewer.Core;
 
+/// <summary>Reuses the Windows default bank by source length and timestamp, publishing only complete generated SF2 files.</summary>
 public sealed class SoundFontCache
 {
     private readonly string _cacheDirectory;
@@ -9,6 +11,9 @@ public sealed class SoundFontCache
     private readonly object _sync = new();
     private string? _resolvedPath;
 
+    /// <summary>Configures the existing disk cache and its original DLS source.</summary>
+    /// <param name="cacheDirectory">Directory containing gm.sf2 and its metadata file.</param>
+    /// <param name="dlsSource">The Windows bank or an explicitly supplied DLS source.</param>
     public SoundFontCache(string cacheDirectory, string dlsSource)
     {
         ArgumentException.ThrowIfNullOrEmpty(cacheDirectory);
@@ -32,12 +37,28 @@ public sealed class SoundFontCache
 
     public bool IsPrepared => File.Exists(CachedSf2Path) && MetaMatchesSource();
 
-    public string GetOrCreate()
+    /// <summary>Returns the current cache path, generating the bank when its source fingerprint changes.</summary>
+    /// <returns>The complete cached SoundFont path.</returns>
+    public string GetOrCreate() => GetOrCreate(CancellationToken.None);
+
+    /// <summary>Returns or generates the bank with cancellation before complete SF2 publication.</summary>
+    /// <param name="cancellationToken">Cancels input reads, parsing and staged conversion.</param>
+    /// <returns>The complete cached SoundFont path after its metadata is written.</returns>
+    /// <exception cref="FileNotFoundException">The original DLS source is unavailable.</exception>
+    /// <exception cref="OperationCanceledException">Cancellation is observed before publication or returning a cached hit.</exception>
+    /// <remarks>
+    /// Waiting for the existing per-instance lock is synchronous. After publication, metadata and in-memory state
+    /// finish without another cancellation boundary. SF2 and metadata are separate files, not one transaction.
+    /// </remarks>
+    public string GetOrCreate(CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         lock (_sync)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (_resolvedPath is not null && File.Exists(_resolvedPath) && MetaMatchesSource())
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 return _resolvedPath;
             }
 
@@ -48,21 +69,25 @@ public sealed class SoundFontCache
                     _dlsSource);
             }
 
+            cancellationToken.ThrowIfCancellationRequested();
             Directory.CreateDirectory(_cacheDirectory);
 
             if (File.Exists(CachedSf2Path) && MetaMatchesSource())
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 _resolvedPath = CachedSf2Path;
                 return _resolvedPath;
             }
 
-            ConvertDlsToSf2(_dlsSource, CachedSf2Path);
+            ConvertDlsToSf2(_dlsSource, CachedSf2Path, cancellationToken);
             WriteMeta();
             _resolvedPath = CachedSf2Path;
             return _resolvedPath;
         }
     }
 
+    /// <summary>Compares the existing length/timestamp fingerprint, treating unreadable metadata as a cache miss.</summary>
+    /// <returns>Whether both files exist and their stored source description matches.</returns>
     private bool MetaMatchesSource()
     {
         if (!File.Exists(MetaPath) || !File.Exists(_dlsSource)) return false;
@@ -78,21 +103,32 @@ public sealed class SoundFontCache
         }
     }
 
+    /// <summary>Records the existing fingerprint after publishing the complete SoundFont.</summary>
     private void WriteMeta()
     {
         File.WriteAllText(MetaPath, DescribeSource());
     }
 
+    /// <summary>Formats the original length and UTC write-time fingerprint without changing its on-disk schema.</summary>
+    /// <returns>The existing pipe-separated source description.</returns>
     private string DescribeSource()
     {
         var info = new FileInfo(_dlsSource);
         return $"{info.Length}|{info.LastWriteTimeUtc:o}";
     }
 
-    private static void ConvertDlsToSf2(string dlsPath, string sf2Path)
+    /// <summary>Parses one DLS input and streams its conversion into Shared's sibling temporary before replacement.</summary>
+    /// <param name="dlsPath">The existing source path; its complete encoded bytes remain allocated for parsing.</param>
+    /// <param name="sf2Path">Destination replaced only after generation and flushing finish.</param>
+    /// <param name="cancellationToken">Cancels source reading, parsing, conversion and prepublication work.</param>
+    private static void ConvertDlsToSf2(string dlsPath, string sf2Path, CancellationToken cancellationToken)
     {
-        var dls = DownloadableSounds.Load(dlsPath);
-        var sf2Bytes = DlsToSf2Converter.Convert(dls);
-        File.WriteAllBytes(sf2Path, sf2Bytes);
+        var bytes = File.ReadAllBytesAsync(dlsPath, cancellationToken).GetAwaiter().GetResult();
+        var dls = DownloadableSounds.Parse(bytes, cancellationToken);
+        StagedStreamExport.WriteGeneratedAsync(sf2Path, (output, token) =>
+        {
+            DlsToSf2Converter.Convert(dls, output, token);
+            return Task.CompletedTask;
+        }, overwrite: true, cancellationToken: cancellationToken).GetAwaiter().GetResult();
     }
 }

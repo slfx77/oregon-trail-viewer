@@ -71,7 +71,7 @@ internal sealed class MidiSoundBank
         {
             if (!OperatingSystem.IsWindows())
                 throw new InvalidOperationException("MIDI rendering requires --soundfont <bank.sf2> or --dls <bank.dls> on this platform.");
-            path = SoundFontCache.DefaultInstance.GetOrCreate();
+            path = SoundFontCache.DefaultInstance.GetOrCreate(cancellationToken);
         }
         cancellationToken.ThrowIfCancellationRequested();
         var snapshot = Capture(path, maximumBytes, cancellationToken);
@@ -132,7 +132,7 @@ internal sealed class MidiSoundBank
         var bytes = new byte[checked((int)snapshot.Length)];
         source.ReadExactly(bytes);
         token.ThrowIfCancellationRequested();
-        var dls = DownloadableSounds.Parse(bytes);
+        var dls = DownloadableSounds.Parse(bytes, token);
         token.ThrowIfCancellationRequested();
         var converted = SeekableInputSnapshot.CreateGenerated(
             (output, writeToken) => DlsToSf2Converter.Convert(dls, output, writeToken), MaximumSoundFontBytes, token);

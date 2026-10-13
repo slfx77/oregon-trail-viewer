@@ -24,7 +24,7 @@ public sealed class MidiSoundBankStreamingTests
         using var fixture = new MidiBatchBankFixture(useDls);
         var originalBytes = await File.ReadAllBytesAsync(fixture.BankPath, token);
         var soundFontBytes = useDls
-            ? DlsToSf2Converter.Convert(DownloadableSounds.Parse(originalBytes))
+            ? DlsToSf2Converter.Convert(DownloadableSounds.Parse(originalBytes, token))
             : originalBytes;
         if (useDls) Assert.True(soundFontBytes.Length > originalBytes.Length);
         using var expectedStream = new MemoryStream(soundFontBytes, writable: false);
@@ -55,7 +55,7 @@ public sealed class MidiSoundBankStreamingTests
     {
         var token = TestContext.Current.CancellationToken;
         using var fixture = new MidiBatchBankFixture(useDls: true);
-        var dls = DownloadableSounds.Parse(await File.ReadAllBytesAsync(fixture.BankPath, token));
+        var dls = DownloadableSounds.Parse(await File.ReadAllBytesAsync(fixture.BankPath, token), token);
         if (eightBit)
         {
             var original = dls.Samples[0];
@@ -82,8 +82,8 @@ public sealed class MidiSoundBankStreamingTests
 
         Assert.Equal(expected, actual);
         Assert.Equal(Hash(expected), generated.Sha256);
-        var sampleList = Assert.Single(RiffChunk.ReadAll(actual.AsMemory(12)), chunk => chunk.ListType == "sdta");
-        var sampleData = Assert.Single(sampleList.ReadListChildren(), chunk => chunk.Header == "smpl");
+        var sampleList = Assert.Single(RiffChunk.ReadAll(actual.AsMemory(12), token), chunk => chunk.ListType == "sdta");
+        var sampleData = Assert.Single(sampleList.ReadListChildren(token), chunk => chunk.Header == "smpl");
         Assert.Equal(expectedPcm.Length + 92, sampleData.Size);
         Assert.Equal(expectedPcm, sampleData.Data[..expectedPcm.Length].ToArray());
         Assert.All(sampleData.Data[expectedPcm.Length..].ToArray(), value => Assert.Equal((byte)0, value));
@@ -96,7 +96,7 @@ public sealed class MidiSoundBankStreamingTests
         var token = TestContext.Current.CancellationToken;
         using var fixture = new MidiBatchBankFixture(useDls: true);
         var original = await File.ReadAllBytesAsync(fixture.BankPath, token);
-        var dls = DownloadableSounds.Parse(original);
+        var dls = DownloadableSounds.Parse(original, token);
         using var canceled = CancellationTokenSource.CreateLinkedTokenSource(token);
         await canceled.CancelAsync();
         using var output = new MemoryStream();

@@ -13,7 +13,7 @@ public sealed class DlsToSf2IntegrationTests
         var gmDls = GmDlsPath();
         Assert.SkipUnless(File.Exists(gmDls), "The required Windows bank is unavailable.");
 
-        var dls = DownloadableSounds.Load(gmDls);
+        var dls = DownloadableSounds.Load(gmDls, TestContext.Current.CancellationToken);
         var sf2Bytes = DlsToSf2Converter.Convert(dls);
 
         Assert.True(sf2Bytes.Length > 1_000_000,
@@ -38,7 +38,7 @@ public sealed class DlsToSf2IntegrationTests
         var midiPath = FindSampleMidi();
         Assert.SkipUnless(midiPath is not null, "The required game corpus fixture is unavailable.");
 
-        var dls = DownloadableSounds.Load(gmDls);
+        var dls = DownloadableSounds.Load(gmDls, TestContext.Current.CancellationToken);
         var sf2Bytes = DlsToSf2Converter.Convert(dls);
 
         using var sf2Stream = new MemoryStream(sf2Bytes);

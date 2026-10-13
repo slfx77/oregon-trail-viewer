@@ -23,29 +23,49 @@ public sealed class DlsArticulation
 {
     public List<DlsConnectionBlock> Connections { get; } = new();
 
-    public static DlsArticulation ReadFrom(IReadOnlyList<RiffChunk> siblings)
+    /// <summary>Reads the original lart/lar2 connection blocks in sibling and child order.</summary>
+    /// <param name="siblings">The borrowed instrument or region child chunks.</param>
+    /// <returns>The original complete connections, retaining tolerant malformed-tail handling.</returns>
+    public static DlsArticulation ReadFrom(IReadOnlyList<RiffChunk> siblings) => ReadFrom(siblings, default);
+
+    /// <summary>Reads articulation with cancellation through sibling, child and connection iteration.</summary>
+    /// <param name="siblings">The borrowed instrument or region child chunks.</param>
+    /// <param name="cancellationToken">Cancellation checked during parsing and before result publication.</param>
+    /// <returns>The original complete connections in their original order.</returns>
+    public static DlsArticulation ReadFrom(IReadOnlyList<RiffChunk> siblings, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var result = new DlsArticulation();
         foreach (var sibling in siblings)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (sibling.Header != "LIST") continue;
             var listType = sibling.ListType;
             if (listType != "lart" && listType != "lar2") continue;
-            foreach (var child in sibling.ReadListChildren())
+            foreach (var child in sibling.ReadListChildren(cancellationToken))
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 if (child.Header == "art1" || child.Header == "art2")
                 {
-                    ReadArticulationChunk(child, result);
+                    ReadArticulationChunk(child, result, cancellationToken);
                 }
             }
         }
 
+        cancellationToken.ThrowIfCancellationRequested();
         return result;
     }
 
-    private static void ReadArticulationChunk(RiffChunk chunk, DlsArticulation target)
+    /// <summary>Appends complete original connections while tolerating nonstandard headers and truncated tails.</summary>
+    /// <param name="chunk">The borrowed art1 or art2 payload.</param>
+    /// <param name="target">The unpublished articulation model receiving connections in order.</param>
+    /// <param name="cancellationToken">Cancellation before payload access and each connection.</param>
+    private static void ReadArticulationChunk(RiffChunk chunk, DlsArticulation target,
+        CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var span = chunk.Data.Span;
+        cancellationToken.ThrowIfCancellationRequested();
         if (span.Length < 8) return;
 
         var cbSize = (int)BinaryPrimitives.ReadUInt32LittleEndian(span[..4]);
@@ -57,6 +77,7 @@ public sealed class DlsArticulation
         var offset = cbSize;
         for (var i = 0; i < connectionCount; i++)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (offset + 12 > span.Length) break;
             var source = BinaryPrimitives.ReadUInt16LittleEndian(span[offset..(offset + 2)]);
             var control = BinaryPrimitives.ReadUInt16LittleEndian(span[(offset + 2)..(offset + 4)]);
@@ -66,6 +87,7 @@ public sealed class DlsArticulation
             target.Connections.Add(new DlsConnectionBlock(source, control, destination, transform, scale));
             offset += 12;
         }
+        cancellationToken.ThrowIfCancellationRequested();
     }
 }
 
