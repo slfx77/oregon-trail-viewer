@@ -15,12 +15,19 @@ using Slfx77.Multitool.Core.Localization;
 using Slfx77.Multitool.Core.Playback;
 using Slfx77.Multitool.WinUI.Layout;
 using Slfx77.Multitool.WinUI.Playback;
+using Slfx77.Multitool.WinUI.Workflows;
 
 namespace OregonTrailViewer;
 
 public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyncDisposable
 {
     private IStringCatalog _strings = AppStrings.Create();
+    private BrowserSession? _session;
+    private IWindowWorkflowServices? _windowServices;
+    private Func<bool>? _isWindowClosing;
+
+    /// <summary>Rejects admission and late presentation when the original window or this page is retiring.</summary>
+    private bool IsWindowClosing => _disposed || _isWindowClosing?.Invoke() == true;
     private readonly NativeMediaSession _nativeMedia;
     private readonly DecodedMediaProviderChain _waveDecoders = new([]);
     private readonly MediaWaveformCacheOptions? _waveformCache =
@@ -55,6 +62,29 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
         UpdateSelectionText();
         RefreshLocalization(_strings);
         Unloaded += OnUnloaded;
+    }
+
+    /// <summary>Borrows one window's existing source and presentation services before mounting the page.</summary>
+    /// <param name="session">The window-owned browser session; this page never replaces or disposes it.</param>
+    /// <param name="services">Native pickers, status and localization bound to that same window.</param>
+    /// <param name="isClosing">The original window's shutdown predicate, retained independently of active-window lookup.</param>
+    /// <exception cref="ArgumentNullException">A borrowed dependency is missing.</exception>
+    /// <exception cref="InvalidOperationException">The page already has an owner or the supplied window is closing.</exception>
+    /// <exception cref="ObjectDisposedException">The page has already retired.</exception>
+    internal void ConfigureWindow(BrowserSession session, IWindowWorkflowServices services, Func<bool> isClosing)
+    {
+        ArgumentNullException.ThrowIfNull(session);
+        ArgumentNullException.ThrowIfNull(services);
+        ArgumentNullException.ThrowIfNull(isClosing);
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        if (_session is not null) throw new InvalidOperationException("The asset page already has a window owner.");
+        if (isClosing()) throw new InvalidOperationException("The window is closing.");
+        _session = session;
+        _windowServices = services;
+        _isWindowClosing = isClosing;
+        RefreshLocalization(_strings);
+        SetLocalizedText(PreviewTitleText, "Preview.Title");
+        UpdateSelectionText();
     }
 
     /// <summary>Refreshes existing controls and retained messages without changing tree, checkbox or player state.</summary>
@@ -94,10 +124,10 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
         SetAccessibility(FilesTree, "Assets.Tree", "Assets.Tree");
         SetAccessibility(ConversionProgress, "Batch.ProgressAutomationName", "Assets.ConversionProgress");
         RefreshMidiLocalization();
-        if (MainWindow.Instance is { } window)
+        if (_windowServices is { } services)
         {
-            ImagePreview.SetLocalization(window.Localization);
-            PreviewPanels.Initialize(window.Localization, "Assets.Tree", null, "Assets");
+            ImagePreview.SetLocalization(services.Localization);
+            PreviewPanels.Initialize(services.Localization, "Assets.Tree", null, "Assets");
         }
         foreach (var tile in _thumbnailTiles.Values) tile.SetDisplayCatalog(strings);
     }
@@ -131,8 +161,8 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
     /// <summary>Registers a deferred message with the common window-owned localization controller.</summary>
     private void SetMessage(TextBlock control, LocalizedMessage message)
     {
-        if (MainWindow.Instance is { } window)
-            window.Localization.Bind(control, TextBlock.TextProperty, message.Render);
+        if (_windowServices is { } services)
+            services.Localization.Bind(control, TextBlock.TextProperty, message.Render);
         else
             control.Text = message.Render(_strings);
     }
@@ -239,17 +269,17 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
     /// <param name="operation">The UI-context operation that owns its cancellation and source lease.</param>
     private async Task RunPageWorkAsync(Func<Task> operation)
     {
-        if (_disposed) return;
+        if (IsWindowClosing || _windowServices is null) return;
         var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         _pageWork.Add(completion.Task);
         try { await operation(); }
-        catch (OperationCanceledException) when (_disposed)
+        catch (OperationCanceledException) when (IsWindowClosing)
         {
             // Owner retirement intentionally cancels pending preview and conversion work.
         }
         catch (Exception exception)
         {
-            if (!_disposed) SetLocalizedText(PreviewDetailText, "Preview.Error", exception.Message);
+            if (!IsWindowClosing) SetLocalizedText(PreviewDetailText, "Preview.Error", exception.Message);
             else System.Diagnostics.Trace.TraceError("Retired asset operation failed: {0}", exception);
         }
         finally
@@ -292,8 +322,8 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
     internal void SetSelection(ScanCheckSelection selection)
     {
         var snapshot = selection.Checks.Snapshot;
-        if (_disposed || !ReferenceEquals(snapshot, _snapshot) ||
-            MainWindow.Instance?.Workspace.Session.IsCurrent(snapshot) != true) return;
+        if (IsWindowClosing || !ReferenceEquals(snapshot, _snapshot) ||
+            _session?.IsCurrent(snapshot) != true) return;
         RetireSelection();
         _selection = selection;
         selection.Checks.Changed += OnChecksChanged;
@@ -316,9 +346,9 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
 
     /// <summary>Returns checks only for the currently published, nonretired source opening.</summary>
     /// <returns>The current catalog adapter, or null while scanning, retired or disposed.</returns>
-    private ScanCheckSelection? CurrentSelection() => !_disposed && _snapshot is not null &&
+    private ScanCheckSelection? CurrentSelection() => !IsWindowClosing && _snapshot is not null &&
         ReferenceEquals(_selection?.Checks.Snapshot, _snapshot) &&
-        MainWindow.Instance?.Workspace.Session.IsCurrent(_snapshot) == true ? _selection : null;
+        _session?.IsCurrent(_snapshot) == true ? _selection : null;
 
     /// <summary>Updates the count once after shared checks and mirrored row states have committed.</summary>
     /// <param name="sender">The shared controller that published the batch.</param>
@@ -539,8 +569,8 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
         }
         catch (Exception ex)
         {
-            if (!cancellationToken.IsCancellationRequested && !_disposed &&
-                ReferenceEquals(_previewCts, operation) && MainWindow.Instance?.Workspace.Session.IsCurrent(snapshot) == true)
+            if (!cancellationToken.IsCancellationRequested && !IsWindowClosing &&
+                ReferenceEquals(_previewCts, operation) && _session?.IsCurrent(snapshot) == true)
             {
                 ClearPreview();
                 SetLocalizedText(PreviewDetailText, "Preview.Error", ex.Message);
@@ -563,8 +593,8 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
         ImagePreview.SetLoading(true);
         var bitmap = await ImagePreviewDecoder.DecodeAsync(node, render, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
-        if (_disposed || _previewCts?.Token != cancellationToken || !ReferenceEquals(snapshot, _snapshot) ||
-            MainWindow.Instance?.Workspace.Session.IsCurrent(snapshot) != true) return;
+        if (IsWindowClosing || _previewCts?.Token != cancellationToken || !ReferenceEquals(snapshot, _snapshot) ||
+            _session?.IsCurrent(snapshot) != true) return;
         ImagePreview.SetSource(bitmap);
     }
 
@@ -615,8 +645,8 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
     /// <param name="cancellationToken">The exact selection operation still owning this preview.</param>
     /// <returns>Whether that operation can update the current native inspector.</returns>
     private bool IsCurrentDocumentPreview(BrowserSnapshot snapshot, CancellationToken cancellationToken) =>
-        !_disposed && !cancellationToken.IsCancellationRequested && _previewCts?.Token == cancellationToken &&
-        ReferenceEquals(snapshot, _snapshot) && MainWindow.Instance?.Workspace.Session.IsCurrent(snapshot) == true;
+        !IsWindowClosing && !cancellationToken.IsCancellationRequested && _previewCts?.Token == cancellationToken &&
+        ReferenceEquals(snapshot, _snapshot) && _session?.IsCurrent(snapshot) == true;
 
     private void ShowAudioPreview(ScanNode node)
     {
