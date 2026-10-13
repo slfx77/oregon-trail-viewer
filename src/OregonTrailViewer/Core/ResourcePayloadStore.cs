@@ -51,7 +51,7 @@ internal sealed class ResourcePayloadStore : IDisposable
         ArgumentNullException.ThrowIfNull(ranges);
         cancellationToken.ThrowIfCancellationRequested();
         using var source = new BorrowedReadOnlyRangeStream(input, 0, input.Length, cancellationToken);
-        var map = MergeRanges(ranges, source.Length);
+        var map = MergeRanges(ranges, source.Length, cancellationToken);
         var length = map.Length == 0 ? 0 : map[^1].StoredOffset + map[^1].Length;
         if (length <= MemoryLimit)
         {
@@ -64,6 +64,29 @@ internal sealed class ResourcePayloadStore : IDisposable
         var snapshot = SeekableInputSnapshot.CreateGenerated(
             (output, token) => CopyRanges(source, output, map, token), length, cancellationToken);
         return new ResourcePayloadStore(map, length, null, snapshot);
+    }
+
+    /// <summary>Opens an independent read-only cursor without allocating another resource-sized array.</summary>
+    /// <param name="originalOffset">The first byte in the original input.</param>
+    /// <param name="count">The captured resource length.</param>
+    /// <param name="cancellationToken">Cancels cursor admission; reads accept their own tokens.</param>
+    /// <returns>A borrowed payload cursor; this store must remain alive until its reads and disposal finish.</returns>
+    /// <exception cref="InvalidDataException">The request extends outside the captured resource union.</exception>
+    /// <exception cref="ObjectDisposedException">The capture has retired.</exception>
+    internal Stream OpenRead(long originalOffset, int count, CancellationToken cancellationToken = default)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(originalOffset);
+        ArgumentOutOfRangeException.ThrowIfNegative(count);
+        cancellationToken.ThrowIfCancellationRequested();
+        lock (_gate)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            if (count == 0) return new BorrowedMemoryReadStream(ReadOnlyMemory<byte>.Empty);
+            var storedOffset = Resolve(originalOffset, count);
+            return _memory is not null
+                ? new BorrowedMemoryReadStream(_memory.AsMemory((int)storedOffset, count))
+                : _snapshot!.OpenRead(storedOffset, count, cancellationToken);
+        }
     }
 
     /// <summary>Returns an independent copy of a captured resource or prefix using its original file offset.</summary>
@@ -105,23 +128,27 @@ internal sealed class ResourcePayloadStore : IDisposable
     /// <summary>Clips declared extents, then merges overlap and adjacency into compact storage locations.</summary>
     /// <param name="ranges">Original resource extents, potentially duplicated or overlapping.</param>
     /// <param name="sourceLength">The input's captured logical length.</param>
+    /// <param name="cancellationToken">Cancellation observed during enumeration and around sorting.</param>
     /// <returns>Sorted, disjoint ranges with contiguous stored offsets.</returns>
     private static (long Offset, long Length, long StoredOffset)[] MergeRanges(
-        IEnumerable<(long Offset, long Length)> ranges, long sourceLength)
+        IEnumerable<(long Offset, long Length)> ranges, long sourceLength, CancellationToken cancellationToken)
     {
         List<(long Offset, long Length)> sorted = [];
         foreach (var (offset, length) in ranges)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             ArgumentOutOfRangeException.ThrowIfNegative(offset);
             ArgumentOutOfRangeException.ThrowIfNegative(length);
             if (length > 0 && offset < sourceLength)
                 sorted.Add((offset, Math.Min(length, sourceLength - offset)));
         }
         sorted.Sort(static (a, b) => a.Offset.CompareTo(b.Offset));
+        cancellationToken.ThrowIfCancellationRequested();
         List<(long Offset, long Length, long StoredOffset)> merged = [];
         long total = 0;
         foreach (var (offset, length) in sorted)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (merged.Count > 0 && offset <= merged[^1].Offset + merged[^1].Length)
             {
                 var previous = merged[^1];

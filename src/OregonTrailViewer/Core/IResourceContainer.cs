@@ -30,6 +30,19 @@ public interface IResourceContainer : IDisposable
         ? [] : LoadResourceBytesById(entry).Take(maxBytes).ToArray();
 
     byte[] LoadResourceBytesById(ResourceEntry entry);
+
+    /// <summary>Opens original resource bytes, with a buffered compatibility fallback for existing implementations.</summary>
+    /// <param name="entry">The original type, name, and optional language identity.</param>
+    /// <param name="cancellationToken">Cancels admission; implementations may also observe it during reads.</param>
+    /// <returns>A caller-owned read-only stream for the resolved original resource.</returns>
+    /// <remarks>The caller must retain this module until the returned stream is closed.</remarks>
+    Stream OpenResourceRead(ResourceEntry entry, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var bytes = LoadResourceBytesById(entry);
+        cancellationToken.ThrowIfCancellationRequested();
+        return new MemoryStream(bytes, writable: false);
+    }
 }
 
 public enum ContainerFormat

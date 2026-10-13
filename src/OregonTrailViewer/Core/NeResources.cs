@@ -18,11 +18,18 @@ public static class NeResources
     /// <summary>Reads NE metadata and captures indexed original payloads before closing the source file.</summary>
     /// <param name="path">The original NE module path.</param>
     /// <returns>A module owning immutable resource payloads independently of the source file.</returns>
-    public static NeModule Load(string path)
+    public static NeModule Load(string path) => Load(path, default);
+
+    /// <summary>Captures indexed NE payloads while observing the caller's metadata and copy cancellation.</summary>
+    /// <param name="path">The original NE module path, closed before the module is returned.</param>
+    /// <param name="cancellationToken">Cancels metadata reads and compact payload capture.</param>
+    /// <returns>An independent resource index and payload owner.</returns>
+    public static NeModule Load(string path, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrEmpty(path);
+        cancellationToken.ThrowIfCancellationRequested();
         using var input = File.OpenRead(path);
-        return NeModule.Parse(input, path);
+        return NeModule.Parse(input, path, cancellationToken);
     }
 
     /// <summary>Retains the original resource index and compact immutable payload capture for one NE module.</summary>
@@ -68,12 +75,7 @@ public static class NeResources
         /// <exception cref="InvalidDataException">The requested resource extends beyond the original file.</exception>
         public byte[] LoadResource(ushort typeId, ushort nameId)
         {
-            if (!_index.TryGetValue((typeId, nameId), out var res))
-            {
-                throw new InvalidOperationException(
-                    $"Resource not found type=0x{typeId:X4} name=0x{nameId:X4}");
-            }
-
+            var res = FindResource(typeId, nameId);
             return CopyResourceBytes(res, (int)res.Length);
         }
 
@@ -113,6 +115,33 @@ public static class NeResources
             return LoadResource(entry.Type.Id, entry.Name.Id);
         }
 
+        /// <summary>Opens a numeric resource cursor after the same identity and extent checks as the full byte API.</summary>
+        /// <param name="entry">The original numeric resource identity; named identities remain unsupported.</param>
+        /// <param name="cancellationToken">Cancels cursor admission; subsequent reads accept their own tokens.</param>
+        /// <returns>A read-only cursor borrowing this module's captured sector-rounded payload.</returns>
+        /// <remarks>The caller must retain this module until the cursor is closed.</remarks>
+        public Stream OpenResourceRead(ResourceEntry entry, CancellationToken cancellationToken = default)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (entry.Type.IsName || entry.Name.IsName)
+                throw new NotSupportedException("Named resource types/names are not supported here");
+            var resource = FindResource(entry.Type.Id, entry.Name.Id);
+            var count = (int)resource.Length;
+            ValidateResourceRange(resource, count);
+            return _payloads.OpenRead(resource.Offset, count, cancellationToken);
+        }
+
+        /// <summary>Resolves the final occurrence of a numeric identity with the established missing-resource diagnostic.</summary>
+        /// <param name="typeId">The original numeric resource type.</param>
+        /// <param name="nameId">The original numeric resource name.</param>
+        /// <returns>The indexed sector-expanded resource range.</returns>
+        private NeResource FindResource(ushort typeId, ushort nameId)
+        {
+            if (!_index.TryGetValue((typeId, nameId), out var resource))
+                throw new InvalidOperationException($"Resource not found type=0x{typeId:X4} name=0x{nameId:X4}");
+            return resource;
+        }
+
         /// <summary>Checks the original file extent before reading a clipped immutable payload capture.</summary>
         /// <param name="res">The indexed resource range.</param>
         /// <param name="count">The original requested byte count.</param>
@@ -120,6 +149,17 @@ public static class NeResources
         /// <exception cref="InvalidDataException">The requested range extends beyond the original file.</exception>
         /// <exception cref="OverflowException">The shifted resource size exceeds the original array-length envelope.</exception>
         private byte[] CopyResourceBytes(NeResource res, int count)
+        {
+            ValidateResourceRange(res, count);
+            return _payloads.Read(res.Offset, count);
+        }
+
+        /// <summary>Preserves the original unsigned extent check and oversized-array failure before any payload access.</summary>
+        /// <param name="res">The original indexed resource range.</param>
+        /// <param name="count">The original requested count, including a shifted length's unchecked integer conversion.</param>
+        /// <exception cref="InvalidDataException">The requested range extends beyond the original file.</exception>
+        /// <exception cref="OverflowException">The requested count cannot represent the original result array length.</exception>
+        private void ValidateResourceRange(NeResource res, int count)
         {
             if (res.Offset > (ulong)_sourceLength || res.Offset + (ulong)count > (ulong)_sourceLength)
             {
@@ -129,17 +169,24 @@ public static class NeResources
 
             // Preserve the former negative array-length failure after the original unsigned extent check.
             if (count < 0) throw new OverflowException();
-            return _payloads.Read(res.Offset, count);
         }
 
         /// <summary>Parses existing bytes through the same bounded metadata and payload-capture path as files.</summary>
         /// <param name="bytes">The borrowed original module bytes.</param>
         /// <param name="path">The original path used in established parser diagnostics.</param>
         /// <returns>A module independent of the borrowed array after capture completes.</returns>
-        internal static NeModule Parse(byte[] bytes, string path)
+        internal static NeModule Parse(byte[] bytes, string path) => Parse(bytes, path, default);
+
+        /// <summary>Captures resources from borrowed NE bytes while observing the caller's cancellation.</summary>
+        /// <param name="bytes">The original borrowed module bytes.</param>
+        /// <param name="path">The original path used in parser diagnostics.</param>
+        /// <param name="cancellationToken">Cancels metadata parsing and compact payload capture.</param>
+        /// <returns>A module independent of the borrowed bytes after capture.</returns>
+        internal static NeModule Parse(byte[] bytes, string path, CancellationToken cancellationToken)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             using var input = new MemoryStream(bytes, writable: false);
-            return Parse(input, path);
+            return Parse(input, path, cancellationToken);
         }
 
         /// <summary>Parses an entire borrowed seekable module while preserving its position and ownership.</summary>
@@ -147,11 +194,20 @@ public static class NeResources
         /// <param name="path">The original path used in established parser diagnostics.</param>
         /// <returns>A module owning only captured indexed payload ranges and resource metadata.</returns>
         /// <remarks>The caller retains and serializes access to the source until capture finishes.</remarks>
-        internal static NeModule Parse(Stream input, string path)
+        internal static NeModule Parse(Stream input, string path) => Parse(input, path, default);
+
+        /// <summary>Parses and captures a borrowed NE module under the exact caller token without changing its position.</summary>
+        /// <param name="input">The whole seekable module, retained and serialized by its caller.</param>
+        /// <param name="path">The original path used in parser diagnostics.</param>
+        /// <param name="cancellationToken">Cancels every bounded metadata read and payload capture.</param>
+        /// <returns>An independent resource index and compact immutable payload owner.</returns>
+        /// <exception cref="OperationCanceledException">The caller canceled metadata parsing or payload capture.</exception>
+        internal static NeModule Parse(Stream input, string path, CancellationToken cancellationToken)
         {
             ArgumentNullException.ThrowIfNull(input);
-            using var source = new BorrowedReadOnlyRangeStream(input, 0, input.Length);
-            var reader = new BorrowedBinaryReader(source);
+            cancellationToken.ThrowIfCancellationRequested();
+            using var source = new BorrowedReadOnlyRangeStream(input, 0, input.Length, cancellationToken);
+            var reader = new BorrowedBinaryReader(source, cancellationToken);
             if (reader.Length < 0x40)
             {
                 throw new InvalidDataException($"'{path}' is too small to be an NE binary");
@@ -187,9 +243,19 @@ public static class NeResources
                 entries = resources.Entries;
             }
 
-            var payloads = ResourcePayloadStore.Capture(source,
-                index.Values.Select(static resource => ((long)resource.Offset, (long)resource.Length)));
-            return new NeModule(payloads, reader.Length, index, entries);
+            cancellationToken.ThrowIfCancellationRequested();
+            var payloads = ResourcePayloadStore.Capture(input,
+                index.Values.Select(static resource => ((long)resource.Offset, (long)resource.Length)), cancellationToken);
+            try
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                return new NeModule(payloads, reader.Length, index, entries);
+            }
+            catch (Exception failure)
+            {
+                ResourceContainer.RetireFailedInput(payloads, failure);
+                throw;
+            }
         }
     }
 

@@ -22,10 +22,17 @@ public static class PeResources
     /// <summary>Opens a PE32 or PE32+ file and validates its complete resource directory.</summary>
     /// <param name="path">The original module, closed after its resource payloads have been captured.</param>
     /// <returns>An independent resource index and payload owner.</returns>
-    public static PeModule Load(string path)
+    public static PeModule Load(string path) => Load(path, default);
+
+    /// <summary>Opens and captures a PE module while observing the caller's cancellation token.</summary>
+    /// <param name="path">The original module, closed after resource capture finishes.</param>
+    /// <param name="cancellationToken">Cancels metadata reads and payload capture.</param>
+    /// <returns>An independent resource index and payload owner.</returns>
+    public static PeModule Load(string path, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         using var stream = File.OpenRead(path);
-        return PeModule.Parse(stream);
+        return PeModule.Parse(stream, cancellationToken);
     }
 
     /// <summary>An immutable resource index retaining type, name, and language identity.</summary>
@@ -52,11 +59,18 @@ public static class PeResources
         /// <summary>Parses resource tables, rejecting truncated, cyclic, or incorrectly nested directories.</summary>
         /// <param name="bytes">The borrowed PE image; only resource payloads are copied into the result.</param>
         /// <returns>An independent resource index and payload owner.</returns>
-        internal static PeModule Parse(byte[] bytes)
+        internal static PeModule Parse(byte[] bytes) => Parse(bytes, default);
+
+        /// <summary>Parses borrowed PE bytes and captures resources under the caller's cancellation token.</summary>
+        /// <param name="bytes">The borrowed PE image.</param>
+        /// <param name="cancellationToken">Cancels metadata parsing and payload capture.</param>
+        /// <returns>An independent resource index and payload owner.</returns>
+        internal static PeModule Parse(byte[] bytes, CancellationToken cancellationToken)
         {
             ArgumentNullException.ThrowIfNull(bytes);
+            cancellationToken.ThrowIfCancellationRequested();
             using var stream = new MemoryStream(bytes, false);
-            return Parse(stream);
+            return Parse(stream, cancellationToken);
         }
 
         /// <summary>Validates a complete borrowed PE image before capturing only its indexed resource payloads.</summary>
@@ -64,15 +78,24 @@ public static class PeResources
         /// <returns>A module independent of the original stream and any later rewrite of its path.</returns>
         /// <exception cref="InvalidDataException">A PE header, resource directory, identity or payload extent is invalid.</exception>
         /// <remarks>Header and directory reads are bounded; retained metadata scales with actual resource entries and names.</remarks>
-        internal static PeModule Parse(Stream stream)
+        internal static PeModule Parse(Stream stream) => Parse(stream, default);
+
+        /// <summary>Parses and captures a borrowed PE image with cancellation checked through every bounded reader.</summary>
+        /// <param name="stream">The readable, seekable whole image; position and ownership remain with the caller.</param>
+        /// <param name="cancellationToken">The unchanged metadata and capture cancellation token.</param>
+        /// <returns>A module independent of subsequent source mutation or disposal.</returns>
+        /// <exception cref="OperationCanceledException">The caller canceled parsing or capture.</exception>
+        internal static PeModule Parse(Stream stream, CancellationToken cancellationToken)
         {
             ArgumentNullException.ThrowIfNull(stream);
+            cancellationToken.ThrowIfCancellationRequested();
             try
             {
-                using var image = new BorrowedReadOnlyRangeStream(stream, 0, stream.Length);
-                var metadata = new BorrowedBinaryReader(image);
+                using var image = new BorrowedReadOnlyRangeStream(stream, 0, stream.Length, cancellationToken);
+                var metadata = new BorrowedBinaryReader(image, cancellationToken);
                 // PEReader uses an int-sized image view; resource validation below uses the full long extent.
-                using var headersInput = new BorrowedReadOnlyRangeStream(image, 0, Math.Min(image.Length, int.MaxValue));
+                using var headersInput = new BorrowedReadOnlyRangeStream(stream, 0, Math.Min(image.Length, int.MaxValue),
+                    cancellationToken);
                 using var reader = new PEReader(headersInput, PEStreamOptions.LeaveOpen);
                 var headers = reader.PEHeaders;
                 var header = headers.PEHeader ?? throw new InvalidDataException("Missing PE optional header.");
@@ -85,12 +108,24 @@ public static class PeResources
                     var root = MapRva((uint)directory.RelativeVirtualAddress, directory.Size, headers, metadata.Length);
                     ReadDirectory(metadata.Slice(root, directory.Size), 0, [], headers, metadata.Length, [], resources);
                     foreach (var entry in resources.Keys.OrderBy(e => e.LanguageId))
+                    {
+                        cancellationToken.ThrowIfCancellationRequested();
                         defaults.TryAdd((entry.Type, entry.Name), entry);
+                    }
                 }
-                image.Position = 0;
-                var payloads = ResourcePayloadStore.Capture(image,
-                    resources.Values.Select(location => (location.Offset, (long)location.Length)));
-                return new PeModule(payloads, resources, defaults);
+                cancellationToken.ThrowIfCancellationRequested();
+                var payloads = ResourcePayloadStore.Capture(stream,
+                    resources.Values.Select(location => (location.Offset, (long)location.Length)), cancellationToken);
+                try
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    return new PeModule(payloads, resources, defaults);
+                }
+                catch (Exception failure)
+                {
+                    ResourceContainer.RetireFailedInput(payloads, failure);
+                    throw;
+                }
             }
             catch (Exception ex) when (ex is BadImageFormatException or OverflowException or ArgumentOutOfRangeException)
             {
@@ -124,6 +159,18 @@ public static class PeResources
         {
             if (!TryResolve(entry, out var location)) throw new InvalidOperationException($"Resource not found: {entry}.");
             return _payloads.Read(location.Offset, location.Length);
+        }
+
+        /// <summary>Opens an independent cursor for an exact language or the established neutral/lowest default.</summary>
+        /// <param name="entry">The original type, name, and optional language identity.</param>
+        /// <param name="cancellationToken">Cancels cursor admission; subsequent reads accept their own tokens.</param>
+        /// <returns>A read-only cursor borrowing this module's captured payload storage.</returns>
+        /// <remarks>The caller must retain this module until the returned cursor is closed.</remarks>
+        public Stream OpenResourceRead(ResourceEntry entry, CancellationToken cancellationToken = default)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!TryResolve(entry, out var location)) throw new InvalidOperationException($"Resource not found: {entry}.");
+            return _payloads.OpenRead(location.Offset, location.Length, cancellationToken);
         }
 
         /// <summary>Releases the independent captured payload storage without touching the original input.</summary>

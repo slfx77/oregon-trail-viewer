@@ -13,6 +13,7 @@ public static class AssetCatalog
     /// <summary>Builds original resource metadata while reusing an existing conversion scan.</summary>
     internal static IReadOnlyList<AssetCatalogEntry> Scan(string input, string? excludedDirectory, ScanResult? existingScan, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var full = Path.GetFullPath(input);
         var root = SourceRoot(full);
         var scan = existingScan ?? GameFolderScanner.Scan(full, excludedDirectory, cancellationToken);
@@ -25,9 +26,9 @@ public static class AssetCatalog
         {
             cancellationToken.ThrowIfCancellationRequested();
             var relative = Path.GetRelativePath(root, file).Replace('\\', '/');
-            if (ResourceContainer.DetectFormat(file) is not null)
+            if (ResourceContainer.DetectFormat(file, cancellationToken) is not null)
             {
-                using var module = ResourceContainer.Load(file);
+                using var module = ResourceContainer.Load(file, null, cancellationToken);
                 foreach (var resource in module.EnumerateResources())
                 {
                     cancellationToken.ThrowIfCancellationRequested();
@@ -44,6 +45,7 @@ public static class AssetCatalog
                 output.Add(new AssetCatalogEntry(id, relative, node?.Kind.ToString() ?? "File", new FileInfo(file).Length, null, file, node));
             }
         }
+        cancellationToken.ThrowIfCancellationRequested();
         return output.OrderBy(e => e.Id, StringComparer.Ordinal).ToArray();
     }
 

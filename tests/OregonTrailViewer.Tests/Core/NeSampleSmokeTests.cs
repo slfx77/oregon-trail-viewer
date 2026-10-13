@@ -21,8 +21,8 @@ public sealed class NeSampleSmokeTests
         var dll = Path.Combine(otwin, "OREGONSP.DLL");
         Assert.SkipUnless(File.Exists(exe) && File.Exists(dll), "The required NE corpus fixtures are unavailable.");
 
-        Assert.Equal(ContainerFormat.Ne, ResourceContainer.DetectFormat(exe));
-        Assert.Equal(ContainerFormat.Ne, ResourceContainer.DetectFormat(dll));
+        Assert.Equal(ContainerFormat.Ne, ResourceContainer.DetectFormat(exe, TestContext.Current.CancellationToken));
+        Assert.Equal(ContainerFormat.Ne, ResourceContainer.DetectFormat(dll, TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -34,7 +34,7 @@ public sealed class NeSampleSmokeTests
         var exe = Path.Combine(otwin, "OREGON.EXE");
         Assert.SkipUnless(File.Exists(exe), "The required game corpus fixture is unavailable.");
 
-        using var module = ResourceContainer.Load(exe);
+        using var module = ResourceContainer.Load(exe, TestContext.Current.CancellationToken);
         var entries = module.EnumerateResources();
         var byType = entries
             .Where(e => !e.Type.IsName)

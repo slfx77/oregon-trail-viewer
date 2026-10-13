@@ -17,6 +17,18 @@ internal sealed class LanguageResourceContainer(IResourceContainer source, ushor
         new ResourceEntry(ResourceId.FromId(typeId), ResourceId.FromId(nameId)), maxBytes);
     public byte[] LoadResourcePreview(ResourceEntry entry, int maxBytes) => source.LoadResourcePreview(Resolve(entry), maxBytes);
     public byte[] LoadResourceBytesById(ResourceEntry entry) => source.LoadResourceBytesById(Resolve(entry));
+
+    /// <summary>Forwards the established language resolution to the source's original resource stream.</summary>
+    /// <param name="entry">The original identity, optionally carrying an explicit language.</param>
+    /// <param name="cancellationToken">The unchanged cursor admission token; reads accept their own tokens.</param>
+    /// <returns>A source cursor without adding a complete-resource buffer.</returns>
+    /// <remarks>The caller retains this wrapper and its source until the cursor is closed.</remarks>
+    public Stream OpenResourceRead(ResourceEntry entry, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return source.OpenResourceRead(Resolve(entry), cancellationToken);
+    }
+
     public void Dispose() { if (ownsSource) source.Dispose(); }
 
     private ResourceEntry Resolve(ResourceEntry entry)
