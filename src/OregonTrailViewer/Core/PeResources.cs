@@ -85,7 +85,23 @@ public static class PeResources
         /// <param name="cancellationToken">The unchanged metadata and capture cancellation token.</param>
         /// <returns>A module independent of subsequent source mutation or disposal.</returns>
         /// <exception cref="OperationCanceledException">The caller canceled parsing or capture.</exception>
-        internal static PeModule Parse(Stream stream, CancellationToken cancellationToken)
+        internal static PeModule Parse(Stream stream, CancellationToken cancellationToken) =>
+            ParseCore(stream, null, cancellationToken);
+
+        /// <summary>Validates all PE metadata and captures only one resolved language variant.</summary>
+        /// <param name="input">The borrowed whole image; its incoming position and ownership remain unchanged.</param>
+        /// <param name="entry">The exact resource identity, or its established neutral/lowest-language default.</param>
+        /// <param name="cancellationToken">Cancels metadata parsing, selected capture, and cursor admission.</param>
+        /// <returns>An independent owning stream whose cursor retires before its captured payload.</returns>
+        internal static Stream OpenRead(Stream input, ResourceEntry entry, CancellationToken cancellationToken = default) =>
+            ResourceContainer.OpenCaptured(ParseCore(input, entry, cancellationToken), entry, cancellationToken);
+
+        /// <summary>Shares complete metadata validation between full-module and selected-resource capture.</summary>
+        /// <param name="stream">The borrowed whole image, retained and serialized by its caller.</param>
+        /// <param name="selectedEntry">The sole resource to capture, or null to capture all indexed resources.</param>
+        /// <param name="cancellationToken">The unchanged metadata and capture cancellation token.</param>
+        /// <returns>A private module containing the requested independent payload capture.</returns>
+        private static PeModule ParseCore(Stream stream, ResourceEntry? selectedEntry, CancellationToken cancellationToken)
         {
             ArgumentNullException.ThrowIfNull(stream);
             cancellationToken.ThrowIfCancellationRequested();
@@ -114,8 +130,7 @@ public static class PeResources
                     }
                 }
                 cancellationToken.ThrowIfCancellationRequested();
-                var payloads = ResourcePayloadStore.Capture(stream,
-                    resources.Values.Select(location => (location.Offset, (long)location.Length)), cancellationToken);
+                var payloads = CapturePayloads(stream, selectedEntry, resources, defaults, cancellationToken);
                 try
                 {
                     cancellationToken.ThrowIfCancellationRequested();
@@ -131,6 +146,29 @@ public static class PeResources
             {
                 throw new InvalidDataException("Invalid PE resource structure.", ex);
             }
+        }
+
+        /// <summary>Captures all payloads or only the selected range after complete metadata validation.</summary>
+        /// <param name="input">The borrowed original image.</param>
+        /// <param name="selectedEntry">The sole requested identity, or null for full-module capture.</param>
+        /// <param name="resources">The complete validated resource index.</param>
+        /// <param name="defaults">The established default language for each type and name.</param>
+        /// <param name="cancellationToken">Cancels selected resolution and bounded payload capture.</param>
+        /// <returns>An independent owner of the requested payload ranges.</returns>
+        private static ResourcePayloadStore CapturePayloads(Stream input, ResourceEntry? selectedEntry,
+            Dictionary<ResourceEntry, (long Offset, int Length)> resources,
+            Dictionary<(ResourceId Type, ResourceId Name), ResourceEntry> defaults, CancellationToken cancellationToken)
+        {
+            if (selectedEntry is not { } entry)
+            {
+                return ResourcePayloadStore.Capture(input,
+                    resources.Values.Select(location => (location.Offset, (long)location.Length)), cancellationToken);
+            }
+            if (!TryResolve(resources, defaults, entry, out var location))
+            {
+                throw new InvalidOperationException($"Resource not found: {entry}.");
+            }
+            return ResourcePayloadStore.Capture(input, [(location.Offset, (long)location.Length)], cancellationToken);
         }
 
         /// <summary>Returns every language variant in resource-directory order.</summary>
@@ -180,10 +218,24 @@ public static class PeResources
         /// <param name="entry">The original type, name and optional language identity.</param>
         /// <param name="location">The original image offset and byte length when found.</param>
         /// <returns>Whether the indexed resource exists.</returns>
-        private bool TryResolve(ResourceEntry entry, out (long Offset, int Length) location)
+        private bool TryResolve(ResourceEntry entry, out (long Offset, int Length) location) =>
+            TryResolve(_resources, _defaults, entry, out location);
+
+        /// <summary>Resolves one identity identically for selected capture and already captured modules.</summary>
+        /// <param name="resources">The complete original resource index.</param>
+        /// <param name="defaults">The deterministic default languages.</param>
+        /// <param name="entry">The original type, name, and optional language identity.</param>
+        /// <param name="location">The original payload range when found.</param>
+        /// <returns>Whether the requested resource exists.</returns>
+        private static bool TryResolve(Dictionary<ResourceEntry, (long Offset, int Length)> resources,
+            Dictionary<(ResourceId Type, ResourceId Name), ResourceEntry> defaults, ResourceEntry entry,
+            out (long Offset, int Length) location)
         {
-            if (entry.LanguageId is null && _defaults.TryGetValue((entry.Type, entry.Name), out var selected)) entry = selected;
-            return _resources.TryGetValue(entry, out location);
+            if (entry.LanguageId is null && defaults.TryGetValue((entry.Type, entry.Name), out var selected))
+            {
+                entry = selected;
+            }
+            return resources.TryGetValue(entry, out location);
         }
 
         /// <summary>Reads fixed-size metadata rows while preserving directory order and duplicate/cycle rejection.</summary>

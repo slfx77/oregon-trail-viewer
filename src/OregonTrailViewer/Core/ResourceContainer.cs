@@ -60,15 +60,52 @@ public static class ResourceContainer
         }
     }
 
-    /// <summary>Captures a module and transfers it to a stream that releases its cursor before its payload owner.</summary>
+    /// <summary>Validates module metadata and captures only the selected resource in an independently owned stream.</summary>
     /// <param name="path">The original PE or NE file.</param>
     /// <param name="entry">The exact original resource identity, including any explicit language.</param>
     /// <param name="cancellationToken">Cancels preparation and cursor admission; reads accept their own tokens.</param>
-    /// <returns>A caller-owned stream retaining its captured module until ordered disposal succeeds.</returns>
-    /// <remarks>Failed admission cleanup retains its diagnostic and owner under the declared input failure-data keys.</remarks>
+    /// <returns>A caller-owned stream retaining its selected payload until ordered disposal succeeds.</returns>
+    /// <remarks>
+    /// Unselected payloads are not read. Metadata and selected extents retain their existing validation rules.
+    /// Failed admission cleanup retains its diagnostic and owner under the declared input failure-data keys.
+    /// </remarks>
     public static Stream OpenRead(string path, ResourceEntry entry, CancellationToken cancellationToken = default)
     {
-        var module = Load(path, cancellationToken);
+        ArgumentException.ThrowIfNullOrEmpty(path);
+        var format = DetectFormat(path, cancellationToken)
+            ?? throw new InvalidOperationException($"'{path}' is not a recognised PE or NE binary");
+        Stream? captured = null;
+        try
+        {
+            using (var input = File.OpenRead(path))
+            {
+                captured = format switch
+                {
+                    ContainerFormat.Pe => PeResources.PeModule.OpenRead(input, entry, cancellationToken),
+                    ContainerFormat.Ne => NeResources.NeModule.OpenRead(input, path, entry, cancellationToken),
+                    _ => throw new InvalidOperationException($"Unsupported container format {format}")
+                };
+            }
+            cancellationToken.ThrowIfCancellationRequested();
+            return captured;
+        }
+        catch (Exception failure)
+        {
+            if (captured is not null)
+            {
+                RetireFailedInput(captured, failure);
+            }
+            throw;
+        }
+    }
+
+    /// <summary>Transfers a captured resource module to a cursor-first owner without retaining the original input.</summary>
+    /// <param name="module">The captured module whose ownership is transferred even if cursor admission fails.</param>
+    /// <param name="entry">The resource identity resolved during capture.</param>
+    /// <param name="cancellationToken">Cancels cursor admission and final publication.</param>
+    /// <returns>An independent stream that retires its cursor before the captured payload owner.</returns>
+    internal static Stream OpenCaptured(IResourceContainer module, ResourceEntry entry, CancellationToken cancellationToken)
+    {
         IDisposable owner = module;
         try
         {
