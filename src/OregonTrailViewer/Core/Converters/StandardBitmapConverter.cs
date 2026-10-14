@@ -98,7 +98,7 @@ public static class StandardBitmapConverter
             throw new InvalidOperationException("Missing resource name id");
         }
 
-        using var module = ResourceContainer.Load(node.FilePath, node.ResourceLanguageId, cancellationToken);
+        using var module = node.OpenResources(cancellationToken);
         var dib = module.LoadResource(PeResources.RtBitmap, (ushort)nameId);
         cancellationToken.ThrowIfCancellationRequested();
         var bmpBytes = PrependFileHeader(dib);

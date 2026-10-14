@@ -7,8 +7,8 @@ namespace OregonTrailViewer.Core.Playback;
 /// <summary>Stages an original loose or embedded WAVE in an independently owned immutable preview file.</summary>
 /// <remarks>
 /// The caller validates catalog membership and retains its exact source snapshot lease throughout preparation
-/// and playback. Both loose and captured resource streams use bounded shared-file staging. Resource capture
-/// retains only its indexed payload union. This helper neither decodes nor validates WAVE samples.
+/// and playback. Both loose and captured resource streams use bounded shared-file staging. Embedded nodes borrow
+/// their source's retained resource inputs; legacy nodes capture by path. This helper neither decodes nor validates WAVE samples.
 /// </remarks>
 public static class ScanWavePreparation
 {

@@ -75,16 +75,16 @@ public static class EmbeddedWaveConverter
             throw new InvalidOperationException("Missing resource type/name ids");
         }
 
-        using var module = ResourceContainer.Load(node.FilePath, node.ResourceLanguageId, cancellationToken);
+        using var module = node.OpenResources(cancellationToken);
         var bytes = module.LoadResourceBytesById(node.ResourceIdentity!.Value);
         cancellationToken.ThrowIfCancellationRequested();
         return bytes;
     }
 
-    /// <summary>Transfers a captured WAVE resource and its module through one owning read-only stream.</summary>
+    /// <summary>Opens the retained WAVE resource, or captures a legacy path-based occurrence, through one owning cursor.</summary>
     /// <param name="node">The original embedded occurrence; no format or sample conversion occurs.</param>
     /// <param name="cancellationToken">Cancels capture and admission; subsequent reads use their own tokens.</param>
-    /// <returns>A caller-owned cursor that retires the module after the cursor closes.</returns>
+    /// <returns>A caller-owned cursor that closes its module view; the caller retains any source lease.</returns>
     /// <exception cref="InvalidOperationException">The node kind or resource identity is invalid.</exception>
     public static Stream OpenRead(ScanNode node, CancellationToken cancellationToken = default)
     {
@@ -92,6 +92,8 @@ public static class EmbeddedWaveConverter
         if (node.Kind != NodeKind.EmbeddedWav) throw new InvalidOperationException("Not an embedded WAV");
         if (node.ResourceIdentity is not { } identity)
             throw new InvalidOperationException("Missing resource type/name ids");
-        return ResourceContainer.OpenRead(node.FilePath, identity, cancellationToken);
+        return node.ResourceInputs is null
+            ? ResourceContainer.OpenRead(node.FilePath, identity, cancellationToken)
+            : ResourceContainer.OpenCaptured(node.OpenResources(cancellationToken), identity, cancellationToken);
     }
 }

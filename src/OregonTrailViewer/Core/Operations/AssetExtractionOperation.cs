@@ -1,3 +1,4 @@
+using Slfx77.Multitool.Core.Assets;
 using Slfx77.Multitool.Core.Operations;
 
 namespace OregonTrailViewer.Core.Operations;
@@ -26,7 +27,21 @@ public sealed class AssetExtractionOperation : IExecutableOperation<AssetExtract
     public Task<string> ExecuteAsync(AssetExtractionRequest request, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
-        return Task.Run(() => AssetExtractor.Extract(request.Entry, request.SourceRoot, request.OutputRoot,
-            request.Overwrite, cancellationToken), cancellationToken);
+        return Task.Run(() =>
+        {
+            Func<CancellationToken, Stream>? openSource = request.Source is { } source
+                ? token => OpenOriginal(source, request.Entry.Id, token) : null;
+            return AssetExtractor.Extract(request.Entry, request.SourceRoot, request.OutputRoot,
+                request.Overwrite, openSource, cancellationToken);
+        }, cancellationToken);
     }
+
+    /// <summary>Resolves the original occurrence on the extraction worker using the caller-retained source.</summary>
+    /// <param name="source">The source retained by the existing job lease.</param>
+    /// <param name="identity">The original catalog identity, including embedded resource language.</param>
+    /// <param name="cancellationToken">The independent job token, not the current preview's cancellation token.</param>
+    /// <returns>The original source cursor transferred to the extractor.</returns>
+    /// <remarks>The synchronous extractor invokes this only on Task.Run's worker without a UI synchronization context.</remarks>
+    private static Stream OpenOriginal(IAssetSource source, string identity, CancellationToken cancellationToken) =>
+        source.OpenReadAsync(new AssetReference(source.Id, identity), cancellationToken).AsTask().GetAwaiter().GetResult();
 }

@@ -68,13 +68,15 @@ public sealed class ScanThumbnailProducer
             !ImageThumbnailDecoder.FitsDimensions(width, height, MaximumDecodedPixels, MaximumDecodedEdge))
             throw new NotSupportedException("The original image dimensions exceed the gallery pixel budget.");
 
-        using var source = OpenBounded(node.FilePath, MaximumEncodedBytes);
+        using var source = prepare is null
+            ? OpenBounded(node.FilePath, MaximumEncodedBytes)
+            : OpenBoundedResource(node, MaximumEncodedBytes, cancellationToken);
         using var encoded = new ScanThumbnailRenderStream(cancellationToken);
         PreparedResourceImage? prepared = null;
         byte[] digest;
         if (prepare is null)
         {
-            SourceFileRead.CopyToEnd(source, encoded, MaximumEncodedBytes, cancellationToken);
+            SourceFileRead.CopyToEnd(source!, encoded, MaximumEncodedBytes, cancellationToken);
             digest = HashEncoded(encoded.GetBuffer().AsSpan(0, checked((int)encoded.Length)), cancellationToken);
         }
         else
@@ -124,7 +126,7 @@ public sealed class ScanThumbnailProducer
             return InspectWave(input, cancellationToken);
         }
         if (node.Kind != NodeKind.EmbeddedWav) return null;
-        using var source = OpenBounded(node.FilePath, MaximumEncodedBytes);
+        using var source = OpenBoundedResource(node, MaximumEncodedBytes, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
         using var wave = EmbeddedWaveConverter.OpenRead(node, cancellationToken);
         if (wave.Length > MaximumEncodedBytes)
@@ -174,6 +176,20 @@ public sealed class ScanThumbnailProducer
         NodeKind.Icon => IconConverter.PrepareImage,
         _ => null
     };
+
+    /// <summary>Checks the captured module extent without reopening it, retaining the physical-file gate for legacy nodes.</summary>
+    /// <param name="node">The original embedded occurrence and optional borrowed source inputs.</param>
+    /// <param name="maximumBytes">The unchanged inclusive primary-module byte ceiling.</param>
+    /// <param name="cancellationToken">Cancellation checked before accessing retained metadata.</param>
+    /// <returns>A legacy file handle, or null when the caller's retained source lease owns the captured module.</returns>
+    private static FileStream? OpenBoundedResource(ScanNode node, int maximumBytes, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (node.ResourceInputs is not { } inputs) return OpenBounded(node.FilePath, maximumBytes);
+        if (inputs.GetLength(node.FilePath) > maximumBytes)
+            throw new NotSupportedException("The encoded source exceeds the gallery input byte budget.");
+        return null;
+    }
 
     /// <summary>Admits the primary physical extent and holds a read handle during the existing path-based renderer.</summary>
     /// <param name="path">The original source path; no copy or temporary export is created.</param>

@@ -14,14 +14,24 @@ public static class GameFolderScanner
     public static ScanResult Scan(string rootPath, CancellationToken cancellationToken) => Scan(rootPath, null, cancellationToken);
 
     /// <summary>Scans while excluding an output directory from recursive discovery.</summary>
-    public static ScanResult Scan(string rootPath, string? excludedDirectory, CancellationToken cancellationToken)
+    public static ScanResult Scan(string rootPath, string? excludedDirectory, CancellationToken cancellationToken) =>
+        Scan(rootPath, excludedDirectory, null, cancellationToken);
+
+    /// <summary>Scans using one source-owned resource capture for metadata and later embedded reads.</summary>
+    /// <param name="rootPath">The original selected file or directory.</param>
+    /// <param name="excludedDirectory">The output directory excluded from recursive discovery.</param>
+    /// <param name="inputs">The session capture owner, or null for the existing path-based scan.</param>
+    /// <param name="cancellationToken">Cancels discovery, metadata, and first resource capture.</param>
+    /// <returns>The original conversion tree whose resource nodes borrow the supplied capture owner.</returns>
+    internal static ScanResult Scan(string rootPath, string? excludedDirectory, OregonResourceInputs? inputs,
+        CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrEmpty(rootPath);
         cancellationToken.ThrowIfCancellationRequested();
         rootPath = Path.GetFullPath(rootPath);
         if (File.Exists(rootPath))
         {
-            var single = ClassifyFile(rootPath, cancellationToken) ?? new ScanNode(NodeKind.Unsupported, Path.GetFileName(rootPath), rootPath);
+            var single = ClassifyFile(rootPath, inputs, cancellationToken) ?? new ScanNode(NodeKind.Unsupported, Path.GetFileName(rootPath), rootPath);
             cancellationToken.ThrowIfCancellationRequested();
             return new ScanResult(Path.GetDirectoryName(rootPath)!, single);
         }
@@ -30,12 +40,22 @@ public static class GameFolderScanner
             throw new DirectoryNotFoundException($"Game folder does not exist: {rootPath}");
         }
 
-        SiblingPaletteCache.Clear();
-        var root = BuildFolderNode(rootPath, excludedDirectory is null ? null : Path.GetFullPath(excludedDirectory), cancellationToken);
+        if (inputs is null)
+        {
+            SiblingPaletteCache.Clear();
+        }
+        var root = BuildFolderNode(rootPath, excludedDirectory is null ? null : Path.GetFullPath(excludedDirectory), inputs, cancellationToken);
         return new ScanResult(rootPath, root);
     }
 
-    private static ScanNode BuildFolderNode(string path, string? excludedDirectory, CancellationToken cancellationToken)
+    /// <summary>Builds a conversion subtree without transferring ownership of retained module captures.</summary>
+    /// <param name="path">The original directory path.</param>
+    /// <param name="excludedDirectory">The excluded output directory.</param>
+    /// <param name="inputs">The optional source-session resource owner.</param>
+    /// <param name="cancellationToken">Cancels recursive discovery and resource preparation.</param>
+    /// <returns>The original folder node and supported descendants.</returns>
+    private static ScanNode BuildFolderNode(string path, string? excludedDirectory, OregonResourceInputs? inputs,
+        CancellationToken cancellationToken)
     {
         var name = Path.GetFileName(path.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
         if (string.IsNullOrEmpty(name)) name = path;
@@ -47,7 +67,7 @@ public static class GameFolderScanner
             cancellationToken.ThrowIfCancellationRequested();
             if ((File.GetAttributes(dir) & FileAttributes.ReparsePoint) != 0) continue;
             if (string.Equals(Path.GetFullPath(dir), excludedDirectory, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal)) continue;
-            var childFolder = BuildFolderNode(dir, excludedDirectory, cancellationToken);
+            var childFolder = BuildFolderNode(dir, excludedDirectory, inputs, cancellationToken);
             if (HasConvertibleDescendant(childFolder))
             {
                 node.AddChild(childFolder);
@@ -58,7 +78,7 @@ public static class GameFolderScanner
         {
             cancellationToken.ThrowIfCancellationRequested();
             if ((File.GetAttributes(file) & FileAttributes.ReparsePoint) != 0) continue;
-            var child = ClassifyFile(file, cancellationToken);
+            var child = ClassifyFile(file, inputs, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
             if (child is not null)
             {
@@ -78,9 +98,10 @@ public static class GameFolderScanner
 
     /// <summary>Classifies one original file and passes scan cancellation into resource capture.</summary>
     /// <param name="path">The original file path.</param>
+    /// <param name="inputs">The optional source-owned resource capture cache.</param>
     /// <param name="cancellationToken">The current scan lifetime.</param>
     /// <returns>The existing convertible node or null for an unsupported file.</returns>
-    private static ScanNode? ClassifyFile(string path, CancellationToken cancellationToken)
+    private static ScanNode? ClassifyFile(string path, OregonResourceInputs? inputs, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var info = new FileInfo(path);
@@ -118,9 +139,10 @@ public static class GameFolderScanner
 
         if (ext is ".exe" or ".dll")
         {
-            var format = ResourceContainer.DetectFormat(path, cancellationToken);
+            var format = inputs is not null && inputs.TryGetFormat(path, out var capturedFormat)
+                ? capturedFormat : ResourceContainer.DetectFormat(path, cancellationToken);
             if (format is null) return null;
-            return BuildResourceContainerNode(path, info, format.Value, cancellationToken);
+            return BuildResourceContainerNode(path, info, format.Value, inputs, cancellationToken);
         }
 
         return null;
@@ -175,15 +197,18 @@ public static class GameFolderScanner
     /// <param name="path">The original module path.</param>
     /// <param name="info">The original module's file metadata.</param>
     /// <param name="format">The detected PE or NE format.</param>
+    /// <param name="inputs">The optional source-owned resource capture cache.</param>
     /// <param name="cancellationToken">The scan lifetime, never converted into an unsupported-module result.</param>
     /// <returns>The original resource node or null when no supported children are found.</returns>
     private static ScanNode? BuildResourceContainerNode(string path, FileInfo info, ContainerFormat format,
+        OregonResourceInputs? inputs,
         CancellationToken cancellationToken)
     {
         IResourceContainer? module;
         try
         {
-            module = ResourceContainer.Load(path, null, cancellationToken);
+            module = inputs is null ? ResourceContainer.Load(path, null, cancellationToken)
+                : inputs.Load(path, null, cancellationToken);
         }
         catch (Exception error) when (!ResourceContainer.HasPendingRetirement(error)
             && (error is not OperationCanceledException || !cancellationToken.IsCancellationRequested))
@@ -207,12 +232,16 @@ public static class GameFolderScanner
             }
 
             var hasPalette = entries.Any(e =>
-                                 !e.Type.IsName && !e.Name.IsName && e.Type.Id == PeResources.PaletteType)
-                             || SiblingContainerHasPalette(path, cancellationToken);
+                !e.Type.IsName && !e.Name.IsName && e.Type.Id == PeResources.PaletteType);
+            if (inputs is not null || !hasPalette)
+            {
+                hasPalette |= SiblingContainerHasPalette(path, inputs, cancellationToken);
+            }
 
             var container = new ScanNode(NodeKind.Container, info.Name, path)
             {
-                SizeBytes = info.Length
+                SizeBytes = inputs is null ? info.Length : inputs.GetLength(path),
+                ResourceInputs = inputs
             };
 
             var languages = new Dictionary<ushort, IResourceContainer>();
@@ -231,6 +260,7 @@ public static class GameFolderScanner
                 if (child is not null)
                 {
                     child.ResourceLanguageId = entry.LanguageId;
+                    child.ResourceInputs = inputs;
                     container.AddChild(child);
                 }
             }
@@ -695,17 +725,30 @@ public static class GameFolderScanner
         }
     }
 
-    /// <summary>Reuses the original sibling-palette cache without publishing a canceled discovery result.</summary>
+    /// <summary>Probes original siblings through the session cache or the existing path-based scan cache.</summary>
     /// <param name="containerPath">The module whose siblings may contain a palette.</param>
+    /// <param name="inputs">The optional source-owned resource and sibling-order capture.</param>
     /// <param name="cancellationToken">The current scan lifetime.</param>
     /// <returns>Whether the existing sibling policy finds a palette resource.</returns>
-    private static bool SiblingContainerHasPalette(string containerPath, CancellationToken cancellationToken)
+    private static bool SiblingContainerHasPalette(string containerPath, OregonResourceInputs? inputs,
+        CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var dir = Path.GetDirectoryName(containerPath);
         if (string.IsNullOrEmpty(dir)) return false;
+        if (inputs is not null)
+        {
+            var retained = false;
+            foreach (var sibling in inputs.GetSiblingPaths(containerPath, cancellationToken))
+            {
+                // A declared palette can fail decoding; retain later candidates for the existing fallback order.
+                retained |= IsSiblingWithPalette(sibling, containerPath, inputs, cancellationToken);
+            }
+            cancellationToken.ThrowIfCancellationRequested();
+            return retained;
+        }
         var found = SiblingPaletteCache.GetOrAdd(dir,
-            d => Directory.EnumerateFiles(d).Any(s => IsSiblingWithPalette(s, containerPath, cancellationToken)));
+            d => Directory.EnumerateFiles(d).Any(s => IsSiblingWithPalette(s, containerPath, null, cancellationToken)));
         cancellationToken.ThrowIfCancellationRequested();
         return found;
     }
@@ -713,12 +756,16 @@ public static class GameFolderScanner
     /// <summary>Probes one supported sibling with cancellable resource capture and original failure fallback.</summary>
     /// <param name="sibling">The candidate sibling path.</param>
     /// <param name="containerPath">The original module excluded from sibling discovery.</param>
+    /// <param name="inputs">The optional source-owned resource capture cache.</param>
     /// <param name="cancellationToken">The scan lifetime, propagated through capture.</param>
     /// <returns>Whether the sibling contains an original palette resource.</returns>
-    private static bool IsSiblingWithPalette(string sibling, string containerPath, CancellationToken cancellationToken)
+    private static bool IsSiblingWithPalette(string sibling, string containerPath, OregonResourceInputs? inputs,
+        CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (string.Equals(sibling, containerPath, StringComparison.OrdinalIgnoreCase)) return false;
+        var comparison = inputs is not null && !OperatingSystem.IsWindows()
+            ? StringComparison.Ordinal : StringComparison.OrdinalIgnoreCase;
+        if (string.Equals(sibling, containerPath, comparison)) return false;
         var ext = Path.GetExtension(sibling);
         if (!string.Equals(ext, ".exe", StringComparison.OrdinalIgnoreCase)
             && !string.Equals(ext, ".dll", StringComparison.OrdinalIgnoreCase))
@@ -726,10 +773,12 @@ public static class GameFolderScanner
             return false;
         }
 
-        if (ResourceContainer.DetectFormat(sibling, cancellationToken) is null) return false;
+        if (!(inputs is not null && inputs.TryGetFormat(sibling, out _))
+            && ResourceContainer.DetectFormat(sibling, cancellationToken) is null) return false;
         try
         {
-            using var sibMod = ResourceContainer.Load(sibling, null, cancellationToken);
+            using var sibMod = inputs is null ? ResourceContainer.Load(sibling, null, cancellationToken)
+                : inputs.Load(sibling, null, cancellationToken);
             var found = sibMod.EnumerateResources().Any(e =>
                 !e.Type.IsName && !e.Name.IsName && e.Type.Id == PeResources.PaletteType);
             cancellationToken.ThrowIfCancellationRequested();
