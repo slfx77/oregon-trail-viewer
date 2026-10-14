@@ -93,7 +93,21 @@ public static class PalettedImageRenderer
         ArgumentNullException.ThrowIfNull(module);
         ArgumentException.ThrowIfNullOrEmpty(containerPath);
         cancellationToken.ThrowIfCancellationRequested();
-        return LoadPaletteWithFallback(module, containerPath, cancellationToken);
+        return LoadPaletteWithFallback(module, containerPath, null, cancellationToken);
+    }
+
+    /// <summary>Resolves palettes from the same retained source generation as the selected resource.</summary>
+    /// <param name="module">The borrowed module view with the original preferred language.</param>
+    /// <param name="node">The original occurrence; its path identifies captured siblings without reopening files.</param>
+    /// <param name="cancellationToken">Cancels captured palette reads and sibling traversal.</param>
+    /// <returns>Immutable content-keyed colors, preserving path-based behavior for legacy nodes.</returns>
+    internal static IReadOnlyList<Rgb24> GetPalette(IResourceContainer module, ScanNode node,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(module);
+        ArgumentNullException.ThrowIfNull(node);
+        cancellationToken.ThrowIfCancellationRequested();
+        return LoadPaletteWithFallback(module, node.FilePath, node.ResourceInputs, cancellationToken);
     }
 
     /// <summary>Releases cached decoded colors without changing any caller's retained immutable palette.</summary>
@@ -108,12 +122,13 @@ public static class PalettedImageRenderer
 
     /// <summary>Prefers the selected container, then preserves the existing sibling search order.</summary>
     /// <param name="module">The selected container and language.</param>
-    /// <param name="containerPath">The selected file's physical location.</param>
+    /// <param name="containerPath">The selected file's original location.</param>
+    /// <param name="inputs">The retained source's captured modules, or null for the public legacy path API.</param>
     /// <param name="cancellationToken">Cancels palette preparation and sibling traversal.</param>
     /// <returns>The first readable palette under the existing resolution policy.</returns>
     /// <exception cref="InvalidDataException">The container and its siblings have no readable palette.</exception>
     private static IReadOnlyList<Rgb24> LoadPaletteWithFallback(
-        IResourceContainer module, string containerPath, CancellationToken cancellationToken)
+        IResourceContainer module, string containerPath, OregonResourceInputs? inputs, CancellationToken cancellationToken)
     {
         try
         {
@@ -126,28 +141,13 @@ public static class PalettedImageRenderer
             // other PE/NE files in the same folder.
         }
 
-        var dir = Path.GetDirectoryName(containerPath);
-        if (string.IsNullOrEmpty(dir) || !Directory.Exists(dir))
+        foreach (var sibling in EnumeratePaletteSiblings(containerPath, inputs, cancellationToken))
         {
-            throw new InvalidDataException(
-                "No readable palette (type 0x07D8) resource found in container");
-        }
-
-        foreach (var sibling in Directory.EnumerateFiles(dir))
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            if (string.Equals(sibling, containerPath, StringComparison.OrdinalIgnoreCase)) continue;
-            var ext = Path.GetExtension(sibling);
-            if (!string.Equals(ext, ".exe", StringComparison.OrdinalIgnoreCase)
-                && !string.Equals(ext, ".dll", StringComparison.OrdinalIgnoreCase))
-            {
-                continue;
-            }
-
-            if (ResourceContainer.DetectFormat(sibling, cancellationToken) is null) continue;
             try
             {
-                using var sibMod = ResourceContainer.Load(sibling, module.PreferredLanguage, cancellationToken);
+                using var sibMod = inputs is null
+                    ? ResourceContainer.Load(sibling, module.PreferredLanguage, cancellationToken)
+                    : inputs.Load(sibling, module.PreferredLanguage, cancellationToken);
                 return LoadPalette(sibMod, cancellationToken);
             }
             catch (Exception error) when (!ResourceContainer.HasPendingRetirement(error)
@@ -160,6 +160,48 @@ public static class PalettedImageRenderer
         cancellationToken.ThrowIfCancellationRequested();
         throw new InvalidDataException(
             "No readable palette (type 0x07D8) resource found in container or siblings");
+    }
+
+    /// <summary>Preserves sibling order using retained paths and formats, or the original filesystem policy for legacy callers.</summary>
+    /// <param name="containerPath">The selected module's original location.</param>
+    /// <param name="inputs">Captured module metadata, or null for legacy filesystem discovery.</param>
+    /// <param name="cancellationToken">Cancels traversal and legacy format detection.</param>
+    /// <returns>Recognized sibling modules from the selected directory in their original enumeration order.</returns>
+    private static IEnumerable<string> EnumeratePaletteSiblings(string containerPath, OregonResourceInputs? inputs,
+        CancellationToken cancellationToken)
+    {
+        var selectedPath = inputs is null ? containerPath : Path.GetFullPath(containerPath);
+        var dir = Path.GetDirectoryName(selectedPath);
+        if (string.IsNullOrEmpty(dir) || (inputs is null && !Directory.Exists(dir)))
+        {
+            throw new InvalidDataException("No readable palette (type 0x07D8) resource found in container");
+        }
+        var pathComparison = inputs is null || OperatingSystem.IsWindows()
+            ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        var siblings = inputs is null ? Directory.EnumerateFiles(dir) : inputs.GetPaths();
+        foreach (var sibling in siblings)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!IsPaletteSibling(sibling, selectedPath, inputs is null ? null : dir, pathComparison)) continue;
+            if (inputs is null ? ResourceContainer.DetectFormat(sibling, cancellationToken) is null
+                : !inputs.TryGetFormat(sibling, out _)) continue;
+            yield return sibling;
+        }
+    }
+
+    /// <summary>Matches the original executable/library sibling policy without filesystem access.</summary>
+    /// <param name="candidate">The original enumerated or captured path.</param>
+    /// <param name="selectedPath">The selected module, excluded from fallback.</param>
+    /// <param name="directory">The captured parent directory to match, or null for an already scoped legacy enumeration.</param>
+    /// <param name="comparison">The existing legacy comparison or captured host-filesystem path comparison.</param>
+    /// <returns>Whether the candidate has an eligible path and extension.</returns>
+    private static bool IsPaletteSibling(string candidate, string selectedPath, string? directory, StringComparison comparison)
+    {
+        if (string.Equals(candidate, selectedPath, comparison)) return false;
+        if (directory is not null && !string.Equals(Path.GetDirectoryName(candidate), directory, comparison)) return false;
+        var extension = Path.GetExtension(candidate);
+        return string.Equals(extension, ".exe", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(extension, ".dll", StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>Keys a bounded color cache by validated palette bytes instead of filename or language alone.</summary>

@@ -1,5 +1,7 @@
 # Selected resource capture
 
+This records the `f1c5613` component. The later [retained source integration](retained-resource-inputs-20261013.md) reuses scan captures in GUI paths; standalone path APIs retain the selected-capture behavior described here.
+
 Opening one PE or NE resource now captures only its resolved payload. Previously,
 `ResourceContainer.OpenRead` captured every indexed payload before returning one
 cursor. Catalog previews and original extraction use this same entry point.

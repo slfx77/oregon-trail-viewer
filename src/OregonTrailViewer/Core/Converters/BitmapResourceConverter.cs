@@ -95,8 +95,8 @@ public static class BitmapResourceConverter
             throw new InvalidOperationException("Missing resource type/name ids");
         }
 
-        using var module = ResourceContainer.Load(node.FilePath, node.ResourceLanguageId, cancellationToken);
-        var palette = PalettedImageRenderer.GetPalette(module, node.FilePath, cancellationToken);
+        using var module = node.OpenResources(cancellationToken);
+        var palette = PalettedImageRenderer.GetPalette(module, node, cancellationToken);
         var descriptorBytes = module.LoadResource((ushort)typeId, (ushort)descriptorId);
         cancellationToken.ThrowIfCancellationRequested();
 

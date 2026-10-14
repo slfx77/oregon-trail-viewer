@@ -111,7 +111,7 @@ public static class RcDataTextConverter
         }
 
         cancellationToken.ThrowIfCancellationRequested();
-        using var module = ResourceContainer.Load(node.FilePath, node.ResourceLanguageId, cancellationToken);
+        using var module = node.OpenResources(cancellationToken);
         return DecodeText(module, node.ResourceIdentity!.Value, cancellationToken);
     }
 
@@ -122,7 +122,7 @@ public static class RcDataTextConverter
     private static List<(string Id, string Label, string Text)> LoadAllText(IReadOnlyList<ScanNode> nodes,
         CancellationToken cancellationToken)
     {
-        using var module = ResourceContainer.Load(nodes[0].FilePath, nodes[0].ResourceLanguageId, cancellationToken);
+        using var module = nodes[0].OpenResources(cancellationToken);
         var rows = new List<(string Id, string Label, string Text)>();
         foreach (var node in nodes.OrderBy(n => n.ResourceNameId ?? 0))
         {

@@ -31,6 +31,16 @@ public sealed class ScanNode : INotifyPropertyChanged
     /// <summary>The language variant selected by the scanner, or null for loose/NE assets.</summary>
     public ushort? ResourceLanguageId { get; internal set; }
 
+    /// <summary>The source-session owner of this node's original captured module and related sibling resources.</summary>
+    internal OregonResourceInputs? ResourceInputs { get; set; }
+
+    /// <summary>Opens the original module through its retained session, or the existing path-based compatibility route.</summary>
+    /// <param name="cancellationToken">Cancels module admission without becoming part of its retained lifetime.</param>
+    /// <returns>A caller-disposed module; retained-session facades do not release the original capture.</returns>
+    internal IResourceContainer OpenResources(CancellationToken cancellationToken) => ResourceInputs is { } inputs
+        ? inputs.Load(FilePath, ResourceLanguageId, cancellationToken)
+        : ResourceContainer.Load(FilePath, ResourceLanguageId, cancellationToken);
+
     /// <summary>The complete resource identity used for loading and stable selection.</summary>
     public ResourceEntry? ResourceIdentity
     {

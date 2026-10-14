@@ -102,7 +102,7 @@ public static class CursorConverter
             throw new InvalidOperationException("Missing resource name id");
         }
 
-        using var module = ResourceContainer.Load(node.FilePath, node.ResourceLanguageId, cancellationToken);
+        using var module = node.OpenResources(cancellationToken);
         var groupBytes = module.LoadResource(PeResources.RtGroupCursor, (ushort)groupId);
         cancellationToken.ThrowIfCancellationRequested();
         var cursorId = ReadFirstCursorId(groupBytes);

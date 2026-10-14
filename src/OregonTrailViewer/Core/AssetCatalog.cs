@@ -11,12 +11,23 @@ public static class AssetCatalog
         => Scan(input, excludedDirectory, null, cancellationToken);
 
     /// <summary>Builds original resource metadata while reusing an existing conversion scan.</summary>
-    internal static IReadOnlyList<AssetCatalogEntry> Scan(string input, string? excludedDirectory, ScanResult? existingScan, CancellationToken cancellationToken)
+    internal static IReadOnlyList<AssetCatalogEntry> Scan(string input, string? excludedDirectory, ScanResult? existingScan, CancellationToken cancellationToken) =>
+        Scan(input, excludedDirectory, existingScan, null, cancellationToken);
+
+    /// <summary>Uses the conversion scan's source-owned captures for exact original resource catalog metadata.</summary>
+    /// <param name="input">The original selected file or directory.</param>
+    /// <param name="excludedDirectory">The output directory omitted from discovery.</param>
+    /// <param name="existingScan">The existing conversion tree, or null to scan it now.</param>
+    /// <param name="inputs">The source-session capture owner, or null for the existing path-based catalog.</param>
+    /// <param name="cancellationToken">Cancels discovery, resource capture, and catalog publication.</param>
+    /// <returns>The complete original resource catalog borrowing the supplied source owner.</returns>
+    internal static IReadOnlyList<AssetCatalogEntry> Scan(string input, string? excludedDirectory, ScanResult? existingScan,
+        OregonResourceInputs? inputs, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var full = Path.GetFullPath(input);
         var root = SourceRoot(full);
-        var scan = existingScan ?? GameFolderScanner.Scan(full, excludedDirectory, cancellationToken);
+        var scan = existingScan ?? GameFolderScanner.Scan(full, excludedDirectory, inputs, cancellationToken);
         var nodes = new[] { scan.Root }.Concat(scan.Root.Descendants()).Where(n => n.IsConvertible)
             .ToDictionary(n => Identity(root, n.FilePath, n.ResourceIdentity), StringComparer.Ordinal);
         var excluded = excludedDirectory is null ? null : Path.GetFullPath(excludedDirectory);
@@ -26,9 +37,11 @@ public static class AssetCatalog
         {
             cancellationToken.ThrowIfCancellationRequested();
             var relative = Path.GetRelativePath(root, file).Replace('\\', '/');
-            if (ResourceContainer.DetectFormat(file, cancellationToken) is not null)
+            if ((inputs is not null && inputs.TryGetFormat(file, out _))
+                || ResourceContainer.DetectFormat(file, cancellationToken) is not null)
             {
-                using var module = ResourceContainer.Load(file, null, cancellationToken);
+                using var module = inputs is null ? ResourceContainer.Load(file, null, cancellationToken)
+                    : inputs.Load(file, null, cancellationToken);
                 foreach (var resource in module.EnumerateResources())
                 {
                     cancellationToken.ThrowIfCancellationRequested();

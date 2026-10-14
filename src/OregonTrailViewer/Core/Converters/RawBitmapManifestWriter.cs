@@ -49,6 +49,33 @@ public static class RawBitmapManifestWriter
         cancellationToken.ThrowIfCancellationRequested();
 
         using var module = ResourceContainer.Load(containerPath, languageId, cancellationToken);
+        return Write(module, containerPath, outputRoot, languageId, cancellationToken);
+    }
+
+    /// <summary>Writes a batch manifest from the same retained module as its converted resources.</summary>
+    /// <param name="node">A resource occurrence supplying the borrowed module and preferred language.</param>
+    /// <param name="outputRoot">The batch's existing staging directory.</param>
+    /// <param name="cancellationToken">Cancels resource classification and CSV row processing.</param>
+    /// <returns>The original manifest path and contents; legacy nodes retain path-based loading.</returns>
+    internal static string Write(ScanNode node, string outputRoot, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(node);
+        ArgumentException.ThrowIfNullOrEmpty(outputRoot);
+        cancellationToken.ThrowIfCancellationRequested();
+        using var module = node.OpenResources(cancellationToken);
+        return Write(module, node.FilePath, outputRoot, node.ResourceLanguageId, cancellationToken);
+    }
+
+    /// <summary>Classifies an already opened module without taking ownership or resolving its original path again.</summary>
+    /// <param name="module">The borrowed original resource and language view.</param>
+    /// <param name="containerPath">The original path used only for output naming.</param>
+    /// <param name="outputRoot">The existing manifest directory.</param>
+    /// <param name="languageId">The preferred language used by the original selection policy.</param>
+    /// <param name="cancellationToken">Cancels resource classification and CSV row processing.</param>
+    /// <returns>The unchanged manifest output path.</returns>
+    private static string Write(IResourceContainer module, string containerPath, string outputRoot,
+        ushort? languageId, CancellationToken cancellationToken)
+    {
         var registry = module.Format == ContainerFormat.Ne
             ? NeRawBitmapRegistry.Instance
             : PeRawBitmapRegistry.Instance;

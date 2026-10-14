@@ -135,7 +135,8 @@ public sealed class BatchConverter
                     {
                         try
                         {
-                            var manifest = RawBitmapManifestWriter.Write(group.Key.Item1, stage, group.Key.ResourceLanguageId, cancellationToken);
+                            var manifest = RawBitmapManifestWriter.Write(
+                                nodes.First(n => n.ResourceIdentity is not null), stage, cancellationToken);
                             Directory.CreateDirectory(destination);
                             File.Move(manifest, Path.Combine(destination, Path.GetFileName(manifest)), options.Overwrite);
                         }

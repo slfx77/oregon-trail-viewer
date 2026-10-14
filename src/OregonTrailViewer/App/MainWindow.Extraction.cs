@@ -130,13 +130,13 @@ public sealed partial class MainWindow
             if (checkedOnly) entries = _catalog.CaptureChecked(snapshot);
             else entries = _catalog.SelectedItem is { } entry ? [entry] : Array.Empty<AssetCatalogEntry>();
             if (entries.Count == 0) return;
-            var sourceRoot = AssetCatalog.SourceRoot(source.Input);
+            var sourceRoot = source.SourceRoot;
             var overwrite = _replaceExtraction.IsChecked == true;
             await RetireExtractionInputsAsync();
             if (_closed || _lifetime.IsClosing) return;
             var outputRoot = await _windowServices.PickFolderAsync();
             if (_closed || _lifetime.IsClosing || string.IsNullOrEmpty(outputRoot)) return;
-            var requests = entries.Select(item => new AssetExtractionRequest(item, sourceRoot, outputRoot, overwrite));
+            var requests = entries.Select(item => new AssetExtractionRequest(item, sourceRoot, outputRoot, overwrite, source));
             var plan = new SequentialOperationRequest<AssetExtractionRequest, OperationAttempt<string>>(requests);
             var status = RecoverableExportStatus.Create<AssetExtractionRequest, string>(static _ => true,
                 static request => request.Entry.Id);

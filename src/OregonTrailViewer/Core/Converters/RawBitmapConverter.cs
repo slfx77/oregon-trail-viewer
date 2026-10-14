@@ -117,8 +117,8 @@ public static class RawBitmapConverter
                 $"Resource {key} has no dimensions recorded on the scan node");
         }
 
-        using var module = ResourceContainer.Load(node.FilePath, node.ResourceLanguageId, cancellationToken);
-        var palette = PalettedImageRenderer.GetPalette(module, node.FilePath, cancellationToken);
+        using var module = node.OpenResources(cancellationToken);
+        var palette = PalettedImageRenderer.GetPalette(module, node, cancellationToken);
         var pixels = LoadPixels(module, node);
         cancellationToken.ThrowIfCancellationRequested();
         return PreparedResourceImage.TakeIndexed(pixels, width, height, palette);

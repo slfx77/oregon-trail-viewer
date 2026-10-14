@@ -2,8 +2,8 @@
 
 ## Current route disposition — October 13
 
-This common-workflow handoff includes selected-resource capture over primary OTV
-`1c26f06a`, retaining exact Shared `d7080cceff754bc0c04a9a83447a235b52aa6022`.
+This common-workflow handoff includes retained embedded-resource inputs over primary OTV
+`f1c5613`, retaining exact Shared `d7080cceff754bc0c04a9a83447a235b52aa6022`.
 The listed common controls and operations
 are adopted; source/format adapters and native acceptance retain the boundaries
 below. This is not completion of the application, all migration work or the
@@ -15,9 +15,9 @@ apply to those recorded components, not a new combined acceptance run.
 
 | Routes | Common implementation and adoption | Remaining source/adapter work or limits | Deferred native acceptance |
 | --- | --- | --- | --- |
-| Data, Assets, Settings; source open-file/open-folder/refresh | Persistent Shared shell, source toolbar, window services and one browser session. | Lazy payload paths still open the original source later; retained source ownership alone does not capture all bytes at listing time. | Picker/refresh/replacement, source retirement, navigation and window isolation. |
+| Data, Assets, Settings; source open-file/open-folder/refresh | Persistent Shared shell, source toolbar, window services and one browser session. | Completed source scans retain embedded module captures for their leases. Loose files still open paths later; discovery itself is not an atomic filesystem snapshot. | Picker/refresh/replacement, source retirement, navigation and window isolation. |
 | Data browsing and inspection; CLI scan/inspect | Shared table search, sorting, sizing and pointer/keyboard copying; exact catalog metadata in `StructuredDetailsView`; original text/hex in `AssetContentView`. | Resource interpretation and wider format fidelity remain application adapters; no further common presentation gap is identified by this handoff. | Search/sort, metadata and JSON copying, stale rows, native editor menus and table layout. |
-| Data original extraction; CLI extract | Registered `otv.extract`, Shared export presentation, focused or checked originals and overwrite. Checks are independent of preview focus and Assets conversion intent; visible header checks preserve hidden entries. CLI retains repeated exact IDs and independent results. | Original-byte access retains the source boundary above; selection and extraction adoption are implemented. | Hidden checks/focus, checkbox recycling, overwrite, ordinary failures and source replacement during jobs. |
+| Data original extraction; CLI extract | Registered `otv.extract`, Shared export presentation, focused or checked originals and overwrite. Checks are independent of preview focus and Assets conversion intent; visible header checks preserve hidden entries. CLI retains repeated exact IDs and independent results. | Embedded originals use the same retained source as the catalog; loose originals retain open-time behavior. Selection and extraction adoption are implemented. | Hidden checks/focus, checkbox recycling, overwrite, ordinary failures and source replacement during jobs. |
 | Assets categories/checks/search/List-Thumbnail/sort | Shared checks, visibility-only filtering, gallery, cache and workspace. The native hierarchy borrows Shared headers, resizing/autofit, indentation-aware sizing and cell copying. | Original sibling ordering, hierarchy and conversion intent remain application policy. Thumbnail inputs are prepared before cache lookup; hits avoid rendering but still incur preparation. | Deep/narrow/RTL alignment, expansion, recycling, accessibility, mode-specific focus/scroll and remount. |
 | Assets convert/cancel; CLI convert | Registered `otv.convert`, captured selection/options, Shared job ownership and original grouped outputs. GUI overwrite and completed/confirmed partial results use Shared tables with captured source/output roots. | MIDI bank capture starts at execution after the picker. Staging retirement preserves primary failures and retains explicit cleanup ownership through cancellation; focused qualification is recorded below. CLI JSON/default/exit behavior is unchanged. | Overwrite, grouped output, completed/partial result copying and cancellation/close after installed outputs. |
 | Image and document previews | Shared image/document controls with application format adapters. | Synchronous decoder work, internal allocations and resource/palette/image fidelity remain. | Preview replacement, fitting, keyboard use and disposal. |
@@ -38,14 +38,33 @@ behavior stay unchanged. The extraction/results receipt below records 20 focused
 conversion/result cases, including six retained-result cases; native
 cancellation/close acceptance remains open.
 
+### Retained embedded resource inputs - October 13
+
+[Retained resource inputs](retained-resource-inputs-20261013.md) reuse the scan's
+compact module captures across catalog reads, Data extraction, embedded previews,
+conversion, thumbnails and sibling palettes. Existing BrowserSession leases own
+this lifetime; sealed inputs cannot reopen replacement modules. Source retirement
+cancels and drains scanning before ordered module cleanup. Public path APIs and
+CLI behavior remain unchanged; unsupported separate occurrence tokens now fail
+explicitly. Loose files and mutations during discovery remain separate limits.
+
+All 180 affected cases pass, eight new. Full portable/Windows builds pass with
+6/21 existing warnings, zero errors and no introduced warning identities or
+changed-file findings. The three initial diagnostics have passing successors.
+Source, locks and inherited staging remain intact. Builds use existing restored
+assets; native interaction, aggregate session memory limits, atomic discovery
+and release acceptance remain open. Evidence:
+canonical `docs/validation/otv-retained-resources-20261013.json`.
+
 ### Selected resource capture - October 13
 
 [Selected resource capture](selected-resource-capture-20261013.md) removes copying
 of unrelated payloads when a preview or extraction opens one resource. Complete
 metadata validation, PE language resolution, NE padding/duplicate behavior and
-immutable returned bytes remain. Capture still starts at open time; changes
-between catalog listing and opening remain a separate limitation. Whole-module
-APIs continue to capture all indexed payloads.
+immutable returned bytes remain. In this historical component, capture starts at open time. The later retained
+source integration above closes listing-to-open mutation for admitted embedded
+resources. Standalone path APIs retain open-time capture, and whole-module APIs
+continue to capture all indexed payloads.
 
 All 54 focused tests pass, including 22 new. Full portable/Windows builds pass
 with 6/21 existing warnings, zero errors and no introduced warning identities or

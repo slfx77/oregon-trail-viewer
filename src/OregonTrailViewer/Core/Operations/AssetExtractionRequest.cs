@@ -1,3 +1,5 @@
+using Slfx77.Multitool.Core.Assets;
+
 namespace OregonTrailViewer.Core.Operations;
 
 /// <summary>Captures one original catalog entry and the caller's extraction destination policy.</summary>
@@ -16,13 +18,29 @@ public sealed class AssetExtractionRequest
     /// <exception cref="ArgumentNullException">The entry or either path is null.</exception>
     /// <exception cref="ArgumentException">Either path cannot be resolved to an absolute path.</exception>
     public AssetExtractionRequest(AssetCatalogEntry entry, string sourceRoot, string outputRoot, bool overwrite = false)
+        : this(entry, sourceRoot, outputRoot, overwrite, null)
+    {
+    }
+
+    /// <summary>Retains the source already leased by a GUI job while preserving the public path-based request contract.</summary>
+    /// <param name="entry">The exact catalog occurrence selected before admission.</param>
+    /// <param name="sourceRoot">The original source root used for output naming.</param>
+    /// <param name="outputRoot">The selected output directory.</param>
+    /// <param name="overwrite">Whether existing outputs may be replaced.</param>
+    /// <param name="source">The borrowed source retained by the job's existing lease, or null for direct path reads.</param>
+    internal AssetExtractionRequest(AssetCatalogEntry entry, string sourceRoot, string outputRoot, bool overwrite,
+        IAssetSource? source)
     {
         ArgumentNullException.ThrowIfNull(entry);
         Entry = entry;
         SourceRoot = Path.GetFullPath(sourceRoot);
         OutputRoot = Path.GetFullPath(outputRoot);
         Overwrite = overwrite;
+        Source = source;
     }
+
+    /// <summary>The original borrowed source; this request never acquires or retires its lease.</summary>
+    internal IAssetSource? Source { get; }
 
     /// <summary>Gets the unchanged original catalog entry, including its exact resource identity.</summary>
     public AssetCatalogEntry Entry { get; }

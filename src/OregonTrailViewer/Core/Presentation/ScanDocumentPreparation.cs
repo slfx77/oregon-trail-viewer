@@ -10,7 +10,8 @@ namespace OregonTrailViewer.Core.Presentation;
 /// <remarks>
 /// The caller verifies exact catalog membership and retains its source snapshot lease until preparation completes.
 /// Documents borrow identity markers and own copied display values, without acquiring a source lease or session.
-/// Legacy module loading and parsing remain synchronous and buffer resources on the preparation worker.
+/// Resource reads borrow the source's retained inputs when present. Legacy path loading and resource parsing remain
+/// synchronous and buffer individual resources on the preparation worker.
 /// </remarks>
 public static class ScanDocumentPreparation
 {
@@ -57,7 +58,7 @@ public static class ScanDocumentPreparation
                 text: DocumentText.Raw(RcDataTextConverter.LoadText(node, cancellationToken)));
 
         var blockId = node.ResourceNameId!.Value;
-        using var module = ResourceContainer.Load(node.FilePath, node.ResourceLanguageId, cancellationToken);
+        using var module = node.OpenResources(cancellationToken);
         var bytes = node.ResourceIdentity is { } identity ? module.LoadResourceBytesById(identity)
             : module.LoadResource(PeResources.RtString, (ushort)blockId);
         ThrowIfCanceled(snapshot, cancellationToken);
