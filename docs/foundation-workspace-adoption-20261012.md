@@ -2,8 +2,9 @@
 
 ## Current route disposition — October 13
 
-This common-workflow handoff describes primary OTV `026b58a` with exact Shared
-`d7080cceff754bc0c04a9a83447a235b52aa6022`. The listed common controls and operations
+This common-workflow handoff includes selected-resource capture over primary OTV
+`1c26f06a`, retaining exact Shared `d7080cceff754bc0c04a9a83447a235b52aa6022`.
+The listed common controls and operations
 are adopted; source/format adapters and native acceptance retain the boundaries
 below. This is not completion of the application, all migration work or the
 program. The canonical `routes-otv.md/json` inventory remains the
@@ -36,6 +37,22 @@ rows. Grouped CSV output, manifests, public overloads and CLI cancellation/exit
 behavior stay unchanged. The extraction/results receipt below records 20 focused
 conversion/result cases, including six retained-result cases; native
 cancellation/close acceptance remains open.
+
+### Selected resource capture - October 13
+
+[Selected resource capture](selected-resource-capture-20261013.md) removes copying
+of unrelated payloads when a preview or extraction opens one resource. Complete
+metadata validation, PE language resolution, NE padding/duplicate behavior and
+immutable returned bytes remain. Capture still starts at open time; changes
+between catalog listing and opening remain a separate limitation. Whole-module
+APIs continue to capture all indexed payloads.
+
+All 54 focused tests pass, including 22 new. Full portable/Windows builds pass
+with 6/21 existing warnings, zero errors and no introduced warning identities or
+changed-file findings. These use existing restored assets, not a fresh locked
+restore. The exact pin and inherited source/staging remain intact. Native
+acceptance remains open. Evidence:
+canonical `docs/validation/otv-selected-resource-20261013.json`.
 
 ### Conversion staging retirement - October 13
 

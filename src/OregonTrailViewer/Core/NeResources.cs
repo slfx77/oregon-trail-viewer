@@ -75,7 +75,7 @@ public static class NeResources
         /// <exception cref="InvalidDataException">The requested resource extends beyond the original file.</exception>
         public byte[] LoadResource(ushort typeId, ushort nameId)
         {
-            var res = FindResource(typeId, nameId);
+            var res = FindResource(_index, typeId, nameId);
             return CopyResourceBytes(res, (int)res.Length);
         }
 
@@ -123,22 +123,38 @@ public static class NeResources
         public Stream OpenResourceRead(ResourceEntry entry, CancellationToken cancellationToken = default)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (entry.Type.IsName || entry.Name.IsName)
-                throw new NotSupportedException("Named resource types/names are not supported here");
-            var resource = FindResource(entry.Type.Id, entry.Name.Id);
+            var resource = ResolveResource(_index, entry);
             var count = (int)resource.Length;
-            ValidateResourceRange(resource, count);
+            ValidateResourceRange(resource, count, _sourceLength);
             return _payloads.OpenRead(resource.Offset, count, cancellationToken);
         }
 
+        /// <summary>Applies the existing numeric-identity policy before looking up the final NE occurrence.</summary>
+        /// <param name="index">The original numeric resource index.</param>
+        /// <param name="entry">The selected resource identity; language remains irrelevant for NE.</param>
+        /// <returns>The last indexed numeric resource range.</returns>
+        private static NeResource ResolveResource(Dictionary<(ushort Type, ushort Name), NeResource> index,
+            ResourceEntry entry)
+        {
+            if (entry.Type.IsName || entry.Name.IsName)
+            {
+                throw new NotSupportedException("Named resource types/names are not supported here");
+            }
+            return FindResource(index, entry.Type.Id, entry.Name.Id);
+        }
+
         /// <summary>Resolves the final occurrence of a numeric identity with the established missing-resource diagnostic.</summary>
+        /// <param name="index">The original numeric resource index.</param>
         /// <param name="typeId">The original numeric resource type.</param>
         /// <param name="nameId">The original numeric resource name.</param>
         /// <returns>The indexed sector-expanded resource range.</returns>
-        private NeResource FindResource(ushort typeId, ushort nameId)
+        private static NeResource FindResource(Dictionary<(ushort Type, ushort Name), NeResource> index,
+            ushort typeId, ushort nameId)
         {
-            if (!_index.TryGetValue((typeId, nameId), out var resource))
+            if (!index.TryGetValue((typeId, nameId), out var resource))
+            {
                 throw new InvalidOperationException($"Resource not found type=0x{typeId:X4} name=0x{nameId:X4}");
+            }
             return resource;
         }
 
@@ -150,25 +166,29 @@ public static class NeResources
         /// <exception cref="OverflowException">The shifted resource size exceeds the original array-length envelope.</exception>
         private byte[] CopyResourceBytes(NeResource res, int count)
         {
-            ValidateResourceRange(res, count);
+            ValidateResourceRange(res, count, _sourceLength);
             return _payloads.Read(res.Offset, count);
         }
 
         /// <summary>Preserves the original unsigned extent check and oversized-array failure before any payload access.</summary>
         /// <param name="res">The original indexed resource range.</param>
         /// <param name="count">The original requested count, including a shifted length's unchecked integer conversion.</param>
+        /// <param name="sourceLength">The original complete module extent captured with its metadata.</param>
         /// <exception cref="InvalidDataException">The requested range extends beyond the original file.</exception>
         /// <exception cref="OverflowException">The requested count cannot represent the original result array length.</exception>
-        private void ValidateResourceRange(NeResource res, int count)
+        private static void ValidateResourceRange(NeResource res, int count, long sourceLength)
         {
-            if (res.Offset > (ulong)_sourceLength || res.Offset + (ulong)count > (ulong)_sourceLength)
+            if (res.Offset > (ulong)sourceLength || res.Offset + (ulong)count > (ulong)sourceLength)
             {
                 throw new InvalidDataException(
                     $"Resource at offset 0x{res.Offset:X} extends past end of file");
             }
 
             // Preserve the former negative array-length failure after the original unsigned extent check.
-            if (count < 0) throw new OverflowException();
+            if (count < 0)
+            {
+                throw new OverflowException();
+            }
         }
 
         /// <summary>Parses existing bytes through the same bounded metadata and payload-capture path as files.</summary>
@@ -202,7 +222,27 @@ public static class NeResources
         /// <param name="cancellationToken">Cancels every bounded metadata read and payload capture.</param>
         /// <returns>An independent resource index and compact immutable payload owner.</returns>
         /// <exception cref="OperationCanceledException">The caller canceled metadata parsing or payload capture.</exception>
-        internal static NeModule Parse(Stream input, string path, CancellationToken cancellationToken)
+        internal static NeModule Parse(Stream input, string path, CancellationToken cancellationToken) =>
+            ParseCore(input, path, null, cancellationToken);
+
+        /// <summary>Parses the complete original NE table and captures only the final selected numeric occurrence.</summary>
+        /// <param name="input">The borrowed whole image; its incoming position and ownership remain unchanged.</param>
+        /// <param name="path">The original path used in established parser diagnostics.</param>
+        /// <param name="entry">The selected numeric identity; named-resource refusal remains unchanged.</param>
+        /// <param name="cancellationToken">Cancels metadata parsing, selected capture, and cursor admission.</param>
+        /// <returns>An independent owning stream retaining the original sector-rounded payload.</returns>
+        internal static Stream OpenRead(Stream input, string path, ResourceEntry entry,
+            CancellationToken cancellationToken = default) =>
+            ResourceContainer.OpenCaptured(ParseCore(input, path, entry, cancellationToken), entry, cancellationToken);
+
+        /// <summary>Shares the existing permissive metadata grammar between complete and selected capture.</summary>
+        /// <param name="input">The borrowed whole module, retained and serialized by its caller.</param>
+        /// <param name="path">The original path used in parser diagnostics.</param>
+        /// <param name="selectedEntry">The sole resource to capture, or null for all indexed resources.</param>
+        /// <param name="cancellationToken">The unchanged metadata and capture cancellation token.</param>
+        /// <returns>A private module containing the requested independent payload capture.</returns>
+        private static NeModule ParseCore(Stream input, string path, ResourceEntry? selectedEntry,
+            CancellationToken cancellationToken)
         {
             ArgumentNullException.ThrowIfNull(input);
             cancellationToken.ThrowIfCancellationRequested();
@@ -244,8 +284,7 @@ public static class NeResources
             }
 
             cancellationToken.ThrowIfCancellationRequested();
-            var payloads = ResourcePayloadStore.Capture(input,
-                index.Values.Select(static resource => ((long)resource.Offset, (long)resource.Length)), cancellationToken);
+            var payloads = CapturePayloads(input, reader.Length, index, selectedEntry, cancellationToken);
             try
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -256,6 +295,28 @@ public static class NeResources
                 ResourceContainer.RetireFailedInput(payloads, failure);
                 throw;
             }
+        }
+
+        /// <summary>Captures requested ranges while retaining deferred extent checks for unselected NE resources.</summary>
+        /// <param name="input">The borrowed original image.</param>
+        /// <param name="sourceLength">The original module extent used for selected-resource validation.</param>
+        /// <param name="index">The complete parsed numeric resource index.</param>
+        /// <param name="selectedEntry">The sole selected resource, or null for full-module capture.</param>
+        /// <param name="cancellationToken">Cancels bounded payload capture.</param>
+        /// <returns>An independent owner of the selected payload or the complete indexed range union.</returns>
+        private static ResourcePayloadStore CapturePayloads(Stream input, long sourceLength,
+            Dictionary<(ushort Type, ushort Name), NeResource> index, ResourceEntry? selectedEntry,
+            CancellationToken cancellationToken)
+        {
+            if (selectedEntry is not { } entry)
+            {
+                return ResourcePayloadStore.Capture(input,
+                    index.Values.Select(static resource => ((long)resource.Offset, (long)resource.Length)), cancellationToken);
+            }
+            var resource = ResolveResource(index, entry);
+            var count = (int)resource.Length;
+            ValidateResourceRange(resource, count, sourceLength);
+            return ResourcePayloadStore.Capture(input, [((long)resource.Offset, (long)count)], cancellationToken);
         }
     }
 
