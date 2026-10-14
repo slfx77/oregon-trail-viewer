@@ -28,11 +28,33 @@ public static class PeResources
     /// <param name="path">The original module, closed after resource capture finishes.</param>
     /// <param name="cancellationToken">Cancels metadata reads and payload capture.</param>
     /// <returns>An independent resource index and payload owner.</returns>
-    public static PeModule Load(string path, CancellationToken cancellationToken)
+    public static PeModule Load(string path, CancellationToken cancellationToken) => Load(path, null, cancellationToken);
+
+    /// <summary>Captures a complete PE module within an optional source-session payload memory allowance.</summary>
+    /// <param name="path">The original module path.</param>
+    /// <param name="budget">The aggregate retained-payload allowance, or null for the existing per-store policy.</param>
+    /// <param name="cancellationToken">Cancels metadata validation and bounded payload capture.</param>
+    /// <returns>An independent caller-owned module after the original file is closed.</returns>
+    internal static PeModule Load(string path, ResourceCaptureBudget? budget, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        using var stream = File.OpenRead(path);
-        return PeModule.Parse(stream, cancellationToken);
+        PeModule? captured = null;
+        try
+        {
+            using (var stream = File.OpenRead(path))
+            {
+                captured = PeModule.Parse(stream, budget, cancellationToken);
+            }
+            return captured;
+        }
+        catch (Exception failure)
+        {
+            if (captured is not null)
+            {
+                ResourceContainer.RetireFailedInput(captured, failure);
+            }
+            throw;
+        }
     }
 
     /// <summary>An immutable resource index retaining type, name, and language identity.</summary>
@@ -86,7 +108,15 @@ public static class PeResources
         /// <returns>A module independent of subsequent source mutation or disposal.</returns>
         /// <exception cref="OperationCanceledException">The caller canceled parsing or capture.</exception>
         internal static PeModule Parse(Stream stream, CancellationToken cancellationToken) =>
-            ParseCore(stream, null, cancellationToken);
+            Parse(stream, null, cancellationToken);
+
+        /// <summary>Validates and captures a whole borrowed PE module within an optional aggregate memory allowance.</summary>
+        /// <param name="stream">The borrowed image; its incoming position and lifetime remain caller-owned.</param>
+        /// <param name="budget">The source-session payload allowance, or null for the original policy.</param>
+        /// <param name="cancellationToken">Cancels metadata parsing and payload capture.</param>
+        /// <returns>An independent captured module owning any successful memory reservation.</returns>
+        internal static PeModule Parse(Stream stream, ResourceCaptureBudget? budget, CancellationToken cancellationToken) =>
+            ParseCore(stream, null, budget, cancellationToken);
 
         /// <summary>Validates all PE metadata and captures only one resolved language variant.</summary>
         /// <param name="input">The borrowed whole image; its incoming position and ownership remain unchanged.</param>
@@ -94,14 +124,16 @@ public static class PeResources
         /// <param name="cancellationToken">Cancels metadata parsing, selected capture, and cursor admission.</param>
         /// <returns>An independent owning stream whose cursor retires before its captured payload.</returns>
         internal static Stream OpenRead(Stream input, ResourceEntry entry, CancellationToken cancellationToken = default) =>
-            ResourceContainer.OpenCaptured(ParseCore(input, entry, cancellationToken), entry, cancellationToken);
+            ResourceContainer.OpenCaptured(ParseCore(input, entry, null, cancellationToken), entry, cancellationToken);
 
         /// <summary>Shares complete metadata validation between full-module and selected-resource capture.</summary>
         /// <param name="stream">The borrowed whole image, retained and serialized by its caller.</param>
         /// <param name="selectedEntry">The sole resource to capture, or null to capture all indexed resources.</param>
+        /// <param name="budget">The optional aggregate allowance used by complete-module capture.</param>
         /// <param name="cancellationToken">The unchanged metadata and capture cancellation token.</param>
         /// <returns>A private module containing the requested independent payload capture.</returns>
-        private static PeModule ParseCore(Stream stream, ResourceEntry? selectedEntry, CancellationToken cancellationToken)
+        private static PeModule ParseCore(Stream stream, ResourceEntry? selectedEntry, ResourceCaptureBudget? budget,
+            CancellationToken cancellationToken)
         {
             ArgumentNullException.ThrowIfNull(stream);
             cancellationToken.ThrowIfCancellationRequested();
@@ -130,7 +162,7 @@ public static class PeResources
                     }
                 }
                 cancellationToken.ThrowIfCancellationRequested();
-                var payloads = CapturePayloads(stream, selectedEntry, resources, defaults, cancellationToken);
+                var payloads = CapturePayloads(stream, selectedEntry, resources, defaults, budget, cancellationToken);
                 try
                 {
                     cancellationToken.ThrowIfCancellationRequested();
@@ -153,16 +185,18 @@ public static class PeResources
         /// <param name="selectedEntry">The sole requested identity, or null for full-module capture.</param>
         /// <param name="resources">The complete validated resource index.</param>
         /// <param name="defaults">The established default language for each type and name.</param>
+        /// <param name="budget">The optional aggregate allowance for complete-module capture.</param>
         /// <param name="cancellationToken">Cancels selected resolution and bounded payload capture.</param>
         /// <returns>An independent owner of the requested payload ranges.</returns>
         private static ResourcePayloadStore CapturePayloads(Stream input, ResourceEntry? selectedEntry,
             Dictionary<ResourceEntry, (long Offset, int Length)> resources,
-            Dictionary<(ResourceId Type, ResourceId Name), ResourceEntry> defaults, CancellationToken cancellationToken)
+            Dictionary<(ResourceId Type, ResourceId Name), ResourceEntry> defaults, ResourceCaptureBudget? budget,
+            CancellationToken cancellationToken)
         {
             if (selectedEntry is not { } entry)
             {
                 return ResourcePayloadStore.Capture(input,
-                    resources.Values.Select(location => (location.Offset, (long)location.Length)), cancellationToken);
+                    resources.Values.Select(location => (location.Offset, (long)location.Length)), budget, cancellationToken);
             }
             if (!TryResolve(resources, defaults, entry, out var location))
             {

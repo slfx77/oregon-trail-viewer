@@ -7,8 +7,8 @@ namespace OregonTrailViewer.Core.Playback;
 /// <summary>Stages an original loose or embedded WAVE in an independently owned immutable preview file.</summary>
 /// <remarks>
 /// The caller validates catalog membership and retains its exact source snapshot lease throughout preparation
-/// and playback. Both loose and captured resource streams use bounded shared-file staging. Embedded nodes borrow
-/// their source's retained resource inputs; legacy nodes capture by path. This helper neither decodes nor validates WAVE samples.
+/// and playback. Both loose and captured resource streams use bounded shared-file staging. Attached nodes borrow
+/// their source's retained inputs; legacy nodes capture by path. This helper neither decodes nor validates WAVE samples.
 /// </remarks>
 public static class ScanWavePreparation
 {
@@ -36,7 +36,7 @@ public static class ScanWavePreparation
         cancellationToken.ThrowIfCancellationRequested();
 
         if (node.Kind == NodeKind.LooseWav)
-            return await PrepareLooseAsync(node.FilePath, cancellationToken).ConfigureAwait(false);
+            return await PrepareLooseAsync(node, cancellationToken).ConfigureAwait(false);
 
         var input = await Task.Run(() => EmbeddedWaveConverter.OpenRead(node, cancellationToken), cancellationToken)
             .ConfigureAwait(false);
@@ -44,14 +44,13 @@ public static class ScanWavePreparation
             source.Length, cancellationToken: token), cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>Closes the original read handle before transferring the independently prepared file.</summary>
-    /// <param name="path">The original loose WAVE path, opened once with read-only sharing.</param>
+    /// <summary>Closes the independent source cursor before transferring the independently prepared file.</summary>
+    /// <param name="node">The original loose WAVE, borrowing its retained input when attached.</param>
     /// <param name="cancellationToken">Cancels the shared exact-length staging operation.</param>
-    /// <returns>The completed file owner, with no open handle to the original source.</returns>
-    private static Task<PreparedMediaFile> PrepareLooseAsync(string path, CancellationToken cancellationToken)
+    /// <returns>The completed file owner; the caller continues to own its original source lease.</returns>
+    private static Task<PreparedMediaFile> PrepareLooseAsync(ScanNode node, CancellationToken cancellationToken)
     {
-        var input = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 65536,
-            FileOptions.Asynchronous | FileOptions.SequentialScan);
+        var input = node.OpenLooseRead(cancellationToken);
         return PrepareLooseAsync(input, static (source, token) => PreparedMediaFile.CreateAsync(source, ".wav",
             source.Length, cancellationToken: token), cancellationToken);
     }

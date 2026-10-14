@@ -109,32 +109,17 @@ public static class GameFolderScanner
 
         if (ext is ".bmp")
         {
-            return new ScanNode(NodeKind.LooseBmp, info.Name, path)
-            {
-                SizeBytes = info.Length,
-                Detail = DescribeBitmap(path)
-            };
+            return BuildLooseNode(NodeKind.LooseBmp, info, inputs, cancellationToken);
         }
 
         if (ext is ".mid" or ".midi")
         {
-            return new ScanNode(NodeKind.LooseMid, info.Name, path)
-            {
-                SizeBytes = info.Length,
-                Detail = DescribeMidi(path)
-            };
+            return BuildLooseNode(NodeKind.LooseMid, info, inputs, cancellationToken);
         }
 
         if (ext is ".wav" or ".m" or ".s")
         {
-            var detail = DescribeWave(path);
-            if (string.IsNullOrEmpty(detail)) return null;
-
-            return new ScanNode(NodeKind.LooseWav, info.Name, path)
-            {
-                SizeBytes = info.Length,
-                Detail = detail
-            };
+            return BuildLooseNode(NodeKind.LooseWav, info, inputs, cancellationToken);
         }
 
         if (ext is ".exe" or ".dll")
@@ -148,15 +133,50 @@ public static class GameFolderScanner
         return null;
     }
 
-    private static string DescribeBitmap(string path)
+    /// <summary>Classifies loose metadata using the same retained file that later consumers read.</summary>
+    /// <param name="kind">The existing extension-based candidate kind.</param>
+    /// <param name="info">The original path and name; attached sources obtain size from their retained handle.</param>
+    /// <param name="inputs">The source owner, or null for existing standalone path behavior.</param>
+    /// <param name="cancellationToken">Cancels file admission and bounded metadata reads.</param>
+    /// <returns>The original loose node, or null for an unrecognized WAVE header.</returns>
+    private static ScanNode? BuildLooseNode(NodeKind kind, FileInfo info, OregonResourceInputs? inputs,
+        CancellationToken cancellationToken)
     {
-        var header = BitmapHeader.TryRead(path);
+        using var original = inputs?.OpenLooseRead(info.FullName, cancellationToken);
+        var detail = kind switch
+        {
+            NodeKind.LooseBmp => DescribeBitmap(info.FullName, original, cancellationToken),
+            NodeKind.LooseMid => DescribeMidi(info.FullName, original, cancellationToken),
+            _ => DescribeWave(info.FullName, original, cancellationToken)
+        };
+        if (kind == NodeKind.LooseWav && string.IsNullOrEmpty(detail)) return null;
+        return new ScanNode(kind, info.Name, info.FullName)
+        {
+            SizeBytes = original?.Length ?? info.Length,
+            Detail = detail,
+            ResourceInputs = inputs
+        };
+    }
+
+    /// <summary>Formats the existing bitmap dimensions and bit depth.</summary>
+    /// <param name="path">The original diagnostic path, opened only by standalone callers.</param>
+    /// <param name="original">The retained input cursor, when attached.</param>
+    /// <param name="cancellationToken">Cancels borrowed metadata reads.</param>
+    /// <returns>The existing metadata label or an empty label for unrecognized input.</returns>
+    private static string DescribeBitmap(string path, Stream? original, CancellationToken cancellationToken)
+    {
+        var header = original is null ? BitmapHeader.TryRead(path) : BitmapHeader.TryRead(original, cancellationToken);
         return header is { } h ? $"{h.Width}x{h.Height}, {h.BitsPerPixel}bpp" : string.Empty;
     }
 
-    private static string DescribeWave(string path)
+    /// <summary>Formats the existing WAVE duration, rate and channel label.</summary>
+    /// <param name="path">The original path for standalone callers.</param>
+    /// <param name="original">The retained input cursor, when attached.</param>
+    /// <param name="cancellationToken">Cancels borrowed metadata reads.</param>
+    /// <returns>The existing metadata label or an empty label for unrecognized input.</returns>
+    private static string DescribeWave(string path, Stream? original, CancellationToken cancellationToken)
     {
-        var header = WaveHeader.TryRead(path);
+        var header = original is null ? WaveHeader.TryRead(path) : WaveHeader.TryRead(original, cancellationToken);
         if (header is not { } h) return string.Empty;
         var duration = TimeSpan.FromMilliseconds(h.DurationMs);
         var durationText = duration.TotalHours >= 1
@@ -166,6 +186,9 @@ public static class GameFolderScanner
         return $"{durationText}, {h.SampleRate} Hz, {channelText}";
     }
 
+    /// <summary>Formats the established invariant channel-count label.</summary>
+    /// <param name="channels">The original channel count.</param>
+    /// <returns>The mono, stereo or numeric label.</returns>
     private static string DescribeChannels(int channels) => channels switch
     {
         1 => "mono",
@@ -173,9 +196,14 @@ public static class GameFolderScanner
         _ => $"{channels}ch"
     };
 
-    private static string DescribeMidi(string path)
+    /// <summary>Formats the existing MIDI format and track count.</summary>
+    /// <param name="path">The original path for standalone callers.</param>
+    /// <param name="original">The retained input cursor, when attached.</param>
+    /// <param name="cancellationToken">Cancels borrowed metadata reads.</param>
+    /// <returns>The existing metadata label or an empty label for unrecognized input.</returns>
+    private static string DescribeMidi(string path, Stream? original, CancellationToken cancellationToken)
     {
-        var header = MidiHeader.TryRead(path);
+        var header = original is null ? MidiHeader.TryRead(path) : MidiHeader.TryRead(original, cancellationToken);
         if (header is not { } h) return string.Empty;
         var trackWord = h.TrackCount == 1 ? "track" : "tracks";
         return $"format {h.Format}, {h.TrackCount} {trackWord}";

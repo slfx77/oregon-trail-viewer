@@ -34,7 +34,17 @@ public static class ResourceContainer
     /// <param name="languageId">The preferred language for references that omit an explicit variant.</param>
     /// <param name="cancellationToken">The unchanged format, metadata, and payload preparation token.</param>
     /// <returns>A caller-owned captured module.</returns>
-    public static IResourceContainer Load(string path, ushort? languageId, CancellationToken cancellationToken)
+    public static IResourceContainer Load(string path, ushort? languageId, CancellationToken cancellationToken) =>
+        Load(path, languageId, null, cancellationToken);
+
+    /// <summary>Captures a complete module using an optional aggregate retained-resource memory allowance.</summary>
+    /// <param name="path">The original PE or NE file.</param>
+    /// <param name="languageId">The existing preferred language for related resource references.</param>
+    /// <param name="budget">The source-session payload allowance, or null for the public per-store default.</param>
+    /// <param name="cancellationToken">The unchanged format, metadata, and payload capture token.</param>
+    /// <returns>A caller-owned captured module with its reservation retired alongside the payload store.</returns>
+    internal static IResourceContainer Load(string path, ushort? languageId, ResourceCaptureBudget? budget,
+        CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrEmpty(path);
         var format = DetectFormat(path, cancellationToken)
@@ -42,8 +52,8 @@ public static class ResourceContainer
                 $"'{path}' is not a recognised PE or NE binary");
         IResourceContainer source = format switch
         {
-            ContainerFormat.Pe => PeResources.Load(path, cancellationToken),
-            ContainerFormat.Ne => NeResources.Load(path, cancellationToken),
+            ContainerFormat.Pe => PeResources.Load(path, budget, cancellationToken),
+            ContainerFormat.Ne => NeResources.Load(path, budget, cancellationToken),
             _ => throw new InvalidOperationException($"Unsupported container format {format}")
         };
         try

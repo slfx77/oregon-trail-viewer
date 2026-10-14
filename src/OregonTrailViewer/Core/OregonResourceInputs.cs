@@ -1,17 +1,21 @@
 using Slfx77.Multitool.Core.Media;
+using Slfx77.Multitool.Core.IO;
 
 namespace OregonTrailViewer.Core;
 
-/// <summary>Owns one immutable resource capture per original module for an Oregon source session.</summary>
+/// <summary>Owns captured modules and retained loose-file handles for one Oregon source session.</summary>
 /// <remarks>
 /// The source drains readers before retirement. Borrowed facades do not acquire leases or copy payloads.
-    /// Existing resource capture bounds each module's payload memory and spills larger unions to private snapshot storage.
+/// Captured module payloads share a memory budget; larger unions spill to private snapshot storage.
+/// Loose files retain their opened identity without copying or guaranteeing protection from external Unix writes.
 /// Sealing prevents later discovery from silently opening a replacement file under an uncaptured path.
 /// </remarks>
 internal sealed class OregonResourceInputs : IDisposable
 {
     private readonly Lock _gate = new();
     private readonly Dictionary<string, (IResourceContainer Module, long Length)> _modules = new(PathComparer);
+    private readonly Dictionary<string, RetainedReadOnlySource> _loose = new(PathComparer);
+    private readonly ResourceCaptureBudget _memoryBudget = new(16L * 1024 * 1024);
     private readonly Dictionary<string, string[]> _siblings = new(PathComparer);
     private readonly List<IAsyncDisposable> _owners = [];
     private readonly HashSet<object> _retained = new(ReferenceEqualityComparer.Instance);
@@ -60,7 +64,7 @@ internal sealed class OregonResourceInputs : IDisposable
                 IResourceContainer module;
                 try
                 {
-                    module = ResourceContainer.Load(path, null, cancellationToken);
+                    module = ResourceContainer.Load(path, null, _memoryBudget, cancellationToken);
                 }
                 catch (Exception failure)
                 {
@@ -76,6 +80,51 @@ internal sealed class OregonResourceInputs : IDisposable
                 ? new LanguageResourceContainer(captured.Module, preferred) : captured.Module;
             cancellationToken.ThrowIfCancellationRequested();
             return new BorrowedResourceContainer(scoped);
+        }
+    }
+
+    /// <summary>Retains a loose file once and opens a bounded cursor over that exact file object.</summary>
+    /// <param name="path">The original path, retained for identity and output naming.</param>
+    /// <param name="cancellationToken">Cancels admission without becoming part of the retained file lifetime.</param>
+    /// <returns>A caller-owned cursor; source retirement waits for admitted cursors to close.</returns>
+    /// <remarks>Existing opened files survive pathname replacement; no payload copy is made.</remarks>
+    internal Stream OpenLooseRead(string path, CancellationToken cancellationToken)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(path);
+        cancellationToken.ThrowIfCancellationRequested();
+        var canonical = Path.GetFullPath(path);
+        lock (_gate)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!_loose.TryGetValue(canonical, out var source))
+            {
+                if (_sealed)
+                    throw new InvalidOperationException($"The loose file was not admitted by this source: '{path}'.");
+                source = RetainedReadOnlySource.OpenFile(canonical);
+                RetainOwner(source);
+                _loose.Add(canonical, source);
+            }
+            return source.OpenRead(0, source.Length, cancellationToken);
+        }
+    }
+
+    /// <summary>Finds a loose file's retained extent without testing the current pathname.</summary>
+    /// <param name="path">The original source path.</param>
+    /// <param name="length">The file's extent when its handle was admitted.</param>
+    /// <returns>Whether this source already owns the original loose file.</returns>
+    internal bool TryGetLooseLength(string path, out long length)
+    {
+        lock (_gate)
+        {
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            if (_loose.TryGetValue(Path.GetFullPath(path), out var source))
+            {
+                length = source.Length;
+                return true;
+            }
+            length = 0;
+            return false;
         }
     }
 
@@ -98,15 +147,16 @@ internal sealed class OregonResourceInputs : IDisposable
         }
     }
 
-    /// <summary>Returns the original file length recorded with a successfully captured module.</summary>
-    /// <param name="path">The original captured module path.</param>
-    /// <returns>The original module length, without reopening its path.</returns>
+    /// <summary>Returns the original extent of a captured module or retained loose file.</summary>
+    /// <param name="path">The original admitted path.</param>
+    /// <returns>The original file length, without reopening its path.</returns>
     internal long GetLength(string path)
     {
         lock (_gate)
         {
             ObjectDisposedException.ThrowIf(_disposed, this);
-            return _modules[Path.GetFullPath(path)].Length;
+            var canonical = Path.GetFullPath(path);
+            return _loose.TryGetValue(canonical, out var source) ? source.Length : _modules[canonical].Length;
         }
     }
 
@@ -173,6 +223,7 @@ internal sealed class OregonResourceInputs : IDisposable
         lock (_gate)
         {
             _modules.Clear();
+            _loose.Clear();
             _siblings.Clear();
             _owners.Clear();
             _retained.Clear();
@@ -220,13 +271,13 @@ internal sealed class OregonResourceInputs : IDisposable
     /// <param name="owner">A declared resource owner, or an absent marker.</param>
     private void RetainOwner(object? owner)
     {
-        if (owner is IDisposable synchronous && _retained.Add(owner))
-        {
-            _owners.Add(new OregonSynchronousInput(synchronous));
-        }
-        else if (owner is IAsyncDisposable asynchronous && _retained.Add(owner))
+        if (owner is IAsyncDisposable asynchronous && _retained.Add(owner))
         {
             _owners.Add(asynchronous);
+        }
+        else if (owner is IDisposable synchronous && _retained.Add(owner))
+        {
+            _owners.Add(new OregonSynchronousInput(synchronous));
         }
     }
 

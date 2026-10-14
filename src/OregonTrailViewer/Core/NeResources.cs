@@ -24,12 +24,34 @@ public static class NeResources
     /// <param name="path">The original NE module path, closed before the module is returned.</param>
     /// <param name="cancellationToken">Cancels metadata reads and compact payload capture.</param>
     /// <returns>An independent resource index and payload owner.</returns>
-    public static NeModule Load(string path, CancellationToken cancellationToken)
+    public static NeModule Load(string path, CancellationToken cancellationToken) => Load(path, null, cancellationToken);
+
+    /// <summary>Captures a complete NE module within an optional source-session payload memory allowance.</summary>
+    /// <param name="path">The original module path, retained in parser diagnostics.</param>
+    /// <param name="budget">The aggregate retained-payload allowance, or null for the existing per-store policy.</param>
+    /// <param name="cancellationToken">Cancels metadata parsing and bounded payload capture.</param>
+    /// <returns>An independent caller-owned module after the original file is closed.</returns>
+    internal static NeModule Load(string path, ResourceCaptureBudget? budget, CancellationToken cancellationToken)
     {
         ArgumentException.ThrowIfNullOrEmpty(path);
         cancellationToken.ThrowIfCancellationRequested();
-        using var input = File.OpenRead(path);
-        return NeModule.Parse(input, path, cancellationToken);
+        NeModule? captured = null;
+        try
+        {
+            using (var input = File.OpenRead(path))
+            {
+                captured = NeModule.Parse(input, path, budget, cancellationToken);
+            }
+            return captured;
+        }
+        catch (Exception failure)
+        {
+            if (captured is not null)
+            {
+                ResourceContainer.RetireFailedInput(captured, failure);
+            }
+            throw;
+        }
     }
 
     /// <summary>Retains the original resource index and compact immutable payload capture for one NE module.</summary>
@@ -223,7 +245,16 @@ public static class NeResources
         /// <returns>An independent resource index and compact immutable payload owner.</returns>
         /// <exception cref="OperationCanceledException">The caller canceled metadata parsing or payload capture.</exception>
         internal static NeModule Parse(Stream input, string path, CancellationToken cancellationToken) =>
-            ParseCore(input, path, null, cancellationToken);
+            Parse(input, path, null, cancellationToken);
+
+        /// <summary>Parses and captures a whole borrowed NE module within an optional aggregate memory allowance.</summary>
+        /// <param name="input">The borrowed image; its incoming position and lifetime remain caller-owned.</param>
+        /// <param name="path">The original path used in established parser diagnostics.</param>
+        /// <param name="budget">The source-session payload allowance, or null for the original policy.</param>
+        /// <param name="cancellationToken">Cancels metadata parsing and payload capture.</param>
+        /// <returns>An independent captured module owning any successful memory reservation.</returns>
+        internal static NeModule Parse(Stream input, string path, ResourceCaptureBudget? budget,
+            CancellationToken cancellationToken) => ParseCore(input, path, null, budget, cancellationToken);
 
         /// <summary>Parses the complete original NE table and captures only the final selected numeric occurrence.</summary>
         /// <param name="input">The borrowed whole image; its incoming position and ownership remain unchanged.</param>
@@ -233,15 +264,16 @@ public static class NeResources
         /// <returns>An independent owning stream retaining the original sector-rounded payload.</returns>
         internal static Stream OpenRead(Stream input, string path, ResourceEntry entry,
             CancellationToken cancellationToken = default) =>
-            ResourceContainer.OpenCaptured(ParseCore(input, path, entry, cancellationToken), entry, cancellationToken);
+            ResourceContainer.OpenCaptured(ParseCore(input, path, entry, null, cancellationToken), entry, cancellationToken);
 
         /// <summary>Shares the existing permissive metadata grammar between complete and selected capture.</summary>
         /// <param name="input">The borrowed whole module, retained and serialized by its caller.</param>
         /// <param name="path">The original path used in parser diagnostics.</param>
         /// <param name="selectedEntry">The sole resource to capture, or null for all indexed resources.</param>
+        /// <param name="budget">The optional aggregate allowance used by complete-module capture.</param>
         /// <param name="cancellationToken">The unchanged metadata and capture cancellation token.</param>
         /// <returns>A private module containing the requested independent payload capture.</returns>
-        private static NeModule ParseCore(Stream input, string path, ResourceEntry? selectedEntry,
+        private static NeModule ParseCore(Stream input, string path, ResourceEntry? selectedEntry, ResourceCaptureBudget? budget,
             CancellationToken cancellationToken)
         {
             ArgumentNullException.ThrowIfNull(input);
@@ -284,7 +316,7 @@ public static class NeResources
             }
 
             cancellationToken.ThrowIfCancellationRequested();
-            var payloads = CapturePayloads(input, reader.Length, index, selectedEntry, cancellationToken);
+            var payloads = CapturePayloads(input, reader.Length, index, selectedEntry, budget, cancellationToken);
             try
             {
                 cancellationToken.ThrowIfCancellationRequested();
@@ -302,16 +334,17 @@ public static class NeResources
         /// <param name="sourceLength">The original module extent used for selected-resource validation.</param>
         /// <param name="index">The complete parsed numeric resource index.</param>
         /// <param name="selectedEntry">The sole selected resource, or null for full-module capture.</param>
+        /// <param name="budget">The optional aggregate allowance for complete-module capture.</param>
         /// <param name="cancellationToken">Cancels bounded payload capture.</param>
         /// <returns>An independent owner of the selected payload or the complete indexed range union.</returns>
         private static ResourcePayloadStore CapturePayloads(Stream input, long sourceLength,
             Dictionary<(ushort Type, ushort Name), NeResource> index, ResourceEntry? selectedEntry,
-            CancellationToken cancellationToken)
+            ResourceCaptureBudget? budget, CancellationToken cancellationToken)
         {
             if (selectedEntry is not { } entry)
             {
                 return ResourcePayloadStore.Capture(input,
-                    index.Values.Select(static resource => ((long)resource.Offset, (long)resource.Length)), cancellationToken);
+                    index.Values.Select(static resource => ((long)resource.Offset, (long)resource.Length)), budget, cancellationToken);
             }
             var resource = ResolveResource(index, entry);
             var count = (int)resource.Length;

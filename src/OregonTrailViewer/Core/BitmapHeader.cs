@@ -1,16 +1,39 @@
 using System.Buffers.Binary;
+using Slfx77.Multitool.Core.IO;
 
 namespace OregonTrailViewer.Core;
 
 public readonly record struct BitmapHeader(int Width, int Height, int BitsPerPixel)
 {
+    /// <summary>Reads the existing bitmap metadata from a path, returning null for unreadable or unsupported input.</summary>
+    /// <param name="path">The original input path.</param>
+    /// <returns>The recognized header, or null under the established probe policy.</returns>
     public static BitmapHeader? TryRead(string path)
     {
         try
         {
-            using var stream = File.OpenRead(path);
+            using var input = File.OpenRead(path);
+            return TryRead(input, default);
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Reads bounded bitmap metadata while preserving the borrowed input's position and lifetime.</summary>
+    /// <param name="input">The readable, seekable original file cursor.</param>
+    /// <param name="cancellationToken">Cancels metadata reads without converting cancellation into an unsupported header.</param>
+    /// <returns>The recognized header, or null for ordinary invalid or unreadable input.</returns>
+    internal static BitmapHeader? TryRead(Stream input, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        cancellationToken.ThrowIfCancellationRequested();
+        try
+        {
+            using var stream = new BorrowedReadOnlyRangeStream(input, 0, input.Length, cancellationToken);
             Span<byte> buffer = stackalloc byte[30];
-            if (stream.Read(buffer) != 30) return null;
+            stream.ReadExactly(buffer);
             if (buffer[0] != (byte)'B' || buffer[1] != (byte)'M') return null;
 
             var infoHeaderSize = BinaryPrimitives.ReadInt32LittleEndian(buffer[14..18]);
@@ -32,7 +55,7 @@ public readonly record struct BitmapHeader(int Width, int Height, int BitsPerPix
 
             return new BitmapHeader(width, Math.Abs(height), bpp);
         }
-        catch
+        catch (Exception error) when (error is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
             return null;
         }

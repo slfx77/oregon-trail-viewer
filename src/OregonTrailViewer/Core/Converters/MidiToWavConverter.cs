@@ -1,5 +1,6 @@
 using MeltySynth;
 using OregonTrailViewer.Core.Playback;
+using Slfx77.Multitool.Core.IO;
 using Slfx77.Multitool.Media.Audio;
 
 namespace OregonTrailViewer.Core.Converters;
@@ -63,7 +64,7 @@ public static class MidiToWavConverter
         {
             var bank = loadBank();
             cancellationToken.ThrowIfCancellationRequested();
-            var midi = new MidiFile(node.FilePath);
+            var midi = ReadMidi(node, cancellationToken);
             var sequencer = new MidiFileSequencer(new Synthesizer(bank, new SynthesizerSettings(SampleRate)));
             sequencer.Play(midi, false);
             var frames = checked((long)Math.Ceiling(midi.Length.TotalSeconds * SampleRate));
@@ -87,6 +88,19 @@ public static class MidiToWavConverter
         {
             if (temporary is not null && File.Exists(temporary)) File.Delete(temporary);
         }
+    }
+
+    /// <summary>Parses one independent cursor without reopening the path of a retained loose MIDI.</summary>
+    /// <param name="node">The original MIDI occurrence, borrowing its source's retained input when attached.</param>
+    /// <param name="cancellationToken">Cancels cursor admission, synchronous parser reads and publication.</param>
+    /// <returns>The privately parsed event sequence after both temporary cursors close.</returns>
+    private static MidiFile ReadMidi(ScanNode node, CancellationToken cancellationToken)
+    {
+        using var input = node.OpenLooseRead(cancellationToken);
+        using var cursor = new BorrowedReadOnlyRangeStream(input, 0, input.Length, cancellationToken);
+        var midi = new MidiFile(cursor);
+        cancellationToken.ThrowIfCancellationRequested();
+        return midi;
     }
 
     /// <summary>Streams interleaved PCM while retaining at most one block of rendered samples.</summary>
