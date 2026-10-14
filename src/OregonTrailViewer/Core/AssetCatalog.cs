@@ -37,8 +37,9 @@ public static class AssetCatalog
         {
             cancellationToken.ThrowIfCancellationRequested();
             var relative = Path.GetRelativePath(root, file).Replace('\\', '/');
+            var knownLoose = inputs is not null && inputs.TryGetLooseLength(file, out _);
             if ((inputs is not null && inputs.TryGetFormat(file, out _))
-                || ResourceContainer.DetectFormat(file, cancellationToken) is not null)
+                || (!knownLoose && ResourceContainer.DetectFormat(file, cancellationToken) is not null))
             {
                 using var module = inputs is null ? ResourceContainer.Load(file, null, cancellationToken)
                     : inputs.Load(file, null, cancellationToken);
@@ -55,7 +56,14 @@ public static class AssetCatalog
             {
                 var id = Identity(root, file, null);
                 nodes.TryGetValue(id, out var node);
-                output.Add(new AssetCatalogEntry(id, relative, node?.Kind.ToString() ?? "File", new FileInfo(file).Length, null, file, node));
+                long length;
+                if (inputs is null) length = new FileInfo(file).Length;
+                else
+                {
+                    using var original = inputs.OpenLooseRead(file, cancellationToken);
+                    length = original.Length;
+                }
+                output.Add(new AssetCatalogEntry(id, relative, node?.Kind.ToString() ?? "File", length, null, file, node));
             }
         }
         cancellationToken.ThrowIfCancellationRequested();

@@ -1,3 +1,5 @@
+using Slfx77.Multitool.Core.IO;
+
 namespace OregonTrailViewer.Core.Converters;
 
 public static class WaveAudioConverter
@@ -5,10 +7,10 @@ public static class WaveAudioConverter
     public static ConversionResult Convert(ScanNode node, string outputRoot)
         => Convert(node, outputRoot, default);
 
-    /// <summary>Copies an original loose WAVE with cancellation around the native copy and the existing metadata and overwrite policy.</summary>
+    /// <summary>Copies a retained loose WAVE through its original cursor, preserving the legacy native-copy route for unattached nodes.</summary>
     /// <param name="node">The original loose WAVE file.</param>
     /// <param name="outputRoot">The conversion output or batch staging root.</param>
-    /// <param name="cancellationToken">Cancels preparation or completion; the native copy is synchronous.</param>
+    /// <param name="cancellationToken">Cancels retained reads and copy boundaries; the legacy native copy is synchronous.</param>
     /// <returns>The original output path or ordinary per-item failure.</returns>
     /// <exception cref="OperationCanceledException">The caller canceled before copying completed.</exception>
     public static ConversionResult Convert(ScanNode node, string outputRoot, CancellationToken cancellationToken)
@@ -24,7 +26,8 @@ public static class WaveAudioConverter
 
         try
         {
-            var header = WaveHeader.TryRead(node.FilePath);
+            using var input = node.ResourceInputs is null ? null : node.OpenLooseRead(cancellationToken);
+            var header = input is null ? WaveHeader.TryRead(node.FilePath) : WaveHeader.TryRead(input, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
             if (header is null)
             {
@@ -36,7 +39,16 @@ public static class WaveAudioConverter
             var outPath = Path.Combine(outDir, BuildOutputFileName(node.FilePath));
 
             cancellationToken.ThrowIfCancellationRequested();
-            File.Copy(node.FilePath, outPath, true);
+            if (input is null)
+            {
+                File.Copy(node.FilePath, outPath, true);
+            }
+            else
+            {
+                using var cursor = new BorrowedReadOnlyRangeStream(input, 0, input.Length, cancellationToken);
+                using var destination = new FileStream(outPath, FileMode.Create, FileAccess.Write);
+                cursor.CopyTo(destination, 65536);
+            }
             cancellationToken.ThrowIfCancellationRequested();
             return ConversionResult.Ok(node, outPath);
         }

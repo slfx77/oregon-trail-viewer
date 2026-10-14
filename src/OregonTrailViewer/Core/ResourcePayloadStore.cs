@@ -5,7 +5,8 @@ namespace OregonTrailViewer.Core;
 
 /// <summary>Retains immutable resource bytes without retaining executable code or unused file regions.</summary>
 /// <remarks>
-/// Small captures use at most one MiB of payload memory. Larger captures use Shared's delete-on-close
+/// Small captures use at most one MiB of payload memory, optionally within a source's aggregate allowance.
+/// Larger captures and captures exceeding that allowance use Shared's delete-on-close
 /// snapshot and a 64 KiB copy buffer. Range metadata scales with resource count; an individual Read
 /// still allocates its requested result. Original offsets remain the lookup identity after compaction.
 /// </remarks>
@@ -15,8 +16,9 @@ internal sealed class ResourcePayloadStore : IDisposable
     private const int CopyBufferSize = 64 * 1024;
     private readonly Lock _gate = new();
     private readonly (long Offset, long Length, long StoredOffset)[] _ranges;
-    private readonly byte[]? _memory;
+    private byte[]? _memory;
     private SeekableInputSnapshot? _snapshot;
+    private ResourceCaptureReservation? _reservation;
     private bool _disposed;
 
     /// <summary>Takes ownership of a completed compact capture and its original-to-stored range map.</summary>
@@ -24,13 +26,15 @@ internal sealed class ResourcePayloadStore : IDisposable
     /// <param name="length">The sum of captured range lengths.</param>
     /// <param name="memory">Small immutable payload storage, or null when snapshot storage is used.</param>
     /// <param name="snapshot">The private large-payload owner, or null for memory storage.</param>
+    /// <param name="reservation">The aggregate allowance transferred with memory storage, or null when unbudgeted.</param>
     private ResourcePayloadStore((long Offset, long Length, long StoredOffset)[] ranges, long length,
-        byte[]? memory, SeekableInputSnapshot? snapshot)
+        byte[]? memory, SeekableInputSnapshot? snapshot, ResourceCaptureReservation? reservation)
     {
         _ranges = ranges;
         StoredLength = length;
         _memory = memory;
         _snapshot = snapshot;
+        _reservation = reservation;
     }
 
     /// <summary>Gets the captured union's byte count, excluding metadata and storage allocation overhead.</summary>
@@ -45,7 +49,16 @@ internal sealed class ResourcePayloadStore : IDisposable
     /// <exception cref="IOException">Reading or temporary storage fails, including input ending inside its declared length.</exception>
     /// <exception cref="OperationCanceledException">Preparation is canceled.</exception>
     internal static ResourcePayloadStore Capture(Stream input, IEnumerable<(long Offset, long Length)> ranges,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) => Capture(input, ranges, null, cancellationToken);
+
+    /// <summary>Captures original resource ranges within an optional aggregate retained-payload allowance.</summary>
+    /// <param name="input">The borrowed whole source; its position and ownership remain unchanged.</param>
+    /// <param name="ranges">Declared ranges with the existing clipping and union rules.</param>
+    /// <param name="budget">The source-session memory allowance, or null for the existing per-store policy.</param>
+    /// <param name="cancellationToken">Cancels metadata preparation and bounded payload copies.</param>
+    /// <returns>An independent memory or snapshot owner with unchanged original-offset lookup semantics.</returns>
+    internal static ResourcePayloadStore Capture(Stream input, IEnumerable<(long Offset, long Length)> ranges,
+        ResourceCaptureBudget? budget, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(input);
         ArgumentNullException.ThrowIfNull(ranges);
@@ -53,17 +66,26 @@ internal sealed class ResourcePayloadStore : IDisposable
         using var source = new BorrowedReadOnlyRangeStream(input, 0, input.Length, cancellationToken);
         var map = MergeRanges(ranges, source.Length, cancellationToken);
         var length = map.Length == 0 ? 0 : map[^1].StoredOffset + map[^1].Length;
-        if (length <= MemoryLimit)
+        ResourceCaptureReservation? reservation = null;
+        if (length <= MemoryLimit && (budget is null || (reservation = budget.TryReserve(length)) is not null))
         {
-            var memory = new byte[(int)length];
-            using var destination = new MemoryStream(memory, true);
-            CopyRanges(source, destination, map, cancellationToken);
-            return new ResourcePayloadStore(map, length, memory, null);
+            try
+            {
+                var memory = new byte[(int)length];
+                using var destination = new MemoryStream(memory, true);
+                CopyRanges(source, destination, map, cancellationToken);
+                return new ResourcePayloadStore(map, length, memory, null, reservation);
+            }
+            catch
+            {
+                reservation?.Dispose();
+                throw;
+            }
         }
 
         var snapshot = SeekableInputSnapshot.CreateGenerated(
             (output, token) => CopyRanges(source, output, map, token), length, cancellationToken);
-        return new ResourcePayloadStore(map, length, null, snapshot);
+        return new ResourcePayloadStore(map, length, null, snapshot, null);
     }
 
     /// <summary>Opens an independent read-only cursor without allocating another resource-sized array.</summary>
@@ -122,6 +144,9 @@ internal sealed class ResourcePayloadStore : IDisposable
             _disposed = true;
             _snapshot?.Dispose();
             _snapshot = null;
+            _memory = null;
+            _reservation?.Dispose();
+            _reservation = null;
         }
     }
 

@@ -86,11 +86,11 @@ public sealed class OregonAssetSource : IAssetSource
         }
     }
 
-    /// <summary>Opens one original catalog occurrence using the scan's retained resource capture when embedded.</summary>
+    /// <summary>Opens an original catalog occurrence through its captured module or retained loose handle.</summary>
     /// <param name="reference">The original source and catalog occurrence identity.</param>
     /// <param name="cancellationToken">Cancellation during admission and resource preparation.</param>
     /// <returns>A caller-owned cursor; callers retain their source lease until all reads and disposal finish.</returns>
-    /// <remarks>Loose files retain their existing open-time path behavior. Embedded resources never reopen the original file.</remarks>
+    /// <remarks>Original paths are never reopened after admission. Retained loose handles do not prevent external Unix in-place writes.</remarks>
     public async ValueTask<Stream> OpenReadAsync(AssetReference reference, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(reference);
@@ -106,8 +106,7 @@ public sealed class OregonAssetSource : IAssetSource
             using var module = _resources.Load(entry.SourcePath, null, cancellationToken);
             return module.OpenResourceRead(resource, cancellationToken);
         }
-        return new FileStream(entry.SourcePath, FileMode.Open, FileAccess.Read, FileShare.Read, 65536,
-            FileOptions.Asynchronous | FileOptions.SequentialScan);
+        return _resources.OpenLooseRead(entry.SourcePath, cancellationToken);
     }
 
     /// <summary>Closes admission, drains the original scan and retires its captured modules.</summary>

@@ -32,7 +32,7 @@ public static class LooseBmpConverter
             var outName = Path.GetFileNameWithoutExtension(node.FilePath) + ".png";
             var outPath = Path.Combine(outDir, outName);
 
-            using var input = File.OpenRead(node.FilePath);
+            using var input = node.OpenLooseRead(cancellationToken);
             using var cursor = new BorrowedReadOnlyRangeStream(input, 0, input.Length, cancellationToken);
             using var image = Image.Load(cursor);
             cancellationToken.ThrowIfCancellationRequested();

@@ -19,8 +19,7 @@ internal static class ImagePreviewDecoder
         ScanNode node, Action<ScanNode, Stream, CancellationToken>? render, CancellationToken cancellationToken)
     {
         await using Stream stream = render is null
-            ? new FileStream(node.FilePath, FileMode.Open, FileAccess.Read, FileShare.Read,
-                64 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan)
+            ? node.OpenLooseRead(cancellationToken)
             : await Task.Run(() => Render(node, render, cancellationToken), cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
         using var randomAccess = stream.AsRandomAccessStream();

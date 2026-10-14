@@ -31,7 +31,7 @@ public sealed class ScanNode : INotifyPropertyChanged
     /// <summary>The language variant selected by the scanner, or null for loose/NE assets.</summary>
     public ushort? ResourceLanguageId { get; internal set; }
 
-    /// <summary>The source-session owner of this node's original captured module and related sibling resources.</summary>
+    /// <summary>The source-session owner of this node's module, sibling resources or retained loose file.</summary>
     internal OregonResourceInputs? ResourceInputs { get; set; }
 
     /// <summary>Opens the original module through its retained session, or the existing path-based compatibility route.</summary>
@@ -40,6 +40,17 @@ public sealed class ScanNode : INotifyPropertyChanged
     internal IResourceContainer OpenResources(CancellationToken cancellationToken) => ResourceInputs is { } inputs
         ? inputs.Load(FilePath, ResourceLanguageId, cancellationToken)
         : ResourceContainer.Load(FilePath, ResourceLanguageId, cancellationToken);
+
+    /// <summary>Opens a cursor over the retained loose input, or the original path for standalone callers.</summary>
+    /// <param name="cancellationToken">Cancels cursor admission.</param>
+    /// <returns>A caller-owned read-only stream with an independent position.</returns>
+    internal Stream OpenLooseRead(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return ResourceInputs is { } inputs ? inputs.OpenLooseRead(FilePath, cancellationToken)
+            : new FileStream(FilePath, FileMode.Open, FileAccess.Read, FileShare.Read, 65536,
+                FileOptions.Asynchronous | FileOptions.SequentialScan);
+    }
 
     /// <summary>The complete resource identity used for loading and stable selection.</summary>
     public ResourceEntry? ResourceIdentity

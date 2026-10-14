@@ -1,5 +1,10 @@
 # Retained embedded resource inputs
 
+This records the `63da126` component. The subsequent
+[source input limits](source-input-limits-20261013.md) component closes its loose
+path reopening and aggregate small-module payload-memory gaps; the historical
+qualification and remaining discovery limits below retain their original scope.
+
 A completed Oregon source scan now keeps its original PE/NE resource captures.
 The catalog, Data reads and extraction, embedded previews, thumbnails, conversion
 and palette fallback reuse those captures instead of reopening module paths.

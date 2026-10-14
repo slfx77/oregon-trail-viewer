@@ -69,7 +69,7 @@ public sealed class ScanThumbnailProducer
             throw new NotSupportedException("The original image dimensions exceed the gallery pixel budget.");
 
         using var source = prepare is null
-            ? OpenBounded(node.FilePath, MaximumEncodedBytes)
+            ? OpenBounded(node, MaximumEncodedBytes, cancellationToken)
             : OpenBoundedResource(node, MaximumEncodedBytes, cancellationToken);
         using var encoded = new ScanThumbnailRenderStream(cancellationToken);
         PreparedResourceImage? prepared = null;
@@ -112,7 +112,7 @@ public sealed class ScanThumbnailProducer
         _ = Identity(node, cancellationToken);
         if (node.Kind == NodeKind.LooseMid)
         {
-            using var input = OpenBounded(node.FilePath, MaximumMidiBytes);
+            using var input = OpenBounded(node, MaximumMidiBytes, cancellationToken);
             var bytes = SourceFileRead.ReadToEndBytes(input, MaximumMidiBytes, cancellationToken);
             using var captured = new BorrowedMemoryReadStream(bytes);
             using var cursor = new BorrowedReadOnlyRangeStream(captured, 0, bytes.Length, cancellationToken);
@@ -122,7 +122,7 @@ public sealed class ScanThumbnailProducer
         }
         if (node.Kind == NodeKind.LooseWav)
         {
-            using var input = File.OpenRead(node.FilePath);
+            using var input = node.OpenLooseRead(cancellationToken);
             return InspectWave(input, cancellationToken);
         }
         if (node.Kind != NodeKind.EmbeddedWav) return null;
@@ -182,22 +182,23 @@ public sealed class ScanThumbnailProducer
     /// <param name="maximumBytes">The unchanged inclusive primary-module byte ceiling.</param>
     /// <param name="cancellationToken">Cancellation checked before accessing retained metadata.</param>
     /// <returns>A legacy file handle, or null when the caller's retained source lease owns the captured module.</returns>
-    private static FileStream? OpenBoundedResource(ScanNode node, int maximumBytes, CancellationToken cancellationToken)
+    private static Stream? OpenBoundedResource(ScanNode node, int maximumBytes, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (node.ResourceInputs is not { } inputs) return OpenBounded(node.FilePath, maximumBytes);
+        if (node.ResourceInputs is not { } inputs) return OpenBounded(node, maximumBytes, cancellationToken);
         if (inputs.GetLength(node.FilePath) > maximumBytes)
             throw new NotSupportedException("The encoded source exceeds the gallery input byte budget.");
         return null;
     }
 
-    /// <summary>Admits the primary physical extent and holds a read handle during the existing path-based renderer.</summary>
-    /// <param name="path">The original source path; no copy or temporary export is created.</param>
+    /// <summary>Admits one original loose cursor and its length without reopening retained paths or copying payloads.</summary>
+    /// <param name="node">The original source occurrence, using legacy path admission only when unattached.</param>
     /// <param name="maximumBytes">The inclusive encoded primary-input ceiling.</param>
-    /// <returns>An owned read handle; Windows sharing prevents primary replacement while it is retained.</returns>
-    private static FileStream OpenBounded(string path, int maximumBytes)
+    /// <param name="cancellationToken">Cancels cursor admission before the same cursor supplies the payload.</param>
+    /// <returns>A caller-owned cursor; the caller retains any session-owned source lease.</returns>
+    private static Stream OpenBounded(ScanNode node, int maximumBytes, CancellationToken cancellationToken)
     {
-        var input = File.OpenRead(path);
+        var input = node.OpenLooseRead(cancellationToken);
         try
         {
             if (input.Length > maximumBytes)
