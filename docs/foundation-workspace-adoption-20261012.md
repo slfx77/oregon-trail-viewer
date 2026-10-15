@@ -1,6 +1,27 @@
 # Shared resource workspace adoption
 
-## Current MIDI publication checkpoint — October 15
+## Current optional-codec checkpoint — October 15
+
+Source `6bacdccc8685ddbf554cd9046eba0891188c3403` records exact Shared
+`b8f7a5a0f072ff29696b7bb492ec488582b8c850`. Ordinary audio retains Windows-first
+playback and can use optional installed FFmpeg after clean unsupported admission.
+Default MIDI can then use the existing application codec. Explicit SF2/DLS inputs
+stay application-decoded. Shared also provides independent waveform PCM fallback;
+the native player, transport and active clock retain ownership.
+
+All24focused codec/bank cases pass,10new. Recursive portable application and
+Windows builds pass with437/125warnings; final test build has6warnings, all with
+zero errors and no introduced scoped findings. The new test file initially missed
+its Xunit import; its compile failure is retained. Only tests were rebuilt for
+that import correction. Ten dependency DLL/PDB files match26actual deployments.
+
+[Codec receipt](../../Multitool.Shared/docs/validation/otv-media-codec-composition-20261015.json)
+binds exact source/pin, actual payload and15callable reviews plus5state declarations.
+Native GUI, installed-codec, real-bank, source replacement, seek and shutdown
+acceptance remain open, along with the wider quality/licensing/platform/release
+program. Existing staging, bounded decoding and resource-language identities stay.
+
+## Previous MIDI publication checkpoint — October 15
 
 Source `402a84b482bf87d55fe5f27039bbde3db3de8cdb` retains exact Shared
 `43fcf43e16a4e659da802e3398f8077d9366edec`. MIDI-to-WAV conversion now uses
