@@ -1,6 +1,31 @@
 # Shared resource workspace adoption
 
-## Current DLS processing checkpoint — October 15
+## Current original-extraction checkpoint — October 15
+
+Source `2ed36f0f6c4b8bd89fecae5dbdfdc7e891d971dd` records exact Shared
+`43fcf43e16a4e659da802e3398f8077d9366edec`. Original extraction now uses
+Shared generated-stream staging and explicit Move publication. It retains
+resource-language identity, EOF copying, output layout and overwrite behavior.
+Input cursors close before publication; unfinished input cleanup remains ahead
+of the captured source lease. GUI and CLI execute the same registered operation.
+Ordinary item failures remain independent, and terminal reporting retains both
+original and cleanup failures.
+
+The recursive Windows and portable builds passed, with all 21 affected cases
+passing, including 5 new cases. One introduced reporter style warning was repaired;
+only the affected application targets were rebuilt afterward. Final Windows and
+portable builds have 20/5 warnings, zero errors and no introduced scoped findings.
+The original test result remains bound to its executed payload; unchanged
+operation and test bodies were not rerun for the equivalent reporting-loop edit.
+
+[Extraction receipt](../../Multitool.Shared/docs/validation/otv-extraction-staging-20261015.json)
+binds the final source, dependency outputs and 43 scoped callable reviews. GUI
+picker, canceled-job presentation, source-replacement and hosted cleanup-fault
+acceptance remain open. This is a component checkpoint, not application or
+release completion. MIDI output still has local file-publication code; its next
+shared-adoption candidate is being prepared outside the primary checkout.
+
+## Previous DLS processing checkpoint — October 15
 
 Source `f0af9d8abe80dbc1902d059191507884ffe3317c` retains exact Shared
 `3a5056bf9583f2ce8ebd8ba2775c006e94edc102`. Both MIDI-bank preparation and
@@ -9,16 +34,16 @@ RIFF/model readers. Ignored payloads and LIST containers are not materialized;
 required sample leaves are owned before the input closes. Existing memory APIs,
 ordering, padding, malformed-input rules and SF2 output remain compatible.
 
-Portable application/test and Windows application builds pass. All33affected
-cases pass, including8new cases for output parity, bounded/fragmented reads,
+Portable application/test and Windows application builds pass. All 33 affected
+cases pass, including 8 new cases for output parity, bounded/fragmented reads,
 source closure, cancellation and original failures. Existing locked assets and
 five exact-pin Release DLL/PDB dependency pairs were reused unchanged; no
 additional restore or recursive dependency build was needed.
 
 [Source-bound receipt](../../Multitool.Shared/docs/validation/otv-dls-input-stream-20261015.json)
-records26scoped callable reviews and existing diagnostic debt. This removes full
-encoded-bank arrays from those two callers, not required samples, convertedPCM,
-generatedSF2 disk or MeltySynth model allocations. Public path Load remains
+records 26 scoped callable reviews and existing diagnostic debt. This removes full
+encoded-bank arrays from those two callers, not required samples, converted PCM,
+generated SF2 disk or MeltySynth model allocations. Public path Load remains
 byte-backed. Actual GUI/default-bank interaction, real-bank/platform qualification
 and complete application/release acceptance remain open. The native lifecycle
 checkpoint below remains integrated.
