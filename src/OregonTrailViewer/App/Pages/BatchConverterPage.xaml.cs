@@ -53,6 +53,8 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
     private long _previewRevision;
     private bool _previewInputCleanupPending;
     private Exception? _nativeShutdownFailure;
+    /// <summary>Records that native-view cleanup began; a partial view disposal cannot safely be replayed.</summary>
+    private bool _nativePreviewCleanupAttempted;
     private bool _disposed;
     private Task? _disposeTask;
     private readonly HashSet<Task> _pageWork = [];
@@ -305,7 +307,13 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
         catch (Exception exception) { failures.Add(exception); }
         if (_nativeShutdownFailure is null)
         {
-            Release(NativeAudioPreview.Dispose, failures);
+            _nativePreviewCleanupAttempted = true;
+            try { NativeAudioPreview.Dispose(); }
+            catch (Exception exception)
+            {
+                _nativeShutdownFailure = exception;
+                failures.Add(exception);
+            }
         }
         Release(ImagePreview.Clear, failures);
         Release(PreviewPanels.Dispose, failures);
@@ -324,9 +332,15 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
         _disposeTask is { IsCompleted: false } || HasPendingPreviewInputCleanup || _failedBatchInputs.Count != 0 ||
         _conversionJobs.IsRunning || _pageWork.Count != 0 || _nativeShutdownFailure is not null;
 
-    /// <summary>Retries only unfinished input owners after initial teardown; decoding, playback and control disposal never replay.</summary>
-    /// <returns>Completion after preview and batch source-owner retries, preserving unresolved native cleanup diagnostics.</returns>
+    /// <summary>Retries unfinished inputs after initial teardown and retires a previously skipped native view once.</summary>
+    /// <returns>Completion only after current preview, batch and native cleanup prerequisites have retired safely.</returns>
+    /// <remarks>
+    /// Initial disposal and its failure stay unchanged. Native session retry does not restart playback or native
+    /// teardown. A native view whose disposal already failed remains blocking because its partially disposed state
+    /// cannot safely be resumed; an earlier successful view disposal is never repeated.
+    /// </remarks>
     /// <exception cref="InvalidOperationException">Initial page shutdown has not started.</exception>
+    /// <exception cref="AggregateException">A current input, native-session prerequisite or native-view cleanup remains unresolved.</exception>
     internal async Task RetryShutdownInputCleanupAsync()
     {
         if (_disposeTask is null)
@@ -357,10 +371,31 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
         {
             failures.Add(failure);
         }
-        if (_nativeShutdownFailure is { } nativeFailure)
+        if (_nativeShutdownFailure is not null)
         {
-            // NativeMediaSession retains these failed owners but exposes no safe cleanup-only retry.
-            failures.Add(nativeFailure);
+            try
+            {
+                if (!_nativePreviewCleanupAttempted)
+                {
+                    await _nativeMedia.RetryInputCleanupAsync();
+                    // Another caller may have completed or failed view cleanup while joining the same session retry.
+                    if (!_nativePreviewCleanupAttempted)
+                    {
+                        _nativePreviewCleanupAttempted = true;
+                        NativeAudioPreview.Dispose();
+                        _nativeShutdownFailure = null;
+                    }
+                }
+                if (_nativeShutdownFailure is { } nativeFailure)
+                {
+                    failures.Add(nativeFailure);
+                }
+            }
+            catch (Exception failure)
+            {
+                _nativeShutdownFailure = failure;
+                failures.Add(failure);
+            }
         }
         if (failures.Count > 0)
         {
