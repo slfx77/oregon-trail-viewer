@@ -1,6 +1,29 @@
 # Shared resource workspace adoption
 
-## Current original-extraction checkpoint — October 15
+## Current MIDI publication checkpoint — October 15
+
+Source `402a84b482bf87d55fe5f27039bbde3db3de8cdb` retains exact Shared
+`43fcf43e16a4e659da802e3398f8077d9366edec`. MIDI-to-WAV conversion now uses
+Shared generated-stream staging with explicit Move overwrite. MIDI parsing,
+fixed-block synthesis, RIFF bounds, PCM quantization and public entry points are
+unchanged. Ordinary item errors retain their existing results. Cancellation keeps
+the synchronous caller's exception type; independent temporary-cleanup failure
+retains both causes instead of discarding the original.
+
+All 23 affected cases pass, including 9 new cases, with no skips. Windows,
+portable application and test builds pass with 20/5/6 warnings, zero errors and
+no introduced scoped findings. Existing exact-pin dependency outputs and locked
+assets were reused. One premature launcher stopped before any build or test;
+the actual qualification needed no source correction or repeated build.
+
+[MIDI receipt](../../Multitool.Shared/docs/validation/otv-midi-publication-20261015.json)
+binds the source, actual output and 16 scoped callable reviews. Parsed MIDI,
+bank and synthesizer allocations and the unchanged writer's internal exception
+precedence remain explicit. Native playback, real-bank fidelity, broader quality,
+licensing and platform/release checks remain open. The following checkpoints
+retain their recorded source and acceptance scope.
+
+## Previous original-extraction checkpoint — October 15
 
 Source `2ed36f0f6c4b8bd89fecae5dbdfdc7e891d971dd` records exact Shared
 `43fcf43e16a4e659da802e3398f8077d9366edec`. Original extraction now uses
@@ -22,8 +45,8 @@ operation and test bodies were not rerun for the equivalent reporting-loop edit.
 binds the final source, dependency outputs and 43 scoped callable reviews. GUI
 picker, canceled-job presentation, source-replacement and hosted cleanup-fault
 acceptance remain open. This is a component checkpoint, not application or
-release completion. MIDI output still has local file-publication code; its next
-shared-adoption candidate is being prepared outside the primary checkout.
+release completion. Its formerly local MIDI publication is replaced by the
+current checkpoint above.
 
 ## Previous DLS processing checkpoint — October 15
 
