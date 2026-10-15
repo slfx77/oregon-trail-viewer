@@ -1,4 +1,5 @@
 using OregonTrailViewer.Core.Converters;
+using Slfx77.Multitool.Core.Operations;
 
 namespace OregonTrailViewer.Core;
 
@@ -28,29 +29,47 @@ public static class AssetExtractor
             ? $"{ResourceSegment(resource.Type)}/{ResourceSegment(resource.Name)}/{resource.LanguageId?.ToString("x4", System.Globalization.CultureInfo.InvariantCulture) ?? "none"}.bin"
             : "original" + Path.GetExtension(entry.SourcePath);
         var output = Path.Combine(directory, name.Replace('/', Path.DirectorySeparatorChar));
-        Directory.CreateDirectory(Path.GetDirectoryName(output)!);
-        var temporary = output + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        StagedStreamExport.WriteGeneratedAsync(output,
+            (destination, token) => CopyOriginalAsync(entry, openSource, destination, token),
+            StagedStreamPublicationPolicy.Move, overwrite, cancellationToken: cancellationToken).GetAwaiter().GetResult();
+        return output;
+    }
+
+    /// <summary>Copies the admitted original to EOF and retires its cursor before Shared may publish output.</summary>
+    /// <param name="entry">The exact original resource or loose-file occurrence.</param>
+    /// <param name="openSource">The optional caller-retained source adapter, or null for existing path opening.</param>
+    /// <param name="destination">Shared's borrowed temporary output; it remains owned by Shared.</param>
+    /// <param name="cancellationToken">The unchanged independent extraction token.</param>
+    /// <returns>Completion only after copying and synchronous source retirement succeed.</returns>
+    /// <remarks>Read/cancellation failures stay primary. Failed close retains the exact cursor for explicit retry.</remarks>
+    private static async Task CopyOriginalAsync(AssetCatalogEntry entry, Func<CancellationToken, Stream>? openSource,
+        Stream destination, CancellationToken cancellationToken)
+    {
+        var source = openSource is not null ? openSource(cancellationToken) : OpenOriginal(entry, cancellationToken);
         try
         {
-            using (var destination = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write))
-            {
-                using var source = openSource is not null ? openSource(cancellationToken)
-                    : OpenOriginal(entry, cancellationToken);
-                var buffer = new byte[81920];
-                int count;
-                while ((count = source.Read(buffer)) != 0)
-                {
-                    cancellationToken.ThrowIfCancellationRequested();
-                    destination.Write(buffer.AsSpan(0, count));
-                }
-            }
-            cancellationToken.ThrowIfCancellationRequested();
-            File.Move(temporary, output, overwrite);
-            return output;
+            await source.CopyToAsync(destination, 65536, cancellationToken).ConfigureAwait(false);
         }
-        finally
+        catch (Exception failure)
         {
-            if (File.Exists(temporary)) File.Delete(temporary);
+            ResourceContainer.RetireFailedInput(source, failure);
+            throw;
+        }
+        CloseOriginal(source);
+    }
+
+    /// <summary>Preserves the original synchronous close policy and retains an unsuccessful first close without retrying it.</summary>
+    /// <param name="source">The exact cursor whose complete payload was copied before publication.</param>
+    private static void CloseOriginal(Stream source)
+    {
+        try
+        {
+            source.Dispose();
+        }
+        catch (Exception failure)
+        {
+            failure.Data[ResourceContainer.InputRetirementDataKey] = source;
+            throw;
         }
     }
 

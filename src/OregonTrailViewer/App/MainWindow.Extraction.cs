@@ -1,3 +1,4 @@
+using System.Runtime.ExceptionServices;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Automation.Peers;
@@ -7,6 +8,7 @@ using OregonTrailViewer.Core.Browsing;
 using OregonTrailViewer.Core.Localization;
 using OregonTrailViewer.Core.Operations;
 using Slfx77.Multitool.Core.Browsing;
+using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Core.Operations;
 using Slfx77.Multitool.Core.Workflows;
 using Slfx77.Multitool.WinUI.Layout;
@@ -27,6 +29,7 @@ public sealed partial class MainWindow
     private readonly HashSet<IAsyncDisposable> _failedExtractionInputs = [];
     private ExportJobPresenter<AssetExtractionRequest, OperationAttempt<string>>? _extractionJobs;
     private ExclusiveWorkflowOperation? _extractionAction;
+    private Exception? _extractionInputFailure;
 
     /// <summary>Mounts native original-byte actions beside the catalog and delegates job status to Shared.</summary>
     /// <returns>The responsive contextual command stack, independent of conversion checkboxes.</returns>
@@ -43,7 +46,8 @@ public sealed partial class MainWindow
         _extractOriginal.Click += ExtractOriginal_Click;
         _extractChecked.Click += ExtractChecked_Click;
         _cancelExtraction.Click += CancelExtraction_Click;
-        var extraction = new RecoverableOperation<AssetExtractionRequest, string>(new OregonOperations(),
+        var extraction = new RecoverableOperation<AssetExtractionRequest, string>(
+            new OregonOperations(CaptureExtractionInputFailure),
             AssetExtractionOperation.IsRecoverableFailure);
         _extractionJobs = new ExportJobPresenter<AssetExtractionRequest, OperationAttempt<string>>(extraction,
             progress, _extractionStatus, _cancelExtraction, Localization, static result => result.IsSuccess);
@@ -124,7 +128,8 @@ public sealed partial class MainWindow
         if (_closed || _lifetime.IsClosing || _dataSnapshot is not { } snapshot) return;
         BrowserLease? lease = Workspace.Session.AcquireCurrent();
         if (lease is null) return;
-        try
+        BrowserLease? jobLease = null;
+        Func<Task> execute = async () =>
         {
             if (!ReferenceEquals(lease.Snapshot, snapshot) || snapshot.Source is not OregonAssetSource source) return;
             IReadOnlyList<AssetCatalogEntry> entries;
@@ -143,26 +148,89 @@ public sealed partial class MainWindow
                 static request => request.Entry.Id);
             Localization.Bind(_extractionContext, TextBlock.TextProperty, "Data.ExtractionContext", sourceRoot, outputRoot);
             _extractionContext.Visibility = Visibility.Visible;
-            var run = _extractionJobs!.RunAsync(plan, status, inputOwner: lease);
-            lease = null; // Successful admission transfers the source owner, including failed retirement accounting.
+            jobLease = snapshot.AcquireLease();
+            Interlocked.Exchange(ref _extractionInputFailure, null);
+            var run = _extractionJobs!.RunAsync(plan, status, inputOwner: jobLease);
+            jobLease = null; // Shared owns this independent lease; the outer lease protects late failure projection.
             var result = await run;
+            var inputFailure = RetainExtractionFailureInput(ref lease);
             if (result.Operation.FailedInputOwner is { } failedOwner) _failedExtractionInputs.Add(failedOwner);
-            result.ThrowIfUnreportedFailure();
+            try
+            {
+                result.ThrowIfUnreportedFailure();
+            }
+            catch (Exception failure) when (inputFailure is not null && result.Operation.ExecutionFailure is null)
+            {
+                throw new AggregateException("Original extraction and presentation failed.", inputFailure, failure);
+            }
+            if (inputFailure is not null && result.Operation.ExecutionFailure is null)
+            {
+                ExceptionDispatchInfo.Capture(inputFailure).Throw();
+            }
             if (!_closed && !_lifetime.IsClosing && result.Operation.Outcome == OperationJobOutcome.Completed &&
                 !checkedOnly && result.Operation.Results.Single().Result is { IsSuccess: true } attempt)
             {
                 var message = LocalizedMessage.FromKey("Data.Extracted", attempt.Value);
                 Localization.Bind(_extractionStatus, TextBlock.TextProperty, message.Render);
             }
-        }
-        finally
+        };
+        ExceptionDispatchInfo? executionFailure = null;
+        try
         {
+            await execute();
+        }
+        catch (Exception failure)
+        {
+            executionFailure = ExceptionDispatchInfo.Capture(failure);
+        }
+        try
+        {
+            RetainExtractionFailureInput(ref lease);
+            if (jobLease is not null)
+            {
+                _failedExtractionInputs.Add(jobLease);
+            }
             if (lease is not null)
             {
                 _failedExtractionInputs.Add(lease);
+            }
+            if (jobLease is not null || lease is not null)
+            {
                 await RetireExtractionInputsAsync();
             }
         }
+        catch (Exception cleanupFailure)
+        {
+            if (executionFailure is not null)
+            {
+                throw new AggregateException("Original extraction and input cleanup failed.",
+                    executionFailure.SourceException, cleanupFailure);
+            }
+            throw;
+        }
+        executionFailure?.Throw();
+    }
+
+    /// <summary>Captures the worker's exact marked failure before cooperative cancellation can hide its marker.</summary>
+    /// <param name="failure">The completed original extraction failure, retained without touching native controls.</param>
+    private void CaptureExtractionInputFailure(Exception failure) =>
+        Interlocked.Exchange(ref _extractionInputFailure, failure);
+
+    /// <summary>Transfers late cursor cleanup before its independent source lease and any presentation callbacks.</summary>
+    /// <param name="lease">The outer source lease, cleared only after its ordered owner is registered.</param>
+    /// <returns>The original marked failure for reporting even when Shared classifies it as cooperative cancellation.</returns>
+    /// <remarks>Called after the job drains, including exceptional presenter completion; no decoder or job is replayed.</remarks>
+    private Exception? RetainExtractionFailureInput(ref BrowserLease? lease)
+    {
+        var failure = Interlocked.Exchange(ref _extractionInputFailure, null);
+        if (failure is null || AssetExtractionOperation.GetRetirement(failure) is not { } retirement)
+        {
+            return null;
+        }
+        var owner = lease is not null ? new MediaInputOwner(retirement, lease) : new MediaInputOwner(retirement);
+        _failedExtractionInputs.Add(owner);
+        lease = null;
+        return failure;
     }
 
     /// <summary>Enables capture only for the currently displayed source and keeps admitted options fixed.</summary>

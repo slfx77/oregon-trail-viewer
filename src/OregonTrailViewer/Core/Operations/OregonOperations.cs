@@ -30,10 +30,17 @@ public sealed class OregonOperations : IExecutableOperation<BatchConversionReque
     private readonly CapabilityRegistry _registry = new();
 
     /// <summary>Registers portable extraction and conversion, including conversion's conditional MIDI bank requirement.</summary>
-    public OregonOperations()
+    public OregonOperations() : this(null)
+    {
+    }
+
+    /// <summary>Registers the same operations while observing marked extraction failures before cancellation normalization.</summary>
+    /// <param name="captureExtractionInputFailure">The optional nonthrowing observer retaining the exact extraction failure for caller-owned cleanup.</param>
+    /// <remarks>The observer does not change capability identity, dispatch, conversion or source ownership.</remarks>
+    internal OregonOperations(Action<Exception>? captureExtractionInputFailure)
     {
         _registry.Register(ConversionCapability, new BatchConversionOperation());
-        _registry.Register(ExtractionCapability, new AssetExtractionOperation());
+        _registry.Register(ExtractionCapability, new AssetExtractionOperation(captureExtractionInputFailure));
     }
 
     /// <summary>Executes registered original-byte extraction without altering its result, failure, or token.</summary>
