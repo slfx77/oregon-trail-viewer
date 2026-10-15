@@ -4,7 +4,9 @@ using Microsoft.UI.Xaml.Controls;
 using OregonTrailViewer.Core;
 using OregonTrailViewer.Core.Presentation;
 using Slfx77.Multitool.Core.Browsing;
+using Slfx77.Multitool.Core.Concurrency;
 using Slfx77.Multitool.Core.Documents;
+using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.WinUI.Documents;
 using Slfx77.Multitool.WinUI.Layout;
 
@@ -16,8 +18,12 @@ public sealed partial class MainWindow
     private readonly HashSet<IAsyncDisposable> _unsubmittedOwners = [];
     private BrowserWorkspace? _dataPanels;
     private BrowserSnapshot? _dataSnapshot;
-    private CancellationTokenSource? _dataRequest;
-    private Task _dataTransition = Task.CompletedTask;
+    private readonly LatestOnlyJob _dataJobs = new(1);
+    private bool _dataShutdownStarted;
+    private bool _dataShutdownCompleted;
+    private bool _dataReaderCleanupPending;
+    private bool _dataPreparationCleanupPending;
+    private bool _dataShutdownUnmappedFailure;
     private long _dataRevision;
 
     /// <summary>Composes the original catalog and metadata with Shared's retained native byte inspector.</summary>
@@ -95,54 +101,143 @@ public sealed partial class MainWindow
         RefreshExtractionAvailability();
     }
 
-    /// <summary>Serializes factories while Shared immediately cancels and retains the previous content reader.</summary>
+    /// <summary>Admits the newest exact selection while its original preparation lease is captured before clearance callbacks.</summary>
     /// <param name="snapshot">The generation paired with the displayed catalog, or null to clear it.</param>
     /// <param name="entry">The exact original catalog object selected by the user.</param>
     private void QueueDataContent(BrowserSnapshot? snapshot, AssetCatalogEntry? entry)
     {
-        _dataRequest?.Cancel();
-        var cancellation = new CancellationTokenSource();
-        _dataRequest = cancellation;
         var revision = ++_dataRevision;
-        var clearance = _assetContents.ClearAsync();
-        _dataTransition = BindDataContentAsync(_dataTransition, clearance, snapshot, entry, revision, cancellation);
+        _ = RunDataContentBindingAsync(snapshot, entry, revision);
     }
 
-    /// <summary>Admits only the current selection and transfers its lease-bearing reader to the shared view.</summary>
-    /// <param name="previous">The previous tracked factory, including stale-result retirement.</param>
-    /// <param name="clearance">The immediately started cancellation and retirement of the displayed reader.</param>
-    /// <param name="snapshot">The catalog's original generation.</param>
-    /// <param name="entry">The original selected entry, or null for clearance only.</param>
-    /// <param name="revision">The selection generation that may publish a result or diagnostic.</param>
-    /// <param name="cancellation">This request's cancellation owner, disposed after its factory drains.</param>
-    private async Task BindDataContentAsync(Task previous, Task clearance, BrowserSnapshot? snapshot,
-        AssetCatalogEntry? entry, long revision, CancellationTokenSource cancellation)
+    /// <summary>Captures a preparation source before immediate clear, then transfers it to Shared before the first yield.</summary>
+    /// <param name="snapshot">The original source opening, retained independently of the lazy reader.</param>
+    /// <param name="entry">The exact resource-language occurrence, or null for clearance only.</param>
+    /// <param name="revision">The presentation revision captured before any cancellation or clearance callbacks.</param>
+    /// <returns>Observed completion of preparation, its initial source release and the independent content-view clear.</returns>
+    private async Task RunDataContentBindingAsync(BrowserSnapshot? snapshot, AssetCatalogEntry? entry, long revision)
     {
-        AssetContentReader? reader = null;
-        var token = cancellation.Token;
+        BrowserLease? lease = null;
+        MediaInputOwner? inputOwner = null;
+        var admitted = false;
+        var clearanceStarted = false;
+        Task clearance = Task.CompletedTask;
         try
         {
-            await Task.WhenAll(previous, clearance);
+            if (snapshot is not null && entry is not null && IsCurrentData(snapshot, entry, revision))
+            {
+                lease = snapshot.AcquireLease();
+                inputOwner = new MediaInputOwner(lease);
+                lease = null;
+                // Reentrant shutdown can find this caller-owned root before any control or cancellation callback.
+                _unsubmittedOwners.Add(inputOwner);
+                _dataPreparationCleanupPending = true;
+            }
+            _dataJobs.Cancel();
+            clearanceStarted = true;
+            clearance = _assetContents.ClearAsync();
+            var preparation = _dataJobs.RunRetainedOnContextAsync(
+                token => BindDataContentAsync(clearance, snapshot, entry, revision, inputOwner, token),
+                inputOwner, snapshot?.CancellationToken ?? CancellationToken.None);
+            admitted = true;
+            if (inputOwner is not null)
+            {
+                _unsubmittedOwners.Remove(inputOwner);
+            }
+            await Task.WhenAll(preparation, clearance);
+        }
+        catch (Exception failure)
+        {
+            if (!admitted)
+            {
+                if (inputOwner is not null)
+                {
+                    _unsubmittedOwners.Add(inputOwner);
+                }
+                else if (lease is not null)
+                {
+                    _unsubmittedOwners.Add(lease);
+                }
+                // Even failed source capture must invalidate the old selection and clear its visible bytes.
+                if (!clearanceStarted)
+                {
+                    _dataJobs.Cancel();
+                    try { clearance = _assetContents.ClearAsync(); }
+                    catch (Exception cleanup) { failure.Data["CatalogContent.ClearanceFailure"] = cleanup; }
+                }
+                try { await RetireUnsubmittedOwnersAsync(); }
+                catch (Exception cleanup) { failure.Data["CatalogContent.AdmissionCleanupFailure"] = cleanup; }
+            }
+            // A rejected or never-started action still has an independently owned immediate clear to observe.
+            try { await clearance; }
+            catch (Exception cleanup)
+            {
+                if (!ReferenceEquals(failure, cleanup))
+                {
+                    failure.Data["CatalogContent.ClearanceFailure"] = cleanup;
+                }
+            }
+            if (!_closed && revision == _dataRevision)
+            {
+                SetLocalizedStatus("Preview.Error", failure.Message);
+            }
+            System.Diagnostics.Trace.TraceError("Catalog content transition failed: {0}", failure);
+        }
+    }
+
+    /// <summary>Creates one lease-bearing reader in Shared's serial slot and transfers only a still-current result.</summary>
+    /// <param name="clearance">The content view's immediate old-reader retirement, awaited before a new factory.</param>
+    /// <param name="snapshot">The original source opening, or null for clearance only.</param>
+    /// <param name="entry">The exact original catalog object, including resource language.</param>
+    /// <param name="revision">The selection generation that may publish a result or diagnostic.</param>
+    /// <param name="inputOwner">The exact preparation root transferred to Shared, or null for clearance only.</param>
+    /// <param name="token">Shared's source-linked selection token; the returned reader owns its separate source lease.</param>
+    /// <returns>Completion after factory work and any stale untransferred reader retirement.</returns>
+    private async Task BindDataContentAsync(Task clearance, BrowserSnapshot? snapshot,
+        AssetCatalogEntry? entry, long revision, MediaInputOwner? inputOwner, CancellationToken token)
+    {
+        if (inputOwner is not null)
+        {
+            // A synchronously started action is already admitted before its caller receives the returned task.
+            _unsubmittedOwners.Remove(inputOwner);
+        }
+        // The outer observer owns clearance diagnostics, including a canceled request whose action never starts.
+        await clearance;
+        AssetContentReader? reader = null;
+        try
+        {
             token.ThrowIfCancellationRequested();
+            await _dataJobs.RetryRetainedInputCleanupAsync();
             await RetireUnsubmittedOwnersAsync();
-            if (snapshot is null || entry is null || !IsCurrentData(snapshot, entry, revision)) return;
+            if (snapshot is null || entry is null || !IsCurrentData(snapshot, entry, revision))
+            {
+                return;
+            }
             reader = await CatalogContentPreparation.CreateAsync(snapshot, entry, token);
-            if (!IsCurrentData(snapshot, entry, revision) || token.IsCancellationRequested) return;
+            if (!IsCurrentData(snapshot, entry, revision) || token.IsCancellationRequested)
+            {
+                return;
+            }
             var transferred = reader;
             reader = null; // Shared takes ownership immediately, including rejection or failed retirement.
             await _assetContents.SetReaderAsync(transferred);
         }
-        catch (OperationCanceledException) when (token.IsCancellationRequested ||
-                                                snapshot?.CancellationToken.IsCancellationRequested == true)
-        {
-            // Selection or source retirement invalidates this result without replacing the current status.
-        }
         catch (Exception error)
         {
             if (error.Data[CatalogContentPreparation.RetirementDataKey] is IAsyncDisposable owner)
+            {
+                // Capture the original marker before a canceled or obsolete request suppresses presentation.
                 _unsubmittedOwners.Add(owner);
-            if (!_closed && revision == _dataRevision) SetLocalizedStatus("Preview.Error", error.Message);
-            System.Diagnostics.Trace.TraceError("Catalog content preparation failed: {0}", error);
+            }
+            if (error is not OperationCanceledException ||
+                (!token.IsCancellationRequested && snapshot?.CancellationToken.IsCancellationRequested != true))
+            {
+                if (!_closed && revision == _dataRevision)
+                {
+                    SetLocalizedStatus("Preview.Error", error.Message);
+                }
+                System.Diagnostics.Trace.TraceError("Catalog content preparation failed: {0}", error);
+            }
         }
         finally
         {
@@ -152,8 +247,6 @@ public sealed partial class MainWindow
                 try { await RetireUnsubmittedOwnersAsync(); }
                 catch (Exception error) { System.Diagnostics.Trace.TraceError("Catalog content retirement failed: {0}", error); }
             }
-            if (ReferenceEquals(_dataRequest, cancellation)) _dataRequest = null;
-            cancellation.Dispose();
         }
     }
 
@@ -167,6 +260,7 @@ public sealed partial class MainWindow
         && ReferenceEquals(snapshot, _dataSnapshot) && ReferenceEquals(entry, _catalog.SelectedItem);
 
     /// <summary>Retries failed stale-reader cleanup before another factory can retain additional resources.</summary>
+    /// <returns>Completion after each successfully retired owner is forgotten; a failed owner stays available for retry.</returns>
     private async Task RetireUnsubmittedOwnersAsync()
     {
         foreach (var reader in _unsubmittedOwners.ToArray())
@@ -185,26 +279,126 @@ public sealed partial class MainWindow
             SetLocalizedStatus("Preview.Error", error.Message);
     }
 
+    /// <summary>Gets whether Data still has known pending inputs or an unmapped initial shutdown failure.</summary>
+    /// <remarks>Historical initial disposal failure alone does not keep closure blocked after input-only retry succeeds.</remarks>
+    private bool HasPendingDataCleanup =>
+        !_dataShutdownCompleted || _dataReaderCleanupPending || _dataPreparationCleanupPending ||
+        _unsubmittedOwners.Count != 0 ||
+        _dataShutdownUnmappedFailure;
+
+    /// <summary>Retries only stale factory inputs and the content view's documented failed-reader retirement.</summary>
+    /// <returns>Completion after retryable Data inputs retire, with all current cleanup failures preserved.</returns>
+    /// <exception cref="InvalidOperationException">Initial Data teardown has not completed.</exception>
+    /// <remarks>The factory scheduler, metadata, catalog, extraction action and layout teardown never replay.</remarks>
+    private async Task RetryDataInputCleanupAsync()
+    {
+        if (!_dataShutdownStarted || !_dataShutdownCompleted)
+        {
+            throw new InvalidOperationException("Data teardown must complete before input-cleanup retry.");
+        }
+        List<Exception> failures = [];
+        try
+        {
+            await _dataJobs.RetryRetainedInputCleanupAsync();
+            _dataPreparationCleanupPending = false;
+        }
+        catch (Exception error) { failures.Add(error); }
+        try { await RetireUnsubmittedOwnersAsync(); }
+        catch (Exception error) { failures.Add(error); }
+        if (_dataReaderCleanupPending)
+        {
+            try { await RetireDataReaderAsync(); }
+            catch (Exception error) { failures.Add(error); }
+        }
+        if (failures.Count > 0)
+        {
+            throw new AggregateException("Catalog input cleanup remains pending.", failures);
+        }
+    }
+
+    /// <summary>Awaits one fresh attempt of the existing content view's retryable reader retirement.</summary>
+    /// <returns>Completion after the content view has drained native reads and released its retained reader inputs.</returns>
+    private async Task RetireDataReaderAsync()
+    {
+        await _assetContents.DisposeAsync();
+        _dataReaderCleanupPending = false;
+    }
+
     /// <summary>Cancels and drains factories and native reads before window source and localization retirement.</summary>
+    /// <returns>The initial ordered teardown result; retryable reader inputs remain reachable independently of that history.</returns>
     private async Task DisposeDataAsync()
     {
+        _dataShutdownStarted = true;
         ++_dataRevision;
         _dataSnapshot = null;
         _catalog.SelectionChanged -= OnCatalogSelectionChanged;
         _catalog.CheckedSelectionChanged -= OnCatalogChecksChanged;
         _assetContents.Failed -= OnDataContentFailed;
-        var cancellation = _dataRequest?.CancelAsync() ?? Task.CompletedTask;
-        var retirement = _assetContents.DisposeAsync().AsTask();
-        var extraction = DisposeExtractionAsync();
-        var catalog = _catalog.DisposeAsync().AsTask();
         List<Exception> failures = [];
-        try { await Task.WhenAll(_dataTransition, retirement, cancellation, extraction, catalog); }
-        catch (Exception error) { failures.Add(error); }
-        try { await RetireUnsubmittedOwnersAsync(); }
-        catch (Exception error) { failures.Add(error); }
-        try { _metadata.Dispose(); }
-        catch (Exception error) { failures.Add(error); }
-        _dataPanels?.Dispose();
-        if (failures.Count > 0) throw new AggregateException("Catalog content cleanup failed.", failures);
+        try
+        {
+            // Start all existing owner drains before awaiting, retaining the original independent shutdown order.
+            var preparation = _dataJobs.DisposeAsync().AsTask();
+            _dataReaderCleanupPending = true;
+            var retirement = RetireDataReaderAsync();
+            var extraction = DisposeExtractionAsync();
+            var catalog = _catalog.DisposeAsync().AsTask();
+            try { await preparation; }
+            catch (Exception error)
+            {
+                // Shared reports historical errors only after actions and cancellation callbacks have drained.
+                // No Data resource ownership is inferred from this error; failed inputs are explicitly retried below.
+                failures.Add(error);
+            }
+            try { await retirement; }
+            catch (Exception error) { failures.Add(error); }
+            try { await extraction; }
+            catch (Exception error)
+            {
+                // The action/job cancellation boundary has no complete cleanup-only state mapping in this slice.
+                _dataShutdownUnmappedFailure = true;
+                failures.Add(error);
+            }
+            try { await catalog; }
+            catch (Exception error)
+            {
+                _dataShutdownUnmappedFailure = true;
+                failures.Add(error);
+            }
+            try
+            {
+                await _dataJobs.RetryRetainedInputCleanupAsync();
+                _dataPreparationCleanupPending = false;
+            }
+            catch (Exception error) { failures.Add(error); }
+            try { await RetireUnsubmittedOwnersAsync(); }
+            catch (Exception error) { failures.Add(error); }
+            try { _metadata.Dispose(); }
+            catch (Exception error)
+            {
+                _dataShutdownUnmappedFailure = true;
+                failures.Add(error);
+            }
+            try { _dataPanels?.Dispose(); }
+            catch (Exception error)
+            {
+                _dataShutdownUnmappedFailure = true;
+                failures.Add(error);
+            }
+        }
+        catch (Exception error)
+        {
+            // Unexpected synchronous drain setup failures cannot be declared repaired by retrying reader inputs.
+            _dataShutdownUnmappedFailure = true;
+            failures.Add(error);
+        }
+        finally
+        {
+            _dataShutdownCompleted = true;
+        }
+        if (failures.Count > 0)
+        {
+            throw new AggregateException("Catalog content cleanup failed.", failures);
+        }
     }
 }
