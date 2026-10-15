@@ -8,6 +8,7 @@ using OregonTrailViewer.Core.Localization;
 using OregonTrailViewer.Core.Operations;
 using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Operations;
+using Slfx77.Multitool.Core.Workflows;
 using Slfx77.Multitool.WinUI.Layout;
 using Slfx77.Multitool.WinUI.Operations;
 
@@ -25,7 +26,7 @@ public sealed partial class MainWindow
     private readonly TextBlock _checkedOriginals = new() { TextWrapping = TextWrapping.Wrap };
     private readonly HashSet<IAsyncDisposable> _failedExtractionInputs = [];
     private ExportJobPresenter<AssetExtractionRequest, OperationAttempt<string>>? _extractionJobs;
-    private Task? _extractionAction;
+    private ExclusiveWorkflowOperation? _extractionAction;
 
     /// <summary>Mounts native original-byte actions beside the catalog and delegates job status to Shared.</summary>
     /// <returns>The responsive contextual command stack, independent of conversion checkboxes.</returns>
@@ -46,6 +47,8 @@ public sealed partial class MainWindow
             AssetExtractionOperation.IsRecoverableFailure);
         _extractionJobs = new ExportJobPresenter<AssetExtractionRequest, OperationAttempt<string>>(extraction,
             progress, _extractionStatus, _cancelExtraction, Localization, static result => result.IsSuccess);
+        _extractionAction = new ExclusiveWorkflowOperation(RefreshExtractionAvailability,
+            RefreshLiveExtractionAvailability, ReportExtractionFailure);
         var commands = new StackPanel { Spacing = 4 };
         AutomationProperties.SetAutomationId(_checkedOriginals, "Explore.CheckedOriginalCount");
         AutomationProperties.SetLiveSetting(_checkedOriginals, AutomationLiveSetting.Polite);
@@ -98,22 +101,20 @@ public sealed partial class MainWindow
     /// <param name="args">The native click notification.</param>
     private async void ExtractChecked_Click(object sender, RoutedEventArgs args) => await BeginExtractionAsync(true);
 
-    /// <summary>Tracks one picker and export action through the existing window retirement boundary.</summary>
+    /// <summary>Delegates complete picker and export admission to Shared without changing captured source ownership.</summary>
     /// <param name="checkedOnly">True to capture checked entries; false to keep the focused-entry action.</param>
-    private async Task BeginExtractionAsync(bool checkedOnly)
+    /// <returns>The admitted action and callbacks, or immediate completion while busy or closing.</returns>
+    private Task BeginExtractionAsync(bool checkedOnly)
     {
-        if (_closed || _lifetime.IsClosing || _extractionAction is not null || _extractionJobs is null) return;
-        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        _extractionAction = completion.Task;
-        RefreshExtractionAvailability();
-        try { await ExtractOriginalAsync(checkedOnly); }
-        catch (Exception error) { ReportExtractionFailure(error); }
-        finally
-        {
-            _extractionAction = null;
-            completion.TrySetResult();
-            if (!_closed && !_lifetime.IsClosing) RefreshExtractionAvailability();
-        }
+        if (_closed || _lifetime.IsClosing || _extractionAction is not { } action || _extractionJobs is null)
+            return Task.CompletedTask;
+        return action.RunAsync(() => ExtractOriginalAsync(checkedOnly));
+    }
+
+    /// <summary>Refreshes idle command availability only while its original window presentation remains live.</summary>
+    private void RefreshLiveExtractionAvailability()
+    {
+        if (!_closed && !_lifetime.IsClosing) RefreshExtractionAvailability();
     }
 
     /// <summary>Captures original catalog occurrences and options before the picker, retaining their source through drain.</summary>
@@ -167,7 +168,7 @@ public sealed partial class MainWindow
     /// <summary>Enables capture only for the currently displayed source and keeps admitted options fixed.</summary>
     private void RefreshExtractionAvailability()
     {
-        var idle = !_closed && !_lifetime.IsClosing && _extractionAction is null;
+        var idle = !_closed && !_lifetime.IsClosing && _extractionAction?.IsBusy != true;
         _extractOriginal.IsEnabled = idle && _catalog.SelectedItem is not null
             && _dataSnapshot is { } snapshot && Workspace.Session.IsCurrent(snapshot);
         _extractChecked.IsEnabled = idle && _catalog.SelectedCount > 0
@@ -218,9 +219,12 @@ public sealed partial class MainWindow
         _extractChecked.Click -= ExtractChecked_Click;
         _cancelExtraction.Click -= CancelExtraction_Click;
         List<Exception> failures = [];
+        // Close admission before cancellation can reenter, then drain the same complete picker/action.
+        var actionDrain = _extractionAction?.DisposeAsync() ?? ValueTask.CompletedTask;
         try { if (_extractionJobs is not null) await _extractionJobs.DisposeAsync(); }
         catch (Exception error) { failures.Add(error); }
-        if (_extractionAction is { } action) await action;
+        try { await actionDrain; }
+        catch (Exception error) { failures.Add(error); }
         try { await RetireExtractionInputsAsync(); }
         catch (Exception error) { failures.Add(error); }
         if (failures.Count > 0) throw new AggregateException("Original extraction cleanup failed.", failures);
