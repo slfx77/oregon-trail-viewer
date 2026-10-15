@@ -2,7 +2,7 @@
 
 ## Current lifecycle checkpoint — October 15
 
-Source `c9dc4548d1f6ef63218893d0d0549fb777b59ff2` records Shared
+Source `ff53320f7ab882dff77f809db9ec0fe4cd9c6801` records Shared
 `d83bc64371760b9411c123eb77233412745c1b8c`. Selected Assets previews now
 use Shared retained latest-only preparation. The exact source lease enters before
 yielding; native WAVE/MIDI playback retains its separate input owner. Window close
@@ -10,18 +10,22 @@ reaches cleanup-only retries for retained preview/batch owners and BrowserSessio
 without replaying decoding, exports or initial teardown.
 
 Locked restores, the actual recursive Windows dependency build, portable builds
-and 95 existing affected cases pass. A tests-only runner-options correction and
+and 95 existing affected cases pass at the selected-preview checkpoint.
+The Windows-only Data successor preserves those exact portable inputs. A tests-only runner-options correction and
 a Windows-only analyzer correction retain their original failures. Five Release
 dependency producers and distributed notices match the consumer outputs. Broad
 analyzer debt and historical SharpGLTF attribution hashes remain outstanding.
 
 Actual native replacement/cancellation, shutdown fault injection and closure
 acceptance remain open. Native shutdown exposes no safe cleanup-only retry;
-unmapped Data shutdown failures conservatively defer closure. The next code
-extraction is Data's retained reader scheduling and existing retryable-reader
-cleanup. No unsupported map/3D/video/actor capability is added.
+unmapped non-input Data shutdown failures conservatively defer closure. Data
+now also uses Shared retained scheduling, captures preparation before clear,
+and retries the content view's existing failed-reader owners. Native input
+cleanup retry is being implemented in canonical Shared; it is not yet adopted
+by this pinned consumer. No unsupported map/3D/video/actor capability is added.
 
-[Source-bound validation](../../Multitool.Shared/docs/validation/otv-retained-preview-20261015.json).
+[Selected-preview validation](../../Multitool.Shared/docs/validation/otv-retained-preview-20261015.json)
+and [Data validation](../../Multitool.Shared/docs/validation/otv-retained-data-20261015.json).
 The route table below retains its October 13 scope; it is not new GUI acceptance.
 
 ## Route disposition — October 13
