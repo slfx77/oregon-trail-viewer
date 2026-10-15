@@ -1,3 +1,4 @@
+using System.Runtime.ExceptionServices;
 using System.Text.Json;
 using OregonTrailViewer.Core;
 using OregonTrailViewer.Core.Converters;
@@ -87,7 +88,7 @@ public static class ViewerCli
                         var path = await operations.ExecuteAsync(request, cancellationToken);
                         results.Add(new OperationResult(entry.Id, true, path, null));
                     }
-                    catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
+                    catch (Exception ex) when (IsRecoverableExtractionFailure(ex))
                     { results.Add(new OperationResult(entry.Id, false, null, ex.Message)); }
                 }
             }
@@ -107,10 +108,68 @@ public static class ViewerCli
             else foreach (var result in results) await output.WriteLineAsync($"{(result.Success ? "OK" : "FAILED")}\t{result.Id}\t{result.OutputPath ?? result.Message}");
             return results.All(r => r.Success) ? 0 : 1;
         }
+        catch (Exception failure) when (ResourceContainer.HasPendingRetirement(failure))
+        {
+            await RetireMarkedInputAsync(failure).ConfigureAwait(false);
+            if (failure is OperationCanceledException)
+            {
+                await error.WriteLineAsync("Canceled.");
+                return 130;
+            }
+            if (failure is AggregateException)
+            {
+                throw;
+            }
+            await error.WriteLineAsync(failure.Message);
+            return 1;
+        }
         catch (OperationCanceledException) { await error.WriteLineAsync("Canceled."); return 130; }
         catch (ArgumentException ex) { await error.WriteLineAsync(ex.Message); return 2; }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or JsonException)
         { await error.WriteLineAsync(ex.Message); return 1; }
+    }
+
+    /// <summary>Preserves the CLI's original ordinary extraction set, including nonempty aggregates of only those failures.</summary>
+    /// <param name="failure">The original item failure after all input and temporary cleanup diagnostics are published.</param>
+    /// <returns>True only when no owner remains and every aggregate leaf is an ordinary legacy item failure.</returns>
+    private static bool IsRecoverableExtractionFailure(Exception failure)
+    {
+        if (ResourceContainer.HasPendingRetirement(failure))
+        {
+            return false;
+        }
+        if (failure is AggregateException aggregate)
+        {
+            return aggregate.InnerExceptions.Count > 0 && aggregate.InnerExceptions.All(IsRecoverableExtractionFailure);
+        }
+        return failure is IOException or UnauthorizedAccessException or InvalidDataException;
+    }
+
+    /// <summary>Attempts current marked cleanup once and preserves the original failure when ownership remains unresolved.</summary>
+    /// <param name="failure">The original extraction/preparation failure whose declared owner remains authoritative.</param>
+    /// <returns>Completion when the current deferred owner retires without admitting another item.</returns>
+    /// <remarks>A failed retry is attached separately; hosted callers receive the original error and retry owner.</remarks>
+    private static async Task RetireMarkedInputAsync(Exception failure)
+    {
+        var retirement = AssetExtractionOperation.GetRetirement(failure);
+        if (retirement is null)
+        {
+            ExceptionDispatchInfo.Capture(failure).Throw();
+        }
+        Exception? cleanupFailure = null;
+        try
+        {
+            await retirement.DisposeAsync().ConfigureAwait(false);
+        }
+        catch (Exception cleanup)
+        {
+            cleanupFailure = cleanup;
+        }
+        if (cleanupFailure is not null)
+        {
+            failure.Data[AssetExtractionOperation.InputCleanupFailureDataKey] = cleanupFailure;
+            ExceptionDispatchInfo.Capture(failure).Throw();
+        }
     }
 
     private static Task WriteAsync<T>(TextWriter output, T value) => output.WriteLineAsync(JsonSerializer.Serialize(value, JsonOptions));
