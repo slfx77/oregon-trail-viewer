@@ -1,6 +1,7 @@
 using MeltySynth;
 using OregonTrailViewer.Core.Playback;
 using Slfx77.Multitool.Core.IO;
+using Slfx77.Multitool.Core.Operations;
 using Slfx77.Multitool.Media.Audio;
 
 namespace OregonTrailViewer.Core.Converters;
@@ -59,34 +60,79 @@ public static class MidiToWavConverter
         ArgumentException.ThrowIfNullOrEmpty(outputRoot);
         cancellationToken.ThrowIfCancellationRequested();
         if (node.Kind != NodeKind.LooseMid) return ConversionResult.Fail(node, "Not a MIDI file");
-        string? temporary = null;
+        MidiFileSequencer sequencer;
+        long frames;
+        string output;
         try
         {
             var bank = loadBank();
             cancellationToken.ThrowIfCancellationRequested();
             var midi = ReadMidi(node, cancellationToken);
-            var sequencer = new MidiFileSequencer(new Synthesizer(bank, new SynthesizerSettings(SampleRate)));
+            sequencer = new MidiFileSequencer(new Synthesizer(bank, new SynthesizerSettings(SampleRate)));
             sequencer.Play(midi, false);
-            var frames = checked((long)Math.Ceiling(midi.Length.TotalSeconds * SampleRate));
+            frames = checked((long)Math.Ceiling(midi.Length.TotalSeconds * SampleRate));
             if (frames < 0 || frames > (uint.MaxValue - 36L) / 4)
                 throw new InvalidDataException("Rendered MIDI exceeds the RIFF WAVE size limit.");
             var directory = Path.Combine(outputRoot, "audio");
             Directory.CreateDirectory(directory);
-            var output = Path.Combine(directory, Path.GetFileNameWithoutExtension(node.FilePath) + ".wav");
-            temporary = output + "." + Guid.NewGuid().ToString("N") + ".tmp";
-            using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write))
-                WriteWave(stream, sequencer, frames, cancellationToken);
-            cancellationToken.ThrowIfCancellationRequested();
-            File.Move(temporary, output, true);
-            return ConversionResult.Ok(node, output);
+            output = Path.Combine(directory, Path.GetFileNameWithoutExtension(node.FilePath) + ".wav");
         }
         catch (Exception ex) when (ex is not OperationCanceledException && !ResourceContainer.HasPendingRetirement(ex))
         {
             return ConversionResult.Fail(node, ex.Message);
         }
-        finally
+        return PublishWave(node, output, sequencer, frames, cancellationToken: cancellationToken);
+    }
+
+    /// <summary>Publishes one prepared MIDI renderer through the shared stage with the converter's original ordinary-failure policy.</summary>
+    /// <param name="node">The original MIDI entry retained in the result; no source ownership is transferred.</param>
+    /// <param name="output">The caller-planned WAVE path, returned with its original relative or absolute spelling.</param>
+    /// <param name="renderer">The independent managed renderer positioned at frame zero.</param>
+    /// <param name="frames">The already validated complete-frame extent; PCM writing keeps the existing RIFF bound.</param>
+    /// <param name="validateBeforePublish">Optional final validation after the output closes, borrowing Shared's existing publication hook.</param>
+    /// <param name="cancellationToken">Cancels bounded synthesis and the last prepublication boundary.</param>
+    /// <returns>The existing success or ordinary per-item failure result.</returns>
+    /// <exception cref="OperationCanceledException">Cancellation prevents publication and retains the caller's token.</exception>
+    /// <exception cref="AggregateException">Publication or generation and independent temporary cleanup both fail.</exception>
+    /// <remarks>
+    /// The existing synchronous compatibility API remains; batch calls keep their worker boundary, and shared
+    /// stage continuations do not capture that context. Existing unmarked producer aggregates remain ordinary results. A new staging aggregate
+    /// escapes so cleanup cannot erase the original failure or normalize a canceled attempt into an item failure.
+    /// Marked input-retirement failures still propagate without releasing their independent source owners.
+    /// </remarks>
+    internal static ConversionResult PublishWave(ScanNode node, string output, IAudioRenderer renderer, long frames,
+        Action? validateBeforePublish = null, CancellationToken cancellationToken = default)
+    {
+        Exception? generationFailure = null;
+        try
         {
-            if (temporary is not null && File.Exists(temporary)) File.Delete(temporary);
+            StagedStreamExport.WriteGeneratedAsync(output, (stream, token) =>
+            {
+                try
+                {
+                    WriteWave(stream, renderer, frames, token);
+                    return Task.CompletedTask;
+                }
+                catch (Exception failure)
+                {
+                    generationFailure = failure;
+                    throw;
+                }
+            }, StagedStreamPublicationPolicy.Move, overwrite: true, validateBeforePublish: validateBeforePublish,
+                cancellationToken: cancellationToken).GetAwaiter().GetResult();
+            return ConversionResult.Ok(node, output);
+        }
+        catch (TaskCanceledException failure) when (cancellationToken.IsCancellationRequested &&
+                                                    !ResourceContainer.HasPendingRetirement(failure))
+        {
+            // Keep this synchronous converter's own-token cancellation type across Shared's additional flush await.
+            throw new OperationCanceledException(cancellationToken);
+        }
+        catch (Exception failure) when (failure is not OperationCanceledException &&
+                                       !ResourceContainer.HasPendingRetirement(failure) &&
+                                       (failure is not AggregateException || ReferenceEquals(failure, generationFailure)))
+        {
+            return ConversionResult.Fail(node, failure.Message);
         }
     }
 
