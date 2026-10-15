@@ -40,6 +40,8 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
     private NavigationViewItem? _settingsItem;
     private AppBarButton? _refreshButton;
     private bool _closed;
+    private Exception? _dataShutdownFailure;
+    private bool _workspaceCleanupPending;
     private readonly Slfx77.Multitool.WinUI.Shell.WindowLifetime _lifetime;
     private readonly WindowWorkflowServices _windowServices;
     public ExploreWorkspace Workspace { get; } = new();
@@ -47,6 +49,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
     public DisplayLanguage DisplayLanguage => _displayLanguage;
     /// <summary>The common controller shared by this window's persistent controls.</summary>
     public LocalizationController Localization { get; }
+    /// <summary>Creates the shared shell, source workspace and coordinated native-window lifetime.</summary>
     public MainWindow()
     {
         Localization = new LocalizationController(_displayLanguage);
@@ -75,7 +78,8 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
 
         _lifetime = new Slfx77.Multitool.WinUI.Shell.WindowLifetime(
             this, ApplicationFrame, DisposeCoreAsync,
-            exception => System.Diagnostics.Trace.TraceError("Window cleanup failed: {0}", exception));
+            exception => System.Diagnostics.Trace.TraceError("Window cleanup failed: {0}", exception),
+            canCloseAfterShutdown: CanCloseAfterShutdown, retryCleanup: RetryWindowInputCleanupAsync);
         _windowServices = new WindowWorkflowServices(this, Localization, SetStatus, SetLocalizedStatus,
             static (workflow, exception) => System.Diagnostics.Trace.TraceError(
                 "Window workflow '{0}' failed: {1}", workflow, exception));
@@ -225,10 +229,19 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         _displayLanguage.Changed -= OnDisplayLanguageChanged;
         List<Exception> failures = [];
         try { await DisposeDataAsync(); }
-        catch (Exception exception) { failures.Add(exception); }
+        catch (Exception exception)
+        {
+            _dataShutdownFailure = exception;
+            failures.Add(exception);
+        }
         try { await BatchConverterPageContent.DisposeAsync(); }
         catch (Exception exception) { failures.Add(exception); }
-        try { await Workspace.DisposeAsync(); }
+        _workspaceCleanupPending = true;
+        try
+        {
+            await Workspace.DisposeAsync();
+            _workspaceCleanupPending = false;
+        }
         catch (Exception exception) { failures.Add(exception); }
         try { if (_sharedSettings is not null) await _sharedSettings.DisposeAsync(); }
         catch (Exception exception) { failures.Add(exception); }
@@ -238,6 +251,63 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         catch (Exception exception) { failures.Add(exception); }
         if (failures.Count > 0) throw new AggregateException("Window owner cleanup failed.", failures);
     }
+    /// <summary>Retains the mounted native window while page inputs, source cleanup or unmapped Data owners remain unresolved.</summary>
+    /// <returns>True only after the known input-owner groups have retired successfully.</returns>
+    private bool CanCloseAfterShutdown() =>
+        !BatchConverterPageContent.HasPendingShutdownCleanup && _unsubmittedOwners.Count == 0 &&
+        _failedExtractionInputs.Count == 0 && !_workspaceCleanupPending && _dataShutdownFailure is null;
+
+    /// <summary>Retries unfinished input owners in source-last order without rerunning initial window or page teardown.</summary>
+    /// <returns>Completion after every cleanup group is attempted; historical first-dispose faults remain unchanged.</returns>
+    private async Task RetryWindowInputCleanupAsync()
+    {
+        List<Exception> failures = [];
+        try
+        {
+            await RetireUnsubmittedOwnersAsync();
+        }
+        catch (Exception failure)
+        {
+            failures.Add(failure);
+        }
+        try
+        {
+            await RetireExtractionInputsAsync();
+        }
+        catch (Exception failure)
+        {
+            failures.Add(failure);
+        }
+        try
+        {
+            await BatchConverterPageContent.RetryShutdownInputCleanupAsync();
+        }
+        catch (Exception failure)
+        {
+            failures.Add(failure);
+        }
+        try
+        {
+            // ExploreWorkspace caches its disposed state; BrowserSession retains and retries failed source roots.
+            await Workspace.Session.DisposeAsync();
+            _workspaceCleanupPending = false;
+        }
+        catch (Exception failure)
+        {
+            _workspaceCleanupPending = true;
+            failures.Add(failure);
+        }
+        if (_dataShutdownFailure is { } dataFailure)
+        {
+            // DisposeDataAsync includes native owners without a public retry/status contract; do not assume closure is safe.
+            failures.Add(dataFailure);
+        }
+        if (failures.Count > 0)
+        {
+            throw new AggregateException("Window input cleanup remains pending.", failures);
+        }
+    }
+
     /// <summary>Mounts the same settings control used by all Multitool windows.</summary>
     /// <returns>The retained common settings view.</returns>
     private ThemeLanguageSettings BuildSettingsPage()
