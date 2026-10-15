@@ -255,7 +255,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
     /// <returns>True only after the known input-owner groups have retired successfully.</returns>
     private bool CanCloseAfterShutdown() =>
         !BatchConverterPageContent.HasPendingShutdownCleanup && _unsubmittedOwners.Count == 0 &&
-        _failedExtractionInputs.Count == 0 && !_workspaceCleanupPending && _dataShutdownFailure is null;
+        _failedExtractionInputs.Count == 0 && !_workspaceCleanupPending && !HasPendingDataCleanup;
 
     /// <summary>Retries unfinished input owners in source-last order without rerunning initial window or page teardown.</summary>
     /// <returns>Completion after every cleanup group is attempted; historical first-dispose faults remain unchanged.</returns>
@@ -264,7 +264,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         List<Exception> failures = [];
         try
         {
-            await RetireUnsubmittedOwnersAsync();
+            await RetryDataInputCleanupAsync();
         }
         catch (Exception failure)
         {
@@ -297,9 +297,9 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
             _workspaceCleanupPending = true;
             failures.Add(failure);
         }
-        if (_dataShutdownFailure is { } dataFailure)
+        if (_dataShutdownUnmappedFailure && _dataShutdownFailure is { } dataFailure)
         {
-            // DisposeDataAsync includes native owners without a public retry/status contract; do not assume closure is safe.
+            // Input-only retries cannot clear unrelated initial Data teardown failures; preserve their historical report.
             failures.Add(dataFailure);
         }
         if (failures.Count > 0)
