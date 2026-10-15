@@ -118,13 +118,19 @@ public sealed class SoundFontCache
     }
 
     /// <summary>Parses one DLS input and streams its conversion into Shared's sibling temporary before replacement.</summary>
-    /// <param name="dlsPath">The existing source path; its complete encoded bytes remain allocated for parsing.</param>
+    /// <param name="dlsPath">The existing source path, opened once with read sharing and closed before output admission.</param>
     /// <param name="sf2Path">Destination replaced only after generation and flushing finish.</param>
     /// <param name="cancellationToken">Cancels source reading, parsing, conversion and prepublication work.</param>
     private static void ConvertDlsToSf2(string dlsPath, string sf2Path, CancellationToken cancellationToken)
     {
-        var bytes = File.ReadAllBytesAsync(dlsPath, cancellationToken).GetAwaiter().GetResult();
-        var dls = DownloadableSounds.Parse(bytes, cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        DownloadableSounds dls;
+        using (var input = new FileStream(dlsPath, FileMode.Open, FileAccess.Read, FileShare.Read, 65536,
+                   FileOptions.SequentialScan))
+        {
+            dls = DownloadableSounds.Parse(input, cancellationToken);
+        }
+        cancellationToken.ThrowIfCancellationRequested();
         StagedStreamExport.WriteGeneratedAsync(sf2Path, (output, token) =>
         {
             DlsToSf2Converter.Convert(dls, output, token);

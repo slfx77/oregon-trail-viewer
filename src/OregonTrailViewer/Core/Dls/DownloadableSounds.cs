@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Text;
+using Slfx77.Multitool.Core.IO;
 
 namespace OregonTrailViewer.Core.Dls;
 
@@ -53,25 +54,73 @@ public sealed class DownloadableSounds
         if (data.Length < 12) throw new InvalidDataException("Not a RIFF file");
         var span = data.Span;
         cancellationToken.ThrowIfCancellationRequested();
+        var bodyLength = ReadBodyLength(span, data.Length, cancellationToken);
+        var body = data.Slice(12, bodyLength);
+        var chunks = RiffChunk.ReadAll(body, cancellationToken);
+
+        return ReadModel(chunks, cancellationToken);
+    }
+
+    /// <summary>Parses a borrowed seekable DLS range without allocating a complete encoded-bank array.</summary>
+    /// <param name="source">Readable seekable input from its current position; retained open only by the caller.</param>
+    /// <param name="cancellationToken">Cancellation for header/leaf reads and the existing model parser.</param>
+    /// <returns>The same complete model, with independently owned sample payloads usable after input closure.</returns>
+    /// <remarks>Ignored payloads are skipped. Sample bytes and subsequent PCM/SoundFont models still allocate complete representations.</remarks>
+    /// <exception cref="ArgumentException">The input cannot be read or positioned.</exception>
+    /// <exception cref="InvalidDataException">The original RIFF/DLS header or a required chunk is malformed.</exception>
+    /// <exception cref="OverflowException">The remaining range exceeds the original signed-array extent.</exception>
+    /// <exception cref="OperationCanceledException">The caller canceled parsing; the borrowed input remains open.</exception>
+    public static DownloadableSounds Parse(Stream source, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (!source.CanRead || !source.CanSeek)
+        {
+            throw new ArgumentException("DLS parsing requires a readable seekable stream.", nameof(source));
+        }
+        var start = source.Position;
+        var length = checked((int)(source.Length - start));
+        if (length < 12)
+        {
+            throw new InvalidDataException("Not a RIFF file");
+        }
+        using var input = new BorrowedReadOnlyRangeStream(source, start, length, cancellationToken);
+        Span<byte> header = stackalloc byte[12];
+        input.ReadExactly(header);
+        cancellationToken.ThrowIfCancellationRequested();
+        var bodyLength = ReadBodyLength(header, length, cancellationToken);
+        var chunks = RiffChunk.ReadAll(input, 12, bodyLength, cancellationToken);
+        return ReadModel(chunks, cancellationToken);
+    }
+
+    /// <summary>Validates the shared RIFF/DLS header and computes the original truncated advertised body extent.</summary>
+    /// <param name="span">At least twelve original header bytes.</param>
+    /// <param name="length">The entire admitted remaining input extent.</param>
+    /// <param name="cancellationToken">Cancellation before header and form interpretation.</param>
+    /// <returns>The original signed body length after excluding the form code.</returns>
+    private static int ReadBodyLength(ReadOnlySpan<byte> span, int length, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
         var header = Encoding.ASCII.GetString(span[..4]);
         if (header != "RIFF")
         {
             throw new InvalidDataException($"Expected RIFF, got {header}");
         }
-
         var totalSize = (int)BinaryPrimitives.ReadUInt32LittleEndian(span[4..8]);
         var form = Encoding.ASCII.GetString(span[8..12]).ToLowerInvariant();
         if (form != "dls ")
         {
             throw new InvalidDataException($"Not a DLS file (form code: '{form}')");
         }
+        return Math.Min(totalSize, length - 8) - 4;
+    }
 
-        var available = Math.Min(totalSize, data.Length - 8);
-        var bodyStart = 12;
-        var bodyLen = available - 4;
-        var body = data.Slice(bodyStart, bodyLen);
-        var chunks = RiffChunk.ReadAll(body, cancellationToken);
-
+    /// <summary>Runs the same metadata, sample and instrument readers over original ordered chunks from either input route.</summary>
+    /// <param name="chunks">Borrowed memory or stream-backed chunks retained through this complete call.</param>
+    /// <param name="cancellationToken">Cancellation at the original model boundaries.</param>
+    /// <returns>The model retaining only required sample data and decoded metadata.</returns>
+    private static DownloadableSounds ReadModel(IReadOnlyList<RiffChunk> chunks, CancellationToken cancellationToken)
+    {
         var dls = new DownloadableSounds();
         ReadInfo(chunks, dls, cancellationToken);
 
