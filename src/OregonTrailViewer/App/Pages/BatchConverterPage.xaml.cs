@@ -9,6 +9,7 @@ using OregonTrailViewer.Core.Playback;
 using OregonTrailViewer.Core.Presentation;
 using Slfx77.Multitool.Core.Assets;
 using Slfx77.Multitool.Core.Media;
+using Slfx77.Multitool.Core.Concurrency;
 using Slfx77.Multitool.Media.Playback;
 using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Localization;
@@ -45,7 +46,13 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
     private bool _browserInitialized;
     private readonly CancellationTokenSource _shutdown = new();
     private readonly PresentationActivity _categoryActivity;
-    private CancellationTokenSource? _previewCts;
+    private readonly LatestOnlyJob _previewJobs = new(1);
+    private readonly Dictionary<MediaInputOwner, Exception> _rejectedPreviewInputs =
+        new(ReferenceEqualityComparer.Instance);
+    private CancellationToken _previewToken;
+    private long _previewRevision;
+    private bool _previewInputCleanupPending;
+    private Exception? _nativeShutdownFailure;
     private bool _disposed;
     private Task? _disposeTask;
     private readonly HashSet<Task> _pageWork = [];
@@ -229,7 +236,7 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
         catch (Exception exception) { System.Diagnostics.Trace.TraceError("Asset page cleanup failed: {0}", exception); }
     }
 
-    /// <summary>Retires all active work and attempts every page-owned resource even if another cleanup fails.</summary>
+    /// <summary>Drains selected preparation before retiring borrowed controls, then attempts every page-owned resource.</summary>
     private async Task DisposeCoreAsync()
     {
         if (_disposed) return;
@@ -247,8 +254,24 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
         _batchCancellationRequested = true;
         try { batchRetirement = _conversionJobs.DisposeAsync().AsTask(); }
         catch (Exception exception) { failures.Add(exception); }
-        try { nativeRetirement = _nativeMedia.DisposeAsync().AsTask(); }
+        // Close preparation admission and drain all superseded decodes before retiring their borrowed controls.
+        _previewToken = default;
+        _previewRevision = checked(_previewRevision + 1);
+        _previewInputCleanupPending = true;
+        try { await _previewJobs.DisposeAsync(); }
         catch (Exception exception) { failures.Add(exception); }
+        try
+        {
+            await RetireFailedPreviewInputsAsync();
+            _previewInputCleanupPending = false;
+        }
+        catch (Exception exception) { failures.Add(exception); }
+        try { nativeRetirement = _nativeMedia.DisposeAsync().AsTask(); }
+        catch (Exception exception)
+        {
+            _nativeShutdownFailure = exception;
+            failures.Add(exception);
+        }
         Release(VisibilityFilters.Dispose, failures);
         try { await DisposeThumbnailBrowserAsync(); }
         catch (Exception exception) { failures.Add(exception); }
@@ -266,7 +289,11 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
         if (nativeRetirement is not null)
         {
             try { await nativeRetirement; }
-            catch (Exception exception) { failures.Add(exception); }
+            catch (Exception exception)
+            {
+                _nativeShutdownFailure = exception;
+                failures.Add(exception);
+            }
         }
         if (batchRetirement is not null)
         {
@@ -276,12 +303,69 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
         await Task.WhenAll(_pageWork.ToArray());
         try { await RetireFailedBatchInputsAsync(); }
         catch (Exception exception) { failures.Add(exception); }
-        Release(NativeAudioPreview.Dispose, failures);
+        if (_nativeShutdownFailure is null)
+        {
+            Release(NativeAudioPreview.Dispose, failures);
+        }
         Release(ImagePreview.Clear, failures);
         Release(PreviewPanels.Dispose, failures);
         try { _shutdown.Dispose(); }
         catch (Exception exception) { failures.Add(exception); }
         if (failures.Count > 0) throw new AggregateException("Asset page owner cleanup failed.", failures);
+    }
+
+    /// <summary>Gets whether selected preparation still requires a successful post-drain input-cleanup observation.</summary>
+    /// <remarks>Conservative during normal presentation; shutdown clears this only after every preparation has drained.</remarks>
+    internal bool HasPendingPreviewInputCleanup =>
+        _previewInputCleanupPending || _rejectedPreviewInputs.Count != 0;
+
+    /// <summary>Gets whether unfinished page inputs or native retirement still prevent safe coordinated closure.</summary>
+    internal bool HasPendingShutdownCleanup =>
+        _disposeTask is { IsCompleted: false } || HasPendingPreviewInputCleanup || _failedBatchInputs.Count != 0 ||
+        _conversionJobs.IsRunning || _pageWork.Count != 0 || _nativeShutdownFailure is not null;
+
+    /// <summary>Retries only unfinished input owners after initial teardown; decoding, playback and control disposal never replay.</summary>
+    /// <returns>Completion after preview and batch source-owner retries, preserving unresolved native cleanup diagnostics.</returns>
+    /// <exception cref="InvalidOperationException">Initial page shutdown has not started.</exception>
+    internal async Task RetryShutdownInputCleanupAsync()
+    {
+        if (_disposeTask is null)
+        {
+            throw new InvalidOperationException("Page shutdown must start before input-cleanup retry.");
+        }
+        // Initial failures remain in the original disposal task and the window's diagnostic report.
+        await _disposeTask.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext |
+                                          ConfigureAwaitOptions.SuppressThrowing);
+        List<Exception> failures = [];
+        if (HasPendingPreviewInputCleanup)
+        {
+            try
+            {
+                await RetireFailedPreviewInputsAsync();
+                _previewInputCleanupPending = false;
+            }
+            catch (Exception failure)
+            {
+                failures.Add(failure);
+            }
+        }
+        try
+        {
+            await RetireFailedBatchInputsAsync();
+        }
+        catch (Exception failure)
+        {
+            failures.Add(failure);
+        }
+        if (_nativeShutdownFailure is { } nativeFailure)
+        {
+            // NativeMediaSession retains these failed owners but exposes no safe cleanup-only retry.
+            failures.Add(nativeFailure);
+        }
+        if (failures.Count > 0)
+        {
+            throw new AggregateException("Asset page input cleanup remains pending.", failures);
+        }
     }
 
     /// <summary>Attempts one synchronous owner release while retaining failures for the final aggregate.</summary>
@@ -499,6 +583,9 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
         cb.IsChecked = node.IsChecked;
     }
 
+    /// <summary>Focuses the selected source row and requests its preview without changing checked exports.</summary>
+    /// <param name="sender">The source tree whose exact selected node owns preview focus.</param>
+    /// <param name="args">The current tree selection event; source replacement can invalidate its row.</param>
     private async void FilesTree_SelectionChanged(
         TreeView sender,
         TreeViewSelectionChangedEventArgs args)
@@ -520,19 +607,80 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
         if (!_browser.Contains(node) || ReferenceEquals(_focusedNode, node)) return;
         _focusedNode = node;
         SynchronizeThumbnailFocus();
-        await RunPageWorkAsync(() => UpdatePreviewAsync(node));
+        await UpdatePreviewAsync(node);
     }
 
+    /// <summary>Captures the exact selected source and transfers preparation to the shared retained owner before yielding.</summary>
+    /// <param name="node">The current scan row, including its original resource-language identity.</param>
+    /// <returns>Completion after preparation and its first input release, with current failures reported by this page.</returns>
     private async Task UpdatePreviewAsync(ScanNode node)
     {
         var selection = CurrentSelection();
-        if (selection is null || !selection.ContainsCurrentNode(_snapshot!, node)) return;
+        if (selection is null || !selection.ContainsCurrentNode(_snapshot!, node))
+        {
+            return;
+        }
         var snapshot = selection.Checks.Snapshot;
-        await using var sourceLease = snapshot.AcquireLease();
-        using var operation = CancellationTokenSource.CreateLinkedTokenSource(snapshot.CancellationToken, _shutdown.Token);
-        CancelPreview();
-        _previewCts = operation;
-        var cancellationToken = operation.Token;
+        var revision = checked(++_previewRevision);
+        _previewToken = default;
+        MediaInputOwner? inputOwner = null;
+        var transferred = false;
+        try
+        {
+            inputOwner = new MediaInputOwner(snapshot.AcquireLease());
+            _previewInputCleanupPending = true;
+            var preparation = _previewJobs.RunRetainedOnContextAsync(
+                token => PrepareSelectedPreviewAsync(node, selection, snapshot, revision, token),
+                inputOwner, snapshot.CancellationToken);
+            transferred = true;
+            await preparation;
+        }
+        catch (Exception failure)
+        {
+            if (!transferred && inputOwner is not null)
+            {
+                // Retain caller-owned rejection before cleanup can yield or reenter shutdown.
+                _rejectedPreviewInputs.Add(inputOwner, failure);
+                try
+                {
+                    await inputOwner.DisposeAsync();
+                    _rejectedPreviewInputs.Remove(inputOwner);
+                }
+                catch (Exception cleanup)
+                {
+                    failure.Data["BatchConverterPage.PreviewInputCleanupFailure"] = cleanup;
+                    failure.Data["BatchConverterPage.PreviewInputRetirement"] = inputOwner;
+                }
+            }
+            System.Diagnostics.Trace.TraceError("Selected preview preparation or retirement failed: {0}", failure);
+            if (IsCurrentPreview(snapshot, node, revision))
+            {
+                ClearPreview();
+                if (IsCurrentPreview(snapshot, node, revision))
+                {
+                    SetLocalizedText(PreviewDetailText, "Preview.Error", failure.Message);
+                }
+            }
+        }
+    }
+
+    /// <summary>Prepares one newest selection while Shared retains its source and single preparation slot.</summary>
+    /// <param name="node">The original selected row; browsing focus never changes export checks.</param>
+    /// <param name="selection">The source/check adapter captured before admission; export checks can still change.</param>
+    /// <param name="snapshot">The exact source opening retained independently of native playback.</param>
+    /// <param name="revision">The page presentation revision captured before cancellation or control callbacks.</param>
+    /// <param name="cancellationToken">Shared's selection token, retained until replacement, clear or shutdown.</param>
+    private async Task PrepareSelectedPreviewAsync(ScanNode node, ScanCheckSelection selection,
+        BrowserSnapshot snapshot, long revision, CancellationToken cancellationToken)
+    {
+        // Retry old failed owners before beginning another decode; this request's lease is already registered.
+        await RetireFailedPreviewInputsAsync();
+        cancellationToken.ThrowIfCancellationRequested();
+        if (!IsCurrentPreview(snapshot, node, revision))
+        {
+            return;
+        }
+        _previewToken = cancellationToken;
         ImagePreview.Clear();
         DocumentPreview.Clear();
         DocumentPreview.Visibility = Visibility.Collapsed;
@@ -541,71 +689,105 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
         SetSourceText(PreviewDetailText, node.Detail);
         TeardownMediaPlayer();
         ResetTransportUi();
-
-        try
+        cancellationToken.ThrowIfCancellationRequested();
+        if (!IsCurrentPreview(snapshot, node, revision))
         {
-            switch (node.Kind)
-            {
-                case NodeKind.LooseBmp:
-                    await ShowImagePreviewAsync(node, null, snapshot, cancellationToken);
-                    break;
-
-                case NodeKind.BitmapDescriptor:
-                    await ShowImagePreviewAsync(node, BitmapResourceConverter.RenderToPngStream, snapshot, cancellationToken);
-                    break;
-
-                case NodeKind.RawBitmap:
-                    await ShowImagePreviewAsync(node, RawBitmapConverter.RenderToPngStream, snapshot, cancellationToken);
-                    break;
-
-                case NodeKind.Cursor:
-                    await ShowImagePreviewAsync(node, CursorConverter.RenderToPngStream, snapshot, cancellationToken);
-                    break;
-
-                case NodeKind.Icon:
-                    await ShowImagePreviewAsync(node, IconConverter.RenderToPngStream, snapshot, cancellationToken);
-                    break;
-
-                case NodeKind.StandardBitmap:
-                    await ShowImagePreviewAsync(node, StandardBitmapConverter.RenderToPngStream, snapshot, cancellationToken);
-                    break;
-
-                case NodeKind.LooseWav:
-                case NodeKind.EmbeddedWav:
-                    await ShowWavePreviewAsync(node, selection, cancellationToken);
-                    break;
-
-                case NodeKind.LooseMid:
-                    await ShowWavePreviewAsync(node, selection, cancellationToken);
-                    break;
-
-                case NodeKind.StringTable:
-                case NodeKind.RcDataText:
-                    await ShowDocumentPreviewAsync(node, snapshot, cancellationToken);
-                    break;
-
-                default:
-                    ClearPreview();
-                    break;
-            }
+            return;
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        switch (node.Kind)
         {
-            // The superseding source or selection owns the preview now.
-        }
-        catch (Exception ex)
-        {
-            if (!cancellationToken.IsCancellationRequested && !IsWindowClosing &&
-                ReferenceEquals(_previewCts, operation) && _session?.IsCurrent(snapshot) == true)
-            {
+            case NodeKind.LooseBmp:
+                await ShowImagePreviewAsync(node, null, snapshot, cancellationToken);
+                break;
+
+            case NodeKind.BitmapDescriptor:
+                await ShowImagePreviewAsync(node, BitmapResourceConverter.RenderToPngStream, snapshot, cancellationToken);
+                break;
+
+            case NodeKind.RawBitmap:
+                await ShowImagePreviewAsync(node, RawBitmapConverter.RenderToPngStream, snapshot, cancellationToken);
+                break;
+
+            case NodeKind.Cursor:
+                await ShowImagePreviewAsync(node, CursorConverter.RenderToPngStream, snapshot, cancellationToken);
+                break;
+
+            case NodeKind.Icon:
+                await ShowImagePreviewAsync(node, IconConverter.RenderToPngStream, snapshot, cancellationToken);
+                break;
+
+            case NodeKind.StandardBitmap:
+                await ShowImagePreviewAsync(node, StandardBitmapConverter.RenderToPngStream, snapshot, cancellationToken);
+                break;
+
+            case NodeKind.LooseWav:
+            case NodeKind.EmbeddedWav:
+                await ShowWavePreviewAsync(node, selection, cancellationToken);
+                break;
+
+            case NodeKind.LooseMid:
+                await ShowWavePreviewAsync(node, selection, cancellationToken);
+                break;
+
+            case NodeKind.StringTable:
+            case NodeKind.RcDataText:
+                await ShowDocumentPreviewAsync(node, snapshot, cancellationToken);
+                break;
+
+            default:
                 ClearPreview();
-                SetLocalizedText(PreviewDetailText, "Preview.Error", ex.Message);
-            }
+                break;
         }
-        finally { if (ReferenceEquals(_previewCts, operation)) _previewCts = null; }
     }
 
-    private void CancelPreview() => _previewCts?.Cancel();
+    /// <summary>Invalidates visible publication and asks Shared to cancel without releasing an active preparation's input.</summary>
+    private void CancelPreview()
+    {
+        _previewRevision = checked(_previewRevision + 1);
+        _previewToken = default;
+        _previewJobs.Cancel();
+    }
+
+    /// <summary>Rejects delayed admission, completion and failure after logical selection or source replacement.</summary>
+    /// <param name="snapshot">The exact source opening captured before the request's first yield.</param>
+    /// <param name="node">The selected language-specific catalog row.</param>
+    /// <param name="revision">The presentation revision originally admitted by this page.</param>
+    /// <returns>Whether the original request still owns the current page presentation.</returns>
+    private bool IsCurrentPreview(BrowserSnapshot snapshot, ScanNode node, long revision) =>
+        !IsWindowClosing && revision == _previewRevision && ReferenceEquals(_focusedNode, node) &&
+        ReferenceEquals(snapshot, _snapshot) && _session?.IsCurrent(snapshot) == true &&
+        CurrentSelection()?.ContainsCurrentNode(snapshot, node) == true;
+
+    /// <summary>Retries failed Shared inputs and rejected caller-owned roots without rerunning preparation or playback.</summary>
+    /// <returns>Completion after both owner groups are visited, preserving independent cleanup errors.</returns>
+    private async Task RetireFailedPreviewInputsAsync()
+    {
+        List<Exception> failures = [];
+        try
+        {
+            await _previewJobs.RetryRetainedInputCleanupAsync();
+        }
+        catch (Exception failure)
+        {
+            failures.Add(failure);
+        }
+        foreach (var input in _rejectedPreviewInputs.ToArray())
+        {
+            try
+            {
+                await input.Key.DisposeAsync();
+                _rejectedPreviewInputs.Remove(input.Key);
+            }
+            catch (Exception failure)
+            {
+                failures.Add(new AggregateException("Rejected preview input retirement failed.", input.Value, failure));
+            }
+        }
+        if (failures.Count > 0)
+        {
+            throw new AggregateException("Selected preview input retirement failed.", failures);
+        }
+    }
 
     /// <summary>Awaits the selected image's native decode before publishing into the retained shared surface.</summary>
     /// <param name="node">The exact scan row, including resource language and frame-strip identity.</param>
@@ -619,7 +801,7 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
         ImagePreview.SetLoading(true);
         var bitmap = await ImagePreviewDecoder.DecodeAsync(node, render, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
-        if (IsWindowClosing || _previewCts?.Token != cancellationToken || !ReferenceEquals(snapshot, _snapshot) ||
+        if (IsWindowClosing || _previewToken != cancellationToken || !ReferenceEquals(snapshot, _snapshot) ||
             _session?.IsCurrent(snapshot) != true) return;
         ImagePreview.SetSource(bitmap);
     }
@@ -671,7 +853,7 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
     /// <param name="cancellationToken">The exact selection operation still owning this preview.</param>
     /// <returns>Whether that operation can update the current native inspector.</returns>
     private bool IsCurrentDocumentPreview(BrowserSnapshot snapshot, CancellationToken cancellationToken) =>
-        !IsWindowClosing && !cancellationToken.IsCancellationRequested && _previewCts?.Token == cancellationToken &&
+        !IsWindowClosing && !cancellationToken.IsCancellationRequested && _previewToken == cancellationToken &&
         ReferenceEquals(snapshot, _snapshot) && _session?.IsCurrent(snapshot) == true;
 
     private void ShowAudioPreview(ScanNode node)
@@ -720,7 +902,7 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
     /// <summary>Prepares one exact WAVE or MIDI occurrence through the shared Windows-first player and independent waveform cursor.</summary>
     /// <param name="node">The selected original loose or language-specific embedded resource.</param>
     /// <param name="selection">The current source catalog containing that exact node.</param>
-    /// <param name="cancellationToken">Cancels obsolete selection work before the shared session assumes ownership.</param>
+    /// <param name="cancellationToken">The retained selection lifetime; the session independently owns playback inputs.</param>
     private async Task ShowWavePreviewAsync(ScanNode node, ScanCheckSelection selection,
         CancellationToken cancellationToken)
     {
@@ -730,10 +912,10 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
         var reference = new AssetReference(snapshot.Source.Id, entry.Id);
         ShowAudioPreview(node);
         NativeAudioPreview.Visibility = Visibility.Visible;
-        // Selection changes call ClearAsync; the snapshot token remains alive after this method's preview lease ends.
+        // Shared retains this selection token after preparation; playback owns a separate prepared-input/source lease.
         var midiOptions = _midiOptions;
         await _nativeMedia.ReplaceAsync(token => PrepareAudioInputAsync(node, snapshot, reference, midiOptions, token),
-            autoPlay: false, cancellationToken: snapshot.CancellationToken);
+            autoPlay: false, cancellationToken: cancellationToken);
     }
 
     /// <summary>Transfers immutable encoded bytes and a separate source lease to native playback and waveform ownership.</summary>

@@ -111,7 +111,7 @@ public sealed partial class BatchConverterPage
         _updatingTree = true;
         try { FilesTree.SelectedNode = _treeNodes[tile.Reference]; }
         finally { _updatingTree = false; }
-        await RunPageWorkAsync(() => UpdatePreviewAsync(tile.Reference));
+        await UpdatePreviewAsync(tile.Reference);
     }
 
     /// <summary>Switches between retained tree and thumbnail presentations, preserving separate scroll positions.</summary>
