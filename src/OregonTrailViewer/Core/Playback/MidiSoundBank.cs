@@ -9,7 +9,7 @@ namespace OregonTrailViewer.Core.Playback;
 /// <remarks>
 /// Encoded capture uses Shared's bounded temporary snapshot and closes the original file before parsing.
 /// Converted SoundFont bytes are written and hashed sequentially into a second temporary snapshot.
-/// SoundFont parsing owns its decoded data; DLS parsing and sample conversion still allocate complete representations.
+/// SoundFont parsing owns its decoded data; DLS sample payloads and conversion still allocate complete sample representations.
 /// Consumers share the private bank between fresh synthesizers, never a synthesizer's mutable playback state.
 /// </remarks>
 internal sealed class MidiSoundBank
@@ -129,10 +129,7 @@ internal sealed class MidiSoundBank
             token.ThrowIfCancellationRequested();
             return new MidiSoundBank(bank, snapshot.Sha256, snapshot.Sha256, false);
         }
-        var bytes = new byte[checked((int)snapshot.Length)];
-        source.ReadExactly(bytes);
-        token.ThrowIfCancellationRequested();
-        var dls = DownloadableSounds.Parse(bytes, token);
+        var dls = DownloadableSounds.Parse(source, token);
         token.ThrowIfCancellationRequested();
         var converted = SeekableInputSnapshot.CreateGenerated(
             (output, writeToken) => DlsToSf2Converter.Convert(dls, output, writeToken), MaximumSoundFontBytes, token);

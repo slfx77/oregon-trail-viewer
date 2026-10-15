@@ -9,17 +9,60 @@ namespace OregonTrailViewer.Core.Dls;
 /// </summary>
 public sealed class RiffChunk
 {
+    private ReadOnlyMemory<byte> _data;
+    private readonly Stream? _source;
+    private readonly long _dataOffset;
+    private readonly int _size;
+    private readonly CancellationToken _sourceCancellation;
+    private bool _materialized;
+
+    /// <summary>Retains the original borrowed memory without copying its chunk payload.</summary>
+    /// <param name="header">The original four-character identifier.</param>
+    /// <param name="data">The payload retained by this chunk and any sample slices.</param>
     public RiffChunk(string header, ReadOnlyMemory<byte> data)
     {
         Header = header;
-        Data = data;
+        _data = data;
+        _size = data.Length;
+        _materialized = true;
+    }
+
+    /// <summary>Retains a borrowed seekable range until its metadata or sample payload is consumed.</summary>
+    /// <param name="header">The already validated four-character identifier.</param>
+    /// <param name="source">The caller-owned seekable input, open through complete model parsing.</param>
+    /// <param name="dataOffset">The absolute start of this payload in that input.</param>
+    /// <param name="size">The original payload size, excluding padding.</param>
+    /// <param name="cancellationToken">Cancellation for deferred payload reads.</param>
+    private RiffChunk(string header, Stream source, long dataOffset, int size, CancellationToken cancellationToken)
+    {
+        Header = header;
+        _source = source;
+        _dataOffset = dataOffset;
+        _size = size;
+        _sourceCancellation = cancellationToken;
     }
 
     public string Header { get; }
 
-    public ReadOnlyMemory<byte> Data { get; }
+    /// <summary>Gets borrowed original memory, or owns one materialized leaf payload from a stream-backed chunk.</summary>
+    /// <remarks>Stream parsing consumes all model-required payloads before its caller closes the borrowed input.</remarks>
+    public ReadOnlyMemory<byte> Data
+    {
+        get
+        {
+            if (!_materialized)
+            {
+                var bytes = new byte[_size];
+                ReadAtExactly(_source!, _dataOffset, bytes, _sourceCancellation);
+                _data = bytes;
+                _materialized = true;
+            }
+            return _data;
+        }
+    }
 
-    public int Size => Data.Length;
+    /// <summary>Gets the admitted payload size without loading a stream-backed payload.</summary>
+    public int Size => _size;
 
     /// <summary>
     ///     Returns the list-type ("INFO", "wvpl", etc.) of a LIST chunk, or null if this isn't a LIST.
@@ -28,8 +71,17 @@ public sealed class RiffChunk
     {
         get
         {
-            if (Header != "LIST" || Data.Length < 4) return null;
-            return Encoding.ASCII.GetString(Data.Span[..4]);
+            if (Header != "LIST" || Size < 4)
+            {
+                return null;
+            }
+            if (_source is null || _materialized)
+            {
+                return Encoding.ASCII.GetString(Data.Span[..4]);
+            }
+            Span<byte> type = stackalloc byte[4];
+            ReadAtExactly(_source, _dataOffset, type, _sourceCancellation);
+            return Encoding.ASCII.GetString(type);
         }
     }
 
@@ -59,13 +111,7 @@ public sealed class RiffChunk
             throw new InvalidDataException("Truncated RIFF chunk header");
         }
 
-        var header = Encoding.ASCII.GetString(cursor[..4]);
-        var size = (int)BinaryPrimitives.ReadUInt32LittleEndian(cursor[4..8]);
-        // Some DLS files carry blank headers for trailing garbage; defend against that.
-        if (string.IsNullOrWhiteSpace(header) || header.Length != 4)
-        {
-            size = 0;
-        }
+        var (header, size) = ReadHeader(cursor);
 
         var headerOffset = source.Length - cursor.Length;
         var dataOffset = headerOffset + 8;
@@ -107,6 +153,95 @@ public sealed class RiffChunk
         return chunks;
     }
 
+    /// <summary>Indexes borrowed seekable chunks without reading ignored payloads or materializing LIST containers.</summary>
+    /// <param name="source">The caller-owned input, retained through model construction.</param>
+    /// <param name="offset">The absolute start of the chunk sequence.</param>
+    /// <param name="length">The admitted sequence extent using the original signed RIFF size policy.</param>
+    /// <param name="cancellationToken">Cancellation for header reads and descriptor publication.</param>
+    /// <returns>Original ordered chunks whose required payloads are loaded only by model readers.</returns>
+    /// <exception cref="InvalidDataException">A complete header claims more payload than remains.</exception>
+    /// <exception cref="EndOfStreamException">The admitted input ends before a required header can be read.</exception>
+    internal static List<RiffChunk> ReadAll(Stream source, long offset, int length,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (length < 0 || length > source.Length - offset)
+        {
+            throw new ArgumentOutOfRangeException(nameof(length));
+        }
+        var chunks = new List<RiffChunk>();
+        var remaining = length;
+        Span<byte> bytes = stackalloc byte[8];
+        while (remaining >= 8)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            ReadAtExactly(source, offset, bytes, cancellationToken);
+            var (header, size) = ReadHeader(bytes);
+            if (remaining < unchecked(8 + size))
+            {
+                throw new InvalidDataException(
+                    $"RIFF chunk '{header}' claims {size} bytes but only {remaining - 8} remain");
+            }
+            // The memory API rejects the same invalid signed/overflowed range before exposing a payload.
+            if (size < 0 || size > remaining - 8)
+            {
+                throw new ArgumentOutOfRangeException(nameof(length));
+            }
+            var consumed = unchecked(8 + size + size % 2);
+            if (consumed > remaining)
+            {
+                consumed = remaining;
+            }
+            if (consumed < 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(length));
+            }
+            chunks.Add(new RiffChunk(header, source, offset + 8, size, cancellationToken));
+            offset += consumed;
+            remaining -= consumed;
+        }
+        cancellationToken.ThrowIfCancellationRequested();
+        return chunks;
+    }
+
+    /// <summary>Decodes the shared RIFF identifier and original signed-size/blank-header behavior.</summary>
+    /// <param name="header">At least eight admitted bytes containing one complete chunk header.</param>
+    /// <returns>The original identifier and payload size.</returns>
+    private static (string Header, int Size) ReadHeader(ReadOnlySpan<byte> header)
+    {
+        var name = Encoding.ASCII.GetString(header[..4]);
+        var size = (int)BinaryPrimitives.ReadUInt32LittleEndian(header[4..8]);
+        if (string.IsNullOrWhiteSpace(name) || name.Length != 4)
+        {
+            size = 0;
+        }
+        return (name, size);
+    }
+
+    /// <summary>Reads one required payload with at most 64 KiB requested at a time, preserving original stream failures.</summary>
+    /// <param name="source">The borrowed readable seekable stream, never closed by this method.</param>
+    /// <param name="offset">The absolute source position for the required range.</param>
+    /// <param name="destination">The owned leaf payload or small header destination.</param>
+    /// <param name="cancellationToken">Cancellation before positioning, between reads and before publication.</param>
+    /// <exception cref="EndOfStreamException">A required payload ends before its admitted extent.</exception>
+    private static void ReadAtExactly(Stream source, long offset, Span<byte> destination,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        source.Position = offset;
+        while (!destination.IsEmpty)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var read = source.Read(destination[..Math.Min(destination.Length, 65536)]);
+            if (read == 0)
+            {
+                throw new EndOfStreamException();
+            }
+            destination = destination[read..];
+        }
+        cancellationToken.ThrowIfCancellationRequested();
+    }
+
     /// <summary>Returns this LIST chunk when its original four-character inner type matches.</summary>
     /// <param name="listType">The exact, case-sensitive list type.</param>
     /// <returns>This original chunk or null.</returns>
@@ -119,8 +254,8 @@ public sealed class RiffChunk
     public RiffChunk? FindListType(string listType, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (Header != "LIST" || Data.Length < 4) return null;
-        var innerType = Encoding.ASCII.GetString(Data.Span[..4]);
+        if (Header != "LIST" || Size < 4) return null;
+        var innerType = ListType;
         cancellationToken.ThrowIfCancellationRequested();
         if (innerType != listType) return null;
         return this;
@@ -141,11 +276,14 @@ public sealed class RiffChunk
             throw new InvalidOperationException($"Cannot read list children from a '{Header}' chunk");
         }
 
-        if (Data.Length < 4)
+        if (Size < 4)
         {
             return [];
         }
-
+        if (_source is not null && !_materialized)
+        {
+            return ReadAll(_source, _dataOffset + 4, Size - 4, cancellationToken);
+        }
         return ReadAll(Data[4..], cancellationToken);
     }
 }
