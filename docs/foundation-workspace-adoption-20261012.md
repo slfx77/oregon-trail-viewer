@@ -1,5 +1,28 @@
 # Shared resource workspace adoption
 
+## Current DLS processing checkpoint — October 15
+
+Source `f0af9d8abe80dbc1902d059191507884ffe3317c` retains exact Shared
+`3a5056bf9583f2ce8ebd8ba2775c006e94edc102`. Both MIDI-bank preparation and
+the default SoundFont cache parse borrowed seekable DLS inputs through the same
+RIFF/model readers. Ignored payloads and LIST containers are not materialized;
+required sample leaves are owned before the input closes. Existing memory APIs,
+ordering, padding, malformed-input rules and SF2 output remain compatible.
+
+Portable application/test and Windows application builds pass. All33affected
+cases pass, including8new cases for output parity, bounded/fragmented reads,
+source closure, cancellation and original failures. Existing locked assets and
+five exact-pin Release DLL/PDB dependency pairs were reused unchanged; no
+additional restore or recursive dependency build was needed.
+
+[Source-bound receipt](../../Multitool.Shared/docs/validation/otv-dls-input-stream-20261015.json)
+records26scoped callable reviews and existing diagnostic debt. This removes full
+encoded-bank arrays from those two callers, not required samples, convertedPCM,
+generatedSF2 disk or MeltySynth model allocations. Public path Load remains
+byte-backed. Actual GUI/default-bank interaction, real-bank/platform qualification
+and complete application/release acceptance remain open. The native lifecycle
+checkpoint below remains integrated.
+
 ## Current lifecycle checkpoint — October 15
 
 Source `59d458a4c98ea185353021c12746e0458bf7e17f` records Shared
@@ -26,8 +49,8 @@ quality/licensing and platform/release gates remain open.
 [Shared API](../../Multitool.Shared/docs/validation/native-media-cleanup-retry-20261015.json),
 [Data](../../Multitool.Shared/docs/validation/otv-retained-data-20261015.json) and
 [selected preview](../../Multitool.Shared/docs/validation/otv-retained-preview-20261015.json)
-retain their exact source/build scope. The next processing draft removes encoded
-DLS bank copies through existing streams; sample/PCM/synth allocations remain.
+retain their exact source/build scope. The DLS checkpoint above removes encoded-bank copies from the two production
+callers; remaining sample/PCM/synth allocations are explicit.
 No unsupported map/3D/video/actor capability is added. The route table below
 retains its October13scope; it is not current GUI acceptance.
 
