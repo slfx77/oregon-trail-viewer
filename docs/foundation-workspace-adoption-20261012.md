@@ -2,31 +2,34 @@
 
 ## Current lifecycle checkpoint — October 15
 
-Source `ff53320f7ab882dff77f809db9ec0fe4cd9c6801` records Shared
-`d83bc64371760b9411c123eb77233412745c1b8c`. Selected Assets previews now
-use Shared retained latest-only preparation. The exact source lease enters before
-yielding; native WAVE/MIDI playback retains its separate input owner. Window close
-reaches cleanup-only retries for retained preview/batch owners and BrowserSession
-without replaying decoding, exports or initial teardown.
+Source `59d458a4c98ea185353021c12746e0458bf7e17f` records Shared
+`3a5056bf9583f2ce8ebd8ba2775c006e94edc102`. Assets and Data previews use
+Shared retained preparation captured before control callbacks. Lazy readers and
+native playback keep independent source leases. Window cleanup retries existing
+input owners without replaying decoding, exports or initial teardown.
 
-Locked restores, the actual recursive Windows dependency build, portable builds
-and 95 existing affected cases pass at the selected-preview checkpoint.
-The Windows-only Data successor preserves those exact portable inputs. A tests-only runner-options correction and
-a Windows-only analyzer correction retain their original failures. Five Release
-dependency producers and distributed notices match the consumer outputs. Broad
-analyzer debt and historical SharpGLTF attribution hashes remain outstanding.
+The actual consumer now invokes Shared's native input cleanup retry. Eligible
+ordinary-native prerequisites retry only after native/dependent retirement
+succeeds. A previously skipped native control is disposed once; any partial
+control-disposal failure remains blocking. Original initial-disposal diagnostics
+are preserved. Unretryable native/decoded/analysis/preparation or other unmapped
+teardown failures still defer closure.
 
-Actual native replacement/cancellation, shutdown fault injection and closure
-acceptance remain open. Native shutdown exposes no safe cleanup-only retry;
-unmapped non-input Data shutdown failures conservatively defer closure. Data
-now also uses Shared retained scheduling, captures preparation before clear,
-and retries the content view's existing failed-reader owners. Native input
-cleanup retry is being implemented in canonical Shared; it is not yet adopted
-by this pinned consumer. No unsupported map/3D/video/actor capability is added.
+Current locked restores, recursive Windows and portable builds pass, with all
+95 affected compatibility cases passing. Five own-pinned Release DLL/PDB pairs
+match deployment. Shared's separate20case helper run includes6new cases; it does
+not establish actual player or GUI failure acceptance. Broad diagnostics,
+SharpGLTF historical attribution, native interaction/races, format allocations,
+quality/licensing and platform/release gates remain open.
 
-[Selected-preview validation](../../Multitool.Shared/docs/validation/otv-retained-preview-20261015.json)
-and [Data validation](../../Multitool.Shared/docs/validation/otv-retained-data-20261015.json).
-The route table below retains its October 13 scope; it is not new GUI acceptance.
+[Native retry adoption](../../Multitool.Shared/docs/validation/otv-native-cleanup-retry-20261015.json),
+[Shared API](../../Multitool.Shared/docs/validation/native-media-cleanup-retry-20261015.json),
+[Data](../../Multitool.Shared/docs/validation/otv-retained-data-20261015.json) and
+[selected preview](../../Multitool.Shared/docs/validation/otv-retained-preview-20261015.json)
+retain their exact source/build scope. The next processing draft removes encoded
+DLS bank copies through existing streams; sample/PCM/synth allocations remain.
+No unsupported map/3D/video/actor capability is added. The route table below
+retains its October13scope; it is not current GUI acceptance.
 
 ## Route disposition — October 13
 
