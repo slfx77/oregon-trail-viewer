@@ -9,6 +9,7 @@ public sealed class OregonAssetSource : IAssetSource
     private readonly object _gate = new();
     private readonly CancellationTokenSource _lifetime = new();
     private readonly OregonResourceInputs _resources = new();
+    private readonly string? _excludedDirectory;
     private Task<ExploreContent>? _content;
     private Task? _retirement;
     private bool _disposed;
@@ -16,9 +17,18 @@ public sealed class OregonAssetSource : IAssetSource
     /// <summary>Identifies an existing original source without starting its resource scan.</summary>
     /// <param name="input">The selected original file or folder.</param>
     /// <exception cref="FileNotFoundException">The selected source does not exist.</exception>
-    public OregonAssetSource(string input)
+    public OregonAssetSource(string input) : this(input, null)
+    {
+    }
+
+    /// <summary>Captures a command's output exclusion without changing the source's original naming root.</summary>
+    /// <param name="input">The selected original file or folder.</param>
+    /// <param name="excludedDirectory">The optional output subtree omitted from both discovery and the original catalog.</param>
+    /// <exception cref="FileNotFoundException">The selected source does not exist.</exception>
+    internal OregonAssetSource(string input, string? excludedDirectory)
     {
         Input = Path.GetFullPath(input);
+        _excludedDirectory = excludedDirectory is null ? null : Path.GetFullPath(excludedDirectory);
         var isDirectory = Directory.Exists(Input);
         if (!File.Exists(Input) && !isDirectory) throw new FileNotFoundException("The source does not exist.", Input);
         SourceRoot = isDirectory ? Input : Path.GetDirectoryName(Input)!;
@@ -56,8 +66,8 @@ public sealed class OregonAssetSource : IAssetSource
         try
         {
             token.ThrowIfCancellationRequested();
-            var scan = GameFolderScanner.Scan(Input, null, _resources, token);
-            var catalog = AssetCatalog.Scan(Input, null, scan, _resources, token);
+            var scan = GameFolderScanner.Scan(Input, _excludedDirectory, _resources, token);
+            var catalog = AssetCatalog.Scan(Input, _excludedDirectory, scan, _resources, token);
             token.ThrowIfCancellationRequested();
             _resources.Seal();
             return new ExploreContent(scan, catalog);
