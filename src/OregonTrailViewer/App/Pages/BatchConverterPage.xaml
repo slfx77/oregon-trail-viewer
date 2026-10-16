@@ -221,7 +221,10 @@
                             <controls:TreeView.ItemTemplate>
                                 <DataTemplate>
                                     <!-- Native indentation stays with TreeView; Shared aligns the three schema columns. -->
-                                    <Grid Padding="0,2" tables:FileTableBehavior.IsRow="True">
+                                    <Grid Padding="0,2" tables:FileTableBehavior.IsRow="True"
+                                          Loaded="NodeMetadata_Loaded"
+                                          DataContextChanged="NodeMetadata_DataContextChanged"
+                                          Unloaded="NodeMetadata_Unloaded">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="2*" MinWidth="112" />
                                             <ColumnDefinition Width="*" MinWidth="60" />
@@ -241,7 +244,10 @@
                                                 Visibility="{Binding Content.IsCheckable, Converter={StaticResource BoolToVisibility}}"
                                                 AutomationProperties.Name="{Binding Content.DisplayName}"
                                                 AutomationProperties.AutomationId="Assets.Tree.Check"
-                                                Loaded="NodeCheckBox_Loaded" Click="NodeCheckBox_Click" />
+                                                Loaded="NodeCheckBox_Loaded"
+                                                DataContextChanged="NodeMetadata_DataContextChanged"
+                                                Unloaded="NodeMetadata_Unloaded"
+                                                Click="NodeCheckBox_Click" />
                                             <TextBlock
                                                 Grid.Column="1"
                                                 Text="{Binding Content.DisplayName}"

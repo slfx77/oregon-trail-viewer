@@ -1,6 +1,8 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Automation;
+using Microsoft.UI.Xaml.Data;
+using Microsoft.UI.Xaml.Media;
 using OregonTrailViewer.Core;
 using OregonTrailViewer.Core.Browsing;
 using OregonTrailViewer.Core.Converters;
@@ -603,7 +605,97 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
     {
         if (sender is CheckBox { DataContext: TreeViewNode { Content: ScanNode node } } checkBox &&
             CurrentSelection()?.ContainsCurrentNode(_snapshot!, node) == true)
+        {
             checkBox.IsChecked = node.IsChecked;
+        }
+        if (sender is FrameworkElement element)
+        {
+            UpdateNodeMetadata(element);
+        }
+    }
+
+    /// <summary>Exposes the existing tile's complete metadata on a mounted native list row and its keyboard container.</summary>
+    /// <param name="sender">The row whose source occurrence is supplied by its original tree node.</param>
+    /// <param name="args">The native load notification, without changing preview or export selection.</param>
+    private void NodeMetadata_Loaded(object sender, RoutedEventArgs args)
+    {
+        if (sender is FrameworkElement element)
+        {
+            UpdateNodeMetadata(element);
+        }
+    }
+
+    /// <summary>Rebinds recycled native rows and checkboxes without carrying metadata from the previous occurrence.</summary>
+    /// <param name="sender">The native element whose original tree-node context changed.</param>
+    /// <param name="args">The native context notification; a retired or unmatched context clears the bindings.</param>
+    private void NodeMetadata_DataContextChanged(FrameworkElement sender, DataContextChangedEventArgs args) =>
+        UpdateNodeMetadata(sender);
+
+    /// <summary>Releases metadata bindings when a row leaves presentation, ignoring a delayed event after remounting.</summary>
+    /// <param name="sender">The row or checkbox being removed from the native presentation.</param>
+    /// <param name="args">The native unload notification, without retiring the borrowed source or tile.</param>
+    private void NodeMetadata_Unloaded(object sender, RoutedEventArgs args)
+    {
+        if (sender is FrameworkElement { IsLoaded: false } element)
+        {
+            UpdateNodeMetadata(element, clear: true);
+        }
+    }
+
+    /// <summary>Shares one observable metadata source with the row, checkbox and exact native tree-item container.</summary>
+    /// <param name="element">The existing row or checkbox, whose source identity and selection remain unchanged.</param>
+    /// <param name="clear">Whether the element is retiring and must release its borrowed metadata binding.</param>
+    private void UpdateNodeMetadata(FrameworkElement element, bool clear = false)
+    {
+        var previous = element.GetBindingExpression(AutomationProperties.HelpTextProperty)?.ParentBinding.Source;
+        ScanBrowserTile? tile = null;
+        if (!clear && element.DataContext is TreeViewNode { Content: ScanNode node } &&
+            CurrentSelection()?.ContainsCurrentNode(_snapshot!, node) == true)
+        {
+            _thumbnailTiles.TryGetValue(node, out tile);
+        }
+        SetNodeMetadataBindings(element, tile);
+        if (element is not Grid || !FileTableBehavior.GetIsRow(element))
+        {
+            return;
+        }
+
+        var parent = VisualTreeHelper.GetParent(element);
+        while (parent is not null && parent is not TreeViewItem)
+        {
+            parent = VisualTreeHelper.GetParent(parent);
+        }
+        if (parent is not TreeViewItem container)
+        {
+            return;
+        }
+        var sameRow = ReferenceEquals(FilesTree.NodeFromContainer(container), element.DataContext);
+        if (sameRow || previous is ScanBrowserTile && ReferenceEquals(previous,
+                container.GetBindingExpression(AutomationProperties.HelpTextProperty)?.ParentBinding.Source))
+        {
+            SetNodeMetadataBindings(container, sameRow ? tile : null);
+        }
+    }
+
+    /// <summary>Binds full metadata to hover and assistive technology, retaining live language and duration updates.</summary>
+    /// <param name="element">The retained native row, checkbox or keyboard-focusable tree item.</param>
+    /// <param name="tile">The exact existing source tile, or null to release stale bindings.</param>
+    private static void SetNodeMetadataBindings(FrameworkElement element, ScanBrowserTile? tile)
+    {
+        if (tile is null)
+        {
+            element.ClearValue(ToolTipService.ToolTipProperty);
+            element.ClearValue(AutomationProperties.HelpTextProperty);
+            return;
+        }
+        element.SetBinding(ToolTipService.ToolTipProperty, new Binding
+        {
+            Source = tile, Path = new PropertyPath(nameof(ScanBrowserTile.PresentationMetadata)), Mode = BindingMode.OneWay
+        });
+        element.SetBinding(AutomationProperties.HelpTextProperty, new Binding
+        {
+            Source = tile, Path = new PropertyPath(nameof(ScanBrowserTile.PresentationMetadata)), Mode = BindingMode.OneWay
+        });
     }
 
     private void NodeCheckBox_Click(object sender, RoutedEventArgs e)
