@@ -1,5 +1,6 @@
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
+using Slfx77.Multitool.Media.Images;
 
 namespace OregonTrailViewer.Core.Converters;
 
@@ -35,7 +36,7 @@ public static class BitmapResourceConverter
                 $"descriptor_{node.ResourceNameId:x4}.png");
 
             cancellationToken.ThrowIfCancellationRequested();
-            image.Save(outPath);
+            PngExporter.WriteImage(image, outPath, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
             return ConversionResult.Ok(node, outPath);
         }
@@ -66,7 +67,7 @@ public static class BitmapResourceConverter
 
         using var image = RenderImage(node, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
-        image.SaveAsPng(destination);
+        PngExporter.WriteImage(image, destination, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
     }
 
