@@ -1,8 +1,10 @@
 using System.Runtime.ExceptionServices;
 using System.Text.Json;
 using OregonTrailViewer.Core;
+using OregonTrailViewer.Core.Browsing;
 using OregonTrailViewer.Core.Converters;
 using OregonTrailViewer.Core.Operations;
+using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Core.Settings;
 
 namespace OregonTrailViewer.CLI;
@@ -36,9 +38,27 @@ public static class ViewerCli
         """;
 
     /// <summary>Executes commands with injectable output and cancellation for hosts and tests.</summary>
-    public static async Task<int> RunAsync(string[] args, TextWriter output, TextWriter error,
-        CancellationToken cancellationToken = default)
+    /// <param name="args">The existing portable command arguments.</param>
+    /// <param name="output">The borrowed result writer, retained through complete source retirement.</param>
+    /// <param name="error">The borrowed diagnostic writer.</param>
+    /// <param name="cancellationToken">Cancels source admission, scanning and command execution.</param>
+    /// <returns>The established command exit code; unresolved input cleanup remains an owning exception.</returns>
+    public static Task<int> RunAsync(string[] args, TextWriter output, TextWriter error,
+        CancellationToken cancellationToken = default) =>
+        RunAsync(args, output, error, static (input, excludedDirectory) => new OregonAssetSource(input, excludedDirectory),
+            cancellationToken);
+
+    /// <summary>Transfers one exact source into a complete command, retaining captured inputs through output and cleanup.</summary>
+    /// <param name="args">The unchanged portable command arguments.</param>
+    /// <param name="output">The borrowed normal-output writer.</param>
+    /// <param name="error">The borrowed diagnostic writer.</param>
+    /// <param name="createSource">Creates or transfers an original source for the input and optional output exclusion.</param>
+    /// <param name="cancellationToken">The command token, independent of source retirement.</param>
+    /// <returns>The existing command exit code; unresolved input retirement remains an owning exception.</returns>
+    internal static async Task<int> RunAsync(string[] args, TextWriter output, TextWriter error,
+        Func<string, string?, OregonAssetSource> createSource, CancellationToken cancellationToken = default)
     {
+        ArgumentNullException.ThrowIfNull(createSource);
         try
         {
             var options = Parse(args);
@@ -64,49 +84,9 @@ public static class ViewerCli
                     Gui = "Windows only", Playback = "Windows GUI only", MeshVideoAndMapRendering = false });
                 return 0;
             }
-            var catalog = AssetCatalog.Scan(options.Input!, options.Output, cancellationToken);
-            var selected = catalog.Where(e => options.Ids.Count == 0 || options.Ids.Contains(e.Id)).ToArray();
-            var unknown = options.Ids.Except(catalog.Select(e => e.Id), StringComparer.Ordinal).FirstOrDefault();
-            if (unknown is not null) throw new ArgumentException($"Unknown asset ID: {unknown}");
-            if (options.Command is "scan" or "inspect")
-            {
-                if (options.Json) await WriteAsync(output, selected);
-                else foreach (var entry in selected) await output.WriteLineAsync($"{entry.Id}\t{entry.Kind}\t{entry.SizeBytes}\tconvert={entry.CanConvert}");
-                return 0;
-            }
-            var results = new List<OperationResult>();
-            var root = AssetCatalog.SourceRoot(options.Input!);
-            if (options.Command == "extract")
-            {
-                var operations = new OregonOperations();
-                foreach (var entry in selected)
-                {
-                    cancellationToken.ThrowIfCancellationRequested();
-                    try
-                    {
-                        var request = new AssetExtractionRequest(entry, root, options.Output!, options.Force);
-                        var path = await operations.ExecuteAsync(request, cancellationToken);
-                        results.Add(new OperationResult(entry.Id, true, path, null));
-                    }
-                    catch (Exception ex) when (IsRecoverableExtractionFailure(ex))
-                    { results.Add(new OperationResult(entry.Id, false, null, ex.Message)); }
-                }
-            }
-            else
-            {
-                var convertible = selected.Where(e => e.CanConvert).ToArray();
-                if (options.Ids.Count > 0)
-                    results.AddRange(selected.Where(e => !e.CanConvert).Select(e => new OperationResult(e.Id, false, null, "No converter is registered for this asset; use extract for original bytes.")));
-                if (convertible.Length == 0 && results.Count == 0)
-                    throw new InvalidOperationException("No convertible assets were found.");
-                var request = new BatchConversionRequest(convertible.Select(e => e.ConvertibleNode!), options.Output!,
-                    new ConversionOptions(root, options.Force, new MidiRenderOptions(options.SoundFont, options.Dls)));
-                var converted = await new OregonOperations().ExecuteAsync(request, cancellationToken);
-                results.AddRange(converted.Select(r => new OperationResult(AssetCatalog.Identity(root, r.Source.FilePath, r.Source.ResourceIdentity), r.Success, r.OutputPath, r.Message)));
-            }
-            if (options.Json) await WriteAsync(output, results);
-            else foreach (var result in results) await output.WriteLineAsync($"{(result.Success ? "OK" : "FAILED")}\t{result.Id}\t{result.OutputPath ?? result.Message}");
-            return results.All(r => r.Success) ? 0 : 1;
+            cancellationToken.ThrowIfCancellationRequested();
+            var source = createSource(options.Input!, options.Output);
+            return await RunSourceCommandAsync(options, source, output, cancellationToken).ConfigureAwait(false);
         }
         catch (Exception failure) when (ResourceContainer.HasPendingRetirement(failure))
         {
@@ -127,6 +107,112 @@ public static class ViewerCli
         catch (ArgumentException ex) { await error.WriteLineAsync(ex.Message); return 2; }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or JsonException)
         { await error.WriteLineAsync(ex.Message); return 1; }
+    }
+
+    /// <summary>Retires a command's exact captured source only after jobs, results and borrowed output finish.</summary>
+    /// <param name="options">The already validated command and selection policy.</param>
+    /// <param name="source">The original source whose ownership transfers on entry.</param>
+    /// <param name="output">The borrowed writer, retained until serialization has completed.</param>
+    /// <param name="cancellationToken">Cancellation for scanning and operations, not mandatory retirement.</param>
+    /// <returns>The existing successful or per-item-failure exit code after source retirement.</returns>
+    private static async Task<int> RunSourceCommandAsync(CliOptions options, OregonAssetSource source,
+        TextWriter output, CancellationToken cancellationToken)
+    {
+        int result;
+        try
+        {
+            result = await ExecuteSourceCommandAsync(options, source, output, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception failure)
+        {
+            await RetireCommandSourceAsync(source, failure).ConfigureAwait(false);
+            throw;
+        }
+        await RetireCommandSourceAsync(source, null).ConfigureAwait(false);
+        return result;
+    }
+
+    /// <summary>Uses the same source-owned catalog and registered operations as the GUI without reopening original paths.</summary>
+    /// <param name="options">The command's captured selection, destination and conversion options.</param>
+    /// <param name="source">The retained original source, including its unchanged naming root.</param>
+    /// <param name="output">The borrowed writer receiving existing text or JSON fields.</param>
+    /// <param name="cancellationToken">Cancellation for the complete command.</param>
+    /// <returns>The established success or per-item-failure exit code.</returns>
+    private static async Task<int> ExecuteSourceCommandAsync(CliOptions options, OregonAssetSource source,
+        TextWriter output, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var content = await source.LoadAsync(cancellationToken).ConfigureAwait(false);
+        cancellationToken.ThrowIfCancellationRequested();
+        var catalog = content.Catalog;
+        var selected = catalog.Where(e => options.Ids.Count == 0 || options.Ids.Contains(e.Id)).ToArray();
+        var unknown = options.Ids.Except(catalog.Select(e => e.Id), StringComparer.Ordinal).FirstOrDefault();
+        if (unknown is not null) throw new ArgumentException($"Unknown asset ID: {unknown}");
+        if (options.Command is "scan" or "inspect")
+        {
+            if (options.Json) await WriteAsync(output, selected);
+            else foreach (var entry in selected) await output.WriteLineAsync($"{entry.Id}\t{entry.Kind}\t{entry.SizeBytes}\tconvert={entry.CanConvert}");
+            return 0;
+        }
+        var results = new List<OperationResult>();
+        var root = source.SourceRoot;
+        if (options.Command == "extract")
+        {
+            var operations = new OregonOperations();
+            foreach (var entry in selected)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                try
+                {
+                    var request = new AssetExtractionRequest(entry, root, options.Output!, options.Force, source);
+                    var path = await operations.ExecuteAsync(request, cancellationToken);
+                    results.Add(new OperationResult(entry.Id, true, path, null));
+                }
+                catch (Exception ex) when (IsRecoverableExtractionFailure(ex))
+                { results.Add(new OperationResult(entry.Id, false, null, ex.Message)); }
+            }
+        }
+        else
+        {
+            var convertible = selected.Where(e => e.CanConvert).ToArray();
+            if (options.Ids.Count > 0)
+                results.AddRange(selected.Where(e => !e.CanConvert).Select(e => new OperationResult(e.Id, false, null, "No converter is registered for this asset; use extract for original bytes.")));
+            if (convertible.Length == 0 && results.Count == 0)
+                throw new InvalidOperationException("No convertible assets were found.");
+            var request = new BatchConversionRequest(convertible.Select(e => e.ConvertibleNode!), options.Output!,
+                new ConversionOptions(root, options.Force, new MidiRenderOptions(options.SoundFont, options.Dls)));
+            var converted = await new OregonOperations().ExecuteAsync(request, cancellationToken);
+            results.AddRange(converted.Select(r => new OperationResult(AssetCatalog.Identity(root, r.Source.FilePath, r.Source.ResourceIdentity), r.Success, r.OutputPath, r.Message)));
+        }
+        if (options.Json) await WriteAsync(output, results);
+        else foreach (var result in results) await output.WriteLineAsync($"{(result.Success ? "OK" : "FAILED")}\t{result.Id}\t{result.OutputPath ?? result.Message}");
+        return results.All(r => r.Success) ? 0 : 1;
+    }
+
+    /// <summary>Drains original marked prerequisites before their source and preserves every unfinished owner for retry.</summary>
+    /// <param name="source">The source retained until prior input cleanup succeeds.</param>
+    /// <param name="primary">The original execution or output failure, or null after normal command completion.</param>
+    /// <returns>Completion after all original input owners and the source retire.</returns>
+    /// <exception cref="AggregateException">Retirement fails; the aggregate retains the primary error and exact ordered retry owner.</exception>
+    /// <remarks>Only the new aggregate receives combined markers; original failure metadata is never replaced.</remarks>
+    private static async Task RetireCommandSourceAsync(OregonAssetSource source, Exception? primary)
+    {
+        var prerequisites = primary is null ? null : AssetExtractionOperation.GetRetirement(primary);
+        var retirement = prerequisites is null ? new MediaInputOwner(source) : new MediaInputOwner(prerequisites, source);
+        try
+        {
+            await retirement.DisposeAsync().ConfigureAwait(false);
+        }
+        catch (Exception cleanup)
+        {
+            var failure = primary is null
+                ? new AggregateException("Command input retirement failed.", cleanup)
+                : new AggregateException("Command execution and input retirement failed.", primary, cleanup);
+            failure.Data[ResourceContainer.InputRetirementDataKey] = retirement;
+            failure.Data[ResourceContainer.InputCleanupFailureDataKey] = cleanup;
+            failure.Data[AssetExtractionOperation.InputRetirementDataKey] = retirement;
+            throw failure;
+        }
     }
 
     /// <summary>Preserves the CLI's original ordinary extraction set, including nonempty aggregates of only those failures.</summary>
