@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using System.Security.Cryptography;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
+using Slfx77.Multitool.Media.Images;
 
 namespace OregonTrailViewer.Core.Converters;
 
@@ -152,7 +153,7 @@ internal sealed class PreparedResourceImage
         cancellationToken.ThrowIfCancellationRequested();
         using var image = Render(cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
-        image.SaveAsPng(destination);
+        PngExporter.WriteImage(image, destination, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
     }
 
