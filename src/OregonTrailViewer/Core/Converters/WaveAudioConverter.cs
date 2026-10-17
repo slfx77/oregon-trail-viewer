@@ -1,4 +1,5 @@
 using Slfx77.Multitool.Core.IO;
+using Slfx77.Multitool.Core.Operations;
 
 namespace OregonTrailViewer.Core.Converters;
 
@@ -24,37 +25,115 @@ public static class WaveAudioConverter
             return ConversionResult.Fail(node, "Not a loose WAVE audio file");
         }
 
+        Stream? input = null;
+        string outPath;
         try
         {
-            using var input = node.ResourceInputs is null ? null : node.OpenLooseRead(cancellationToken);
+            input = node.ResourceInputs is null ? null : node.OpenLooseRead(cancellationToken);
             var header = input is null ? WaveHeader.TryRead(node.FilePath) : WaveHeader.TryRead(input, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
             if (header is null)
             {
+                if (input is not null)
+                {
+                    var invalidInput = input;
+                    input = null;
+                    CloseInput(invalidInput);
+                }
                 return ConversionResult.Fail(node, "WAVE header could not be read");
             }
 
             var outDir = Path.Combine(outputRoot, "audio", "wave");
             Directory.CreateDirectory(outDir);
-            var outPath = Path.Combine(outDir, BuildOutputFileName(node.FilePath));
+            outPath = Path.Combine(outDir, BuildOutputFileName(node.FilePath));
 
             cancellationToken.ThrowIfCancellationRequested();
             if (input is null)
             {
                 File.Copy(node.FilePath, outPath, true);
+                cancellationToken.ThrowIfCancellationRequested();
+                return ConversionResult.Ok(node, outPath);
             }
-            else
-            {
-                using var cursor = new BorrowedReadOnlyRangeStream(input, 0, input.Length, cancellationToken);
-                using var destination = new FileStream(outPath, FileMode.Create, FileAccess.Write);
-                cursor.CopyTo(destination, 65536);
-            }
-            cancellationToken.ThrowIfCancellationRequested();
-            return ConversionResult.Ok(node, outPath);
         }
-        catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+        catch (Exception failure)
         {
-            return ConversionResult.Fail(node, ex.Message);
+            if (input is not null) ResourceContainer.RetireFailedInput(input, failure);
+            if (ResourceContainer.HasPendingRetirement(failure) ||
+                failure is OperationCanceledException && cancellationToken.IsCancellationRequested) throw;
+            return ConversionResult.Fail(node, failure.Message);
+        }
+        return PublishRetained(node, input, outPath, cancellationToken);
+    }
+
+    /// <summary>Copies an owning WAVE cursor to Shared's stage and closes it before any destination replacement.</summary>
+    /// <param name="node">The unchanged loose or embedded occurrence returned in the conversion result.</param>
+    /// <param name="input">The admitted original cursor, transferred here even if staging cannot start.</param>
+    /// <param name="output">The existing converter's planned destination and original path spelling.</param>
+    /// <param name="cancellationToken">Cancels bounded reads and the final prepublication boundary.</param>
+    /// <returns>The existing success or ordinary per-item failure result.</returns>
+    /// <remarks>Marked input-retirement and independent staging-cleanup failures propagate for explicit recovery.</remarks>
+    internal static ConversionResult PublishRetained(ScanNode node, Stream input, string output,
+        CancellationToken cancellationToken)
+    {
+        var admitted = false;
+        Exception? generationFailure = null;
+        try
+        {
+            StagedStreamExport.WriteGeneratedAsync(output, async (destination, token) =>
+            {
+                admitted = true;
+                try
+                {
+                    await CopyAndCloseInputAsync(input, destination, token).ConfigureAwait(false);
+                }
+                catch (Exception failure)
+                {
+                    generationFailure = failure;
+                    throw;
+                }
+            }, overwrite: true, cancellationToken: cancellationToken).GetAwaiter().GetResult();
+            return ConversionResult.Ok(node, output);
+        }
+        catch (Exception failure)
+        {
+            if (!admitted) ResourceContainer.RetireFailedInput(input, failure);
+            if (ResourceContainer.HasPendingRetirement(failure) ||
+                failure is OperationCanceledException && cancellationToken.IsCancellationRequested ||
+                failure is AggregateException && !ReferenceEquals(failure, generationFailure)) throw;
+            return ConversionResult.Fail(node, failure.Message);
+        }
+    }
+
+    /// <summary>Finishes bounded copying and synchronous input retirement before Shared may publish its temporary.</summary>
+    /// <param name="input">The exact owning original cursor.</param>
+    /// <param name="destination">Shared's borrowed temporary output, which remains open and owned by Shared.</param>
+    /// <param name="cancellationToken">The unchanged conversion token.</param>
+    /// <returns>Completion after both copying and the first close attempt succeed.</returns>
+    private static async Task CopyAndCloseInputAsync(Stream input, Stream destination,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            using var cursor = new BorrowedReadOnlyRangeStream(input, 0, input.Length, cancellationToken);
+            await cursor.CopyToAsync(destination, 65536, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception failure)
+        {
+            ResourceContainer.RetireFailedInput(input, failure);
+            throw;
+        }
+        CloseInput(input);
+    }
+
+    /// <summary>Attempts the original synchronous close once and retains a failed owner for an explicit retry.</summary>
+    /// <param name="input">The exact cursor whose complete payload is prepared or whose header was rejected.</param>
+    private static void CloseInput(Stream input)
+    {
+        try { input.Dispose(); }
+        catch (Exception failure)
+        {
+            failure.Data[ResourceContainer.InputRetirementDataKey] = input;
+            throw;
         }
     }
 

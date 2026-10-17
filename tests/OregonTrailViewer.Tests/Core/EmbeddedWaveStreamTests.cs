@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using OregonTrailViewer.Core;
 using OregonTrailViewer.Core.Converters;
 using OregonTrailViewer.Core.Playback;
@@ -9,6 +10,7 @@ namespace OregonTrailViewer.Tests.Core;
 /// <summary>Exercises exact embedded WAVE cursors and their ownership through conversion and canceled staging.</summary>
 public sealed class EmbeddedWaveStreamTests : IDisposable
 {
+    private static readonly byte[] PreviousOutput = [71, 72, 73];
     private readonly string _root = Path.Combine(Path.GetTempPath(), "OtvEmbeddedWaveStream-" + Guid.NewGuid().ToString("N"));
 
     /// <summary>Creates a private directory for small synthetic WAVE containers.</summary>
@@ -29,8 +31,11 @@ public sealed class EmbeddedWaveStreamTests : IDisposable
         await File.WriteAllBytesAsync(path, PeFixtures.Build([
             (entry, english), (entry with { LanguageId = 0x407 }, german)
         ]), token);
+        using var inputs = new OregonResourceInputs();
         var englishNode = EmbeddedNode(path, 0x409, "sound");
         var germanNode = EmbeddedNode(path, 0x407, "sound");
+        englishNode.ResourceInputs = inputs;
+        germanNode.ResourceInputs = inputs;
         await using var englishInput = EmbeddedWaveConverter.OpenRead(englishNode, token);
         await using var germanInput = EmbeddedWaveConverter.OpenRead(germanNode, token);
 
@@ -40,6 +45,18 @@ public sealed class EmbeddedWaveStreamTests : IDisposable
         Assert.False(germanInput.CanWrite);
         Assert.Equal(english, await ReadPayloadAsync(englishInput));
         Assert.Equal(german, await ReadPayloadAsync(germanInput));
+        var englishOutput = Path.Combine(_root, "english-output");
+        var germanOutput = Path.Combine(_root, "german-output");
+        var englishResult = EmbeddedWaveConverter.Convert(englishNode, englishOutput, token);
+        var germanResult = EmbeddedWaveConverter.Convert(germanNode, germanOutput, token);
+        Assert.True(englishResult.Success, englishResult.Message);
+        Assert.True(germanResult.Success, germanResult.Message);
+        Assert.Same(englishNode, englishResult.Source);
+        Assert.Same(germanNode, germanResult.Source);
+        Assert.Equal(Path.Combine(englishOutput, "audio", "sounds.dll", "wav_sound.wav"), englishResult.OutputPath);
+        Assert.Equal(Path.Combine(germanOutput, "audio", "sounds.dll", "wav_sound.wav"), germanResult.OutputPath);
+        Assert.Equal(english, await File.ReadAllBytesAsync(englishResult.OutputPath!, token));
+        Assert.Equal(german, await File.ReadAllBytesAsync(germanResult.OutputPath!, token));
     }
 
     /// <summary>NE allocation padding remains part of the original resource in streaming, export and independent staging.</summary>
@@ -137,6 +154,93 @@ public sealed class EmbeddedWaveStreamTests : IDisposable
         {
             if (staged is not null) await staged.DisposeAsync();
         }
+    }
+
+    /// <summary>Interrupted real resource copies preserve old output and the converter's ordinary-failure or own-token policy.</summary>
+    /// <param name="cancel">Whether the second bounded read raises the original caller-token cancellation.</param>
+    /// <param name="aggregate">Whether an ordinary producer failure already contains independent original causes.</param>
+    /// <returns>Completion after one copied window, original resource retirement and staging cleanup are observed.</returns>
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    public async Task InterruptedResourceCopyKeepsPriorOutputAndOriginalFailurePolicy(bool cancel, bool aggregate)
+    {
+        var token = TestContext.Current.CancellationToken;
+        var wave = await ReadWaveAsync("long.wav", 20000);
+        var path = Path.Combine(_root, "sounds.dll");
+        var entry = new ResourceEntry(ResourceId.FromId(PeResources.RtRcData), ResourceId.FromId(7), 0x409);
+        await File.WriteAllBytesAsync(path, BuildLongWaveModule(entry, wave), token);
+        var node = EmbeddedNode(path, 0x409);
+        var captured = EmbeddedWaveConverter.OpenRead(node, token);
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(token);
+        Exception original = new IOException("Original resource copy failed.");
+        if (cancel) original = new OperationCanceledException(cancellation.Token);
+        else if (aggregate) original = new AggregateException("Original resource copy failures.",
+            new IOException("First cause."), new InvalidDataException("Second cause."));
+        using var input = new ResourceReadTestStream(captured, (offset, count) =>
+        {
+            if (offset < 65536 || count == 0) return;
+            if (cancel) cancellation.Cancel();
+            throw original;
+        });
+        var output = Path.Combine(_root, "output", "audio", "sounds.dll", "wav_0007.wav");
+        Directory.CreateDirectory(Path.GetDirectoryName(output)!);
+        await File.WriteAllBytesAsync(output, PreviousOutput, token);
+
+        if (cancel)
+        {
+            var failure = Assert.ThrowsAny<OperationCanceledException>(() => WaveAudioConverter.PublishRetained(
+                node, input, output, cancellation.Token));
+            Assert.Same(original, failure);
+            Assert.Equal(cancellation.Token, failure.CancellationToken);
+        }
+        else
+        {
+            var result = WaveAudioConverter.PublishRetained(node, input, output, token);
+            Assert.False(result.Success);
+            Assert.Same(node, result.Source);
+            Assert.Null(result.OutputPath);
+            Assert.Equal(original.Message, result.Message);
+        }
+
+        Assert.Equal(2, input.ReadCalls);
+        Assert.False(input.CanRead);
+        Assert.False(captured.CanRead);
+        Assert.Equal(PreviousOutput, await File.ReadAllBytesAsync(output, token));
+        Assert.Equal(output, Assert.Single(Directory.GetFiles(Path.GetDirectoryName(output)!)));
+    }
+
+    /// <summary>Extends one tiny fixture's actual PE resource entry to hold the bounded two-window WAVE used here.</summary>
+    /// <param name="entry">The existing single numeric resource and language identity.</param>
+    /// <param name="wave">The complete small WAVE, deliberately larger than one 64 KiB copy window.</param>
+    /// <returns>A complete PE with matching resource length, section extents and image size.</returns>
+    private static byte[] BuildLongWaveModule(ResourceEntry entry, byte[] wave)
+    {
+        Assert.InRange(wave.Length, 65537, 192 * 1024);
+        var module = PeFixtures.Build([(entry, wave[..44])]);
+        var typeDirectory = checked((int)(BinaryPrimitives.ReadUInt32LittleEndian(
+            module.AsSpan(PeFixtures.ResourceOffset + 20)) & 0x7fffffff));
+        var nameDirectory = checked((int)(BinaryPrimitives.ReadUInt32LittleEndian(
+            module.AsSpan(PeFixtures.ResourceOffset + typeDirectory + 20)) & 0x7fffffff));
+        var dataEntry = checked(PeFixtures.ResourceOffset + (int)BinaryPrimitives.ReadUInt32LittleEndian(
+            module.AsSpan(PeFixtures.ResourceOffset + nameDirectory + 20)));
+        var payload = checked(PeFixtures.ResourceOffset + (int)BinaryPrimitives.ReadUInt32LittleEndian(
+            module.AsSpan(dataEntry)) - PeFixtures.ResourceRva);
+        Assert.InRange(payload, PeFixtures.ResourceOffset, module.Length - 44);
+        var resourceSize = checked((uint)(payload + wave.Length - PeFixtures.ResourceOffset));
+        var rawSize = checked((resourceSize + 511u) / 512u * 512u);
+        Array.Resize(ref module, checked(PeFixtures.ResourceOffset + (int)rawSize));
+        wave.CopyTo(module, payload);
+        PeFixtures.U32(module, dataEntry + 4, checked((uint)wave.Length));
+        const int optionalHeader = 0x98;
+        const int sectionHeader = optionalHeader + 224;
+        PeFixtures.U32(module, optionalHeader + 96 + 20, resourceSize);
+        PeFixtures.U32(module, sectionHeader + 8, resourceSize);
+        PeFixtures.U32(module, sectionHeader + 16, rawSize);
+        PeFixtures.U32(module, optionalHeader + 56,
+            checked(((uint)PeFixtures.ResourceRva + resourceSize + 4095u) / 4096u * 4096u));
+        return module;
     }
 
     /// <summary>Creates a valid small 8-bit WAVE using the existing independent header fixture.</summary>

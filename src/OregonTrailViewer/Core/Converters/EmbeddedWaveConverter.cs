@@ -1,5 +1,3 @@
-using Slfx77.Multitool.Core.IO;
-
 namespace OregonTrailViewer.Core.Converters;
 
 /// <summary>
@@ -36,23 +34,24 @@ public static class EmbeddedWaveConverter
             return ConversionResult.Fail(node, "Missing resource type/name ids");
         }
 
+        Stream? input = null;
+        string outPath;
         try
         {
-            using var input = OpenRead(node, cancellationToken);
-            using var cursor = new BorrowedReadOnlyRangeStream(input, 0, input.Length, cancellationToken);
+            input = OpenRead(node, cancellationToken);
             var container = OutputPathNames.ContainerKey(node.FilePath);
             var outDir = Path.Combine(outputRoot, "audio", container);
             Directory.CreateDirectory(outDir);
-            var outPath = Path.Combine(outDir, $"wav_{OutputPathNames.ResourceKey(node)}.wav");
-            using (var destination = File.Create(outPath)) cursor.CopyTo(destination, 65536);
-            cancellationToken.ThrowIfCancellationRequested();
-            return ConversionResult.Ok(node, outPath);
+            outPath = Path.Combine(outDir, $"wav_{OutputPathNames.ResourceKey(node)}.wav");
         }
-        catch (Exception ex) when (!ResourceContainer.HasPendingRetirement(ex) &&
-            (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested))
+        catch (Exception failure)
         {
-            return ConversionResult.Fail(node, ex.Message);
+            if (input is not null) ResourceContainer.RetireFailedInput(input, failure);
+            if (ResourceContainer.HasPendingRetirement(failure) ||
+                failure is OperationCanceledException && cancellationToken.IsCancellationRequested) throw;
+            return ConversionResult.Fail(node, failure.Message);
         }
+        return WaveAudioConverter.PublishRetained(node, input, outPath, cancellationToken);
     }
 
     public static byte[] LoadBytes(ScanNode node)
