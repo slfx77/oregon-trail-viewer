@@ -1,6 +1,33 @@
 # Shared resource workspace adoption
 
-## Current optional-codec checkpoint — October 15
+## Current loose-bitmap thumbnail checkpoint — October 17
+
+Loose BMP gallery requests now use bounded content hashing for persistent cache
+lookup. A hit reads through a pooled 64 KiB buffer without retaining the encoded
+image, rewinding or creating temporary storage. A miss uses the existing Shared
+seekable snapshot and stream decoder; the snapshot digest identifies the pixels
+actually decoded, including a source change between lookup and capture. The
+snapshot closes with the request. Cold misses reread the input and use up to
+64 MiB of temporary disk; decoded pixels and synchronous decoder work remain.
+
+The previous cache recipe and keys, 64 MiB input and decoded-image limits,
+512 MiB cache budget, original resource/palette preparation, resource languages,
+checked selection and existing source leases are preserved. Exact Shared
+`5fe04772fa18a6a6456fd4b0d5e114654bf9fdef` is unchanged.
+
+All 20 affected cases pass, including 12 new cases for cache compatibility,
+fragmented reads, changed-content identity, cancellation, failures and limits.
+The fresh 32 MiB warm request allocates 116,184 managed bytes on the executing
+thread, with no rewind. This is a measured after-change result, not a measured
+before/after benchmark. Full normal-reference Windows and portable application/
+test builds pass with 21/6 warnings, zero errors and no changed-source findings.
+Four PE/PDB source occurrences and actual test deployment match.
+
+[Receipt](../../Multitool.Shared/docs/validation/otv-loose-thumbnail-streaming-20261017.json)
+records the scoped result. Native GUI interaction, private-corpus/platform
+coverage, licensing, complete quality work and release acceptance remain open.
+
+## Previous optional-codec checkpoint — October 15
 
 Source `6bacdccc8685ddbf554cd9046eba0891188c3403` records exact Shared
 `b8f7a5a0f072ff29696b7bb492ec488582b8c850`. Ordinary audio retains Windows-first

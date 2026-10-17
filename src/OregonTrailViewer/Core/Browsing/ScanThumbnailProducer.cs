@@ -68,22 +68,15 @@ public sealed class ScanThumbnailProducer
             !ImageThumbnailDecoder.FitsDimensions(width, height, MaximumDecodedPixels, MaximumDecodedEdge))
             throw new NotSupportedException("The original image dimensions exceed the gallery pixel budget.");
 
-        using var source = prepare is null
-            ? OpenBounded(node, MaximumEncodedBytes, cancellationToken)
-            : OpenBoundedResource(node, MaximumEncodedBytes, cancellationToken);
-        using var encoded = new ScanThumbnailRenderStream(cancellationToken);
-        PreparedResourceImage? prepared = null;
-        byte[] digest;
         if (prepare is null)
         {
-            SourceFileRead.CopyToEnd(source!, encoded, MaximumEncodedBytes, cancellationToken);
-            digest = HashEncoded(encoded.GetBuffer().AsSpan(0, checked((int)encoded.Length)), cancellationToken);
+            using var input = OpenBounded(node, MaximumEncodedBytes, cancellationToken);
+            return ProduceLooseImage(input, identity, cellPixels, cancellationToken);
         }
-        else
-        {
-            prepared = prepare(node, cancellationToken);
-            digest = prepared.ComputeDigest(cancellationToken);
-        }
+        using var source = OpenBoundedResource(node, MaximumEncodedBytes, cancellationToken);
+        using var encoded = new ScanThumbnailRenderStream(cancellationToken);
+        var prepared = prepare(node, cancellationToken);
+        var digest = prepared.ComputeDigest(cancellationToken);
         var key = CreateKey(identity, node.Kind, cellPixels, digest, cancellationToken);
         var cache = _cache.TryOpen(cancellationToken);
         var cached = cache?.TryRead(key, cancellationToken);
@@ -92,7 +85,7 @@ public sealed class ScanThumbnailProducer
             cancellationToken.ThrowIfCancellationRequested();
             return cached;
         }
-        prepared?.RenderToPngStream(encoded, cancellationToken);
+        prepared.RenderToPngStream(encoded, cancellationToken);
         encoded.Position = 0;
         var image = ImageThumbnailDecoder.Decode(encoded, MaximumDecodedPixels, MaximumDecodedEdge, cancellationToken);
         var fitted = ImageThumbnailFitter.Fit(image, cellPixels, cancellationToken);
@@ -208,20 +201,66 @@ public sealed class ScanThumbnailProducer
         catch { input.Dispose(); throw; }
     }
 
-    /// <summary>Hashes captured loose-file bytes before decoding, with cancellation between bounded segments.</summary>
-    /// <param name="encoded">The same owned encoded bytes subsequently decoded on a miss.</param>
-    /// <param name="token">The request cancellation.</param>
-    /// <returns>The SHA-256 content digest.</returns>
-    private static byte[] HashEncoded(ReadOnlySpan<byte> encoded, CancellationToken token)
+    /// <summary>Reuses loose-image cache entries without retaining encoded bytes, then snapshots only a cache miss.</summary>
+    /// <param name="input">Borrowed exclusive seekable input at its image start; left open and consumed through EOF.</param>
+    /// <param name="identity">The admitted original catalog occurrence.</param>
+    /// <param name="cellPixels">The admitted positive output extent.</param>
+    /// <param name="token">Cancels hashing, capture, decoding and cache publication.</param>
+    /// <returns>Owned fitted pixels keyed by the exact captured bytes, including a change between lookup and capture.</returns>
+    /// <exception cref="NotSupportedException">Encoded input or decoded dimensions exceed the unchanged gallery limits.</exception>
+    /// <exception cref="IOException">Reading, rewinding or snapshot storage fails, or the original declared extent changes while hashing.</exception>
+    /// <remarks>
+    /// Cache hits hash through one pooled 64 KiB buffer without rewinding or temporary storage. A miss makes one
+    /// delete-on-close snapshot bounded by the encoded-input ceiling. Its own digest supplies the decode key;
+    /// if the source changed after lookup, that new key is checked before decoding. Snapshot and source lifetimes
+    /// remain within the caller's thumbnail request and existing source lease. Decoded pixel allocations remain.
+    /// </remarks>
+    internal DecodedImage ProduceLooseImage(Stream input, string identity, int cellPixels, CancellationToken token)
     {
-        using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-        for (var offset = 0; offset < encoded.Length; offset += 64 * 1024)
+        var start = input.Position;
+        var digest = HashEncoded(input, token);
+        var key = CreateKey(identity, NodeKind.LooseBmp, cellPixels, digest, token);
+        var cache = _cache.TryOpen(token);
+        var cached = cache?.TryRead(key, token);
+        if (cached is not null)
         {
             token.ThrowIfCancellationRequested();
-            hash.AppendData(encoded.Slice(offset, Math.Min(64 * 1024, encoded.Length - offset)));
+            return cached;
         }
+
+        input.Position = start;
+        using var snapshot = SeekableInputSnapshot.Create(input, MaximumEncodedBytes, token);
+        var capturedDigest = Convert.FromHexString(snapshot.Sha256);
+        if (!digest.AsSpan().SequenceEqual(capturedDigest))
+        {
+            key = CreateKey(identity, NodeKind.LooseBmp, cellPixels, capturedDigest, token);
+            cached = cache?.TryRead(key, token);
+            if (cached is not null)
+            {
+                token.ThrowIfCancellationRequested();
+                return cached;
+            }
+        }
+        var image = ImageThumbnailDecoder.Decode(snapshot.Stream, MaximumDecodedPixels, MaximumDecodedEdge, token);
+        var fitted = ImageThumbnailFitter.Fit(image, cellPixels, token);
         token.ThrowIfCancellationRequested();
-        return hash.GetHashAndReset();
+        cache?.TryStore(key, fitted, token);
+        token.ThrowIfCancellationRequested();
+        return fitted;
+    }
+
+    /// <summary>Hashes one complete remaining input with bounded scratch memory and exact seekable-extent checks.</summary>
+    /// <param name="input">Borrowed input consumed to EOF without closing, rewinding or retaining encoded payloads.</param>
+    /// <param name="token">Cancellation checked around bounded reads and before digest publication.</param>
+    /// <returns>The SHA-256 content digest, compatible with the preceding contiguous-input recipe.</returns>
+    private static byte[] HashEncoded(Stream input, CancellationToken token)
+    {
+        using var hash = SHA256.Create();
+        using var sink = new CryptoStream(Stream.Null, hash, CryptoStreamMode.Write, leaveOpen: true);
+        SourceFileRead.CopyToEnd(input, sink, MaximumEncodedBytes, token);
+        sink.FlushFinalBlock();
+        token.ThrowIfCancellationRequested();
+        return hash.Hash ?? throw new CryptographicException("The thumbnail content digest is unavailable.");
     }
 
     /// <summary>Frames exact source and occurrence identity with a digest of captured inputs and the fitting recipe.</summary>
