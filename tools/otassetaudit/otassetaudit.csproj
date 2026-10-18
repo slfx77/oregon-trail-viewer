@@ -8,6 +8,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="OregonTrailViewer.Tests" />
     <ProjectReference Include="..\..\src\OregonTrailViewer\OregonTrailViewer.csproj" />
   </ItemGroup>
 </Project>

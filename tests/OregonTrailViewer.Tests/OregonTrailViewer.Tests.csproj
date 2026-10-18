@@ -16,5 +16,6 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\OregonTrailViewer\OregonTrailViewer.csproj" />
+    <ProjectReference Include="..\..\tools\otassetaudit\otassetaudit.csproj" />
   </ItemGroup>
 </Project>

@@ -19,6 +19,15 @@ public static class PeResources
     public const ushort PaletteType = 0x07d8;
     public const ushort DefaultPaletteId = 0x0258;
 
+    /// <summary>Reads validated resource identities and original image locations without capturing payloads.</summary>
+    /// <param name="stream">The borrowed readable, seekable whole PE image, retained and serialized by its caller.</param>
+    /// <param name="cancellationToken">Cancels bounded header, directory and name reads.</param>
+    /// <returns>Every exact language variant in resource-directory order, independent of the input lifetime.</returns>
+    /// <exception cref="InvalidDataException">A header, directory, identity or payload extent is invalid.</exception>
+    /// <remarks>The incoming position and stream ownership are unchanged. No resource payload bytes are read.</remarks>
+    public static IReadOnlyList<PeResourceMetadata> ReadMetadata(Stream stream,
+        CancellationToken cancellationToken = default) => PeModule.ReadMetadataCore(stream, cancellationToken).Values.ToArray();
+
     /// <summary>Opens a PE32 or PE32+ file and validates its complete resource directory.</summary>
     /// <param name="path">The original module, closed after its resource payloads have been captured.</param>
     /// <returns>An independent resource index and payload owner.</returns>
@@ -61,14 +70,14 @@ public static class PeResources
     public sealed class PeModule : IResourceContainer
     {
         private readonly ResourcePayloadStore _payloads;
-        private readonly Dictionary<ResourceEntry, (long Offset, int Length)> _resources;
+        private readonly Dictionary<ResourceEntry, PeResourceMetadata> _resources;
         private readonly Dictionary<(ResourceId Type, ResourceId Name), ResourceEntry> _defaults;
 
         /// <summary>Takes the validated metadata and its independent captured resource bytes.</summary>
         /// <param name="payloads">The captured payload owner, transferred to this module.</param>
         /// <param name="resources">All original resource identities in directory order.</param>
         /// <param name="defaults">The deterministic default language for each type and name.</param>
-        private PeModule(ResourcePayloadStore payloads, Dictionary<ResourceEntry, (long Offset, int Length)> resources,
+        private PeModule(ResourcePayloadStore payloads, Dictionary<ResourceEntry, PeResourceMetadata> resources,
             Dictionary<(ResourceId Type, ResourceId Name), ResourceEntry> defaults)
         {
             _payloads = payloads;
@@ -139,27 +148,12 @@ public static class PeResources
             cancellationToken.ThrowIfCancellationRequested();
             try
             {
-                using var image = new BorrowedReadOnlyRangeStream(stream, 0, stream.Length, cancellationToken);
-                var metadata = new BorrowedBinaryReader(image, cancellationToken);
-                // PEReader uses an int-sized image view; resource validation below uses the full long extent.
-                using var headersInput = new BorrowedReadOnlyRangeStream(stream, 0, Math.Min(image.Length, int.MaxValue),
-                    cancellationToken);
-                using var reader = new PEReader(headersInput, PEStreamOptions.LeaveOpen);
-                var headers = reader.PEHeaders;
-                var header = headers.PEHeader ?? throw new InvalidDataException("Missing PE optional header.");
-                var resources = new Dictionary<ResourceEntry, (long Offset, int Length)>();
+                var resources = ReadMetadataCore(stream, cancellationToken);
                 var defaults = new Dictionary<(ResourceId Type, ResourceId Name), ResourceEntry>();
-                var directory = header.ResourceTableDirectory;
-                if (directory.RelativeVirtualAddress != 0 && directory.Size != 0)
+                foreach (var entry in resources.Keys.OrderBy(e => e.LanguageId))
                 {
-                    if (directory.Size < 16) throw new InvalidDataException("Truncated PE resource directory.");
-                    var root = MapRva((uint)directory.RelativeVirtualAddress, directory.Size, headers, metadata.Length);
-                    ReadDirectory(metadata.Slice(root, directory.Size), 0, [], headers, metadata.Length, [], resources);
-                    foreach (var entry in resources.Keys.OrderBy(e => e.LanguageId))
-                    {
-                        cancellationToken.ThrowIfCancellationRequested();
-                        defaults.TryAdd((entry.Type, entry.Name), entry);
-                    }
+                    cancellationToken.ThrowIfCancellationRequested();
+                    defaults.TryAdd((entry.Type, entry.Name), entry);
                 }
                 cancellationToken.ThrowIfCancellationRequested();
                 var payloads = CapturePayloads(stream, selectedEntry, resources, defaults, budget, cancellationToken);
@@ -180,6 +174,43 @@ public static class PeResources
             }
         }
 
+        /// <summary>Validates complete resource metadata for capture and metadata-only consumers through one traversal.</summary>
+        /// <param name="stream">The borrowed whole image; position and ownership remain caller-controlled.</param>
+        /// <param name="cancellationToken">Cancels each bounded metadata reader.</param>
+        /// <returns>The exact resource identities, data RVAs and validated original payload ranges.</returns>
+        /// <exception cref="InvalidDataException">A PE header, directory, identity or payload range is invalid.</exception>
+        internal static Dictionary<ResourceEntry, PeResourceMetadata> ReadMetadataCore(Stream stream,
+            CancellationToken cancellationToken)
+        {
+            ArgumentNullException.ThrowIfNull(stream);
+            cancellationToken.ThrowIfCancellationRequested();
+            try
+            {
+                using var image = new BorrowedReadOnlyRangeStream(stream, 0, stream.Length, cancellationToken);
+                var metadata = new BorrowedBinaryReader(image, cancellationToken);
+                // PEReader uses an int-sized image view; resource validation uses the full original extent.
+                using var headersInput = new BorrowedReadOnlyRangeStream(stream, 0, Math.Min(image.Length, int.MaxValue),
+                    cancellationToken);
+                using var reader = new PEReader(headersInput, PEStreamOptions.LeaveOpen);
+                var headers = reader.PEHeaders;
+                var header = headers.PEHeader ?? throw new InvalidDataException("Missing PE optional header.");
+                var resources = new Dictionary<ResourceEntry, PeResourceMetadata>();
+                var directory = header.ResourceTableDirectory;
+                if (directory.RelativeVirtualAddress != 0 && directory.Size != 0)
+                {
+                    if (directory.Size < 16) throw new InvalidDataException("Truncated PE resource directory.");
+                    var root = MapRva((uint)directory.RelativeVirtualAddress, directory.Size, headers, metadata.Length);
+                    ReadDirectory(metadata.Slice(root, directory.Size), 0, [], headers, metadata.Length, [], resources);
+                }
+                cancellationToken.ThrowIfCancellationRequested();
+                return resources;
+            }
+            catch (Exception ex) when (ex is BadImageFormatException or OverflowException or ArgumentOutOfRangeException)
+            {
+                throw new InvalidDataException("Invalid PE resource structure.", ex);
+            }
+        }
+
         /// <summary>Captures all payloads or only the selected range after complete metadata validation.</summary>
         /// <param name="input">The borrowed original image.</param>
         /// <param name="selectedEntry">The sole requested identity, or null for full-module capture.</param>
@@ -189,20 +220,20 @@ public static class PeResources
         /// <param name="cancellationToken">Cancels selected resolution and bounded payload capture.</param>
         /// <returns>An independent owner of the requested payload ranges.</returns>
         private static ResourcePayloadStore CapturePayloads(Stream input, ResourceEntry? selectedEntry,
-            Dictionary<ResourceEntry, (long Offset, int Length)> resources,
+            Dictionary<ResourceEntry, PeResourceMetadata> resources,
             Dictionary<(ResourceId Type, ResourceId Name), ResourceEntry> defaults, ResourceCaptureBudget? budget,
             CancellationToken cancellationToken)
         {
             if (selectedEntry is not { } entry)
             {
                 return ResourcePayloadStore.Capture(input,
-                    resources.Values.Select(location => (location.Offset, (long)location.Length)), budget, cancellationToken);
+                    resources.Values.Select(location => (location.RawOffset, (long)location.SizeBytes)), budget, cancellationToken);
             }
             if (!TryResolve(resources, defaults, entry, out var location))
             {
                 throw new InvalidOperationException($"Resource not found: {entry}.");
             }
-            return ResourcePayloadStore.Capture(input, [(location.Offset, (long)location.Length)], cancellationToken);
+            return ResourcePayloadStore.Capture(input, [(location.RawOffset, (long)location.SizeBytes)], cancellationToken);
         }
 
         /// <summary>Returns every language variant in resource-directory order.</summary>
@@ -215,7 +246,7 @@ public static class PeResources
         public uint GetResourceSize(ushort typeId, ushort nameId) => GetResourceSize(
             new ResourceEntry(ResourceId.FromId(typeId), ResourceId.FromId(nameId)));
 
-        public uint GetResourceSize(ResourceEntry entry) => TryResolve(entry, out var location) ? (uint)location.Length : 0;
+        public uint GetResourceSize(ResourceEntry entry) => TryResolve(entry, out var location) ? (uint)location.SizeBytes : 0;
 
         public byte[] LoadResourcePreview(ushort typeId, ushort nameId, int maxBytes) => LoadResourcePreview(
             new ResourceEntry(ResourceId.FromId(typeId), ResourceId.FromId(nameId)), maxBytes);
@@ -223,14 +254,14 @@ public static class PeResources
         public byte[] LoadResourcePreview(ResourceEntry entry, int maxBytes)
         {
             if (maxBytes <= 0 || !TryResolve(entry, out var location)) return [];
-            return _payloads.Read(location.Offset, Math.Min(maxBytes, location.Length));
+            return _payloads.Read(location.RawOffset, Math.Min(maxBytes, location.SizeBytes));
         }
 
         /// <summary>Loads one exact language variant; omitted language selects the deterministic default.</summary>
         public byte[] LoadResourceBytesById(ResourceEntry entry)
         {
             if (!TryResolve(entry, out var location)) throw new InvalidOperationException($"Resource not found: {entry}.");
-            return _payloads.Read(location.Offset, location.Length);
+            return _payloads.Read(location.RawOffset, location.SizeBytes);
         }
 
         /// <summary>Opens an independent cursor for an exact language or the established neutral/lowest default.</summary>
@@ -242,7 +273,7 @@ public static class PeResources
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (!TryResolve(entry, out var location)) throw new InvalidOperationException($"Resource not found: {entry}.");
-            return _payloads.OpenRead(location.Offset, location.Length, cancellationToken);
+            return _payloads.OpenRead(location.RawOffset, location.SizeBytes, cancellationToken);
         }
 
         /// <summary>Releases the independent captured payload storage without touching the original input.</summary>
@@ -252,7 +283,7 @@ public static class PeResources
         /// <param name="entry">The original type, name and optional language identity.</param>
         /// <param name="location">The original image offset and byte length when found.</param>
         /// <returns>Whether the indexed resource exists.</returns>
-        private bool TryResolve(ResourceEntry entry, out (long Offset, int Length) location) =>
+        private bool TryResolve(ResourceEntry entry, out PeResourceMetadata location) =>
             TryResolve(_resources, _defaults, entry, out location);
 
         /// <summary>Resolves one identity identically for selected capture and already captured modules.</summary>
@@ -261,9 +292,9 @@ public static class PeResources
         /// <param name="entry">The original type, name, and optional language identity.</param>
         /// <param name="location">The original payload range when found.</param>
         /// <returns>Whether the requested resource exists.</returns>
-        private static bool TryResolve(Dictionary<ResourceEntry, (long Offset, int Length)> resources,
+        private static bool TryResolve(Dictionary<ResourceEntry, PeResourceMetadata> resources,
             Dictionary<(ResourceId Type, ResourceId Name), ResourceEntry> defaults, ResourceEntry entry,
-            out (long Offset, int Length) location)
+            out PeResourceMetadata location)
         {
             if (entry.LanguageId is null && defaults.TryGetValue((entry.Type, entry.Name), out var selected))
             {
@@ -282,7 +313,7 @@ public static class PeResources
         /// <param name="resources">The original resource identities and validated payload ranges.</param>
         private static void ReadDirectory(BorrowedBinaryReader directory, int relative, IReadOnlyList<ResourceId> path,
             PEHeaders headers, long fileLength, HashSet<int> visited,
-            Dictionary<ResourceEntry, (long Offset, int Length)> resources)
+            Dictionary<ResourceEntry, PeResourceMetadata> resources)
         {
             if (path.Count > 2 || !visited.Add(relative)) throw new InvalidDataException("Cyclic or nested PE resource directory.");
             Span<byte> table = stackalloc byte[16];
@@ -309,7 +340,8 @@ public static class PeResources
                 var rva = BinaryPrimitives.ReadUInt32LittleEndian(data);
                 var size = checked((int)BinaryPrimitives.ReadUInt32LittleEndian(data[4..]));
                 var offset = MapRva(rva, size, headers, fileLength);
-                if (!resources.TryAdd(new ResourceEntry(path[0], path[1], token.Id), (offset, size)))
+                var entry = new ResourceEntry(path[0], path[1], token.Id);
+                if (!resources.TryAdd(entry, new PeResourceMetadata(entry, rva, offset, size)))
                     throw new InvalidDataException("Duplicate PE resource identity.");
             }
         }

@@ -144,6 +144,12 @@
           "Slfx77.Multitool.Media": "[0.1.0-preview.20260910.1, )"
         }
       },
+      "otassetaudit": {
+        "type": "Project",
+        "dependencies": {
+          "OregonTrailViewer": "[1.0.0, )"
+        }
+      },
       "sharpgltf.core": {
         "type": "Project"
       },
