@@ -17,6 +17,8 @@ public static class DlsToSf2Converter
     /// <summary>Converts the original DLS model to the established complete SoundFont byte representation.</summary>
     /// <param name="dls">The borrowed sample, instrument and articulation model.</param>
     /// <returns>The serialized SoundFont with the existing PCM and generator mappings.</returns>
+    /// <exception cref="NotSupportedException">A sample declares an unimplemented format or sample width.</exception>
+    /// <exception cref="InvalidDataException">A sample rate or complete-frame extent is invalid.</exception>
     public static byte[] Convert(DownloadableSounds dls)
     {
         ArgumentNullException.ThrowIfNull(dls);
@@ -31,6 +33,8 @@ public static class DlsToSf2Converter
     /// The existing sample conversion still allocates signed 16-bit PCM for each sample.
     /// A failed write may leave a partial prefix in the caller-owned destination.
     /// </remarks>
+    /// <exception cref="NotSupportedException">A sample declares an unimplemented format or sample width.</exception>
+    /// <exception cref="InvalidDataException">A sample rate or complete-frame extent is invalid.</exception>
     public static void Convert(DownloadableSounds dls, Stream destination, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(dls);
@@ -82,12 +86,16 @@ public static class DlsToSf2Converter
         return sf2;
     }
 
-    /// <summary>Preserves sample metadata and the original unsigned-eight/signed-sixteen PCM conversion.</summary>
+    /// <summary>Admits supported PCM before borrowing sample bytes and preserves its metadata and conversion arithmetic.</summary>
     /// <param name="dls">The borrowed DLS sample and its default loop metadata.</param>
     /// <param name="token">Cancellation around copying and during eight-bit expansion.</param>
     /// <returns>A SoundFont sample owning its converted PCM.</returns>
+    /// <exception cref="NotSupportedException">The sample declares an unimplemented format or width.</exception>
+    /// <exception cref="InvalidDataException">The sample rate or complete-frame extent is invalid.</exception>
     private static Sf2Sample ConvertSample(DlsSample dls, CancellationToken token)
     {
+        token.ThrowIfCancellationRequested();
+        DlsSample.ValidatePcm(dls.FormatTag, dls.BytesPerSample, dls.SampleRate, dls.SampleData.Length);
         var pcm16 = ToSigned16BitPcm(dls.SampleData.Span, dls.BytesPerSample, token);
         var sample = new Sf2Sample
         {
