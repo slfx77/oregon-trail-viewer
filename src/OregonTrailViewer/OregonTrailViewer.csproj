@@ -30,6 +30,7 @@
 
   <ItemGroup>
     <InternalsVisibleTo Include="OregonTrailViewer.Tests" />
+    <InternalsVisibleTo Include="otassetaudit" />
   </ItemGroup>
 
   <ItemGroup>

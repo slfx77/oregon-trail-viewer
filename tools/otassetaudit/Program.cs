@@ -1,16 +1,21 @@
 using System.Buffers.Binary;
 using System.Globalization;
 using System.Reflection.PortableExecutable;
+using System.Runtime.ExceptionServices;
 using System.Text;
 using OregonTrailViewer.Core;
 using OregonTrailViewer.Core.Converters;
-using SixLabors.ImageSharp;
+using SixLabors.ImageSharp.PixelFormats;
 using Slfx77.Multitool.Core.IO;
+using Slfx77.Multitool.Media.Images;
 
 namespace OregonTrailViewer.AssetAudit;
 
 internal static class Program
 {
+    private const string UnreferencedHeader = "binary,resource_id,category,slug,dimensions,size_bytes,extracted_file,purpose_guess,notes";
+    private const string NamedHeader = "binary,name,kind,dimensions,size_bytes,extracted_file,purpose_guess,notes";
+
     /// <summary>Runs the existing audit command with the process console streams.</summary>
     /// <param name="args">The unchanged command-line options.</param>
     /// <returns>The existing success, processing-failure or argument-failure exit code.</returns>
@@ -40,17 +45,22 @@ internal static class Program
             using var sectionWriter = new StreamWriter(sectionPath, false, new UTF8Encoding(true));
             using var unreferencedWriter = new StreamWriter(unreferencedPath, false, new UTF8Encoding(true));
             using var namedAssetsWriter = new StreamWriter(namedAssetsPath, false, new UTF8Encoding(true));
+            using var unreferencedLanguagesWriter = new StreamWriter(
+                Path.Combine(options.OutputDir, "unreferenced_assets_languages.csv"), false, new UTF8Encoding(true));
+            using var namedLanguagesWriter = new StreamWriter(
+                Path.Combine(options.OutputDir, "named_assets_for_review_languages.csv"), false, new UTF8Encoding(true));
 
             sectionWriter.WriteLine(
                 "binary,format,range_kind,name,class,rva_start,rva_end,raw_start,raw_end,size_bytes,notes");
-            unreferencedWriter.WriteLine(
-                "binary,resource_id,category,slug,dimensions,size_bytes,extracted_file,purpose_guess,notes");
-            namedAssetsWriter.WriteLine(
-                "binary,name,kind,dimensions,size_bytes,extracted_file,purpose_guess,notes");
+            unreferencedWriter.WriteLine(UnreferencedHeader);
+            namedAssetsWriter.WriteLine(NamedHeader);
+            unreferencedLanguagesWriter.WriteLine(UnreferencedHeader + ",language_id");
+            namedLanguagesWriter.WriteLine(NamedHeader + ",language_id");
 
             foreach (var binary in options.BinaryPaths)
             {
-                AuditBinary(binary, options.OutputDir, sectionWriter, unreferencedWriter, namedAssetsWriter);
+                AuditBinary(binary, options.OutputDir, sectionWriter, unreferencedWriter, namedAssetsWriter,
+                    unreferencedLanguagesWriter, namedLanguagesWriter);
             }
 
             output.WriteLine($"Wrote audit output to {options.OutputDir}");
@@ -68,7 +78,9 @@ internal static class Program
         string outputDir,
         TextWriter sectionWriter,
         TextWriter unreferencedWriter,
-        TextWriter namedAssetsWriter)
+        TextWriter namedAssetsWriter,
+        TextWriter unreferencedLanguagesWriter,
+        TextWriter namedLanguagesWriter)
     {
         if (!File.Exists(binaryPath))
         {
@@ -127,8 +139,9 @@ internal static class Program
             outputDir,
             resources,
             manifestRows,
-            unreferencedWriter);
-        ExtractNamedReviewAssets(binaryPath, outputDir, resources, namedAssetsWriter);
+            unreferencedWriter,
+            unreferencedLanguagesWriter);
+        ExtractNamedReviewAssets(binaryPath, outputDir, resources, namedAssetsWriter, namedLanguagesWriter);
     }
 
     /// <summary>Writes deterministic default strings and, for PE, every exact language variant.</summary>
@@ -200,12 +213,20 @@ internal static class Program
         resource.Name.HasId ? ResourceId.FromId(resource.Name.Id) : ResourceId.FromName(resource.Name.Name),
         resource.Language.HasId ? resource.Language.Id : null);
 
+    /// <summary>Exports every eligible image language while preserving the default variant's legacy row and path.</summary>
+    /// <param name="binaryPath">The original module supplying the numeric raw bitmap resources.</param>
+    /// <param name="outputDir">The existing audit destination.</param>
+    /// <param name="resources">Exact metadata identities, including explicit PE languages.</param>
+    /// <param name="manifestRows">The existing default-language classification, unchanged by this export.</param>
+    /// <param name="writer">Receives one compatible default-language row per resource.</param>
+    /// <param name="languageWriter">Receives every language row with its explicit language identifier.</param>
     private static void ExtractUnreferencedReviewAssets(
         string binaryPath,
         string outputDir,
         IReadOnlyList<ResourceRecord> resources,
         IReadOnlyDictionary<ushort, ManifestRow> manifestRows,
-        TextWriter writer)
+        TextWriter writer,
+        TextWriter languageWriter)
     {
         var format = ResourceContainer.DetectFormat(binaryPath)
             ?? throw new InvalidOperationException($"Not a PE or NE resource container: {binaryPath}");
@@ -213,22 +234,20 @@ internal static class Program
             ? NeRawBitmapRegistry.Instance
             : PeRawBitmapRegistry.Instance;
         var reviewRoot = Path.Combine(outputDir, "extracted_for_review");
+        var candidates = resources.Where(r => r.TypeId == PeResources.RtRcData && r.NameId.HasValue)
+            .OrderBy(r => r.NameId!.Value).ThenBy(r => r.Language.HasId ? r.Language.Id : 0).ToArray();
+        var defaults = candidates.GroupBy(r => r.Name).ToDictionary(group => group.Key, group => group.First());
 
-        foreach (var resource in resources
-                     .Where(r => r.TypeId == PeResources.RtRcData && r.NameId.HasValue)
-                     .OrderBy(r => r.NameId!.Value))
+        foreach (var resource in candidates)
         {
             var id = resource.NameId!.Value;
-            if (!manifestRows.TryGetValue(id, out var manifest) || manifest.Status != "cut_content")
-            {
-                continue;
-            }
-
+            if (!manifestRows.TryGetValue(id, out var manifest) || manifest.Status != "cut_content") continue;
+            var isDefault = ReferenceEquals(resource, defaults[resource.Name]);
             if (!registry.TryGet(id, out var definition))
             {
-                writer.WriteLine(string.Create(
-                    CultureInfo.InvariantCulture,
-                    $"{Csv(Path.GetFileName(binaryPath))},0x{id:X4},,,,{resource.Size},{Csv(string.Empty)},{Csv(string.Empty)},{Csv("cut_content row has no registry definition")}"));
+                var missing = string.Create(CultureInfo.InvariantCulture,
+                    $"{Csv(Path.GetFileName(binaryPath))},0x{id:X4},,,,{resource.Size},{Csv(string.Empty)},{Csv(string.Empty)},{Csv("cut_content row has no registry definition")}");
+                WriteReviewRow(writer, languageWriter, missing, resource, isDefault);
                 continue;
             }
 
@@ -236,100 +255,154 @@ internal static class Program
             var dimensions = width > 0 ? $"{width}x{definition.Height}" : manifest.Dimensions;
             string outputPath;
             string notes;
-
             try
             {
                 var node = new ScanNode(NodeKind.RawBitmap, definition.DisplayPrefix ?? definition.Category, binaryPath)
                 {
                     ResourceTypeId = PeResources.RtRcData,
                     ResourceNameId = id,
+                    ResourceLanguageId = resource.Language.HasId ? resource.Language.Id : null,
                     SizeBytes = resource.Size,
                     BitmapWidth = width > 0 ? width : definition.FixedWidth,
                     BitmapHeight = definition.Height,
                     FileNameSlug = definition.FileNameSlug,
                     Detail = dimensions
                 };
-                var result = RawBitmapConverter.Convert(node, reviewRoot);
+                var targetRoot = isDefault ? reviewRoot : Path.Combine(reviewRoot, LanguageDirectory(resource));
+                var result = RawBitmapConverter.Convert(node, targetRoot);
                 outputPath = result.Success ? result.OutputPath ?? string.Empty : string.Empty;
                 notes = result.Success ? string.Empty : result.Message ?? string.Empty;
             }
-            catch (Exception ex)
+            catch (Exception ex) when (!ResourceContainer.HasPendingRetirement(ex))
             {
                 outputPath = string.Empty;
                 notes = ex.Message;
             }
 
-            writer.WriteLine(string.Create(
-                CultureInfo.InvariantCulture,
-                $"{Csv(Path.GetFileName(binaryPath))},0x{id:X4},{Csv(definition.Category)},{Csv(definition.FileNameSlug ?? string.Empty)},{Csv(dimensions)},{resource.Size},{Csv(outputPath)},{Csv(GuessPurpose(definition))},{Csv(notes)}"));
+            var row = string.Create(CultureInfo.InvariantCulture,
+                $"{Csv(Path.GetFileName(binaryPath))},0x{id:X4},{Csv(definition.Category)},{Csv(definition.FileNameSlug ?? string.Empty)},{Csv(dimensions)},{resource.Size},{Csv(outputPath)},{Csv(GuessPurpose(definition))},{Csv(notes)}");
+            WriteReviewRow(writer, languageWriter, row, resource, isDefault);
         }
     }
 
+    /// <summary>Renders named resources with matching language palettes and collision-free per-container filenames.</summary>
+    /// <param name="binaryPath">The original module captured once for named pixels and palette views.</param>
+    /// <param name="outputDir">The existing named-image destination root.</param>
+    /// <param name="resources">Exact named resource identities and languages.</param>
+    /// <param name="writer">Receives the compatible default-language rows in name order.</param>
+    /// <param name="languageWriter">Receives every original variant and its language identifier.</param>
     private static void ExtractNamedReviewAssets(
         string binaryPath,
         string outputDir,
         IReadOnlyList<ResourceRecord> resources,
-        TextWriter writer)
+        TextWriter writer,
+        TextWriter languageWriter)
     {
-        var candidates = resources
-            .Where(r => r.TypeId == PeResources.RtRcData
-                        && !r.NameId.HasValue
-                        && r.NameText.StartsWith("BMP_", StringComparison.OrdinalIgnoreCase))
-            .OrderBy(r => r.NameText)
-            .ToList();
-        if (candidates.Count == 0) return;
-
+        var candidates = resources.Where(r => r.TypeId == PeResources.RtRcData && !r.NameId.HasValue
+                && r.NameText.StartsWith("BMP_", StringComparison.OrdinalIgnoreCase))
+            .OrderBy(r => r.NameText).ThenBy(r => r.Language.HasId ? r.Language.Id : 0).ToArray();
+        if (candidates.Length == 0) return;
+        var defaults = candidates.GroupBy(r => r.Name).ToDictionary(group => group.Key, group => group.First());
+        var names = NamedOutputFiles(candidates);
+        var rows = new Dictionary<ResourceRecord, string>();
+        Exception? firstPaletteFailure = null;
         using var module = ResourceContainer.Load(binaryPath);
-        var palette = PalettedImageRenderer.GetPalette(module, binaryPath);
-        using var file = File.OpenRead(binaryPath);
 
-        foreach (var resource in candidates)
+        // One borrowed view and palette per language; no duplicate payload capture per variant.
+        foreach (var language in candidates.GroupBy(r => r.Language))
         {
-            var (width, height) = GuessNamedBitmapDimensions(resource);
-            var dimensions = width > 0 && height > 0 ? $"{width}x{height}" : string.Empty;
-            string outputPath;
-            string notes;
-
+            using var view = language.Key.HasId ? new LanguageResourceContainer(module, language.Key.Id) : null;
+            IReadOnlyList<Rgb24>? palette = null;
+            string? paletteError = null;
             try
             {
-                if (width <= 0 || height <= 0)
-                {
-                    throw new InvalidDataException("unknown named bitmap dimensions");
-                }
-
-                if (resource.RawOffset + resource.Size > file.Length)
-                {
-                    throw new InvalidDataException("resource data extends past end of file");
-                }
-
-                var pixels = new byte[resource.Size];
-                file.Position = resource.RawOffset;
-                var totalRead = 0;
-                while (totalRead < pixels.Length)
-                {
-                    var read = file.Read(pixels, totalRead, pixels.Length - totalRead);
-                    if (read == 0) throw new EndOfStreamException();
-                    totalRead += read;
-                }
-
-                using var image = PalettedImageRenderer.Render(pixels, width, height, palette);
-                var dir = Path.Combine(outputDir, "named_assets_for_review", MakeSafeFileName(Path.GetFileName(binaryPath)));
-                Directory.CreateDirectory(dir);
-                outputPath = Path.Combine(dir, $"{MakeSafeFileName(resource.NameText)}.png");
-                image.Save(outputPath);
-                notes = string.Empty;
+                palette = PalettedImageRenderer.GetPalette((IResourceContainer?)view ?? module, binaryPath);
             }
-            catch (Exception ex)
+            catch (Exception error) when (!ResourceContainer.HasPendingRetirement(error))
             {
-                outputPath = string.Empty;
-                notes = ex.Message;
+                firstPaletteFailure ??= error;
+                paletteError = error.Message;
             }
-
-            writer.WriteLine(string.Create(
-                CultureInfo.InvariantCulture,
-                $"{Csv(Path.GetFileName(binaryPath))},{Csv(resource.NameText)},named_rcdata_raw_bitmap,{Csv(dimensions)},{resource.Size},{Csv(outputPath)},{Csv(GuessNamedPurpose(resource))},{Csv(notes)}"));
+            foreach (var resource in language)
+            {
+                var (width, height) = GuessNamedBitmapDimensions(resource);
+                var dimensions = width > 0 && height > 0 ? $"{width}x{height}" : string.Empty;
+                string outputPath;
+                string notes;
+                try
+                {
+                    if (width <= 0 || height <= 0) throw new InvalidDataException("unknown named bitmap dimensions");
+                    if (palette is null) throw new InvalidDataException(paletteError);
+                    var pixels = module.LoadResourceBytesById(ToResourceEntry(resource));
+                    using var image = PalettedImageRenderer.Render(pixels, width, height, palette);
+                    var dir = Path.Combine(outputDir, "named_assets_for_review", MakeSafeFileName(Path.GetFileName(binaryPath)));
+                    if (!ReferenceEquals(resource, defaults[resource.Name])) dir = Path.Combine(dir, LanguageDirectory(resource));
+                    Directory.CreateDirectory(dir);
+                    outputPath = Path.Combine(dir, names[resource.Name]);
+                    PngExporter.WriteImage(image, outputPath);
+                    notes = string.Empty;
+                }
+                catch (Exception ex) when (!ResourceContainer.HasPendingRetirement(ex))
+                {
+                    outputPath = string.Empty;
+                    notes = ex.Message;
+                }
+                rows.Add(resource, string.Create(CultureInfo.InvariantCulture,
+                    $"{Csv(Path.GetFileName(binaryPath))},{Csv(resource.NameText)},named_rcdata_raw_bitmap,{Csv(dimensions)},{resource.Size},{Csv(outputPath)},{Csv(GuessNamedPurpose(resource))},{Csv(notes)}"));
+            }
         }
+        foreach (var resource in candidates)
+            WriteReviewRow(writer, languageWriter, rows[resource], resource, ReferenceEquals(resource, defaults[resource.Name]));
+        // Preserve the original palette-failure exit policy after publishing every successful variant's row.
+        if (firstPaletteFailure is not null) ExceptionDispatchInfo.Capture(firstPaletteFailure).Throw();
     }
+
+    /// <summary>Preserves ordinary names and reserves all original stems before disambiguating portable collisions.</summary>
+    /// <param name="resources">Named candidates from one original container.</param>
+    /// <returns>A stable filename for each exact name, unique even on a case-insensitive filesystem.</returns>
+    private static Dictionary<ResourceToken, string> NamedOutputFiles(IEnumerable<ResourceRecord> resources)
+    {
+        var originals = resources.Select(r => r.Name).Distinct().ToDictionary(name => name,
+            name => OutputPathNames.SafeSegment(name.Name) + ".png");
+        var reserved = new HashSet<string>(originals.Values, StringComparer.OrdinalIgnoreCase);
+        var assigned = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var result = new Dictionary<ResourceToken, string>();
+        foreach (var name in originals.Keys.OrderBy(name => name.Name, StringComparer.Ordinal))
+        {
+            var file = originals[name];
+            if (!assigned.Add(file))
+            {
+                var stem = Path.GetFileNameWithoutExtension(file);
+                var suffix = 0;
+                do
+                {
+                    suffix++;
+                    file = string.Create(CultureInfo.InvariantCulture, $"{stem}__{suffix}.png");
+                } while (reserved.Contains(file) || !assigned.Add(file));
+            }
+            result.Add(name, file);
+        }
+        return result;
+    }
+
+    /// <summary>Writes the default row once and appends exact language identity to the separate variant catalog.</summary>
+    /// <param name="writer">The existing CSV with unchanged columns.</param>
+    /// <param name="languageWriter">The new CSV with one additional final language column.</param>
+    /// <param name="row">The already escaped compatible row.</param>
+    /// <param name="resource">The original resource language identity.</param>
+    /// <param name="isDefault">Whether this is the neutral or lowest-language variant for its name.</param>
+    private static void WriteReviewRow(TextWriter writer, TextWriter languageWriter, string row,
+        ResourceRecord resource, bool isDefault)
+    {
+        if (isDefault) writer.WriteLine(row);
+        languageWriter.WriteLine(row + "," + resource.LanguageIdText);
+    }
+
+    /// <summary>Uses a portable invariant directory for a nondefault resource language.</summary>
+    /// <param name="resource">The original explicit language, or the absent NE language.</param>
+    /// <returns>The stable language directory component without any display-name-derived identity.</returns>
+    private static string LanguageDirectory(ResourceRecord resource) => resource.Language.HasId
+        ? string.Create(CultureInfo.InvariantCulture, $"language_{resource.Language.Id:x4}") : "language_none";
 
     private static (int Width, int Height) GuessNamedBitmapDimensions(ResourceRecord resource)
     {
