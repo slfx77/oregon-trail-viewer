@@ -12,7 +12,8 @@ public sealed class DlsSample
 {
     public string Name { get; set; } = "Unnamed sample";
 
-    public ushort FormatTag { get; init; }
+    /// <summary>Gets the waveform format tag; directly constructed samples default to the previously implicit PCM format.</summary>
+    public ushort FormatTag { get; init; } = 1;
 
     public int BytesPerSample { get; init; }
 
@@ -27,10 +28,12 @@ public sealed class DlsSample
     /// <returns>The original sample defaults, optional name and loop metadata.</returns>
     public static DlsSample Read(RiffChunk waveChunk) => Read(waveChunk, default);
 
-    /// <summary>Reads a borrowed DLS sample with cancellation during chunk searches and metadata iteration.</summary>
+    /// <summary>Reads a supported mono PCM sample with cancellation during chunk searches and metadata iteration.</summary>
     /// <param name="waveChunk">The retained LIST/wave chunk whose sample payload remains borrowed.</param>
     /// <param name="cancellationToken">Cancellation checked before parsing and result publication.</param>
     /// <returns>The original sample defaults, optional name and loop metadata.</returns>
+    /// <exception cref="NotSupportedException">The encoded format is not mono PCM with eight-bit or sixteen-bit samples.</exception>
+    /// <exception cref="InvalidDataException">Required metadata, the sample rate, block alignment or complete-frame extent is invalid.</exception>
     public static DlsSample Read(RiffChunk waveChunk, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -58,16 +61,33 @@ public sealed class DlsSample
             throw new NotSupportedException($"DLS samples must be mono; got {channels} channels");
         }
 
-        var sampleRate = (int)BinaryPrimitives.ReadUInt32LittleEndian(fmtSpan[4..8]);
+        var encodedSampleRate = BinaryPrimitives.ReadUInt32LittleEndian(fmtSpan[4..8]);
+        if (encodedSampleRate > int.MaxValue)
+        {
+            throw new InvalidDataException("The DLS sample rate exceeds the supported integer representation.");
+        }
+        var sampleRate = (int)encodedSampleRate;
+        var blockAlign = BinaryPrimitives.ReadUInt16LittleEndian(fmtSpan[12..14]);
         var bitsPerSample = BinaryPrimitives.ReadUInt16LittleEndian(fmtSpan[14..16]);
+        if (bitsPerSample is not (8 or 16))
+        {
+            throw new NotSupportedException($"DLS PCM samples must contain eight or sixteen bits; got {bitsPerSample}.");
+        }
+        var bytesPerSample = bitsPerSample / 8;
+        if (blockAlign != bytesPerSample)
+        {
+            throw new InvalidDataException("The DLS PCM block alignment does not match its mono sample width.");
+        }
 
         var data = children.FindByHeader("data", cancellationToken)
                    ?? throw new InvalidDataException("DLS wave has no data chunk");
+        ValidatePcm(formatTag, bytesPerSample, sampleRate, data.Size);
+        cancellationToken.ThrowIfCancellationRequested();
 
         var sample = new DlsSample
         {
             FormatTag = formatTag,
-            BytesPerSample = bitsPerSample / 8,
+            BytesPerSample = bytesPerSample,
             SampleRate = sampleRate,
             SampleData = data.Data
         };
@@ -94,6 +114,33 @@ public sealed class DlsSample
 
         cancellationToken.ThrowIfCancellationRequested();
         return sample;
+    }
+
+    /// <summary>Admits the implemented PCM interpretation before a sample payload is read or copied.</summary>
+    /// <param name="formatTag">The explicit encoded tag, or the PCM default of a directly constructed sample.</param>
+    /// <param name="bytesPerSample">One unsigned byte or two signed little-endian bytes per mono frame.</param>
+    /// <param name="sampleRate">The positive sample rate already represented as an integer.</param>
+    /// <param name="sampleBytes">The declared payload length, excluding RIFF padding.</param>
+    /// <exception cref="NotSupportedException">The format tag or sample width requires an unimplemented decoder.</exception>
+    /// <exception cref="InvalidDataException">The rate is nonpositive or the payload ends within a PCM frame.</exception>
+    internal static void ValidatePcm(ushort formatTag, int bytesPerSample, int sampleRate, int sampleBytes)
+    {
+        if (formatTag != 1)
+        {
+            throw new NotSupportedException($"Unsupported DLS waveform format tag: {formatTag}.");
+        }
+        if (bytesPerSample is not (1 or 2))
+        {
+            throw new NotSupportedException($"Unsupported DLS bytes-per-sample: {bytesPerSample}.");
+        }
+        if (sampleRate <= 0)
+        {
+            throw new InvalidDataException("The DLS sample rate must be positive.");
+        }
+        if (sampleBytes % bytesPerSample != 0)
+        {
+            throw new InvalidDataException("The DLS PCM payload ends within a sample frame.");
+        }
     }
 
     /// <summary>Decodes the original zero-terminated Latin-1 metadata and trims surrounding whitespace.</summary>
