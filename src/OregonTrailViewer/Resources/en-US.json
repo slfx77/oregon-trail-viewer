@@ -127,5 +127,20 @@
   "Data.ExtractionProgress": "Original extraction progress",
   "Data.ExtractionStatus": "Original extraction result",
   "Data.Extracted": "Extracted original to {0}",
-  "Data.ExtractionFailed": "Original extraction failed: {0}"
+  "Data.ExtractionFailed": "Original extraction failed: {0}",
+  "Cli.Help": "OregonTrailViewer <command> [input] [options]\n  scan          List files and PE/NE resources with stable asset IDs.\n  inspect       Show asset metadata; --id selects individual resources.\n  extract       Copy original assets without conversion.\n  convert       Convert supported assets to PNG, CSV, or WAV.\n  capabilities  Describe portable features and platform limitations.\n  preferences   Show or change shared theme and language preferences.\n  help          Show this help.\nOptions:\n  --json                    Write machine-readable JSON.\n  --id <asset-id>            Select an exact ID from scan; repeat to select several.\n  -o, --output <directory>   Required for extract and convert.\n  --force                   Replace existing output files.\n  --soundfont <bank.sf2>     Use a local SF2 bank for MIDI rendering.\n  --dls <bank.dls>           Use a local DLS bank for MIDI rendering.\n  --theme <mode>            Preferences only: system, light, or dark.\n  --language <name>         Preferences only: system or en-US.\n  -h, --help                Show help.\nWindows with no arguments opens the GUI; --gui [input] opens a GUI source.\nCLI commands run on .NET 10 platforms.\nExit codes: 0 success, 1 failed operation/item, 2 invalid arguments, 130 canceled.",
+  "Cli.Canceled": "Canceled.",
+  "Cli.UnknownAsset": "Unknown asset ID: {0}",
+  "Cli.NoConvertibleAssets": "No convertible assets were found.",
+  "Cli.UnknownCommand": "Unknown command: {0}. Use help to list commands.",
+  "Cli.MissingValue": "Missing value for {0}.",
+  "Cli.UnexpectedArgument": "Unexpected argument: {0}.",
+  "Cli.PreferencesOptions": "Preferences accepts only --theme, --language, and --json.",
+  "Cli.PreferencesOnly": "Theme and language options apply only to preferences.",
+  "Cli.InputRequired": "An input file or directory is required.",
+  "Cli.OutputRequired": "--output is required.",
+  "Cli.OutputIsInput": "The output directory must differ from the input.",
+  "Cli.OneMidiBank": "Specify --soundfont or --dls, not both.",
+  "Cli.MidiConvertOnly": "MIDI bank options apply only to convert.",
+  "Cli.OutputCommandsOnly": "Output options apply only to extract and convert."
 }
