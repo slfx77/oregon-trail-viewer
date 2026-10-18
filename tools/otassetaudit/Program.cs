@@ -1,20 +1,32 @@
 using System.Buffers.Binary;
 using System.Globalization;
+using System.Reflection.PortableExecutable;
 using System.Text;
 using OregonTrailViewer.Core;
 using OregonTrailViewer.Core.Converters;
 using SixLabors.ImageSharp;
+using Slfx77.Multitool.Core.IO;
 
 namespace OregonTrailViewer.AssetAudit;
 
 internal static class Program
 {
-    private static int Main(string[] args)
+    /// <summary>Runs the existing audit command with the process console streams.</summary>
+    /// <param name="args">The unchanged command-line options.</param>
+    /// <returns>The existing success, processing-failure or argument-failure exit code.</returns>
+    private static int Main(string[] args) => Run(args, Console.Out, Console.Error);
+
+    /// <summary>Runs the portable audit through supplied diagnostic streams without loading executable code.</summary>
+    /// <param name="args">The existing --binary and --output options.</param>
+    /// <param name="output">Receives the existing successful-output message.</param>
+    /// <param name="errorOutput">Receives argument usage or the existing processing-failure message.</param>
+    /// <returns>Zero on success, one after a processing failure, or two after invalid arguments.</returns>
+    internal static int Run(string[] args, TextWriter output, TextWriter errorOutput)
     {
         if (!TryParseArgs(args, out var options, out var error))
         {
-            Console.Error.WriteLine(error);
-            PrintUsage(Console.Error);
+            errorOutput.WriteLine(error);
+            PrintUsage(errorOutput);
             return 2;
         }
 
@@ -41,12 +53,12 @@ internal static class Program
                 AuditBinary(binary, options.OutputDir, sectionWriter, unreferencedWriter, namedAssetsWriter);
             }
 
-            Console.WriteLine($"Wrote audit output to {options.OutputDir}");
+            output.WriteLine($"Wrote audit output to {options.OutputDir}");
             return 0;
         }
         catch (Exception ex)
         {
-            Console.Error.WriteLine($"otassetaudit failed: {ex.Message}");
+            errorOutput.WriteLine($"otassetaudit failed: {ex.Message}");
             return 1;
         }
     }
@@ -65,13 +77,23 @@ internal static class Program
 
         var format = ResourceContainer.DetectFormat(binaryPath)
             ?? throw new InvalidOperationException($"Not a PE or NE resource container: {binaryPath}");
-        var bytes = File.ReadAllBytes(binaryPath);
         var binaryName = Path.GetFileName(binaryPath);
         var containerKey = MakeFileStem(binaryName);
-
-        var ranges = format == ContainerFormat.Pe
-            ? EnumeratePeSections(bytes).ToList()
-            : EnumerateNeSegments(bytes).ToList();
+        IReadOnlyList<RangeRecord> ranges;
+        IReadOnlyList<ResourceRecord> resources;
+        if (format == ContainerFormat.Pe)
+        {
+            using var input = File.OpenRead(binaryPath);
+            resources = EnumeratePeResources(input);
+            ranges = EnumeratePeSections(input);
+        }
+        else
+        {
+            // The existing NE audit still uses its byte-backed segment/resource interpretation.
+            var bytes = File.ReadAllBytes(binaryPath);
+            ranges = EnumerateNeSegments(bytes);
+            resources = EnumerateNeResources(bytes);
+        }
         foreach (var range in ranges)
         {
             WriteRangeRow(sectionWriter, binaryName, format, range);
@@ -79,10 +101,6 @@ internal static class Program
 
         var manifestPath = RawBitmapManifestWriter.Write(binaryPath, outputDir);
         var manifestRows = ReadManifestRows(manifestPath);
-
-        var resources = format == ContainerFormat.Pe
-            ? EnumeratePeResources(bytes).ToList()
-            : EnumerateNeResources(bytes).ToList();
 
         var resourcePath = Path.Combine(outputDir, $"resources_{containerKey}.csv");
         using (var resourceWriter = new StreamWriter(resourcePath, false, new UTF8Encoding(true)))
@@ -113,6 +131,12 @@ internal static class Program
         ExtractNamedReviewAssets(binaryPath, outputDir, resources, namedAssetsWriter);
     }
 
+    /// <summary>Writes deterministic default strings and, for PE, every exact language variant.</summary>
+    /// <param name="binaryPath">The original resource module.</param>
+    /// <param name="outputDir">The existing audit output directory.</param>
+    /// <param name="containerKey">The existing per-container file-name stem.</param>
+    /// <param name="format">The original PE or NE string-block interpretation.</param>
+    /// <param name="resources">The validated original resource identities and ranges.</param>
     private static void WriteStrings(
         string binaryPath,
         string outputDir,
@@ -123,6 +147,7 @@ internal static class Program
         var stringResources = resources
             .Where(r => r.TypeId == PeResources.RtString && r.NameId.HasValue)
             .OrderBy(r => r.NameId!.Value)
+            .ThenBy(r => r.Language.HasId ? r.Language.Id : 0)
             .ToList();
         if (stringResources.Count == 0) return;
 
@@ -130,31 +155,50 @@ internal static class Program
         using var module = ResourceContainer.Load(binaryPath);
         using var writer = new StreamWriter(outputPath, false, new UTF8Encoding(true));
         writer.WriteLine("block_id,string_id,value");
+        using var languageWriter = format == ContainerFormat.Pe
+            ? new StreamWriter(Path.Combine(outputDir, $"strings_{containerKey}_languages.csv"), false, new UTF8Encoding(true))
+            : null;
+        languageWriter?.WriteLine("block_id,string_id,language_id,value");
 
         var layout = format == ContainerFormat.Ne
             ? StringTableLayout.NePascalAscii
             : StringTableLayout.Utf16Block16;
-        foreach (var resource in stringResources)
+        foreach (var block in stringResources.GroupBy(resource => resource.NameId!.Value))
         {
-            var blockId = resource.NameId!.Value;
-            byte[] bytes;
-            try
+            // Neutral sorts before other languages; without neutral, the lowest language is the established default.
+            var defaultResource = block.First();
+            foreach (var resource in block)
             {
-                bytes = module.LoadResource(PeResources.RtString, blockId);
-            }
-            catch
-            {
-                continue;
-            }
-
-            foreach (var (id, value) in StringTableConverter.ParseStringBlock(bytes, blockId, layout))
-            {
-                writer.WriteLine(string.Create(
-                    CultureInfo.InvariantCulture,
-                    $"{blockId},0x{id:X4},{Csv(value)}"));
+                byte[] bytes;
+                try
+                {
+                    bytes = module.LoadResourceBytesById(ToResourceEntry(resource));
+                }
+                catch
+                {
+                    continue;
+                }
+                foreach (var (id, value) in StringTableConverter.ParseStringBlock(bytes, block.Key, layout))
+                {
+                    if (format == ContainerFormat.Ne || ReferenceEquals(resource, defaultResource))
+                    {
+                        writer.WriteLine(string.Create(CultureInfo.InvariantCulture,
+                            $"{block.Key},0x{id:X4},{Csv(value)}"));
+                    }
+                    languageWriter?.WriteLine(string.Create(CultureInfo.InvariantCulture,
+                        $"{block.Key},0x{id:X4},{resource.LanguageIdText},{Csv(value)}"));
+                }
             }
         }
     }
+
+    /// <summary>Preserves an audited type, name and explicit PE language for captured resource reads.</summary>
+    /// <param name="resource">The validated original metadata row.</param>
+    /// <returns>The same exact identity; NE keeps its existing absent language.</returns>
+    private static ResourceEntry ToResourceEntry(ResourceRecord resource) => new(
+        resource.Type.HasId ? ResourceId.FromId(resource.Type.Id) : ResourceId.FromName(resource.Type.Name),
+        resource.Name.HasId ? ResourceId.FromId(resource.Name.Id) : ResourceId.FromName(resource.Name.Name),
+        resource.Language.HasId ? resource.Language.Id : null);
 
     private static void ExtractUnreferencedReviewAssets(
         string binaryPath,
@@ -441,32 +485,26 @@ internal static class Program
         return ushort.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out value);
     }
 
-    private static List<RangeRecord> EnumeratePeSections(byte[] bytes)
+    /// <summary>Projects framework-validated PE section headers without reading the complete executable.</summary>
+    /// <param name="input">The borrowed whole PE stream whose position and lifetime remain unchanged.</param>
+    /// <returns>The existing section CSV ranges and classification fields.</returns>
+    private static List<RangeRecord> EnumeratePeSections(Stream input)
     {
-        var pe = GetPeHeaderOffset(bytes);
-        var coff = pe + 4;
-        var sectionCount = ReadU16(bytes, coff + 2);
-        var optionalHeaderSize = ReadU16(bytes, coff + 16);
-        var sectionTable = coff + 20 + optionalHeaderSize;
+        using var headersInput = new BorrowedReadOnlyRangeStream(input, 0, Math.Min(input.Length, int.MaxValue));
+        using var reader = new PEReader(headersInput, PEStreamOptions.LeaveOpen);
         var sections = new List<RangeRecord>();
-
-        for (var index = 0; index < sectionCount; index++)
+        foreach (var section in reader.PEHeaders.SectionHeaders)
         {
-            var offset = sectionTable + index * 40;
-            if (offset + 40 > bytes.Length) break;
-
-            var name = ReadAsciiZ(bytes, offset, 8);
-            var virtualSize = ReadU32(bytes, offset + 8);
-            var virtualAddress = ReadU32(bytes, offset + 12);
-            var rawSize = ReadU32(bytes, offset + 16);
-            var rawPointer = ReadU32(bytes, offset + 20);
-            var characteristics = ReadU32(bytes, offset + 36);
+            var virtualSize = unchecked((uint)section.VirtualSize);
+            var virtualAddress = unchecked((uint)section.VirtualAddress);
+            var rawSize = unchecked((uint)section.SizeOfRawData);
+            var rawPointer = unchecked((uint)section.PointerToRawData);
+            var characteristics = (uint)section.SectionCharacteristics;
             var size = Math.Max(virtualSize, rawSize);
-
             sections.Add(new RangeRecord(
                 "section",
-                name,
-                ClassifyPeSection(name, characteristics),
+                section.Name,
+                ClassifyPeSection(section.Name, characteristics),
                 virtualAddress,
                 virtualAddress + (size == 0 ? 0 : size - 1),
                 rawPointer,
@@ -474,7 +512,6 @@ internal static class Program
                 rawSize,
                 $"characteristics=0x{characteristics:X8}"));
         }
-
         return sections;
     }
 
@@ -513,88 +550,23 @@ internal static class Program
         return segments;
     }
 
-    private static IReadOnlyList<ResourceRecord> EnumeratePeResources(byte[] bytes)
-    {
-        var sections = ReadPeSectionHeaders(bytes);
-        var pe = GetPeHeaderOffset(bytes);
-        var optional = pe + 4 + 20;
-        var magic = ReadU16(bytes, optional);
-        var dataDirectory = magic switch
-        {
-            0x10B => optional + 96,
-            0x20B => optional + 112,
-            _ => throw new InvalidDataException($"Unsupported PE optional-header magic 0x{magic:X4}")
-        };
-        var resourceRva = ReadU32(bytes, dataDirectory + 2 * 8);
-        if (resourceRva == 0) return [];
+    /// <summary>Projects the application's strict metadata-only PE reader into the existing audit CSV model.</summary>
+    /// <param name="input">The borrowed whole PE stream, never owned or repositioned by this projection.</param>
+    /// <returns>All original numeric/named identities, exact languages and file-backed data locations.</returns>
+    private static IReadOnlyList<ResourceRecord> EnumeratePeResources(Stream input) => PeResources.ReadMetadata(input)
+        .Select(resource => new ResourceRecord(
+            ToResourceToken(resource.Entry.Type),
+            ToResourceToken(resource.Entry.Name),
+            resource.Entry.LanguageId is { } language ? ResourceToken.FromId(language) : ResourceToken.None,
+            resource.DataRva,
+            resource.RawOffset,
+            (uint)resource.SizeBytes)).ToArray();
 
-        var resourceRoot = RvaToOffset(resourceRva, sections);
-        var records = new List<ResourceRecord>();
-        WalkPeResourceDirectory(bytes, sections, resourceRoot, resourceRoot, [], records);
-        return records;
-    }
-
-    private static void WalkPeResourceDirectory(
-        byte[] bytes,
-        IReadOnlyList<PeSectionHeader> sections,
-        uint resourceRoot,
-        uint directoryOffset,
-        IReadOnlyList<ResourceToken> path,
-        List<ResourceRecord> records)
-    {
-        if (directoryOffset + 16 > bytes.Length) return;
-        var namedCount = ReadU16(bytes, (int)directoryOffset + 12);
-        var idCount = ReadU16(bytes, (int)directoryOffset + 14);
-        var count = namedCount + idCount;
-        var entries = directoryOffset + 16;
-
-        for (var i = 0; i < count; i++)
-        {
-            var entryOffset = entries + (uint)i * 8;
-            if (entryOffset + 8 > bytes.Length) break;
-            var nameRaw = ReadU32(bytes, (int)entryOffset);
-            var dataRaw = ReadU32(bytes, (int)entryOffset + 4);
-            var token = ParsePeResourceToken(bytes, resourceRoot, nameRaw);
-
-            if ((dataRaw & 0x80000000u) != 0)
-            {
-                var childDirectory = resourceRoot + (dataRaw & 0x7FFFFFFFu);
-                WalkPeResourceDirectory(bytes, sections, resourceRoot, childDirectory,
-                    [.. path, token], records);
-                continue;
-            }
-
-            if (path.Count < 2) continue;
-            var dataEntry = resourceRoot + dataRaw;
-            if (dataEntry + 16 > bytes.Length) continue;
-            var dataRva = ReadU32(bytes, (int)dataEntry);
-            var size = ReadU32(bytes, (int)dataEntry + 4);
-            var rawOffset = RvaToOffset(dataRva, sections);
-
-            records.Add(new ResourceRecord(
-                path[0],
-                path[1],
-                token,
-                dataRva,
-                rawOffset,
-                size));
-        }
-    }
-
-    private static ResourceToken ParsePeResourceToken(byte[] bytes, uint resourceRoot, uint raw)
-    {
-        if ((raw & 0x80000000u) == 0)
-        {
-            return ResourceToken.FromId((ushort)(raw & 0xFFFF));
-        }
-
-        var nameOffset = resourceRoot + (raw & 0x7FFFFFFFu);
-        if (nameOffset + 2 > bytes.Length) return ResourceToken.FromName(string.Empty);
-        var length = ReadU16(bytes, (int)nameOffset);
-        var byteLength = length * 2;
-        if (nameOffset + 2 + byteLength > bytes.Length) return ResourceToken.FromName(string.Empty);
-        return ResourceToken.FromName(Encoding.Unicode.GetString(bytes, (int)nameOffset + 2, byteLength));
-    }
+    /// <summary>Preserves the numeric-versus-named distinction in the existing audit token representation.</summary>
+    /// <param name="id">The exact identity validated by the portable resource reader.</param>
+    /// <returns>The unchanged numeric ID or original name.</returns>
+    private static ResourceToken ToResourceToken(ResourceId id) => id.IsName
+        ? ResourceToken.FromName(id.Name ?? string.Empty) : ResourceToken.FromId(id.Id);
 
     private static IReadOnlyList<ResourceRecord> EnumerateNeResources(byte[] bytes)
     {
@@ -642,44 +614,6 @@ internal static class Program
         var length = bytes[stringOffset];
         if (length == 0 || stringOffset + 1 + length > bytes.Length) return ResourceToken.FromName(string.Empty);
         return ResourceToken.FromName(Encoding.ASCII.GetString(bytes, stringOffset + 1, length));
-    }
-
-    private static IReadOnlyList<PeSectionHeader> ReadPeSectionHeaders(byte[] bytes)
-    {
-        var pe = GetPeHeaderOffset(bytes);
-        var coff = pe + 4;
-        var sectionCount = ReadU16(bytes, coff + 2);
-        var optionalHeaderSize = ReadU16(bytes, coff + 16);
-        var sectionTable = coff + 20 + optionalHeaderSize;
-        var sections = new List<PeSectionHeader>();
-
-        for (var index = 0; index < sectionCount; index++)
-        {
-            var offset = sectionTable + index * 40;
-            if (offset + 40 > bytes.Length) break;
-            sections.Add(new PeSectionHeader(
-                ReadAsciiZ(bytes, offset, 8),
-                ReadU32(bytes, offset + 8),
-                ReadU32(bytes, offset + 12),
-                ReadU32(bytes, offset + 16),
-                ReadU32(bytes, offset + 20)));
-        }
-
-        return sections;
-    }
-
-    private static uint RvaToOffset(uint rva, IReadOnlyList<PeSectionHeader> sections)
-    {
-        foreach (var section in sections)
-        {
-            var size = Math.Max(section.VirtualSize, section.RawSize);
-            if (rva >= section.VirtualAddress && rva < section.VirtualAddress + size)
-            {
-                return section.RawPointer + (rva - section.VirtualAddress);
-            }
-        }
-
-        return rva;
     }
 
     private static string ClassifyPeSection(string name, uint characteristics)
@@ -781,22 +715,6 @@ internal static class Program
             $"{Csv(binaryName)},{format},{Csv(resource.TypeIdText)},{Csv(DescribeResourceType(resource))},{Csv(resource.NameIdText)},{Csv(resource.NameText)},{Csv(resource.LanguageIdText)},{Csv(ClassifyResource(resource, manifestStatus))},{Hex(resource.Rva)},{Hex(resource.RawOffset)},{resource.Size},{Csv(manifestStatus)}"));
     }
 
-    private static int GetPeHeaderOffset(byte[] bytes)
-    {
-        if (bytes.Length < 0x40 || bytes[0] != 'M' || bytes[1] != 'Z')
-        {
-            throw new InvalidDataException("Missing MZ header");
-        }
-
-        var pe = BinaryPrimitives.ReadInt32LittleEndian(bytes.AsSpan(0x3C));
-        if (pe <= 0 || pe + 4 > bytes.Length || bytes[pe] != 'P' || bytes[pe + 1] != 'E')
-        {
-            throw new InvalidDataException("Missing PE header");
-        }
-
-        return pe;
-    }
-
     private static int GetNeHeaderOffset(byte[] bytes)
     {
         if (bytes.Length < 0x40 || bytes[0] != 'M' || bytes[1] != 'Z')
@@ -825,18 +743,12 @@ internal static class Program
         return BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(offset, 4));
     }
 
-    private static string ReadAsciiZ(byte[] bytes, int offset, int maxLength)
-    {
-        var length = 0;
-        while (length < maxLength && offset + length < bytes.Length && bytes[offset + length] != 0)
-        {
-            length++;
-        }
-
-        return Encoding.ASCII.GetString(bytes, offset, length);
-    }
-
     private static string Hex(uint value) => $"0x{value:X8}";
+
+    /// <summary>Formats a validated resource file offset without narrowing large PE image locations.</summary>
+    /// <param name="value">The original nonnegative file offset.</param>
+    /// <returns>The existing hexadecimal representation, widened only when the original offset requires it.</returns>
+    private static string Hex(long value) => $"0x{value:X8}";
 
     private static string Csv(string? value)
     {
@@ -935,13 +847,6 @@ internal static class Program
         uint Size,
         string Notes);
 
-    private sealed record PeSectionHeader(
-        string Name,
-        uint VirtualSize,
-        uint VirtualAddress,
-        uint RawSize,
-        uint RawPointer);
-
     private readonly record struct ManifestRow(
         string Slug,
         string Category,
@@ -964,7 +869,7 @@ internal static class Program
         ResourceToken Name,
         ResourceToken Language,
         uint Rva,
-        uint RawOffset,
+        long RawOffset,
         uint Size)
     {
         public ushort? TypeId => Type.HasId ? Type.Id : null;
