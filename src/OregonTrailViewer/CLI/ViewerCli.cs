@@ -3,7 +3,9 @@ using System.Text.Json;
 using OregonTrailViewer.Core;
 using OregonTrailViewer.Core.Browsing;
 using OregonTrailViewer.Core.Converters;
+using OregonTrailViewer.Core.Localization;
 using OregonTrailViewer.Core.Operations;
+using Slfx77.Multitool.Core.Localization;
 using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Core.Settings;
 
@@ -13,29 +15,6 @@ namespace OregonTrailViewer.CLI;
 public static class ViewerCli
 {
     private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
-    private const string Help = """
-        OregonTrailViewer <command> [input] [options]
-          scan          List files and PE/NE resources with stable asset IDs.
-          inspect       Show asset metadata; --id selects individual resources.
-          extract       Copy original assets without conversion.
-          convert       Convert supported assets to PNG, CSV, or WAV.
-          capabilities  Describe portable features and platform limitations.
-          preferences   Show or change shared theme and language preferences.
-          help          Show this help.
-        Options:
-          --json                    Write machine-readable JSON.
-          --id <asset-id>            Select an exact ID from scan; repeat to select several.
-          -o, --output <directory>   Required for extract and convert.
-          --force                   Replace existing output files.
-          --soundfont <bank.sf2>     Use a local SF2 bank for MIDI rendering.
-          --dls <bank.dls>           Use a local DLS bank for MIDI rendering.
-          --theme <mode>            Preferences only: system, light, or dark.
-          --language <name>         Preferences only: system or en-US.
-          -h, --help                Show help.
-        Windows with no arguments opens the GUI; --gui [input] opens a GUI source.
-        CLI commands run on .NET 10 platforms.
-        Exit codes: 0 success, 1 failed operation/item, 2 invalid arguments, 130 canceled.
-        """;
 
     /// <summary>Executes commands with injectable output and cancellation for hosts and tests.</summary>
     /// <param name="args">The existing portable command arguments.</param>
@@ -55,14 +34,28 @@ public static class ViewerCli
     /// <param name="createSource">Creates or transfers an original source for the input and optional output exclusion.</param>
     /// <param name="cancellationToken">The command token, independent of source retirement.</param>
     /// <returns>The existing command exit code; unresolved input retirement remains an owning exception.</returns>
+    internal static Task<int> RunAsync(string[] args, TextWriter output, TextWriter error,
+        Func<string, string?, OregonAssetSource> createSource, CancellationToken cancellationToken = default) =>
+        RunAsync(args, output, error, createSource, null, cancellationToken);
+
+    /// <summary>Runs the existing source pipeline with a selected display catalog and invariant machine output.</summary>
+    /// <param name="args">The unchanged portable command arguments.</param>
+    /// <param name="output">The borrowed normal-output writer.</param>
+    /// <param name="error">The borrowed diagnostic writer.</param>
+    /// <param name="createSource">Creates or transfers the command's original input source.</param>
+    /// <param name="strings">The display catalog, or null for the existing application catalog.</param>
+    /// <param name="cancellationToken">Cancels command work independently of mandatory input retirement.</param>
+    /// <returns>The established command exit code after required source retirement.</returns>
     internal static async Task<int> RunAsync(string[] args, TextWriter output, TextWriter error,
-        Func<string, string?, OregonAssetSource> createSource, CancellationToken cancellationToken = default)
+        Func<string, string?, OregonAssetSource> createSource, IStringCatalog? strings,
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(createSource);
+        strings ??= AppStrings.Create();
         try
         {
-            var options = Parse(args);
-            if (options.Command == "help") { await output.WriteLineAsync(Help); return 0; }
+            var options = Parse(args, strings);
+            if (options.Command == "help") { await output.WriteLineAsync(RenderMessage(strings, "Cli.Help")); return 0; }
             if (options.Command == "preferences")
             {
                 using var store = new PreferencesStore(SettingsLocation.ForApplication(ViewerPreferences.ApplicationId));
@@ -86,14 +79,14 @@ public static class ViewerCli
             }
             cancellationToken.ThrowIfCancellationRequested();
             var source = createSource(options.Input!, options.Output);
-            return await RunSourceCommandAsync(options, source, output, cancellationToken).ConfigureAwait(false);
+            return await RunSourceCommandAsync(options, source, output, strings, cancellationToken).ConfigureAwait(false);
         }
         catch (Exception failure) when (ResourceContainer.HasPendingRetirement(failure))
         {
             await RetireMarkedInputAsync(failure).ConfigureAwait(false);
             if (failure is OperationCanceledException)
             {
-                await error.WriteLineAsync("Canceled.");
+                await error.WriteLineAsync(RenderMessage(strings, "Cli.Canceled"));
                 return 130;
             }
             if (failure is AggregateException)
@@ -103,7 +96,7 @@ public static class ViewerCli
             await error.WriteLineAsync(failure.Message);
             return 1;
         }
-        catch (OperationCanceledException) { await error.WriteLineAsync("Canceled."); return 130; }
+        catch (OperationCanceledException) { await error.WriteLineAsync(RenderMessage(strings, "Cli.Canceled")); return 130; }
         catch (ArgumentException ex) { await error.WriteLineAsync(ex.Message); return 2; }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or JsonException)
         { await error.WriteLineAsync(ex.Message); return 1; }
@@ -113,15 +106,16 @@ public static class ViewerCli
     /// <param name="options">The already validated command and selection policy.</param>
     /// <param name="source">The original source whose ownership transfers on entry.</param>
     /// <param name="output">The borrowed writer, retained until serialization has completed.</param>
+    /// <param name="strings">The current display catalog for human-only source diagnostics.</param>
     /// <param name="cancellationToken">Cancellation for scanning and operations, not mandatory retirement.</param>
     /// <returns>The existing successful or per-item-failure exit code after source retirement.</returns>
     private static async Task<int> RunSourceCommandAsync(CliOptions options, OregonAssetSource source,
-        TextWriter output, CancellationToken cancellationToken)
+        TextWriter output, IStringCatalog strings, CancellationToken cancellationToken)
     {
         int result;
         try
         {
-            result = await ExecuteSourceCommandAsync(options, source, output, cancellationToken).ConfigureAwait(false);
+            result = await ExecuteSourceCommandAsync(options, source, output, strings, cancellationToken).ConfigureAwait(false);
         }
         catch (Exception failure)
         {
@@ -136,10 +130,11 @@ public static class ViewerCli
     /// <param name="options">The command's captured selection, destination and conversion options.</param>
     /// <param name="source">The retained original source, including its unchanged naming root.</param>
     /// <param name="output">The borrowed writer receiving existing text or JSON fields.</param>
+    /// <param name="strings">The display catalog; serialized operation results and source identities are not translated.</param>
     /// <param name="cancellationToken">Cancellation for the complete command.</param>
     /// <returns>The established success or per-item-failure exit code.</returns>
     private static async Task<int> ExecuteSourceCommandAsync(CliOptions options, OregonAssetSource source,
-        TextWriter output, CancellationToken cancellationToken)
+        TextWriter output, IStringCatalog strings, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         var content = await source.LoadAsync(cancellationToken).ConfigureAwait(false);
@@ -147,7 +142,7 @@ public static class ViewerCli
         var catalog = content.Catalog;
         var selected = catalog.Where(e => options.Ids.Count == 0 || options.Ids.Contains(e.Id)).ToArray();
         var unknown = options.Ids.Except(catalog.Select(e => e.Id), StringComparer.Ordinal).FirstOrDefault();
-        if (unknown is not null) throw new ArgumentException($"Unknown asset ID: {unknown}");
+        if (unknown is not null) throw new ArgumentException(RenderMessage(strings, "Cli.UnknownAsset", unknown));
         if (options.Command is "scan" or "inspect")
         {
             if (options.Json) await WriteAsync(output, selected);
@@ -178,7 +173,7 @@ public static class ViewerCli
             if (options.Ids.Count > 0)
                 results.AddRange(selected.Where(e => !e.CanConvert).Select(e => new OperationResult(e.Id, false, null, "No converter is registered for this asset; use extract for original bytes.")));
             if (convertible.Length == 0 && results.Count == 0)
-                throw new InvalidOperationException("No convertible assets were found.");
+                throw new InvalidOperationException(RenderMessage(strings, "Cli.NoConvertibleAssets"));
             var request = new BatchConversionRequest(convertible.Select(e => e.ConvertibleNode!), options.Output!,
                 new ConversionOptions(root, options.Force, new MidiRenderOptions(options.SoundFont, options.Dls)));
             var converted = await new OregonOperations().ExecuteAsync(request, cancellationToken);
@@ -260,18 +255,26 @@ public static class ViewerCli
 
     private static Task WriteAsync<T>(TextWriter output, T value) => output.WriteLineAsync(JsonSerializer.Serialize(value, JsonOptions));
 
-    private static CliOptions Parse(string[] args)
+    /// <summary>Formats a human-only command message through the existing deferred display descriptor.</summary>
+    /// <param name="strings">The current application display catalog.</param>
+    /// <param name="key">The application resource key.</param>
+    /// <param name="arguments">Original argument values, retained without translating machine identifiers.</param>
+    /// <returns>The current localized display text.</returns>
+    private static string RenderMessage(IStringCatalog strings, string key, params object?[] arguments) =>
+        LocalizedMessage.FromKey(key, arguments).Render(strings);
+
+    private static CliOptions Parse(string[] args, IStringCatalog strings)
     {
         if (args.Length == 0 || args.Any(a => a is "--help" or "-h")) return new CliOptions { Command = "help" };
         var options = new CliOptions { Command = args[0].ToLowerInvariant() };
         if (options.Command is not ("help" or "capabilities" or "scan" or "inspect" or "extract" or "convert" or "preferences"))
-            throw new ArgumentException($"Unknown command: {args[0]}. Use help to list commands.");
+            throw new ArgumentException(RenderMessage(strings, "Cli.UnknownCommand", args[0]));
         var remaining = new Queue<string>(args.Skip(1));
         while (remaining.TryDequeue(out var argument))
         {
             string Value()
             {
-                if (!remaining.TryDequeue(out var value) || value.StartsWith("--", StringComparison.Ordinal)) throw new ArgumentException($"Missing value for {argument}.");
+                if (!remaining.TryDequeue(out var value) || value.StartsWith("--", StringComparison.Ordinal)) throw new ArgumentException(RenderMessage(strings, "Cli.MissingValue", argument));
                 return value;
             }
             switch (argument)
@@ -285,7 +288,7 @@ public static class ViewerCli
                 case "--theme": options.Theme = Value(); break;
                 case "--language": options.Language = Value(); break;
                 default:
-                    if (argument.StartsWith('-') || options.Input is not null) throw new ArgumentException($"Unexpected argument: {argument}.");
+                    if (argument.StartsWith('-') || options.Input is not null) throw new ArgumentException(RenderMessage(strings, "Cli.UnexpectedArgument", argument));
                     options.Input = argument; break;
             }
         }
@@ -293,18 +296,18 @@ public static class ViewerCli
         if (options.Command == "preferences")
         {
             if (options.Input is not null || options.Output is not null || options.Force || options.Ids.Count > 0 || options.SoundFont is not null || options.Dls is not null)
-                throw new ArgumentException("Preferences accepts only --theme, --language, and --json.");
+                throw new ArgumentException(RenderMessage(strings, "Cli.PreferencesOptions"));
             return options;
         }
-        if (options.Theme is not null || options.Language is not null) throw new ArgumentException("Theme and language options apply only to preferences.");
-        if (options.Input is null) throw new ArgumentException("An input file or directory is required.");
-        if (options.Command is "extract" or "convert" && options.Output is null) throw new ArgumentException("--output is required.");
+        if (options.Theme is not null || options.Language is not null) throw new ArgumentException(RenderMessage(strings, "Cli.PreferencesOnly"));
+        if (options.Input is null) throw new ArgumentException(RenderMessage(strings, "Cli.InputRequired"));
+        if (options.Command is "extract" or "convert" && options.Output is null) throw new ArgumentException(RenderMessage(strings, "Cli.OutputRequired"));
         if (options.Output is { } destination && string.Equals(Path.GetFullPath(options.Input), Path.GetFullPath(destination),
                 OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal))
-            throw new ArgumentException("The output directory must differ from the input.");
-        if (options.SoundFont is not null && options.Dls is not null) throw new ArgumentException("Specify --soundfont or --dls, not both.");
-        if (options.Command != "convert" && (options.SoundFont is not null || options.Dls is not null)) throw new ArgumentException("MIDI bank options apply only to convert.");
-        if (options.Command is "scan" or "inspect" && (options.Output is not null || options.Force)) throw new ArgumentException("Output options apply only to extract and convert.");
+            throw new ArgumentException(RenderMessage(strings, "Cli.OutputIsInput"));
+        if (options.SoundFont is not null && options.Dls is not null) throw new ArgumentException(RenderMessage(strings, "Cli.OneMidiBank"));
+        if (options.Command != "convert" && (options.SoundFont is not null || options.Dls is not null)) throw new ArgumentException(RenderMessage(strings, "Cli.MidiConvertOnly"));
+        if (options.Command is "scan" or "inspect" && (options.Output is not null || options.Force)) throw new ArgumentException(RenderMessage(strings, "Cli.OutputCommandsOnly"));
         return options;
     }
 
