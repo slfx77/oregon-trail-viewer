@@ -29,3 +29,5 @@ was corrected to the pinned xUnit 3.2.2 XML options before test execution.
 GUI playback, listening, real-game media fidelity, full application/platform
 coverage, repository-wide quality/licensing and release readiness remain open.
 This component result does not complete a milestone or the OTV migration.
+
+[Source-bound qualification](validation/midi-sf2-qualification-20261020.json) records checkpoint 0bc801b6 and the exact retained evidence.

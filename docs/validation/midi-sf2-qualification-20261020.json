@@ -1,0 +1,152 @@
+{
+  "schema": "otv-midi-sf2-qualified-component-v1",
+  "recordedUtc": "2026-10-20T20:07:11.115709+00:00",
+  "qualifiedCommit": "0bc801b69f4ffa7653b71f88747afe4d961eb7c6",
+  "runtimeCandidateCommit": "ed3e953287ab8f2cd38d1e1c661b8c6507650f14",
+  "sourceBaseAtBuild": "ed3e953287ab8f2cd38d1e1c661b8c6507650f14",
+  "sharedPin": "5fe04772fa18a6a6456fd4b0d5e114654bf9fdef",
+  "sourceRawHashes": {
+    "src/OregonTrailViewer/Core/Converters/MidiToWavConverter.cs": "05f2e4923fd39a5dc1316c58764f9437ed99196319f422051ad5ad54e067bf4f",
+    "src/OregonTrailViewer/Core/Playback/MidiSoundBank.cs": "807596943f8154acba9877f5d33f4cff2526a227ee355fb0c714ac23cccf7777",
+    "src/OregonTrailViewer/Core/Sf2/Sf2InputValidation.cs": "29ab359fe4851ce2f057188161f39d4522313ef16f7eb0fce4678b7a6bea1d1f",
+    "tests/OregonTrailViewer.Tests/Core/BorrowedWriteTestStream.cs": "faf75d683ebd117c396e26f51baf1b564b0d0f502221cbe44e138d041e41aa26",
+    "tests/OregonTrailViewer.Tests/Core/MidiStreamingTests.cs": "fd84d770481287992689caeddd64c3a7313fae4b58c96bcfe5fdad2b98d5670d",
+    "tests/OregonTrailViewer.Tests/Core/Sf2InputValidationTests.cs": "e1d8fa04264ed26b4a6efd358c7898ac6f75142460b27c7a1f20e175682ff6ef",
+    "tests/OregonTrailViewer.Tests/Core/Sf2HeaderProbeStream.cs": "d830b2ee284862c077fde2b0473bcc0d503fb0308bf6287fa8cd246069da824d",
+    "tests/OregonTrailViewer.Tests/Core/MidiPublicationTests.cs": "79e2bfa8ca2be7a5ef8ee18c704bee3ad331ea36b06d0ebb55920ba202f9a6c9",
+    "tests/OregonTrailViewer.Tests/Core/Sf2StreamingTests.cs": "2529754ce940d1564565d93b17f0216c7686c205894d3151714c38602ad0792a",
+    "tests/OregonTrailViewer.Tests/Core/MidiSoundBankStreamingTests.cs": "a95891a7fb9853914375f25f1c795ed02098cdb939e66933167675c3dea07cde",
+    "tests/OregonTrailViewer.Tests/Core/MidiPublicationTestRenderer.cs": "4bfce3db3e77dd6f03b3fff05fce5850a1bd24c746bdb3e83da62c7442925fb8",
+    "tests/OregonTrailViewer.Tests/Core/MidiPlaybackFixture.cs": "76b18280cd0783efdbf1ea7791f8f40244f097891de1aa8d439ca8271e03acfc",
+    "tests/OregonTrailViewer.Tests/Core/Sf2StreamingFixture.cs": "a68b4e796cc84f586f1853d695d78d4dcb82b58bd791482e3e7c4c385db38a73",
+    "tests/OregonTrailViewer.Tests/Core/ResourceCaptureTestStream.cs": "fc81ffafa73aa09f554528c59d542c4f8713777e15decea4c7ffd672841ea8c9",
+    "tests/OregonTrailViewer.Tests/Core/MidiBatchBankFixture.cs": "1ade2a69b54698791295262e803bfa28af175dc4d7d1e9d2fc317f1f4b2c9d28",
+    "tests/OregonTrailViewer.Tests/Core/HeaderFixtures.cs": "5aa61d4319cc4e155a50c4437a5b85a6f2add20bf7a3926243bc030583cf0255",
+    "src/OregonTrailViewer/OregonTrailViewer.csproj": "30416b77a50e6b5d01711c5af1e31fc5a120aafed6d5a65bc34db2366593f842",
+    "tests/OregonTrailViewer.Tests/OregonTrailViewer.Tests.csproj": "e6df019648865c413872afe2f1da20d3ceb2a7a7a13593c11a73844753ddb671",
+    "tools/otassetaudit/otassetaudit.csproj": "9a58dcd8ddb5d02f3337266d985bfde3d4936fccc38e07de24373021abd187da",
+    "Directory.Build.props": "eec47bf466575a5c594fcc9d629eafd675d7c6b514703c13e701dc624e244e8c",
+    "Directory.Packages.props": "65feb009e9cd40c5cdfed5d914463e101b92609e9a43c2d84844f209dc166de4",
+    "OregonTrailViewer.slnx": "fb890d68fc96e72988b8372ed63e65ec107ca6ded263ac25a3173bc508fb3d9a",
+    "shared/Multitool.Shared/tools/scripts/Multitool.Build.psm1": "7413d5911477da739cce764b1a456d967f204f72a395275be83c628e5e08fb73"
+  },
+  "sourceHashesUnchangedAfterCheckpoint": true,
+  "inputFreeze": {
+    "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\otv-sf2-admission-20261018\\qualification-20261020-r2\\qualification-freeze.json",
+    "sha256": "3908f24d3f1d87c2efce05248c80a7340ce27368e980026de5e98d057b0f134e"
+  },
+  "tests": {
+    "tests": 60,
+    "passed": 60,
+    "failed": 0,
+    "skipped": 0,
+    "durationSeconds": 0.585,
+    "methods": 32,
+    "classes": 5,
+    "classCases": {
+      "OregonTrailViewer.Tests.Core.MidiStreamingTests": 8,
+      "OregonTrailViewer.Tests.Core.Sf2InputValidationTests": 31,
+      "OregonTrailViewer.Tests.Core.MidiSoundBankStreamingTests": 5,
+      "OregonTrailViewer.Tests.Core.Sf2StreamingTests": 7,
+      "OregonTrailViewer.Tests.Core.MidiPublicationTests": 9
+    },
+    "methodCases": {
+      "OregonTrailViewer.Tests.Core.Sf2InputValidationTests.HostileDeclaredSizesFailBeforePayloadReads": 13,
+      "OregonTrailViewer.Tests.Core.MidiStreamingTests.WriteWave_RenderFailureDoesNotFlushIncompleteOutput": 1,
+      "OregonTrailViewer.Tests.Core.Sf2InputValidationTests.ShortRootHeaderIsRejectedWithoutPayloadReads": 2,
+      "OregonTrailViewer.Tests.Core.Sf2StreamingTests.CancellationDuringPcmStopsAfterTheAcceptedWrite": 1,
+      "OregonTrailViewer.Tests.Core.Sf2InputValidationTests.InfoVersionRejectsWrongFixedLength": 2,
+      "OregonTrailViewer.Tests.Core.MidiSoundBankStreamingTests.AdmittedBankRetainsHashesAndSynthesisAfterSourceDeletion": 2,
+      "OregonTrailViewer.Tests.Core.MidiSoundBankStreamingTests.CanceledDlsConversionAndAdmissionCanBeRetried": 1,
+      "OregonTrailViewer.Tests.Core.Sf2InputValidationTests.MalformedBankRestoresNonzeroStartingPosition": 1,
+      "OregonTrailViewer.Tests.Core.MidiStreamingTests.WriteWave_CancellationDoesNotFlushIncompleteOutput": 1,
+      "OregonTrailViewer.Tests.Core.MidiStreamingTests.WriteWave_UsesBoundedBlocksAndCorrectFinalFrameCount": 1,
+      "OregonTrailViewer.Tests.Core.Sf2StreamingTests.CancellationBeforeWritingPreservesPrefixAndBorrowedStream": 1,
+      "OregonTrailViewer.Tests.Core.Sf2InputValidationTests.ChildCannotCrossParentEvenWhenPhysicalBytesExist": 4,
+      "OregonTrailViewer.Tests.Core.Sf2InputValidationTests.SamplePayloadRejectsOddByteLength": 1,
+      "OregonTrailViewer.Tests.Core.Sf2InputValidationTests.OriginalReadFailureRetainsIdentityPositionAndBorrowedOwnership": 1,
+      "OregonTrailViewer.Tests.Core.MidiPublicationTests.PreparedRendererPublishesLiteralPcmAndShortFinalBlock": 1,
+      "OregonTrailViewer.Tests.Core.Sf2InputValidationTests.ValidBankOnlyReadsHeadersAndRestoresNonzeroPosition": 2,
+      "OregonTrailViewer.Tests.Core.MidiStreamingTests.WriteWave_RejectsRiffOverflow": 1,
+      "OregonTrailViewer.Tests.Core.MidiPublicationTests.RenderCancellationKeepsPriorOutputAndOriginalToken": 1,
+      "OregonTrailViewer.Tests.Core.Sf2InputValidationTests.ActualSoundBankEntryRejectsMalformedInputBeforeDecoderPayloadReads": 3,
+      "OregonTrailViewer.Tests.Core.MidiPublicationTests.LateValidationCancellationKeepsExactSynchronousException": 1,
+      "OregonTrailViewer.Tests.Core.MidiStreamingTests.WriteWave_CancellationStopsBeforeTheNextBlock": 1,
+      "OregonTrailViewer.Tests.Core.MidiSoundBankStreamingTests.DlsStreamConversionPreservesPcmAndExactOutput": 2,
+      "OregonTrailViewer.Tests.Core.Sf2InputValidationTests.CancellationBetweenHeadersRetainsTokenAndRestoresPosition": 1,
+      "OregonTrailViewer.Tests.Core.MidiStreamingTests.Convert_ExplicitSf2RendersWithoutTheWindowsDefaultBank": 1,
+      "OregonTrailViewer.Tests.Core.MidiStreamingTests.WriteWave_CompleteOutputRetainsFlushBehavior": 2,
+      "OregonTrailViewer.Tests.Core.MidiPublicationTests.OrdinaryProducerFailureRetainsItemPolicy": 2,
+      "OregonTrailViewer.Tests.Core.MidiPublicationTests.FailedTemporaryDeletionRetainsBothCauses": 2,
+      "OregonTrailViewer.Tests.Core.MidiPublicationTests.MarkedFailurePreservesOriginalOwnerAndDoesNotPublish": 1,
+      "OregonTrailViewer.Tests.Core.MidiPublicationTests.PublicConversionPreservesCompleteOverwriteBytesAndPath": 1,
+      "OregonTrailViewer.Tests.Core.Sf2StreamingTests.DestinationIOExceptionPropagatesUnchangedAndLeavesStreamOpen": 1,
+      "OregonTrailViewer.Tests.Core.Sf2StreamingTests.BothApisMatchPredecessorAndBorrowForwardOnlyDestination": 4,
+      "OregonTrailViewer.Tests.Core.Sf2InputValidationTests.PreCanceledValidationRetainsTokenPositionAndBorrowedOwnership": 1
+    }
+  },
+  "builds": {
+    "portableTests": {
+      "warnings": 6,
+      "errors": 0,
+      "durationSeconds": 9.43,
+      "referencesBuilt": false
+    },
+    "windows": {
+      "warnings": 21,
+      "errors": 0,
+      "durationSeconds": 33.86
+    },
+    "diagnosticsInChangedFiles": []
+  },
+  "sourceCorrespondence": {
+    "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\otv-sf2-admission-20261018\\qualification-20261020-r2\\source-correspondence.json",
+    "sha256": "7d7adcded9a1ac1a548dcc8620d5a0ffc027b4d54b1c4513bb92b37bceb3b03e"
+  },
+  "sourceOccurrences": 13,
+  "retainedRuntimeSourceCorrespondence": {
+    "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\otv-sf2-admission-20261018\\qualification-20261020-r2\\retained-runtime-source-correspondence.json",
+    "sha256": "b61429a5af6e9d9792ec6617d75ee20c6a737eaa8407b29477af74893a62cf9e"
+  },
+  "retainedPortableProducerFiles": 12,
+  "executionReceipts": {
+    "portable-tests": {
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\otv-sf2-admission-20261018\\qualification-20261020-r2\\portable-tests-execution.json",
+      "sha256": "4073da4c4e3421a2567c047eb4063c952211a238832d0941af02bb1a5f01dd3f"
+    },
+    "tests": {
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\otv-sf2-admission-20261018\\qualification-20261020-r2\\tests-execution.json",
+      "sha256": "43b3a8ac3e99d6130da25ad485b7c060fddf51e6a7b27d532fa691c291de2ea0"
+    },
+    "windows": {
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\otv-sf2-admission-20261018\\qualification-20261020-r2\\windows-execution.json",
+      "sha256": "0f907eafc1c357002ae5ccaaa58b8bf5dbcd9c9798fd3f30d54dbd32d5aad829"
+    },
+    "bind": {
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\otv-sf2-admission-20261018\\qualification-20261020-r2\\bind-execution.json",
+      "sha256": "278795909ebdb07b7a28a8ca7129b3eb943dd4a7fbef14f16dfa531e97d8440b"
+    }
+  },
+  "originalFailedBuild": {
+    "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\otv-sf2-admission-20261018\\qualification-20261020\\portable-tests-execution.json",
+    "sha256": "cf898938e48d97e0810aab23b1113f4bede54be4181b22d0f49d9529d4b1ba1e"
+  },
+  "testRepair": {
+    "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\otv-sf2-admission-20261018\\qualification-20261020-r2\\test-change-addendum.json",
+    "sha256": "3bb1d49a822c53bef5a6f55df65f0b80621ce603664fe1b71c1f64f751a20581"
+  },
+  "postBuildWinUiReview": {
+    "introducedIssues": [],
+    "scope": "Core conversion and test changes only; no XAML, binding, control, localization or layout change."
+  },
+  "unchangedDependencies": "ImageSharp and all25 committed locks retained. Existing dependency advisories and unrelated thumbnail test diagnostic remain.",
+  "remaining": [
+    "native GUI/playback/listening",
+    "real-game corpus/fidelity",
+    "global callable/quality/licensing audit",
+    "cross-platform publication",
+    "whole application migration",
+    "release readiness"
+  ],
+  "releaseReady": false
+}
