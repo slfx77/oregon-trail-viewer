@@ -21,7 +21,8 @@ public static class MidiToWavConverter
     /// <param name="cache">The caller-selected bank cache.</param>
     /// <returns>The original single-item conversion result.</returns>
     internal static ConversionResult Convert(ScanNode node, string outputRoot, SoundFontCache cache) =>
-        ConvertCore(node, outputRoot, () => new SoundFont(cache.GetOrCreate()), default);
+        ConvertCore(node, outputRoot,
+            () => MidiSoundBank.Load(new MidiRenderOptions(SoundFontPath: cache.GetOrCreate()), long.MaxValue, default).Bank, default);
 
     /// <summary>Renders with an explicit SF2 or DLS bank; cancellation leaves no incomplete WAV.</summary>
     public static ConversionResult Convert(ScanNode node, string outputRoot, MidiRenderOptions options,
@@ -150,6 +151,13 @@ public static class MidiToWavConverter
     }
 
     /// <summary>Streams interleaved PCM while retaining at most one block of rendered samples.</summary>
+    /// <param name="stream">The borrowed writable output, flushed only after every requested frame succeeds.</param>
+    /// <param name="renderer">The independently positioned renderer whose state advances in bounded blocks.</param>
+    /// <param name="frames">The nonnegative frame count whose complete payload fits the RIFF size field.</param>
+    /// <param name="cancellationToken">Cancels synthesis and writes while preserving the caller's token.</param>
+    /// <exception cref="ArgumentOutOfRangeException">The requested frame count exceeds the RIFF bounds.</exception>
+    /// <exception cref="OperationCanceledException">The caller cancels before generation completes.</exception>
+    /// <remarks>Incomplete output remains with the publication owner; it is not flushed after a producer failure.</remarks>
     internal static void WriteWave(Stream stream, IAudioRenderer renderer, long frames, CancellationToken cancellationToken)
     {
         if (frames < 0 || frames > (uint.MaxValue - 36L) / 4) throw new ArgumentOutOfRangeException(nameof(frames));
@@ -167,7 +175,7 @@ public static class MidiToWavConverter
         finally
         {
             source.DisposeAsync().AsTask().GetAwaiter().GetResult();
-            stream.Flush();
         }
+        stream.Flush();
     }
 }
