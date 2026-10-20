@@ -37,9 +37,9 @@ public sealed class Sf2InputValidationTests
         Assert.True(input.BytesRead > 0);
     }
 
-    /// <summary>Encoded negative or huge extents cannot authorize a payload allocation or read.</summary>
+    /// <summary>Negative, huge or partial-record extents cannot authorize a payload allocation or read.</summary>
     /// <param name="identifier">The exact root, INFO list or original leaf to corrupt.</param>
-    /// <param name="declaredSize">The hostile signed length, unrelated to the tiny physical fixture.</param>
+    /// <param name="declaredSize">The hostile signed length or incomplete fixed-record size.</param>
     [Theory]
     [InlineData("RIFF", -1)]
     [InlineData("RIFF", int.MaxValue)]
@@ -49,19 +49,14 @@ public sealed class Sf2InputValidationTests
     [InlineData("smpl", int.MaxValue)]
     [InlineData("INAM", int.MaxValue)]
     [InlineData("phdr", int.MaxValue)]
+    [InlineData("phdr", 37)]
+    [InlineData("pbag", 3)]
+    [InlineData("pmod", 9)]
+    [InlineData("inst", 21)]
+    [InlineData("shdr", 45)]
     public void HostileDeclaredSizesFailBeforePayloadReads(string identifier, int declaredSize)
     {
-        var bytes = Sf2Writer.Write(Sf2StreamingFixture.Create("minimal"));
-        var headers = Headers(bytes);
-        SetSize(bytes, identifier, declaredSize);
-        using var input = new Sf2HeaderProbeStream(bytes, headers);
-
-        Assert.Throws<InvalidDataException>(() =>
-            Sf2InputValidation.Validate(input, TestContext.Current.CancellationToken));
-
-        Assert.Equal(0L, input.Position);
-        Assert.False(input.WasDisposed);
-        AssertHeaderOnly(input);
+        AssertRejectedLeaf(identifier, declaredSize);
     }
 
     /// <summary>A child cannot borrow physically present bytes from beyond its encoded parent extent.</summary>
@@ -114,20 +109,6 @@ public sealed class Sf2InputValidationTests
         AssertRejectedLeaf("smpl", 3);
     }
 
-    /// <summary>Each independently sized pdta record family rejects a partial record before reading its content.</summary>
-    /// <param name="identifier">The original preset, bag, modulation, instrument or sample-header leaf.</param>
-    /// <param name="declaredSize">One byte less than its independently specified record width.</param>
-    [Theory]
-    [InlineData("phdr", 37)]
-    [InlineData("pbag", 3)]
-    [InlineData("pmod", 9)]
-    [InlineData("inst", 21)]
-    [InlineData("shdr", 45)]
-    public void PartialPdtaRecordsAreRejectedBeforePayloadReads(string identifier, int declaredSize)
-    {
-        AssertRejectedLeaf(identifier, declaredSize);
-    }
-
     /// <summary>Truncated RIFF headers cannot enter a chunk walk or an allocating decoder.</summary>
     /// <param name="length">A physical prefix shorter than the complete twelve-byte RIFF header.</param>
     [Theory]
@@ -135,7 +116,8 @@ public sealed class Sf2InputValidationTests
     [InlineData(11)]
     public void ShortRootHeaderIsRejectedWithoutPayloadReads(int length)
     {
-        var bytes = "RIFF\x04\0\0\0sfbk"u8.ToArray()[..length];
+        ReadOnlySpan<byte> header = "RIFF\x04\0\0\0sfbk"u8;
+        var bytes = header[..length].ToArray();
         using var input = new Sf2HeaderProbeStream(bytes, [(0, 12)]);
 
         Assert.Throws<InvalidDataException>(() =>
