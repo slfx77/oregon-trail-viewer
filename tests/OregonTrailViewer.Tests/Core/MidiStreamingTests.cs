@@ -75,6 +75,74 @@ public sealed class MidiStreamingTests
         Assert.Equal(0, output.Length);
     }
 
+    /// <summary>A failed renderer retains its exact original error without flushing incomplete borrowed output.</summary>
+    [Fact]
+    public void WriteWave_RenderFailureDoesNotFlushIncompleteOutput()
+    {
+        var original = new InvalidDataException("Original MIDI renderer failure.");
+        using var output = new BorrowedWriteTestStream
+        {
+            BeforeFlush = static () => throw new IOException("Incomplete output must not be flushed.")
+        };
+        var renderer = new MidiPublicationTestRenderer(_ => throw original);
+
+        var failure = Assert.Throws<InvalidDataException>(() =>
+            MidiToWavConverter.WriteWave(output, renderer, 5000, TestContext.Current.CancellationToken));
+
+        Assert.Same(original, failure);
+        Assert.Single(renderer.Blocks);
+        Assert.Equal(44L, output.AcceptedBytes);
+        Assert.Equal(0, output.FlushCalls);
+        Assert.False(output.WasDisposed);
+    }
+
+    /// <summary>Cancellation during a real PCM block retains its token without a secondary flush failure.</summary>
+    /// <returns>Completion after the cancellation callbacks from the renderer have drained.</returns>
+    [Fact]
+    public async Task WriteWave_CancellationDoesNotFlushIncompleteOutput()
+    {
+        using var canceled = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        using var output = new BorrowedWriteTestStream
+        {
+            BeforeFlush = static () => throw new IOException("Canceled output must not be flushed.")
+        };
+        Task? cancellation = null;
+        var renderer = new MidiPublicationTestRenderer(_ => cancellation ??= canceled.CancelAsync());
+
+        var failure = Assert.Throws<OperationCanceledException>(() =>
+            MidiToWavConverter.WriteWave(output, renderer, 5000, canceled.Token));
+
+        Assert.NotNull(cancellation);
+        await cancellation;
+        Assert.Equal(canceled.Token, failure.CancellationToken);
+        Assert.Single(renderer.Blocks);
+        Assert.Equal(44L, output.AcceptedBytes);
+        Assert.Equal(0, output.FlushCalls);
+        Assert.False(output.WasDisposed);
+    }
+
+    /// <summary>Complete output still receives its original flush and reports any flush failure without taking ownership.</summary>
+    /// <param name="failFlush">Whether the caller's final flush throws its own exact I/O error.</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void WriteWave_CompleteOutputRetainsFlushBehavior(bool failFlush)
+    {
+        var original = new IOException("Original completed-output flush failure.");
+        using var output = new BorrowedWriteTestStream();
+        if (failFlush) output.BeforeFlush = () => throw original;
+        var renderer = new MidiPublicationTestRenderer();
+
+        var failure = Record.Exception(() =>
+            MidiToWavConverter.WriteWave(output, renderer, 2, TestContext.Current.CancellationToken));
+
+        if (failFlush) Assert.Same(original, failure);
+        else Assert.Null(failure);
+        Assert.Equal(52L, output.AcceptedBytes);
+        Assert.Equal(1, output.FlushCalls);
+        Assert.False(output.WasDisposed);
+    }
+
     private sealed class TestRenderer(CancellationTokenSource? canceled = null) : IAudioRenderer
     {
         public List<int> Blocks { get; } = [];

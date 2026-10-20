@@ -1,6 +1,7 @@
 using MeltySynth;
 using OregonTrailViewer.Core.Converters;
 using OregonTrailViewer.Core.Dls;
+using OregonTrailViewer.Core.Sf2;
 using Slfx77.Multitool.Core.IO;
 
 namespace OregonTrailViewer.Core.Playback;
@@ -89,6 +90,22 @@ internal sealed class MidiSoundBank
         }
     }
 
+    /// <summary>Checks encoded chunk extents before invoking the allocating SoundFont parser on a borrowed input.</summary>
+    /// <param name="source">A readable, seekable admitted bank, retained by its caller through parsing.</param>
+    /// <param name="cancellationToken">Cancels validation and is checked around synchronous parsing.</param>
+    /// <returns>The private decoded bank after all parser reads complete.</returns>
+    /// <exception cref="InvalidDataException">The encoded structure or bank contents are invalid.</exception>
+    /// <exception cref="OperationCanceledException">The caller cancels admission or parsing.</exception>
+    /// <remarks>The input stays open. Validation reads only headers; the parser still owns decoded sample and record allocations.</remarks>
+    internal static SoundFont ReadSoundFont(Stream source, CancellationToken cancellationToken)
+    {
+        Sf2InputValidation.Validate(source, cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        var bank = new SoundFont(source);
+        cancellationToken.ThrowIfCancellationRequested();
+        return bank;
+    }
+
     /// <summary>Copies one read-shared handle and closes it before any bank parser can run.</summary>
     /// <param name="path">The selected original SF2, DLS or resolved default SF2 path.</param>
     /// <param name="maximumBytes">The maximum encoded input size accepted by the caller.</param>
@@ -125,8 +142,7 @@ internal sealed class MidiSoundBank
         using var source = new BorrowedReadOnlyRangeStream(snapshot.Stream, 0, snapshot.Length, token);
         if (!isDls)
         {
-            var bank = new SoundFont(source);
-            token.ThrowIfCancellationRequested();
+            var bank = ReadSoundFont(source, token);
             return new MidiSoundBank(bank, snapshot.Sha256, snapshot.Sha256, false);
         }
         var dls = DownloadableSounds.Parse(source, token);
@@ -138,8 +154,7 @@ internal sealed class MidiSoundBank
             SoundFont convertedBank;
             using (var soundFontSource = new BorrowedReadOnlyRangeStream(converted.Stream, 0, converted.Length, token))
             {
-                convertedBank = new SoundFont(soundFontSource);
-                token.ThrowIfCancellationRequested();
+                convertedBank = ReadSoundFont(soundFontSource, token);
             }
             converted.Dispose();
             token.ThrowIfCancellationRequested();

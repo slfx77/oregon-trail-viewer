@@ -15,6 +15,9 @@ internal sealed class BorrowedWriteTestStream : Stream
     /// <summary>Gets or sets the synchronous observation after each accepted nonempty write.</summary>
     internal Action<BorrowedWriteTestStream>? AfterWrite { get; set; }
 
+    /// <summary>Gets or sets an optional original failure injected when a borrower attempts to flush.</summary>
+    internal Action? BeforeFlush { get; set; }
+
     /// <summary>Gets the largest individual write supplied by the writer.</summary>
     internal int MaximumWrite { get; private set; }
 
@@ -69,6 +72,7 @@ internal sealed class BorrowedWriteTestStream : Stream
     public override void Flush()
     {
         FlushCalls++;
+        BeforeFlush?.Invoke();
         _bytes.Flush();
     }
 
