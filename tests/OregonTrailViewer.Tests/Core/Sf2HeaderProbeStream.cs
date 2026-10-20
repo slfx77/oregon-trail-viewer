@@ -67,12 +67,13 @@ internal sealed class Sf2HeaderProbeStream : Stream
     public override int Read(Span<byte> buffer)
     {
         ReadCalls++;
-        MaximumRead = Math.Max(MaximumRead, buffer.Length);
-        if (buffer.Length > 12)
+        var requestedLength = buffer.Length;
+        MaximumRead = Math.Max(MaximumRead, requestedLength);
+        if (requestedLength > 12)
             throw new InvalidOperationException("SF2 admission requested more than one bounded header.");
         var start = Position;
-        if (buffer.Length != 0 && !_headers.Any(header =>
-                start >= header.Start && start + buffer.Length <= header.Start + header.Length))
+        if (requestedLength != 0 && !_headers.Any(header =>
+                start >= header.Start && start + requestedLength <= header.Start + header.Length))
         {
             PayloadReadAttempts++;
             throw new InvalidOperationException("SF2 admission attempted to read a payload.");
