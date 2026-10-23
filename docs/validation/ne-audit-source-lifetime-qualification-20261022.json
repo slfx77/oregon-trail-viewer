@@ -1,0 +1,846 @@
+{
+  "schemaVersion": 1,
+  "recordedUtc": "2026-10-23T03:41:21.621106+00:00",
+  "status": "PASSED_COMPONENT_QUALIFICATION",
+  "scope": "OTV audit original-input lifetime, existing captured module/borrowed exports and ordered failure retirement. Synthetic saved PNG/CSV evidence, not full application acceptance.",
+  "baseCommit": "19e489a2be5a1922275c284f4f41b156e66a6242",
+  "branch": "main",
+  "recordedAndCleanSharedPin": "5fe04772fa18a6a6456fd4b0d5e114654bf9fdef",
+  "planSha256": "579945466f4f7d3830d1da5ae80e867e7fa75613b166b2a2fe221b51cd8e74e5",
+  "preparationSha256": "66b90ad818327fdc892702dc74fe4ee324446cb246cc5e6a1122dd9334d84671",
+  "grantSha256": "3b3de7826050a2a646536fe6358c2e051828d8078d3c9e56fc18781947d2385b",
+  "deadlineUtc": "2026-10-23T03:48:13.451493+00:00",
+  "sourceBindings": [
+    {
+      "path": "src/OregonTrailViewer/Core/ResourceContainer.cs",
+      "bytes": 13634,
+      "sha256": "d7ef3d5fe0543fa92b505d18b6abcd1fca8dd3a83de77b207ca89c57ab89a7ba"
+    },
+    {
+      "path": "src/OregonTrailViewer/Core/Converters/RawBitmapConverter.cs",
+      "bytes": 9401,
+      "sha256": "028b98a399f2654d5caea83189eb1f3af7afc9a2e81126d3238ce9bf45790d21"
+    },
+    {
+      "path": "src/OregonTrailViewer/Core/Converters/RawBitmapManifestWriter.cs",
+      "bytes": 15490,
+      "sha256": "f1fb2c7f9fbdda07aa2ae8ee4ce82ee13e5c69c68e1484314155af01c1ebd7a4"
+    },
+    {
+      "path": "tools/otassetaudit/Program.cs",
+      "bytes": 45419,
+      "sha256": "ee42878fc610abe36dc3f01003c6b8559287f70e9701329d85d5c489b3650f09"
+    },
+    {
+      "path": "tests/OregonTrailViewer.Tests/Core/ResourceContainerBorrowedInputTests.cs",
+      "bytes": 7378,
+      "sha256": "878bb8377a715df6784d94480ab744b703a19c67181808dba81f95d7bdc641b3"
+    },
+    {
+      "path": "tests/OregonTrailViewer.Tests/Core/AssetAuditSourceLifetimeTests.cs",
+      "bytes": 13098,
+      "sha256": "46dd62114352cd19162143cd4123c2a5adc45c02de54caeb5e29b6ce630f0bae"
+    },
+    {
+      "path": "tests/OregonTrailViewer.Tests/Core/AuditInputTestStream.cs",
+      "bytes": 1023,
+      "sha256": "a80fad2ffdcfcd2b33d02943c3874727c12799f5cc187922a3c2f259cef89414"
+    },
+    {
+      "path": "tests/OregonTrailViewer.Tests/Core/ResourceInputCleanupTests.cs",
+      "bytes": 3572,
+      "sha256": "104bb37b7e09f6c67c424e3d41f1e73d4f7df2db985f2f57e7c46c4ca744c23e"
+    }
+  ],
+  "builds": [
+    {
+      "name": "portable-full",
+      "framework": "net10.0",
+      "warnings": 5,
+      "errors": 0,
+      "compilerElapsed": "00:00:14.34",
+      "changedSourceFindings": 0,
+      "fullAnalyzers": true,
+      "buildProjectReferences": false,
+      "evidenceRevision": 2,
+      "retainedWithoutRebuild": true
+    },
+    {
+      "name": "audit-full",
+      "framework": "net10.0",
+      "warnings": 5,
+      "errors": 0,
+      "compilerElapsed": "00:00:04.30",
+      "changedSourceFindings": 0,
+      "fullAnalyzers": true,
+      "buildProjectReferences": false,
+      "evidenceRevision": 2,
+      "retainedWithoutRebuild": true
+    },
+    {
+      "name": "tests-full",
+      "framework": "net10.0",
+      "warnings": 6,
+      "errors": 0,
+      "compilerElapsed": "00:00:28.75",
+      "changedSourceFindings": 0,
+      "fullAnalyzers": true,
+      "buildProjectReferences": false,
+      "evidenceRevision": 3,
+      "retainedWithoutRebuild": false
+    },
+    {
+      "name": "windows-full",
+      "framework": "net10.0-windows10.0.19041.0",
+      "warnings": 20,
+      "errors": 0,
+      "compilerElapsed": "00:00:49.80",
+      "changedSourceFindings": 0,
+      "fullAnalyzers": true,
+      "buildProjectReferences": false,
+      "evidenceRevision": 3,
+      "retainedWithoutRebuild": false
+    }
+  ],
+  "bindings": [
+    {
+      "name": "portable-full",
+      "verifiedSourceFiles": 95,
+      "assemblySha256": "C4EE66F2D7C4F21F547C6CD1635584999C1C9A50A5BFF19CB5521B609DC8A706",
+      "pdbSha256": "949E7E65B28529014977B71D9BEA89620E3FA0935D442F0EC7956D430033C883",
+      "requiredSourceCount": 5,
+      "receipt": {
+        "path": "TestOutput/ne-audit-source-lifetime-20261022/qualification-r3/portable-full-binding.json",
+        "bytes": 1364,
+        "sha256": "2069f3a9799c04db99dba88e526eaae74933228d555a32f32d579194fbe933ba"
+      }
+    },
+    {
+      "name": "audit-full",
+      "verifiedSourceFiles": 4,
+      "assemblySha256": "C875A3DA794D00D531E06968EC7FD902B25BAFB7E11536F175FD2A65A862E7DB",
+      "pdbSha256": "27E4F2F072C033329846FAE22CD74EC94F926D90B9BCF678661CF75906B0C619",
+      "requiredSourceCount": 1,
+      "receipt": {
+        "path": "TestOutput/ne-audit-source-lifetime-20261022/qualification-r3/audit-full-binding.json",
+        "bytes": 522,
+        "sha256": "ed0f7798fa9b831fe1d3619b43bcb487d3eb895bb6d951ef3adf71121f359fe1"
+      }
+    },
+    {
+      "name": "tests-full",
+      "verifiedSourceFiles": 108,
+      "assemblySha256": "65DF4001BDB63BBB5006DEE43F861851B100033CF023FA93CFDDBEABBE71F1C6",
+      "pdbSha256": "3B9088F881F940CBC5581827F68552D87FEB9C81CA533A2EB1A0521FFFF9CA51",
+      "requiredSourceCount": 20,
+      "receipt": {
+        "path": "TestOutput/ne-audit-source-lifetime-20261022/qualification-r3/tests-full-binding.json",
+        "bytes": 4621,
+        "sha256": "0a8a476970cff828b1fa97dd2c348d708c275e87967451d3aeef648dcb44b964"
+      }
+    },
+    {
+      "name": "windows-full",
+      "verifiedSourceFiles": 126,
+      "assemblySha256": "C30224634D7F7B55D9C2F8990D0A0FBFE996E20CC34F244AF3D0F752DD7D8BDB",
+      "pdbSha256": "58829A543476058AE2F01BEB9538C9CAA4A99A5F3DA0BC26CA9D557944893E58",
+      "requiredSourceCount": 5,
+      "receipt": {
+        "path": "TestOutput/ne-audit-source-lifetime-20261022/qualification-r3/windows-full-binding.json",
+        "bytes": 1394,
+        "sha256": "261ca830fc9edf842d7b846e8c0db0f21c13d6cd2e5deeaae30ac8979825a7d3"
+      }
+    },
+    {
+      "name": "retained-Slfx77.Multitool.Core",
+      "verifiedSourceFiles": 902,
+      "assemblySha256": "9323D20A6900188B7DA98E6795F1B41D4FA3961C27317120BA61055F242BDF46",
+      "pdbSha256": "BA1E50C237F292558ABB03DE2116D5E88FB4B26907078F5B6C7EC556B561AC79",
+      "requiredSourceCount": 0,
+      "receipt": {
+        "path": "TestOutput/ne-audit-source-lifetime-20261022/qualification-r3/retained-Slfx77.Multitool.Core-binding.json",
+        "bytes": 385,
+        "sha256": "5bad069f2e6412a6ec13c518003289ab93720440fcf766128518e138177117a5"
+      }
+    },
+    {
+      "name": "retained-Slfx77.Multitool.Media",
+      "verifiedSourceFiles": 414,
+      "assemblySha256": "E078618F3E06822CFE7F45954C627EDAFD70E9C760D16BCB22EB306661B8A142",
+      "pdbSha256": "51C92D3AD31274AAC8CDCB0C5126A35B6518C6CFCB696A343D837048E8FFA181",
+      "requiredSourceCount": 0,
+      "receipt": {
+        "path": "TestOutput/ne-audit-source-lifetime-20261022/qualification-r3/retained-Slfx77.Multitool.Media-binding.json",
+        "bytes": 387,
+        "sha256": "c4a9b423c312f29263e07f27685f9c90aec16c66951ee3d27a58acf8d68c121c"
+      }
+    },
+    {
+      "name": "retained-Slfx77.Multitool.Media.Processing",
+      "verifiedSourceFiles": 44,
+      "assemblySha256": "F7C78EE6DE574C287A56562A0D98B8638060F7D93239B5A47875159C7E35513C",
+      "pdbSha256": "BFD9C2433F434E77F73EFC0CBA56FC85ED396258F34B5229BD1E1BC341F30048",
+      "requiredSourceCount": 0,
+      "receipt": {
+        "path": "TestOutput/ne-audit-source-lifetime-20261022/qualification-r3/retained-Slfx77.Multitool.Media.Processing-binding.json",
+        "bytes": 408,
+        "sha256": "6a95df8b88f3c940e0085445287777db597b92ed865fc7ef46ba8583202c27f9"
+      }
+    },
+    {
+      "name": "retained-SharpGLTF.Core",
+      "verifiedSourceFiles": 259,
+      "assemblySha256": "D5B2DB4368FF9519B7CC7A9DB542D559B92596EAD62287877D14325DD3A79605",
+      "pdbSha256": "164E27588C6EEE7E4416A5ED5CBC76CDBAB8A14DA3155170C322799C2758B6ED",
+      "requiredSourceCount": 0,
+      "receipt": {
+        "path": "TestOutput/ne-audit-source-lifetime-20261022/qualification-r3/retained-SharpGLTF.Core-binding.json",
+        "bytes": 374,
+        "sha256": "d0520f254b362acaba20289f4b02d1ac61853085d2f392a370194bb5a5ffe448"
+      }
+    },
+    {
+      "name": "retained-Slfx77.Multitool.WinUI",
+      "verifiedSourceFiles": 237,
+      "assemblySha256": "0DC4E7A7513E5DD82791A391C5AC11A67202DDF4F346B37DFAA7CF26C551F6F3",
+      "pdbSha256": "E4D80092FEA347081D8EC21DDA077B363A70A921C3A07E90D9D22C0EB6A2F6E1",
+      "requiredSourceCount": 0,
+      "receipt": {
+        "path": "TestOutput/ne-audit-source-lifetime-20261022/qualification-r3/retained-Slfx77.Multitool.WinUI-binding.json",
+        "bytes": 407,
+        "sha256": "2514a4fb3967d1c730bafc8febf9c1c0ee5051b35da18a00116448437e46ee3e"
+      }
+    }
+  ],
+  "tests": {
+    "cases": 160,
+    "methods": 103,
+    "newCases": 29,
+    "newMethods": 16,
+    "failed": 0,
+    "skipped": 0,
+    "countsByType": {
+      "OregonTrailViewer.Tests.Core.AssetAuditImageLanguageTests": 11,
+      "OregonTrailViewer.Tests.Core.AssetAuditNeMetadataTests": 3,
+      "OregonTrailViewer.Tests.Core.AssetAuditOutputTests": 9,
+      "OregonTrailViewer.Tests.Core.AssetAuditSourceLifetimeTests": 10,
+      "OregonTrailViewer.Tests.Core.AssetExtractionStagingTests": 5,
+      "OregonTrailViewer.Tests.Core.NeResourceMetadataTests": 16,
+      "OregonTrailViewer.Tests.Core.NeResourcesTests": 6,
+      "OregonTrailViewer.Tests.Core.NeSegmentMetadataTests": 5,
+      "OregonTrailViewer.Tests.Core.OregonResourceSnapshotTests": 8,
+      "OregonTrailViewer.Tests.Core.PeResourceMetadataTests": 10,
+      "OregonTrailViewer.Tests.Core.PortableCliSourceRetirementTests": 6,
+      "OregonTrailViewer.Tests.Core.PreparedResourceImageTests": 13,
+      "OregonTrailViewer.Tests.Core.ResourceCaptureBudgetTests": 4,
+      "OregonTrailViewer.Tests.Core.ResourceCaptureTests": 6,
+      "OregonTrailViewer.Tests.Core.ResourceContainerBorrowedInputTests": 16,
+      "OregonTrailViewer.Tests.Core.ResourceInputCleanupTests": 3,
+      "OregonTrailViewer.Tests.Core.ResourceReadStreamTests": 7,
+      "OregonTrailViewer.Tests.Core.SelectedResourceCaptureTests": 22
+    },
+    "oracleScope": "One owning input admission; actual saved CSV and PNG readback after original replacement/deletion. Exact numeric67x25/named300x177 dimensions and independently specified German/English palette pixels. Fragmented reads, cursor/lifetime, error/token identity, partial rows and single/multiple failed-owner retry regressions. Private fixture outputs retired; no corpus/media copies."
+  },
+  "execution": {
+    "attempts": [
+      {
+        "revision": 1,
+        "passed": false,
+        "failure": "RuntimeError('Changed-source diagnostics require review')",
+        "startedUtc": "2026-10-23T03:33:19.820982+00:00",
+        "finishedUtc": "2026-10-23T03:33:44.260854+00:00",
+        "callerCount": 1,
+        "record": {
+          "path": "TestOutput/ne-audit-source-lifetime-20261022/qualification-r1/qualification.json",
+          "bytes": 2099,
+          "sha256": "be2eaff03082ccee8bce9959b54df356b414550ffb4f67bf5a4e5ea33c65eef0"
+        }
+      },
+      {
+        "revision": 2,
+        "passed": false,
+        "failure": "RuntimeError('Changed-source diagnostics require review')",
+        "startedUtc": "2026-10-23T03:34:56.454704+00:00",
+        "finishedUtc": "2026-10-23T03:36:01.093731+00:00",
+        "callerCount": 5,
+        "record": {
+          "path": "TestOutput/ne-audit-source-lifetime-20261022/qualification-r2/qualification.json",
+          "bytes": 6169,
+          "sha256": "db52db9822ee5dd8123153b232a8ab150f484f65a1eb72fd0103a0713e653b2d"
+        }
+      },
+      {
+        "revision": 3,
+        "passed": true,
+        "failure": null,
+        "startedUtc": "2026-10-23T03:37:09.454232+00:00",
+        "finishedUtc": "2026-10-23T03:39:31.967738+00:00",
+        "callerCount": 12,
+        "record": {
+          "path": "TestOutput/ne-audit-source-lifetime-20261022/qualification-r3/qualification.json",
+          "bytes": 10101,
+          "sha256": "8d9de4e225010fa713279830b5fc7d38853ed9422e6fd1957824ddb2e0f7d8a3"
+        }
+      }
+    ],
+    "allPhaseCallersTerminal": 18,
+    "allOutputsClosed": true,
+    "timeouts": 0,
+    "cleanupFailures": 0,
+    "testLeaseReleased": true,
+    "callerPids": [
+      109476,
+      113576,
+      118052,
+      13868,
+      94796,
+      59964,
+      119848,
+      85688,
+      115420,
+      89100,
+      87056,
+      105708,
+      104060,
+      114284,
+      103920,
+      113528,
+      102556,
+      107008
+    ],
+    "startedUtc": "2026-10-23T03:33:19.820982+00:00",
+    "finishedUtc": "2026-10-23T03:39:31.967738+00:00",
+    "originalReservationExtended": false,
+    "desktopNativeCorpusOrWslStarted": false
+  },
+  "retainedDependencyProducts": {
+    "C:\\dev\\Multitool\\OTWINRe\\shared\\Multitool.Shared\\src\\Slfx77.Multitool.Core\\bin\\Release\\net10.0\\Slfx77.Multitool.Core.dll": "9323d20a6900188b7da98e6795f1b41d4fa3961c27317120ba61055f242bdf46",
+    "C:\\dev\\Multitool\\OTWINRe\\shared\\Multitool.Shared\\src\\Slfx77.Multitool.Core\\bin\\Release\\net10.0\\Slfx77.Multitool.Core.pdb": "ba1e50c237f292558abb03de2116d5e88fb4b26907078f5b6c7ec556b561ac79",
+    "C:\\dev\\Multitool\\OTWINRe\\shared\\Multitool.Shared\\src\\Slfx77.Multitool.Media\\bin\\Release\\net10.0\\Slfx77.Multitool.Media.dll": "e078618f3e06822cfe7f45954c627edafd70e9c760d16bcb22eb306661b8a142",
+    "C:\\dev\\Multitool\\OTWINRe\\shared\\Multitool.Shared\\src\\Slfx77.Multitool.Media\\bin\\Release\\net10.0\\Slfx77.Multitool.Media.pdb": "51c92d3ad31274aac8cdcb0c5126a35b6518c6cfcb696a343d837048e8ffa181",
+    "C:\\dev\\Multitool\\OTWINRe\\shared\\Multitool.Shared\\src\\Slfx77.Multitool.Media.Processing\\bin\\Release\\net10.0\\Slfx77.Multitool.Media.Processing.dll": "f7c78ee6de574c287a56562a0d98b8638060f7d93239b5a47875159c7e35513c",
+    "C:\\dev\\Multitool\\OTWINRe\\shared\\Multitool.Shared\\src\\Slfx77.Multitool.Media.Processing\\bin\\Release\\net10.0\\Slfx77.Multitool.Media.Processing.pdb": "bfd9c2433f434e77f73efc0cba56fc85ed396258f34b5229bd1e1bc341f30048",
+    "C:\\dev\\Multitool\\OTWINRe\\shared\\Multitool.Shared\\third_party\\SharpGLTF\\bin\\Release\\net10.0\\SharpGLTF.Core.dll": "d5b2db4368ff9519b7cc7a9db542d559b92596ead62287877d14325dd3a79605",
+    "C:\\dev\\Multitool\\OTWINRe\\shared\\Multitool.Shared\\third_party\\SharpGLTF\\bin\\Release\\net10.0\\SharpGLTF.Core.pdb": "164e27588c6eee7e4416a5ed5cbc76cdbab8a14da3155170c322799c2758b6ed",
+    "C:\\dev\\Multitool\\OTWINRe\\shared\\Multitool.Shared\\src\\Slfx77.Multitool.WinUI\\bin\\Release\\net10.0-windows10.0.19041.0\\Slfx77.Multitool.WinUI.dll": "0dc4e7a7513e5dd82791a391c5ac11a67202ddf4f346b37dfaa7cf26c551f6f3",
+    "C:\\dev\\Multitool\\OTWINRe\\shared\\Multitool.Shared\\src\\Slfx77.Multitool.WinUI\\bin\\Release\\net10.0-windows10.0.19041.0\\Slfx77.Multitool.WinUI.pdb": "e4d80092fea347081d8ec21dda077b363a70a921c3a07e90d9d22c0eb6a2f6e1"
+  },
+  "retainedCurrentProducers": {
+    "C:\\dev\\Multitool\\OTWINRe\\src\\OregonTrailViewer\\bin\\Release\\net10.0\\OregonTrailViewer.dll": "c4ee66f2d7c4f21f547c6cd1635584999c1c9a50a5bff19cb5521b609dc8a706",
+    "C:\\dev\\Multitool\\OTWINRe\\src\\OregonTrailViewer\\bin\\Release\\net10.0\\OregonTrailViewer.pdb": "949e7e65b28529014977b71d9bea89620e3fa0935d442f0ec7956d430033c883",
+    "C:\\dev\\Multitool\\OTWINRe\\tools\\otassetaudit\\bin\\Release\\net10.0\\otassetaudit.dll": "c875a3da794d00d531e06968ec7fd902b25bafb7e11536f175fd2a65a862e7db",
+    "C:\\dev\\Multitool\\OTWINRe\\tools\\otassetaudit\\bin\\Release\\net10.0\\otassetaudit.pdb": "27e4f2f072c033329846fae22cd74ec94f926d90b9bcf678661cf75906b0c619"
+  },
+  "deployedProductsMatched": [
+    {
+      "producer": "C:\\dev\\Multitool\\OTWINRe\\src\\OregonTrailViewer\\bin\\Release\\net10.0\\OregonTrailViewer.dll",
+      "executed": "C:\\dev\\Multitool\\OTWINRe\\tests\\OregonTrailViewer.Tests\\bin\\Release\\net10.0\\OregonTrailViewer.dll",
+      "sha256": "c4ee66f2d7c4f21f547c6cd1635584999c1c9a50a5bff19cb5521b609dc8a706"
+    },
+    {
+      "producer": "C:\\dev\\Multitool\\OTWINRe\\src\\OregonTrailViewer\\bin\\Release\\net10.0\\OregonTrailViewer.pdb",
+      "executed": "C:\\dev\\Multitool\\OTWINRe\\tests\\OregonTrailViewer.Tests\\bin\\Release\\net10.0\\OregonTrailViewer.pdb",
+      "sha256": "949e7e65b28529014977b71d9bea89620e3fa0935d442f0ec7956d430033c883"
+    },
+    {
+      "producer": "C:\\dev\\Multitool\\OTWINRe\\shared\\Multitool.Shared\\src\\Slfx77.Multitool.Core\\bin\\Release\\net10.0\\Slfx77.Multitool.Core.dll",
+      "executed": "C:\\dev\\Multitool\\OTWINRe\\tests\\OregonTrailViewer.Tests\\bin\\Release\\net10.0\\Slfx77.Multitool.Core.dll",
+      "sha256": "9323d20a6900188b7da98e6795f1b41d4fa3961c27317120ba61055f242bdf46"
+    },
+    {
+      "producer": "C:\\dev\\Multitool\\OTWINRe\\shared\\Multitool.Shared\\src\\Slfx77.Multitool.Core\\bin\\Release\\net10.0\\Slfx77.Multitool.Core.pdb",
+      "executed": "C:\\dev\\Multitool\\OTWINRe\\tests\\OregonTrailViewer.Tests\\bin\\Release\\net10.0\\Slfx77.Multitool.Core.pdb",
+      "sha256": "ba1e50c237f292558abb03de2116d5e88fb4b26907078f5b6c7ec556b561ac79"
+    },
+    {
+      "producer": "C:\\dev\\Multitool\\OTWINRe\\shared\\Multitool.Shared\\src\\Slfx77.Multitool.Media\\bin\\Release\\net10.0\\Slfx77.Multitool.Media.dll",
+      "executed": "C:\\dev\\Multitool\\OTWINRe\\tests\\OregonTrailViewer.Tests\\bin\\Release\\net10.0\\Slfx77.Multitool.Media.dll",
+      "sha256": "e078618f3e06822cfe7f45954c627edafd70e9c760d16bcb22eb306661b8a142"
+    },
+    {
+      "producer": "C:\\dev\\Multitool\\OTWINRe\\shared\\Multitool.Shared\\src\\Slfx77.Multitool.Media\\bin\\Release\\net10.0\\Slfx77.Multitool.Media.pdb",
+      "executed": "C:\\dev\\Multitool\\OTWINRe\\tests\\OregonTrailViewer.Tests\\bin\\Release\\net10.0\\Slfx77.Multitool.Media.pdb",
+      "sha256": "51c92d3ad31274aac8cdcb0c5126a35b6518c6cfcb696a343d837048e8ffa181"
+    },
+    {
+      "producer": "C:\\dev\\Multitool\\OTWINRe\\shared\\Multitool.Shared\\src\\Slfx77.Multitool.Media.Processing\\bin\\Release\\net10.0\\Slfx77.Multitool.Media.Processing.dll",
+      "executed": "C:\\dev\\Multitool\\OTWINRe\\tests\\OregonTrailViewer.Tests\\bin\\Release\\net10.0\\Slfx77.Multitool.Media.Processing.dll",
+      "sha256": "f7c78ee6de574c287a56562a0d98b8638060f7d93239b5a47875159c7e35513c"
+    },
+    {
+      "producer": "C:\\dev\\Multitool\\OTWINRe\\shared\\Multitool.Shared\\src\\Slfx77.Multitool.Media.Processing\\bin\\Release\\net10.0\\Slfx77.Multitool.Media.Processing.pdb",
+      "executed": "C:\\dev\\Multitool\\OTWINRe\\tests\\OregonTrailViewer.Tests\\bin\\Release\\net10.0\\Slfx77.Multitool.Media.Processing.pdb",
+      "sha256": "bfd9c2433f434e77f73efc0cba56fc85ed396258f34b5229bd1e1bc341f30048"
+    },
+    {
+      "producer": "C:\\dev\\Multitool\\OTWINRe\\shared\\Multitool.Shared\\third_party\\SharpGLTF\\bin\\Release\\net10.0\\SharpGLTF.Core.dll",
+      "executed": "C:\\dev\\Multitool\\OTWINRe\\tests\\OregonTrailViewer.Tests\\bin\\Release\\net10.0\\SharpGLTF.Core.dll",
+      "sha256": "d5b2db4368ff9519b7cc7a9db542d559b92596ead62287877d14325dd3a79605"
+    },
+    {
+      "producer": "C:\\dev\\Multitool\\OTWINRe\\shared\\Multitool.Shared\\third_party\\SharpGLTF\\bin\\Release\\net10.0\\SharpGLTF.Core.pdb",
+      "executed": "C:\\dev\\Multitool\\OTWINRe\\tests\\OregonTrailViewer.Tests\\bin\\Release\\net10.0\\SharpGLTF.Core.pdb",
+      "sha256": "164e27588c6eee7e4416a5ed5cbc76cdbab8a14da3155170c322799c2758b6ed"
+    },
+    {
+      "producer": "C:\\dev\\Multitool\\OTWINRe\\tools\\otassetaudit\\bin\\Release\\net10.0\\otassetaudit.dll",
+      "executed": "C:\\dev\\Multitool\\OTWINRe\\tests\\OregonTrailViewer.Tests\\bin\\Release\\net10.0\\otassetaudit.dll",
+      "sha256": "c875a3da794d00d531e06968ec7fd902b25bafb7e11536f175fd2a65a862e7db"
+    },
+    {
+      "producer": "C:\\dev\\Multitool\\OTWINRe\\tools\\otassetaudit\\bin\\Release\\net10.0\\otassetaudit.pdb",
+      "executed": "C:\\dev\\Multitool\\OTWINRe\\tests\\OregonTrailViewer.Tests\\bin\\Release\\net10.0\\otassetaudit.pdb",
+      "sha256": "27e4f2f072c033329846fae22cd74ec94f926d90b9bcf678661cf75906b0c619"
+    }
+  ],
+  "preservedInputs": {
+    "README.md": "731ea8156cc6081cd20f7c73ad6861652b03dcb1db97ba8b67a3d913621d7fb4",
+    "CLAUDE.md": "811f20502ae5094e57c8ac20af1c480de5f0c8be8236cc7c736dbc6893121a83",
+    "locksProjectsAndBuildPolicy": "All frozen project, lock and maintained build-script hashes match; no restore, dependency upgrade/rebuild or pin change."
+  },
+  "review": {
+    "skill": "winui-code-review",
+    "scope": "Final eight changed C#/test sources, verified after affected Full builds. No changed XAML, view model, UI binding, accessibility, theming or user-facing localization surface. Portable game parsing remains in the application.",
+    "findings": [],
+    "checks": [
+      "Token-last ordering and simple borrowed language selection fix actual CA1068/S3358 findings without changed behavior. Four async fixture file calls use the current test token; ordered retry expectations use scalar collection assertions.",
+      "Existing borrowed range and parser APIs preserve caller position/lifetime and exact cancellation/I/O identity. One original closes after capture before exports; default and exact language identities stay intact.",
+      "Preparation failures preserve their original exception; cleanup failures retain all pending owners through existing MediaInputOwner and synchronous adapters. Single-owner identity and ordered retry regressions pass.",
+      "No new shell process, executable loading, UI-thread work, production recursive deletion or parallel resource framework. Tests resolve their absolute private tree before recursive cleanup.",
+      "Metadata rows remain before payload capture for partial failure. Existing sibling palette discovery remains separate and is not claimed to share an atomic global snapshot."
+    ]
+  },
+  "remainingGates": [
+    "Application GUI and real-game corpus acceptance; no desktop, native capture, listening or original executable loading ran.",
+    "Other CLI workflows, cross-companion palette snapshots and full application acceptance are not established by this scoped audit change.",
+    "Linux published-binary and applicable macOS validation, diagnostic debt, dependency/distribution eligibility and release/publish gates remain open.",
+    "All six foundation milestones, TB1-TB6, advanced animation/material/rendering fidelity and other consumer adoption remain in scope."
+  ],
+  "artifacts": [
+    {
+      "path": "TestOutput/ne-audit-source-lifetime-20261022/qualification-r1/portable-full-result.json",
+      "bytes": 703,
+      "sha256": "4dd7f17b3ce18fb732274ff9bd9c8fbb5518da940f06f99bea2a88fc99cef940"
+    },
+    {
+      "path": "TestOutput/ne-audit-source-lifetime-20261022/qualification-r1/portable-full-start.json",
+      "bytes": 568,
+      "sha256": "9356d53b88946309230dc50c93f36c148fd3e49783d916a978840ff1d4238f10"
+    },
+    {
+      "path": "TestOutput/ne-audit-source-lifetime-20261022/qualification-r1/portable-full.log",
+      "bytes": 4976,
+      "sha256": "e9ab1788cc5962f6d3c8e24448a0ddd0ca3f7808d1ac7fa67b123364bdb7df50"
+    },
+    {
+      "path": "TestOutput/ne-audit-source-lifetime-20261022/qualification-r1/qualification.json",
+      "bytes": 2099,
+      "sha256": "be2eaff03082ccee8bce9959b54df356b414550ffb4f67bf5a4e5ea33c65eef0"
+    },
+    {
+      "path": "TestOutput/ne-audit-source-lifetime-20261022/controls-r1/phase.ps1",
+      "bytes": 3289,
+      "sha256": "93f8af1033993784c43f72a10f87592ee5173e466bf8f88186f8c699494bbc1d"
+    },
+    {
+      "path": "TestOutput/ne-audit-source-lifetime-20261022/controls-r1/plan-prepared-66b90ad8.json",
+      "bytes": 41679,
+      "sha256": "66b90ad818327fdc892702dc74fe4ee324446cb246cc5e6a1122dd9334d84671"
+    },
+    {
+      "path": "TestOutput/ne-audit-source-lifetime-20261022/controls-r1/plan.json",
+      "bytes": 41976,
+      "sha256": "384ce6f6040f44b395be7ae68a363846d1867b82d2ccd7f489526d5b0c5941fc"
+    },
+    {
+      "path": "TestOutput/ne-audit-source-lifetime-20261022/controls-r1/run.py",
+      "bytes": 6409,
+      "sha256": "e33342792ef95c57d44acc5d97e90e61350429d8118879208d17e47c3cad877d"
+    },
+    {
+      "path": "TestOutput/ne-audit-source-lifetime-20261022/qualification-r2/audit-full-binding-result.json",
+      "bytes": 701,
+      "sha256": "4196698d3ea5e43ee5eb951d02ae274a01b9542275d4531f7b47880247d5ae46"
+    },
+    {
+      "path": "TestOutput/ne-audit-source-lifetime-20261022/qualification-r2/audit-full-binding-start.json",
+      "bytes": 566,
+      "sha256": "5dd01c839e0c4c86151918279339ef3000c36b932df479f7564991cbf816d39a"
+    },
+    {
+      "path": "TestOutput/ne-audit-source-lifetime-20261022/qualification-r2/audit-full-binding.json",
+      "bytes": 522,
+      "sha256": "cf85cbbf3ee6e4b20a925e4ae421c74500ddbf6f10917222955f8d8ff840e9b5"
+    },
+    {
+      "path": "TestOutput/ne-audit-source-lifetime-20261022/qualification-r2/audit-full-binding.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "TestOutput/ne-audit-source-lifetime-20261022/qualification-r2/audit-full-result.json",
+      "bytes": 701,
+      "sha256": "41ef472166212f544c86e5538bc5dc8f63b711ac1e0e20ecbcac667eb562cad3"
+    },
+    {
+      "path": "TestOutput/ne-audit-source-lifetime-20261022/qualification-r2/audit-full-start.json",
+      "bytes": 567,
+      "sha256": "cf849ad9bccbbfcab4adb3385ffd242b72572bc5025b6608a1065acbd2087cab"
+    },
+    {
+      "path": "TestOutput/ne-audit-source-lifetime-20261022/qualification-r2/audit-full.log",
+      "bytes": 3232,
+      "sha256": "11a795646c287dd083b2a2f7707abc7e2e6bc16011fec89a99ceb873946cb7ce"
+    },
+    {
+      "path": "TestOutput/ne-audit-source-lifetime-20261022/qualification-r2/portable-full-binding-result.json",
+      "bytes": 701,
+      "sha256": "9e2503f71477da98a0282994e979a52abac9a2adf991ea48d1d51ed0f7f9a2da"
+    },
+    {
+      "path": "TestOutput/ne-audit-source-lifetime-20261022/qualification-r2/portable-full-binding-start.json",
+      "bytes": 567,
+      "sha256": "54a50bf488f3ab3cd03e7443c2235127397977d485d83183bc85787c380e6de9"
+    },
+    {
+      "path": "TestOutput/ne-audit-source-lifetime-20261022/qualification-r2/portable-full-binding.json",
+      "bytes": 1364,
+      "sha256": "575e5ed5bb06422aac81652697d9e503d4eb8e78e4233139ce8fccb58d871735"
+    },
+    {
+      "path": "TestOutput/ne-audit-source-lifetime-20261022/qualification-r2/portable-full-binding.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "TestOutput/ne-audit-source-lifetime-20261022/qualification-r2/portable-full-result.json",
+      "bytes": 703,
+      "sha256": "6b8ac3c5df5fc286b53a811a2201262a4a3fb171160fd2bda288b4fb0e8c4132"
+    },
+    {
+      "path": "TestOutput/ne-audit-source-lifetime-20261022/qualification-r2/portable-full-start.json",
+      "bytes": 568,
+      "sha256": "62adfc7571357cc810a1243a345a0f7eec2576cef46442b71c9e71a9a98eda84"
+    },
+    {
+      "path": "TestOutput/ne-audit-source-lifetime-20261022/qualification-r2/portable-full.log",
+      "bytes": 3253,
+      "sha256": "c32e620a2db1de113f146d0656e7ce2a859a8462ff4fa1f3f175f0c34c3d1549"
+    },
+    {
+      "path": "TestOutput/ne-audit-source-lifetime-20261022/qualification-r2/qualification.json",
+      "bytes": 6169,
+      "sha256": "db52db9822ee5dd8123153b232a8ab150f484f65a1eb72fd0103a0713e653b2d"
+    },
+    {
+      "path": "TestOutput/ne-audit-source-lifetime-20261022/qualification-r2/tests-full-result.json",
+      "bytes": 702,
+      "sha256": "b961621ebf0d4d6e5039b835514b8f4cc5eb7f3a14483c3b773ec8f8fdc093aa"
+    },
+    {
+      "path": "TestOutput/ne-audit-source-lifetime-20261022/qualification-r2/tests-full-start.json",
+      "bytes": 567,
+      "sha256": "6208f04e39b6e932e241fe424c28bfd2deaeb1cdf36e904e8112cb278ed34602"
+    },
+    {
+      "path": "TestOutput/ne-audit-source-lifetime-20261022/qualification-r2/tests-full.log",
+      "bytes": 7262,
+      "sha256": "c90db2c3d652103a6ec953b9f1ad9aebd27961f12bd79d167cc4cabe23c3bef7"
+    },
+    {
+      "path": "TestOutput/ne-audit-source-lifetime-20261022/controls-r2/phase.ps1",
+      "bytes": 3289,
+      "sha256": "93f8af1033993784c43f72a10f87592ee5173e466bf8f88186f8c699494bbc1d"
+    },
+    {
+      "path": "TestOutput/ne-audit-source-lifetime-20261022/controls-r2/plan.json",
+      "bytes": 42353,
+      "sha256": "ff6876c67ce10bef10ce2b7b571adc82b9f343f65f1703fd84019ff3ffd30fe4"
+    },
+    {
+      "path": "TestOutput/ne-audit-source-lifetime-20261022/controls-r2/run.py",
+      "bytes": 6409,
+      "sha256": "e33342792ef95c57d44acc5d97e90e61350429d8118879208d17e47c3cad877d"
+    },
+    {
+      "path": "TestOutput/ne-audit-source-lifetime-20261022/qualification-r3/audit-full-binding-result.json",
+      "bytes": 701,
+      "sha256": "717aff90743d3fcea288e7d70286ab595f1391e7404ed24ff9821921ca9fa192"
+    },
+    {
+      "path": "TestOutput/ne-audit-source-lifetime-20261022/qualification-r3/audit-full-binding-start.json",
+      "bytes": 566,
+      "sha256": "03c1cad4784dee694ea5d12e98f7218e6c5e18727c7f269ae1318f663f0cd958"
+    },
+    {
+      "path": "TestOutput/ne-audit-source-lifetime-20261022/qualification-r3/audit-full-binding.json",
+      "bytes": 522,
+      "sha256": "ed0f7798fa9b831fe1d3619b43bcb487d3eb895bb6d951ef3adf71121f359fe1"
+    },
+    {
+      "path": "TestOutput/ne-audit-source-lifetime-20261022/qualification-r3/audit-full-binding.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "TestOutput/ne-audit-source-lifetime-20261022/qualification-r3/cases.xml",
+      "bytes": 98235,
+      "sha256": "4a6bd22bc6588b0e71ed42d29f67d4c5aa86e8659474236a4ee3e16d355ce459"
+    },
+    {
+      "path": "TestOutput/ne-audit-source-lifetime-20261022/qualification-r3/focused-tests-result.json",
+      "bytes": 702,
+      "sha256": "4b1dab7e3c63d9fe8f355837b743d9792e397483d02be294b481338fac48605a"
+    },
+    {
+      "path": "TestOutput/ne-audit-source-lifetime-20261022/qualification-r3/focused-tests-start.json",
+      "bytes": 568,
+      "sha256": "a9ddc3686c44c4a7c54d2aa46580fe91597766a3edc872e9b4299cd765c037da"
+    },
+    {
+      "path": "TestOutput/ne-audit-source-lifetime-20261022/qualification-r3/focused-tests.log",
+      "bytes": 467,
+      "sha256": "5bdc09287dffeada6e3629c580035ea282a3c61dce26ed7c7cb0292c67d5882a"
+    },
+    {
+      "path": "TestOutput/ne-audit-source-lifetime-20261022/qualification-r3/portable-full-binding-result.json",
+      "bytes": 702,
+      "sha256": "d266502769184342b7c9dc02f60b68b621324514bf349a381d4dd851161430ee"
+    },
+    {
+      "path": "TestOutput/ne-audit-source-lifetime-20261022/qualification-r3/portable-full-binding-start.json",
+      "bytes": 567,
+      "sha256": "dd7c13a81ad8d9205e2bebd7346926b9d9ec3b545c4796abb66cb623170eb3fb"
+    },
+    {
+      "path": "TestOutput/ne-audit-source-lifetime-20261022/qualification-r3/portable-full-binding.json",
+      "bytes": 1364,
+      "sha256": "2069f3a9799c04db99dba88e526eaae74933228d555a32f32d579194fbe933ba"
+    },
+    {
+      "path": "TestOutput/ne-audit-source-lifetime-20261022/qualification-r3/portable-full-binding.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "TestOutput/ne-audit-source-lifetime-20261022/qualification-r3/qualification.json",
+      "bytes": 10101,
+      "sha256": "8d9de4e225010fa713279830b5fc7d38853ed9422e6fd1957824ddb2e0f7d8a3"
+    },
+    {
+      "path": "TestOutput/ne-audit-source-lifetime-20261022/qualification-r3/retained-SharpGLTF.Core-binding-result.json",
+      "bytes": 701,
+      "sha256": "a90762b8f635eae4229a1e01811db71b7372b89278ad5e02040639fbc00c5e5f"
+    },
+    {
+      "path": "TestOutput/ne-audit-source-lifetime-20261022/qualification-r3/retained-SharpGLTF.Core-binding-start.json",
+      "bytes": 567,
+      "sha256": "1edb2c0eb1e26b3bf45fbdfc8412fa635f95f84cb4c5ec6ce251fbd9e28a2ea5"
+    },
+    {
+      "path": "TestOutput/ne-audit-source-lifetime-20261022/qualification-r3/retained-SharpGLTF.Core-binding.json",
+      "bytes": 374,
+      "sha256": "d0520f254b362acaba20289f4b02d1ac61853085d2f392a370194bb5a5ffe448"
+    },
+    {
+      "path": "TestOutput/ne-audit-source-lifetime-20261022/qualification-r3/retained-SharpGLTF.Core-binding.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "TestOutput/ne-audit-source-lifetime-20261022/qualification-r3/retained-Slfx77.Multitool.Core-binding-result.json",
+      "bytes": 702,
+      "sha256": "79305fcdeb02541274e061a09f551bade04dccb272fb303cc03689f6b3479d0d"
+    },
+    {
+      "path": "TestOutput/ne-audit-source-lifetime-20261022/qualification-r3/retained-Slfx77.Multitool.Core-binding-start.json",
+      "bytes": 567,
+      "sha256": "806be5943373c296a97fc59145e0d04678928d03a03d79d5f6b5ecf3b40255a9"
+    },
+    {
+      "path": "TestOutput/ne-audit-source-lifetime-20261022/qualification-r3/retained-Slfx77.Multitool.Core-binding.json",
+      "bytes": 385,
+      "sha256": "5bad069f2e6412a6ec13c518003289ab93720440fcf766128518e138177117a5"
+    },
+    {
+      "path": "TestOutput/ne-audit-source-lifetime-20261022/qualification-r3/retained-Slfx77.Multitool.Core-binding.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "TestOutput/ne-audit-source-lifetime-20261022/qualification-r3/retained-Slfx77.Multitool.Media-binding-result.json",
+      "bytes": 701,
+      "sha256": "fad4ef4aa6b37aab20bffdc055e22ba8d49e240b2c199969ca505a09b6078a54"
+    },
+    {
+      "path": "TestOutput/ne-audit-source-lifetime-20261022/qualification-r3/retained-Slfx77.Multitool.Media-binding-start.json",
+      "bytes": 567,
+      "sha256": "19af61fb68b4101b55a22b173cb4e205507cec8a1c18679177366be0cb495599"
+    },
+    {
+      "path": "TestOutput/ne-audit-source-lifetime-20261022/qualification-r3/retained-Slfx77.Multitool.Media-binding.json",
+      "bytes": 387,
+      "sha256": "c4a9b423c312f29263e07f27685f9c90aec16c66951ee3d27a58acf8d68c121c"
+    },
+    {
+      "path": "TestOutput/ne-audit-source-lifetime-20261022/qualification-r3/retained-Slfx77.Multitool.Media-binding.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "TestOutput/ne-audit-source-lifetime-20261022/qualification-r3/retained-Slfx77.Multitool.Media.Processing-binding-result.json",
+      "bytes": 701,
+      "sha256": "7b46363b3de699806bf2b0974a01bc54f7e2fe3e04bfd8e296379a2d4d0345be"
+    },
+    {
+      "path": "TestOutput/ne-audit-source-lifetime-20261022/qualification-r3/retained-Slfx77.Multitool.Media.Processing-binding-start.json",
+      "bytes": 567,
+      "sha256": "bd7a4061dfd24ec2f4ee08f8721b67c3ca217f33aa466032b636f224964bb154"
+    },
+    {
+      "path": "TestOutput/ne-audit-source-lifetime-20261022/qualification-r3/retained-Slfx77.Multitool.Media.Processing-binding.json",
+      "bytes": 408,
+      "sha256": "6a95df8b88f3c940e0085445287777db597b92ed865fc7ef46ba8583202c27f9"
+    },
+    {
+      "path": "TestOutput/ne-audit-source-lifetime-20261022/qualification-r3/retained-Slfx77.Multitool.Media.Processing-binding.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "TestOutput/ne-audit-source-lifetime-20261022/qualification-r3/retained-Slfx77.Multitool.WinUI-binding-result.json",
+      "bytes": 701,
+      "sha256": "f00ebc54712ceae6a9f31e4ccbded766ec6e52d1cdb50072ea09e3afaf300f36"
+    },
+    {
+      "path": "TestOutput/ne-audit-source-lifetime-20261022/qualification-r3/retained-Slfx77.Multitool.WinUI-binding-start.json",
+      "bytes": 567,
+      "sha256": "5cc66dd05a8c022b5ef8789bff9db2dd2e3face2e8aef6e222e9f81f0549a35a"
+    },
+    {
+      "path": "TestOutput/ne-audit-source-lifetime-20261022/qualification-r3/retained-Slfx77.Multitool.WinUI-binding.json",
+      "bytes": 407,
+      "sha256": "2514a4fb3967d1c730bafc8febf9c1c0ee5051b35da18a00116448437e46ee3e"
+    },
+    {
+      "path": "TestOutput/ne-audit-source-lifetime-20261022/qualification-r3/retained-Slfx77.Multitool.WinUI-binding.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "TestOutput/ne-audit-source-lifetime-20261022/qualification-r3/test-admission.json",
+      "bytes": 96,
+      "sha256": "fb9527e81a6cf4161dcd199cddec92b29f2be89071230b297ee77b5f401b3825"
+    },
+    {
+      "path": "TestOutput/ne-audit-source-lifetime-20261022/qualification-r3/tests-full-binding-result.json",
+      "bytes": 701,
+      "sha256": "58c49e41660fa33271fa8dd3ec1a09aa9ca5b250443a3e1835074373e0d6f1a3"
+    },
+    {
+      "path": "TestOutput/ne-audit-source-lifetime-20261022/qualification-r3/tests-full-binding-start.json",
+      "bytes": 566,
+      "sha256": "a508cd38ac88d56ce07029fd1b3247d7c64ceb492ad13dcd5c449d58a8eb1850"
+    },
+    {
+      "path": "TestOutput/ne-audit-source-lifetime-20261022/qualification-r3/tests-full-binding.json",
+      "bytes": 4621,
+      "sha256": "0a8a476970cff828b1fa97dd2c348d708c275e87967451d3aeef648dcb44b964"
+    },
+    {
+      "path": "TestOutput/ne-audit-source-lifetime-20261022/qualification-r3/tests-full-binding.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "TestOutput/ne-audit-source-lifetime-20261022/qualification-r3/tests-full-result.json",
+      "bytes": 703,
+      "sha256": "461de226d01658d5e9dc089aa96df3260f346989695d512e86788e48c7662c75"
+    },
+    {
+      "path": "TestOutput/ne-audit-source-lifetime-20261022/qualification-r3/tests-full-start.json",
+      "bytes": 568,
+      "sha256": "0fdd859317fc68afb503b7d9e7ccdd263959393aa69b6ac2e46909136abb7f25"
+    },
+    {
+      "path": "TestOutput/ne-audit-source-lifetime-20261022/qualification-r3/tests-full.log",
+      "bytes": 4096,
+      "sha256": "86a54ed32b356ad7e8212f3eaf7dcf5d36e334cf264d850f8ce8f94141b6e3f3"
+    },
+    {
+      "path": "TestOutput/ne-audit-source-lifetime-20261022/qualification-r3/windows-full-binding-result.json",
+      "bytes": 702,
+      "sha256": "f1e7d4578e8037a6d9039327049cbe271db8839f9ffdc9f4614c6f822d275522"
+    },
+    {
+      "path": "TestOutput/ne-audit-source-lifetime-20261022/qualification-r3/windows-full-binding-start.json",
+      "bytes": 567,
+      "sha256": "d8044d443792925d222b46aaa515fe4ca0fef6cf16ab379d599054c5df038d0f"
+    },
+    {
+      "path": "TestOutput/ne-audit-source-lifetime-20261022/qualification-r3/windows-full-binding.json",
+      "bytes": 1394,
+      "sha256": "261ca830fc9edf842d7b846e8c0db0f21c13d6cd2e5deeaae30ac8979825a7d3"
+    },
+    {
+      "path": "TestOutput/ne-audit-source-lifetime-20261022/qualification-r3/windows-full-binding.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "TestOutput/ne-audit-source-lifetime-20261022/qualification-r3/windows-full-result.json",
+      "bytes": 701,
+      "sha256": "f08ad0ae56e4980aa2c41cbda15945e96d444d34d1b767a6670ec11a848ff8b0"
+    },
+    {
+      "path": "TestOutput/ne-audit-source-lifetime-20261022/qualification-r3/windows-full-start.json",
+      "bytes": 567,
+      "sha256": "c4d97beec3e768df4a489338553de3fc8666da498775e0fe8a3f609e1b875690"
+    },
+    {
+      "path": "TestOutput/ne-audit-source-lifetime-20261022/qualification-r3/windows-full.log",
+      "bytes": 10970,
+      "sha256": "aa72e435052a3f896c579fa9649921fafcded0b8962ee8e6fd714d2c352421eb"
+    },
+    {
+      "path": "TestOutput/ne-audit-source-lifetime-20261022/controls-r3/phase.ps1",
+      "bytes": 3289,
+      "sha256": "93f8af1033993784c43f72a10f87592ee5173e466bf8f88186f8c699494bbc1d"
+    },
+    {
+      "path": "TestOutput/ne-audit-source-lifetime-20261022/controls-r3/plan.json",
+      "bytes": 43434,
+      "sha256": "579945466f4f7d3830d1da5ae80e867e7fa75613b166b2a2fe221b51cd8e74e5"
+    },
+    {
+      "path": "TestOutput/ne-audit-source-lifetime-20261022/controls-r3/run.py",
+      "bytes": 6409,
+      "sha256": "e33342792ef95c57d44acc5d97e90e61350429d8118879208d17e47c3cad877d"
+    },
+    {
+      "path": "TestOutput/ne-audit-source-lifetime-20261022/source-scope.json",
+      "bytes": 2521,
+      "sha256": "b7e67b9947bad9412f9e2d26fcac12f1dbfccce7f0eaba45720ca9af715f19b7"
+    },
+    {
+      "path": "TestOutput/ne-audit-source-lifetime-20261022/source-scope-r2.json",
+      "bytes": 2435,
+      "sha256": "e2d889ab4ff1685f54e3d9c8fb262e5613e98e73519791067fb8bf10bb4a8584"
+    },
+    {
+      "path": "TestOutput/ne-audit-source-lifetime-20261022/source-scope-r3.json",
+      "bytes": 2500,
+      "sha256": "59245ec88ae48f22c23a1b15f2197765825ef75b165d752b5b885a31b79cd7a2"
+    },
+    {
+      "path": "TestOutput/ne-audit-source-lifetime-20261022/test-inventory.json",
+      "bytes": 16194,
+      "sha256": "7945b24e5d18312558637df4d09ce745eb54980f4e42f20ec0e7927388f5dd1a"
+    },
+    {
+      "path": "TestOutput/ne-audit-source-lifetime-20261022/test-inventory-r3.json",
+      "bytes": 16194,
+      "sha256": "ea50a06c6fbad947ab28f106f42b98db93bb6f4f73b676646d92a3896aa5162b"
+    }
+  ]
+}

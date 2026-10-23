@@ -1,0 +1,171 @@
+{
+  "schemaVersion": 1,
+  "recordedUtc": "2026-10-23T03:41:21.621106+00:00",
+  "status": "QUALIFIED_COMPONENT_COST_REVIEW",
+  "baseCommit": "19e489a2be5a1922275c284f4f41b156e66a6242",
+  "sharedPin": "5fe04772fa18a6a6456fd4b0d5e114654bf9fdef",
+  "scope": "One admitted original per audit binary, bounded existing parser/capture, borrowed manifest/strings/numeric/named image views. Preserve sibling palette fallback and partial metadata rows. No whole-executable copy or new resource framework.",
+  "sourceBindings": [
+    {
+      "path": "src/OregonTrailViewer/Core/ResourceContainer.cs",
+      "bytes": 13634,
+      "sha256": "d7ef3d5fe0543fa92b505d18b6abcd1fca8dd3a83de77b207ca89c57ab89a7ba"
+    },
+    {
+      "path": "src/OregonTrailViewer/Core/Converters/RawBitmapConverter.cs",
+      "bytes": 9401,
+      "sha256": "028b98a399f2654d5caea83189eb1f3af7afc9a2e81126d3238ce9bf45790d21"
+    },
+    {
+      "path": "src/OregonTrailViewer/Core/Converters/RawBitmapManifestWriter.cs",
+      "bytes": 15490,
+      "sha256": "f1fb2c7f9fbdda07aa2ae8ee4ce82ee13e5c69c68e1484314155af01c1ebd7a4"
+    },
+    {
+      "path": "tools/otassetaudit/Program.cs",
+      "bytes": 45419,
+      "sha256": "ee42878fc610abe36dc3f01003c6b8559287f70e9701329d85d5c489b3650f09"
+    },
+    {
+      "path": "tests/OregonTrailViewer.Tests/Core/ResourceContainerBorrowedInputTests.cs",
+      "bytes": 7378,
+      "sha256": "878bb8377a715df6784d94480ab744b703a19c67181808dba81f95d7bdc641b3"
+    },
+    {
+      "path": "tests/OregonTrailViewer.Tests/Core/AssetAuditSourceLifetimeTests.cs",
+      "bytes": 13098,
+      "sha256": "46dd62114352cd19162143cd4123c2a5adc45c02de54caeb5e29b6ce630f0bae"
+    },
+    {
+      "path": "tests/OregonTrailViewer.Tests/Core/AuditInputTestStream.cs",
+      "bytes": 1023,
+      "sha256": "a80fad2ffdcfcd2b33d02943c3874727c12799f5cc187922a3c2f259cef89414"
+    },
+    {
+      "path": "tests/OregonTrailViewer.Tests/Core/ResourceInputCleanupTests.cs",
+      "bytes": 3572,
+      "sha256": "104bb37b7e09f6c67c424e3d41f1e73d4f7df2db985f2f57e7c46c4ca744c23e"
+    }
+  ],
+  "newCases": 29,
+  "newMethods": 16,
+  "preparedCases": 160,
+  "preparedMethods": 103,
+  "plan": "TestOutput/ne-audit-source-lifetime-20261022/controls-r3/plan.json",
+  "planSha256": "579945466f4f7d3830d1da5ae80e867e7fa75613b166b2a2fe221b51cd8e74e5",
+  "sourceScope": "TestOutput/ne-audit-source-lifetime-20261022/source-scope-r3.json",
+  "sourceScopeSha256": "59245ec88ae48f22c23a1b15f2197765825ef75b165d752b5b885a31b79cd7a2",
+  "profiles": [
+    {
+      "callables": [
+        "ResourceContainer.Load(Stream,string,ContainerFormat,CancellationToken)",
+        "ResourceContainer.DetectFormat(Stream,CancellationToken)",
+        "ResourceContainer.DetectFormat(string)",
+        "ResourceContainer.RetireFailedInput"
+      ],
+      "time": "Probe O(1): at most64+4 header bytes with short-read/cancellation costs. Capture reuses existing O(metadata+P) PE/NE parser and compact payload union; no new decoder or payload framework.",
+      "space": "Probe fixed64byte scratch. Existing capture uses at most1MiB payload memory, or delete-on-close snapshot with64KiB copy buffer, plus O(resource metadata). No complete executable buffer.",
+      "exceptions": "Stream API preserves I/O/cancellation and borrowed position/lifetime; legacy path probe retains its existing null-on-failure policy.",
+      "retirement": "Single-owner behavior stays unchanged. Later independent cleanup failures keep both diagnostics and compose unfinished prerequisites through existing MediaInputOwner/OregonSynchronousInput; no duplicate reference when retrying the same single owner. Each aggregation adds constant owners/adapters; retirement scales with the retained dependency chain."
+    },
+    {
+      "callables": [
+        "AssetAudit.Program.Run/owning-opener overload",
+        "AssetAudit.Program.AuditBinary",
+        "AssetAudit.Program.PrepareBinary",
+        "AssetAudit.Program.WriteStrings",
+        "AssetAudit.Program.ExtractUnreferencedReviewAssets",
+        "AssetAudit.Program.ExtractNamedReviewAssets",
+        "RawBitmapManifestWriter.Write(IResourceContainer,...)",
+        "RawBitmapConverter.Convert/borrowed module overload",
+        "RawBitmapConverter.PrepareImage/borrowed module overload"
+      ],
+      "time": "One original admission and one compact capture per binary replace repeated captures and original pathname probes. Existing resource CSV sorts remain O(NlogN); language-view sets can cost O(N) per image/language. Existing palette fallback, per-resource copies, decoding and PNG/CSV I/O remain. No total O(N+P) claim for the whole audit.",
+      "space": "One retained capture per serial binary plus O(N+S) metadata, transient language-view sets, selected resource arrays and decoded images. Range rows retain their prior pre-capture publication order; range lists leave scope after admission. Borrowed facades cannot retire the original module.",
+      "externalCosts": "Original reads, existing snapshot storage for large payload unions, image copies/encoding, sibling palette probing/capture and output streams remain. Companion sibling discovery is unchanged and is not claimed as one snapshot across all binaries."
+    },
+    {
+      "callables": [
+        "ResourceContainerBorrowedInputTests/all seven test methods",
+        "AssetAuditSourceLifetimeTests/all six test methods",
+        "AssetAuditSourceLifetimeTests.Images",
+        "AssetAuditSourceLifetimeTests.Run",
+        "AssetAuditSourceLifetimeTests.Output",
+        "AssetAuditSourceLifetimeTests..ctor",
+        "AssetAuditSourceLifetimeTests.Dispose",
+        "AuditInputTestStream..ctor",
+        "AuditInputTestStream.Dispose",
+        "ResourceInputCleanupTests/all three methods"
+      ],
+      "time": "29new cases/16methods with literal headers, exact token/I/O identity, payload independence, changed/deleted paths, actual CSV output and independently expected saved PNG pixels. Assertions and constructor/callback lambdas are included in parent estimates.",
+      "space": "Largest new authored executable fixture256KiB, plus two language variants of numeric67x25 and named300x177 images. Test fixtures/output are private and deleted after resolved owned-path validation. No corpus scan, code loading, GUI, native or external process."
+    }
+  ],
+  "remainingGates": [
+    "Application GUI and real-game corpus acceptance; no desktop, native capture, listening or original executable loading ran.",
+    "Other CLI workflows, cross-companion palette snapshots and full application acceptance are not established by this scoped audit change.",
+    "Linux published-binary and applicable macOS validation, diagnostic debt, dependency/distribution eligibility and release/publish gates remain open.",
+    "All six foundation milestones, TB1-TB6, advanced animation/material/rendering fidelity and other consumer adoption remain in scope."
+  ],
+  "preparationCorrection": "Review fixed original-error masking and retained multiple failed prerequisites using existing ordered ownership;29new cases/16methods and160total/103methods. Supersedes unexecutedaa7627a0; no build/test has run.",
+  "historicalPreparation": {
+    "recordedUtc": "2026-10-23T02:58:51.830861+00:00",
+    "status": "SOURCE_ONLY_UNBUILT_UNEXECUTED",
+    "plan": "TestOutput/ne-audit-source-lifetime-20261022/controls-r1/plan.json",
+    "planSha256": "66b90ad818327fdc892702dc74fe4ee324446cb246cc5e6a1122dd9334d84671",
+    "sourceScope": "TestOutput/ne-audit-source-lifetime-20261022/source-scope.json",
+    "sourceScopeSha256": "b7e67b9947bad9412f9e2d26fcac12f1dbfccce7f0eaba45720ca9af715f19b7",
+    "sourceBindings": [
+      {
+        "path": "src/OregonTrailViewer/Core/ResourceContainer.cs",
+        "bytes": 13634,
+        "sha256": "d7ef3d5fe0543fa92b505d18b6abcd1fca8dd3a83de77b207ca89c57ab89a7ba"
+      },
+      {
+        "path": "src/OregonTrailViewer/Core/Converters/RawBitmapConverter.cs",
+        "bytes": 9347,
+        "sha256": "ac9d16f3228e0ae9a50e3568f702d2d6c9dc06e88e441eb52833ded4f4b1c825"
+      },
+      {
+        "path": "src/OregonTrailViewer/Core/Converters/RawBitmapManifestWriter.cs",
+        "bytes": 15490,
+        "sha256": "f1fb2c7f9fbdda07aa2ae8ee4ce82ee13e5c69c68e1484314155af01c1ebd7a4"
+      },
+      {
+        "path": "tools/otassetaudit/Program.cs",
+        "bytes": 45419,
+        "sha256": "ee42878fc610abe36dc3f01003c6b8559287f70e9701329d85d5c489b3650f09"
+      },
+      {
+        "path": "tests/OregonTrailViewer.Tests/Core/ResourceContainerBorrowedInputTests.cs",
+        "bytes": 7378,
+        "sha256": "878bb8377a715df6784d94480ab744b703a19c67181808dba81f95d7bdc641b3"
+      },
+      {
+        "path": "tests/OregonTrailViewer.Tests/Core/AssetAuditSourceLifetimeTests.cs",
+        "bytes": 12967,
+        "sha256": "62b0c8ccc2b72d38e66bae13772bb60db8cd16ec24526a7a09fcab5893f45882"
+      },
+      {
+        "path": "tests/OregonTrailViewer.Tests/Core/AuditInputTestStream.cs",
+        "bytes": 1023,
+        "sha256": "a80fad2ffdcfcd2b33d02943c3874727c12799f5cc187922a3c2f259cef89414"
+      },
+      {
+        "path": "tests/OregonTrailViewer.Tests/Core/ResourceInputCleanupTests.cs",
+        "bytes": 3409,
+        "sha256": "bf4d79f8ac747608ea4c5dfa358f0f5556a27a54669ee0608b2bcfbc5b8480e9"
+      }
+    ]
+  },
+  "executedQualification": {
+    "record": "docs/validation/ne-audit-source-lifetime-qualification-20261022.json",
+    "sha256": "eeee0c3e37de3d4e1e9f8d674b86c0ea231298a57f1adc18556098c4159ee874",
+    "cases": 160,
+    "methods": 103,
+    "changedSourceFindings": 0,
+    "fullBuildTargets": 4,
+    "priorFailedAnalyzerStopsRetained": true,
+    "successfulPortableAuditBuildsRepeated": false
+  }
+}
