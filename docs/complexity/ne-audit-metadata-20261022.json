@@ -1,0 +1,152 @@
+{
+  "schemaVersion": 1,
+  "recordedUtc": "2026-10-22T23:56:05.349143+00:00",
+  "status": "SOURCE_ONLY_UNBUILT_UNEXECUTED",
+  "baseCommit": "1df9473048e2743876295f23a91f68ee115d5e61",
+  "sharedPin": "5fe04772fa18a6a6456fd4b0d5e114654bf9fdef",
+  "scope": "OTV NE audit metadata only. Reuse existing application NE grammar and Shared borrowed readers; remove complete-executable buffering and the duplicate audit resource/name parser.",
+  "sourceBindings": [
+    {
+      "path": "src/OregonTrailViewer/Core/NeResources.cs",
+      "bytes": 30276,
+      "sha256": "c7e1f46aa50721028f4edaf2d4cdec042f46881d243263ecfab9a918ea7d8d96"
+    },
+    {
+      "path": "src/OregonTrailViewer/Core/NeResourceMetadata.cs",
+      "bytes": 633,
+      "sha256": "c63fde3a01b6b8018add9da79681ca224e67416c2ee3d11c4a81abb76ed322fc"
+    },
+    {
+      "path": "tools/otassetaudit/Program.cs",
+      "bytes": 43193,
+      "sha256": "f85950e06125d7e4fa94f65748c71d2ac7693f842a9a5aad51ca342f377bdc41"
+    },
+    {
+      "path": "tests/OregonTrailViewer.Tests/Core/NeMetadataFixture.cs",
+      "bytes": 3098,
+      "sha256": "b85b269c929a56b65bd07889fb78e22e279f71bf949c284720eb52aa8bba7558"
+    },
+    {
+      "path": "tests/OregonTrailViewer.Tests/Core/NeResourceMetadataTests.cs",
+      "bytes": 8683,
+      "sha256": "a16e3e364cd8fb889ea69a4b97bb5f9bc7890fcbf0933f01259a64a72bfd7170"
+    },
+    {
+      "path": "tests/OregonTrailViewer.Tests/Core/NeSegmentMetadataTests.cs",
+      "bytes": 2808,
+      "sha256": "e56c700c414c676dc29c7d39dffe8b1132a51945f3ab14aaf874506761721db6"
+    },
+    {
+      "path": "tests/OregonTrailViewer.Tests/Core/AssetAuditNeMetadataTests.cs",
+      "bytes": 5977,
+      "sha256": "9285b0269c0eb628e1ceed4a5c610ee047f90f25e9097129ce2b365e6432f92a"
+    }
+  ],
+  "expectedNewCases": 24,
+  "expectedNewMethods": 15,
+  "sourceScope": "TestOutput/ne-audit-metadata-20261022/source-scope.json",
+  "SDKOrTestsExecuted": false,
+  "costProfiles": [
+    {
+      "callables": [
+        "NeResources.ReadMetadata",
+        "NeResources.ReadResourceTable",
+        "NeResources.NeModule.ParseCore",
+        "NeResources.NeResourceReader..ctor",
+        "NeResources.NeResourceReader.ReadNameInfos",
+        "NeResourceMetadata(primary constructor)"
+      ],
+      "inputs": "N table occurrences; B complete metadata/name bytes; P captured payload bytes only for the existing capture path.",
+      "time": "O(B+N) metadata traversal with original bounded stream/read/cancellation costs. Numeric lookup still keeps the last duplicate; metadata keeps every occurrence. Existing capture retains its separate O(P) work.",
+      "space": "O(N+name bytes) returned metadata. Fixed64-byte header,8/12-byte records and255-byte name scratch; no whole-image array or payload capture. Metadata-only table readers create constant empty index/entry owners. Existing capture adds one nullable sink field/branch; its prior index, entries and payload costs remain.",
+      "externalCosts": "Shared borrowed range position restoration, fragmented BinaryReader reads, list growth, ASCII names and original unsigned shifts."
+    },
+    {
+      "callables": [
+        "AssetAudit.Program.AuditBinary",
+        "AssetAudit.Program.EnumerateNeSegments",
+        "AssetAudit.Program.EnumerateNeResources",
+        "AssetAudit.Program.EnumerateNeResources/lambda-1",
+        "AssetAudit.Program.GetNeHeaderOffset",
+        "AssetAudit.Program.ReadU16",
+        "AssetAudit.Program.RangeRecord(access only)"
+      ],
+      "inputs": "S segments,N resources,B metadata bytes; original later CSV/conversion work.",
+      "time": "O(S+B+N) metadata/projection. Original segment order, unsigned shifts, zero-size64KiB convention, flags and complete-prefix behavior remain. Projection lambda overlaps parent traversal.",
+      "space": "Fixed64/8/2-byte scratch plus O(S+N) metadata/output. NE metadata and its audit projection coexist transiently; no encoded-executable array.",
+      "externalCosts": "Original File.OpenRead, bounded borrowed readers, ToArray and CSV writes. Later manifest/string/image steps still reopen or capture the input; that separate lifetime gap is unchanged."
+    },
+    {
+      "callables": [
+        "NeResourceMetadataTests.LargeSparseInputKeepsDeclaredLocationsAndBorrowedCursor",
+        "NeResourceMetadataTests.MetadataDoesNotCapturePayloadOrCloseDeferredRangeValidation",
+        "NeResourceMetadataTests.InvalidPascalNameKeepsNamedIdentityWithoutReadingOutsideSource",
+        "NeResourceMetadataTests.PartialNameInfoReturnsTheCompletePrefix",
+        "NeResourceMetadataTests.ZeroResourceTableOffsetReturnsNoResources",
+        "NeResourceMetadataTests.PreCancellationDoesNotReadOrRetireSource",
+        "NeResourceMetadataTests.CancellationDuringTableReadRetainsBorrowedSource",
+        "NeResourceMetadataTests.TableReadFailureRetainsExactErrorAndBorrowedSource",
+        "NeResourceMetadataTests.InvalidHeaderFailsWithoutMovingOrRetiringSource",
+        "NeSegmentMetadataTests.SparseInputKeepsOriginalSegmentsAndBorrowedCursor",
+        "NeSegmentMetadataTests.TruncatedSegmentTableKeepsCompletePrefix",
+        "NeSegmentMetadataTests.MissingOptionalHeaderFieldsKeepEmptySegmentList",
+        "AssetAuditNeMetadataTests.ActualAuditKeepsResourceLocationsAndSegmentFields",
+        "AssetAuditNeMetadataTests.AbsentResourceTableKeepsResourceCsvEmpty",
+        "AssetAuditNeMetadataTests.TruncatedNeHeaderReturnsProcessingFailureWithoutResourceRows",
+        "NeMetadataFixture.Headers",
+        "NeMetadataFixture.NameInfo",
+        "NeMetadataFixture.Word",
+        "AssetAuditNeMetadataTests..ctor",
+        "AssetAuditNeMetadataTests.Dispose",
+        "AssetAuditNeMetadataTests.Run",
+        "AssetAuditNeMetadataTests.Output"
+      ],
+      "inputs": "24 fixed cases/15methods;288-byte literal headers;8GiB logical sparse streams backed by288physical bytes; largest actual CLI input16464bytes.",
+      "time": "Bounded fixture/assertion work and actual production CLI on tiny inputs. Sparse read budgets512bytes(resource)/128bytes(segment) are assertions until run. No corpus walk or executable loading.",
+      "space": "Tiny fixtures and bounded row/output ownership. Logical8GiB is neither allocated nor written. Private TestOutput trees check their absolute owned path before cleanup.",
+      "externalCosts": "xUnit, existing sparse/read-observer fixtures, original parser/capture and test-owned filesystem operations. Authored assertion/injection lambdas are included in parent estimates, without claiming a separate exhaustive lambda review."
+    }
+  ],
+  "deliberateAuditRepairs": [
+    "Zero resource-table pointer now means no table, matching the existing application reader; unrelated NE header words cannot become fake resource rows.",
+    "Audit resource projection now uses the existing complete64-byte NE header admission. Truncated/impossible headers return processing exit1 rather than synthetic metadata or unrelated byte-index failures. Valid grammar and public CSV/option/exit conventions remain."
+  ],
+  "removedDuplicateCallables": [
+    "AssetAudit.Program.ResolveNeResourceToken",
+    "AssetAudit.Program.ReadU32(unused)"
+  ],
+  "remainingGates": [
+    "Coordinated Full portable application,otassetaudit,Tests and relevant Windows builds, source/PDB and deployed-dependency binding.",
+    "24new cases plus affected existing NE/resource-capture and PE/audit output/image-language tests, exact nonzero case totals and changed-source diagnostics.",
+    "Later audit input reopening/capture ownership remains open. No GUI, corpus, platform publish, license or full application acceptance is established.",
+    "NMT PVR/BON qualification stays first. No OTV job is queued or added to that reservation. Preserve six inherited paths, README, locks and exact Shared pin."
+  ],
+  "currentQualificationPreparation": {
+    "status": "PREPARED_NOT_EXECUTION_AUTHORIZED",
+    "head": "75134820f239e93cbdc880bb183a8b0e5a5388ff",
+    "branch": "main",
+    "sharedPin": "5fe04772fa18a6a6456fd4b0d5e114654bf9fdef",
+    "plan": "TestOutput/ne-audit-metadata-20261022/controls-r1/plan.json",
+    "planSha256": "75c4f815bf7cfc22eb0187ef43780249d8eca609fb1a6b0c8c087927ac961a20",
+    "frozenFiles": 33,
+    "retainedProductFiles": 10,
+    "cases": 99,
+    "methods": 62,
+    "newCases": 24,
+    "newMethods": 15,
+    "readyForExecution": false,
+    "sourceScopeRemainsHistorical": "The original1df9473 source-only packet remains unchanged.0BSD/main-ref checkpoints changed no production/test bytes.",
+    "reportOptions": "Use locked OTV xUnit3.2.2/MTP1.9.1 options, not NMT4/MTP2 options."
+  },
+  "executedQualification": {
+    "status": "PASSED_COMPONENT_QUALIFICATION",
+    "finishedUtc": "2026-10-23T02:41:38.139676+00:00",
+    "planSha256": "c9ff7a9ce144ac1b1ebd6db516512e10cc3fc3fbf769220046cb3dfdebc0a492",
+    "receipt": "docs/validation/ne-audit-metadata-qualification-20261022.json",
+    "cases": 99,
+    "methods": 62,
+    "newCases": 24,
+    "newMethods": 15,
+    "historicalPreparationPreserved": "All earlier preparation fields and the original source-scope packet remain unchanged; their source-only status describes preparation, not this later execution."
+  }
+}

@@ -101,10 +101,9 @@ internal static class Program
         }
         else
         {
-            // The existing NE audit still uses its byte-backed segment/resource interpretation.
-            var bytes = File.ReadAllBytes(binaryPath);
-            ranges = EnumerateNeSegments(bytes);
-            resources = EnumerateNeResources(bytes);
+            using var input = File.OpenRead(binaryPath);
+            resources = EnumerateNeResources(input);
+            ranges = EnumerateNeSegments(input);
         }
         foreach (var range in ranges)
         {
@@ -588,22 +587,29 @@ internal static class Program
         return sections;
     }
 
-    private static List<RangeRecord> EnumerateNeSegments(byte[] bytes)
+    /// <summary>Reads only NE segment metadata while preserving the original sector, size and flag interpretation.</summary>
+    /// <param name="input">The borrowed whole NE image; its position and lifetime remain unchanged.</param>
+    /// <returns>Original table-order segment CSV ranges, including the 64 KiB zero-length convention.</returns>
+    internal static List<RangeRecord> EnumerateNeSegments(Stream input)
     {
-        var ne = GetNeHeaderOffset(bytes);
-        var segmentCount = ReadU16(bytes, ne + 0x1C);
-        var segmentTableOffset = ReadU16(bytes, ne + 0x22);
-        var alignShift = ReadU16(bytes, ne + 0x32);
-        var segmentTable = ne + segmentTableOffset;
+        using var source = new BorrowedReadOnlyRangeStream(input, 0, input.Length);
+        var reader = new BorrowedBinaryReader(source);
+        var ne = GetNeHeaderOffset(reader);
+        var segmentCount = ReadU16(reader, (long)ne + 0x1C);
+        var segmentTableOffset = ReadU16(reader, (long)ne + 0x22);
+        var alignShift = ReadU16(reader, (long)ne + 0x32);
+        var segmentTable = (long)ne + segmentTableOffset;
         var segments = new List<RangeRecord>();
+        Span<byte> record = stackalloc byte[8];
 
         for (var index = 0; index < segmentCount; index++)
         {
             var offset = segmentTable + index * 8;
-            if (offset + 8 > bytes.Length) break;
-            var sectorOffset = ReadU16(bytes, offset);
-            var length = ReadU16(bytes, offset + 2);
-            var flags = ReadU16(bytes, offset + 4);
+            if (offset > reader.Length - record.Length) break;
+            reader.Read(offset, record);
+            var sectorOffset = BinaryPrimitives.ReadUInt16LittleEndian(record);
+            var length = BinaryPrimitives.ReadUInt16LittleEndian(record[2..]);
+            var flags = BinaryPrimitives.ReadUInt16LittleEndian(record[4..]);
             var rawOffset = (uint)sectorOffset << alignShift;
             var rawSize = length == 0 ? 0x10000u : length;
             var kind = (flags & 0x0001) == 0 ? "code" : "data";
@@ -641,53 +647,12 @@ internal static class Program
     private static ResourceToken ToResourceToken(ResourceId id) => id.IsName
         ? ResourceToken.FromName(id.Name ?? string.Empty) : ResourceToken.FromId(id.Id);
 
-    private static IReadOnlyList<ResourceRecord> EnumerateNeResources(byte[] bytes)
-    {
-        var ne = GetNeHeaderOffset(bytes);
-        var resourceTableOffset = ne + ReadU16(bytes, ne + 0x24);
-        if (resourceTableOffset + 2 > bytes.Length) return [];
-
-        var shift = ReadU16(bytes, resourceTableOffset);
-        var cursor = resourceTableOffset + 2;
-        var records = new List<ResourceRecord>();
-        while (cursor + 8 <= bytes.Length)
-        {
-            var typeRaw = ReadU16(bytes, cursor);
-            if (typeRaw == 0) break;
-            var count = ReadU16(bytes, cursor + 2);
-            var type = ResolveNeResourceToken(bytes, typeRaw, resourceTableOffset);
-            cursor += 8;
-
-            for (var i = 0; i < count; i++)
-            {
-                if (cursor + 12 > bytes.Length) return records;
-                var rnOffset = ReadU16(bytes, cursor);
-                var rnLength = ReadU16(bytes, cursor + 2);
-                var nameRaw = ReadU16(bytes, cursor + 6);
-                var name = ResolveNeResourceToken(bytes, nameRaw, resourceTableOffset);
-                var rawOffset = (uint)rnOffset << shift;
-                var size = (uint)rnLength << shift;
-                records.Add(new ResourceRecord(type, name, ResourceToken.None, 0, rawOffset, size));
-                cursor += 12;
-            }
-        }
-
-        return records;
-    }
-
-    private static ResourceToken ResolveNeResourceToken(byte[] bytes, ushort raw, int resourceTableOffset)
-    {
-        if ((raw & 0x8000) != 0)
-        {
-            return ResourceToken.FromId((ushort)(raw & 0x7FFF));
-        }
-
-        var stringOffset = resourceTableOffset + raw;
-        if (stringOffset <= 0 || stringOffset >= bytes.Length) return ResourceToken.FromName(string.Empty);
-        var length = bytes[stringOffset];
-        if (length == 0 || stringOffset + 1 + length > bytes.Length) return ResourceToken.FromName(string.Empty);
-        return ResourceToken.FromName(Encoding.ASCII.GetString(bytes, stringOffset + 1, length));
-    }
+    /// <summary>Projects the application's metadata-only NE parser without a second resource grammar or complete image copy.</summary>
+    /// <param name="input">The borrowed whole NE image, retained by the audit while metadata is read.</param>
+    /// <returns>Every original resource occurrence with exact name, order, sector-expanded range and absent NE language.</returns>
+    private static IReadOnlyList<ResourceRecord> EnumerateNeResources(Stream input) => NeResources.ReadMetadata(input)
+        .Select(resource => new ResourceRecord(ToResourceToken(resource.Entry.Type),
+            ToResourceToken(resource.Entry.Name), ResourceToken.None, 0, resource.RawOffset, resource.SizeBytes)).ToArray();
 
     private static string ClassifyPeSection(string name, uint characteristics)
     {
@@ -788,32 +753,39 @@ internal static class Program
             $"{Csv(binaryName)},{format},{Csv(resource.TypeIdText)},{Csv(DescribeResourceType(resource))},{Csv(resource.NameIdText)},{Csv(resource.NameText)},{Csv(resource.LanguageIdText)},{Csv(ClassifyResource(resource, manifestStatus))},{Hex(resource.Rva)},{Hex(resource.RawOffset)},{resource.Size},{Csv(manifestStatus)}"));
     }
 
-    private static int GetNeHeaderOffset(byte[] bytes)
+    /// <summary>Validates the original minimum MZ and NE signature fields through fixed-size metadata reads.</summary>
+    /// <param name="reader">The borrowed whole-image metadata reader.</param>
+    /// <returns>The original positive NE header offset.</returns>
+    private static int GetNeHeaderOffset(BorrowedBinaryReader reader)
     {
-        if (bytes.Length < 0x40 || bytes[0] != 'M' || bytes[1] != 'Z')
+        Span<byte> header = stackalloc byte[0x40];
+        if (reader.Length < header.Length)
         {
             throw new InvalidDataException("Missing MZ header");
         }
-
-        var ne = BinaryPrimitives.ReadInt32LittleEndian(bytes.AsSpan(0x3C));
-        if (ne <= 0 || ne + 2 > bytes.Length || bytes[ne] != 'N' || bytes[ne + 1] != 'E')
+        reader.Read(0, header);
+        if (header[0] != 'M' || header[1] != 'Z') throw new InvalidDataException("Missing MZ header");
+        var ne = BinaryPrimitives.ReadInt32LittleEndian(header[0x3C..]);
+        if (ne <= 0 || ne > reader.Length - 2)
         {
             throw new InvalidDataException("Missing NE header");
         }
+        reader.Read(ne, header[..2]);
+        if (header[0] != 'N' || header[1] != 'E') throw new InvalidDataException("Missing NE header");
 
         return ne;
     }
 
-    private static ushort ReadU16(byte[] bytes, int offset)
+    /// <summary>Preserves the audit's zero fallback for absent optional NE header words.</summary>
+    /// <param name="reader">The borrowed whole-image metadata reader.</param>
+    /// <param name="offset">The absolute word location.</param>
+    /// <returns>The original little-endian word, or zero when outside the image.</returns>
+    private static ushort ReadU16(BorrowedBinaryReader reader, long offset)
     {
-        if (offset < 0 || offset + 2 > bytes.Length) return 0;
-        return BinaryPrimitives.ReadUInt16LittleEndian(bytes.AsSpan(offset, 2));
-    }
-
-    private static uint ReadU32(byte[] bytes, int offset)
-    {
-        if (offset < 0 || offset + 4 > bytes.Length) return 0;
-        return BinaryPrimitives.ReadUInt32LittleEndian(bytes.AsSpan(offset, 4));
+        if (offset < 0 || offset > reader.Length - 2) return 0;
+        Span<byte> word = stackalloc byte[2];
+        reader.Read(offset, word);
+        return BinaryPrimitives.ReadUInt16LittleEndian(word);
     }
 
     private static string Hex(uint value) => $"0x{value:X8}";
@@ -909,7 +881,7 @@ internal static class Program
         public List<string> BinaryPaths { get; } = [];
     }
 
-    private sealed record RangeRecord(
+    internal sealed record RangeRecord(
         string Kind,
         string Name,
         string Class,
