@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "recordedUtc": "2026-10-23T01:06:18.902781+00:00",
+  "status": "CANONICAL_MAIN_FAST_FORWARDED_WORKING_FILES_PRESERVED",
+  "canonicalCheckout": "C:/dev/Multitool/OTWINRe",
+  "before": {
+    "branch": "migration/foundation-pin",
+    "head": "1a04fea43c8f5e248836ae663cebee3ce68539c7",
+    "main": "94cd669df0cbd11350ff7038ceaa0cc422d01332"
+  },
+  "after": {
+    "branch": "main",
+    "head": "1a04fea43c8f5e248836ae663cebee3ce68539c7",
+    "main": "1a04fea43c8f5e248836ae663cebee3ce68539c7",
+    "migrationBranchPreserved": "1a04fea43c8f5e248836ae663cebee3ce68539c7"
+  },
+  "operation": "Verified ancestor and single checkout; compare-and-swap fast-forward of unchecked main, followed by ordinary same-tree git switch main. No reset, rebase, payload copy or working-file replacement.",
+  "advancedCommits": 59,
+  "sourceAndControlHashesPreserved": 33,
+  "retainedProductHashesPreserved": 10,
+  "sharedPin": "5fe04772fa18a6a6456fd4b0d5e114654bf9fdef",
+  "readmeAndOtherInheritedFilesPreserved": true,
+  "stagingPreserved": true,
+  "buildOrTestExecuted": false,
+  "limits": [
+    "This reconciles local refs and checkout for owner review; it does not requalify all59historical commits or declare complete OTV acceptance.",
+    "The NE metadata candidate remains uncommitted, unbuilt and unexecuted, awaiting the separate99case/62method batch.",
+    "No public push or release; platform, GUI, imported licensing and release gates remain open."
+  ]
+}
