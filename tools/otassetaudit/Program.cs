@@ -26,7 +26,16 @@ internal static class Program
     /// <param name="output">Receives the existing successful-output message.</param>
     /// <param name="errorOutput">Receives argument usage or the existing processing-failure message.</param>
     /// <returns>Zero on success, one after a processing failure, or two after invalid arguments.</returns>
-    internal static int Run(string[] args, TextWriter output, TextWriter errorOutput)
+    internal static int Run(string[] args, TextWriter output, TextWriter errorOutput) =>
+        Run(args, output, errorOutput, File.OpenRead);
+
+    /// <summary>Runs the same audit with one owning input admission per original binary.</summary>
+    /// <param name="args">The unchanged binary and output options.</param>
+    /// <param name="output">Receives the existing success message.</param>
+    /// <param name="errorOutput">Receives existing argument or processing failures.</param>
+    /// <param name="openInput">Opens the whole original exactly once; the audit closes it after capture.</param>
+    /// <returns>The unchanged CLI exit convention.</returns>
+    internal static int Run(string[] args, TextWriter output, TextWriter errorOutput, Func<string, Stream> openInput)
     {
         if (!TryParseArgs(args, out var options, out var error))
         {
@@ -60,7 +69,7 @@ internal static class Program
             foreach (var binary in options.BinaryPaths)
             {
                 AuditBinary(binary, options.OutputDir, sectionWriter, unreferencedWriter, namedAssetsWriter,
-                    unreferencedLanguagesWriter, namedLanguagesWriter);
+                    unreferencedLanguagesWriter, namedLanguagesWriter, openInput);
             }
 
             output.WriteLine($"Wrote audit output to {options.OutputDir}");
@@ -80,37 +89,21 @@ internal static class Program
         TextWriter unreferencedWriter,
         TextWriter namedAssetsWriter,
         TextWriter unreferencedLanguagesWriter,
-        TextWriter namedLanguagesWriter)
+        TextWriter namedLanguagesWriter,
+        Func<string, Stream> openInput)
     {
         if (!File.Exists(binaryPath))
         {
             throw new FileNotFoundException("Binary not found", binaryPath);
         }
 
-        var format = ResourceContainer.DetectFormat(binaryPath)
-            ?? throw new InvalidOperationException($"Not a PE or NE resource container: {binaryPath}");
+        var prepared = PrepareBinary(binaryPath, openInput, sectionWriter);
+        using var module = prepared.Module;
+        var format = module.Format;
         var binaryName = Path.GetFileName(binaryPath);
         var containerKey = MakeFileStem(binaryName);
-        IReadOnlyList<RangeRecord> ranges;
-        IReadOnlyList<ResourceRecord> resources;
-        if (format == ContainerFormat.Pe)
-        {
-            using var input = File.OpenRead(binaryPath);
-            resources = EnumeratePeResources(input);
-            ranges = EnumeratePeSections(input);
-        }
-        else
-        {
-            using var input = File.OpenRead(binaryPath);
-            resources = EnumerateNeResources(input);
-            ranges = EnumerateNeSegments(input);
-        }
-        foreach (var range in ranges)
-        {
-            WriteRangeRow(sectionWriter, binaryName, format, range);
-        }
-
-        var manifestPath = RawBitmapManifestWriter.Write(binaryPath, outputDir);
+        var resources = prepared.Resources;
+        var manifestPath = RawBitmapManifestWriter.Write(module, binaryPath, outputDir, null, default);
         var manifestRows = ReadManifestRows(manifestPath);
 
         var resourcePath = Path.Combine(outputDir, $"resources_{containerKey}.csv");
@@ -132,29 +125,66 @@ internal static class Program
             }
         }
 
-        WriteStrings(binaryPath, outputDir, containerKey, format, resources);
+        WriteStrings(outputDir, containerKey, format, resources, module);
         ExtractUnreferencedReviewAssets(
             binaryPath,
             outputDir,
             resources,
             manifestRows,
             unreferencedWriter,
-            unreferencedLanguagesWriter);
-        ExtractNamedReviewAssets(binaryPath, outputDir, resources, namedAssetsWriter, namedLanguagesWriter);
+            unreferencedLanguagesWriter,
+            module);
+        ExtractNamedReviewAssets(binaryPath, outputDir, resources, namedAssetsWriter, namedLanguagesWriter, module);
+    }
+
+    /// <summary>Publishes the original range rows, then captures resources from that same handle before closing it.</summary>
+    /// <param name="binaryPath">The original diagnostic and output identity.</param>
+    /// <param name="openInput">The owning input factory; its returned stream is closed once.</param>
+    /// <param name="sectionWriter">Receives existing range rows before payload capture, preserving partial-failure output.</param>
+    /// <returns>One captured module plus resource metadata from the same admitted image.</returns>
+    private static (IResourceContainer Module, IReadOnlyList<ResourceRecord> Resources)
+        PrepareBinary(string binaryPath, Func<string, Stream> openInput, TextWriter sectionWriter)
+    {
+        var input = openInput(binaryPath);
+        IResourceContainer module;
+        IReadOnlyList<ResourceRecord> resources;
+        try
+        {
+            var format = ResourceContainer.DetectFormat(input, default)
+                ?? throw new InvalidOperationException($"Not a PE or NE resource container: {binaryPath}");
+            resources = format == ContainerFormat.Pe ? EnumeratePeResources(input) : EnumerateNeResources(input);
+            var ranges = format == ContainerFormat.Pe ? EnumeratePeSections(input) : EnumerateNeSegments(input);
+            foreach (var range in ranges)
+                WriteRangeRow(sectionWriter, Path.GetFileName(binaryPath), format, range);
+            module = ResourceContainer.Load(input, binaryPath, format);
+        }
+        catch (Exception failure)
+        {
+            ResourceContainer.RetireFailedInput(input, failure);
+            throw;
+        }
+        try { input.Dispose(); }
+        catch (Exception failure)
+        {
+            failure.Data[ResourceContainer.InputRetirementDataKey] = input;
+            ResourceContainer.RetireFailedInput(module, failure);
+            throw;
+        }
+        return (module, resources);
     }
 
     /// <summary>Writes deterministic default strings and, for PE, every exact language variant.</summary>
-    /// <param name="binaryPath">The original resource module.</param>
     /// <param name="outputDir">The existing audit output directory.</param>
     /// <param name="containerKey">The existing per-container file-name stem.</param>
     /// <param name="format">The original PE or NE string-block interpretation.</param>
     /// <param name="resources">The validated original resource identities and ranges.</param>
+    /// <param name="module">The same captured input used by metadata, manifest and image output.</param>
     private static void WriteStrings(
-        string binaryPath,
         string outputDir,
         string containerKey,
         ContainerFormat format,
-        IReadOnlyList<ResourceRecord> resources)
+        IReadOnlyList<ResourceRecord> resources,
+        IResourceContainer module)
     {
         var stringResources = resources
             .Where(r => r.TypeId == PeResources.RtString && r.NameId.HasValue)
@@ -164,7 +194,6 @@ internal static class Program
         if (stringResources.Count == 0) return;
 
         var outputPath = Path.Combine(outputDir, $"strings_{containerKey}.csv");
-        using var module = ResourceContainer.Load(binaryPath);
         using var writer = new StreamWriter(outputPath, false, new UTF8Encoding(true));
         writer.WriteLine("block_id,string_id,value");
         using var languageWriter = format == ContainerFormat.Pe
@@ -219,16 +248,17 @@ internal static class Program
     /// <param name="manifestRows">The existing default-language classification, unchanged by this export.</param>
     /// <param name="writer">Receives one compatible default-language row per resource.</param>
     /// <param name="languageWriter">Receives every language row with its explicit language identifier.</param>
+    /// <param name="module">The borrowed audit capture, including every original language variant.</param>
     private static void ExtractUnreferencedReviewAssets(
         string binaryPath,
         string outputDir,
         IReadOnlyList<ResourceRecord> resources,
         IReadOnlyDictionary<ushort, ManifestRow> manifestRows,
         TextWriter writer,
-        TextWriter languageWriter)
+        TextWriter languageWriter,
+        IResourceContainer module)
     {
-        var format = ResourceContainer.DetectFormat(binaryPath)
-            ?? throw new InvalidOperationException($"Not a PE or NE resource container: {binaryPath}");
+        var format = module.Format;
         var registry = format == ContainerFormat.Ne
             ? NeRawBitmapRegistry.Instance
             : PeRawBitmapRegistry.Instance;
@@ -268,7 +298,7 @@ internal static class Program
                     Detail = dimensions
                 };
                 var targetRoot = isDefault ? reviewRoot : Path.Combine(reviewRoot, LanguageDirectory(resource));
-                var result = RawBitmapConverter.Convert(node, targetRoot);
+                var result = RawBitmapConverter.Convert(node, targetRoot, module, default);
                 outputPath = result.Success ? result.OutputPath ?? string.Empty : string.Empty;
                 notes = result.Success ? string.Empty : result.Message ?? string.Empty;
             }
@@ -290,12 +320,14 @@ internal static class Program
     /// <param name="resources">Exact named resource identities and languages.</param>
     /// <param name="writer">Receives the compatible default-language rows in name order.</param>
     /// <param name="languageWriter">Receives every original variant and its language identifier.</param>
+    /// <param name="module">The borrowed original capture, retained until all audit output completes.</param>
     private static void ExtractNamedReviewAssets(
         string binaryPath,
         string outputDir,
         IReadOnlyList<ResourceRecord> resources,
         TextWriter writer,
-        TextWriter languageWriter)
+        TextWriter languageWriter,
+        IResourceContainer module)
     {
         var candidates = resources.Where(r => r.TypeId == PeResources.RtRcData && !r.NameId.HasValue
                 && r.NameText.StartsWith("BMP_", StringComparison.OrdinalIgnoreCase))
@@ -305,7 +337,6 @@ internal static class Program
         var names = NamedOutputFiles(candidates);
         var rows = new Dictionary<ResourceRecord, string>();
         Exception? firstPaletteFailure = null;
-        using var module = ResourceContainer.Load(binaryPath);
 
         // One borrowed view and palette per language; no duplicate payload capture per variant.
         foreach (var language in candidates.GroupBy(r => r.Language))

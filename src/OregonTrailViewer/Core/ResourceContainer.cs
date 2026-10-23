@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using Slfx77.Multitool.Core.IO;
+using Slfx77.Multitool.Core.Media;
 
 namespace OregonTrailViewer.Core;
 
@@ -68,6 +69,26 @@ public static class ResourceContainer
             RetireFailedInput(source, failure);
             throw;
         }
+    }
+
+    /// <summary>Captures a recognized module from the same borrowed input used for its audit metadata.</summary>
+    /// <param name="input">The readable, seekable whole image; position and ownership remain with the caller.</param>
+    /// <param name="path">The original diagnostic label, never reopened by this overload.</param>
+    /// <param name="format">The format recognized from this same input.</param>
+    /// <param name="cancellationToken">Cancels bounded metadata reads and compact resource capture.</param>
+    /// <returns>An independent captured module using the existing memory and snapshot policy.</returns>
+    internal static IResourceContainer Load(Stream input, string path, ContainerFormat format,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        ArgumentException.ThrowIfNullOrEmpty(path);
+        cancellationToken.ThrowIfCancellationRequested();
+        return format switch
+        {
+            ContainerFormat.Pe => PeResources.PeModule.Parse(input, cancellationToken),
+            ContainerFormat.Ne => NeResources.NeModule.Parse(input, path, cancellationToken),
+            _ => throw new InvalidOperationException($"Unsupported container format {format}")
+        };
     }
 
     /// <summary>Validates module metadata and captures only the selected resource in an independently owned stream.</summary>
@@ -140,8 +161,17 @@ public static class ResourceContainer
         try { owner.Dispose(); }
         catch (Exception cleanup)
         {
-            failure.Data[InputCleanupFailureDataKey] = cleanup;
-            failure.Data[InputRetirementDataKey] = owner;
+            failure.Data[InputCleanupFailureDataKey] = failure.Data[InputCleanupFailureDataKey] is Exception earlier
+                ? new AggregateException(earlier, cleanup) : cleanup;
+            var retained = failure.Data[InputRetirementDataKey];
+            if (ReferenceEquals(retained, owner)) return;
+            failure.Data[InputRetirementDataKey] = retained switch
+            {
+                IDisposable synchronous => new MediaInputOwner(new OregonSynchronousInput(synchronous),
+                    new OregonSynchronousInput(owner)),
+                IAsyncDisposable asynchronous => new MediaInputOwner(asynchronous, new OregonSynchronousInput(owner)),
+                _ => owner
+            };
         }
     }
 
@@ -168,38 +198,36 @@ public static class ResourceContainer
         try
         {
             using var stream = File.OpenRead(path);
-            Span<byte> dos = stackalloc byte[2];
-            if (stream.Read(dos) != 2 || dos[0] != (byte)'M' || dos[1] != (byte)'Z')
-            {
-                return null;
-            }
-
-            if (stream.Length < 0x40) return null;
-            stream.Position = 0x3C;
-            Span<byte> lfanewBytes = stackalloc byte[4];
-            if (stream.Read(lfanewBytes) != 4) return null;
-            var lfanew = BinaryPrimitives.ReadInt32LittleEndian(lfanewBytes);
-            if (lfanew <= 0 || lfanew + 2 > stream.Length) return null;
-
-            stream.Position = lfanew;
-            Span<byte> sig = stackalloc byte[4];
-            var read = stream.Read(sig);
-            if (read >= 4 && sig[0] == (byte)'P' && sig[1] == (byte)'E' && sig[2] == 0 && sig[3] == 0)
-            {
-                return ContainerFormat.Pe;
-            }
-
-            if (read >= 2 && sig[0] == (byte)'N' && sig[1] == (byte)'E')
-            {
-                return ContainerFormat.Ne;
-            }
-
-            return null;
+            return DetectFormat(stream, default);
         }
         catch
         {
             return null;
         }
+    }
+
+    /// <summary>Recognizes the existing MZ/PE/NE signatures without reopening or taking ownership of the input.</summary>
+    /// <param name="input">The borrowed whole image, including its original cursor.</param>
+    /// <param name="cancellationToken">Cancels bounded reads without turning cancellation or I/O failures into refusal.</param>
+    /// <returns>The recognized signature, or null for an incomplete or unrecognized header.</returns>
+    internal static ContainerFormat? DetectFormat(Stream input, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        cancellationToken.ThrowIfCancellationRequested();
+        using var source = new BorrowedReadOnlyRangeStream(input, 0, input.Length, cancellationToken);
+        var reader = new BorrowedBinaryReader(source, cancellationToken);
+        Span<byte> header = stackalloc byte[0x40];
+        if (reader.Length < header.Length) return null;
+        reader.Read(0, header);
+        if (header[0] != (byte)'M' || header[1] != (byte)'Z') return null;
+        var offset = BinaryPrimitives.ReadInt32LittleEndian(header[0x3C..]);
+        if (offset <= 0 || offset > reader.Length - 2) return null;
+        var count = (int)Math.Min(4, reader.Length - offset);
+        var signature = header[..count];
+        reader.Read(offset, signature);
+        if (count == 4 && signature[0] == (byte)'P' && signature[1] == (byte)'E'
+            && signature[2] == 0 && signature[3] == 0) return ContainerFormat.Pe;
+        return signature[0] == (byte)'N' && signature[1] == (byte)'E' ? ContainerFormat.Ne : null;
     }
 
     /// <summary>Checks cancellation around the existing bounded format probe without swallowing the caller's token.</summary>

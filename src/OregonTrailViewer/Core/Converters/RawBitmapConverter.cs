@@ -20,7 +20,17 @@ public static class RawBitmapConverter
     /// <param name="outputRoot">The existing conversion output root.</param>
     /// <param name="cancellationToken">Cancels resource preparation and checks around image decoding and PNG encoding.</param>
     /// <returns>The unchanged output result; requested cancellation and pending resource retirement propagate.</returns>
-    public static ConversionResult Convert(ScanNode node, string outputRoot, CancellationToken cancellationToken)
+    public static ConversionResult Convert(ScanNode node, string outputRoot, CancellationToken cancellationToken) =>
+        Convert(node, outputRoot, null, cancellationToken);
+
+    /// <summary>Converts from a borrowed audit capture without reopening its original pathname.</summary>
+    /// <param name="node">The unchanged image identity, dimensions and preferred language.</param>
+    /// <param name="outputRoot">The existing conversion destination.</param>
+    /// <param name="module">The borrowed capture, or null for the existing node-owned input route.</param>
+    /// <param name="cancellationToken">Cancels preparation, rendering and output.</param>
+    /// <returns>The existing success or per-image failure result without retiring a borrowed capture.</returns>
+    internal static ConversionResult Convert(ScanNode node, string outputRoot, IResourceContainer? module,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(node);
         ArgumentException.ThrowIfNullOrEmpty(outputRoot);
@@ -33,7 +43,7 @@ public static class RawBitmapConverter
 
         try
         {
-            using var image = RenderImage(node, cancellationToken);
+            using var image = PrepareImage(node, module, cancellationToken).Render(cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
             var container = OutputPathNames.ContainerKey(node.FilePath);
             var outDir = Path.Combine(outputRoot, "images", container);
@@ -107,7 +117,16 @@ public static class RawBitmapConverter
     /// <param name="node">The original named or numeric raw resource, dimensions and preferred language.</param>
     /// <param name="cancellationToken">Cancels module capture, palette resolution and resource preparation.</param>
     /// <returns>Owned rendering inputs that can be hashed and rendered without reopening resources.</returns>
-    internal static PreparedResourceImage PrepareImage(ScanNode node, CancellationToken cancellationToken)
+    internal static PreparedResourceImage PrepareImage(ScanNode node, CancellationToken cancellationToken) =>
+        PrepareImage(node, null, cancellationToken);
+
+    /// <summary>Snapshots the same pixel and palette selection from either a node input or a borrowed audit module.</summary>
+    /// <param name="node">The original resource identity and decoding metadata.</param>
+    /// <param name="originalModule">The already captured audit input, or null for ordinary node preparation.</param>
+    /// <param name="cancellationToken">Cancels resource reads and palette preparation.</param>
+    /// <returns>Owned rendering inputs independent of the borrowed module after preparation.</returns>
+    private static PreparedResourceImage PrepareImage(ScanNode node, IResourceContainer? originalModule,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(node);
         cancellationToken.ThrowIfCancellationRequested();
@@ -118,7 +137,10 @@ public static class RawBitmapConverter
                 $"Resource {key} has no dimensions recorded on the scan node");
         }
 
-        using var module = node.OpenResources(cancellationToken);
+        var borrowed = originalModule is not null && node.ResourceLanguageId is { } language
+            ? new LanguageResourceContainer(originalModule, language) : originalModule;
+        using var module = borrowed is null ? node.OpenResources(cancellationToken)
+            : new BorrowedResourceContainer(borrowed);
         var palette = PalettedImageRenderer.GetPalette(module, node, cancellationToken);
         var pixels = LoadPixels(module, node);
         cancellationToken.ThrowIfCancellationRequested();

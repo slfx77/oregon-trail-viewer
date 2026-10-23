@@ -73,7 +73,7 @@ public static class RawBitmapManifestWriter
     /// <param name="languageId">The preferred language used by the original selection policy.</param>
     /// <param name="cancellationToken">Cancels resource classification and CSV row processing.</param>
     /// <returns>The unchanged manifest output path.</returns>
-    private static string Write(IResourceContainer module, string containerPath, string outputRoot,
+    internal static string Write(IResourceContainer module, string containerPath, string outputRoot,
         ushort? languageId, CancellationToken cancellationToken)
     {
         var registry = module.Format == ContainerFormat.Ne
