@@ -15,6 +15,64 @@ namespace OregonTrailViewer.Core;
 /// </summary>
 public static class NeResources
 {
+    /// <summary>Reads every original NE resource-table occurrence without capturing or validating payload bytes.</summary>
+    /// <param name="input">The borrowed readable, seekable whole module; its position and lifetime remain unchanged.</param>
+    /// <param name="cancellationToken">Cancels bounded metadata reads using the caller's original token.</param>
+    /// <returns>Table-order numeric and named identities, including duplicates and their declared sector-rounded locations.</returns>
+    /// <remarks>Payload overruns retain the module reader's deferred validation policy.</remarks>
+    /// <exception cref="InvalidDataException">The existing complete MZ/NE header admission fails.</exception>
+    /// <exception cref="OperationCanceledException">The caller cancels before metadata publication.</exception>
+    public static IReadOnlyList<NeResourceMetadata> ReadMetadata(Stream input,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(input);
+        cancellationToken.ThrowIfCancellationRequested();
+        using var source = new BorrowedReadOnlyRangeStream(input, 0, input.Length, cancellationToken);
+        var reader = new BorrowedBinaryReader(source, cancellationToken);
+        var metadata = new List<NeResourceMetadata>();
+        _ = ReadResourceTable(reader, "NE stream", metadata);
+        cancellationToken.ThrowIfCancellationRequested();
+        return metadata;
+    }
+
+    /// <summary>Shares the module reader's existing header and permissive resource-table grammar with metadata-only callers.</summary>
+    /// <param name="reader">The borrowed whole-module reader, including its original cancellation token.</param>
+    /// <param name="path">The source label used in established module diagnostics.</param>
+    /// <param name="metadata">An optional location sink; absent for the existing payload-capture path.</param>
+    /// <returns>The parsed table, or null when no resource table is declared or its alignment word is absent.</returns>
+    private static NeResourceReader? ReadResourceTable(BorrowedBinaryReader reader, string path,
+        ICollection<NeResourceMetadata>? metadata = null)
+    {
+        if (reader.Length < 0x40)
+        {
+            throw new InvalidDataException($"'{path}' is too small to be an NE binary");
+        }
+
+        Span<byte> header = stackalloc byte[0x40];
+        reader.Read(0, header);
+        if (header[0] != (byte)'M' || header[1] != (byte)'Z')
+        {
+            throw new InvalidDataException($"'{path}' lacks an MZ DOS header");
+        }
+
+        var neHeader = BinaryPrimitives.ReadInt32LittleEndian(header[0x3C..]);
+        if (neHeader <= 0 || neHeader > reader.Length - header.Length)
+        {
+            throw new InvalidDataException($"'{path}' has an invalid e_lfanew offset");
+        }
+
+        reader.Read(neHeader, header);
+        if (header[0] != (byte)'N' || header[1] != (byte)'E')
+        {
+            throw new InvalidDataException($"'{path}' is not an NE binary (missing NE signature)");
+        }
+
+        var rsrcOffset = BinaryPrimitives.ReadUInt16LittleEndian(header[0x24..]);
+        var rsrcAbs = (long)neHeader + rsrcOffset;
+        return rsrcOffset != 0 && rsrcAbs <= reader.Length - 2
+            ? new NeResourceReader(reader, rsrcAbs, metadata) : null;
+    }
+
     /// <summary>Reads NE metadata and captures indexed original payloads before closing the source file.</summary>
     /// <param name="path">The original NE module path.</param>
     /// <returns>A module owning immutable resource payloads independently of the source file.</returns>
@@ -280,40 +338,9 @@ public static class NeResources
             cancellationToken.ThrowIfCancellationRequested();
             using var source = new BorrowedReadOnlyRangeStream(input, 0, input.Length, cancellationToken);
             var reader = new BorrowedBinaryReader(source, cancellationToken);
-            if (reader.Length < 0x40)
-            {
-                throw new InvalidDataException($"'{path}' is too small to be an NE binary");
-            }
-
-            Span<byte> header = stackalloc byte[0x40];
-            reader.Read(0, header);
-            if (header[0] != (byte)'M' || header[1] != (byte)'Z')
-            {
-                throw new InvalidDataException($"'{path}' lacks an MZ DOS header");
-            }
-
-            var neHeader = BinaryPrimitives.ReadInt32LittleEndian(header[0x3C..]);
-            if (neHeader <= 0 || neHeader > reader.Length - header.Length)
-            {
-                throw new InvalidDataException($"'{path}' has an invalid e_lfanew offset");
-            }
-
-            reader.Read(neHeader, header);
-            if (header[0] != (byte)'N' || header[1] != (byte)'E')
-            {
-                throw new InvalidDataException($"'{path}' is not an NE binary (missing NE signature)");
-            }
-
-            var rsrcOffset = BinaryPrimitives.ReadUInt16LittleEndian(header[0x24..]);
-            var rsrcAbs = (long)neHeader + rsrcOffset;
-            Dictionary<(ushort Type, ushort Name), NeResource> index = [];
-            IReadOnlyList<ResourceEntry> entries = [];
-            if (rsrcOffset != 0 && rsrcAbs <= reader.Length - 2)
-            {
-                var resources = new NeResourceReader(reader, rsrcAbs);
-                index = resources.Index;
-                entries = resources.Entries;
-            }
+            var resources = ReadResourceTable(reader, path);
+            Dictionary<(ushort Type, ushort Name), NeResource> index = resources?.Index ?? [];
+            IReadOnlyList<ResourceEntry> entries = resources is null ? [] : resources.Entries;
 
             cancellationToken.ThrowIfCancellationRequested();
             var payloads = CapturePayloads(input, reader.Length, index, selectedEntry, budget, cancellationToken);
@@ -356,14 +383,18 @@ public static class NeResources
     /// <summary>Reads the original permissive NE resource-table grammar through bounded metadata buffers.</summary>
     private sealed class NeResourceReader
     {
+        private readonly ICollection<NeResourceMetadata>? _metadata;
         internal readonly Dictionary<(ushort Type, ushort Name), NeResource> Index = new();
         internal readonly List<ResourceEntry> Entries = new();
 
         /// <summary>Enumerates table entries and indexes only numeric identities, retaining the last duplicate.</summary>
         /// <param name="reader">The borrowed metadata reader covering the whole module.</param>
         /// <param name="resourceTableOffset">The absolute table offset relative to the NE module's beginning.</param>
-        internal NeResourceReader(BorrowedBinaryReader reader, long resourceTableOffset)
+        /// <param name="metadata">The metadata-only sink, or null to retain the original index and entry lists.</param>
+        internal NeResourceReader(BorrowedBinaryReader reader, long resourceTableOffset,
+            ICollection<NeResourceMetadata>? metadata = null)
         {
+            _metadata = metadata;
             Span<byte> record = stackalloc byte[8];
             reader.Read(resourceTableOffset, record[..2]);
             var shift = BinaryPrimitives.ReadUInt16LittleEndian(record);
@@ -409,10 +440,18 @@ public static class NeResources
                 var absOffset = (uint)rnOffset << shift;
                 var absLength = (uint)rnLength << shift;
 
-                Entries.Add(new ResourceEntry(typeId, nameId));
-                if (!typeId.IsName && !nameId.IsName)
+                var entry = new ResourceEntry(typeId, nameId);
+                if (_metadata is not null)
                 {
-                    Index[(typeId.Id, nameId.Id)] = new NeResource(absOffset, absLength, rnFlags);
+                    _metadata.Add(new NeResourceMetadata(entry, absOffset, absLength, rnFlags));
+                }
+                else
+                {
+                    Entries.Add(entry);
+                    if (!typeId.IsName && !nameId.IsName)
+                    {
+                        Index[(typeId.Id, nameId.Id)] = new NeResource(absOffset, absLength, rnFlags);
+                    }
                 }
             }
 
