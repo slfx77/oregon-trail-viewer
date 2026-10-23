@@ -1,5 +1,37 @@
 # Shared resource workspace adoption
 
+## Current default-bank cache admission checkpoint — October 23
+
+Runtime `a3a8021533cda1a23cc4452cd71c9f9752184997` makes the existing
+per-instance SoundFont cache monitor wait cancellation-aware. Requests check
+cancellation between bounded acquisition attempts and immediately after entering;
+a canceled waiter leaves the active owner, its token and cache files intact.
+The monitor remains synchronous and reentrant. The requested wait interval does
+not establish a wall-clock cancellation-latency or fairness guarantee.
+
+The conversion body, source fingerprint, public entry points, staged SF2
+replacement and postpublication metadata completion are preserved. Exact Shared
+`22a374b7c464490f2f3b8395f37a1b083f869485` is unchanged. SF2 and its metadata
+remain separate publications; this adds no whole-cache transaction.
+
+All eight focused cases across six methods pass, including four new cases for
+contended hits/misses and failed-input retry on another thread. Three app-only
+Full portable, Tests and Windows builds pass with 5/6/20 warnings, zero errors
+and no affected-file or changed-hunk findings. Current PE/PDB bindings cover
+329 source-document occurrences; 30 normal deployment pairs match. Every owned
+process, reader, lease and matching scheduling marker returned normally.
+
+This qualifies the preserved working-tree component: the 179 outside dirty
+entries, unstaged README and original outside index entries were retained. It
+is not a clean-whole-HEAD application or Tests qualification. Whole-bank/sample
+allocations, coarse conversion cancellation, public byte-backed DLS Load,
+separate metadata publication, installed-bank/GUI/platform fidelity and wider
+quality, licensing and release acceptance remain open.
+
+[Qualification and cost review](validation/soundfont-cache-admission-20261023.json)
+records the exact source, executed evidence and limits. Earlier checkpoints
+below retain their recorded source and acceptance scope.
+
 ## Current loose-bitmap thumbnail checkpoint — October 17
 
 Loose BMP gallery requests now use bounded content hashing for persistent cache

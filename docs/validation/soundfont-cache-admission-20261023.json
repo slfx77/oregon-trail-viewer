@@ -1,0 +1,145 @@
+{
+  "schemaVersion": 1,
+  "recordedUtc": "2026-10-23T20:42:47.6148688+00:00",
+  "status": "QUALIFIED_SCOPED_WORKING_TREE_COMPONENT",
+  "runtimeCommit": "a3a8021533cda1a23cc4452cd71c9f9752184997",
+  "sharedPin": "22a374b7c464490f2f3b8395f37a1b083f869485",
+  "scope": "SoundFontCache admission cancellation only. Existing monitor/body/fingerprints/publication and producer token retained; two runtime checkpoint paths, no pin or package change.",
+  "sourceBindings": [
+    {
+      "path": "src/OregonTrailViewer/Core/SoundFontCache.cs",
+      "sha256": "5d7662e1b7f440a640604abf94cb9a23fe765812a8a494d15722da841fb8d7ba",
+      "bytes": 7440
+    },
+    {
+      "path": "tests/OregonTrailViewer.Tests/Core/SoundFontCacheStreamingTests.cs",
+      "sha256": "cd60a2b0ab415a0c32a5bd5e70311d9137d1f5a7e0dd0259185ffce432a28af5",
+      "bytes": 13861
+    }
+  ],
+  "builds": [
+    {
+      "name": "portable-full",
+      "analyzerProfile": "Full",
+      "buildProjectReferences": false,
+      "warnings": 5,
+      "errors": 0,
+      "affectedFileFindings": 0,
+      "changedHunkFindings": 0,
+      "elapsedSeconds": 18.711302799987607
+    },
+    {
+      "name": "tests-full",
+      "analyzerProfile": "Full",
+      "buildProjectReferences": false,
+      "warnings": 6,
+      "errors": 0,
+      "affectedFileFindings": 0,
+      "changedHunkFindings": 0,
+      "elapsedSeconds": 29.323130700038746
+    },
+    {
+      "name": "windows-full",
+      "analyzerProfile": "Full",
+      "buildProjectReferences": false,
+      "warnings": 20,
+      "errors": 0,
+      "affectedFileFindings": 0,
+      "changedHunkFindings": 0,
+      "elapsedSeconds": 44.07701959996484
+    }
+  ],
+  "tests": {
+    "cases": 8,
+    "methods": 6,
+    "passed": 8,
+    "failed": 0,
+    "skipped": 0,
+    "newCases": 4,
+    "newMethods": 2,
+    "actualExecutions": 8,
+    "xmlSha256": "15d9f9b48ddda82d7fc13d25c0a7e7eda74d4d7cfee123caa0bdd93981f3cc8a",
+    "scope": "Existing cache publication/fingerprint/cancellation cases plus deterministic contended hit/miss cancellation and missing/malformed source failure/retry on different threads. Tiny portable DLS fixture, no installed Windows bank."
+  },
+  "binding": {
+    "producerBindings": 3,
+    "verifiedSourceDocumentOccurrences": 329,
+    "occurrencesByProducer": {
+      "portable-full": 95,
+      "tests-full": 108,
+      "windows-full": 126
+    },
+    "normalDeploymentPairs": 30,
+    "currentPortableAppInTestsVerified": true,
+    "retainedAuditAndSharedProducerFiles": 12,
+    "newLockedAssetMetadataSeals": 3,
+    "assetProvenance": "Current3assets/8targets matched128package version+SHA512 occurrences against the exact current project locks; first asset seals, not historical unchanged-asset proof."
+  },
+  "retirement": {
+    "returnedUtc": "2026-10-23T20:42:47.6148688+00:00",
+    "ownedProcessResults": 11,
+    "terminalAndReadersDrained": true,
+    "normalLeaseReturn": true,
+    "matchingHoldRemoved": true,
+    "timeout": false,
+    "kill": false,
+    "cleanupFailures": []
+  },
+  "preservation": {
+    "outsideDirtyEntries": 179,
+    "README": "Original unstaged M and bytes preserved.",
+    "cachedDiff": "Empty before and after exact2path commit.",
+    "outsideIndexEntriesPreserved": true,
+    "allOutsideDirtyFileHashesPreserved": true,
+    "wholeCleanHeadQualification": false
+  },
+  "costReview": {
+    "inputs": "C is the number of failed monitor-acquisition attempts before success/cancellation. Existing parsed DLS/sample/model and emitted SF2 sizes remain governed by the unchanged conversion path.",
+    "callables": [
+      {
+        "symbols": [
+          "SoundFontCache.GetOrCreate(CancellationToken)"
+        ],
+        "time": "O(C+1) acquisition attempts/checks; uncontended admission remains O(1). Each TryEnter requests at most50ms, but scheduling delay and contention preclude a wall-clock latency/fairness guarantee. Conversion/I/O costs are unchanged.",
+        "space": "O(1) extra local state; same object monitor, no production task/thread, disposable gate, cancellation registration or payload buffer.",
+        "ownership": "Cancellation is checked before attempts and after acquisition; finally exits only when entered. Waiter cancellation does not cancel the active producer. No new source/file work precedes acquisition and no new cancellation point follows complete SF2 publication."
+      },
+      {
+        "symbols": [
+          "SoundFontCache.SoundFontCache(string,string)",
+          "SoundFontCache.SoundFontCache(string,string,object)"
+        ],
+        "time": "O(1). Public construction retains one private monitor; internal monitor injection is only a deterministic admission seam.",
+        "space": "Same per-instance monitor and existing path/state fields; no new owned disposable resource."
+      }
+    ],
+    "externalCosts": "Synchronous Monitor waits use the runtime scheduler. Existing FileStream, DLS parsing, sample/PCM/SF2 model allocations, Shared StagedStreamExport flush/Move and separate metadata File.WriteAllText remain unchanged. Test coordination deadlines are fixture bounds, not performance measurements.",
+    "performanceMeasured": false
+  },
+  "evidence": {
+    "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\otv-cache-admission-20261023\\actual-r1\\qualification.json": "9c35139c04b9426125b6d2082aaca1c0f7f54df1c2237a65915e231a76dad796",
+    "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\otv-cache-admission-20261023\\activation-r1\\result.json": "32f5cfb78f2f5e00b4b35d4ca3079abb3f9636d592535a7e6b689792747e40dd",
+    "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\otv-cache-admission-20261023\\actual-r1-supervisor\\result.json": "d6b64c113c4a31b0445a7a839a896274c7bc137b3843cd741331ea972ee9f9c0",
+    "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\otv-cache-admission-20261023\\actual-r1-independent-reconciliation.json": "c0f0302550f42083e7145d138e9fc5aaf6eebbb102ceea8f614d93fea5860501",
+    "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\otv-cache-admission-20261023\\runtime-delivery-r1.json": "86e7127d5f541fe520abf3a191982be59bd290c49744b62ffcf4941506893c9b",
+    "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\otv-cache-admission-20261023\\source-complete.json": "10314ea4b56c091ccebdbe6649c0713c89009a77821bdacdbfefe9f5a2bb5291",
+    "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\otv-cache-admission-20261023\\independent-source-review-awe-test-cohort.json": "7098a6ff1fe9e3d3d8d60d40b97b02beafca12ed2368a88d7d0c925c64848f02"
+  },
+  "acceptance": {
+    "rawPassed": true,
+    "rawConsumerQualified": false,
+    "scopedCodeIntegrationAccepted": true,
+    "nativeExecuted": false,
+    "guiExecuted": false,
+    "installedDefaultBankAccepted": false,
+    "fullCacheTransaction": false,
+    "wallClockCancellationLatencyGuaranteed": false,
+    "wholeApplicationQualityOrReleaseAccepted": false
+  },
+  "remaining": [
+    "Whole DLS/sample/model allocations and coarse conversion cancellation remain.",
+    "Public DownloadableSounds.Load remains byte-backed.",
+    "SF2 and metadata remain separate file publications.",
+    "Native/GUI default-bank interaction, private corpus fidelity, broad platform/quality/licensing/release acceptance remain separate."
+  ]
+}
