@@ -8,18 +8,30 @@ public sealed class SoundFontCache
 {
     private readonly string _cacheDirectory;
     private readonly string _dlsSource;
-    private readonly object _sync = new();
+    private const int AdmissionWaitMilliseconds = 50;
+    private readonly object _sync;
     private string? _resolvedPath;
 
     /// <summary>Configures the existing disk cache and its original DLS source.</summary>
     /// <param name="cacheDirectory">Directory containing gm.sf2 and its metadata file.</param>
     /// <param name="dlsSource">The Windows bank or an explicitly supplied DLS source.</param>
     public SoundFontCache(string cacheDirectory, string dlsSource)
+        : this(cacheDirectory, dlsSource, new object())
+    {
+    }
+
+    /// <summary>Uses the supplied monitor for deterministic admission without owning another disposable resource.</summary>
+    /// <param name="cacheDirectory">Directory containing gm.sf2 and its metadata file.</param>
+    /// <param name="dlsSource">The Windows bank or an explicitly supplied DLS source.</param>
+    /// <param name="sync">The existing per-instance admission monitor.</param>
+    internal SoundFontCache(string cacheDirectory, string dlsSource, object sync)
     {
         ArgumentException.ThrowIfNullOrEmpty(cacheDirectory);
         ArgumentException.ThrowIfNullOrEmpty(dlsSource);
+        ArgumentNullException.ThrowIfNull(sync);
         _cacheDirectory = cacheDirectory;
         _dlsSource = dlsSource;
+        _sync = sync;
     }
 
     public static SoundFontCache DefaultInstance { get; } = new(
@@ -42,19 +54,27 @@ public sealed class SoundFontCache
     public string GetOrCreate() => GetOrCreate(CancellationToken.None);
 
     /// <summary>Returns or generates the bank with cancellation before complete SF2 publication.</summary>
-    /// <param name="cancellationToken">Cancels input reads, parsing and staged conversion.</param>
+    /// <param name="cancellationToken">Cancels admission waiting, input reads, parsing and staged conversion.</param>
     /// <returns>The complete cached SoundFont path after its metadata is written.</returns>
     /// <exception cref="FileNotFoundException">The original DLS source is unavailable.</exception>
     /// <exception cref="OperationCanceledException">Cancellation is observed before publication or returning a cached hit.</exception>
     /// <remarks>
-    /// Waiting for the existing per-instance lock is synchronous. After publication, metadata and in-memory state
-    /// finish without another cancellation boundary. SF2 and metadata are separate files, not one transaction.
+    /// Admission waits synchronously in bounded intervals, checking cancellation between attempts and after acquisition.
+    /// After publication, metadata and in-memory state finish without another cancellation boundary.
+    /// SF2 and metadata are separate files, not one transaction.
     /// </remarks>
     public string GetOrCreate(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        lock (_sync)
+        var entered = false;
+        try
         {
+            while (!entered)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                Monitor.TryEnter(_sync, AdmissionWaitMilliseconds, ref entered);
+            }
+
             cancellationToken.ThrowIfCancellationRequested();
             if (_resolvedPath is not null && File.Exists(_resolvedPath) && MetaMatchesSource())
             {
@@ -83,6 +103,13 @@ public sealed class SoundFontCache
             WriteMeta();
             _resolvedPath = CachedSf2Path;
             return _resolvedPath;
+        }
+        finally
+        {
+            if (entered)
+            {
+                Monitor.Exit(_sync);
+            }
         }
     }
 

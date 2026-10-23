@@ -7,6 +7,8 @@ namespace OregonTrailViewer.Tests.Core;
 /// <summary>Verifies the default-bank cache's publication, retry and cancellation policies with portable DLS input.</summary>
 public sealed class SoundFontCacheStreamingTests
 {
+    private static readonly TimeSpan Deadline = TimeSpan.FromSeconds(10);
+
     /// <summary>Cancellation creates no cache output and a later uncanceled request produces the original bank bytes.</summary>
     [Fact]
     public void PreCanceledMissDoesNotCreateCacheAndRetrySucceeds()
@@ -109,5 +111,175 @@ public sealed class SoundFontCacheStreamingTests
         Assert.Equal(path, cache.GetOrCreate(TestContext.Current.CancellationToken));
         Assert.True(cache.IsPrepared);
         Assert.Equal(DlsToSf2Converter.Convert(DownloadableSounds.Load(fixture.BankPath, TestContext.Current.CancellationToken)), File.ReadAllBytes(path));
+    }
+
+    /// <summary>A canceled contender settles while admission remains owned, without changing files or the producer token.</summary>
+    /// <param name="prepared">Whether the contended request would otherwise return an existing cache hit.</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task CanceledWaiterLeavesOwnerAndCacheUntouched(bool prepared)
+    {
+        using var fixture = new MidiBatchBankFixture(true);
+        var directory = Path.Combine(fixture.Root, "cache");
+        var sync = new object();
+        var cache = new SoundFontCache(directory, fixture.BankPath, sync);
+        var token = TestContext.Current.CancellationToken;
+        byte[]? bankBefore = null;
+        byte[]? metadataBefore = null;
+        if (prepared)
+        {
+            cache.GetOrCreate(token);
+            bankBefore = await File.ReadAllBytesAsync(cache.CachedSf2Path, token);
+            metadataBefore = await File.ReadAllBytesAsync(cache.MetaPath, token);
+        }
+
+        using var ownerCancellation = CancellationTokenSource.CreateLinkedTokenSource(token);
+        using var waiterCancellation = CancellationTokenSource.CreateLinkedTokenSource(token);
+        using var releaseOwner = new ManualResetEventSlim();
+        var ownerEntered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var waiterStarted = new TaskCompletionSource<Thread>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var owner = Task.Factory.StartNew(() =>
+        {
+            lock (sync)
+            {
+                ownerEntered.SetResult();
+                if (!releaseOwner.Wait(Deadline, ownerCancellation.Token))
+                {
+                    throw new TimeoutException("The test did not release the cache owner.");
+                }
+
+                return cache.GetOrCreate(ownerCancellation.Token);
+            }
+        }, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+        Task<Exception?>? waiter = null;
+        try
+        {
+            await ownerEntered.Task.WaitAsync(Deadline, token);
+            waiter = Task.Factory.StartNew(() =>
+            {
+                waiterStarted.SetResult(Thread.CurrentThread);
+                return Record.Exception(() => cache.GetOrCreate(waiterCancellation.Token));
+            }, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+            var waitingThread = await waiterStarted.Task.WaitAsync(Deadline, token);
+            Assert.True(SpinWait.SpinUntil(
+                () => (waitingThread.ThreadState & ThreadState.WaitSleepJoin) != 0, Deadline));
+
+            await waiterCancellation.CancelAsync();
+            var error = Assert.IsType<OperationCanceledException>(await waiter.WaitAsync(Deadline, token));
+            Assert.Equal(waiterCancellation.Token, error.CancellationToken);
+            Assert.False(ownerCancellation.IsCancellationRequested);
+            Assert.False(owner.IsCompleted);
+            Assert.Equal(prepared, Directory.Exists(directory));
+            if (prepared)
+            {
+                Assert.Equal(bankBefore, await File.ReadAllBytesAsync(cache.CachedSf2Path, token));
+                Assert.Equal(metadataBefore, await File.ReadAllBytesAsync(cache.MetaPath, token));
+                Assert.Equal(2, Directory.GetFiles(directory).Length);
+            }
+        }
+        finally
+        {
+            releaseOwner.Set();
+            try
+            {
+                await owner.WaitAsync(Deadline, CancellationToken.None);
+            }
+            finally
+            {
+                if (waiter is not null)
+                {
+                    await waiter.WaitAsync(Deadline, CancellationToken.None);
+                }
+            }
+        }
+
+        Assert.Equal(cache.CachedSf2Path, await owner);
+        Assert.True(cache.IsPrepared);
+        Assert.Equal(cache.CachedSf2Path, cache.GetOrCreate(token));
+        Assert.Equal(2, Directory.GetFiles(directory).Length);
+    }
+
+    /// <summary>Input failure releases admission before its thread retires, permitting a different thread to publish a retry.</summary>
+    /// <param name="missingSource">Whether failure occurs before directory creation or during DLS parsing.</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task FailedRequestAllowsAnotherThreadToRetry(bool missingSource)
+    {
+        using var fixture = new MidiBatchBankFixture(true);
+        var token = TestContext.Current.CancellationToken;
+        if (missingSource)
+        {
+            File.Delete(fixture.BankPath);
+        }
+        else
+        {
+            await File.WriteAllBytesAsync(fixture.BankPath, new byte[12], token);
+        }
+
+        var directory = Path.Combine(fixture.Root, "cache");
+        var sync = new object();
+        var cache = new SoundFontCache(directory, fixture.BankPath, sync);
+        using var releaseFailure = new ManualResetEventSlim();
+        var failureRecorded = new TaskCompletionSource<Exception?>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var failedRequest = Task.Factory.StartNew(() =>
+        {
+            try
+            {
+                failureRecorded.SetResult(Record.Exception(() => cache.GetOrCreate(token)));
+                if (!releaseFailure.Wait(Deadline, token))
+                {
+                    throw new TimeoutException("The test did not retire the failed cache request.");
+                }
+            }
+            finally
+            {
+                // Release a regressed admission leak on its owning thread so a failed assertion cannot strand the retry.
+                if (Monitor.IsEntered(sync))
+                {
+                    Monitor.Exit(sync);
+                }
+            }
+        }, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+        Task<Exception?>? retry = null;
+        try
+        {
+            var failure = await failureRecorded.Task.WaitAsync(Deadline, token);
+            if (missingSource)
+            {
+                Assert.Equal(fixture.BankPath, Assert.IsType<FileNotFoundException>(failure).FileName);
+                Assert.False(Directory.Exists(directory));
+            }
+            else
+            {
+                Assert.IsType<InvalidDataException>(failure);
+                Assert.Empty(Directory.GetFiles(directory));
+            }
+
+            fixture.WriteBank(16000);
+            retry = Task.Factory.StartNew(
+                () => Record.Exception(() => cache.GetOrCreate(token)),
+                CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
+            Assert.Null(await retry.WaitAsync(Deadline, token));
+            Assert.False(failedRequest.IsCompleted);
+            Assert.True(cache.IsPrepared);
+            Assert.Equal(2, Directory.GetFiles(directory).Length);
+        }
+        finally
+        {
+            releaseFailure.Set();
+            try
+            {
+                await failedRequest.WaitAsync(Deadline, CancellationToken.None);
+            }
+            finally
+            {
+                if (retry is not null)
+                {
+                    await retry.WaitAsync(Deadline, CancellationToken.None);
+                }
+            }
+        }
     }
 }
