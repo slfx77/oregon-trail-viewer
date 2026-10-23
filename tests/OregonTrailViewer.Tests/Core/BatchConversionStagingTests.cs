@@ -186,6 +186,93 @@ public sealed class BatchConversionStagingTests : IDisposable
         }
     }
 
+    /// <summary>Pending Shared output cleanup cannot be bypassed by group-directory removal or source replacement.</summary>
+    /// <param name="cancel">Whether the unchanged marked execution failure is cooperative cancellation.</param>
+    /// <returns>The same retained owner draining output, original cursor, private directory and source in order.</returns>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SharedOutputRetiresBeforeGroupDirectoryAndSource(bool cancel)
+    {
+        var token = TestContext.Current.CancellationToken;
+        var node = WaveNode("pending.wav");
+        var replacement = Directory.CreateDirectory(Path.Combine(_root, "replacement")).FullName;
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(token);
+        using var output = new AssetExtractionInputTestStream([])
+            { DisposeFailure = new IOException("Shared output cleanup remains pending.") };
+        using var cursor = new AssetExtractionInputTestStream([]);
+        var outputOwner = new MediaInputOwner(new OregonSynchronousInput(output));
+        Exception primary = new IOException("Original conversion failed.");
+        CancellationToken executionToken = default;
+        var deletion = new StageDeletion(int.MaxValue, 0);
+        var bridge = new BatchConversionRetirement(deletion.Delete);
+        await using var workspace = new ExploreWorkspace();
+        await workspace.OpenAsync(_root, cancellationToken: token);
+        var lease = workspace.Session.AcquireCurrent()!;
+        var inputOwner = new MediaInputOwner(bridge, lease);
+        try
+        {
+            var source = (OregonAssetSource)lease.Snapshot.Source;
+            var content = await source.LoadAsync(token);
+            var operation = new CapturingBatchOperation(deliveredToken =>
+            {
+                executionToken = deliveredToken;
+                if (cancel) primary = new OperationCanceledException(deliveredToken);
+                primary.Data[StagedStreamExport.OutputRetirementDataKey] = outputOwner;
+                primary.Data[ResourceContainer.InputRetirementDataKey] = cursor;
+            });
+            await using var jobs = new OwnedSequentialJob<BatchConversionRequest, IReadOnlyList<ConversionResult>>(operation);
+            var progress = new ConverterCancellationProgress(_ =>
+            {
+                if (cancel) cancellation.Cancel();
+                throw primary;
+            });
+            var request = new BatchConversionRequest([node], Path.Combine(_root, "output"),
+                new ConversionOptions(_root), progress, null, bridge);
+            var plan = new SequentialOperationRequest<BatchConversionRequest, IReadOnlyList<ConversionResult>>([request]);
+            var result = await jobs.RunAsync(plan, inputOwner, cancellation.Token);
+
+            Assert.Equal(OperationJobOutcome.Faulted, result.Outcome);
+            Assert.Equal(cancel, result.CancellationRequested);
+            if (cancel)
+            {
+                Assert.Null(result.ExecutionFailure);
+                Assert.Equal(executionToken, Assert.IsType<OperationCanceledException>(primary).CancellationToken);
+            }
+            else Assert.Same(primary, result.ExecutionFailure);
+            Assert.Same(primary, result.CleanupFailure);
+            Assert.Same(inputOwner, result.FailedInputOwner);
+            Assert.Equal(0, output.DisposeAttempts);
+            Assert.Equal(0, cursor.DisposeAttempts);
+            Assert.Equal(0, deletion.Attempts);
+            var retirement = Assert.IsAssignableFrom<IAsyncDisposable>(primary.Data[BatchConverter.StagingRetirementDataKey]);
+            Assert.Same(retirement, AssetExtractionOperation.GetRetirement(primary));
+            Assert.Same(outputOwner, primary.Data[StagedStreamExport.OutputRetirementDataKey]);
+            Assert.Same(cursor, primary.Data[ResourceContainer.InputRetirementDataKey]);
+
+            await workspace.OpenAsync(replacement, cancellationToken: token);
+            Assert.Same(content, await source.LoadAsync(token));
+            await Assert.ThrowsAsync<IOException>(() => inputOwner.DisposeAsync().AsTask());
+            Assert.Equal(0, cursor.DisposeAttempts);
+            Assert.Equal(0, deletion.Attempts);
+            Assert.Same(content, await source.LoadAsync(token));
+
+            cursor.Closing = () => Assert.True(output.Closed);
+            output.DisposeFailure = null;
+            await inputOwner.DisposeAsync();
+            await inputOwner.DisposeAsync();
+            Assert.Equal(2, output.DisposeAttempts);
+            Assert.Equal(1, cursor.DisposeAttempts);
+            Assert.Equal(1, deletion.Attempts);
+            Assert.Throws<ObjectDisposedException>(() => { _ = source.LoadAsync(token); });
+        }
+        finally
+        {
+            output.DisposeFailure = null;
+            await inputOwner.DisposeAsync();
+        }
+    }
+
     /// <summary>Creates an original loose WAVE node with a stable physical source identity.</summary>
     /// <param name="name">The source filename within the isolated fixture.</param>
     /// <returns>The original converter node.</returns>
@@ -196,6 +283,23 @@ public sealed class BatchConversionStagingTests : IDisposable
     /// <param name="owner">The same retained owner whose next cleanup attempt is being asserted.</param>
     /// <returns>Completion or the original failure of this retirement attempt.</returns>
     private static async Task RetireAsync(IAsyncDisposable owner) => await owner.DisposeAsync();
+
+    /// <summary>Observes the job's actual linked token before forwarding the unchanged request to the registered operation.</summary>
+    /// <param name="capture">The fixture's observation, invoked once before conversion begins.</param>
+    private sealed class CapturingBatchOperation(Action<CancellationToken> capture)
+        : IExecutableOperation<BatchConversionRequest, IReadOnlyList<ConversionResult>>
+    {
+        /// <summary>Captures the delivered token without changing registry dispatch or cancellation propagation.</summary>
+        /// <param name="request">The original captured conversion request.</param>
+        /// <param name="cancellationToken">The exact token supplied by OwnedSequentialJob.</param>
+        /// <returns>The registered operation's original execution task.</returns>
+        public Task<IReadOnlyList<ConversionResult>> ExecuteAsync(BatchConversionRequest request,
+            CancellationToken cancellationToken = default)
+        {
+            capture(cancellationToken);
+            return new OregonOperations().ExecuteAsync(request, cancellationToken);
+        }
+    }
 
     /// <summary>Fails selected actual batch-stage deletions before performing the same recursive filesystem deletion.</summary>
     /// <param name="failOnAttempt">The first deletion attempt that reports the retained failure.</param>

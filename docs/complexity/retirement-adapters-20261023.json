@@ -1,0 +1,111 @@
+{
+  "schemaVersion": 1,
+  "recordedUtc": "2026-10-23T11:38:20.691768+00:00",
+  "status": "QUALIFIED_COMPONENT_COST_REVIEW",
+  "baseCommit": "6f04b403a322edc2f552bd4ce08d1c6034bf0356",
+  "recordedSharedPin": "5fe04772fa18a6a6456fd4b0d5e114654bf9fdef",
+  "workingSharedCandidate": "22a374b7c464490f2f3b8395f37a1b083f869485",
+  "scope": "OTV source and staging retirement adapters for the deliberate Shared refresh. Reuse existing MediaInputRetirement, MediaInputOwner, batch bridge, source leases and native playback ownership. No parser, codec, publication policy or UI redesign.",
+  "sourceBindings": [
+    {
+      "path": "src/OregonTrailViewer/App/Pages/BatchConverterPage.xaml.cs",
+      "bytes": 59031,
+      "sha256": "147fd336b8c6978a2ddf2d073fe0634a89b76a9cef50d2f9daed56fface03f8a"
+    },
+    {
+      "path": "src/OregonTrailViewer/Core/Converters/BatchConverter.cs",
+      "bytes": 17400,
+      "sha256": "244507073a82a3d07a1f97b21fac2872107597fd9bbf4573cc76fdca1d17ebf6"
+    },
+    {
+      "path": "src/OregonTrailViewer/Core/Operations/AssetExtractionOperation.cs",
+      "bytes": 7794,
+      "sha256": "3b6f3e923c60cacc0c54c0b894b36cd38e175fbeedea9ce8281b1dde52d3c3ab"
+    },
+    {
+      "path": "src/OregonTrailViewer/Core/Playback/ScanWavePreparation.cs",
+      "bytes": 6745,
+      "sha256": "75733741f54bf05bba0cefcbbc76c989f6ed650eb8bd7d7ff479515f4134984c"
+    },
+    {
+      "path": "src/OregonTrailViewer/Core/ResourceContainer.cs",
+      "bytes": 14014,
+      "sha256": "e53116e562e94d18482b6d03c3f3b3dc857190d9dac764e90077c86a8a60c205"
+    }
+  ],
+  "candidateRecord": "TestOutput/otv-retirement-adapters-20261023/candidate-r2.json",
+  "plan": "TestOutput/otv-retirement-adapters-20261023/controls-r1/plan.json",
+  "planSha256": "d0d4600beea3a17384e34f0537c99eb15342c60a2682a101a1cdf0f5546ca61d",
+  "qualification": {
+    "status": "QUALIFIED_COMPONENT",
+    "accepted": true,
+    "plannedFullTargets": 4,
+    "plannedCases": 142,
+    "plannedMethods": 95,
+    "plannedClasses": 15,
+    "newCases": 12,
+    "newMethods": 4,
+    "actualCases": 142,
+    "actualMethods": 95,
+    "receipt": "docs/validation/retirement-adapters-qualification-20261023.json",
+    "guiAccepted": false,
+    "releaseReady": false,
+    "totalExecutions": 144,
+    "historicalFixtureFailures": 1,
+    "overlappingSuccessfulCase": 1,
+    "receiptSha256": "88e4546d19805d428e4ec108472f925864a835eac7f0944d741769a20d8b236a"
+  },
+  "independentReview": "Source review found no blocker after narrowing preview retirement lookup and aligning ordinary wrapper links. This is not executed qualification.",
+  "profiles": [
+    {
+      "callables": [
+        "AssetExtractionOperation.GetRetirement",
+        "AssetExtractionOperation.LinkWrappedFailures"
+      ],
+      "inputs": "V distinct exception objects, E declared preparation/aggregate/ordinary-inner links, R unique declared owners; the number of marker stages and keys is fixed.",
+      "time": "Reference-visited wrapper discovery is O(V+E); Shared ordered projection adds O(V+E+R). Repeated public lookups still visit wrapper links, then reuse the same cached owner; they do not dispose it.",
+      "space": "O(V+E) traversal storage plus O(R) deduplicated owner references/adapters; no media payload storage. Existing raw markers and error objects remain authoritative.",
+      "ordering": "Shared output, Shared owning-copy input, then resource/snapshot input. Batch publication completes only the derived app cache with the outer directory owner."
+    },
+    {
+      "callables": [
+        "ResourceContainer.HasPendingRetirement"
+      ],
+      "time": "Adds O(1) marker checks per visited exception to the existing aggregate/ordinary-inner recursive classifier. Existing traversal has no new visited set; its cost follows the traversed exception tree rather than a claimed graph-linear bound.",
+      "space": "Existing recursion depth plus constant marker references. Prepared-media storage stays in the narrow playback adapter; no new global prepared-file classification.",
+      "behavior": "Pending Shared output/input or batch staging cleanup cannot be normalized into an ordinary per-item failure."
+    },
+    {
+      "callables": [
+        "ScanWavePreparation.GetInputRetirement",
+        "ScanWavePreparation.PrepareLooseAsync",
+        "BatchConverterPage.PrepareAudioInputAsync/catch"
+      ],
+      "time": "Local composed-owner lookup is O(1); early source-opening failure uses the existing declared graph projection. Successful staging and encoded-byte copy costs are unchanged.",
+      "space": "Constant additional owner wrappers/references around existing prerequisites; O(1) additional media overhead and no additional payload copy.",
+      "ordering": "Failed PreparedMediaFile output/storage retires before the original cursor; the existing native-input marker keeps those prerequisites before the BrowserLease. Early resource/snapshot opening failures use the same narrow lookup. Already-transferred WindowsFirstMediaInput ownership is untouched."
+    },
+    {
+      "callables": [
+        "BatchConverter.RunAsync/marked failure branches",
+        "BatchConverter.RetainFailedPrerequisites",
+        "BatchConverter.RetainStage"
+      ],
+      "time": "Failure discovery has the projection cost above. Composing and publishing each ordered owner adds O(1) work; actual stream close and exact private-directory deletion retain their existing I/O costs.",
+      "space": "Constant additional MediaInputOwner wrappers per retained failure. The original stage directory and source stay owned for longer when cleanup is unresolved; encoded/decoded media is not copied or newly buffered.",
+      "ordering": "Output and original-input prerequisites precede the private group directory, then the existing batch bridge precedes the source lease. This also covers marked bank-preparation failure before a group directory exists.",
+      "failureContract": "No capture-time retry, producer replay or error translation. The existing bridge first reports the observed fault and later retries the same ordered owner. Completed cleanup is not repeated; installed results and partial receipts remain retained."
+    }
+  ],
+  "syntheticCoverage": "Direct/aggregate/ordinary-wrapper marker projection; storage before cursor/source; early resource and snapshot admission; ordinary versus cooperative-cancel batch failures; GUI job source replacement; CLI output cleanup before source; actual Windows locked-temporary MIDI retirement. Planned exact cohort excludes real Sample smoke tests and installed-bank preparation.",
+  "resourceConstraints": [
+    "No additional stream or media copy; existing bounded staging and decoding limits remain separate costs.",
+    "A source lease must outlive admitted users and every unfinished prerequisite. Failed retirement intentionally retains exact owners until explicit retry.",
+    "Retirement observes declared owners only; it infers no path ownership and does not delete source paths or unrelated temporary files."
+  ],
+  "remainingGates": [
+    "Terminal builds, current source/PDB/deployed products and142 distinct synthetic cases are qualified in the receipt. Current native/GUI acceptance remains open.",
+    "No GUI, listening, video playback, real-game corpus, platform publish or release acceptance is established by this bounded batch.",
+    "Big-O statements are source cost review, not measured performance or a repository-wide callable review."
+  ]
+}

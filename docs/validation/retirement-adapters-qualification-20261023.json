@@ -1,0 +1,269 @@
+{
+  "schemaVersion": 1,
+  "recordedUtc": "2026-10-23T11:38:20.691768+00:00",
+  "status": "QUALIFIED_COMPONENT_WITH_HISTORICAL_FIXTURE_FAILURE",
+  "baseCommit": "6f04b403a322edc2f552bd4ce08d1c6034bf0356",
+  "sharedPin": "22a374b7c464490f2f3b8395f37a1b083f869485",
+  "scope": "OTV common media/source/output retirement adapters and deliberate Shared refresh. Portable common-route checks and Windows compilation; no GUI or release acceptance.",
+  "sourceBindings": [
+    {
+      "path": "src/OregonTrailViewer/App/Pages/BatchConverterPage.xaml.cs",
+      "bytes": 59031,
+      "sha256": "147fd336b8c6978a2ddf2d073fe0634a89b76a9cef50d2f9daed56fface03f8a"
+    },
+    {
+      "path": "src/OregonTrailViewer/Core/Converters/BatchConverter.cs",
+      "bytes": 17400,
+      "sha256": "244507073a82a3d07a1f97b21fac2872107597fd9bbf4573cc76fdca1d17ebf6"
+    },
+    {
+      "path": "src/OregonTrailViewer/Core/Operations/AssetExtractionOperation.cs",
+      "bytes": 7794,
+      "sha256": "3b6f3e923c60cacc0c54c0b894b36cd38e175fbeedea9ce8281b1dde52d3c3ab"
+    },
+    {
+      "path": "src/OregonTrailViewer/Core/Playback/ScanWavePreparation.cs",
+      "bytes": 6745,
+      "sha256": "75733741f54bf05bba0cefcbbc76c989f6ed650eb8bd7d7ff479515f4134984c"
+    },
+    {
+      "path": "src/OregonTrailViewer/Core/ResourceContainer.cs",
+      "bytes": 14014,
+      "sha256": "e53116e562e94d18482b6d03c3f3b3dc857190d9dac764e90077c86a8a60c205"
+    },
+    {
+      "path": "tests/OregonTrailViewer.Tests/Core/AssetExtractionStagingTests.cs",
+      "bytes": 12848,
+      "sha256": "1cbcf4d933700624e748b1823d9c7128d7debb1a5601021f153b43b3753214c6"
+    },
+    {
+      "path": "tests/OregonTrailViewer.Tests/Core/BatchConversionStagingTests.cs",
+      "bytes": 18770,
+      "sha256": "b20d8f2266ca83f99f9f3ddc03e9ded8b281802238f08fb97611eeb0193e63a2"
+    },
+    {
+      "path": "tests/OregonTrailViewer.Tests/Core/MidiPublicationTests.cs",
+      "bytes": 13662,
+      "sha256": "03d18dbd43ddd8296a642d6bd5c9fd864eecdc2fe57b20950edec1e159772fb3"
+    },
+    {
+      "path": "tests/OregonTrailViewer.Tests/Core/PortableCliSourceRetirementTests.cs",
+      "bytes": 7798,
+      "sha256": "c16835595f98739a023b909176c8007c7bcafc463e27996ae0ba4c7f87b97e19"
+    },
+    {
+      "path": "tests/OregonTrailViewer.Tests/Core/ScanWavePreparationTests.cs",
+      "bytes": 13174,
+      "sha256": "d95575fb968b364fa3f88cf6bc3a3e39b451f97c9ed546ecc15515eb8e76fb8b"
+    }
+  ],
+  "builds": [
+    {
+      "record": "TestOutput/otv-retirement-adapters-20261023/actual-r1/portable-full-result.json",
+      "warnings": 437,
+      "errors": 0,
+      "changedHunkFindings": 0,
+      "terminal": true
+    },
+    {
+      "record": "TestOutput/otv-retirement-adapters-20261023/actual-r1/audit-full-result.json",
+      "warnings": 5,
+      "errors": 0,
+      "changedHunkFindings": 0,
+      "terminal": true
+    },
+    {
+      "record": "TestOutput/otv-retirement-adapters-20261023/actual-r1/tests-full-result.json",
+      "warnings": 6,
+      "errors": 0,
+      "changedHunkFindings": 0,
+      "terminal": true
+    },
+    {
+      "record": "TestOutput/otv-retirement-adapters-20261023/actual-r1/windows-full-result.json",
+      "warnings": 121,
+      "errors": 0,
+      "changedHunkFindings": 0,
+      "terminal": true
+    },
+    {
+      "record": "TestOutput/otv-retirement-adapters-20261023/actual-r3/tests-full-result.json",
+      "warnings": 6,
+      "errors": 0,
+      "changedHunkFindings": 0,
+      "terminal": true
+    }
+  ],
+  "tests": {
+    "distinctQualifiedCases": 142,
+    "distinctMethods": 95,
+    "classes": 15,
+    "initialExecuted": 142,
+    "initialPassed": 141,
+    "initialFailed": 1,
+    "successorExecuted": 2,
+    "successorPassed": 2,
+    "overlapWithInitialPasses": 1,
+    "totalExecutions": 144,
+    "totalSuccessfulExecutions": 143,
+    "newCases": 12,
+    "newTestMethods": 4,
+    "caseAccounting": "141 initial passes plus2 fresh variants minus1 overlapping successful variant =142 distinct qualified cases. Other140case bodies retained their initial passes; only the failed method two variants were rerun.",
+    "historicalFailure": "Cancellation fixture used the outer caller token instead of OwnedSequentialJob delivered linked token. Test-only forwarding operation now captures and forwards the actual delivered token; production cancellation semantics were preserved.",
+    "initialCounterLimit": "R1 worker summary stopped before XML parsing after the failing test phase; its0 executedCaseCount does not override the retained142-case XML.",
+    "unstartedContinuation": "R2 refused before any process because fewer than120seconds remained; empty actual-r2 and original controls/grant remain preserved. R3 used a separate fresh eight-minute root grant after the previous window returned."
+  },
+  "binding": {
+    "currentProducts": 9,
+    "initialBindingRuns": 9,
+    "successorReplacementBindings": 1,
+    "physicalDocumentOccurrences": 2238,
+    "virtualGeneratedDocumentOccurrences": 438,
+    "current": [
+      {
+        "assembly": "src/OregonTrailViewer/bin/Release/net10.0/OregonTrailViewer.dll",
+        "assemblySha256": "bfeb990d5e865e3313c2eecac33e5bba4b683e71001d7b5922bf32333e18d798",
+        "pdbSha256": "013ff2830b78b6f2e4d2528fe31d3bb63cf43ec27268836f9bd58ae1c1e6bb45",
+        "physicalDocuments": 95,
+        "virtualGeneratedDocuments": 0
+      },
+      {
+        "assembly": "shared/Multitool.Shared/src/Slfx77.Multitool.Core/bin/Release/net10.0/Slfx77.Multitool.Core.dll",
+        "assemblySha256": "3de3fcfe1c4f34b4dc89b270359d8165461cf58327b06a79221de95ba05352fd",
+        "pdbSha256": "7bb9ea5f14e13e163f2c10fd3bb50641bb2c1b6d7ef0b7b16f0e98c264b64044",
+        "physicalDocuments": 928,
+        "virtualGeneratedDocuments": 365
+      },
+      {
+        "assembly": "shared/Multitool.Shared/src/Slfx77.Multitool.Media/bin/Release/net10.0/Slfx77.Multitool.Media.dll",
+        "assemblySha256": "bbb0a4273b5ab3f6736071daf796efc9e73f8c1acb8f463c57963658017a3a00",
+        "pdbSha256": "673b343c74ca9901f16178946b169a6767960ff9acde655e0a3b16d8309b012f",
+        "physicalDocuments": 426,
+        "virtualGeneratedDocuments": 0
+      },
+      {
+        "assembly": "shared/Multitool.Shared/src/Slfx77.Multitool.Media.Processing/bin/Release/net10.0/Slfx77.Multitool.Media.Processing.dll",
+        "assemblySha256": "d672496157e0a36199f3395dc6cb60197bbe92a9044291102e040a6dd4e92b19",
+        "pdbSha256": "a7e4eff7ecf0722cdac637715372ec56441b8f982c73a366e8ce6bfa099941de",
+        "physicalDocuments": 44,
+        "virtualGeneratedDocuments": 1
+      },
+      {
+        "assembly": "shared/Multitool.Shared/third_party/SharpGLTF/bin/Release/net10.0/SharpGLTF.Core.dll",
+        "assemblySha256": "3d410419b0b4871a4208a8405b34a0fc59cec1176fac225f0f4f91b525d9b71c",
+        "pdbSha256": "01881a161cae19b4711dd8f9c2c2571b07867cd73d06ea3a8e45847ac9f51b3b",
+        "physicalDocuments": 259,
+        "virtualGeneratedDocuments": 0
+      },
+      {
+        "assembly": "tools/otassetaudit/bin/Release/net10.0/otassetaudit.dll",
+        "assemblySha256": "1e58728c938fbe64733a50eef5ce7e834b84e6bc94911803bdd1a12116c66e43",
+        "pdbSha256": "9b6ba4440976fd4c2865cb34f32b9c8f10600f7322d0c27da6049576607d7206",
+        "physicalDocuments": 4,
+        "virtualGeneratedDocuments": 0
+      },
+      {
+        "assembly": "src/OregonTrailViewer/bin/Release/net10.0-windows10.0.19041.0/win-x64/OregonTrailViewer.dll",
+        "assemblySha256": "810c45b36bdb55de1026e9ea6b168ab92d1a91d25c95505af819697859bc0e79",
+        "pdbSha256": "43f900e22ad0f87ff01b2f1e24474d5be33a344160495d48be24c9bf81a77273",
+        "physicalDocuments": 126,
+        "virtualGeneratedDocuments": 13
+      },
+      {
+        "assembly": "shared/Multitool.Shared/src/Slfx77.Multitool.WinUI/bin/Release/net10.0-windows10.0.19041.0/Slfx77.Multitool.WinUI.dll",
+        "assemblySha256": "1be65aa1ea3555e849f86cc84f5182fd0b7ef55645a1e9516d366ac19e0c6413",
+        "pdbSha256": "7cb2bd7641706386778045b1732ee77085bc88c724eade9d5dabef70f013d509",
+        "physicalDocuments": 248,
+        "virtualGeneratedDocuments": 59
+      },
+      {
+        "assembly": "tests/OregonTrailViewer.Tests/bin/Release/net10.0/OregonTrailViewer.Tests.dll",
+        "assemblySha256": "50bf305f4daaedf0a96f0228e715c0f5caaac8dea3835c821e973db209eaf001",
+        "pdbSha256": "81298c558d935788a3166b4e4f1012bfa76a8926ea6cb534343ccd921a973932",
+        "physicalDocuments": 108,
+        "virtualGeneratedDocuments": 0
+      }
+    ],
+    "retainedProducerFiles": 16,
+    "retainedProducerFilesUnchanged": true,
+    "deployedTestDependenciesMatch": true,
+    "note": "Eight source-identical current products retain R1 bindings; current Tests DLL/PDB use the successful R3 replacement binding. Document counts are occurrences across products, not unique source paths."
+  },
+  "ownership": {
+    "sourceReview": "Root and independent source review clear; scoped post-build WinUI review of the changed catch/portable retirement adapters found no actionable defect. No XAML, binding, styling, user-facing caption, navigation or codec policy was changed.",
+    "errorContract": "Exact marked errors, cancellation tokens, partial receipts, raw Shared/resource markers and retry owners are retained. The test correction changes no runtime behavior.",
+    "order": "Shared output/storage, original cursor, exact group directory, then source lease; playback and batch owners retain failed prerequisites until explicit retry."
+  },
+  "retirement": {
+    "initialOwnerSeconds": 355.93108319991734,
+    "successorOwnerSeconds": 33.27864729997236,
+    "allPhaseOwnersTerminal": true,
+    "logsClosed": true,
+    "testLeasesReleased": true,
+    "timeouts": 0,
+    "forcedKills": 0,
+    "cleanupFailures": 0,
+    "rootReturnVerified": true
+  },
+  "evidence": [
+    {
+      "record": "TestOutput/otv-retirement-adapters-20261023/actual-r1/qualification.json",
+      "sha256": "8d83829ae04066285f7d27c2a601c708ab7706e5ad60657fee1bce728e21057f"
+    },
+    {
+      "record": "TestOutput/otv-retirement-adapters-20261023/actual-r1/cases.xml",
+      "sha256": "45829e089a8a98330f88eb1d4697c7321299fbc5b829df13b48096bf134089c0"
+    },
+    {
+      "record": "TestOutput/otv-retirement-adapters-20261023/actual-r1/whole-batch-result.json",
+      "sha256": "e3a1cebb893af63bd9ed6d144f632ab50f1778fc4569c41134f1ef6ebcf47faf"
+    },
+    {
+      "record": "TestOutput/otv-retirement-adapters-20261023/actual-r3/qualification.json",
+      "sha256": "2da971f6e19654d1dc75b4c8bebd0023563a5e8fdd85116d7f59554868d67119"
+    },
+    {
+      "record": "TestOutput/otv-retirement-adapters-20261023/actual-r3/cases.xml",
+      "sha256": "f1c1bf7257e7ccaa9c22aa0bfa64a6c04d4f79a4556ce5b257df82a67ea7c022"
+    },
+    {
+      "record": "TestOutput/otv-retirement-adapters-20261023/actual-r3/whole-batch-result.json",
+      "sha256": "5647ebc1f1f973bebed995e771713f5bb1c16aba6dcdda2407d5e8f0724b234f"
+    },
+    {
+      "record": "TestOutput/otv-retirement-adapters-20261023/actual-r3/test-admission.json",
+      "sha256": "fb9527e81a6cf4161dcd199cddec92b29f2be89071230b297ee77b5f401b3825"
+    },
+    {
+      "record": "TestOutput/otv-retirement-adapters-20261023/return-r3.json",
+      "sha256": "da4a70a822221c81aaf0418cb2e04bd9fc279c4249ad97b30b314692721323d0"
+    },
+    {
+      "record": "TestOutput/otv-retirement-adapters-20261023/joint-return-r1.json",
+      "sha256": "7590dacd71c65f8af81701f48f46ef68b0091b43b64abeb0541900f79e5366fc"
+    }
+  ],
+  "controls": {
+    "initialPlanSha256": "d0d4600beea3a17384e34f0537c99eb15342c60a2682a101a1cdf0f5546ca61d",
+    "successfulSuccessorPlanSha256": "5199e74d6c8510ad2d98104fbac002d29c54922074b0fcfa5ee3a308ce221309",
+    "normalIsolatedSerialFull": true,
+    "lockedNoRestore": true,
+    "physicalFloorGiB": 1,
+    "currentCommitFloorGiB": 4
+  },
+  "preservation": {
+    "priorIndexEntriesUnchangedBeforeScopedCommit": true,
+    "readmeSha256": "731ea8156cc6081cd20f7c73ad6861652b03dcb1db97ba8b67a3d913621d7fb4",
+    "fiveInheritedFilesUnchanged": true,
+    "noCorpusPayloadCopies": true,
+    "noImplicitWsl": true
+  },
+  "remainingGates": [
+    "Current GUI playback/waveform centering and seek, explicit/default bank interaction, picker/source replacement/cancel/close and fault retirement acceptance.",
+    "Resource-language/image/palette/MIDI/synthesis fidelity and measured sample/PCM/synth memory/performance beyond the bounded synthetic cohort.",
+    "Repository-wide diagnostic debt, broader quality/licensing/platform publishes and complete application/release acceptance."
+  ],
+  "guiAccepted": false,
+  "listeningAccepted": false,
+  "releaseReady": false
+}

@@ -7,16 +7,20 @@ namespace OregonTrailViewer.Core.Operations;
 /// <summary>Runs the existing original-byte extractor on a worker without changing its output policy.</summary>
 public sealed class AssetExtractionOperation : IExecutableOperation<AssetExtractionRequest, string>
 {
-    /// <summary>Names the cached projection of unfinished original input owners.</summary>
+    /// <summary>Names the cached projection of unfinished output and original input owners.</summary>
     internal const string InputRetirementDataKey = "AssetExtractionOperation.InputRetirement";
 
     /// <summary>Names a later failed retirement attempt without replacing the original execution failure.</summary>
     internal const string InputCleanupFailureDataKey = "AssetExtractionOperation.InputCleanupFailure";
 
+    private const string InnerFailureDataKey = "AssetExtractionOperation.InnerFailure";
+
     private static readonly string[][] RetirementStages =
-        [[ResourceContainer.InputRetirementDataKey, "SeekableInputSnapshot.InputRetirement"]];
+        [[StagedStreamExport.OutputRetirementDataKey], [StagedStreamExport.InputRetirementDataKey],
+            [ResourceContainer.InputRetirementDataKey, "SeekableInputSnapshot.InputRetirement"]];
     private static readonly string[] PreparationKeys =
-        [ResourceContainer.InputCleanupFailureDataKey, "SeekableInputSnapshot.InputCleanupFailure"];
+        [StagedStreamExport.OutputCleanupFailureDataKey, StagedStreamExport.InputCleanupFailureDataKey,
+            ResourceContainer.InputCleanupFailureDataKey, "SeekableInputSnapshot.InputCleanupFailure", InnerFailureDataKey];
     private readonly Action<Exception>? _captureInputFailure;
 
     /// <summary>Creates the existing registered extraction handler without a presentation observer.</summary>
@@ -31,13 +35,36 @@ public sealed class AssetExtractionOperation : IExecutableOperation<AssetExtract
         _captureInputFailure = captureInputFailure;
     }
 
-    /// <summary>Projects existing resource and snapshot failure markers into one cached retry owner.</summary>
+    /// <summary>Projects Shared output and existing resource or snapshot failure markers into one cached retry owner.</summary>
     /// <param name="failure">The original completed extraction failure or Shared's aggregate containing it.</param>
     /// <returns>The exact deferred input cleanup, or null when no declared owner remains.</returns>
     /// <remarks>Projection does not dispose inputs. Retain its result before the original browser lease.</remarks>
-    internal static IAsyncDisposable? GetRetirement(Exception failure) =>
-        MediaInputRetirement.GetRetirement(failure, InputRetirementDataKey, RetirementStages, PreparationKeys,
+    internal static IAsyncDisposable? GetRetirement(Exception failure)
+    {
+        LinkWrappedFailures(failure);
+        return MediaInputRetirement.GetRetirement(failure, InputRetirementDataKey, RetirementStages, PreparationKeys,
             static input => new OregonSynchronousInput(input));
+    }
+
+    /// <summary>Declares ordinary wrapper links so Shared visits the same failure graph as the existing classifier.</summary>
+    /// <param name="failure">The completed failure graph; original resource and diagnostic markers are preserved.</param>
+    private static void LinkWrappedFailures(Exception failure)
+    {
+        ArgumentNullException.ThrowIfNull(failure);
+        var pending = new Stack<Exception>();
+        var visited = new HashSet<Exception>(ReferenceEqualityComparer.Instance);
+        pending.Push(failure);
+        while (pending.TryPop(out var current))
+        {
+            if (!visited.Add(current)) continue;
+            if (current is AggregateException aggregate)
+                foreach (var child in aggregate.InnerExceptions) pending.Push(child);
+            else if (current.InnerException is { } inner)
+                current.Data[InnerFailureDataKey] = inner;
+            foreach (var key in PreparationKeys)
+                if (current.Data[key] is Exception linked) pending.Push(linked);
+        }
+    }
 
     /// <summary>Classifies ordinary item failures that a checked extraction may report while continuing later items.</summary>
     /// <param name="failure">The original extractor failure, including any retained input-owner markers.</param>

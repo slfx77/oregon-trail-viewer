@@ -1,6 +1,8 @@
 using System.Buffers.Binary;
+using OregonTrailViewer.Core.Converters;
 using Slfx77.Multitool.Core.IO;
 using Slfx77.Multitool.Core.Media;
+using Slfx77.Multitool.Core.Operations;
 
 namespace OregonTrailViewer.Core;
 
@@ -175,13 +177,16 @@ public static class ResourceContainer
         }
     }
 
-    /// <summary>Identifies preparation failures that still retain input owners and must not be treated as malformed data.</summary>
-    /// <param name="error">The original failure or an exception wrapping an input-retirement failure.</param>
-    /// <returns>Whether this failure or a nested failure retains a declared resource or snapshot owner.</returns>
+    /// <summary>Identifies failed input or associated output cleanup that must not become an ordinary format failure.</summary>
+    /// <param name="error">The original failure or an exception wrapping a retirement failure.</param>
+    /// <returns>Whether this failure or a nested failure retains declared source or staging ownership.</returns>
     internal static bool HasPendingRetirement(Exception error)
     {
         ArgumentNullException.ThrowIfNull(error);
-        if (error.Data[InputRetirementDataKey] is IDisposable or IAsyncDisposable ||
+        if (error.Data[StagedStreamExport.OutputRetirementDataKey] is IDisposable or IAsyncDisposable ||
+            error.Data[StagedStreamExport.InputRetirementDataKey] is IDisposable or IAsyncDisposable ||
+            error.Data[BatchConverter.StagingRetirementDataKey] is IDisposable or IAsyncDisposable ||
+            error.Data[InputRetirementDataKey] is IDisposable or IAsyncDisposable ||
             error.Data["SeekableInputSnapshot.InputRetirement"] is IDisposable or IAsyncDisposable)
             return true;
         if (error is AggregateException aggregate)

@@ -2,6 +2,7 @@
 using OregonTrailViewer.Core;
 using OregonTrailViewer.Core.Operations;
 using Slfx77.Multitool.Core.Media;
+using Slfx77.Multitool.Core.Operations;
 using Xunit;
 
 namespace OregonTrailViewer.Tests.Core;
@@ -176,6 +177,55 @@ public sealed class AssetExtractionStagingTests : IDisposable
             Assert.Empty(Directory.GetFiles(outputRoot, "*.tmp", SearchOption.AllDirectories));
         }
         finally { source.DisposeFailure = null; }
+    }
+
+    /// <summary>Shared's exact output marker precedes original input cleanup even inside a completed aggregate.</summary>
+    /// <param name="wrapper">Zero for the original error, one for an aggregate, or two for an ordinary wrapper.</param>
+    /// <returns>Completion after output-before-input-before-source retries without redoing successful cleanup.</returns>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    public async Task SharedOutputRetirementPrecedesOriginalOwners(int wrapper)
+    {
+        var cleanup = new IOException("Staged output is still open.");
+        using var output = new AssetExtractionInputTestStream([]) { DisposeFailure = cleanup };
+        using var input = new AssetExtractionInputTestStream([]);
+        using var source = new AssetExtractionInputTestStream([]);
+        var outputOwner = new MediaInputOwner(new OregonSynchronousInput(output));
+        var primary = new IOException("Original export failed.");
+        primary.Data[StagedStreamExport.OutputRetirementDataKey] = outputOwner;
+        primary.Data[ResourceContainer.InputRetirementDataKey] = input;
+        Exception failure = wrapper switch
+        {
+            1 => new AggregateException(primary, new IOException("Independent failure.")),
+            2 => new IOException("Publication wrapped the original failure.", primary),
+            _ => primary
+        };
+        try
+        {
+            Assert.True(ResourceContainer.HasPendingRetirement(failure));
+            Assert.False(AssetExtractionOperation.IsRecoverableFailure(failure));
+            var retirement = Assert.IsAssignableFrom<IAsyncDisposable>(AssetExtractionOperation.GetRetirement(failure));
+            Assert.Same(retirement, AssetExtractionOperation.GetRetirement(failure));
+            var ordered = new MediaInputOwner(retirement, new OregonSynchronousInput(source));
+            Assert.Equal(0, output.DisposeAttempts);
+            Assert.Same(cleanup, await Assert.ThrowsAsync<IOException>(() => ordered.DisposeAsync().AsTask()));
+            Assert.Equal(0, input.DisposeAttempts);
+            Assert.Equal(0, source.DisposeAttempts);
+
+            input.Closing = () => Assert.True(output.Closed);
+            source.Closing = () => Assert.True(input.Closed);
+            output.DisposeFailure = null;
+            await ordered.DisposeAsync();
+            await ordered.DisposeAsync();
+            Assert.Equal(2, output.DisposeAttempts);
+            Assert.Equal(1, input.DisposeAttempts);
+            Assert.Equal(1, source.DisposeAttempts);
+            Assert.Same(outputOwner, primary.Data[StagedStreamExport.OutputRetirementDataKey]);
+            Assert.Same(input, primary.Data[ResourceContainer.InputRetirementDataKey]);
+        }
+        finally { output.DisposeFailure = null; }
     }
 
     /// <summary>Creates one exact original identity whose deliberately stale size must not truncate EOF copying.</summary>
