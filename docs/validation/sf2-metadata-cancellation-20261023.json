@@ -1,0 +1,225 @@
+{
+  "schema": "otv-sf2-metadata-cancellation-validation-v1",
+  "status": "SCOPED_MANAGED_COMPONENT_INTEGRATION_ACCEPTED",
+  "runtimeCommit": "85dace722452c5a4d8ebc273fa3a1ea8a9960529",
+  "recordedAndWorkingShared": "22a374b7c464490f2f3b8395f37a1b083f869485",
+  "sources": {
+    "src/OregonTrailViewer/Core/Sf2/Sf2Writer.cs": "552dc410418c6f0f18a3d76336290ba7fe51d059f1ec5c52886689a481c44d9b",
+    "tests/OregonTrailViewer.Tests/Core/Sf2StreamingTests.cs": "62ee9c351ccba05909bdb3c30f6f55c505e44c8bc3d08ca0f87db51151179dc8"
+  },
+  "scope": "Two-file INFO/PDTA cancellation wiring and real internal scratch serializers; all metadata still completes before public output.",
+  "evidence": {
+    "source-complete.json": {
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\otv-sf2-metadata-cancellation-20261023\\source-complete.json",
+      "sha256": "b9a10fd4b6e531ac4078f1574046d03d80d1c5f81e21394d6d1f005483972d7c"
+    },
+    "independent-source-review-awe-test-cohort.json": {
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\otv-sf2-metadata-cancellation-20261023\\independent-source-review-awe-test-cohort.json",
+      "sha256": "5a5b000c8c97bfa59203d261f883f8294909a61f2c641666d872cefbc5f6abf6"
+    },
+    "source-quality-repair-r2.json": {
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\otv-sf2-metadata-cancellation-20261023\\source-quality-repair-r2.json",
+      "sha256": "997748ec825551633f2dfbf5b14a13d3ed29413d86f25b5be4ee204bfaa11d36"
+    },
+    "actual-r1-independent-assessment-awe-test-cohort.json": {
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\otv-sf2-metadata-cancellation-20261023\\actual-r1-independent-assessment-awe-test-cohort.json",
+      "sha256": "d9a027cb3f27af3880a83c6124ba141e0180cf3b7253ba44b53e308b7202bfe3"
+    },
+    "actual-r2-independent-assessment.json": {
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\otv-sf2-metadata-cancellation-20261023\\actual-r2-independent-assessment.json",
+      "sha256": "3b10cb21795d651a29056cb75fed09b0ab7687dc72958c81619e36d6feca62ba"
+    },
+    "root-assessment-r2.json": {
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\otv-sf2-metadata-cancellation-20261023\\root-assessment-r2.json",
+      "sha256": "836564ac75b88eea513e3b5cc07dc6111929272b8e0f5f14bb57984c8c8b55d9"
+    },
+    "runtime-delivery-r2.json": {
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\otv-sf2-metadata-cancellation-20261023\\runtime-delivery-r2.json",
+      "sha256": "5ef5bff467692bba4da31da09f297a131a0110b8de641cede21d33905566a17d"
+    }
+  },
+  "qualification": {
+    "scopedManagedIntegrationAccepted": true,
+    "rawR1": {
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\otv-sf2-metadata-cancellation-20261023\\actual-r1\\qualification.json",
+      "sha256": "f4512e95c87b19411c70866162cc5cb7c5b801be873032137fecd6a25dc9db99"
+    },
+    "rawR1Flags": {
+      "passed": true,
+      "consumerQualified": false,
+      "safeToRelease": true,
+      "diagnosticReviewPending": false
+    },
+    "R1CompiledFullWarnings": {
+      "portable": 6,
+      "Tests": 6,
+      "Windows": 21
+    },
+    "R1Errors": 0,
+    "r1QualityHistory": "Two introduced S4136 target rows at old writer line123 were outside changed-hunk rows but inside affected-file diagnostics. The checkpoint was held; raw passed=true, diagnosticReviewPending=false and original rows remain unchanged.",
+    "rawR2": {
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\otv-sf2-metadata-cancellation-20261023\\actual-r2\\qualification.json",
+      "sha256": "3a6fbde268a3878233f03270a0148fdcf7c23797fe9cbf5d8045bddc550b8136"
+    },
+    "rawR2Flags": {
+      "passed": true,
+      "consumerQualified": false,
+      "safeToRelease": true,
+      "diagnosticReviewPending": false,
+      "actualExecutedCaseCount": 0
+    },
+    "R2RuntimeFullBuilds": {
+      "portable-full": {
+        "warnings": 5,
+        "errors": 0,
+        "affectedFileDiagnostics": [],
+        "changedHunkDiagnostics": [],
+        "protectedRuntimeFileDiagnostics": []
+      },
+      "windows-full": {
+        "warnings": 20,
+        "errors": 0,
+        "affectedFileDiagnostics": [],
+        "changedHunkDiagnostics": [],
+        "protectedRuntimeFileDiagnostics": []
+      }
+    },
+    "TestsProducer": {
+      "R1ActualCompiledFullWarnings": 6,
+      "R2IncrementalInvocationWarnings": 5,
+      "R2MsbuildSeconds": 1.28,
+      "PEAndPDBUnchanged": true,
+      "interpretation": "R2 refreshed normal portable dependency deployment and rebound the retained Tests pair. It does not establish a fresh Tests analyzer pass or clear inherited debt.",
+      "retainedInheritedDiagnostic": "ScanThumbnailProducerTests.cs(66,42): xUnit1051"
+    },
+    "cases": {
+      "currentDistinct": 15,
+      "methods": 6,
+      "passedInR1": 15,
+      "freshR2": 0,
+      "historicalExecutions": 15,
+      "newCases": 8,
+      "newMethods": 2,
+      "existingCases": 7,
+      "existingMethods": 4,
+      "predecessorGoldenCases": 4,
+      "carryForwardBasis": "Unchanged test/fixture bytes and exact reverse-private-identifier reconstruction of the R1 writer, plus R2 current runtime bindings. No extra case observation is claimed."
+    },
+    "currentBindings": {
+      "portable-full": {
+        "epoch": "R2 runtime",
+        "assembly": "C:\\dev\\Multitool\\OTWINRe\\src\\OregonTrailViewer\\bin\\Release\\net10.0\\OregonTrailViewer.dll",
+        "assemblySha256": "1c2089f27b93899c9f9f3373fe8aa5b1b6fbdd6498bc81126b9e3d2d36b412a4",
+        "pdbSha256": "ad115b6b15b81d97ef75eb616730f750223ebb19066ad49b3c53bc3dbca936e9",
+        "physicalSourceOccurrences": 95,
+        "sourceProof": {
+          "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\otv-sf2-metadata-cancellation-20261023\\actual-r2\\portable-full-pdb.json",
+          "sha256": "9c6d9c2c942c1b6b4231343ad7798fff8e534a84bd70b3d3f3ee07733841b654"
+        }
+      },
+      "tests-full": {
+        "epoch": "unchanged R1 compiled pair, rebound in R2",
+        "assembly": "C:\\dev\\Multitool\\OTWINRe\\tests\\OregonTrailViewer.Tests\\bin\\Release\\net10.0\\OregonTrailViewer.Tests.dll",
+        "assemblySha256": "d992f1e355aa24eabe7b6adf06e9b68cceff9d0ff63b89c8b5fefc992d7b48e7",
+        "pdbSha256": "c59128755d4b1ac46de409cb52014047d5cf177452f07ba2da52acff61848aee",
+        "physicalSourceOccurrences": 108,
+        "sourceProof": {
+          "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\otv-sf2-metadata-cancellation-20261023\\actual-r2\\tests-full-pdb.json",
+          "sha256": "a86b08b499ee7d44dd0209537c1a8fce5588170039d403e998860b1063c52ecf"
+        }
+      },
+      "windows-full": {
+        "epoch": "R2 runtime",
+        "assembly": "C:\\dev\\Multitool\\OTWINRe\\src\\OregonTrailViewer\\bin\\Release\\net10.0-windows10.0.19041.0\\win-x64\\OregonTrailViewer.dll",
+        "assemblySha256": "fa775785385fbd22eceb4e9358d0f49334a4e80706a4c59f922a685075c7c30f",
+        "pdbSha256": "27f6d98ba044d1606e0f212c3002410f63a55a85ad892930576a611c7127ebd4",
+        "physicalSourceOccurrences": 126,
+        "sourceProof": {
+          "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\otv-sf2-metadata-cancellation-20261023\\actual-r2\\windows-full-pdb.json",
+          "sha256": "2f4b1d4efc1110b4984897ad201e8b04108178651deaeeadb46ca51d96d9f909"
+        }
+      }
+    },
+    "physicalSourceOccurrences": 329,
+    "normalDeploymentPairs": 35,
+    "R2Retirement": {
+      "children": 10,
+      "allTerminalExitZeroReadersClosed": true,
+      "outerLogsDrained": true,
+      "matchingHoldRemoved": true,
+      "normalReturnUtc": "2026-10-23T21:49:59.0770447+00:00",
+      "timedOutOrForced": false,
+      "cleanupFailures": [],
+      "activation": {
+        "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\otv-sf2-metadata-cancellation-20261023\\activation-r2\\result.json",
+        "sha256": "6c67e55cd061d6a047a244482d2779911b2c1c969cd8af1808f71c98f37848cb"
+      }
+    },
+    "R1ActivationReturn": {
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\otv-sf2-metadata-cancellation-20261023\\activation-r1\\result.json",
+      "sha256": "71d86d200d1eceab33aa5b7fc0140a2421005eb018c91d2c922f0d9276300754"
+    }
+  },
+  "sourceAndOwnership": {
+    "tokenPath": "Original token passes Prepare->existing buffered builders->actual internal serializers->model/table/record/string-write boundaries.",
+    "unchanged": "All metadata precedes public output. Public APIs, model/PCM borrowing, sample/header arithmetic, field order and complete ASCII.GetBytes fallback/NUL/padding/truncation remain. Borrowed writer is neither flushed nor closed; original failures and caller-owned partial-output retirement remain.",
+    "privateRenameProof": {
+      "path": "C:\\dev\\Multitool\\Multitool.Shared\\TestOutput\\otv-sf2-metadata-cancellation-20261023\\source-quality-repair-r2.json",
+      "sha256": "997748ec825551633f2dfbf5b14a13d3ed29413d86f25b5be4ee204bfaa11d36"
+    },
+    "reverseRenameReconstructsEntireR1Writer": true,
+    "currentWriterSha256": "552dc410418c6f0f18a3d76336290ba7fe51d059f1ec5c52886689a481c44d9b",
+    "suppressionOrDebtWaiver": false
+  },
+  "historicalByteOracles": {
+    "meaning": "Actual predecessor captures supplied the independent literals below. All four comparisons passed in R1; none reran in R2.",
+    "predecessorAssemblySha256": "8A6B2A01A56C5C629E1D46FCC23B27339B1EAF2D888248FFDBAE8656A0C47F67",
+    "cases": {
+      "empty": {
+        "bytes": 350,
+        "sha256": "81EC5FE039F621B65D34B6DB2D7F9DF913C63E140B60877AE5D0B4796E64A175"
+      },
+      "minimal": {
+        "bytes": 566,
+        "sha256": "65667F7C9146F5D44D89AF35D15196A07942590D7FC95BC0EAFF70782EEA2D74"
+      },
+      "multi": {
+        "bytes": 132264,
+        "sha256": "970C5C2D4A25682ACFAC5A949A35F840D4FE643A4203BC0B81E7F3C4241B80E1"
+      },
+      "odd": {
+        "bytes": 842,
+        "sha256": "9061873928C277D0B4230A48444A0ACEBCA92AA725D52428DABC9F5B9A806822"
+      }
+    }
+  },
+  "testBoundary": {
+    "internal": "INFO cancels after one65536-byte encoded scratch segment; seven PDTA families cancel at independently specified first-record boundaries. Scratch writer remains borrowed and usable.",
+    "public": "Existing public predecessor/pre-cancel/PCM/fault cases ran in R1. No empirical public mid-preparation injection was added; that path is source-reviewed token wiring."
+  },
+  "preservation": {
+    "inheritedOutsideEntries": 179,
+    "originalHashesAndOutsideSemanticIndexPreserved": true,
+    "READMEExcludedAndPreserved": true,
+    "cachedDiffEmptyAtDelivery": true,
+    "workingTreeComponentOnly": true,
+    "cleanWholeHeadApplicationOrTestsQualified": false
+  },
+  "costAndLimits": {
+    "symbols": "P presets; I instruments; Z zones; G generators; S samples; A encoded name bytes; M buffered metadata.",
+    "time": "Same O(P+I+Z+G+S+A) preparation plus constant checks per traversal/record and per at-most65536-byte encoded scratch write; PCM/output algorithms unchanged.",
+    "space": "Existing buffered INFO/PDTA, flat tables, complete per-string ASCII allocation and MemoryStream.ToArray copies remain; no new bank-wide serialized PCM copy or borrowing-policy change.",
+    "uninterruptible": "Whole Encoding.ASCII.GetBytes and ToArray operations remain synchronous. Bounded writes do not bound total metadata memory or wall-clock responsiveness.",
+    "measuredLatencyPerformanceOrPeakMemory": false
+  },
+  "acceptanceOpen": [
+    "clean-whole-HEAD application/Tests",
+    "inherited Tests xUnit1051/analyzer debt",
+    "public mid-preparation empirical injection",
+    "GUI/native/listening",
+    "bounded metadata/sample memory",
+    "measured cancellation latency/performance/peak memory",
+    "platform fidelity/release",
+    "whole-consumer acceptance"
+  ]
+}

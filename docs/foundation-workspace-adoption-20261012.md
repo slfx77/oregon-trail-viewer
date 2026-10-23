@@ -1,5 +1,48 @@
 # Shared resource workspace adoption
 
+## Current SF2 metadata cancellation checkpoint — October 23
+
+Runtime `85dace722452c5a4d8ebc273fa3a1ea8a9960529` threads the existing token
+through INFO/PDTA model entries, serialized records and bounded encoded-string
+scratch writes. Existing buffered builders use the internal serializers; all
+metadata still completes before the first public destination write. Public APIs,
+PCM/model ownership, sample arithmetic, field order and ASCII fallback/padding/
+NUL/truncation remain. Whole-string `Encoding.ASCII.GetBytes` and metadata
+`ToArray` remain synchronous complete allocations, without a latency or total
+metadata-memory bound. Exact recorded and clean working Shared remain
+`22a374b7c464490f2f3b8395f37a1b083f869485`.
+
+All 15 cases / six methods pass in R1, including eight new cases / two methods
+and the four actual predecessor length/SHA-256 goldens. New deterministic cases
+observe actual internal INFO/PDTA scratch cancellation only. Public mid-preparation
+cancellation rests on reviewed token wiring, not an injected public test. R1 Full
+portable/Tests/Windows builds report 6/6/21 warnings and zero errors. An introduced
+S4136 at old line 123 held the checkpoint despite R1's raw passed=true. A private
+helper identifier was renamed; reversing that rename reconstructs the complete
+R1 writer, preserving its bodies, parameters and public/internal API. The original
+diagnostic rows and raw receipts remain.
+
+R2 portable and Windows Full builds report 5/20 warnings, zero errors and no
+writer diagnostics. The R2 Tests target completes incrementally in 1.28 seconds
+with five reported warnings and an unchanged PE/PDB. Its retained actual compiled
+Tests Full has six warnings, including inherited xUnit1051; R2 establishes no new
+Tests analyzer pass or debt clearance. No tests rerun: all 15 executions remain
+R1 evidence carried through the reviewed private-identifier-only repair. Three
+current PDB bindings verify 329 physical source occurrences and 35 normal deployment
+pairs, including the current copied portable dependency. All ten R2 children,
+readers, leases and the matching scheduling marker return normally at 21:49:59 UTC,
+without force or cleanup failures. Raw consumerQualified=false remains in both
+batches; root accepts scoped managed component integration.
+
+The original 179 outside entries, README and index are preserved. This qualifies
+the preserved working-tree component, not clean-whole-HEAD application or Tests.
+Whole metadata/sample allocations remain; no measured performance, peak-memory
+reduction or cancellation-latency claim follows. Public mid-preparation empirical
+injection, GUI, native, listening, platform fidelity and release remain separate.
+The [validation and cost record](validation/sf2-metadata-cancellation-20261023.json)
+retains exact source epochs, warning history and evidence. All older dated sections
+below remain unchanged.
+
 ## Current default-bank cache admission checkpoint — October 23
 
 Runtime `a3a8021533cda1a23cc4452cd71c9f9752184997` makes the existing
