@@ -1,0 +1,67 @@
+# Shared common-workflow handoff — October 23, 2026
+
+The current qualified runtime is canonical OTV main
+`1ee5d01240409f383aa96643d53f34d5877f85b5`, consuming exact recorded and
+working Shared `22a374b7c464490f2f3b8395f37a1b083f869485`. This handoff separates
+implemented common routes from current native acceptance and application-specific
+fidelity. It does not declare the application or foundation program complete.
+
+## Current route disposition
+
+| Route | Implemented common behavior and integration | Remaining adapter or acceptance boundary |
+| --- | --- | --- |
+| Source, navigation and settings | Shared application frame, Explore shell, source toolbar, browser workspace/session, window services, settings and live localization remain mounted. Open File, Open Folder and Refresh share one source generation. | Current picker/cancel/refresh, navigation, replacement, theme/language, DPI and shutdown interaction. [Window wiring](../src/OregonTrailViewer/App/MainWindow.xaml.cs). |
+| Data browsing and inspection | Shared filtering, table sorting/sizing/copying, `StructuredDetailsView` metadata/JSON and bounded `AssetContentView` text/hex reader with encoding, offsets and search. The adapter checks exact catalog membership and owns the source lease. | Current stale-row, search/copy, editor-menu, keyboard, replacement-during-read and close interaction. Resource schemas and language interpretation remain OTV adapters. [Data wiring](../src/OregonTrailViewer/App/MainWindow.Data.cs). |
+| Assets browser, categories and checks | Shared hierarchy filtering, type visibility, recursive tri-state checks, table behavior, gallery and per-application thumbnail cache. Category actions change conversion intent; visibility filters preserve hidden checks and logical preview focus. Data original-extraction checks are independent. | Current deep-tree/recycling/expansion, hidden selection, List/Thumbnail focus/scroll, cache remount and accessibility interaction. Native tree wrappers and source ordering remain application policy. [Conversion checks](../src/OregonTrailViewer/Core/Browsing/ScanCheckSelection.cs), [original checks](../src/OregonTrailViewer/Core/Browsing/CatalogCheckSelection.cs). |
+| Images and decoded documents | Shared image preview, structured document rows and prepared thumbnails use original resource/palette/language identity. Loose-image cache lookup streams a bounded content hash; the existing application cache retains its 512 MiB budget. | Wider palette/image/descriptor fidelity, synchronous decoder work and internal allocations. Current fit/zoom/filter, copy, selection replacement and disposal interaction. [Preview controls](../src/OregonTrailViewer/App/Pages/BatchConverterPage.xaml). |
+| Audio, waveform and MIDI | Shared native session, transport, clock, waveform and retirement own WAVE/MIDI playback. Windows codecs come first; optional installed FFmpeg and the application MIDI decoder provide fallback. Explicit SF2/DLS selection uses the application decoder. | Current audible playback, first readiness, centered waveform/seek, bank selection/default-cache, replacement/navigation and close/fault interaction. MIDI/bank grammar and synthesis remain OTV adapters. [Codec composition](../src/OregonTrailViewer/Core/Playback/OregonAudioDecoderProviders.cs). |
+| Extract, convert, cancel and results | GUI and CLI invoke registered `otv.extract` and `otv.convert`. Captured selection/options/source leases survive the destination picker and browsing-source replacement. Existing grouped outputs, overwrite, partial receipts and cancellation remain. Failed output/storage and input cleanup now stay ahead of private-directory deletion and source release. | Current focused/checked originals, hidden checks, picker cancellation, overwrite, partial-result copying and cancel/close after installed output. [Registry](../src/OregonTrailViewer/Core/Operations/OregonOperations.cs), [qualification](validation/retirement-adapters-qualification-20261023.json). |
+| Portable CLI and original identity | Existing scan/inspect/extract/convert/preferences commands, repeated exact IDs, JSON, `--force`, explicit SF2/DLS and exit codes 0/1/2/130 remain. Named/numeric resource identities and PE language variants retain their original extraction/conversion paths. | Current published Linux binary and applicable macOS validation. No new audio-device backend or platform acceptance is implied. [CLI](../src/OregonTrailViewer/CLI/ViewerCli.cs). |
+
+No further missing common-route implementation was identified in the bounded
+source reconciliation. The current common adapters are instantiated; remaining
+interaction checks must be executed against the current application before
+closing acceptance. OTV continues to expose no unsupported 3D, maps, actors,
+video or semantic-script destination.
+
+## Qualified component evidence
+
+The retirement refresh passes 142 distinct synthetic cases in 95 methods across
+15 classes. The first run executed 142 cases with 141 passes and one cancellation
+fixture failure. Its test-only repair captures the job's actual delivered token;
+the exact method's two variants then pass. There are 144 total executions, one
+historical failure and one overlapping successful case. Other passing methods
+were not rerun, and production cancellation behavior was preserved.
+
+Four initial Full builds pass with portable/audit/Tests/Windows warning counts
+437/5/6/121 and zero errors or changed-hunk findings. The current Tests-only
+replacement build passes with six warnings and zero errors. Nine current product
+bindings retain 2,238 physical and 438 virtual generated PDB document occurrences;
+the current Tests binding replaces its initial fixture version. All 16 retained
+producer DLL/PDB files and executed dependency bytes match. Phase owners, logs and
+test leases returned normally. This does not clear existing diagnostic debt.
+The [qualification receipt](validation/retirement-adapters-qualification-20261023.json)
+and [cost review](complexity/retirement-adapters-20261023.json) preserve exact scope
+and the failed/unstarted continuation records.
+
+## Remaining work
+
+1. Batch current native acceptance for the routes above, including source
+   replacement, hidden/recursive checks, text/JSON copying, image/gallery modes,
+   WAVE/MIDI seeking and centering, explicit banks, picker cancellation and
+   teardown failures. Historical native checks retain their own source scope.
+2. Keep application-specific fidelity and measured allocation work explicit:
+   palette/descriptor/resource interpretation, unsupported named NE resources,
+   decoded samples and synthesizer state, replay-based MIDI seek cost, coarse
+   parser cancellation and default-bank cache locking/publication. Discovery is
+   non-atomic; retained Unix handles do not freeze external in-place writes.
+3. Complete broader quality, documentation/licensing, platform publishes,
+   published-binary compatibility and release readiness under the foundation
+   plan. No public push, package or release is part of this checkpoint.
+
+Earlier component documents are historical receipts. Their statements that MIDI
+still uses MCI, original extraction is CLI-only, text/hex is absent, or catalog
+leases reopen original module/bank paths are superseded by the later adapters
+and current code. The older route census and September package/runtime acceptance
+are references, not a fresh census or current acceptance result. The original
+standalone viewer's reconstruction/layout ideas remain separate domain work.
