@@ -1,5 +1,6 @@
 using System.Runtime.ExceptionServices;
 using MeltySynth;
+using OregonTrailViewer.Core.Operations;
 using OregonTrailViewer.Core.Playback;
 using Slfx77.Multitool.Core.Media;
 
@@ -76,7 +77,13 @@ public sealed class BatchConverter
         {
             var results = new List<ConversionResult>(items.Length);
             var midiOptions = options.Midi ?? new MidiRenderOptions();
-            var loadMidiBank = PrepareMidiBank(items, midiOptions, cancellationToken);
+            Func<SoundFont>? loadMidiBank;
+            try { loadMidiBank = PrepareMidiBank(items, midiOptions, cancellationToken); }
+            catch (Exception failure)
+            {
+                RetainFailedPrerequisites(failure);
+                throw;
+            }
             BitmapResourceConverter.ClearPaletteCache();
             foreach (var group in items.GroupBy(n => (Path.GetFullPath(n.FilePath), n.ResourceLanguageId)))
             {
@@ -150,13 +157,13 @@ public sealed class BatchConverter
                 catch (Exception failure)
                 {
                     executionFailure = ExceptionDispatchInfo.Capture(failure);
+                    if (RetainFailedPrerequisites(failure, stageOwner)) executionFailure.Throw();
                 }
                 try { await stageOwner.DisposeAsync().ConfigureAwait(false); }
                 catch (Exception cleanupFailure)
                 {
                     var failure = executionFailure?.SourceException ?? cleanupFailure;
-                    failure.Data[StagingRetirementDataKey] = stageOwner;
-                    _stagingRetirement?.Retain(cleanupFailure, stageOwner);
+                    RetainStage(failure, cleanupFailure, stageOwner);
                     if (executionFailure is null) throw;
                     failure.Data[StagingCleanupFailureDataKey] = cleanupFailure;
                 }
@@ -165,6 +172,31 @@ public sealed class BatchConverter
             progress?.Report(new ConversionProgress(items.Length, items.Length, null));
             return results;
         }, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Retains failed output and input cleanup before the private directory without attempting either again.</summary>
+    /// <param name="failure">The completed inner failure whose declared cleanup remains unfinished.</param>
+    /// <param name="stageOwner">The exact private directory owner, or null before a group has been created.</param>
+    /// <returns>Whether cleanup ownership was transferred to the enclosing job's existing bridge.</returns>
+    private bool RetainFailedPrerequisites(Exception failure, MediaInputOwner? stageOwner = null)
+    {
+        if (AssetExtractionOperation.GetRetirement(failure) is not { } prerequisites) return false;
+        var retirement = stageOwner is null ? new MediaInputOwner(prerequisites)
+            : new MediaInputOwner(prerequisites, stageOwner);
+        RetainStage(failure, failure, retirement);
+        return true;
+    }
+
+    /// <summary>Publishes the final ordered owner before execution drains and the source lease becomes eligible.</summary>
+    /// <param name="failure">The unchanged original execution or cleanup failure.</param>
+    /// <param name="cleanupFailure">The already observed cleanup diagnostic reported once by the job bridge.</param>
+    /// <param name="retirement">Output, input and private-directory retirement in their required order.</param>
+    private void RetainStage(Exception failure, Exception cleanupFailure, MediaInputOwner retirement)
+    {
+        failure.Data[StagingRetirementDataKey] = retirement;
+        // Complete the app's derived projection after adding the outer directory; original Shared markers remain intact.
+        failure.Data[AssetExtractionOperation.InputRetirementDataKey] = retirement;
+        _stagingRetirement?.Retain(cleanupFailure, retirement);
     }
 
     /// <summary>Records a final output group and synchronously publishes it without checking cancellation.</summary>

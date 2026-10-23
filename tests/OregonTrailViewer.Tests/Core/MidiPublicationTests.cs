@@ -2,6 +2,7 @@
 using System.Buffers.Binary;
 using OregonTrailViewer.Core;
 using OregonTrailViewer.Core.Converters;
+using Slfx77.Multitool.Core.Operations;
 using Xunit;
 
 namespace OregonTrailViewer.Tests.Core;
@@ -155,15 +156,19 @@ public sealed class MidiPublicationTests : IDisposable
         Assert.Empty(Directory.GetFiles(Path.GetDirectoryName(output)!, "*.tmp"));
     }
 
-    /// <summary>A marked original renderer failure escapes unchanged without disposing its independently retained input owner.</summary>
+    /// <summary>A marked original renderer failure escapes unchanged without disposing its independently retained owner.</summary>
+    /// <param name="outputRetirement">Whether Shared's output marker owns the pending cleanup.</param>
     /// <returns>Completion after the exact retained owner is explicitly released by this caller.</returns>
-    [Fact]
-    public async Task MarkedFailurePreservesOriginalOwnerAndDoesNotPublish()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task MarkedFailurePreservesOriginalOwnerAndDoesNotPublish(bool outputRetirement)
     {
         using var pending = new ResourceCaptureTestStream(0);
         var owner = new OregonSynchronousInput(pending);
         var original = new IOException("Original input retirement remains pending.");
-        original.Data[ResourceContainer.InputRetirementDataKey] = owner;
+        var marker = outputRetirement ? StagedStreamExport.OutputRetirementDataKey : ResourceContainer.InputRetirementDataKey;
+        original.Data[marker] = owner;
         var output = OutputPath();
         var renderer = new MidiPublicationTestRenderer(_ => throw original);
 
@@ -171,7 +176,7 @@ public sealed class MidiPublicationTests : IDisposable
             renderer, 10003, cancellationToken: TestContext.Current.CancellationToken));
 
         Assert.Same(original, failure);
-        Assert.Same(owner, failure.Data[ResourceContainer.InputRetirementDataKey]);
+        Assert.Same(owner, failure.Data[marker]);
         Assert.True(ResourceContainer.HasPendingRetirement(failure));
         Assert.True(pending.CanRead);
         Assert.False(File.Exists(output));
@@ -197,6 +202,7 @@ public sealed class MidiPublicationTests : IDisposable
         Exception original = cancel ? new OperationCanceledException(cancellation.Token)
             : new InvalidOperationException("Original final publication validation failed.");
         FileStream? held = null;
+        IAsyncDisposable? retirement = null;
         Task? canceled = null;
         try
         {
@@ -209,6 +215,8 @@ public sealed class MidiPublicationTests : IDisposable
                     throw original;
                 }, cancellationToken: cancellation.Token));
 
+            retirement = Assert.IsAssignableFrom<IAsyncDisposable>(StagedStreamExport.GetOutputRetirement(failure));
+            Assert.True(ResourceContainer.HasPendingRetirement(failure));
             Assert.Collection(failure.InnerExceptions,
                 primary => Assert.Same(original, primary),
                 cleanup => Assert.IsType<IOException>(cleanup));
@@ -219,8 +227,11 @@ public sealed class MidiPublicationTests : IDisposable
         finally
         {
             if (held is not null) await held.DisposeAsync();
+            if (retirement is not null) await retirement.DisposeAsync();
             if (canceled is not null) await canceled;
         }
+        Assert.Empty(Directory.GetFiles(Path.GetDirectoryName(output)!, "*.tmp"));
+        Assert.Equal(PreviousBytes, await File.ReadAllBytesAsync(output, token));
     }
 
     /// <summary>Retains the same original node identity without acquiring a file or bank owner.</summary>

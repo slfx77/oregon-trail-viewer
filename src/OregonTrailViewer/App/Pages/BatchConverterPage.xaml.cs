@@ -1077,7 +1077,7 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
         {
             if (lease is not null)
             {
-                if (failure.Data[ScanWavePreparation.RetirementDataKey] is IAsyncDisposable staging)
+                if (ScanWavePreparation.GetInputRetirement(failure) is { } staging)
                 {
                     // Failed staging still depends on this source. Shared retains and reports failed cleanup.
                     failure.Data[WindowsFirstMediaInput.RetirementDataKey] = new MediaInputOwner(staging, lease);

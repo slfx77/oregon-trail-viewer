@@ -1,4 +1,5 @@
 using OregonTrailViewer.Core.Converters;
+using OregonTrailViewer.Core.Operations;
 using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Core.Playback;
 
@@ -14,6 +15,15 @@ public static class ScanWavePreparation
 {
     /// <summary>The exception-data key retaining unfinished input and prepared-file cleanup for an explicit retry.</summary>
     public const string RetirementDataKey = "ScanWavePreparation.Retirement";
+
+    /// <summary>Finds failed staging or earlier source admission cleanup without retrying either.</summary>
+    /// <param name="failure">The completed preview preparation failure, including source opening before staging starts.</param>
+    /// <returns>The existing ordered staging owner, or the exact source-opening prerequisites, to retain before its lease.</returns>
+    internal static IAsyncDisposable? GetInputRetirement(Exception failure)
+    {
+        ArgumentNullException.ThrowIfNull(failure);
+        return failure.Data[RetirementDataKey] as IAsyncDisposable ?? AssetExtractionOperation.GetRetirement(failure);
+    }
 
     /// <summary>Copies one original WAVE payload without changing its resource name, language or encoded bytes.</summary>
     /// <param name="node">The current source's loose WAVE or fully identified embedded WAVE occurrence.</param>
@@ -75,6 +85,12 @@ public static class ScanWavePreparation
         }
         catch (Exception failure)
         {
+            if (PreparedMediaFile.GetInputRetirement(failure) is { } staging)
+            {
+                // Shared already attempted storage cleanup. Keep it ahead of the original cursor without retrying here.
+                failure.Data[RetirementDataKey] = new MediaInputOwner(staging, inputOwner);
+                throw;
+            }
             var retirement = prepared is null ? inputOwner : new MediaInputOwner(inputOwner, prepared);
             try { await retirement.DisposeAsync().ConfigureAwait(false); }
             catch (Exception cleanup)

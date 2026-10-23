@@ -2,6 +2,7 @@ using OregonTrailViewer.CLI;
 using OregonTrailViewer.Core;
 using OregonTrailViewer.Core.Browsing;
 using OregonTrailViewer.Core.Operations;
+using Slfx77.Multitool.Core.Operations;
 using Xunit;
 
 namespace OregonTrailViewer.Tests.Core;
@@ -87,11 +88,14 @@ public sealed class PortableCliSourceRetirementTests : IDisposable
 
     /// <summary>Failed prerequisites keep the source alive and both original failures visible until explicit ordered retry.</summary>
     /// <param name="canceled">Whether the primary error was cancellation, which cannot erase independent cleanup failure.</param>
+    /// <param name="outputRetirement">Whether Shared output cleanup, rather than original input cleanup, remains pending.</param>
     /// <returns>Completion after the same composed owner retires its prerequisite before the source.</returns>
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task PendingInputRetiresBeforeSourceAndKeepsOriginalMarkers(bool canceled)
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public async Task PendingInputRetiresBeforeSourceAndKeepsOriginalMarkers(bool canceled, bool outputRetirement)
     {
         var token = TestContext.Current.CancellationToken;
         var source = new OregonAssetSource(_input);
@@ -100,8 +104,10 @@ public sealed class PortableCliSourceRetirementTests : IDisposable
         var preparationCleanup = new IOException("Earlier input cleanup failure.");
         Exception primary = canceled ? new OperationCanceledException("Original output canceled.", token)
             : new IOException("Original output failed.");
-        primary.Data[ResourceContainer.InputRetirementDataKey] = prerequisite;
-        primary.Data[ResourceContainer.InputCleanupFailureDataKey] = preparationCleanup;
+        var retirementMarker = outputRetirement ? StagedStreamExport.OutputRetirementDataKey : ResourceContainer.InputRetirementDataKey;
+        var cleanupMarker = outputRetirement ? StagedStreamExport.OutputCleanupFailureDataKey : ResourceContainer.InputCleanupFailureDataKey;
+        primary.Data[retirementMarker] = prerequisite;
+        primary.Data[cleanupMarker] = preparationCleanup;
         IAsyncDisposable? retirement = null;
         using var output = new CliSourceFailureWriter(primary);
         using var error = new StringWriter();
@@ -111,8 +117,8 @@ public sealed class PortableCliSourceRetirementTests : IDisposable
                 ViewerCli.RunAsync(["scan", _input, "--json"], output, error, (_, _) => source, token));
             Assert.Same(primary, failure.InnerExceptions[0]);
             Assert.Contains(failure.InnerExceptions, item => item is IOException && !ReferenceEquals(item, primary));
-            Assert.Same(prerequisite, primary.Data[ResourceContainer.InputRetirementDataKey]);
-            Assert.Same(preparationCleanup, primary.Data[ResourceContainer.InputCleanupFailureDataKey]);
+            Assert.Same(prerequisite, primary.Data[retirementMarker]);
+            Assert.Same(preparationCleanup, primary.Data[cleanupMarker]);
             retirement = Assert.IsAssignableFrom<IAsyncDisposable>(failure.Data[AssetExtractionOperation.InputRetirementDataKey]);
             Assert.Same(retirement, failure.Data[ResourceContainer.InputRetirementDataKey]);
             Assert.True(prerequisite.SourceStayedOpen);

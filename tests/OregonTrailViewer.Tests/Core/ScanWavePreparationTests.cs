@@ -145,6 +145,85 @@ public sealed class ScanWavePreparationTests : IDisposable
         }
     }
 
+    /// <summary>A failed Shared preparation keeps storage before its cursor and source without an automatic cleanup retry.</summary>
+    /// <param name="canceled">Whether the unchanged preparation failure carries the caller's cancellation token.</param>
+    /// <returns>Completion after explicit failed and successful retries prove source-last retirement.</returns>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SharedStorageRetiresBeforeOriginalCursorAndSource(bool canceled)
+    {
+        var token = TestContext.Current.CancellationToken;
+        var cleanup = new IOException("Prepared storage is still in use.");
+        using var storage = new AssetExtractionInputTestStream([]) { DisposeFailure = cleanup };
+        using var input = new AssetExtractionInputTestStream([1]);
+        using var source = new AssetExtractionInputTestStream([]);
+        var storageOwner = new MediaInputOwner(new OregonSynchronousInput(storage));
+        Exception primary = canceled ? new OperationCanceledException(token) : new IOException("Original preparation failed.");
+        primary.Data[PreparedMediaFile.RetirementDataKey] = storageOwner;
+        primary.Data[PreparedMediaFile.CleanupFailureDataKey] = cleanup;
+        try
+        {
+            var failure = await Record.ExceptionAsync(() => ScanWavePreparation.PrepareLooseAsync(input,
+                (_, _) => Task.FromException<PreparedMediaFile>(primary), token));
+
+            Assert.Same(primary, failure);
+            Assert.Equal(0, storage.DisposeAttempts);
+            Assert.Equal(0, input.DisposeAttempts);
+            Assert.Equal(0, source.DisposeAttempts);
+            Assert.Same(storageOwner, primary.Data[PreparedMediaFile.RetirementDataKey]);
+            Assert.Same(cleanup, primary.Data[PreparedMediaFile.CleanupFailureDataKey]);
+            var retirement = Assert.IsAssignableFrom<IAsyncDisposable>(primary.Data[ScanWavePreparation.RetirementDataKey]);
+            var ordered = new MediaInputOwner(retirement, new OregonSynchronousInput(source));
+            Assert.Same(cleanup, await Assert.ThrowsAsync<IOException>(() => ordered.DisposeAsync().AsTask()));
+            Assert.Equal(0, input.DisposeAttempts);
+            Assert.Equal(0, source.DisposeAttempts);
+
+            input.Closing = () => Assert.True(storage.Closed);
+            source.Closing = () => Assert.True(input.Closed);
+            storage.DisposeFailure = null;
+            await ordered.DisposeAsync();
+            await ordered.DisposeAsync();
+            Assert.Equal(2, storage.DisposeAttempts);
+            Assert.Equal(1, input.DisposeAttempts);
+            Assert.Equal(1, source.DisposeAttempts);
+        }
+        finally { storage.DisposeFailure = null; }
+    }
+
+    /// <summary>Source opening can fail before staging publishes its local marker and still retain its exact prerequisites.</summary>
+    /// <param name="snapshot">Whether the source admission failure carries Shared's seekable snapshot marker.</param>
+    /// <returns>Completion after a failed opening owner retires before the original source lease.</returns>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task OpeningFailureRetiresBeforeSourceWithoutStaging(bool snapshot)
+    {
+        using var input = new AssetExtractionInputTestStream([]) { DisposeFailure = new IOException("Opening cleanup failed.") };
+        using var source = new AssetExtractionInputTestStream([]);
+        var marker = snapshot ? "SeekableInputSnapshot.InputRetirement" : ResourceContainer.InputRetirementDataKey;
+        var failure = new IOException("Original source admission failed.");
+        failure.Data[marker] = input;
+        var wrapped = new InvalidOperationException("Preview source opening failed.", failure);
+        try
+        {
+            var retirement = Assert.IsAssignableFrom<IAsyncDisposable>(ScanWavePreparation.GetInputRetirement(wrapped));
+            Assert.Same(retirement, ScanWavePreparation.GetInputRetirement(wrapped));
+            var ordered = new MediaInputOwner(retirement, new OregonSynchronousInput(source));
+            Assert.Equal(0, input.DisposeAttempts);
+            await Assert.ThrowsAsync<IOException>(() => ordered.DisposeAsync().AsTask());
+            Assert.Equal(0, source.DisposeAttempts);
+            source.Closing = () => Assert.True(input.Closed);
+            input.DisposeFailure = null;
+            await ordered.DisposeAsync();
+            await ordered.DisposeAsync();
+            Assert.Equal(2, input.DisposeAttempts);
+            Assert.Equal(1, source.DisposeAttempts);
+            Assert.Same(input, failure.Data[marker]);
+        }
+        finally { input.DisposeFailure = null; }
+    }
+
     /// <summary>Identifies one named WAVE occurrence without discarding its PE language.</summary>
     /// <param name="path">The original synthetic module.</param>
     /// <param name="language">The exact language requested by this occurrence.</param>
