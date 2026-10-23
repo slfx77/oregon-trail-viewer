@@ -36,7 +36,11 @@ public static class Sf2Writer
     /// <exception cref="ArgumentException">The destination is not writable or sample extents cannot fit the declared layout.</exception>
     /// <exception cref="OverflowException">The bank exceeds RIFF's unsigned size fields.</exception>
     /// <exception cref="OperationCanceledException">The caller canceled; output can contain an incomplete prefix.</exception>
-    /// <remarks>Metadata chunks remain buffered. Output failures propagate unchanged; the caller owns partial-output retirement.</remarks>
+    /// <remarks>
+    /// Metadata chunks remain buffered and are completed before the first destination write. Cancellation is checked
+    /// between metadata records and bounded scratch writes; individual ASCII encodings and metadata array copies
+    /// complete synchronously. Output failures propagate unchanged; the caller owns partial-output retirement.
+    /// </remarks>
     public static void Write(SoundFont2 soundFont, Stream destination, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(soundFont);
@@ -48,16 +52,16 @@ public static class Sf2Writer
 
     /// <summary>Measures sample extents and prepares the existing metadata before writing any output bytes.</summary>
     /// <param name="soundFont">The unchanged sample and metadata model.</param>
-    /// <param name="token">Cancellation between model entries and metadata builders.</param>
+    /// <param name="token">Cancellation between metadata entries and bounded scratch writes.</param>
     /// <returns>Metadata and checked RIFF sizes; no serialized PCM buffer is allocated.</returns>
     private static (byte[] Info, byte[] Pdta, uint SampleBytes, uint BodySize) Prepare(SoundFont2 soundFont, CancellationToken token)
     {
         ArgumentNullException.ThrowIfNull(soundFont);
         token.ThrowIfCancellationRequested();
-        var info = BuildInfoList(soundFont);
+        var info = BuildInfoList(soundFont, token);
         var (sampleBytes, starts) = MeasureSamples(soundFont, token);
         token.ThrowIfCancellationRequested();
-        var pdta = BuildPdtaList(soundFont, starts);
+        var pdta = BuildPdtaList(soundFont, starts, token);
         token.ThrowIfCancellationRequested();
         var bodySize = checked((uint)(4L + info.Length + 20L + sampleBytes + pdta.Length));
         return (info, pdta, sampleBytes, bodySize);
@@ -128,14 +132,33 @@ public static class Sf2Writer
         }
     }
 
-    private static byte[] BuildInfoList(SoundFont2 soundFont)
+    private static byte[] BuildInfoList(SoundFont2 soundFont, CancellationToken token)
     {
+        token.ThrowIfCancellationRequested();
         using var ms = new MemoryStream();
         using var writer = new BinaryWriter(ms);
 
         writer.Write(Ascii("LIST"));
         var sizePos = ms.Position;
         writer.Write(0u);
+        WriteInfoListContents(soundFont, writer, token);
+
+        token.ThrowIfCancellationRequested();
+        var list = ms.ToArray();
+        token.ThrowIfCancellationRequested();
+        var listSize = list.Length - 8;
+        BinaryPrimitives.WriteUInt32LittleEndian(list.AsSpan((int)sizePos, 4), (uint)listSize);
+        return list;
+    }
+
+    /// <summary>Serializes INFO contents into the builder's borrowed scratch writer without flushing or closing it.</summary>
+    /// <param name="soundFont">The unchanged metadata model.</param>
+    /// <param name="writer">The borrowed writer for the INFO list body, excluding the LIST header.</param>
+    /// <param name="token">Cancellation between chunks and bounded encoded-string writes.</param>
+    /// <remarks>Each ASCII encoding retains its original complete allocation and fallback behavior.</remarks>
+    internal static void WriteInfoListContents(SoundFont2 soundFont, BinaryWriter writer, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
         writer.Write(Ascii("INFO"));
 
         // ifil: SoundFont version (major 2, minor 4)
@@ -143,16 +166,12 @@ public static class Sf2Writer
         {
             writer.Write((ushort)2);
             writer.Write((ushort)4);
-        });
+        }, token);
 
-        WriteZString(writer, "isng", soundFont.Engine);
-        WriteZString(writer, "INAM", soundFont.Name);
-        WriteZString(writer, "ISFT", soundFont.Software);
-
-        var list = ms.ToArray();
-        var listSize = list.Length - 8;
-        BinaryPrimitives.WriteUInt32LittleEndian(list.AsSpan((int)sizePos, 4), (uint)listSize);
-        return list;
+        WriteZString(writer, "isng", soundFont.Engine, token);
+        WriteZString(writer, "INAM", soundFont.Name, token);
+        WriteZString(writer, "ISFT", soundFont.Software, token);
+        token.ThrowIfCancellationRequested();
     }
 
     /// <summary>Preserves word-based header offsets and validates the legacy raw-byte copy extent.</summary>
@@ -180,14 +199,33 @@ public static class Sf2Writer
         return (totalBytes, starts);
     }
 
-    private static byte[] BuildPdtaList(SoundFont2 soundFont, uint[] sampleStarts)
+    private static byte[] BuildPdtaList(SoundFont2 soundFont, uint[] sampleStarts, CancellationToken token)
     {
+        token.ThrowIfCancellationRequested();
         using var ms = new MemoryStream();
         using var writer = new BinaryWriter(ms);
 
         writer.Write(Ascii("LIST"));
         var sizePos = ms.Position;
         writer.Write(0u);
+        WritePdtaListContents(soundFont, sampleStarts, writer, token);
+
+        token.ThrowIfCancellationRequested();
+        var list = ms.ToArray();
+        token.ThrowIfCancellationRequested();
+        var listSize = list.Length - 8;
+        BinaryPrimitives.WriteUInt32LittleEndian(list.AsSpan((int)sizePos, 4), (uint)listSize);
+        return list;
+    }
+
+    /// <summary>Serializes PDTA contents into the builder's borrowed scratch writer without flushing or closing it.</summary>
+    /// <param name="soundFont">The unchanged preset, instrument and sample metadata model.</param>
+    /// <param name="sampleStarts">The original measured word offsets and terminal entry for this model.</param>
+    /// <param name="writer">The borrowed writer for the PDTA list body, excluding the LIST header.</param>
+    /// <param name="token">Cancellation between model entries and serialized records.</param>
+    internal static void WritePdtaListContents(SoundFont2 soundFont, uint[] sampleStarts, BinaryWriter writer, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
         writer.Write(Ascii("pdta"));
 
         // Preset bag + generator + modulator tables. Two flat lists run in
@@ -198,12 +236,15 @@ public static class Sf2Writer
 
         foreach (var preset in soundFont.Presets)
         {
+            token.ThrowIfCancellationRequested();
             phdr.Add((preset.Name, preset.Program, preset.Bank, (ushort)pbag.Count));
             foreach (var zone in preset.Zones)
             {
+                token.ThrowIfCancellationRequested();
                 pbag.Add(((ushort)pgen.Count, 0));
                 foreach (var gen in zone.Generators)
                 {
+                    token.ThrowIfCancellationRequested();
                     pgen.Add(gen);
                 }
             }
@@ -218,7 +259,8 @@ public static class Sf2Writer
         {
             foreach (var (name, program, bank, bagIndex) in phdr)
             {
-                WriteFixedString(w, name, 20);
+                token.ThrowIfCancellationRequested();
+                WriteFixedString(w, name, 20, token);
                 w.Write(program);
                 w.Write(bank);
                 w.Write(bagIndex);
@@ -226,28 +268,30 @@ public static class Sf2Writer
                 w.Write(0u); // genre
                 w.Write(0u); // morphology
             }
-        });
+        }, token);
 
         WriteChunk(writer, "pbag", (uint)(pbag.Count * 4), w =>
         {
             foreach (var (gen, mod) in pbag)
             {
+                token.ThrowIfCancellationRequested();
                 w.Write(gen);
                 w.Write(mod);
             }
-        });
+        }, token);
 
         // No preset modulators
-        WriteChunk(writer, "pmod", 10, w => { w.Write(new byte[10]); });
+        WriteChunk(writer, "pmod", 10, w => { w.Write(new byte[10]); }, token);
 
         WriteChunk(writer, "pgen", (uint)(pgen.Count * 4), w =>
         {
             foreach (var gen in pgen)
             {
+                token.ThrowIfCancellationRequested();
                 w.Write((ushort)gen.Type);
                 w.Write(gen.Value);
             }
-        });
+        }, token);
 
         // Instrument bag + generator + modulator tables.
         var ibag = new List<(ushort Gen, ushort Mod)>();
@@ -256,12 +300,15 @@ public static class Sf2Writer
 
         foreach (var instrument in soundFont.Instruments)
         {
+            token.ThrowIfCancellationRequested();
             inst.Add((instrument.Name, (ushort)ibag.Count));
             foreach (var zone in instrument.Zones)
             {
+                token.ThrowIfCancellationRequested();
                 ibag.Add(((ushort)igen.Count, 0));
                 foreach (var gen in zone.Generators)
                 {
+                    token.ThrowIfCancellationRequested();
                     igen.Add(gen);
                 }
             }
@@ -275,30 +322,33 @@ public static class Sf2Writer
         {
             foreach (var (name, bagIndex) in inst)
             {
-                WriteFixedString(w, name, 20);
+                token.ThrowIfCancellationRequested();
+                WriteFixedString(w, name, 20, token);
                 w.Write(bagIndex);
             }
-        });
+        }, token);
 
         WriteChunk(writer, "ibag", (uint)(ibag.Count * 4), w =>
         {
             foreach (var (gen, mod) in ibag)
             {
+                token.ThrowIfCancellationRequested();
                 w.Write(gen);
                 w.Write(mod);
             }
-        });
+        }, token);
 
-        WriteChunk(writer, "imod", 10, w => { w.Write(new byte[10]); });
+        WriteChunk(writer, "imod", 10, w => { w.Write(new byte[10]); }, token);
 
         WriteChunk(writer, "igen", (uint)(igen.Count * 4), w =>
         {
             foreach (var gen in igen)
             {
+                token.ThrowIfCancellationRequested();
                 w.Write((ushort)gen.Type);
                 w.Write(gen.Value);
             }
-        });
+        }, token);
 
         // Sample headers (shdr)
         var shdrCount = soundFont.Samples.Count + 1;
@@ -306,10 +356,11 @@ public static class Sf2Writer
         {
             for (var i = 0; i < soundFont.Samples.Count; i++)
             {
+                token.ThrowIfCancellationRequested();
                 var sample = soundFont.Samples[i];
                 var start = sampleStarts[i];
                 var end = start + (uint)(sample.Data.Length / 2);
-                WriteFixedString(w, sample.Name, 20);
+                WriteFixedString(w, sample.Name, 20, token);
                 w.Write(start);
                 w.Write(end);
                 var loopStart = Math.Clamp(sample.StartLoop + start, start, end);
@@ -324,7 +375,8 @@ public static class Sf2Writer
             }
 
             // Terminal EOS
-            WriteFixedString(w, "EOS", 20);
+            token.ThrowIfCancellationRequested();
+            WriteFixedString(w, "EOS", 20, token);
             w.Write(0u);
             w.Write(0u);
             w.Write(0u);
@@ -334,40 +386,67 @@ public static class Sf2Writer
             w.Write((byte)0);
             w.Write((ushort)0);
             w.Write((ushort)0);
-        });
+        }, token);
 
-        var list = ms.ToArray();
-        var listSize = list.Length - 8;
-        BinaryPrimitives.WriteUInt32LittleEndian(list.AsSpan((int)sizePos, 4), (uint)listSize);
-        return list;
+        token.ThrowIfCancellationRequested();
     }
 
-    private static void WriteChunk(BinaryWriter writer, string header, uint size, Action<BinaryWriter> body)
+    private static void WriteChunk(BinaryWriter writer, string header, uint size, Action<BinaryWriter> body, CancellationToken token)
     {
+        token.ThrowIfCancellationRequested();
         writer.Write(Ascii(header));
         writer.Write(size);
+        token.ThrowIfCancellationRequested();
         body(writer);
-        if (size % 2 == 1) writer.Write((byte)0);
+        token.ThrowIfCancellationRequested();
+        if (size % 2 == 1)
+        {
+            writer.Write((byte)0);
+        }
+        token.ThrowIfCancellationRequested();
     }
 
-    private static void WriteZString(BinaryWriter writer, string header, string value)
+    private static void WriteZString(BinaryWriter writer, string header, string value, CancellationToken token)
     {
+        token.ThrowIfCancellationRequested();
         var bytes = Encoding.ASCII.GetBytes(value);
+        token.ThrowIfCancellationRequested();
         var paddedLen = bytes.Length + 1;
-        if (paddedLen % 2 == 1) paddedLen++;
+        if (paddedLen % 2 == 1)
+        {
+            paddedLen++;
+        }
         writer.Write(Ascii(header));
         writer.Write((uint)paddedLen);
-        writer.Write(bytes);
-        writer.Write(new byte[paddedLen - bytes.Length]);
+        WriteMetadataBytes(writer, bytes, token);
+        WriteMetadataBytes(writer, new byte[paddedLen - bytes.Length], token);
     }
 
-    private static void WriteFixedString(BinaryWriter writer, string value, int length)
+    private static void WriteFixedString(BinaryWriter writer, string value, int length, CancellationToken token)
     {
+        token.ThrowIfCancellationRequested();
         var bytes = Encoding.ASCII.GetBytes(value);
+        token.ThrowIfCancellationRequested();
         var buf = new byte[length];
         var copyLen = Math.Min(bytes.Length, length - 1);
         Array.Copy(bytes, 0, buf, 0, copyLen);
-        writer.Write(buf);
+        WriteMetadataBytes(writer, buf, token);
+    }
+
+    /// <summary>Writes encoded metadata in bounded segments without accessing or flushing the writer's base stream.</summary>
+    /// <param name="writer">The builder's borrowed scratch writer.</param>
+    /// <param name="data">Already encoded metadata bytes.</param>
+    /// <param name="token">Cancellation before and after each segment.</param>
+    private static void WriteMetadataBytes(BinaryWriter writer, ReadOnlySpan<byte> data, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        while (!data.IsEmpty)
+        {
+            var count = Math.Min(data.Length, WriteBlockSize);
+            writer.Write(data[..count]);
+            data = data[count..];
+            token.ThrowIfCancellationRequested();
+        }
     }
 
     private static byte[] Ascii(string s)

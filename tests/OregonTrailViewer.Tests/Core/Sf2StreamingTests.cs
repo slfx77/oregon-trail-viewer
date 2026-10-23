@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using System.Text;
 using OregonTrailViewer.Core.Sf2;
 using Xunit;
 
@@ -131,5 +132,95 @@ public sealed class Sf2StreamingTests
         destination.AfterWrite = null;
         destination.WriteByte(0xAC);
         Assert.Equal(failedAt + 1, destination.AcceptedBytes);
+    }
+
+    /// <summary>INFO preparation stops within a large encoded string and retains the borrowed scratch writer.</summary>
+    [Fact]
+    public void InfoPreparationCancellationStopsWithinABoundedStringWrite()
+    {
+        var font = Sf2StreamingFixture.Create("minimal");
+        font.Name = new string('N', MaximumPcmWrite * 3);
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        using var destination = new BorrowedWriteTestStream(Prefix);
+        using var writer = new BinaryWriter(destination, Encoding.UTF8, leaveOpen: true);
+        long canceledAt = 0;
+        destination.AfterWrite = stream =>
+        {
+            if (canceledAt != 0 || stream.MaximumWrite != MaximumPcmWrite)
+            {
+                return;
+            }
+            canceledAt = stream.AcceptedBytes;
+            cancellation.Cancel();
+        };
+
+        var failure = Assert.ThrowsAny<OperationCanceledException>(() =>
+            Sf2Writer.WriteInfoListContents(font, writer, cancellation.Token));
+
+        // INFO, ifil and the literal EMU8000 chunk precede the eight-byte INAM header.
+        const int nameBodyOffset = 40;
+        Assert.Equal(cancellation.Token, failure.CancellationToken);
+        Assert.Equal(Prefix.Length + nameBodyOffset + MaximumPcmWrite, canceledAt);
+        Assert.Equal(canceledAt, destination.AcceptedBytes);
+        Assert.Equal(MaximumPcmWrite, destination.MaximumWrite);
+        var accepted = destination.ToArray();
+        Assert.Equal(Prefix, accepted[..Prefix.Length]);
+        Assert.Equal("INAM"u8.ToArray(), accepted[(Prefix.Length + nameBodyOffset - 8)..(Prefix.Length + nameBodyOffset - 4)]);
+        Assert.All(accepted[(Prefix.Length + nameBodyOffset)..], value => Assert.Equal((byte)'N', value));
+        Assert.Equal(0, destination.FlushCalls);
+        Assert.False(destination.WasDisposed);
+        Assert.True(destination.CanWrite);
+        destination.AfterWrite = null;
+        writer.Write((byte)0xAC);
+        Assert.Equal(canceledAt + 1, destination.AcceptedBytes);
+    }
+
+    /// <summary>Each PDTA record family observes cancellation before a later record or chunk reaches borrowed scratch output.</summary>
+    /// <param name="chunk">The independently specified SF2 table identifier.</param>
+    /// <param name="bodyOffset">Its body offset within the literal minimal model's PDTA contents.</param>
+    /// <param name="recordSize">The SF2 record width at which cancellation is requested.</param>
+    [Theory]
+    [InlineData("phdr", 12, 38)]
+    [InlineData("pbag", 96, 4)]
+    [InlineData("pgen", 130, 4)]
+    [InlineData("inst", 146, 22)]
+    [InlineData("ibag", 198, 4)]
+    [InlineData("igen", 232, 4)]
+    [InlineData("shdr", 256, 46)]
+    public void PdtaPreparationCancellationStopsAfterASelectedRecord(string chunk, int bodyOffset, int recordSize)
+    {
+        var font = Sf2StreamingFixture.Create("minimal");
+        // Two sample words followed by the existing 46-word guard; no production measurement is reused.
+        uint[] sampleStarts = [0, 48];
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        using var destination = new BorrowedWriteTestStream(Prefix);
+        using var writer = new BinaryWriter(destination, Encoding.UTF8, leaveOpen: true);
+        var expectedStop = Prefix.Length + bodyOffset + recordSize;
+        long canceledAt = 0;
+        destination.AfterWrite = stream =>
+        {
+            if (canceledAt != 0 || stream.AcceptedBytes < expectedStop)
+            {
+                return;
+            }
+            canceledAt = stream.AcceptedBytes;
+            cancellation.Cancel();
+        };
+
+        var failure = Assert.ThrowsAny<OperationCanceledException>(() =>
+            Sf2Writer.WritePdtaListContents(font, sampleStarts, writer, cancellation.Token));
+
+        Assert.Equal(cancellation.Token, failure.CancellationToken);
+        Assert.Equal(expectedStop, canceledAt);
+        Assert.Equal(canceledAt, destination.AcceptedBytes);
+        var accepted = destination.ToArray();
+        Assert.Equal(Prefix, accepted[..Prefix.Length]);
+        Assert.Equal(Encoding.ASCII.GetBytes(chunk), accepted[(Prefix.Length + bodyOffset - 8)..(Prefix.Length + bodyOffset - 4)]);
+        Assert.Equal(0, destination.FlushCalls);
+        Assert.False(destination.WasDisposed);
+        Assert.True(destination.CanWrite);
+        destination.AfterWrite = null;
+        writer.Write((byte)0xAC);
+        Assert.Equal(canceledAt + 1, destination.AcceptedBytes);
     }
 }
