@@ -1,0 +1,54 @@
+{
+  "schemaVersion": 1,
+  "recordedUtc": "2026-10-23T01:04:40.591327+00:00",
+  "status": "OWNED_SOURCE_POLICY_CHECKPOINT_NOT_DISTRIBUTION_CLEARANCE",
+  "baseCommit": "1df9473048e2743876295f23a91f68ee115d5e61",
+  "sharedPin": "5fe04772fa18a6a6456fd4b0d5e114654bf9fdef",
+  "scope": "Land the previously prepared0BSD license for original project code. Preserve genuine imported components and recorded third-party obligations; do not claim the notice inventory is complete.",
+  "reviewedExistingProposal": {
+    "beforeSha256": "be49396d6aa01e9a75b67c2b994c937ce2821dda6395f36da1fd53725c593a87",
+    "afterSha256": "d4e225b2db7a80a1d6b2f4e6a4e86ae440336330b6f41e9b700f1c1724327197",
+    "standard0BSDTextByteIdentical": true,
+    "thirdPartyExemptionPreserved": true,
+    "unverifiedCompleteListClaimRemoved": true
+  },
+  "protectedFiles": [
+    {
+      "path": "README.md",
+      "sha256": "731ea8156cc6081cd20f7c73ad6861652b03dcb1db97ba8b67a3d913621d7fb4"
+    },
+    {
+      "path": "CLAUDE.md",
+      "sha256": "811f20502ae5094e57c8ac20af1c480de5f0c8be8236cc7c736dbc6893121a83"
+    },
+    {
+      "path": "THIRD-PARTY-NOTICES.md",
+      "sha256": "81906dff7bc939152b74021a19f17756336cf9dad02cd44918999afb2449c32d"
+    },
+    {
+      "path": "docs/compact-navigation.md",
+      "sha256": "de7035fc10758cb77989754ed81e4a5a856c0415716998773aee5faa31151e92"
+    },
+    {
+      "path": "docs/modernization.md",
+      "sha256": "59f131d85fe0971b1e1e823901afc8ae5ec94893dba9f03e06f61ab5b0ca0b81"
+    },
+    {
+      "path": "tools/scripts/test-explore-smoke.ps1",
+      "sha256": "721af373a788ac3c0c944680bbe05060caafde7c9238fd453fdabd14b9074b24"
+    }
+  ],
+  "metadataCandidate": {
+    "productionAndTestAndControlInputHashesUnchanged": 32,
+    "retainedPEAndPDBHashesUnchanged": 10,
+    "unbuiltAndUnexecuted": true,
+    "noSourceFilesOrSharedPinChanged": true
+  },
+  "buildsOrTestsOrGuiExecuted": false,
+  "remaining": [
+    "The recorded third-party inventory needs current dependency/source and distribution review; existing notices are preserved, not declared complete or current.",
+    "Microsoft SDK/WinUI and other dependency payload eligibility, notices and all platform/release gates remain open.",
+    "The independent NE metadata candidate still requires coordinated portable/audit/Tests/Windows compilation,99cases/62methods and source/deployment binding."
+  ],
+  "releaseReady": false
+}
