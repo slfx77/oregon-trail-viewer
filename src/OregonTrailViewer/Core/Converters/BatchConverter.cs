@@ -3,6 +3,7 @@ using MeltySynth;
 using OregonTrailViewer.Core.Operations;
 using OregonTrailViewer.Core.Playback;
 using Slfx77.Multitool.Core.Media;
+using Slfx77.Multitool.Core.Operations;
 
 namespace OregonTrailViewer.Core.Converters;
 
@@ -129,10 +130,11 @@ public sealed class BatchConverter
                         try
                         {
                             Directory.CreateDirectory(Path.GetDirectoryName(output)!);
-                            File.Move(staged, output, options.Overwrite);
+                            await PublishPreparedOutputAsync(File.OpenRead(staged), output, options.Overwrite,
+                                cancellationToken).ConfigureAwait(false);
                             confirmed = outputGroup.Select(r => r with { OutputPath = output }).ToArray();
                         }
-                        catch (IOException ex)
+                        catch (IOException ex) when (!ResourceContainer.HasPendingRetirement(ex))
                         {
                             confirmed = outputGroup.Select(r => ConversionResult.Fail(r.Source, ex.Message)).ToArray();
                         }
@@ -145,7 +147,9 @@ public sealed class BatchConverter
                             var manifest = RawBitmapManifestWriter.Write(
                                 nodes.First(n => n.ResourceIdentity is not null), stage, cancellationToken);
                             Directory.CreateDirectory(destination);
-                            File.Move(manifest, Path.Combine(destination, Path.GetFileName(manifest)), options.Overwrite);
+                            await PublishPreparedOutputAsync(File.OpenRead(manifest),
+                                Path.Combine(destination, Path.GetFileName(manifest)), options.Overwrite,
+                                cancellationToken).ConfigureAwait(false);
                         }
                         catch (Exception ex) when (!ResourceContainer.HasPendingRetirement(ex) &&
                             (ex is IOException or InvalidOperationException or UnauthorizedAccessException))
@@ -172,6 +176,63 @@ public sealed class BatchConverter
             progress?.Report(new ConversionProgress(items.Length, items.Length, null));
             return results;
         }, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Publishes one complete prepared file through Shared's destination-sibling staging and original move policy.</summary>
+    /// <param name="ownedPreparedInput">The exact prepared cursor, transferred here even on cancellation or invalid output.</param>
+    /// <param name="destination">The original final output path.</param>
+    /// <param name="overwrite">The unchanged caller-selected replacement policy.</param>
+    /// <param name="cancellationToken">Cancels bounded copying and the final prepublication boundary.</param>
+    /// <returns>Completion only after the prepared cursor closes and the final file is installed.</returns>
+    /// <remarks>
+    /// System-temporary group preparation is unchanged. The additional copy uses fixed scratch and one destination-side
+    /// temporary. Failed output cleanup precedes the retained prepared cursor, private group directory and source lease.
+    /// </remarks>
+    internal static async Task PublishPreparedOutputAsync(Stream ownedPreparedInput, string destination, bool overwrite,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(ownedPreparedInput);
+        var retirementAttempted = false;
+        try
+        {
+            await StagedStreamExport.WriteGeneratedAsync(destination,
+                (output, token) => ownedPreparedInput.CopyToAsync(output, 65536, token),
+                StagedStreamPublicationPolicy.Move, overwrite, validateBeforePublish: () =>
+                {
+                    retirementAttempted = true;
+                    ClosePreparedInput(ownedPreparedInput);
+                }, cancellationToken: cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception failure)
+        {
+            if (!retirementAttempted)
+            {
+                if (StagedStreamExport.GetOutputRetirement(failure) is not null)
+                {
+                    failure.Data[ResourceContainer.InputRetirementDataKey] = ownedPreparedInput;
+                }
+                else
+                {
+                    ResourceContainer.RetireFailedInput(ownedPreparedInput, failure);
+                }
+            }
+            throw;
+        }
+    }
+
+    /// <summary>Retires the completed prepared cursor before publication without hiding an unsuccessful close.</summary>
+    /// <param name="input">The exact cursor whose payload has already reached a closed sibling temporary.</param>
+    private static void ClosePreparedInput(Stream input)
+    {
+        try
+        {
+            input.Dispose();
+        }
+        catch (Exception failure)
+        {
+            failure.Data[ResourceContainer.InputRetirementDataKey] = input;
+            throw;
+        }
     }
 
     /// <summary>Retains failed output and input cleanup before the private directory without attempting either again.</summary>
