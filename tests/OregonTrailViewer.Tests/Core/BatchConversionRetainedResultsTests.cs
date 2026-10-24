@@ -11,6 +11,7 @@ public sealed class BatchConversionRetainedResultsTests : IDisposable
 {
     private static readonly string[] StringRows = ["block_id,string_id,value", "1,0,A", "2,16,B"];
     private static readonly string[] TextRows = ["resource_id,label,text", "0x0001,first,First original text", "0x0002,second,Second original text"];
+    private static readonly byte[] PublicationSentinel = [0x53, 0x41, 0x46, 0x45];
     private readonly string _root = Path.Combine(Path.GetTempPath(), "OtvRetainedConversion-" + Guid.NewGuid().ToString("N"));
 
     /// <summary>Creates isolated synthetic inputs and output directories.</summary>
@@ -183,6 +184,87 @@ public sealed class BatchConversionRetainedResultsTests : IDisposable
         }
         Assert.Equal(2, Directory.GetFiles(defaultOutput, "*", SearchOption.AllDirectories).Length);
         Assert.Equal(2, Directory.GetFiles(explicitOutput, "*", SearchOption.AllDirectories).Length);
+    }
+
+    /// <summary>Final publication keeps original overwrite failures, later success and one ordered confirmation per output.</summary>
+    /// <param name="overwrite">Whether the existing destination is allowed to be replaced.</param>
+    /// <returns>Original result identities and exact installed bytes through the actual registered operation.</returns>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task FinalPublicationPreservesOverwriteAndPartialConfirmation(bool overwrite)
+    {
+        var token = TestContext.Current.CancellationToken;
+        var first = WaveNode(HeaderFixtures.WriteWave(_root, "first.wav", 8000, 1, 8, 20));
+        var second = WaveNode(HeaderFixtures.WriteWave(_root, "second.wav", 11025, 1, 8, 30));
+        var output = Path.Combine(_root, "output");
+        var initial = Assert.Single(await new BatchConverter(output).RunAsync([first],
+            new ConversionOptions(_root), cancellationToken: token));
+        Assert.True(initial.Success, initial.Message);
+        await File.WriteAllBytesAsync(initial.OutputPath!, PublicationSentinel, token);
+        var receipts = new List<ConversionResult>();
+        var request = new BatchConversionRequest([first, second], output,
+            new ConversionOptions(_root, Overwrite: overwrite), null, group =>
+            {
+                Assert.Single(group);
+                receipts.AddRange(group);
+            });
+
+        var results = await new OregonOperations().ExecuteAsync(request, token);
+
+        Assert.Equal(results.ToArray(), receipts.ToArray());
+        Assert.Collection(results, result =>
+        {
+            Assert.Same(first, result.Source);
+            Assert.Equal(overwrite, result.Success);
+        }, result =>
+        {
+            Assert.Same(second, result.Source);
+            Assert.True(result.Success, result.Message);
+        });
+        var expectedFirst = overwrite ? await File.ReadAllBytesAsync(first.FilePath, token) : PublicationSentinel;
+        Assert.Equal(expectedFirst, await File.ReadAllBytesAsync(initial.OutputPath!, token));
+        Assert.Equal(await File.ReadAllBytesAsync(second.FilePath, token),
+            await File.ReadAllBytesAsync(results[1].OutputPath!, token));
+        Assert.Equal(2, Directory.GetFiles(output, "*", SearchOption.AllDirectories).Length);
+        Assert.Empty(Directory.GetFiles(output, ".multitool-export-*", SearchOption.AllDirectories));
+    }
+
+    /// <summary>Supplemental manifest refusal remains best effort while ordinary conversion succeeds with unchanged overwrite policy.</summary>
+    /// <param name="overwrite">Whether the complete original manifest may replace an existing destination.</param>
+    /// <returns>One actual output group, original manifest bytes or sentinel, and no unowned publication files.</returns>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task SupplementalManifestPreservesOverwriteAndBestEffortPolicy(bool overwrite)
+    {
+        var token = TestContext.Current.CancellationToken;
+        var nodes = (await CreateTextNodesAsync()).Where(node => node.Kind == NodeKind.RcDataText).ToArray();
+        var output = Path.Combine(_root, "manifest-output");
+        var initial = await new BatchConverter(output).RunAsync(nodes,
+            new ConversionOptions(_root), cancellationToken: token);
+        Assert.All(initial, result => Assert.True(result.Success, result.Message));
+        var csv = Assert.Single(initial.Select(result => result.OutputPath).Distinct());
+        Assert.NotNull(csv);
+        var manifest = Assert.Single(Directory.GetFiles(output, "manifest_*.csv", SearchOption.AllDirectories));
+        var originalManifest = await File.ReadAllBytesAsync(manifest, token);
+        Assert.StartsWith("resource_id,slug,category,status,dimensions,size_bytes",
+            Encoding.UTF8.GetString(originalManifest).TrimStart('\uFEFF'), StringComparison.Ordinal);
+        await File.WriteAllBytesAsync(manifest, PublicationSentinel, token);
+        File.Delete(csv);
+        var receipts = new List<ConversionResult>();
+        var request = new BatchConversionRequest(nodes, output, new ConversionOptions(_root, Overwrite: overwrite),
+            null, receipts.AddRange);
+
+        var results = await new OregonOperations().ExecuteAsync(request, token);
+
+        Assert.Equal(results.ToArray(), receipts.ToArray());
+        Assert.Equal(2, results.Count);
+        Assert.All(results, result => Assert.True(result.Success, result.Message));
+        Assert.True(File.Exists(csv));
+        Assert.Equal(overwrite ? originalManifest : PublicationSentinel, await File.ReadAllBytesAsync(manifest, token));
+        Assert.Equal(2, Directory.GetFiles(output, "*", SearchOption.AllDirectories).Length);
+        Assert.Empty(Directory.GetFiles(output, ".multitool-export-*", SearchOption.AllDirectories));
     }
 
     /// <summary>Creates one original node for a synthetic WAVE source.</summary>

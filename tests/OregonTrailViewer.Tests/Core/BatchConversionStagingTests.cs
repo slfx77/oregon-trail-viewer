@@ -11,6 +11,8 @@ namespace OregonTrailViewer.Tests.Core;
 /// <summary>Checks primary failure identity, retained installed output and ordered staging/source cleanup.</summary>
 public sealed class BatchConversionStagingTests : IDisposable
 {
+    private static readonly byte[] PreparedPayload = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11];
+    private static readonly byte[] PreparedSentinel = [0x53, 0x41, 0x46, 0x45];
     private readonly string _root = Path.Combine(Path.GetTempPath(), "OtvStageRetirement-" + Guid.NewGuid().ToString("N"));
 
     /// <summary>Creates an isolated root for synthetic source and installed output files.</summary>
@@ -270,6 +272,116 @@ public sealed class BatchConversionStagingTests : IDisposable
         {
             output.DisposeFailure = null;
             await inputOwner.DisposeAsync();
+        }
+    }
+
+    /// <summary>A bounded final-copy failure keeps old output and retains a failed prepared-input close for explicit retry.</summary>
+    /// <param name="cancel">Whether the original failure is cancellation after the first real read.</param>
+    /// <returns>The original failure and exact retry owner without publishing or replaying output.</returns>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task PreparedCopyFailurePreservesDestinationAndExactRetryOwner(bool cancel)
+    {
+        var token = TestContext.Current.CancellationToken;
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(token);
+        var destination = Path.Combine(_root, "prepared.bin");
+        await File.WriteAllBytesAsync(destination, PreparedSentinel, token);
+        var primary = new IOException("Original prepared input read failure.");
+        var closeFailure = new IOException("Prepared input close remains pending.");
+        var input = new AssetExtractionInputTestStream(PreparedPayload)
+            { FragmentBytes = 3, DisposeFailure = closeFailure };
+        var triggered = false;
+        input.AfterRead = count =>
+        {
+            if (count <= 0 || triggered)
+            {
+                return;
+            }
+            triggered = true;
+            if (cancel)
+            {
+                cancellation.Cancel();
+            }
+            else
+            {
+                input.ReadFailure = primary;
+            }
+        };
+        try
+        {
+            var failure = await Record.ExceptionAsync(() => BatchConverter.PublishPreparedOutputAsync(
+                input, destination, true, cancellation.Token));
+
+            Assert.NotNull(failure);
+            if (cancel)
+            {
+                Assert.Equal(cancellation.Token,
+                    Assert.IsAssignableFrom<OperationCanceledException>(failure).CancellationToken);
+            }
+            else
+            {
+                Assert.Same(primary, failure);
+            }
+            Assert.True(triggered);
+            Assert.InRange(input.MaximumRequested, 1, 65536);
+            Assert.Equal(3, input.BytesRead);
+            Assert.Equal(1, input.DisposeAttempts);
+            Assert.False(input.Closed);
+            Assert.Same(closeFailure, failure.Data[ResourceContainer.InputCleanupFailureDataKey]);
+            Assert.Same(input, failure.Data[ResourceContainer.InputRetirementDataKey]);
+            Assert.Equal(PreparedSentinel, await File.ReadAllBytesAsync(destination, token));
+            Assert.Equal(destination, Assert.Single(Directory.GetFiles(_root, "*", SearchOption.AllDirectories)));
+
+            var retirement = Assert.IsAssignableFrom<IAsyncDisposable>(AssetExtractionOperation.GetRetirement(failure));
+            input.DisposeFailure = null;
+            await retirement.DisposeAsync();
+            await retirement.DisposeAsync();
+            Assert.True(input.Closed);
+            Assert.Equal(2, input.DisposeAttempts);
+            Assert.Equal(PreparedSentinel, await File.ReadAllBytesAsync(destination, token));
+        }
+        finally
+        {
+            input.DisposeFailure = null;
+            await input.DisposeAsync();
+        }
+    }
+
+    /// <summary>A complete copy is not installed when its original prepared cursor cannot close.</summary>
+    /// <returns>The exact close exception and one retained cursor, whose retry never republishes the file.</returns>
+    [Fact]
+    public async Task PreparedInputCloseMustSucceedBeforePublication()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var destination = Path.Combine(_root, "close.bin");
+        await File.WriteAllBytesAsync(destination, PreparedSentinel, token);
+        var primary = new IOException("Original prepared close failure.");
+        var input = new AssetExtractionInputTestStream(PreparedPayload) { DisposeFailure = primary };
+        try
+        {
+            var failure = await Assert.ThrowsAsync<IOException>(() =>
+                BatchConverter.PublishPreparedOutputAsync(input, destination, true, token));
+
+            Assert.Same(primary, failure);
+            Assert.Equal(PreparedPayload.Length, input.BytesRead);
+            Assert.Equal(1, input.DisposeAttempts);
+            Assert.False(input.Closed);
+            Assert.Same(input, failure.Data[ResourceContainer.InputRetirementDataKey]);
+            Assert.Equal(PreparedSentinel, await File.ReadAllBytesAsync(destination, token));
+            Assert.Equal(destination, Assert.Single(Directory.GetFiles(_root, "*", SearchOption.AllDirectories)));
+
+            var retirement = Assert.IsAssignableFrom<IAsyncDisposable>(AssetExtractionOperation.GetRetirement(failure));
+            input.DisposeFailure = null;
+            await retirement.DisposeAsync();
+            Assert.True(input.Closed);
+            Assert.Equal(2, input.DisposeAttempts);
+            Assert.Equal(PreparedSentinel, await File.ReadAllBytesAsync(destination, token));
+        }
+        finally
+        {
+            input.DisposeFailure = null;
+            await input.DisposeAsync();
         }
     }
 

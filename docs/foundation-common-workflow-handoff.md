@@ -6,6 +6,32 @@ working Shared `22a374b7c464490f2f3b8395f37a1b083f869485`. This handoff separate
 implemented common routes from current native acceptance and application-specific
 fidelity. It does not declare the application or foundation program complete.
 
+## Current final conversion publication checkpoint - October 24
+
+Ordinary converted files and the supplemental manifest now publish through exact
+pinned Shared sibling staging with explicit Move/overwrite and cancellation.
+SystemTEMP group preparation, codecs, serialization and confirmed-result order
+remain. Output retirement precedes prepared-input close and per-file publication;
+unfinished output/input cleanup stays before private-directory and source release.
+
+All 20 focused cases / 13 methods pass (seven new cases / four methods). Three
+app-only Full builds report 5/6/20 warnings, zero errors and no owned-file
+findings. Current bindings verify 329 physical / four selected source
+occurrences and 35 normal deployments. All 11 child owners, outer readers, leases
+and matching HOLD returned normally. Raw consumerQualified remains false.
+Exact source/runtime and actual qualification references are recorded in
+`Multitool.Shared/TestOutput/otv-conversion-final-publication-20261024/runtime-delivery-r1.json`.
+
+This adds an output-sized read/write copy and requested 64 KiB copy scratch plus
+existing buffers. The complete prepared TEMP group remains until normal cleanup;
+published outputs can coexist with that group and an active destination sibling.
+Extra transient disk can approach the prepared-group total, not just one file.
+This is per-file publication, with earlier confirmed files retained on later
+failure. No whole-group/power-loss transaction, physical output-close-fault,
+performance, corpus, GUI, platform, release or clean-whole-HEAD claim follows.
+All 179 inherited entries, README/guidance and exact Shared22a remain preserved.
+The preceding cache checkpoint and older route history below retain their scopes.
+
 ## Current original-DLS cache fingerprint checkpoint - October 23
 
 The cache captures its existing length/UTC-write-time fingerprint from the original
