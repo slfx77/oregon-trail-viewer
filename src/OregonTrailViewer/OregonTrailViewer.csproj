@@ -54,9 +54,19 @@
     <PackageReference Include="CommunityToolkit.WinUI.Controls.Primitives" />
   </ItemGroup>
 
+  <!-- Preserve MeltySynth's complete MIT notice for both CLI and GUI distributions. -->
+  <ItemGroup>
+    <None Include="../../LICENSES/nuget/meltysynth/2.4.1/LICENSE.txt"
+          Link="LICENSES/nuget/meltysynth/2.4.1/LICENSE.txt"
+          CopyToOutputDirectory="PreserveNewest"
+          CopyToPublishDirectory="PreserveNewest"
+          ExcludeFromSingleFile="true" />
+  </ItemGroup>
+
   <!-- Keep exact Microsoft package texts readable beside Windows outputs and single-file publishes. -->
   <ItemGroup Condition="$(TargetFramework.Contains('windows'))">
     <None Include="../../LICENSES/nuget/**/*"
+          Exclude="../../LICENSES/nuget/meltysynth/2.4.1/LICENSE.txt"
           Link="LICENSES/nuget/%(RecursiveDir)%(Filename)%(Extension)"
           CopyToOutputDirectory="PreserveNewest"
           CopyToPublishDirectory="PreserveNewest"
