@@ -54,6 +54,15 @@
     <PackageReference Include="CommunityToolkit.WinUI.Controls.Primitives" />
   </ItemGroup>
 
+  <!-- Keep exact Microsoft package texts readable beside Windows outputs and single-file publishes. -->
+  <ItemGroup Condition="$(TargetFramework.Contains('windows'))">
+    <None Include="../../LICENSES/nuget/**/*"
+          Link="LICENSES/nuget/%(RecursiveDir)%(Filename)%(Extension)"
+          CopyToOutputDirectory="PreserveNewest"
+          CopyToPublishDirectory="PreserveNewest"
+          ExcludeFromSingleFile="true" />
+  </ItemGroup>
+
   <ItemGroup Condition="$(TargetFramework.Contains('windows'))">
     <Content Include="Assets\**\*" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
