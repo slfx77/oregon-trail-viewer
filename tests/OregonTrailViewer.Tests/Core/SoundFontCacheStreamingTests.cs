@@ -113,6 +113,128 @@ public sealed class SoundFontCacheStreamingTests
         Assert.Equal(DlsToSf2Converter.Convert(DownloadableSounds.Load(fixture.BankPath, TestContext.Current.CancellationToken)), File.ReadAllBytes(path));
     }
 
+    /// <summary>A pathname replaced around the actual conversion cannot label the captured bank with its successor's fingerprint.</summary>
+    /// <param name="afterConversion">Whether the source is replaced after the converter wrote its complete staged bank.</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ReplacedSourceDuringGenerationPreservesPreviousBankAndMetadata(bool afterConversion)
+    {
+        using var fixture = new MidiBatchBankFixture(true);
+        var cache = new SoundFontCache(Path.Combine(fixture.Root, "cache"), fixture.BankPath);
+        var token = TestContext.Current.CancellationToken;
+        cache.GetOrCreate(token);
+        var original = File.ReadAllBytes(cache.CachedSf2Path);
+        var metadata = File.ReadAllBytes(cache.MetaPath);
+        var sourceTime = File.GetLastWriteTimeUtc(fixture.BankPath);
+        fixture.WriteBank(0);
+        File.SetLastWriteTimeUtc(fixture.BankPath, sourceTime.AddSeconds(2));
+        var conversions = 0;
+
+        var error = Assert.Throws<IOException>(() => cache.GetOrCreate((bank, output, operationToken) =>
+        {
+            conversions++;
+            Assert.Equal(token, operationToken);
+            if (!afterConversion)
+            {
+                ReplaceSource();
+            }
+
+            DlsToSf2Converter.Convert(bank, output, operationToken);
+            if (afterConversion)
+            {
+                ReplaceSource();
+            }
+        }, token));
+
+        Assert.Equal("The DLS source changed during SoundFont preparation.", error.Message);
+        Assert.Equal(1, conversions);
+        Assert.Equal(original, File.ReadAllBytes(cache.CachedSf2Path));
+        Assert.Equal(metadata, File.ReadAllBytes(cache.MetaPath));
+        Assert.False(cache.IsPrepared);
+        Assert.Equal(2, Directory.GetFiles(Path.GetDirectoryName(cache.CachedSf2Path)!).Length);
+
+        Assert.Equal(cache.CachedSf2Path, cache.GetOrCreate(token));
+        Assert.True(cache.IsPrepared);
+        Assert.Equal(DlsToSf2Converter.Convert(DownloadableSounds.Load(fixture.BankPath, token)),
+            File.ReadAllBytes(cache.CachedSf2Path));
+        var current = new FileInfo(fixture.BankPath);
+        Assert.Equal($"{current.Length}|{current.LastWriteTimeUtc:o}", File.ReadAllText(cache.MetaPath));
+
+        void ReplaceSource()
+        {
+            File.Move(fixture.BankPath, fixture.BankPath + ".parsed");
+            fixture.WriteBank(8000);
+            File.SetLastWriteTimeUtc(fixture.BankPath, sourceTime.AddSeconds(4));
+        }
+    }
+
+    /// <summary>A canceled generated bank retains the original token and old cache files, then allows an ordinary retry.</summary>
+    [Fact]
+    public void CanceledGenerationPreservesPreviousBankAndMetadataAndAllowsRetry()
+    {
+        using var fixture = new MidiBatchBankFixture(true);
+        var cache = new SoundFontCache(Path.Combine(fixture.Root, "cache"), fixture.BankPath);
+        var token = TestContext.Current.CancellationToken;
+        cache.GetOrCreate(token);
+        var original = File.ReadAllBytes(cache.CachedSf2Path);
+        var metadata = File.ReadAllBytes(cache.MetaPath);
+        var sourceTime = File.GetLastWriteTimeUtc(fixture.BankPath);
+        fixture.WriteBank(0);
+        File.SetLastWriteTimeUtc(fixture.BankPath, sourceTime.AddSeconds(2));
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(token);
+
+        var error = Assert.ThrowsAny<OperationCanceledException>(() => cache.GetOrCreate((bank, output, operationToken) =>
+        {
+            Assert.Equal(cancellation.Token, operationToken);
+            DlsToSf2Converter.Convert(bank, output, operationToken);
+            cancellation.Cancel();
+        }, cancellation.Token));
+
+        Assert.Equal(cancellation.Token, error.CancellationToken);
+        Assert.Equal(original, File.ReadAllBytes(cache.CachedSf2Path));
+        Assert.Equal(metadata, File.ReadAllBytes(cache.MetaPath));
+        Assert.False(cache.IsPrepared);
+        Assert.Equal(2, Directory.GetFiles(Path.GetDirectoryName(cache.CachedSf2Path)!).Length);
+        Assert.Equal(cache.CachedSf2Path, cache.GetOrCreate(token));
+        Assert.True(cache.IsPrepared);
+        Assert.Equal(DlsToSf2Converter.Convert(DownloadableSounds.Load(fixture.BankPath, token)),
+            File.ReadAllBytes(cache.CachedSf2Path));
+    }
+
+    /// <summary>A disappeared source at final validation preserves old files and the original IO error before a later retry.</summary>
+    [Fact]
+    public void MissingSourceBeforePublicationPreservesPreviousBankAndMetadataAndAllowsRetry()
+    {
+        using var fixture = new MidiBatchBankFixture(true);
+        var cache = new SoundFontCache(Path.Combine(fixture.Root, "cache"), fixture.BankPath);
+        var token = TestContext.Current.CancellationToken;
+        cache.GetOrCreate(token);
+        var original = File.ReadAllBytes(cache.CachedSf2Path);
+        var metadata = File.ReadAllBytes(cache.MetaPath);
+        var sourceTime = File.GetLastWriteTimeUtc(fixture.BankPath);
+        fixture.WriteBank(0);
+        File.SetLastWriteTimeUtc(fixture.BankPath, sourceTime.AddSeconds(2));
+
+        var error = Assert.Throws<FileNotFoundException>(() => cache.GetOrCreate((bank, output, operationToken) =>
+        {
+            DlsToSf2Converter.Convert(bank, output, operationToken);
+            File.Delete(fixture.BankPath);
+        }, token));
+
+        Assert.Equal(fixture.BankPath, error.FileName);
+        Assert.Equal(original, File.ReadAllBytes(cache.CachedSf2Path));
+        Assert.Equal(metadata, File.ReadAllBytes(cache.MetaPath));
+        Assert.False(cache.IsPrepared);
+        Assert.Equal(2, Directory.GetFiles(Path.GetDirectoryName(cache.CachedSf2Path)!).Length);
+        fixture.WriteBank(8000);
+        File.SetLastWriteTimeUtc(fixture.BankPath, sourceTime.AddSeconds(4));
+        Assert.Equal(cache.CachedSf2Path, cache.GetOrCreate(token));
+        Assert.True(cache.IsPrepared);
+        Assert.Equal(DlsToSf2Converter.Convert(DownloadableSounds.Load(fixture.BankPath, token)),
+            File.ReadAllBytes(cache.CachedSf2Path));
+    }
+
     /// <summary>A canceled contender settles while admission remains owned, without changing files or the producer token.</summary>
     /// <param name="prepared">Whether the contended request would otherwise return an existing cache hit.</param>
     [Theory]

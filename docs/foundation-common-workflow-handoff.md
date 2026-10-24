@@ -1,10 +1,36 @@
 # Shared common-workflow handoff — October 23, 2026
 
-The current qualified runtime is canonical OTV main
+The original common-route runtime checkpoint below is canonical OTV main
 `1ee5d01240409f383aa96643d53f34d5877f85b5`, consuming exact recorded and
 working Shared `22a374b7c464490f2f3b8395f37a1b083f869485`. This handoff separates
 implemented common routes from current native acceptance and application-specific
 fidelity. It does not declare the application or foundation program complete.
+
+## Current original-DLS cache fingerprint checkpoint - October 23
+
+The cache captures its existing length/UTC-write-time fingerprint from the original
+DLS handle, refuses a known change before publishing the generated SF2, and writes
+only that captured fingerprint to metadata. This prevents A-bank bytes being
+labeled with replacement B's metadata after generation. The existing converter,
+sample arithmetic, filenames, metadata schema, monitor and cancellation policy remain.
+
+All 12 focused cache cases / 9 methods pass: four new replacement/cancellation/
+missing-source cases across three methods, plus eight existing cases/six methods.
+Portable/Tests/Windows Full builds pass with warnings
+5 /
+6 /
+20, zero errors and no findings
+in either owned file. Three current bindings retain 329 physical
+PDB source occurrences, nine selected occurrences and 35 normal deployment paths.
+Phase owners, readers, leases and matching HOLD returned normally. The raw
+consumerQualified flag remains false. Local qualification:
+`TestOutput/otv-default-bank-source-fingerprint-20261024/actual-r1/qualification.json`.
+
+The fingerprint is still length/time, with ordinary collision and post-validation
+race limits. SF2 and metadata remain separate publications. This is current
+working-tree code integration, not clean-whole-HEAD, installed-bank listening,
+native/GUI, full source-identity, performance, platform or release acceptance.
+All 179 inherited entries, README/guidance/index and exact Shared `22a374b7` remain.
 
 ## Current route disposition
 
@@ -53,7 +79,7 @@ and the failed/unstarted continuation records.
 2. Keep application-specific fidelity and measured allocation work explicit:
    palette/descriptor/resource interpretation, unsupported named NE resources,
    decoded samples and synthesizer state, replay-based MIDI seek cost, coarse
-   parser cancellation and default-bank cache locking/publication. Discovery is
+   parser cancellation and remaining default-bank cache durability/identity limits. Discovery is
    non-atomic; retained Unix handles do not freeze external in-place writes.
 3. Complete broader quality, documentation/licensing, platform publishes,
    published-binary compatibility and release readiness under the foundation
