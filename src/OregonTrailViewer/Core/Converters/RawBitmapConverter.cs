@@ -1,5 +1,4 @@
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.PixelFormats;
+using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Media.Images;
 
 namespace OregonTrailViewer.Core.Converters;
@@ -43,7 +42,7 @@ public static class RawBitmapConverter
 
         try
         {
-            using var image = PrepareImage(node, module, cancellationToken).Render(cancellationToken);
+            var image = PrepareImage(node, module, cancellationToken).RenderIndexed(cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
             var container = OutputPathNames.ContainerKey(node.FilePath);
             var outDir = Path.Combine(outputRoot, "images", container);
@@ -51,7 +50,10 @@ public static class RawBitmapConverter
             var outPath = Path.Combine(outDir, BuildFileName(node));
 
             cancellationToken.ThrowIfCancellationRequested();
-            PngExporter.WriteImage(image, outPath, cancellationToken);
+            using (var destination = File.Create(outPath))
+            {
+                PngExporter.WriteAsync(image, destination, cancellationToken).GetAwaiter().GetResult();
+            }
             cancellationToken.ThrowIfCancellationRequested();
             return ConversionResult.Ok(node, outPath);
         }
@@ -62,11 +64,11 @@ public static class RawBitmapConverter
         }
     }
 
-    /// <summary>Writes the original PNG to a caller-owned destination without a cancellation request.</summary>
+    /// <summary>Writes original indexed pixels and PNG density to a caller-owned destination without a cancellation request.</summary>
     public static void RenderToPngStream(ScanNode node, Stream destination) =>
         RenderToPngStream(node, destination, default);
 
-    /// <summary>Writes the original PNG to a borrowed destination with cancellation during preparation and rendering.</summary>
+    /// <summary>Writes original indexed pixels and PNG density to a borrowed destination with cancellation.</summary>
     /// <param name="node">The original image resource and language.</param>
     /// <param name="destination">The caller-owned PNG destination.</param>
     /// <param name="cancellationToken">Cancels resource preparation and checks both sides of synchronous encoding.</param>
@@ -80,9 +82,9 @@ public static class RawBitmapConverter
             throw new InvalidOperationException("Not a raw bitmap");
         }
 
-        using var image = RenderImage(node, cancellationToken);
+        var image = RenderImage(node, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
-        PngExporter.WriteImage(image, destination, cancellationToken);
+        PngExporter.WriteAsync(image, destination, cancellationToken).GetAwaiter().GetResult();
         cancellationToken.ThrowIfCancellationRequested();
     }
 
@@ -110,8 +112,8 @@ public static class RawBitmapConverter
     /// <param name="node">The original resource identity and decoding metadata.</param>
     /// <param name="cancellationToken">Cancels resource preparation and image rendering.</param>
     /// <returns>The caller-owned decoded image.</returns>
-    private static Image<Rgba32> RenderImage(ScanNode node, CancellationToken cancellationToken) =>
-        PrepareImage(node, cancellationToken).Render(cancellationToken);
+    private static DecodedImage RenderImage(ScanNode node, CancellationToken cancellationToken) =>
+        PrepareImage(node, cancellationToken).RenderIndexed(cancellationToken);
 
     /// <summary>Captures the selected raw pixels, recorded dimensions and resolved palette before releasing the module.</summary>
     /// <param name="node">The original named or numeric raw resource, dimensions and preferred language.</param>

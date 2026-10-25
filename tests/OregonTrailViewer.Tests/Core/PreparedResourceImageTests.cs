@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Runtime.InteropServices;
 using OregonTrailViewer.Core;
 using OregonTrailViewer.Core.Converters;
 using SixLabors.ImageSharp;
@@ -52,9 +53,9 @@ public sealed class PreparedResourceImageTests : IDisposable
         Assert.Equal(originalDigest, original.ComputeDigest(token));
         Assert.Equal(replacementDigest, replacement.ComputeDigest(token));
         Assert.NotEqual(originalDigest, replacementDigest);
-        using var originalImage = original.Render(token);
+        var originalImage = original.RenderIndexed(token);
         AssertPixels(originalImage, 2, 2, [Opaque(red), Opaque(green), Opaque(green), Opaque(red)]);
-        using var replacementImage = replacement.Render(token);
+        var replacementImage = replacement.RenderIndexed(token);
         AssertPixels(replacementImage, 2, 2, [Opaque(blue), Opaque(blue), Opaque(yellow), Opaque(yellow)]);
         await AssertPngPixelsAsync(original, 2, 2, [Opaque(red), Opaque(green), Opaque(green), Opaque(red)]);
         await AssertPngPixelsAsync(replacement, 2, 2, [Opaque(blue), Opaque(blue), Opaque(yellow), Opaque(yellow)]);
@@ -75,7 +76,7 @@ public sealed class PreparedResourceImageTests : IDisposable
         palette.Clear();
 
         Assert.Equal(expected.ComputeDigest(token), prepared.ComputeDigest(token));
-        using var image = prepared.Render(token);
+        var image = prepared.RenderIndexed(token);
         AssertPixels(image, 2, 1, [Opaque(red), Opaque(green)]);
     }
 
@@ -94,8 +95,8 @@ public sealed class PreparedResourceImageTests : IDisposable
         Assert.NotEqual(digest, narrow.ComputeDigest(token));
         Assert.NotEqual(digest, shortImage.ComputeDigest(token));
         Assert.NotEqual(digest, padded.ComputeDigest(token));
-        using var squarePixels = square.Render(token);
-        using var paddedPixels = padded.Render(token);
+        var squarePixels = square.RenderIndexed(token);
+        var paddedPixels = padded.RenderIndexed(token);
         AssertPixels(squarePixels, 2, 2, [Opaque(color), Opaque(color), Opaque(color), Opaque(color)]);
         AssertPixels(paddedPixels, 2, 2, [Opaque(color), Opaque(color), Opaque(color), Opaque(color)]);
     }
@@ -111,8 +112,8 @@ public sealed class PreparedResourceImageTests : IDisposable
         var second = PreparedResourceImage.TakeIndexed([0, 0, 0, 0], 1, 1, [blue]);
 
         Assert.NotEqual(first.ComputeDigest(token), second.ComputeDigest(token));
-        using var firstImage = first.Render(token);
-        using var secondImage = second.Render(token);
+        var firstImage = first.RenderIndexed(token);
+        var secondImage = second.RenderIndexed(token);
         AssertPixels(firstImage, 1, 1, [Opaque(red)]);
         AssertPixels(secondImage, 1, 1, [Opaque(blue)]);
     }
@@ -175,7 +176,7 @@ public sealed class PreparedResourceImageTests : IDisposable
         AssertPixels(secondImage, 1, 1, [new Rgba32(0, 0, 0, 255)]);
     }
 
-    /// <summary>Consumers may mutate and dispose returned values without changing the next digest or rendered image.</summary>
+    /// <summary>Consumers may mutate returned storage without changing the next digest or rendered image.</summary>
     [Fact]
     public void ReturnedDigestAndImageAreOwnedByTheCaller()
     {
@@ -185,11 +186,98 @@ public sealed class PreparedResourceImageTests : IDisposable
         var digest = prepared.ComputeDigest(token);
         var expectedDigest = (byte[])digest.Clone();
         digest[0] ^= 0xff;
-        using (var first = prepared.Render(token)) first[0, 0] = new Rgba32(240, 230, 220, 0);
+        var first = prepared.RenderIndexed(token);
+        Assert.True(MemoryMarshal.TryGetArray(first.Pixels, out var owned));
+        owned.AsSpan().Fill(0);
 
         Assert.Equal(expectedDigest, prepared.ComputeDigest(token));
-        using var second = prepared.Render(token);
+        var second = prepared.RenderIndexed(token);
         AssertPixels(second, 1, 1, [Opaque(color)]);
+    }
+
+    /// <summary>Literal top-down pixels distinguish padding, row reversal, missing indices and missing palette colors.</summary>
+    [Fact]
+    public async Task IndexedPixelsRetainPaddingFallbacksAndSourceBytes()
+    {
+        var token = TestContext.Current.CancellationToken;
+        byte[] source = [1, 9, 0, 251, 0, 1];
+        Rgb24[] palette = [new(220, 30, 40), new(20, 210, 50)];
+        Rgba32[] expected = [new(220, 30, 40, 255), new(20, 210, 50, 255), new(220, 30, 40, 255),
+            new(20, 210, 50, 255), new(0, 0, 0, 255), new(220, 30, 40, 255)];
+        var prepared = PreparedResourceImage.TakeIndexed(source, 3, 2, palette);
+        var digest = prepared.ComputeDigest(token);
+
+        AssertPixels(prepared.RenderIndexed(token), 3, 2, expected);
+        using var compatibility = PalettedImageRenderer.Render(source, 3, 2, palette, token);
+        AssertPixels(compatibility, 3, 2, expected);
+        await AssertPngPixelsAsync(prepared, 3, 2, expected);
+        AssertPixels(PalettedImageRenderer.RenderRgba([], 1, 1, [], token), 1, 1, [new(0, 0, 0, 255)]);
+        Assert.Equal(new byte[] { 1, 9, 0, 251, 0, 1 }, source);
+        Assert.Equal(digest, prepared.ComputeDigest(token));
+    }
+
+    /// <summary>An unrepresentable owned RGBA extent is rejected before allocating or traversing pixels.</summary>
+    [Fact]
+    public void IndexedOwnedExtentOverflowIsRejected()
+    {
+        Assert.Throws<OverflowException>(() => PalettedImageRenderer.RenderRgba([], int.MaxValue, 2, [],
+            TestContext.Current.CancellationToken));
+    }
+
+    /// <summary>Actual raw and descriptor converters retain pixels, density, overwrite behavior and borrowed output ownership.</summary>
+    /// <param name="kind">The original indexed-resource workflow.</param>
+    [Theory]
+    [InlineData(NodeKind.RawBitmap)]
+    [InlineData(NodeKind.BitmapDescriptor)]
+    public async Task IndexedConvertersRetainFileAndStreamOutputPolicies(NodeKind kind)
+    {
+        var token = TestContext.Current.CancellationToken;
+        var path = Path.Combine(_root, "indexed.dll");
+        var pixels = new ResourceEntry(ResourceId.FromId(PeResources.RtRcData), ResourceId.FromId(7), 0x407);
+        var descriptor = new ResourceEntry(ResourceId.FromId(PeResources.PositionedBitmapType), ResourceId.FromId(1), 0x407);
+        var palette = new ResourceEntry(ResourceId.FromId(PeResources.PaletteType), ResourceId.FromId(PeResources.DefaultPaletteId), 0x407);
+        var original = PeFixtures.Build([(pixels, new byte[] { 1, 9, 0, 251, 0, 1 }),
+            (descriptor, new byte[] { 0, 0, 0, 0, 3, 0, 2, 0, 7, 0 }),
+            (palette, PaletteBytes([new(220, 30, 40), new(20, 210, 50)]))]);
+        await File.WriteAllBytesAsync(path, original, token);
+        var node = new ScanNode(kind, "indexed", path)
+        {
+            ResourceTypeId = kind == NodeKind.RawBitmap ? PeResources.RtRcData : PeResources.PositionedBitmapType,
+            ResourceNameId = kind == NodeKind.RawBitmap ? 7 : 1,
+            ResourceLanguageId = 0x407, BitmapWidth = 3, BitmapHeight = 2
+        };
+        Rgba32[] expected = [new(220, 30, 40, 255), new(20, 210, 50, 255), new(220, 30, 40, 255),
+            new(20, 210, 50, 255), new(0, 0, 0, 255), new(220, 30, 40, 255)];
+        Action<Stream, CancellationToken> write = kind == NodeKind.RawBitmap
+            ? (destination, cancellation) => RawBitmapConverter.RenderToPngStream(node, destination, cancellation)
+            : (destination, cancellation) => BitmapResourceConverter.RenderToPngStream(node, destination, cancellation);
+        ConversionResult Convert(string root, CancellationToken cancellation) => kind == NodeKind.RawBitmap
+            ? RawBitmapConverter.Convert(node, root, cancellation) : BitmapResourceConverter.Convert(node, root, cancellation);
+
+        using var stream = new MemoryStream();
+        write(stream, token);
+        Assert.True(stream.CanWrite);
+        AssertIndexedPng(stream.ToArray(), 3, 2, expected);
+        var outputRoot = Path.Combine(_root, "output");
+        var result = Convert(outputRoot, token);
+        Assert.True(result.Success, result.Message);
+        AssertIndexedPng(await File.ReadAllBytesAsync(result.OutputPath!, token), 3, 2, expected);
+        await File.WriteAllBytesAsync(result.OutputPath!, new byte[4096], token);
+        var overwritten = Convert(outputRoot, token);
+        Assert.True(overwritten.Success, overwritten.Message);
+        Assert.Equal(result.OutputPath, overwritten.OutputPath);
+        AssertIndexedPng(await File.ReadAllBytesAsync(overwritten.OutputPath!, token), 3, 2, expected);
+
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(token);
+        await cancellation.CancelAsync();
+        var canceledRoot = Path.Combine(_root, "canceled");
+        Assert.ThrowsAny<OperationCanceledException>(() => Convert(canceledRoot, cancellation.Token));
+        Assert.False(Directory.Exists(canceledRoot));
+        using var untouched = new MemoryStream();
+        Assert.ThrowsAny<OperationCanceledException>(() => write(untouched, cancellation.Token));
+        Assert.Equal(0, untouched.Length);
+        Assert.True(untouched.CanWrite);
+        Assert.Equal(original, await File.ReadAllBytesAsync(path, token));
     }
 
     /// <summary>Every retained mode propagates caller cancellation before hashing, rendering, or writing a PNG.</summary>
@@ -213,9 +301,12 @@ public sealed class PreparedResourceImageTests : IDisposable
         using var destination = new MemoryStream();
 
         var hashFailure = Assert.ThrowsAny<OperationCanceledException>(() => prepared.ComputeDigest(cancellation.Token));
-        var renderFailure = mode == "mask"
-            ? Assert.ThrowsAny<OperationCanceledException>(() => prepared.RenderMask(cancellation.Token))
-            : Assert.ThrowsAny<OperationCanceledException>(() => prepared.Render(cancellation.Token));
+        var renderFailure = mode switch
+        {
+            "mask" => Assert.ThrowsAny<OperationCanceledException>(() => prepared.RenderMask(cancellation.Token)),
+            "indexed" => Assert.ThrowsAny<OperationCanceledException>(() => prepared.RenderIndexed(cancellation.Token)),
+            _ => Assert.ThrowsAny<OperationCanceledException>(() => prepared.Render(cancellation.Token))
+        };
         var pngFailure = Assert.ThrowsAny<OperationCanceledException>(() => prepared.RenderToPngStream(destination, cancellation.Token));
 
         Assert.Equal(cancellation.Token, hashFailure.CancellationToken);
@@ -227,6 +318,10 @@ public sealed class PreparedResourceImageTests : IDisposable
         if (mode == "mask")
         {
             Assert.True(prepared.RenderMask(token).Width > 0);
+        }
+        else if (mode == "indexed")
+        {
+            Assert.True(prepared.RenderIndexed(token).Width > 0);
         }
         else
         {
@@ -344,6 +439,27 @@ public sealed class PreparedResourceImageTests : IDisposable
         destination.Position = 0;
         using var decoded = await Image.LoadAsync<Rgba32>(destination, TestContext.Current.CancellationToken);
         AssertPixels(decoded, width, height, expected);
+    }
+
+    /// <summary>Checks independently decoded pixels and the exact default 96-dpi PNG density chunk.</summary>
+    private static void AssertIndexedPng(byte[] png, int width, int height, Rgba32[] expected)
+    {
+        using var decoded = Image.Load<Rgba32>(png);
+        AssertPixels(decoded, width, height, expected);
+        byte[]? density = null;
+        var offset = 8;
+        while (offset + 12 <= png.Length)
+        {
+            var length = checked((int)BinaryPrimitives.ReadUInt32BigEndian(png.AsSpan(offset)));
+            if (png.AsSpan(offset + 4, 4).SequenceEqual("pHYs"u8))
+            {
+                Assert.Null(density);
+                density = png.AsSpan(offset + 8, length).ToArray();
+            }
+            offset = checked(offset + length + 12);
+        }
+        Assert.Equal(png.Length, offset);
+        Assert.Equal(new byte[] { 0, 0, 14, 196, 0, 0, 14, 196, 1 }, density);
     }
 
     /// <summary>Checks actual image dimensions and all RGBA pixels in top-down row order.</summary>
