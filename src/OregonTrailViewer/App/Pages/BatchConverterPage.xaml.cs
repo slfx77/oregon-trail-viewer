@@ -677,7 +677,7 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
         }
     }
 
-    /// <summary>Binds full metadata to hover and assistive technology, retaining live language and duration updates.</summary>
+    /// <summary>Binds full metadata and the tree item's display name, retaining live updates and clearing recycled rows.</summary>
     /// <param name="element">The retained native row, checkbox or keyboard-focusable tree item.</param>
     /// <param name="tile">The exact existing source tile, or null to release stale bindings.</param>
     private static void SetNodeMetadataBindings(FrameworkElement element, ScanBrowserTile? tile)
@@ -686,7 +686,20 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
         {
             element.ClearValue(ToolTipService.ToolTipProperty);
             element.ClearValue(AutomationProperties.HelpTextProperty);
+            if (element is TreeViewItem)
+            {
+                element.ClearValue(AutomationProperties.NameProperty);
+            }
             return;
+        }
+        if (element is TreeViewItem)
+        {
+            element.SetBinding(AutomationProperties.NameProperty, new Binding
+            {
+                Source = tile,
+                Path = new PropertyPath(nameof(ScanBrowserTile.DisplayName)),
+                Mode = BindingMode.OneWay
+            });
         }
         element.SetBinding(ToolTipService.ToolTipProperty, new Binding
         {
