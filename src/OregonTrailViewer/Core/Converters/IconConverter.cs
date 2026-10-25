@@ -1,6 +1,5 @@
 using System.Buffers.Binary;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.PixelFormats;
+using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Media.Images;
 
 namespace OregonTrailViewer.Core.Converters;
@@ -21,10 +20,10 @@ public static class IconConverter
     /// <summary>Converts the original resource with the existing output policy and no cancellation request.</summary>
     public static ConversionResult Convert(ScanNode node, string outputRoot) => Convert(node, outputRoot, default);
 
-    /// <summary>Preserves the original PNG output while allowing cancellation during resource preparation and rendering.</summary>
+    /// <summary>Preserves original icon pixels and PNG density with cancellation during preparation, rendering and output.</summary>
     /// <param name="node">The original image resource and language.</param>
     /// <param name="outputRoot">The existing conversion output root.</param>
-    /// <param name="cancellationToken">Cancels resource preparation and checks around image decoding and PNG encoding.</param>
+    /// <param name="cancellationToken">Cancels resource preparation, bounded pixel composition and PNG writes.</param>
     /// <returns>The unchanged output result; requested cancellation and pending resource retirement propagate.</returns>
     public static ConversionResult Convert(ScanNode node, string outputRoot, CancellationToken cancellationToken)
     {
@@ -39,7 +38,7 @@ public static class IconConverter
 
         try
         {
-            using var image = RenderImage(node, cancellationToken);
+            var image = RenderImage(node, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
             var container = OutputPathNames.ContainerKey(node.FilePath);
             var outDir = Path.Combine(outputRoot, "icons", container);
@@ -48,7 +47,10 @@ public static class IconConverter
                 $"icon_{node.ResourceNameId:x4}.png");
 
             cancellationToken.ThrowIfCancellationRequested();
-            PngExporter.WriteImage(image, outPath, cancellationToken);
+            using (var destination = File.Create(outPath))
+            {
+                PngExporter.WriteAsync(image, destination, cancellationToken).GetAwaiter().GetResult();
+            }
             cancellationToken.ThrowIfCancellationRequested();
             return ConversionResult.Ok(node, outPath);
         }
@@ -59,14 +61,14 @@ public static class IconConverter
         }
     }
 
-    /// <summary>Writes the original PNG to a caller-owned destination without a cancellation request.</summary>
+    /// <summary>Writes original icon pixels and PNG density to a caller-owned destination without a cancellation request.</summary>
     public static void RenderToPngStream(ScanNode node, Stream destination) =>
         RenderToPngStream(node, destination, default);
 
-    /// <summary>Writes the original PNG to a borrowed destination with cancellation during preparation and rendering.</summary>
+    /// <summary>Writes original icon pixels and PNG density to a borrowed destination with cancellation.</summary>
     /// <param name="node">The original image resource and language.</param>
     /// <param name="destination">The caller-owned PNG destination.</param>
-    /// <param name="cancellationToken">Cancels resource preparation and checks both sides of synchronous encoding.</param>
+    /// <param name="cancellationToken">Cancels resource preparation, pixel composition and PNG writes.</param>
     public static void RenderToPngStream(ScanNode node, Stream destination, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(node);
@@ -77,18 +79,18 @@ public static class IconConverter
             throw new InvalidOperationException("Not an icon");
         }
 
-        using var image = RenderImage(node, cancellationToken);
+        var image = RenderImage(node, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
-        PngExporter.WriteImage(image, destination, cancellationToken);
+        PngExporter.WriteAsync(image, destination, cancellationToken).GetAwaiter().GetResult();
         cancellationToken.ThrowIfCancellationRequested();
     }
 
     /// <summary>Decodes the captured resource with the original renderer without computing a cache digest.</summary>
     /// <param name="node">The original resource identity and decoding metadata.</param>
-    /// <param name="cancellationToken">Cancels resource preparation and checks around synchronous image decoding.</param>
+    /// <param name="cancellationToken">Cancels resource preparation and bounded pixel composition.</param>
     /// <returns>The caller-owned decoded image.</returns>
-    private static Image<Rgba32> RenderImage(ScanNode node, CancellationToken cancellationToken) =>
-        PrepareImage(node, cancellationToken).Render(cancellationToken);
+    private static DecodedImage RenderImage(ScanNode node, CancellationToken cancellationToken) =>
+        PrepareImage(node, cancellationToken).RenderMask(cancellationToken);
 
     /// <summary>Captures the first group-selected icon payload and its header offset before releasing the module.</summary>
     /// <param name="node">The original icon group identity and preferred language.</param>

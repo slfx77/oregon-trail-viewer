@@ -3,6 +3,7 @@ using OregonTrailViewer.Core;
 using OregonTrailViewer.Core.Converters;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
+using Slfx77.Multitool.Core.Media;
 using Xunit;
 
 namespace OregonTrailViewer.Tests.Core;
@@ -130,7 +131,7 @@ public sealed class PreparedResourceImageTests : IDisposable
 
         Assert.NotEqual(bitmap.ComputeDigest(token), mask.ComputeDigest(token));
         using var bitmapImage = bitmap.Render(token);
-        using var maskImage = mask.Render(token);
+        var maskImage = mask.RenderMask(token);
         AssertPixels(bitmapImage, 1, 2, [new Rgba32(0, 0, 0, 255), new Rgba32(220, 30, 40, 255)]);
         AssertPixels(maskImage, 1, 1, [new Rgba32(220, 30, 40, 255)]);
         await AssertPngPixelsAsync(mask, 1, 1, [new Rgba32(220, 30, 40, 255)]);
@@ -149,8 +150,8 @@ public sealed class PreparedResourceImageTests : IDisposable
         var second = PreparedResourceImage.TakeMask(bytes, firstBytes.Length);
 
         Assert.NotEqual(first.ComputeDigest(token), second.ComputeDigest(token));
-        using var firstImage = first.Render(token);
-        using var secondImage = second.Render(token);
+        var firstImage = first.RenderMask(token);
+        var secondImage = second.RenderMask(token);
         AssertPixels(firstImage, 2, 1, [Opaque(red), new Rgba32(0, 0, 0, 0)]);
         AssertPixels(secondImage, 2, 1, [Opaque(blue), new Rgba32(0, 0, 0, 0)]);
         await AssertPngPixelsAsync(second, 2, 1, [Opaque(blue), new Rgba32(0, 0, 0, 0)]);
@@ -212,7 +213,9 @@ public sealed class PreparedResourceImageTests : IDisposable
         using var destination = new MemoryStream();
 
         var hashFailure = Assert.ThrowsAny<OperationCanceledException>(() => prepared.ComputeDigest(cancellation.Token));
-        var renderFailure = Assert.ThrowsAny<OperationCanceledException>(() => prepared.Render(cancellation.Token));
+        var renderFailure = mode == "mask"
+            ? Assert.ThrowsAny<OperationCanceledException>(() => prepared.RenderMask(cancellation.Token))
+            : Assert.ThrowsAny<OperationCanceledException>(() => prepared.Render(cancellation.Token));
         var pngFailure = Assert.ThrowsAny<OperationCanceledException>(() => prepared.RenderToPngStream(destination, cancellation.Token));
 
         Assert.Equal(cancellation.Token, hashFailure.CancellationToken);
@@ -221,20 +224,35 @@ public sealed class PreparedResourceImageTests : IDisposable
         Assert.Equal(0L, destination.Length);
         Assert.True(destination.CanWrite);
         Assert.NotEmpty(prepared.ComputeDigest(token));
-        using var recovered = prepared.Render(token);
-        Assert.True(recovered.Width > 0);
+        if (mode == "mask")
+        {
+            Assert.True(prepared.RenderMask(token).Width > 0);
+        }
+        else
+        {
+            using var recovered = prepared.Render(token);
+            Assert.True(recovered.Width > 0);
+        }
     }
 
     /// <summary>Cancellation after a real PNG write is preserved, including a destination's original exception.</summary>
+    /// <param name="mode">The retained representation whose PNG writer must preserve cancellation.</param>
     /// <param name="throwFromDestination">Whether the destination also throws when it requests cancellation.</param>
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void PngCancellationAfterOutputBeginsPropagates(bool throwFromDestination)
+    [InlineData("indexed", false)]
+    [InlineData("indexed", true)]
+    [InlineData("mask", false)]
+    [InlineData("mask", true)]
+    public void PngCancellationAfterOutputBeginsPropagates(string mode, bool throwFromDestination)
     {
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         var original = new OperationCanceledException(cancellation.Token);
-        var prepared = PreparedResourceImage.TakeIndexed([0, 0, 0, 0], 1, 1, [new Rgb24(10, 20, 30)]);
+        var prepared = mode switch
+        {
+            "indexed" => PreparedResourceImage.TakeIndexed([0, 0, 0, 0], 1, 1, [new Rgb24(10, 20, 30)]),
+            "mask" => PreparedResourceImage.TakeMask(MaskBytes(new Rgb24(10, 20, 30)), 0),
+            _ => throw new ArgumentOutOfRangeException(nameof(mode))
+        };
         using var destination = new ConverterCancellationTestStream(() =>
         {
             cancellation.Cancel();
@@ -339,6 +357,25 @@ public sealed class PreparedResourceImageTests : IDisposable
         Assert.Equal(height, image.Height);
         var actual = new Rgba32[width * height];
         image.CopyPixelDataTo(actual);
+        Assert.Equal(expected, actual);
+    }
+
+    /// <summary>Checks the complete owned RGBA surface against independently specified pixel colors.</summary>
+    /// <param name="image">The rendered owned pixel surface.</param>
+    /// <param name="width">The expected width.</param>
+    /// <param name="height">The expected height.</param>
+    /// <param name="expected">The complete expected pixel sequence.</param>
+    private static void AssertPixels(DecodedImage image, int width, int height, Rgba32[] expected)
+    {
+        Assert.Equal(width, image.Width);
+        Assert.Equal(height, image.Height);
+        var actual = new Rgba32[width * height];
+        var pixels = image.Pixels.Span;
+        for (var index = 0; index < actual.Length; index++)
+        {
+            var offset = index * 4;
+            actual[index] = new Rgba32(pixels[offset], pixels[offset + 1], pixels[offset + 2], pixels[offset + 3]);
+        }
         Assert.Equal(expected, actual);
     }
 
