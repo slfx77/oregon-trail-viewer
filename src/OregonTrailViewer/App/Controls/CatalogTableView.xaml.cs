@@ -230,11 +230,16 @@ public sealed partial class CatalogTableView : UserControl, IAsyncDisposable
             _localization.SetRaw(container, AutomationProperties.NameProperty, string.Empty);
             return;
         }
-        if (!ReferenceEquals(container.Content, entry) || !_sourceItems.Contains(entry)) return;
+        if (!_sourceItems.Contains(entry)) return;
 
         if (args.Phase == 0)
+        {
+            // A recycled container may still hold its previous content during phase zero.
+            // Schedule rebinding before checking that the native content has caught up.
             args.RegisterUpdateCallback(OnContainerContentChanging);
-        else if (container.ContentTemplateRoot is Grid cells && cells.FindName("RowCheckBox") is CheckBox checkBox)
+        }
+        if (!ReferenceEquals(container.Content, entry)) return;
+        if (args.Phase != 0 && container.ContentTemplateRoot is Grid cells && cells.FindName("RowCheckBox") is CheckBox checkBox)
             BindRowCheck(checkBox, entry);
 
         // Capture display values only, so recycled tooltips cannot retain an entry's source-related metadata.
