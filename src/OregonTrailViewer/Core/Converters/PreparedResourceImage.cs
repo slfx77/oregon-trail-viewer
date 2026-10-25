@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using System.Security.Cryptography;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
+using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Media.Images;
 
 namespace OregonTrailViewer.Core.Converters;
@@ -118,7 +119,7 @@ internal sealed class PreparedResourceImage
         return digest;
     }
 
-    /// <summary>Renders the captured inputs with the same decoder used by ordinary resource conversion.</summary>
+    /// <summary>Renders captured indexed or bitmap inputs with their existing complete-image policy.</summary>
     /// <param name="cancellationToken">Cancels before decoding, during indexed rendering and after decoding.</param>
     /// <returns>A caller-owned decoded image, disposed internally if cancellation arrives before publication.</returns>
     internal Image<Rgba32> Render(CancellationToken cancellationToken)
@@ -129,7 +130,7 @@ internal sealed class PreparedResourceImage
             RenderMode.Indexed => PalettedImageRenderer.Render(_payload, _width, _height, _palette,
                 cancellationToken),
             RenderMode.Bitmap => LoadBitmap(),
-            RenderMode.Mask => IconMaskDecoder.Decode(_payload, _headerOffset),
+            RenderMode.Mask => throw new InvalidOperationException("Mask resources use owned RGBA rendering"),
             _ => throw new InvalidOperationException("Unknown prepared resource image mode")
         };
         try
@@ -144,13 +145,28 @@ internal sealed class PreparedResourceImage
         }
     }
 
-    /// <summary>Writes the original synchronous PNG encoding to a borrowed destination.</summary>
+    /// <summary>Decodes a captured icon or cursor without a complete-image compatibility container.</summary>
+    /// <param name="cancellationToken">Cancels mask admission and bounded pixel composition.</param>
+    /// <returns>Independent RGBA8 pixels; the retained payload and its digest stay unchanged.</returns>
+    internal DecodedImage RenderMask(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (_mode != RenderMode.Mask) throw new InvalidOperationException("The prepared resource is not an icon or cursor mask");
+        return IconMaskDecoder.Decode(_payload, _headerOffset, cancellationToken);
+    }
+
+    /// <summary>Writes PNG to a borrowed destination, preserving complete-image encoding for indexed and bitmap modes.</summary>
     /// <param name="destination">The caller-owned stream, which remains open.</param>
-    /// <param name="cancellationToken">Cancels rendering and checks both sides of synchronous PNG encoding.</param>
+    /// <param name="cancellationToken">Cancels rendering and mask encoding; other modes retain their existing encoder checks.</param>
     internal void RenderToPngStream(Stream destination, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(destination);
         cancellationToken.ThrowIfCancellationRequested();
+        if (_mode == RenderMode.Mask)
+        {
+            PngExporter.WriteAsync(RenderMask(cancellationToken), destination, cancellationToken).GetAwaiter().GetResult();
+            return;
+        }
         using var image = Render(cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
         PngExporter.WriteImage(image, destination, cancellationToken);
