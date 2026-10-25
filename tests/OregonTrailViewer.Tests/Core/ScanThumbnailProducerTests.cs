@@ -105,6 +105,19 @@ public sealed class ScanThumbnailProducerTests : IDisposable
         Assert.False(Directory.Exists(Path.Combine(_root, "cache")));
     }
 
+    /// <summary>The raw PNG writer's asynchronous writes cannot bypass the thumbnail encoded-output admission.</summary>
+    [Fact]
+    public async Task AsyncRenderedWritesRetainEncodedOutputLimitBeforeAllocation()
+    {
+        using var stream = new ScanThumbnailRenderStream(TestContext.Current.CancellationToken);
+        stream.Position = ScanThumbnailProducer.MaximumEncodedBytes;
+        await Assert.ThrowsAsync<NotSupportedException>(async () =>
+            await stream.WriteAsync(new byte[] { 1 }, TestContext.Current.CancellationToken));
+        Assert.Equal(0, stream.Length);
+        Assert.Equal(0, stream.Capacity);
+        Assert.True(stream.CanWrite);
+    }
+
     /// <summary>A canceled request performs no cache initialization or artifact publication.</summary>
     [Fact]
     public void CancellationLeavesNoCacheArtifacts()

@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using SixLabors.ImageSharp;
 using SixLabors.ImageSharp.PixelFormats;
+using Slfx77.Multitool.Core.Media;
 
 namespace OregonTrailViewer.Core.Converters;
 
@@ -72,6 +73,43 @@ public static class PalettedImageRenderer
             image.Dispose();
             throw;
         }
+    }
+
+    /// <summary>Copies the original bottom-up indexed pixels directly to independently owned RGBA storage.</summary>
+    /// <param name="pixels">The unchanged source bytes, including four-byte row padding.</param>
+    /// <param name="width">The original positive bitmap width.</param>
+    /// <param name="height">The original positive bitmap height.</param>
+    /// <param name="palette">The resolved colors, retained unchanged for this call.</param>
+    /// <param name="cancellationToken">Cancels before allocation, between rows and before returning.</param>
+    /// <returns>Top-left RGBA pixels with the existing index-zero and missing-color fallbacks and opaque alpha.</returns>
+    internal static DecodedImage RenderRgba(ReadOnlySpan<byte> pixels, int width, int height,
+        IReadOnlyList<Rgb24> palette, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (width <= 0 || height <= 0)
+        {
+            throw new InvalidDataException($"Invalid bitmap dimensions {width}x{height}");
+        }
+
+        var stride = ((long)width + 3) / 4 * 4;
+        var rgba = new byte[checked(width * height * 4)];
+        for (var row = 0; row < height; row++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var sourceOffset = (height - 1L - row) * stride;
+            var targetOffset = row * width * 4;
+            for (var col = 0; col < width; col++)
+            {
+                var index = sourceOffset + col < pixels.Length ? pixels[(int)(sourceOffset + col)] : (byte)0;
+                var rgb = index < palette.Count ? palette[index] : new Rgb24(0, 0, 0);
+                rgba[targetOffset++] = rgb.R;
+                rgba[targetOffset++] = rgb.G;
+                rgba[targetOffset++] = rgb.B;
+                rgba[targetOffset++] = 255;
+            }
+        }
+        cancellationToken.ThrowIfCancellationRequested();
+        return new DecodedImage(width, height, rgba);
     }
 
     /// <summary>Resolves current container or sibling palette bytes before reusing immutable decoded colors.</summary>

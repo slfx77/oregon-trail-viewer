@@ -145,6 +145,16 @@ internal sealed class PreparedResourceImage
         }
     }
 
+    /// <summary>Renders captured indexed pixels without a complete-image compatibility container.</summary>
+    /// <param name="cancellationToken">Cancels pixel allocation, row expansion and result publication.</param>
+    /// <returns>Independent RGBA8 pixels; the retained payload, palette and digest stay unchanged.</returns>
+    internal DecodedImage RenderIndexed(CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (_mode != RenderMode.Indexed) throw new InvalidOperationException("The prepared resource is not an indexed bitmap");
+        return PalettedImageRenderer.RenderRgba(_payload, _width, _height, _palette, cancellationToken);
+    }
+
     /// <summary>Decodes a captured icon or cursor without a complete-image compatibility container.</summary>
     /// <param name="cancellationToken">Cancels mask admission and bounded pixel composition.</param>
     /// <returns>Independent RGBA8 pixels; the retained payload and its digest stay unchanged.</returns>
@@ -155,13 +165,18 @@ internal sealed class PreparedResourceImage
         return IconMaskDecoder.Decode(_payload, _headerOffset, cancellationToken);
     }
 
-    /// <summary>Writes PNG to a borrowed destination, preserving complete-image encoding for indexed and bitmap modes.</summary>
+    /// <summary>Writes owned indexed/mask pixels to PNG; bitmap mode retains its complete-image encoding policy.</summary>
     /// <param name="destination">The caller-owned stream, which remains open.</param>
-    /// <param name="cancellationToken">Cancels rendering and mask encoding; other modes retain their existing encoder checks.</param>
+    /// <param name="cancellationToken">Cancels indexed/mask rendering and PNG writes; bitmap mode retains its encoder checks.</param>
     internal void RenderToPngStream(Stream destination, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(destination);
         cancellationToken.ThrowIfCancellationRequested();
+        if (_mode == RenderMode.Indexed)
+        {
+            PngExporter.WriteAsync(RenderIndexed(cancellationToken), destination, cancellationToken).GetAwaiter().GetResult();
+            return;
+        }
         if (_mode == RenderMode.Mask)
         {
             PngExporter.WriteAsync(RenderMask(cancellationToken), destination, cancellationToken).GetAwaiter().GetResult();
