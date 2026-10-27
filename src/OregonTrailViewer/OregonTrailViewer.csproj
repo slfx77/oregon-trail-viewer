@@ -44,6 +44,22 @@
     <PackageReference Include="MeltySynth" />
   </ItemGroup>
 
+  <!-- Keep the owned-code license readable beside both single-file targets. -->
+  <ItemGroup>
+    <None Include="../../LICENSE"
+          Link="LICENSE"
+          TargetPath="LICENSE"
+          CopyToOutputDirectory="PreserveNewest"
+          CopyToPublishDirectory="PreserveNewest"
+          ExcludeFromSingleFile="true" />
+    <None Include="../../THIRD-PARTY-NOTICES.md"
+          Link="THIRD-PARTY-NOTICES.md"
+          TargetPath="THIRD-PARTY-NOTICES.md"
+          CopyToOutputDirectory="PreserveNewest"
+          CopyToPublishDirectory="PreserveNewest"
+          ExcludeFromSingleFile="true" />
+  </ItemGroup>
+
   <ItemGroup Condition="$(TargetFramework.Contains('windows'))">
     <ProjectReference Include="../../shared/Multitool.Shared/src/Slfx77.Multitool.WinUI/Slfx77.Multitool.WinUI.csproj"
                       AdditionalProperties="TargetFramework=net10.0-windows10.0.19041.0;TargetFrameworks=;RuntimeIdentifier=;RuntimeIdentifiers=;SelfContained=false;PublishSingleFile=false"
