@@ -11,6 +11,7 @@ using Microsoft.UI.Xaml.Automation;
 using OregonTrailViewer.Core;
 using OregonTrailViewer.Core.Browsing;
 using OregonTrailViewer.Core.Localization;
+using Slfx77.Multitool.Core.Caching;
 using Slfx77.Multitool.Core.Localization;
 using Slfx77.Multitool.Core.Settings;
 using Slfx77.Multitool.WinUI.Controls;
@@ -29,7 +30,8 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
     private TextBlock GlobalStatusTextBlock => ApplicationFrame.StatusElement;
 
 
-    private ThemeLanguageSettings? _sharedSettings;
+    private SettingsView? _sharedSettings;
+    private readonly ApplicationThumbnailCache _thumbnailCache = new(ViewerPreferences.ApplicationId);
     private readonly DisplayLanguage _displayLanguage = new(AppStrings.Create);
     private NavigationViewItem? _exploreItem;
     private readonly CatalogTableView _catalog = new();
@@ -88,7 +90,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         var workflowPath = Path.Combine(Path.GetDirectoryName(SettingsLocation.ForApplication(ViewerPreferences.ApplicationId))!, "workflow.json");
         BatchConverterPageContent.ConfigureThumbnailBrowser(Localization,
             new BrowserViewSettings(new WorkflowSettingsStore(workflowPath), "Assets"),
-            new Slfx77.Multitool.Core.Caching.ApplicationThumbnailCache(ViewerPreferences.ApplicationId));
+            _thumbnailCache);
         _displayLanguage.Changed += OnDisplayLanguageChanged;
         RefreshLocalization();
         Workspace.Changed += OnSourceChanged;
@@ -138,7 +140,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
     }
 
     /// <summary>Shows the selected persistent view without recreating previews or changing the source.</summary>
-    private void OnNavigationChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
+    private async void OnNavigationChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
     {
         if (_shell is null || _settingsPage is null) return;
         if (_shell.TrySelectView(args.SelectedItem))
@@ -152,6 +154,11 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
             _settingsPage.Visibility = Visibility.Visible;
         }
         _assetContents.SetPresentationActive(_shell.Visibility == Visibility.Visible && _shell.SelectedView == "data");
+        if (ReferenceEquals(args.SelectedItem, _settingsItem) && _sharedSettings is not null && !_closed && !_lifetime.IsClosing)
+        {
+            try { await _sharedSettings.RefreshAsync(); }
+            catch (Exception ex) { if (!_closed && !_lifetime.IsClosing) SetLocalizedStatus("Settings.Error", ex.Message); }
+        }
     }
 
     /// <summary>Loads persisted preferences and applies the display language to the mounted controls.</summary>
@@ -310,8 +317,11 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
 
     /// <summary>Mounts the same settings control used by all Multitool windows.</summary>
     /// <returns>The retained common settings view.</returns>
-    private ThemeLanguageSettings BuildSettingsPage()
-        => _sharedSettings = new ThemeLanguageSettings(Localization, ViewerPreferences.ApplicationId, WindowRoot);
+    private SettingsView BuildSettingsPage()
+        => _sharedSettings = new SettingsView(Localization, ViewerPreferences.ApplicationId, WindowRoot)
+            .AddAppearance()
+            .AddLanguage()
+            .AddThumbnailCache(_thumbnailCache);
 
     /// <summary>Refreshes existing labels when the display-language controller publishes a new catalog.</summary>
     private void OnDisplayLanguageChanged(object? sender, EventArgs args)
