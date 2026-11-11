@@ -216,7 +216,9 @@ public sealed class LooseBitmapThumbnailTests : IDisposable
         var path = Path.Combine(_root, "padded.bmp");
         using (var file = File.Create(path))
         {
-            file.Write(Bitmap(180, 60, 20));
+            var bitmap = Bitmap(180, 60, 20);
+            BinaryPrimitives.WriteInt32LittleEndian(bitmap.AsSpan(2), length);
+            file.Write(bitmap);
             file.SetLength(length);
         }
         using (var cold = File.OpenRead(path))

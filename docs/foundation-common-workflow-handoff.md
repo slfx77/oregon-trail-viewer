@@ -6,6 +6,20 @@ working Shared `22a374b7c464490f2f3b8395f37a1b083f869485`. This handoff separate
 implemented common routes from current native acceptance and application-specific
 fidelity. It does not declare the application or foundation program complete.
 
+## Canonical Shared adoption — November 11, 2026
+
+OTV consumes canonical Shared `1733868e9acce5af76b8e813e53f2ebd9c292db7`.
+The consumer-only changes were reconciled with canonical implementations before
+advancing the pin. The initial 54-case focused run passed 53 cases; the remaining
+large-BMP fixture declared a smaller file than its actual padded length. Correcting
+that header preserves the 32 MiB input and existing bounded-allocation, no-rewind
+and pixel assertions. All 12 affected thumbnail cases then passed with no skips.
+The corrected locked portable/test build passed with six warnings and zero errors;
+the Windows build passed with 25 warnings and zero errors. Logs remain under
+`TestOutput/resume-canonical-pin-20261111`. The four inherited working files are
+preserved byte-for-byte. This establishes pin integration and affected behavior;
+current GUI, listening, diagnostic debt and final platform qualification remain open.
+
 ## Current final conversion publication checkpoint - October 24
 
 Ordinary converted files and the supplemental manifest now publish through exact
