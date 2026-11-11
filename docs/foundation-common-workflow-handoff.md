@@ -1,12 +1,26 @@
 # Shared common-workflow handoff — October 23, 2026
 
+## Canonical normalization-bound adoption — November 11, 2026
+
+The current source pin is `fee94feb96ec10d26d1966a4dcebf225fa032939`. The runtime
+delta from `765d29a9` is four Core Granny proof files; OTV has no producer of the
+native Granny proof metadata and does not reference Blender. Clean numerical
+qualification is reused from AWE's consumer checkout (258 Core, 40 application,
+10 Blender cases, plus actual PE/PDB/source checks). No OTV compile or GUI run is
+claimed for this pin; compilation joins the next normal integration batch.
+
+Core source and binary identity do change, so the earlier byte-identical closure
+claim below applies only to its stated range. All four inherited files remain
+byte-exact; existing published binaries keep their recorded source identity.
+
+
 The original common-route runtime checkpoint below is canonical OTV main
 `1ee5d01240409f383aa96643d53f34d5877f85b5`, consuming exact recorded and
 working Shared `22a374b7c464490f2f3b8395f37a1b083f869485`. This handoff separates
 implemented common routes from current native acceptance and application-specific
 fidelity. It does not declare the application or foundation program complete.
 
-## Canonical Shared adoption — November 11, 2026
+## Preceding canonical Shared adoption — November 11, 2026
 
 The current source pin is `765d29a9f6d45dc93af05bafb18564c44dba57fb`.
 The seven-file range from `1733868e` changes only one production file: Blender's
