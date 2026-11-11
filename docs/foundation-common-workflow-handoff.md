@@ -20,6 +20,42 @@ the Windows build passed with 25 warnings and zero errors. Logs remain under
 preserved byte-for-byte. This establishes pin integration and affected behavior;
 current GUI, listening, diagnostic debt and final platform qualification remain open.
 
+## Local Windows delivery — November 11, 2026
+
+The locked Release/Full Windows publish at runtime checkpoint
+`fd6dee2e40ea2cbef940812af8950f7b2268f539`, consuming Shared
+`1733868e9acce5af76b8e813e53f2ebd9c292db7`, passed with 12,136 warnings,
+zero errors and an elapsed time of 4:00.82. All five owned assembly/PDB
+source checks passed: OregonTrailViewer and Shared Core, Media,
+Media.Processing and WinUI. The four inherited working files remain unchanged.
+
+The initial single-file layout bundled 49 transitive notice files; five other
+notice files were already external. This was an external-layout failure, not
+evidence that the bundled notices were absent from the executable. The late
+publish target now keeps all `notices/` entries and `Magick.Native-*` libraries
+beside the executable. The packaging-only `NoBuild=true` continuation passed
+with zero warnings, zero errors and an elapsed time of 10.66 seconds. All five
+assembly/PDB pairs stayed byte-identical before and after it. The resulting
+54 external notice files, eight `LICENSES/` files, three root notices and native
+image DLL match their build-output hashes. Packaging project SHA-256:
+`4060035e592fef9697e0cd164a3df4297fb4464ad8d41540e7762dfe8ae4e2da`.
+
+Published CLI help, capabilities, original-file scan and one managed bitmap
+conversion all exited successfully. The scan returned 521 assets. The selected
+`BitmapDescriptor`, `OREGON32.DLL#type=id:07d2&name=id:04b1&language=0409`,
+produced a 620 × 420 PNG of 14,765 bytes, SHA-256
+`35e8b2ebef7eec4ea612efa89df22d174d1e04867669bb00790dec2528e672cd`.
+The original-file hash and exact command/result are retained in
+`TestOutput/resume-windows-delivery-20261111/cli-result.json`; original publish
+logs, five PDB receipts, repackage logs and unchanged-binary checks remain in
+that same directory.
+
+This establishes the local Windows publication layout and the stated managed
+CLI route. Current GUI interaction, Linux publication, OTV native-image
+replacement, broader format/corpus acceptance, diagnostic and dependency debt,
+complete licensing/distribution readiness and final release acceptance remain
+open. The zero-warning packaging pass does not clear the Full build's warnings.
+
 ## Current final conversion publication checkpoint - October 24
 
 Ordinary converted files and the supplemental manifest now publish through exact
