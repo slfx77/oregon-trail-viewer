@@ -77,10 +77,37 @@ logs, five PDB receipts, repackage logs and unchanged-binary checks remain in
 that same directory.
 
 This establishes the local Windows publication layout and the stated managed
-CLI route. Current GUI interaction, Linux publication, OTV native-image
-replacement, broader format/corpus acceptance, diagnostic and dependency debt,
+CLI route. The bounded native replacement below is now accepted. Current GUI
+interaction, Linux publication, broader format/corpus acceptance, diagnostic and dependency debt,
 complete licensing/distribution readiness and final release acceptance remain
 open. The zero-warning packaging pass does not clear the Full build's warnings.
+
+## Published native thumbnail replacement — November 11, 2026
+
+The exact published executable from delivery checkpoint `8877a64b` (Shared
+`1733868e`) now passes the cold native-thumbnail replacement check. Its public
+`ScanThumbnailProducer` decoded the original descriptor above inside the actual
+published `help` process, using a small test-only startup hook and distinct empty
+caches. This exercises the native image route; the ordinary CLI bitmap conversion
+uses managed decoding and was not used as its substitute.
+
+Stock, modified receiver and restored-stock runs each produced identical
+96 × 65 RGBA bytes, SHA-256
+`a7885519d7c82ab7a464c631fa112eb4a242e140ca8263da34543b2d962fae93`.
+The loaded sidecar hash matched each phase, and the receiver initializer marker
+appeared only for the replacement. Actual loaded assembly MVIDs and file hashes
+matched the delivered source binding. WinAppSDK extracted those assemblies to
+its normal runtime cache; the probe did not copy or extract the payload.
+The original native library was restored exactly (`b38daca4…e0a36`), and the
+executable, fixture, source materials and delivery metadata stayed unchanged.
+
+The first two attempts stopped before any swap because the probe assumed populated
+catalog dimensions and in-memory-only bundled assemblies. Those assumptions were
+corrected; product source and acceptance assertions about decoded pixels stayed
+unchanged. Result: `TestOutput/resume-windows-delivery-20261111/native-replacement-r3/result.json`,
+SHA-256 `4d88e8336e909929233fcf9cfdcabd553337dbca21de22037188088a6032d758`.
+This accepts one published native decoder/replacement path, not other formats,
+GUI interaction, Linux execution or complete release readiness.
 
 ## Current final conversion publication checkpoint - October 24
 
