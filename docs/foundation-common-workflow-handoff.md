@@ -8,6 +8,18 @@ fidelity. It does not declare the application or foundation program complete.
 
 ## Canonical Shared adoption — November 11, 2026
 
+The current source pin is `765d29a9f6d45dc93af05bafb18564c44dba57fb`.
+The seven-file range from `1733868e` changes only one production file: Blender's
+exact-executable qualification table. OTV does not reference Media.Blender; its
+Core, Media, Media.Processing, WinUI and patched SharpGLTF runtime source,
+resources, projects and build/dependency inputs are unchanged across this range.
+The clean submodule, exact gitlink and four inherited file identities were
+checked at adoption. No redundant build or behavior run was performed. Existing
+Windows outputs retain their recorded `1733868e` provenance; source identity is
+not a claim that newly rebuilt PE/PDB files or final Linux/GUI acceptance passed.
+
+The preceding runtime adoption below established `1733868e`:
+
 OTV consumes canonical Shared `1733868e9acce5af76b8e813e53f2ebd9c292db7`.
 The consumer-only changes were reconciled with canonical implementations before
 advancing the pin. The initial 54-case focused run passed 53 cases; the remaining
