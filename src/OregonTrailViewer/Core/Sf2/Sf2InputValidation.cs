@@ -17,6 +17,7 @@ internal static class Sf2InputValidation
     /// <exception cref="ArgumentNullException">The borrowed input is null.</exception>
     /// <exception cref="ArgumentException">The borrowed input cannot be read or sought.</exception>
     /// <exception cref="InvalidDataException">A required header, declared extent or fixed-width record layout is malformed.</exception>
+    /// <exception cref="EndOfStreamException">The physical input ends during a required header read.</exception>
     /// <exception cref="OperationCanceledException">The caller cancels validation.</exception>
     /// <remarks>The starting position is restored on success or failure; unrelated stream I/O failures propagate.</remarks>
     internal static void Validate(Stream source, CancellationToken cancellationToken = default)
@@ -32,7 +33,8 @@ internal static class Sf2InputValidation
             if (start < 0 || start > length)
                 throw new InvalidDataException("The SoundFont starts outside its admitted input.");
             Span<byte> header = stackalloc byte[12];
-            ReadHeader(source, header, length, cancellationToken);
+            source.ReadExactly(header);
+            cancellationToken.ThrowIfCancellationRequested();
             if (!header[..4].SequenceEqual("RIFF"u8) || !header[8..].SequenceEqual("sfbk"u8))
                 throw new InvalidDataException("The input is not a RIFF SoundFont bank.");
             var size = BinaryPrimitives.ReadUInt32LittleEndian(header[4..8]);
@@ -124,14 +126,7 @@ internal static class Sf2InputValidation
         token.ThrowIfCancellationRequested();
         if (source.Position > end || header.Length > end - source.Position)
             throw new InvalidDataException("A SoundFont header is truncated by its enclosing extent.");
-        try
-        {
-            source.ReadExactly(header);
-        }
-        catch (EndOfStreamException failure)
-        {
-            throw new InvalidDataException("A SoundFont header is truncated by its input.", failure);
-        }
+        source.ReadExactly(header);
         token.ThrowIfCancellationRequested();
     }
 }

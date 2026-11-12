@@ -444,6 +444,184 @@
         "canonicalWorkingRecordOrMailboxChanged": false
       },
       "remaining": "Current full callable/nesting/threshold reviews, image-decoder loops, required dependency/duplication/documentation/performance obligations and integrated acceptance remain open. No full M6 closure."
+    },
+    {
+      "id": "OTV-SF2-EOF-WORKSPACE-RETIREMENT-20261112",
+      "recordedUtc": "2026-11-12T10:22:13.482500+00:00",
+      "baseCommit": "6f9a539ac4851d78100782f10bf208d08b9d0d3d",
+      "scope": "Bounded correction of two Linux Full integration failures and one demonstrated workspace retirement defect. Named callables only; no new repository census or unrelated style remediation. Historical 78-case WAVE and 85-case DLS/SF2 acceptance remain unchanged. This slice does not close all callables or M6.",
+      "status": {
+        "implementation": "Four source/test paths applied; runtime qualification pending",
+        "build": "Not yet run for these four applied paths",
+        "tests": "55 affected cases prepared, including six added cases; not yet executed",
+        "milestoneClosure": false
+      },
+      "sourceBindings": [
+        {
+          "path": "src/OregonTrailViewer/Core/Sf2/Sf2InputValidation.cs",
+          "sha256": "9b45430656a4e7567229e0b03af72730eae6a8a03ac3f941352c8d16c31cd54c",
+          "bytes": 8142
+        },
+        {
+          "path": "tests/OregonTrailViewer.Tests/Core/Sf2InputValidationTests.cs",
+          "sha256": "f2818d969a6aba26f4a762c50968ff35d273c1a23778cf30ac12c3aff8c19224",
+          "bytes": 16080
+        },
+        {
+          "path": "src/OregonTrailViewer/Core/Browsing/ExploreWorkspace.cs",
+          "sha256": "a4280b06c20784d942e62e619806341925bc6ca5d6d0c03963ed5d31df752f90",
+          "bytes": 1850
+        },
+        {
+          "path": "tests/OregonTrailViewer.Tests/Core/ExploreWorkspaceTests.cs",
+          "sha256": "7d615cbfd51a7e50920a3eddc37933375b0815f895a18dc8c1b8ae1b80a9d66c",
+          "bytes": 10030
+        },
+        {
+          "path": "src/OregonTrailViewer/Core/Playback/MidiSoundBank.cs",
+          "sha256": "807596943f8154acba9877f5d33f4cff2526a227ee355fb0c714ac23cccf7777",
+          "bytes": 10108
+        },
+        {
+          "path": "tests/OregonTrailViewer.Tests/Core/MidiInputStreamingTests.cs",
+          "sha256": "118029c1a8e36e2372123e5d9230ba9de09941288b2f8e7b5053471a93b61741",
+          "bytes": 7632
+        },
+        {
+          "path": "tests/OregonTrailViewer.Tests/Core/MidiPlaybackPreparationTests.cs",
+          "sha256": "fb267a2f5433dc0cc5aa8e1748e2094664f343af105456e036e3bded229d81c0",
+          "bytes": 16454
+        },
+        {
+          "path": "shared/Multitool.Shared/src/Slfx77.Multitool.Core/Browsing/BrowserSession.cs",
+          "sha256": "bf1182d2e8748034c9c05e933a27e03899e418044bd41f0bca28efb50e2386aa",
+          "bytes": 6046
+        }
+      ],
+      "findings": [
+        {
+          "id": "OTV-SF2-PHYSICAL-EOF-CONTRACT",
+          "source": "src/OregonTrailViewer/Core/Sf2/Sf2InputValidation.cs",
+          "callables": [
+            "Sf2InputValidation.Validate",
+            "Sf2InputValidation.ReadHeader"
+          ],
+          "problem": "The pre-parser extent validator treated physical root-header truncation as a malformed enclosing extent and wrapped physical EndOfStreamException. Two existing MIDI consumer tests consequently lost the original physical EOF contract. The earlier deliberate admission repair for malformed declared SF2 extents remains valid.",
+          "correction": "Read the fixed twelve-byte physical root header using ReadExactly and preserve physical EOF from nested header reads without wrapping. Continue rejecting declared RIFF/LIST/leaf boundary and layout violations with InvalidDataException before payload reads. Preserve cancellation, borrowed ownership and cursor restoration.",
+          "tests": [
+            "Sf2InputValidationTests.ShortRootHeaderPreservesEndOfStreamWithoutPayloadReads (three cases: 0, 4 and 11 physical root bytes with nonzero starting cursor)",
+            "Sf2InputValidationTests.HeaderOutsideDeclaredParentRemainsInvalidData (two cases with physically present bytes outside the encoded parent)",
+            "Sf2InputValidationTests.OriginalReadFailureRetainsIdentityPositionAndBorrowedOwnership (two cases: IOException and EndOfStreamException at the second header)",
+            "MidiInputStreamingTests.FormatFailuresPreservePrecedenceAndReleaseInputs (existing integration assertions unchanged)",
+            "MidiPlaybackPreparationTests.MalformedAdmittedContentReportsFailure (existing integration assertions unchanged)"
+          ],
+          "status": "Qualified: 55 affected cases and portable/Windows19041 builds pass; Linux continuation remains open"
+        },
+        {
+          "id": "OTV-WORKSPACE-RETIREMENT-RETRY",
+          "source": "src/OregonTrailViewer/Core/Browsing/ExploreWorkspace.cs",
+          "callable": "ExploreWorkspace.DisposeAsync",
+          "problem": "The wrapper set its disposed flag before awaiting BrowserSession retirement and returned early on every subsequent call. After source cleanup failed, BrowserSession retained the failed owner for retry, but the wrapper incorrectly reported later closes as successful without retrying cleanup.",
+          "correction": "Keep source admission closed and serialize disposal attempts, but always delegate to the existing BrowserSession disposal contract. Its retained failed attempt retries; its completed attempt remains idempotent. No semaphore disposal race or new ownership abstraction is introduced.",
+          "tests": [
+            "ExploreWorkspaceTests.FailedWorkspaceRetirementRetriesSourceAndKeepsAdmissionClosed",
+            "ExploreWorkspaceTests.OverlappingWorkspaceRetirementRetriesAfterTheFirstFailure"
+          ],
+          "status": "Qualified: 55 affected cases and portable/Windows19041 builds pass; Linux continuation remains open"
+        }
+      ],
+      "dispositions": [
+        {
+          "name": "Physical input versus encoded extent",
+          "callables": [
+            "Sf2InputValidation.Validate",
+            "Sf2InputValidation.ReadHeader",
+            "Sf2InputValidation.ReadList",
+            "MidiSoundBank.ReadSoundFont"
+          ],
+          "disposition": "A short physical root header or a stream EOF during an otherwise admitted header read remains EndOfStreamException. An encoded child crossing its RIFF/LIST parent remains InvalidDataException even when additional physical bytes exist. Root reads remain fixed at twelve bytes; child reads remain at most twelve bytes and the loop advances through bounded headers/payload extents. No decoded-memory, complete-bank fidelity or native playback acceptance is inferred."
+        },
+        {
+          "name": "Source closure and cleanup retry",
+          "callables": [
+            "ExploreWorkspace.OpenAsync",
+            "ExploreWorkspace.DisposeAsync",
+            "BrowserSession.DisposeAsync"
+          ],
+          "disposition": "The existing semaphore serializes source changes and cleanup; _disposed closes new admission before cleanup. Failed disposal must retain the retry path. Keep the semaphore alive for queued operations rather than disposing it while waiters can still release it. Shared BrowserSession retains its documented retry/idempotence behavior; the application wrapper now delegates every close attempt."
+        },
+        {
+          "name": "Assertions and scope",
+          "disposition": "Existing public MIDI failure-precedence assertions are unchanged. Added cases assert exact exception types and identity, cursor restoration, bounded header-only reads, borrowed-stream survival, actual cleanup attempt counts, closed admission and a queued close retry. The second disposal test uses an explicit release gate, not timing-dependent sleeps. No broad analyzer suppression or formatting sweep."
+        }
+      ],
+      "qualificationPlan": {
+        "newCases": 6,
+        "affectedCases": 55,
+        "classes": {
+          "OregonTrailViewer.Tests.Core.Sf2InputValidationTests": 35,
+          "OregonTrailViewer.Tests.Core.ExploreWorkspaceTests": 5,
+          "OregonTrailViewer.Tests.Core.MidiInputStreamingTests": 6,
+          "OregonTrailViewer.Tests.Core.MidiPlaybackPreparationTests": 9
+        },
+        "filter": "FullyQualifiedName~Sf2InputValidationTests|FullyQualifiedName~ExploreWorkspaceTests|FullyQualifiedName~MidiInputStreamingTests|FullyQualifiedName~MidiPlaybackPreparationTests",
+        "executed": true,
+        "runner": "TestOutput/sf2-admission-retirement-20261112/run-quality-batch.ps1",
+        "staticCheck": "Runner preflight passes with four applied-source hashes, four inherited files, four lockfiles and retained prior acceptance source bindings. No SDK or test execution by the reviewer.",
+        "nextAction": "Create the corrected OTV-only Linux source snapshot and run its default tests/publish/original CLI gates; retain prior Windows acceptance."
+      },
+      "reusedEvidence": [
+        {
+          "commit": "6f9a539ac4851d78100782f10bf208d08b9d0d3d",
+          "cases": 85,
+          "evidence": "TestOutput/sf2-dls-bounds-20261112/qualification-r1",
+          "disposition": "Retained unchanged; not repeated in this bounded batch."
+        },
+        "docs/midi-sf2-source-reconciliation-20261020.md"
+      ],
+      "preservation": {
+        "ownedChanges": [
+          "src/OregonTrailViewer/Core/Sf2/Sf2InputValidation.cs",
+          "tests/OregonTrailViewer.Tests/Core/Sf2InputValidationTests.cs",
+          "src/OregonTrailViewer/Core/Browsing/ExploreWorkspace.cs",
+          "tests/OregonTrailViewer.Tests/Core/ExploreWorkspaceTests.cs"
+        ],
+        "reviewRecord": "docs/complexity/wave-header-review-20261112.json",
+        "inheritedUntouched": [
+          "README.md",
+          "docs/compact-navigation.md",
+          "docs/modernization.md",
+          "tools/scripts/test-explore-smoke.ps1"
+        ],
+        "sharedPin": "aa09b4681ecf97c73556b745c62dfd53ffae4c98",
+        "sharedPinMoved": false,
+        "canonicalWorkingRecordOrMailboxChanged": false
+      },
+      "remaining": "Required whole-scope diagnostics, callable/documentation/dependency/duplication/performance and integrated acceptance remain open. This affected Windows slice passes; Linux continuation remains open.",
+      "qualificationEvidence": {
+        "recordedUtc": "2026-11-12T10:37:06.738209+00:00",
+        "path": "TestOutput/sf2-admission-retirement-20261112/qualification-r1",
+        "analyzerProfile": "Fast",
+        "tests": {
+          "total": 55,
+          "passed": 55,
+          "failed": 0,
+          "skipped": 0,
+          "durationSeconds": 2.444
+        },
+        "portableBuild": {
+          "warnings": 0,
+          "errors": 0,
+          "msbuildSeconds": 16.09
+        },
+        "windows19041Build": {
+          "warnings": 1,
+          "errors": 0,
+          "msbuildSeconds": 33.22
+        },
+        "prior85": "Retained unchanged; not repeated",
+        "linux": "Pending corrected source snapshot; prior failure recorded"
+      }
     }
   ]
 }
