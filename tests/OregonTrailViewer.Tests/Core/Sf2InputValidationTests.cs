@@ -109,24 +109,48 @@ public sealed class Sf2InputValidationTests
         AssertRejectedLeaf("smpl", 3);
     }
 
-    /// <summary>Truncated RIFF headers cannot enter a chunk walk or an allocating decoder.</summary>
+    /// <summary>Physical RIFF truncation preserves EOF while restoring a borrowed nonzero cursor.</summary>
     /// <param name="length">A physical prefix shorter than the complete twelve-byte RIFF header.</param>
     [Theory]
     [InlineData(0)]
+    [InlineData(4)]
     [InlineData(11)]
-    public void ShortRootHeaderIsRejectedWithoutPayloadReads(int length)
+    public void ShortRootHeaderPreservesEndOfStreamWithoutPayloadReads(int length)
     {
         ReadOnlySpan<byte> header = "RIFF\x04\0\0\0sfbk"u8;
-        var bytes = header[..length].ToArray();
-        using var input = new Sf2HeaderProbeStream(bytes, [(0, 12)]);
+        byte[] prefix = [0x81, 0x82, 0x83];
+        var bytes = prefix.Concat(header[..length].ToArray()).ToArray();
+        using var input = new Sf2HeaderProbeStream(bytes, [(prefix.Length, 12)]);
+        input.Position = prefix.Length;
+
+        Assert.Throws<EndOfStreamException>(() =>
+            Sf2InputValidation.Validate(input, TestContext.Current.CancellationToken));
+
+        Assert.Equal(prefix.Length, input.Position);
+        Assert.False(input.WasDisposed);
+        Assert.Equal(0, input.PayloadReadAttempts);
+        Assert.InRange(input.MaximumRead, 0, 12);
+    }
+
+    /// <summary>Physically present child headers cannot cross a smaller declared RIFF or LIST boundary.</summary>
+    /// <param name="parent">The encoded parent whose body ends before its first complete child header.</param>
+    /// <param name="size">The parent size retaining its type but not a complete child header.</param>
+    [Theory]
+    [InlineData("RIFF", 4)]
+    [InlineData("INFO", 5)]
+    public void HeaderOutsideDeclaredParentRemainsInvalidData(string parent, int size)
+    {
+        var bytes = Sf2Writer.Write(Sf2StreamingFixture.Create("minimal"));
+        var headers = Headers(bytes);
+        SetSize(bytes, parent, size);
+        using var input = new Sf2HeaderProbeStream(bytes, headers);
 
         Assert.Throws<InvalidDataException>(() =>
             Sf2InputValidation.Validate(input, TestContext.Current.CancellationToken));
 
         Assert.Equal(0L, input.Position);
         Assert.False(input.WasDisposed);
-        Assert.Equal(0, input.PayloadReadAttempts);
-        Assert.InRange(input.MaximumRead, 0, 12);
+        AssertHeaderOnly(input);
     }
 
     /// <summary>Pre-canceled admission retains the original token and does not inspect a single header.</summary>
@@ -213,23 +237,34 @@ public sealed class Sf2InputValidationTests
         AssertHeaderOnly(input);
     }
 
-    /// <summary>An arbitrary header I/O failure retains its exact identity and restores the borrowed prefixed cursor.</summary>
-    [Fact]
-    public void OriginalReadFailureRetainsIdentityPositionAndBorrowedOwnership()
+    /// <summary>Header I/O and physical EOF failures retain exact identity and restore the borrowed prefixed cursor.</summary>
+    /// <param name="physicalEnd">Whether the read fails with physical EOF instead of another I/O failure.</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void OriginalReadFailureRetainsIdentityPositionAndBorrowedOwnership(bool physicalEnd)
     {
         var bank = Sf2Writer.Write(Sf2StreamingFixture.Create("minimal"));
         byte[] prefix = [0x91, 0x92, 0x93];
-        var original = new IOException("Original SF2 header read failure.");
+        IOException original = physicalEnd
+            ? new EndOfStreamException("Original SF2 header EOF.")
+            : new IOException("Original SF2 header read failure.");
         using var input = new Sf2HeaderProbeStream(prefix.Concat(bank).ToArray(), Headers(bank, prefix.Length));
         input.Position = prefix.Length;
-        input.AfterRead = _ => throw original;
+        input.AfterRead = stream =>
+        {
+            if (stream.ReadCalls == 2) throw original;
+        };
 
-        var failure = Assert.Throws<IOException>(() =>
-            Sf2InputValidation.Validate(input, TestContext.Current.CancellationToken));
+        var failure = physicalEnd
+            ? Assert.Throws<EndOfStreamException>(() =>
+                Sf2InputValidation.Validate(input, TestContext.Current.CancellationToken))
+            : Assert.Throws<IOException>(() =>
+                Sf2InputValidation.Validate(input, TestContext.Current.CancellationToken));
 
         Assert.Same(original, failure);
         Assert.Equal(prefix.Length, input.Position);
-        Assert.Equal(1, input.ReadCalls);
+        Assert.Equal(2, input.ReadCalls);
         Assert.True(input.CanRead);
         Assert.False(input.WasDisposed);
         AssertHeaderOnly(input);

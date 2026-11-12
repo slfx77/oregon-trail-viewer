@@ -43,7 +43,6 @@ public sealed class ExploreWorkspace : IAsyncDisposable
         await _changes.WaitAsync();
         try
         {
-            if (_disposed) return;
             _disposed = true;
             await Session.DisposeAsync();
         }
