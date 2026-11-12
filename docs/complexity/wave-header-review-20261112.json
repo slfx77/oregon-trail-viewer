@@ -1,0 +1,196 @@
+{
+  "schema": "scoped-callable-review-v1",
+  "recordedUtc": "2026-11-12T09:10:01.948487+00:00",
+  "baseCommit": "667bced30fd2037119eb1cf0d750d63839c149ba",
+  "scope": "Bounded OTV manual quality slice, not all production callables or all tests. 106 owned C# files enumerated for regex/floating-point/comment candidate searches; semantic reads are limited to the named callables below. Historical C++ reconstruction and Shared internals excluded.",
+  "status": {
+    "implementation": "Both WaveHeader boundary defects corrected and committed; broader manual obligations remain explicitly open",
+    "build": "Portable Fast49warnings/0errors53.84s; Windows19041 Fast1warning/0errors57.84s",
+    "tests": "78distinct passed/0failed/0skipped:69affectedimage+9headercases",
+    "milestoneClosure": false
+  },
+  "sourceBindings": [
+    {
+      "path": "src/OregonTrailViewer/Core/WaveHeader.cs",
+      "sha256": "78487bf2ecc5edc6cbf75c747dbaf406fca92fad5abc6b312c75e76e6a5e66f8",
+      "bytes": 4458
+    },
+    {
+      "path": "tests/OregonTrailViewer.Tests/Core/RetainedHeaderTests.cs",
+      "sha256": "bc9ffeaf6b2c8068e1b4ade35a39b078de362349872dfe61b7051b1d53bdc76f",
+      "bytes": 5501
+    },
+    {
+      "path": "src/OregonTrailViewer/Core/MidiHeader.cs",
+      "sha256": "a34b4764f4dfea94373b74648f3e0ea1ee22d18c06a9fd27b3b9a6ff609bad68",
+      "bytes": 2405
+    },
+    {
+      "path": "src/OregonTrailViewer/Core/Dls/RiffChunk.cs",
+      "sha256": "fbc83afadb259e3f5b67dc53d67c54eaf2aa8a2a0f9df540b571fdfdeebd4473",
+      "bytes": 16627
+    },
+    {
+      "path": "src/OregonTrailViewer/Core/Playback/MidiPcmSource.cs",
+      "sha256": "a66387fa133a72cee5c2c7ceb3592c09859e3a6c5f61e578dab41722da47b118",
+      "bytes": 3911
+    },
+    {
+      "path": "src/OregonTrailViewer/Core/ScanNode.cs",
+      "sha256": "8c661ba087a45714adbc6b8f8f7f680e0b76dc5ee3098c375fc1749442c9e92f",
+      "bytes": 5627
+    },
+    {
+      "path": "src/OregonTrailViewer/Core/Browsing/OregonAssetSource.cs",
+      "sha256": "0158ad77d5c3ccbfa31094a94a48f50c453da4bfa7965f6f11d3b6915d3db0d1",
+      "bytes": 8660
+    },
+    {
+      "path": "src/OregonTrailViewer/Core/Sf2/Sf2InputValidation.cs",
+      "sha256": "29ab359fe4851ce2f057188161f39d4522313ef16f7eb0fce4678b7a6bea1d1f",
+      "bytes": 8201
+    },
+    {
+      "path": "src/OregonTrailViewer/Core/Dls/DlsArticulation.cs",
+      "sha256": "257b24438c65ff1ab5411a9bdccc8747f3871090ad92e56e8264a72a096e8aab",
+      "bytes": 6268
+    },
+    {
+      "path": "src/OregonTrailViewer/Core/NeResources.cs",
+      "sha256": "c7e1f46aa50721028f4edaf2d4cdec042f46881d243263ecfab9a918ea7d8d96",
+      "bytes": 30276
+    },
+    {
+      "path": "src/OregonTrailViewer/Core/PeResources.cs",
+      "sha256": "6cf0a2d0b7cca914bc8cb1cb7f48911526acf750c4976cccbb51a741becaf43e",
+      "bytes": 26110
+    },
+    {
+      "path": "src/OregonTrailViewer/App/Pages/BatchConverterPage.xaml.cs",
+      "sha256": "ccf8e9c2ccb6ab10ef41df3ac34927951a6c3601e1e7fc40b7911cd6fc294ded",
+      "bytes": 59491
+    },
+    {
+      "path": "src/OregonTrailViewer/App/Pages/BatchConverterPage.Thumbnails.cs",
+      "sha256": "d6627e2745f49abd8d3abadfd8a432da700826fe4d031b2162fde7be05702b51",
+      "bytes": 13822
+    },
+    {
+      "path": "tests/OregonTrailViewer.Tests/Core/WaveHeaderTests.cs",
+      "sha256": "a00a87d65b199ea0ea8d11224a8482eb65ec4f846f43bb3eb0526758c000035b",
+      "bytes": 1550
+    },
+    {
+      "path": "docs/complexity/retirement-adapters-20261023.json",
+      "sha256": "a799dc598f95b7fcb8c7b41000886d08a7a81fad032cc45540a0bacec30fe6dc",
+      "bytes": 7462
+    },
+    {
+      "path": "docs/complexity/ne-audit-metadata-20261022.json",
+      "sha256": "f9fcd59842128eba817b7a59a05f303dab17ead59211fd62ff36815ee535f403",
+      "bytes": 9342
+    }
+  ],
+  "findings": [
+    {
+      "id": "OTV-WAVE-EOF",
+      "source": "src/OregonTrailViewer/Core/WaveHeader.cs",
+      "line": 47,
+      "callable": "WaveHeader.TryRead(Stream,CancellationToken)",
+      "problem": "The strict less-than loop skipped a complete final eight-byte data header with zero sample bytes. A 44-byte PCM WAVE with fmt size16 and data size0 returned null.",
+      "correction": "Allow exactly eight remaining bytes; fixed-header reads still throw/catch on truncation.",
+      "test": "RetainedHeaderTests.EmptyWaveDataAtEndOfInputIsRecognized"
+    },
+    {
+      "id": "OTV-WAVE-FMT-PAD",
+      "source": "src/OregonTrailViewer/Core/WaveHeader.cs",
+      "line": 56,
+      "callable": "WaveHeader.TryRead(Stream,CancellationToken)",
+      "problem": "The fmt branch skipped only its declared extension, leaving the RIFF pad byte unread for odd chunk sizes. The following data tag was therefore parsed one byte early.",
+      "correction": "Skip size-16 plus size%2 using long arithmetic, and include that padding in the input bound check.",
+      "test": "RetainedHeaderTests.OddWaveFormatExtensionSkipsRiffPadding"
+    }
+  ],
+  "obligations": [
+    {
+      "name": "Exact floating-point comparisons",
+      "disposition": "No problematic equality found in the inspected numeric sites. MidiPcmSource compares integer frame counts, not PCM amplitudes; ScanNode.FormatSize uses a >=1024 magnitude boundary; thumbnail scale and scroll fields do not compare computed floats for equality.",
+      "remaining": "A full semantic-symbol census including inferred numeric types and all XAML/third-party bindings has not been performed."
+    },
+    {
+      "name": "Loop-counter correctness",
+      "disposition": "WaveHeader endpoint and fmt cursor defects above repaired. RiffChunk.ReadAll memory/stream loops consume at least an eight-byte header, with invalid ranges rejected; ReadAtExactly shrinks its destination or throws on EOF. NeResourceReader advances eight-byte type headers then twelve-byte names, with truncation sentinel; PeModule.ReadDirectory bounds fixed rows and rejects revisited/deep directories. Sf2InputValidation.ReadList advances eight-byte headers and bounded payloads with parser-specific declared-length behavior preserved. MidiPcmSource.ReadAsync advances integer frames up to4096.",
+      "remaining": "All remaining application loops, including complete DLS/SF2 writers and image decoders, still need their current-source manual disposition."
+    },
+    {
+      "name": "Loop simplification",
+      "disposition": "Retain the inspected binary-parser loops: offsets, cancellation and first-failure behavior are explicit; LINQ conversion would obscure progressive cursor checks. Retain MidiPcmSource interleave loop over bounded spans.",
+      "remaining": "Not a repository-wide LINQ/style sweep."
+    },
+    {
+      "name": "Cognitive complexity",
+      "disposition": "Inspected WaveHeader and Sf2InputValidation methods separate fixed-header admission and format handling. Source retirement and page disposal intentionally maintain ordered failure collection; no opportunistic extraction requested.",
+      "remaining": "Current callable census/nesting assessment and threshold dispositions remain open; reading selected methods is not equivalent to S3776 coverage."
+    },
+    {
+      "name": "Coupling",
+      "disposition": "Inspected OregonAssetSource retains application scan/PE/NE interpretation and uses existing Shared IAssetSource/Borrowed reader contracts; no new cross-layer service introduced.",
+      "remaining": "Whole-application CA1506/dependency graph refresh and threshold dispositions remain open."
+    },
+    {
+      "name": "Commented-out code",
+      "disposition": "Reviewed candidate comments in inspected parser, thumbnail and lifecycle methods describe format offsets, original-game behavior or ownership. Preserve them. The empty colh-count mismatch block in DownloadableSounds documents tolerant behavior but is not active abandoned implementation; no cleanup edit made.",
+      "remaining": "Full manual review of all comment blocks remains open; lexical candidate search alone does not close S125."
+    },
+    {
+      "name": "Regex execution bounds",
+      "disposition": "No Regex or GeneratedRegex references in the106 enumerated owned production C# files. Application adds no regex execution sites in this source scope.",
+      "filesEnumerated": 106,
+      "matchingFiles": [],
+      "remaining": "Shared/dependency regex behavior is outside this application-only slice; its separate existing reviews apply."
+    },
+    {
+      "name": "Retained cancellation and resource ownership",
+      "disposition": "OregonAssetSource links first-scan caller cancellation to source lifetime, retains scan outcome, cancels/drains before releasing captured resources, and preserves retry on failed retirement. RiffChunk retains source cancellation for deferred reads while its caller owns the stream. Page DisposeCoreAsync drains preview/batch/native work, retains unresolved input owners and aggregates failures. Thumbnail retirement joins prior loaders and owns transferred BrowserLease until drain.",
+      "remaining": "No new native/concurrent execution performed. Existing retirement-adapters qualification is historical; all current lifecycle sites and GUI regressions remain separate acceptance."
+    },
+    {
+      "name": "Assertions and test intent",
+      "disposition": "Reviewed WaveHeaderTests (3 cases) and RetainedHeaderTests (now6): expected metadata, cancellation, exact borrowed position, bounded read volume and stream survival are asserted directly. New two cases fail the specific previous cursor conditions.",
+      "remaining": "No whole-test-suite assertion/helper census; no claim that test discovery alone proves behavior."
+    }
+  ],
+  "qualificationPlan": {
+    "newCases": 2,
+    "classes": {
+      "OregonTrailViewer.Tests.Core.WaveHeaderTests": 3,
+      "OregonTrailViewer.Tests.Core.RetainedHeaderTests": 6
+    },
+    "affectedCases": 9,
+    "integration": "Completed in the coherent OTV image/Shared-pin integration batch.",
+    "executed": "Both builds and all78selected cases passed on November12; original prepared review was source-only."
+  },
+  "preservation": {
+    "ownedChanges": [
+      "src/OregonTrailViewer/Core/WaveHeader.cs",
+      "tests/OregonTrailViewer.Tests/Core/RetainedHeaderTests.cs"
+    ],
+    "inheritedUntouched": [
+      "README.md",
+      "docs/compact-navigation.md",
+      "docs/modernization.md",
+      "tools/scripts/test-explore-smoke.ps1"
+    ],
+    "sharedPinMoved": true,
+    "canonicalWorkingRecordOrMailboxChanged": true,
+    "sharedPin": "96076f5dcf7c7b8e4a6f4b0a30dfd96a68476397 qualified; subsequent aa09b4681ecf97c73556b745c62dfd53ffae4c98 changes only documentation/Linux validation wrapper"
+  },
+  "reusedEvidence": [
+    "OTWINRe/docs/complexity/retirement-adapters-20261023.json",
+    "OTWINRe/docs/complexity/ne-audit-metadata-20261022.json",
+    "Multitool.Shared/docs/analyzer-profiles.md"
+  ],
+  "nextAction": "Run root planned coherent OTV batch, commit the two reviewed source paths with the deliberate Shared pin, retain full manual-quality obligations open.",
+  "qualifiedCommit": "b87a693d0fb16696a3d5dccae83e4c29b0538d68",
+  "qualificationEvidence": "C:/dev/Multitool/Multitool.Shared/TestOutput/resume-imagesharp-removal-20261111/nmt-otv-pin-convergence-20261112-results"
+}
