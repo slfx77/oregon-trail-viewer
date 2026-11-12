@@ -192,5 +192,258 @@
   ],
   "nextAction": "Run root planned coherent OTV batch, commit the two reviewed source paths with the deliberate Shared pin, retain full manual-quality obligations open.",
   "qualifiedCommit": "b87a693d0fb16696a3d5dccae83e4c29b0538d68",
-  "qualificationEvidence": "C:/dev/Multitool/Multitool.Shared/TestOutput/resume-imagesharp-removal-20261111/nmt-otv-pin-convergence-20261112-results"
+  "qualificationEvidence": "C:/dev/Multitool/Multitool.Shared/TestOutput/resume-imagesharp-removal-20261111/nmt-otv-pin-convergence-20261112-results",
+  "additionalSlices": [
+    {
+      "id": "OTV-DLS-SF2-BOUNDS-20261112",
+      "recordedUtc": "2026-11-12T10:01:03.372603+00:00",
+      "baseCommit": "4a6e03a23e83c226efad9b2bbf01f89d5ba8febb",
+      "scope": "Bounded source review of the named DLS/SF2 serialization and MIDI callables below. No new repository census, SDK, GUI, WSL or native execution. Historical top-level WAVE acceptance is unchanged. This does not close all production callables, all DLS fidelity or M6.",
+      "status": {
+        "implementation": "Three demonstrated boundary defects corrected; six owned source/test paths qualified",
+        "build": "Portable Fast49warnings/0errors1m02.42s; Windows19041 Fast1warning/0errors1m09.97s",
+        "tests": "85distinct passed/0failed/0skipped, including26new cases; duration3.522s",
+        "milestoneClosure": false
+      },
+      "sourceBindings": [
+        {
+          "path": "src/OregonTrailViewer/Core/Sf2/Sf2Writer.cs",
+          "sha256": "3959ff44c1857996e67bc1ac8e7380f7bd98e8032bac1e6e176b999e4e8eec75",
+          "bytes": 21556
+        },
+        {
+          "path": "src/OregonTrailViewer/Core/Sf2/Sf2Model.cs",
+          "sha256": "a6037996d3540549244c64b0c0a52f55d69b2b0061e3086a94c16dd9e1c93dfb",
+          "bytes": 4419
+        },
+        {
+          "path": "src/OregonTrailViewer/Core/Dls/DlsToSf2Converter.cs",
+          "sha256": "853cb2adfd1d1b860736057dc02c78180be947f1e375ff938aa852ad0c4b320d",
+          "bytes": 16856
+        },
+        {
+          "path": "src/OregonTrailViewer/Core/Dls/DlsSample.cs",
+          "sha256": "041de777ad6328092ea943af4b6fd25da65c86fabde69301d58a9c76ec6d2472",
+          "bytes": 13538
+        },
+        {
+          "path": "src/OregonTrailViewer/Core/Converters/MidiToWavConverter.cs",
+          "sha256": "05f2e4923fd39a5dc1316c58764f9437ed99196319f422051ad5ad54e067bf4f",
+          "bytes": 11423
+        },
+        {
+          "path": "src/OregonTrailViewer/Core/Playback/MidiPcmSource.cs",
+          "sha256": "a66387fa133a72cee5c2c7ceb3592c09859e3a6c5f61e578dab41722da47b118",
+          "bytes": 3911
+        },
+        {
+          "path": "src/OregonTrailViewer/Core/Playback/ScanMidiPreparation.cs",
+          "sha256": "0f7221655acd260fb97dfd5f502fcbf85ef0f03d4aa9b2aaa3c2e001df20c108",
+          "bytes": 1456
+        },
+        {
+          "path": "src/OregonTrailViewer/Core/Playback/MidiSynthesisInput.cs",
+          "sha256": "66d9c344fd524d9f498291f20016fb78b6004446cf4755ef1e638ace6bd1d2bb",
+          "bytes": 8215
+        },
+        {
+          "path": "src/OregonTrailViewer/Core/Playback/MidiSoundBank.cs",
+          "sha256": "807596943f8154acba9877f5d33f4cff2526a227ee355fb0c714ac23cccf7777",
+          "bytes": 10108
+        },
+        {
+          "path": "src/OregonTrailViewer/Core/Playback/OregonMidiDecoderProvider.cs",
+          "sha256": "14d5988ab0c18322b31596b2d3dd8840c582a0aaa83ae7fb825e841b695037b1",
+          "bytes": 5542
+        },
+        {
+          "path": "src/OregonTrailViewer/Core/SoundFontCache.cs",
+          "sha256": "1252c86afff19f5e6d6a9f7bfe55ef3d0431ceb09959e3ccb35778f27d308252",
+          "bytes": 10275
+        },
+        {
+          "path": "src/OregonTrailViewer/App/Pages/BatchConverterPage.Midi.cs",
+          "sha256": "3d54eb4de9e261ae15d6d4806571d7d0ab8e01411d14f81562b92cfb182b3765",
+          "bytes": 4386
+        },
+        {
+          "path": "tests/OregonTrailViewer.Tests/Core/Sf2WriterTests.cs",
+          "sha256": "6daae11d264d355f70e74ea5579bd9ac2ca5edd975b09e9d97dd729b822cd6dd",
+          "bytes": 7198
+        },
+        {
+          "path": "tests/OregonTrailViewer.Tests/Core/Sf2StreamingTests.cs",
+          "sha256": "62ee9c351ccba05909bdb3c30f6f55c505e44c8bc3d08ca0f87db51151179dc8",
+          "bytes": 11970
+        },
+        {
+          "path": "tests/OregonTrailViewer.Tests/Core/DlsPcmAdmissionTests.cs",
+          "sha256": "eec2063004e6e19900c0fb0abe3162723acc421867760f47f13443fcd3e10728",
+          "bytes": 16482
+        },
+        {
+          "path": "tests/OregonTrailViewer.Tests/Core/DlsCancellationTests.cs",
+          "sha256": "f27aa2687a8c78f73d21f72f7560415a065d5adf83d5dfaf6b55e9ed544252f6",
+          "bytes": 15547
+        }
+      ],
+      "findings": [
+        {
+          "id": "OTV-SF2-INDEX-WRAP",
+          "sources": [
+            "src/OregonTrailViewer/Core/Sf2/Sf2Writer.cs",
+            "src/OregonTrailViewer/Core/Dls/DlsToSf2Converter.cs"
+          ],
+          "callables": [
+            "Sf2Writer.WritePdtaListContents",
+            "Sf2Writer.TableIndex",
+            "DlsToSf2Converter.CreateModel",
+            "DlsToSf2Converter.ConvertRegion"
+          ],
+          "problem": "Unchecked ushort narrowing wrapped preset/instrument bag and generator references at 65,536; DLS sample and instrument identifiers also narrowed without admission.",
+          "correction": "Reject unrepresentable table indices and DLS identifiers with InvalidDataException before narrowing. Permit 65,535 preceding bag/generator records and terminal index 65,535. Sample/instrument identifiers themselves retain the representable 65,535 value.",
+          "tests": [
+            "Sf2WriterTests.TableIndicesKeepTerminalBoundaryWithoutWrapping (8 cases)",
+            "DlsPcmAdmissionTests.SampleIdentifiersPreserveUnsignedBoundaryWithoutWrapping (2 cases)"
+          ],
+          "status": "Implemented; qualification pending"
+        },
+        {
+          "id": "OTV-SF2-LOOP-OFFSET-WRAP",
+          "source": "src/OregonTrailViewer/Core/Sf2/Sf2Writer.cs",
+          "callable": "Sf2Writer.WritePdtaListContents",
+          "problem": "Adding uint relative loop points to a nonzero sample start overflowed before Math.Clamp. A second two-word sample at word 48 with EndLoop=uint.MaxValue incorrectly clamped its loop end to 48 instead of 50.",
+          "correction": "Add loop offsets using ulong, clamp against the measured sample extent, then narrow the bounded result to uint.",
+          "tests": [
+            "Sf2WriterTests.SecondSampleLoopBoundsClampBeforeUnsignedOverflow (2 cases)"
+          ],
+          "status": "Implemented; qualification pending"
+        },
+        {
+          "id": "OTV-DLS-WSMP-HEADER-EXTENT",
+          "source": "src/OregonTrailViewer/Core/Dls/DlsSample.cs",
+          "callable": "DlsWaveSample.Read(RiffChunk,CancellationToken)",
+          "problem": "The unsigned header extent was narrowed before validation. Short extents could reinterpret header bytes as a loop; large extents could wrap the offset or its offset+16 bounds expression.",
+          "correction": "Require cbSize between 20 and the actual chunk length before narrowing. Check remaining length by subtraction before each 16-byte loop. Preserve valid header extensions, exact-end headers and incomplete advertised loop tails.",
+          "tests": [
+            "DlsCancellationTests.WaveSampleRejectsHeaderExtentBeforeNarrowing (10 cases)",
+            "DlsCancellationTests.WaveSampleHeaderExtensionsPreserveCompleteLoopsAndPartialTail (2 cases)",
+            "DlsCancellationTests.WaveSampleAcceptsHeaderEndingAtChunkBoundary (2 cases)"
+          ],
+          "status": "Implemented; qualification pending"
+        }
+      ],
+      "dispositions": [
+        {
+          "name": "Binary layout and loop termination",
+          "callables": [
+            "Sf2Writer.Prepare",
+            "Sf2Writer.MeasureSamples",
+            "Sf2Writer.WritePrepared",
+            "Sf2Writer.WriteBounded",
+            "Sf2Writer.WriteInfoListContents",
+            "Sf2Writer.WritePdtaListContents",
+            "Sf2Writer.WriteMetadataBytes",
+            "DlsToSf2Converter.CreateModel",
+            "DlsToSf2Converter.ConvertInstrument",
+            "DlsToSf2Converter.ApplyArticulation",
+            "DlsToSf2Converter.ToSigned16BitPcm",
+            "DlsToSf2Converter.MoveSampleIdLast",
+            "DlsWaveSample.Read(RiffChunk,CancellationToken)"
+          ],
+          "disposition": "The three findings above required changes. Retain finite model-record loops and monotonically shortened write spans. Sample and RIFF totals use existing checked wide arithmetic; cancellation is checked between records and bounded writes. Eight-bit expansion checks cancellation every 32 KiB of source input. Existing complete metadata/sample allocations are not claimed to be bounded decoded-memory streaming."
+        },
+        {
+          "name": "Remaining inspected MIDI loops",
+          "callables": [
+            "MidiSynthesisInput.HashCompleteAsync",
+            "MidiPcmSource.ReadAsync",
+            "OregonMidiDecoderProvider.PrepareAsync",
+            "SoundFontCache.GetOrCreate(Action<DownloadableSounds,Stream,CancellationToken>,CancellationToken)"
+          ],
+          "disposition": "Retain these loops. Hashing reduces remaining bytes by at most 64 KiB per exact read and returns its pooled buffer in finally. PCM interleaving advances at most 4,096 frames. Provider retry awaits canceled sibling preparation to drain, clears only the matching cached task, and exits on own cancellation or uncanceled failure. Cache lock admission uses timed Monitor.TryEnter with cancellation between waits and releases only an acquired lock."
+        },
+        {
+          "name": "Exact floating equality",
+          "callables": [
+            "DlsToSf2Converter.ScaleForDestination",
+            "DlsToSf2Converter.ConvertRegion",
+            "MidiPcmSource.ReadAsync",
+            "MidiSynthesisInput constructor",
+            "MidiToWavConverter.ConvertCore",
+            "BatchConverterPage.ApplyMidiBankAsync"
+          ],
+          "disposition": "No problematic computed floating-point equality found in these named sites. Gain conversion uses clamped double arithmetic; tuning comparisons use integer values. MIDI frame extents are checked integer conversions, and bank-option equality compares an immutable record of paths. This is not a full semantic-symbol census."
+        },
+        {
+          "name": "Borrowed output, cancellation and ownership",
+          "callables": [
+            "Sf2Writer.Write(SoundFont2,Stream,CancellationToken)",
+            "DlsToSf2Converter.Convert(DownloadableSounds,Stream,CancellationToken)",
+            "MidiToWavConverter.ReadMidi",
+            "MidiToWavConverter.PublishWave",
+            "MidiToWavConverter.WriteWave",
+            "ScanMidiPreparation.PrepareAsync",
+            "MidiSynthesisInput.LoadAsync",
+            "MidiSynthesisInput.OpenSourceAsync",
+            "MidiSoundBank.Load",
+            "MidiSoundBank.Capture",
+            "MidiSoundBank.Parse",
+            "MidiSoundBank.RetireFailedSnapshot",
+            "OregonMidiDecoderProvider.TryOpenAsync",
+            "SoundFontCache.ConvertDlsToSf2"
+          ],
+          "disposition": "No additional ownership change justified in this source slice. Public SF2 metadata preparation precedes destination writes, so index rejection preserves its existing prefix. Internal PDTA scratch output can retain a partial prefix, and ordinary destination failure/cancellation still belongs to the caller. MIDI paths retain independent synthesis cursors, stage publication and captured inputs; failed snapshot retirement remains attached to its failure. No fresh runtime or concurrency acceptance is claimed."
+        },
+        {
+          "name": "Complexity and test intent",
+          "callables": [
+            "Sf2Writer.WritePdtaListContents",
+            "DlsToSf2Converter.ConvertRegion",
+            "DlsToSf2Converter.ApplyArticulation",
+            "Sf2InstrumentZone.SetGenerator",
+            "Sf2PresetZone.SetInstrument",
+            "MidiToWavConverter.PublishWave"
+          ],
+          "disposition": "No broad extraction or LINQ rewrite. Preserve explicit table ordering, final SampleId placement, cancellation and publication failure policy. One local TableIndex helper centralizes identical unsigned bounds checks. New assertions inspect literal binary field offsets, unchanged output prefixes and exact boundary behavior; shared tiny fixture records avoid large PCM payloads. Existing predecessor hashes and borrowed-stream tests remain relevant regression checks, not proof of new cases before execution."
+        }
+      ],
+      "qualificationPlan": {
+        "newCases": 26,
+        "affectedCases": 85,
+        "classes": {
+          "OregonTrailViewer.Tests.Core.Sf2WriterTests": 12,
+          "OregonTrailViewer.Tests.Core.Sf2StreamingTests": 15,
+          "OregonTrailViewer.Tests.Core.DlsPcmAdmissionTests": 38,
+          "OregonTrailViewer.Tests.Core.DlsCancellationTests": 20
+        },
+        "filter": "FullyQualifiedName~Sf2WriterTests|FullyQualifiedName~Sf2StreamingTests|FullyQualifiedName~DlsPcmAdmissionTests|FullyQualifiedName~DlsCancellationTests",
+        "executed": true,
+        "staticCheck": "git diff --check passed; no SDK command executed by the reviewer",
+        "nextAction": "Checkpoint these six qualified source/test paths and this review; continue scheduled source-only Linux qualification.",
+        "evidence": "TestOutput/sf2-dls-bounds-20261112/qualification-r1"
+      },
+      "preservation": {
+        "ownedChanges": [
+          "src/OregonTrailViewer/Core/Sf2/Sf2Writer.cs",
+          "src/OregonTrailViewer/Core/Dls/DlsToSf2Converter.cs",
+          "src/OregonTrailViewer/Core/Dls/DlsSample.cs",
+          "tests/OregonTrailViewer.Tests/Core/Sf2WriterTests.cs",
+          "tests/OregonTrailViewer.Tests/Core/DlsPcmAdmissionTests.cs",
+          "tests/OregonTrailViewer.Tests/Core/DlsCancellationTests.cs"
+        ],
+        "reviewRecord": "docs/complexity/wave-header-review-20261112.json",
+        "inheritedUntouched": [
+          "README.md",
+          "docs/compact-navigation.md",
+          "docs/modernization.md",
+          "tools/scripts/test-explore-smoke.ps1"
+        ],
+        "sharedPin": "aa09b4681ecf97c73556b745c62dfd53ffae4c98",
+        "sharedPinMoved": false,
+        "canonicalWorkingRecordOrMailboxChanged": false
+      },
+      "remaining": "Current full callable/nesting/threshold reviews, image-decoder loops, required dependency/duplication/documentation/performance obligations and integrated acceptance remain open. No full M6 closure."
+    }
+  ]
 }

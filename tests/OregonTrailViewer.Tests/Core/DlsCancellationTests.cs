@@ -128,6 +128,70 @@ public sealed class DlsCancellationTests
 #pragma warning restore xUnit1051
     }
 
+    /// <summary>Malformed header extents cannot become loop offsets, including when no loops are advertised.</summary>
+    /// <param name="headerBytes">The invalid unsigned extent encoded in a twenty-byte chunk.</param>
+    /// <param name="loopCount">Whether the malformed header also advertises a loop.</param>
+    [Theory]
+    [InlineData(0u, 0u)]
+    [InlineData(0u, 1u)]
+    [InlineData(19u, 0u)]
+    [InlineData(19u, 1u)]
+    [InlineData(21u, 0u)]
+    [InlineData(21u, 1u)]
+    [InlineData(2147483647u, 0u)]
+    [InlineData(2147483647u, 1u)]
+    [InlineData(uint.MaxValue, 0u)]
+    [InlineData(uint.MaxValue, 1u)]
+    public void WaveSampleRejectsHeaderExtentBeforeNarrowing(uint headerBytes, uint loopCount)
+    {
+        var bytes = new byte[20];
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes, headerBytes);
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(16), loopCount);
+        var chunk = new RiffChunk("wsmp", bytes);
+
+        Assert.Throws<InvalidDataException>(() => DlsWaveSample.Read(chunk, TestContext.Current.CancellationToken));
+#pragma warning disable xUnit1051 // Both public overloads must reject the same malformed header extent.
+        Assert.Throws<InvalidDataException>(() => DlsWaveSample.Read(chunk));
+#pragma warning restore xUnit1051
+    }
+
+    /// <summary>Valid header extensions retain complete loops and stop at an incomplete advertised tail.</summary>
+    /// <param name="headerBytes">The original or extended header extent.</param>
+    [Theory]
+    [InlineData(20)]
+    [InlineData(24)]
+    public void WaveSampleHeaderExtensionsPreserveCompleteLoopsAndPartialTail(int headerBytes)
+    {
+        var original = LoopPayload();
+        var bytes = new byte[original.Length + headerBytes - 20];
+        original.AsSpan(0, 20).CopyTo(bytes);
+        original.AsSpan(20).CopyTo(bytes.AsSpan(headerBytes));
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes, (uint)headerBytes);
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(16), uint.MaxValue);
+
+        var sample = DlsWaveSample.Read(new RiffChunk("wsmp", bytes), TestContext.Current.CancellationToken);
+
+        AssertLoops(sample);
+    }
+
+    /// <summary>A valid header may consume the complete chunk while an advertised loop remains truncated.</summary>
+    /// <param name="headerBytes">The complete original or extended header.</param>
+    [Theory]
+    [InlineData(20)]
+    [InlineData(24)]
+    public void WaveSampleAcceptsHeaderEndingAtChunkBoundary(int headerBytes)
+    {
+        var bytes = new byte[headerBytes];
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes, (uint)headerBytes);
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), 60);
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(16), 1);
+
+        var sample = DlsWaveSample.Read(new RiffChunk("wsmp", bytes), TestContext.Current.CancellationToken);
+
+        Assert.Equal(60, sample.UnityNote);
+        Assert.Empty(sample.Loops);
+    }
+
     /// <summary>Calibrates a small successful walk, cancels each actual span acquisition, and retries without a canceled token.</summary>
     /// <typeparam name="T">The parser's reference result, which must never be published after cancellation.</typeparam>
     /// <param name="memory">The caller-owned input and synchronous cancellation boundary.</param>
