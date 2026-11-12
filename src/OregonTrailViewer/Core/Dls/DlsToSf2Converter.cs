@@ -18,7 +18,7 @@ public static class DlsToSf2Converter
     /// <param name="dls">The borrowed sample, instrument and articulation model.</param>
     /// <returns>The serialized SoundFont with the existing PCM and generator mappings.</returns>
     /// <exception cref="NotSupportedException">A sample declares an unimplemented format or sample width.</exception>
-    /// <exception cref="InvalidDataException">A sample rate or complete-frame extent is invalid.</exception>
+    /// <exception cref="InvalidDataException">A sample rate or complete-frame extent is invalid, or an identifier exceeds the SoundFont field.</exception>
     public static byte[] Convert(DownloadableSounds dls)
     {
         ArgumentNullException.ThrowIfNull(dls);
@@ -34,7 +34,7 @@ public static class DlsToSf2Converter
     /// A failed write may leave a partial prefix in the caller-owned destination.
     /// </remarks>
     /// <exception cref="NotSupportedException">A sample declares an unimplemented format or sample width.</exception>
-    /// <exception cref="InvalidDataException">A sample rate or complete-frame extent is invalid.</exception>
+    /// <exception cref="InvalidDataException">A sample rate or complete-frame extent is invalid, or an identifier exceeds the SoundFont field.</exception>
     public static void Convert(DownloadableSounds dls, Stream destination, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(dls);
@@ -68,15 +68,17 @@ public static class DlsToSf2Converter
         foreach (var dlsInstrument in dls.Instruments)
         {
             token.ThrowIfCancellationRequested();
+            var instrumentIndex = sf2.Instruments.Count;
+            if (instrumentIndex > ushort.MaxValue)
+                throw new InvalidDataException("The DLS instrument identifier exceeds the SoundFont unsigned sixteen-bit limit.");
             var (instrument, preset) = ConvertInstrument(dlsInstrument, dls.Samples, token);
             sf2.Instruments.Add(instrument);
 
             // Point the preset zone at the SF2 instrument we just added.
-            var instrumentIndex = (ushort)(sf2.Instruments.Count - 1);
             foreach (var presetZone in preset.Zones)
             {
                 token.ThrowIfCancellationRequested();
-                presetZone.SetInstrument(instrumentIndex);
+                presetZone.SetInstrument((ushort)instrumentIndex);
             }
 
             sf2.Presets.Add(preset);
@@ -153,6 +155,8 @@ public static class DlsToSf2Converter
         zone.SetVelocityRange(region.VelocityRange.Min, region.VelocityRange.Max);
 
         var sampleIndex = region.WaveLink.TableIndex;
+        if ((uint)sampleIndex > ushort.MaxValue)
+            throw new InvalidDataException("The DLS sample identifier exceeds the SoundFont unsigned sixteen-bit limit.");
         var referencedSample = samples[sampleIndex];
 
         // Per-region wsmp overrides. Only emit generators where the region

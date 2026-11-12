@@ -18,6 +18,7 @@ public static class Sf2Writer
     /// <param name="soundFont">The sample and metadata model, which must remain unchanged during serialization.</param>
     /// <returns>The complete RIFF SoundFont bytes.</returns>
     /// <exception cref="ArgumentNullException">The model is null.</exception>
+    /// <exception cref="InvalidDataException">A preset or instrument table index exceeds its unsigned sixteen-bit field.</exception>
     /// <exception cref="OverflowException">The result cannot fit a RIFF size field or a managed byte array.</exception>
     public static byte[] Write(SoundFont2 soundFont)
     {
@@ -34,6 +35,7 @@ public static class Sf2Writer
     /// <param name="cancellationToken">Cancellation checked during layout preparation and before each bounded write.</param>
     /// <exception cref="ArgumentNullException">The model or destination is null.</exception>
     /// <exception cref="ArgumentException">The destination is not writable or sample extents cannot fit the declared layout.</exception>
+    /// <exception cref="InvalidDataException">A preset or instrument table index exceeds its unsigned sixteen-bit field.</exception>
     /// <exception cref="OverflowException">The bank exceeds RIFF's unsigned size fields.</exception>
     /// <exception cref="OperationCanceledException">The caller canceled; output can contain an incomplete prefix.</exception>
     /// <remarks>
@@ -237,11 +239,11 @@ public static class Sf2Writer
         foreach (var preset in soundFont.Presets)
         {
             token.ThrowIfCancellationRequested();
-            phdr.Add((preset.Name, preset.Program, preset.Bank, (ushort)pbag.Count));
+            phdr.Add((preset.Name, preset.Program, preset.Bank, TableIndex(pbag.Count)));
             foreach (var zone in preset.Zones)
             {
                 token.ThrowIfCancellationRequested();
-                pbag.Add(((ushort)pgen.Count, 0));
+                pbag.Add((TableIndex(pgen.Count), 0));
                 foreach (var gen in zone.Generators)
                 {
                     token.ThrowIfCancellationRequested();
@@ -251,8 +253,8 @@ public static class Sf2Writer
         }
 
         // Terminal entries
-        phdr.Add(("EOP", 0, 0, (ushort)pbag.Count));
-        pbag.Add(((ushort)pgen.Count, 0));
+        phdr.Add(("EOP", 0, 0, TableIndex(pbag.Count)));
+        pbag.Add((TableIndex(pgen.Count), 0));
         pgen.Add(new Sf2GenEntry(0, 0));
 
         WriteChunk(writer, "phdr", (uint)(phdr.Count * 38), w =>
@@ -301,11 +303,11 @@ public static class Sf2Writer
         foreach (var instrument in soundFont.Instruments)
         {
             token.ThrowIfCancellationRequested();
-            inst.Add((instrument.Name, (ushort)ibag.Count));
+            inst.Add((instrument.Name, TableIndex(ibag.Count)));
             foreach (var zone in instrument.Zones)
             {
                 token.ThrowIfCancellationRequested();
-                ibag.Add(((ushort)igen.Count, 0));
+                ibag.Add((TableIndex(igen.Count), 0));
                 foreach (var gen in zone.Generators)
                 {
                     token.ThrowIfCancellationRequested();
@@ -314,8 +316,8 @@ public static class Sf2Writer
             }
         }
 
-        inst.Add(("EOI", (ushort)ibag.Count));
-        ibag.Add(((ushort)igen.Count, 0));
+        inst.Add(("EOI", TableIndex(ibag.Count)));
+        ibag.Add((TableIndex(igen.Count), 0));
         igen.Add(new Sf2GenEntry(0, 0));
 
         WriteChunk(writer, "inst", (uint)(inst.Count * 22), w =>
@@ -363,8 +365,8 @@ public static class Sf2Writer
                 WriteFixedString(w, sample.Name, 20, token);
                 w.Write(start);
                 w.Write(end);
-                var loopStart = Math.Clamp(sample.StartLoop + start, start, end);
-                var loopEnd = Math.Clamp(sample.EndLoop + start, start, end);
+                var loopStart = (uint)Math.Clamp((ulong)sample.StartLoop + start, start, end);
+                var loopEnd = (uint)Math.Clamp((ulong)sample.EndLoop + start, start, end);
                 w.Write(loopStart);
                 w.Write(loopEnd);
                 w.Write(sample.SampleRate);
@@ -389,6 +391,17 @@ public static class Sf2Writer
         }, token);
 
         token.ThrowIfCancellationRequested();
+    }
+
+    /// <summary>Preserves the final representable table index, including the terminal record, without narrowing overflow.</summary>
+    /// <param name="index">The number of records preceding the referenced record.</param>
+    /// <returns>The exact unsigned sixteen-bit table index.</returns>
+    /// <exception cref="InvalidDataException">The table cannot represent the requested record index.</exception>
+    private static ushort TableIndex(int index)
+    {
+        if ((uint)index > ushort.MaxValue)
+            throw new InvalidDataException("A SoundFont table index exceeds the unsigned sixteen-bit limit.");
+        return (ushort)index;
     }
 
     private static void WriteChunk(BinaryWriter writer, string header, uint size, Action<BinaryWriter> body, CancellationToken token)

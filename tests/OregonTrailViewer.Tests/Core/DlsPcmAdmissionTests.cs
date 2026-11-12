@@ -169,6 +169,47 @@ public sealed class DlsPcmAdmissionTests
         Assert.Equal(0L, output.Length);
     }
 
+    /// <summary>DLS sample references preserve the highest SF2 identifier and reject the first unrepresentable one.</summary>
+    /// <param name="sampleIndex">The valid DLS wave-table position to convert.</param>
+    [Theory]
+    [InlineData(65535)]
+    [InlineData(65536)]
+    public void SampleIdentifiersPreserveUnsignedBoundaryWithoutWrapping(int sampleIndex)
+    {
+        var sample = new DlsSample { BytesPerSample = 2, SampleRate = 44100 };
+        var model = new DownloadableSounds();
+        model.Samples.AddRange(Enumerable.Repeat(sample, sampleIndex + 1));
+        var instrument = new DlsInstrument();
+        instrument.Regions.Add(new DlsRegion
+        {
+            WaveLink = new DlsWaveLink { TableIndex = sampleIndex },
+            WaveSample = sample.WaveSample
+        });
+        model.Instruments.Add(instrument);
+        byte[] prefix = [0xCA, 0xFE];
+        using var output = new BorrowedWriteTestStream(prefix);
+
+        if (sampleIndex == 65536)
+        {
+            Assert.Throws<InvalidDataException>(() => DlsToSf2Converter.Convert(model, output, TestContext.Current.CancellationToken));
+            Assert.Throws<InvalidDataException>(() => DlsToSf2Converter.Convert(model));
+            Assert.Equal(prefix, output.ToArray());
+            Assert.Equal(0, output.MaximumWrite);
+        }
+        else
+        {
+            DlsToSf2Converter.Convert(model, output, TestContext.Current.CancellationToken);
+            var bytes = output.ToArray();
+            var chunk = bytes.AsSpan().IndexOf("igen"u8);
+            Assert.True(chunk >= prefix.Length + 12);
+            // Key and velocity ranges occupy the first two four-byte generators.
+            Assert.Equal((ushort)53, BinaryPrimitives.ReadUInt16LittleEndian(bytes.AsSpan(chunk + 16)));
+            Assert.Equal(ushort.MaxValue, BinaryPrimitives.ReadUInt16LittleEndian(bytes.AsSpan(chunk + 18)));
+        }
+        Assert.False(output.WasDisposed);
+        Assert.Equal(0, output.FlushCalls);
+    }
+
     /// <summary>Admission adds no arbitrary rate ceiling and accepts empty complete-frame payloads.</summary>
     /// <param name="bitsPerSample">The supported encoded PCM width.</param>
     [Theory]

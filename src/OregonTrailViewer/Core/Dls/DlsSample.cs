@@ -185,12 +185,14 @@ public sealed class DlsWaveSample
     /// <summary>Reads the original wave defaults and complete loop records from a wsmp chunk.</summary>
     /// <param name="wsmp">The borrowed wave-sample metadata chunk.</param>
     /// <returns>The defaults and loops, preserving tolerant truncated-loop handling.</returns>
+    /// <exception cref="InvalidDataException">The chunk or its declared header extent is invalid.</exception>
     public static DlsWaveSample Read(RiffChunk wsmp) => Read(wsmp, default);
 
     /// <summary>Reads wave defaults with cancellation before each loop and result publication.</summary>
     /// <param name="wsmp">The borrowed wave-sample metadata chunk.</param>
     /// <param name="cancellationToken">Cancellation for header and loop parsing.</param>
     /// <returns>The defaults and complete loops in their original order.</returns>
+    /// <exception cref="InvalidDataException">The chunk or its declared header extent is invalid.</exception>
     public static DlsWaveSample Read(RiffChunk wsmp, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -208,6 +210,10 @@ public sealed class DlsWaveSample
 
         var result = new DlsWaveSample();
         var cbSize = BinaryPrimitives.ReadUInt32LittleEndian(span[..4]);
+        if (cbSize < 20 || cbSize > (uint)span.Length)
+        {
+            throw new InvalidDataException("The wsmp header extent is outside its chunk.");
+        }
         result.UnityNote = BinaryPrimitives.ReadUInt16LittleEndian(span[4..6]);
         result.FineTune = BinaryPrimitives.ReadInt16LittleEndian(span[6..8]);
         result.Gain = BinaryPrimitives.ReadInt32LittleEndian(span[8..12]);
@@ -218,7 +224,7 @@ public sealed class DlsWaveSample
         for (var i = 0; i < loopCount; i++)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (offset + 16 > span.Length)
+            if (span.Length - offset < 16)
             {
                 break;
             }
