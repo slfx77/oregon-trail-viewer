@@ -229,12 +229,15 @@ public sealed partial class BatchConverterPage
         {
             var audio = producer.InspectAudio(node, cancellationToken);
             if (audio is not null) return new ThumbnailContent(null, mediaMetadata: audio);
-            var image = producer.ProduceImage(node, pixels, cancellationToken);
-            return image is not null ? new ThumbnailContent(image) : null;
-        }
-        catch (SixLabors.ImageSharp.ImageFormatException error)
-        {
-            throw new InvalidDataException("The image could not be decoded for its thumbnail.", error);
+            try
+            {
+                var image = producer.ProduceImage(node, pixels, cancellationToken);
+                return image is not null ? new ThumbnailContent(image) : null;
+            }
+            catch (InvalidDataException error)
+            {
+                throw new InvalidDataException("The image could not be decoded for its thumbnail.", error);
+            }
         }
         catch (NotSupportedException error)
         {

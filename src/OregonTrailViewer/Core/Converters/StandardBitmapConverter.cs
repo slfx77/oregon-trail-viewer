@@ -1,7 +1,5 @@
 using System.Buffers.Binary;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.PixelFormats;
-using Slfx77.Multitool.Media.Images;
+using Slfx77.Multitool.Core.Operations;
 
 namespace OregonTrailViewer.Core.Converters;
 
@@ -10,7 +8,7 @@ namespace OregonTrailViewer.Core.Converters;
 ///     Unlike the game's custom paletted RT_RCDATA format, RT_BITMAP bodies
 ///     are well-formed BITMAPINFOHEADER + palette + pixels with no header
 ///     quirks — we prepend the 14-byte BITMAPFILEHEADER that <c>.bmp</c>
-///     files carry on disk and hand the result to ImageSharp's decoder.
+///     files carry on disk and hand the result to the shared complete-image decoder.
 /// </summary>
 public static class StandardBitmapConverter
 {
@@ -35,7 +33,7 @@ public static class StandardBitmapConverter
 
         try
         {
-            using var image = RenderImage(node, cancellationToken);
+            var image = PrepareImage(node, cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
             var container = OutputPathNames.ContainerKey(node.FilePath);
             var outDir = Path.Combine(outputRoot, "images", container);
@@ -44,7 +42,11 @@ public static class StandardBitmapConverter
                 $"dib_{node.ResourceNameId:x4}.png");
 
             cancellationToken.ThrowIfCancellationRequested();
-            PngExporter.WriteImage(image, outPath, cancellationToken);
+            StagedStreamExport.WriteGeneratedAsync(outPath, (destination, token) =>
+            {
+                image.RenderToPngStream(destination, token);
+                return Task.CompletedTask;
+            }, overwrite: true, cancellationToken: cancellationToken).GetAwaiter().GetResult();
             cancellationToken.ThrowIfCancellationRequested();
             return ConversionResult.Ok(node, outPath);
         }
@@ -73,18 +75,11 @@ public static class StandardBitmapConverter
             throw new InvalidOperationException("Not a standard bitmap");
         }
 
-        using var image = RenderImage(node, cancellationToken);
+        var image = PrepareImage(node, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
-        PngExporter.WriteImage(image, destination, cancellationToken);
+        image.RenderToPngStream(destination, cancellationToken);
         cancellationToken.ThrowIfCancellationRequested();
     }
-
-    /// <summary>Decodes the captured resource with the original renderer without computing a cache digest.</summary>
-    /// <param name="node">The original resource identity and decoding metadata.</param>
-    /// <param name="cancellationToken">Cancels resource preparation and checks around synchronous image decoding.</param>
-    /// <returns>The caller-owned decoded image.</returns>
-    private static Image<Rgba32> RenderImage(ScanNode node, CancellationToken cancellationToken) =>
-        PrepareImage(node, cancellationToken).Render(cancellationToken);
 
     /// <summary>Captures the selected DIB with its original synthesized BMP file header before releasing the module.</summary>
     /// <param name="node">The original bitmap resource identity and preferred language.</param>

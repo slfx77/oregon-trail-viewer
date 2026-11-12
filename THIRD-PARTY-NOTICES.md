@@ -49,8 +49,9 @@ limitations under the License.
 
 ## SixLabors.ImageSharp
 
-Managed image processing library. Used to convert loose BMP files and
-extracted PE bitmap descriptors into PNG.
+Test-only comparison oracle for image conversion and source-retention checks.
+It is not referenced by the application or asset-audit tool. Production BMP and
+PNG conversion uses Multitool.Shared; its dependency notices accompany those outputs.
 
 - Upstream: https://github.com/SixLabors/ImageSharp
 - License: Six Labors Split License (Apache-2.0 for non-commercial and

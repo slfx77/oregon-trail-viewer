@@ -5,7 +5,6 @@ using System.Runtime.ExceptionServices;
 using System.Text;
 using OregonTrailViewer.Core;
 using OregonTrailViewer.Core.Converters;
-using SixLabors.ImageSharp.PixelFormats;
 using Slfx77.Multitool.Core.IO;
 using Slfx77.Multitool.Media.Images;
 
@@ -342,7 +341,7 @@ internal static class Program
         foreach (var language in candidates.GroupBy(r => r.Language))
         {
             using var view = language.Key.HasId ? new LanguageResourceContainer(module, language.Key.Id) : null;
-            IReadOnlyList<Rgb24>? palette = null;
+            IReadOnlyList<PaletteColor>? palette = null;
             string? paletteError = null;
             try
             {
@@ -364,12 +363,15 @@ internal static class Program
                     if (width <= 0 || height <= 0) throw new InvalidDataException("unknown named bitmap dimensions");
                     if (palette is null) throw new InvalidDataException(paletteError);
                     var pixels = module.LoadResourceBytesById(ToResourceEntry(resource));
-                    using var image = PalettedImageRenderer.Render(pixels, width, height, palette);
+                    var image = PalettedImageRenderer.RenderRgba(pixels, width, height, palette, CancellationToken.None);
                     var dir = Path.Combine(outputDir, "named_assets_for_review", MakeSafeFileName(Path.GetFileName(binaryPath)));
                     if (!ReferenceEquals(resource, defaults[resource.Name])) dir = Path.Combine(dir, LanguageDirectory(resource));
                     Directory.CreateDirectory(dir);
                     outputPath = Path.Combine(dir, names[resource.Name]);
-                    PngExporter.WriteImage(image, outputPath);
+                    using (var destination = File.Create(outputPath))
+                    {
+                        PngExporter.WriteAsync(image, destination).GetAwaiter().GetResult();
+                    }
                     notes = string.Empty;
                 }
                 catch (Exception ex) when (!ResourceContainer.HasPendingRetirement(ex))

@@ -27,8 +27,8 @@ public sealed class PreparedResourceImageTests : IDisposable
         var token = TestContext.Current.CancellationToken;
         var path = Path.Combine(_root, "target.dll");
         var donor = Path.Combine(_root, "palette.dll");
-        var red = new Rgb24(220, 30, 40);
-        var green = new Rgb24(20, 210, 50);
+        var red = new PaletteColor(220, 30, 40);
+        var green = new PaletteColor(20, 210, 50);
         await WriteRawSourcesAsync(path, donor, [1, 0, 0, 0, 0, 1, 0, 0], [red, green]);
         var node = new ScanNode(NodeKind.RawBitmap, "named German image", path)
         {
@@ -42,8 +42,8 @@ public sealed class PreparedResourceImageTests : IDisposable
         var original = RawBitmapConverter.PrepareImage(node, token);
         var originalDigest = original.ComputeDigest(token);
 
-        var blue = new Rgb24(10, 40, 230);
-        var yellow = new Rgb24(240, 200, 20);
+        var blue = new PaletteColor(10, 40, 230);
+        var yellow = new PaletteColor(240, 200, 20);
         await WriteRawSourcesAsync(path, donor, [1, 1, 0, 0, 0, 0, 0, 0], [blue, yellow]);
         var replacement = RawBitmapConverter.PrepareImage(node, token);
         var replacementDigest = replacement.ComputeDigest(token);
@@ -66,16 +66,17 @@ public sealed class PreparedResourceImageTests : IDisposable
     public void MutablePaletteIsSnapshottedBeforeHashingOrRendering()
     {
         var token = TestContext.Current.CancellationToken;
-        var red = new Rgb24(200, 20, 30);
-        var green = new Rgb24(10, 210, 40);
-        var palette = new List<Rgb24> { red, green };
+        var red = new PaletteColor(200, 20, 30);
+        var green = new PaletteColor(10, 210, 40);
+        var palette = new List<PaletteColor> { red, green };
         var prepared = PreparedResourceImage.TakeIndexed([0, 1, 0, 0], 2, 1, palette);
         var expected = PreparedResourceImage.TakeIndexed([0, 1, 0, 0], 2, 1, [red, green]);
 
-        palette[0] = new Rgb24(5, 30, 240);
+        palette[0] = new PaletteColor(5, 30, 240);
         palette.Clear();
 
         Assert.Equal(expected.ComputeDigest(token), prepared.ComputeDigest(token));
+        Assert.Equal("541B6E87F367EF834F81BE98313F8B290FEDC86B07A81D32BE22996EAA280D7B", Convert.ToHexString(prepared.ComputeDigest(token)));
         var image = prepared.RenderIndexed(token);
         AssertPixels(image, 2, 1, [Opaque(red), Opaque(green)]);
     }
@@ -85,7 +86,7 @@ public sealed class PreparedResourceImageTests : IDisposable
     public void IndexedDimensionsAndSourcePaddingHaveDistinctDigests()
     {
         var token = TestContext.Current.CancellationToken;
-        var color = new Rgb24(40, 90, 180);
+        var color = new PaletteColor(40, 90, 180);
         var square = PreparedResourceImage.TakeIndexed(new byte[8], 2, 2, [color]);
         var narrow = PreparedResourceImage.TakeIndexed(new byte[8], 1, 2, [color]);
         var shortImage = PreparedResourceImage.TakeIndexed(new byte[8], 2, 1, [color]);
@@ -106,8 +107,8 @@ public sealed class PreparedResourceImageTests : IDisposable
     public void ResolvedPaletteColorsParticipateInDigest()
     {
         var token = TestContext.Current.CancellationToken;
-        var red = new Rgb24(230, 20, 40);
-        var blue = new Rgb24(20, 40, 230);
+        var red = new PaletteColor(230, 20, 40);
+        var blue = new PaletteColor(20, 40, 230);
         var first = PreparedResourceImage.TakeIndexed([0, 0, 0, 0], 1, 1, [red]);
         var second = PreparedResourceImage.TakeIndexed([0, 0, 0, 0], 1, 1, [blue]);
 
@@ -131,9 +132,8 @@ public sealed class PreparedResourceImageTests : IDisposable
         var mask = PreparedResourceImage.TakeMask(bytes, 14);
 
         Assert.NotEqual(bitmap.ComputeDigest(token), mask.ComputeDigest(token));
-        using var bitmapImage = bitmap.Render(token);
         var maskImage = mask.RenderMask(token);
-        AssertPixels(bitmapImage, 1, 2, [new Rgba32(0, 0, 0, 255), new Rgba32(220, 30, 40, 255)]);
+        await AssertPngPixelsAsync(bitmap, 1, 2, [new Rgba32(0, 0, 0, 255), new Rgba32(220, 30, 40, 255)]);
         AssertPixels(maskImage, 1, 1, [new Rgba32(220, 30, 40, 255)]);
         await AssertPngPixelsAsync(mask, 1, 1, [new Rgba32(220, 30, 40, 255)]);
     }
@@ -143,8 +143,8 @@ public sealed class PreparedResourceImageTests : IDisposable
     public async Task MaskHeaderOffsetParticipatesInDigestAndSelectsOriginalPixels()
     {
         var token = TestContext.Current.CancellationToken;
-        var red = new Rgb24(220, 30, 40);
-        var blue = new Rgb24(20, 40, 230);
+        var red = new PaletteColor(220, 30, 40);
+        var blue = new PaletteColor(20, 40, 230);
         var firstBytes = MaskBytes(red);
         byte[] bytes = [.. firstBytes, .. MaskBytes(blue)];
         var first = PreparedResourceImage.TakeMask((byte[])bytes.Clone(), 0);
@@ -170,10 +170,8 @@ public sealed class PreparedResourceImageTests : IDisposable
         var second = PreparedResourceImage.TakeBitmap(changed);
 
         Assert.NotEqual(first.ComputeDigest(token), second.ComputeDigest(token));
-        using var firstImage = first.Render(token);
-        using var secondImage = second.Render(token);
-        AssertPixels(firstImage, 1, 1, [new Rgba32(0, 0, 0, 255)]);
-        AssertPixels(secondImage, 1, 1, [new Rgba32(0, 0, 0, 255)]);
+        await AssertPngPixelsAsync(first, 1, 1, [new Rgba32(0, 0, 0, 255)]);
+        await AssertPngPixelsAsync(second, 1, 1, [new Rgba32(0, 0, 0, 255)]);
     }
 
     /// <summary>Consumers may mutate returned storage without changing the next digest or rendered image.</summary>
@@ -181,7 +179,7 @@ public sealed class PreparedResourceImageTests : IDisposable
     public void ReturnedDigestAndImageAreOwnedByTheCaller()
     {
         var token = TestContext.Current.CancellationToken;
-        var color = new Rgb24(12, 34, 56);
+        var color = new PaletteColor(12, 34, 56);
         var prepared = PreparedResourceImage.TakeIndexed([0, 0, 0, 0], 1, 1, [color]);
         var digest = prepared.ComputeDigest(token);
         var expectedDigest = (byte[])digest.Clone();
@@ -201,15 +199,13 @@ public sealed class PreparedResourceImageTests : IDisposable
     {
         var token = TestContext.Current.CancellationToken;
         byte[] source = [1, 9, 0, 251, 0, 1];
-        Rgb24[] palette = [new(220, 30, 40), new(20, 210, 50)];
+        PaletteColor[] palette = [new(220, 30, 40), new(20, 210, 50)];
         Rgba32[] expected = [new(220, 30, 40, 255), new(20, 210, 50, 255), new(220, 30, 40, 255),
             new(20, 210, 50, 255), new(0, 0, 0, 255), new(220, 30, 40, 255)];
         var prepared = PreparedResourceImage.TakeIndexed(source, 3, 2, palette);
         var digest = prepared.ComputeDigest(token);
 
         AssertPixels(prepared.RenderIndexed(token), 3, 2, expected);
-        using var compatibility = PalettedImageRenderer.Render(source, 3, 2, palette, token);
-        AssertPixels(compatibility, 3, 2, expected);
         await AssertPngPixelsAsync(prepared, 3, 2, expected);
         AssertPixels(PalettedImageRenderer.RenderRgba([], 1, 1, [], token), 1, 1, [new(0, 0, 0, 255)]);
         Assert.Equal(new byte[] { 1, 9, 0, 251, 0, 1 }, source);
@@ -291,9 +287,9 @@ public sealed class PreparedResourceImageTests : IDisposable
         var token = TestContext.Current.CancellationToken;
         var prepared = mode switch
         {
-            "indexed" => PreparedResourceImage.TakeIndexed([0, 0, 0, 0], 1, 1, [new Rgb24(10, 20, 30)]),
+            "indexed" => PreparedResourceImage.TakeIndexed([0, 0, 0, 0], 1, 1, [new PaletteColor(10, 20, 30)]),
             "bitmap" => PreparedResourceImage.TakeBitmap(await ReadBitmapFixtureAsync("cancel.bmp", 1)),
-            "mask" => PreparedResourceImage.TakeMask(MaskBytes(new Rgb24(10, 20, 30)), 0),
+            "mask" => PreparedResourceImage.TakeMask(MaskBytes(new PaletteColor(10, 20, 30)), 0),
             _ => throw new ArgumentOutOfRangeException(nameof(mode))
         };
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(token);
@@ -305,7 +301,7 @@ public sealed class PreparedResourceImageTests : IDisposable
         {
             "mask" => Assert.ThrowsAny<OperationCanceledException>(() => prepared.RenderMask(cancellation.Token)),
             "indexed" => Assert.ThrowsAny<OperationCanceledException>(() => prepared.RenderIndexed(cancellation.Token)),
-            _ => Assert.ThrowsAny<OperationCanceledException>(() => prepared.Render(cancellation.Token))
+            _ => Assert.ThrowsAny<OperationCanceledException>(() => prepared.RenderToPngStream(destination, cancellation.Token))
         };
         var pngFailure = Assert.ThrowsAny<OperationCanceledException>(() => prepared.RenderToPngStream(destination, cancellation.Token));
 
@@ -325,8 +321,8 @@ public sealed class PreparedResourceImageTests : IDisposable
         }
         else
         {
-            using var recovered = prepared.Render(token);
-            Assert.True(recovered.Width > 0);
+            prepared.RenderToPngStream(destination, token);
+            Assert.True(destination.Length > 0);
         }
     }
 
@@ -344,8 +340,8 @@ public sealed class PreparedResourceImageTests : IDisposable
         var original = new OperationCanceledException(cancellation.Token);
         var prepared = mode switch
         {
-            "indexed" => PreparedResourceImage.TakeIndexed([0, 0, 0, 0], 1, 1, [new Rgb24(10, 20, 30)]),
-            "mask" => PreparedResourceImage.TakeMask(MaskBytes(new Rgb24(10, 20, 30)), 0),
+            "indexed" => PreparedResourceImage.TakeIndexed([0, 0, 0, 0], 1, 1, [new PaletteColor(10, 20, 30)]),
+            "mask" => PreparedResourceImage.TakeMask(MaskBytes(new PaletteColor(10, 20, 30)), 0),
             _ => throw new ArgumentOutOfRangeException(nameof(mode))
         };
         using var destination = new ConverterCancellationTestStream(() =>
@@ -367,7 +363,7 @@ public sealed class PreparedResourceImageTests : IDisposable
     /// <param name="donor">The sibling palette container.</param>
     /// <param name="pixels">The exact German RAW pixel resource.</param>
     /// <param name="palette">The exact German resolved palette colors.</param>
-    private static async Task WriteRawSourcesAsync(string path, string donor, byte[] pixels, IReadOnlyList<Rgb24> palette)
+    private static async Task WriteRawSourcesAsync(string path, string donor, byte[] pixels, IReadOnlyList<PaletteColor> palette)
     {
         var token = TestContext.Current.CancellationToken;
         var raw = new ResourceEntry(ResourceId.FromId(PeResources.RtRcData), ResourceId.FromName("tile"), 0x407);
@@ -377,14 +373,14 @@ public sealed class PreparedResourceImageTests : IDisposable
         ]), token);
         await File.WriteAllBytesAsync(donor, PeFixtures.Build([
             (colors, PaletteBytes(palette)),
-            (colors with { LanguageId = 0x409 }, PaletteBytes([new Rgb24(150, 10, 180), new Rgb24(170, 60, 10)]))
+            (colors with { LanguageId = 0x409 }, PaletteBytes([new PaletteColor(150, 10, 180), new PaletteColor(170, 60, 10)]))
         ]), token);
     }
 
     /// <summary>Creates independently authored palette bytes using the game's original four-byte entry format.</summary>
     /// <param name="colors">The declared RGB color table.</param>
     /// <returns>The complete resource header and color entries.</returns>
-    private static byte[] PaletteBytes(IReadOnlyList<Rgb24> colors)
+    private static byte[] PaletteBytes(IReadOnlyList<PaletteColor> colors)
     {
         var bytes = new byte[0x18 + colors.Count * 4];
         BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(0x16), (ushort)colors.Count);
@@ -401,7 +397,7 @@ public sealed class PreparedResourceImageTests : IDisposable
     /// <summary>Builds a two-pixel direct-color icon whose second pixel is hidden by the AND mask.</summary>
     /// <param name="color">The independently selected first pixel color.</param>
     /// <returns>A complete one-row icon DIB without a cursor hotspot prefix.</returns>
-    private static byte[] MaskBytes(Rgb24 color)
+    private static byte[] MaskBytes(PaletteColor color)
     {
         var bytes = new byte[52];
         BinaryPrimitives.WriteUInt32LittleEndian(bytes, 40);
@@ -498,5 +494,5 @@ public sealed class PreparedResourceImageTests : IDisposable
     /// <summary>Expresses the original indexed renderer's opaque RGB behavior in expected pixel values.</summary>
     /// <param name="color">The expected RGB channels.</param>
     /// <returns>The corresponding fully opaque RGBA pixel.</returns>
-    private static Rgba32 Opaque(Rgb24 color) => new(color.R, color.G, color.B, 255);
+    private static Rgba32 Opaque(PaletteColor color) => new(color.R, color.G, color.B, 255);
 }

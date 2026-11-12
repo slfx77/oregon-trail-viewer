@@ -24,9 +24,9 @@ public sealed class PaletteIdentityTests : IDisposable
     [Fact]
     public void SamePathReplacementUsesCurrentPalettePixels()
     {
-        var path = WritePalette("colors.dll", new Rgb24(230, 10, 20));
+        var path = WritePalette("colors.dll", new PaletteColor(230, 10, 20));
         AssertPixel(path, new Rgba32(230, 10, 20, 255));
-        WritePalette("colors.dll", new Rgb24(5, 40, 245));
+        WritePalette("colors.dll", new PaletteColor(5, 40, 245));
         AssertPixel(path, new Rgba32(5, 40, 245, 255));
     }
 
@@ -34,13 +34,13 @@ public sealed class PaletteIdentityTests : IDisposable
     [Fact]
     public void RetiredReaderKeepsItsOwnPayloadWithoutOverwritingCurrentColors()
     {
-        var path = WritePalette("retained.dll", new Rgb24(220, 10, 30));
+        var path = WritePalette("retained.dll", new PaletteColor(220, 10, 30));
         using var retired = ResourceContainer.Load(path, TestContext.Current.CancellationToken);
-        WritePalette("retained.dll", new Rgb24(10, 220, 30));
+        WritePalette("retained.dll", new PaletteColor(10, 220, 30));
         using var current = ResourceContainer.Load(path, TestContext.Current.CancellationToken);
-        Assert.Equal(new Rgb24(10, 220, 30), PalettedImageRenderer.GetPalette(current, path, TestContext.Current.CancellationToken)[0]);
-        Assert.Equal(new Rgb24(220, 10, 30), PalettedImageRenderer.GetPalette(retired, path, TestContext.Current.CancellationToken)[0]);
-        Assert.Equal(new Rgb24(10, 220, 30), PalettedImageRenderer.GetPalette(current, path, TestContext.Current.CancellationToken)[0]);
+        Assert.Equal(new PaletteColor(10, 220, 30), PalettedImageRenderer.GetPalette(current, path, TestContext.Current.CancellationToken)[0]);
+        Assert.Equal(new PaletteColor(220, 10, 30), PalettedImageRenderer.GetPalette(retired, path, TestContext.Current.CancellationToken)[0]);
+        Assert.Equal(new PaletteColor(10, 220, 30), PalettedImageRenderer.GetPalette(current, path, TestContext.Current.CancellationToken)[0]);
     }
 
     /// <summary>Preferred PE resource language selects the palette before content reuse.</summary>
@@ -49,14 +49,14 @@ public sealed class PaletteIdentityTests : IDisposable
     {
         var path = Path.Combine(_directory, "languages.dll");
         File.WriteAllBytes(path, PeFixtures.Build([
-            (PaletteEntry(0x409), Palette(new Rgb24(210, 20, 30))),
-            (PaletteEntry(0x407), Palette(new Rgb24(30, 20, 210)))
+            (PaletteEntry(0x409), Palette(new PaletteColor(210, 20, 30))),
+            (PaletteEntry(0x407), Palette(new PaletteColor(30, 20, 210)))
         ]));
         using var english = ResourceContainer.Load(path, 0x409, TestContext.Current.CancellationToken);
         using var german = ResourceContainer.Load(path, 0x407, TestContext.Current.CancellationToken);
-        Assert.Equal(new Rgb24(210, 20, 30), PalettedImageRenderer.GetPalette(english, path, TestContext.Current.CancellationToken)[0]);
-        Assert.Equal(new Rgb24(30, 20, 210), PalettedImageRenderer.GetPalette(german, path, TestContext.Current.CancellationToken)[0]);
-        Assert.Equal(new Rgb24(210, 20, 30), PalettedImageRenderer.GetPalette(english, path, TestContext.Current.CancellationToken)[0]);
+        Assert.Equal(new PaletteColor(210, 20, 30), PalettedImageRenderer.GetPalette(english, path, TestContext.Current.CancellationToken)[0]);
+        Assert.Equal(new PaletteColor(30, 20, 210), PalettedImageRenderer.GetPalette(german, path, TestContext.Current.CancellationToken)[0]);
+        Assert.Equal(new PaletteColor(210, 20, 30), PalettedImageRenderer.GetPalette(english, path, TestContext.Current.CancellationToken)[0]);
     }
 
     /// <summary>A changed sibling palette is re-read even when the target resource reader is retained.</summary>
@@ -65,34 +65,34 @@ public sealed class PaletteIdentityTests : IDisposable
     {
         var target = Path.Combine(_directory, "target.exe");
         File.WriteAllBytes(target, PeFixtures.Build([]));
-        WritePalette("palette.dll", new Rgb24(220, 30, 40));
+        WritePalette("palette.dll", new PaletteColor(220, 30, 40));
         using var module = ResourceContainer.Load(target, TestContext.Current.CancellationToken);
-        Assert.Equal(new Rgb24(220, 30, 40), PalettedImageRenderer.GetPalette(module, target, TestContext.Current.CancellationToken)[0]);
-        WritePalette("palette.dll", new Rgb24(40, 30, 220));
-        Assert.Equal(new Rgb24(40, 30, 220), PalettedImageRenderer.GetPalette(module, target, TestContext.Current.CancellationToken)[0]);
+        Assert.Equal(new PaletteColor(220, 30, 40), PalettedImageRenderer.GetPalette(module, target, TestContext.Current.CancellationToken)[0]);
+        WritePalette("palette.dll", new PaletteColor(40, 30, 220));
+        Assert.Equal(new PaletteColor(40, 30, 220), PalettedImageRenderer.GetPalette(module, target, TestContext.Current.CancellationToken)[0]);
     }
 
     /// <summary>Cached color lists cannot be modified through a writable collection interface.</summary>
     [Fact]
     public void CallerCannotMutateCachedPaletteColors()
     {
-        var path = WritePalette("immutable.dll", new Rgb24(12, 34, 56));
+        var path = WritePalette("immutable.dll", new PaletteColor(12, 34, 56));
         using var module = ResourceContainer.Load(path, TestContext.Current.CancellationToken);
         var colors = PalettedImageRenderer.GetPalette(module, path, TestContext.Current.CancellationToken);
-        var list = Assert.IsAssignableFrom<IList<Rgb24>>(colors);
-        Assert.Throws<NotSupportedException>(() => list[0] = new Rgb24(255, 0, 0));
-        Assert.Equal(new Rgb24(12, 34, 56), PalettedImageRenderer.GetPalette(module, path, TestContext.Current.CancellationToken)[0]);
+        var list = Assert.IsAssignableFrom<IList<PaletteColor>>(colors);
+        Assert.Throws<NotSupportedException>(() => list[0] = new PaletteColor(255, 0, 0));
+        Assert.Equal(new PaletteColor(12, 34, 56), PalettedImageRenderer.GetPalette(module, path, TestContext.Current.CancellationToken)[0]);
     }
 
     /// <summary>Clearing cache storage leaves already returned palette values intact.</summary>
     [Fact]
     public void CacheClearDoesNotChangeRetainedPalette()
     {
-        var path = WritePalette("clear.dll", new Rgb24(7, 80, 190));
+        var path = WritePalette("clear.dll", new PaletteColor(7, 80, 190));
         using var module = ResourceContainer.Load(path, TestContext.Current.CancellationToken);
         var colors = PalettedImageRenderer.GetPalette(module, path, TestContext.Current.CancellationToken);
         PalettedImageRenderer.ClearPaletteCache();
-        Assert.Equal(new Rgb24(7, 80, 190), colors[0]);
+        Assert.Equal(new PaletteColor(7, 80, 190), colors[0]);
         Assert.Equal(colors[0], PalettedImageRenderer.GetPalette(module, path, TestContext.Current.CancellationToken)[0]);
     }
 
@@ -100,7 +100,7 @@ public sealed class PaletteIdentityTests : IDisposable
     [Fact]
     public void MalformedReplacementCannotReuseEarlierColors()
     {
-        var path = WritePalette("malformed.dll", new Rgb24(50, 60, 70));
+        var path = WritePalette("malformed.dll", new PaletteColor(50, 60, 70));
         AssertPixel(path, new Rgba32(50, 60, 70, 255));
         File.WriteAllBytes(path, PeFixtures.Build([(PaletteEntry(), new byte[8])]));
         using var module = ResourceContainer.Load(path, TestContext.Current.CancellationToken);
@@ -111,7 +111,7 @@ public sealed class PaletteIdentityTests : IDisposable
     /// <param name="name">The filename inside this test's isolated directory.</param>
     /// <param name="color">The original RGB palette entry.</param>
     /// <returns>The exact physical path of the created container.</returns>
-    private string WritePalette(string name, Rgb24 color)
+    private string WritePalette(string name, PaletteColor color)
     {
         var path = Path.Combine(_directory, name);
         File.WriteAllBytes(path, PeFixtures.Build([(PaletteEntry(), Palette(color))]));
@@ -127,7 +127,7 @@ public sealed class PaletteIdentityTests : IDisposable
     /// <summary>Creates the independently authored palette header and one four-byte RGB entry.</summary>
     /// <param name="color">The original RGB channels; the fourth format byte stays zero.</param>
     /// <returns>A complete one-entry palette resource.</returns>
-    private static byte[] Palette(Rgb24 color)
+    private static byte[] Palette(PaletteColor color)
     {
         var bytes = new byte[0x1c];
         BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(0x16), 1);
@@ -143,7 +143,8 @@ public sealed class PaletteIdentityTests : IDisposable
     private static void AssertPixel(string path, Rgba32 expected)
     {
         using var module = ResourceContainer.Load(path);
-        using var image = PalettedImageRenderer.Render([0, 0, 0, 0], 1, 1, PalettedImageRenderer.GetPalette(module, path));
-        Assert.Equal(expected, image[0, 0]);
+        var image = PalettedImageRenderer.RenderRgba([0, 0, 0, 0], 1, 1,
+            PalettedImageRenderer.GetPalette(module, path), TestContext.Current.CancellationToken);
+        Assert.Equal(new byte[] { expected.R, expected.G, expected.B, expected.A }, image.Pixels.ToArray());
     }
 }

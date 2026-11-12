@@ -230,7 +230,7 @@ public sealed class ScanThumbnailProducerTests : IDisposable
         File.WriteAllBytes(path, bytes[..20]);
         Assert.Throws<InvalidDataException>(() => producer.InspectAudio(audio, TestContext.Current.CancellationToken));
         var image = new ScanNode(NodeKind.LooseBmp, "malformed", path);
-        Assert.Throws<UnknownImageFormatException>(() => Producer(image).ProduceImage(image, 64, TestContext.Current.CancellationToken));
+        Assert.Throws<InvalidDataException>(() => Producer(image).ProduceImage(image, 64, TestContext.Current.CancellationToken));
         Assert.Empty(CacheFiles());
     }
 
