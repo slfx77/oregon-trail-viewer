@@ -113,7 +113,8 @@ public sealed class OregonResourceSnapshotTests : IDisposable
 
         foreach (var node in nodes)
         {
-            using var image = BitmapResourceConverter.PrepareImage(node, token).Render(token);
+            var pixels = BitmapResourceConverter.PrepareImage(node, token).RenderIndexed(token);
+            using var image = Image.LoadPixelData<Rgba32>(pixels.Pixels.Span, pixels.Width, pixels.Height);
             AssertDescriptorPixels(image, node.ResourceLanguageId);
         }
         var results = await new OregonOperations().ExecuteAsync(new BatchConversionRequest(nodes,

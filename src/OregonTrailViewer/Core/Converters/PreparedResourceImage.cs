@@ -1,7 +1,5 @@
 using System.Buffers.Binary;
 using System.Security.Cryptography;
-using SixLabors.ImageSharp;
-using SixLabors.ImageSharp.PixelFormats;
 using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Media.Images;
 
@@ -20,7 +18,7 @@ internal sealed class PreparedResourceImage
     private readonly int _width;
     private readonly int _height;
     private readonly int _headerOffset;
-    private readonly Rgb24[] _palette;
+    private readonly PaletteColor[] _palette;
 
     /// <summary>Retains owned inputs without copying the selected resource payload.</summary>
     /// <param name="mode">The existing decoder selected during preparation.</param>
@@ -30,7 +28,7 @@ internal sealed class PreparedResourceImage
     /// <param name="headerOffset">The icon-mask decoder's resource prefix length.</param>
     /// <param name="palette">Owned resolved colors for indexed inputs, or null for other decoders.</param>
     private PreparedResourceImage(RenderMode mode, byte[] payload, int width = 0, int height = 0,
-        int headerOffset = 0, Rgb24[]? palette = null)
+        int headerOffset = 0, PaletteColor[]? palette = null)
     {
         _mode = mode;
         _payload = payload;
@@ -47,11 +45,11 @@ internal sealed class PreparedResourceImage
     /// <param name="palette">The colors chosen by the existing palette-resolution policy.</param>
     /// <returns>Inputs for the existing paletted renderer; dimensions remain subject to its validation.</returns>
     internal static PreparedResourceImage TakeIndexed(byte[] pixels, int width, int height,
-        IReadOnlyList<Rgb24> palette)
+        IReadOnlyList<PaletteColor> palette)
     {
         ArgumentNullException.ThrowIfNull(pixels);
         ArgumentNullException.ThrowIfNull(palette);
-        var colors = new Rgb24[palette.Count];
+        var colors = new PaletteColor[palette.Count];
         for (var index = 0; index < colors.Length; index++)
             colors[index] = palette[index];
         return new PreparedResourceImage(RenderMode.Indexed, pixels, width, height, palette: colors);
@@ -59,7 +57,7 @@ internal sealed class PreparedResourceImage
 
     /// <summary>Takes ownership of a DIB resource with its already-prepared BMP file header.</summary>
     /// <param name="fullBmp">The complete original decoder input, including the synthesized file header.</param>
-    /// <returns>Inputs for the existing ImageSharp bitmap decoder without another payload copy.</returns>
+    /// <returns>Inputs for the shared complete-image bitmap decoder without another payload copy.</returns>
     internal static PreparedResourceImage TakeBitmap(byte[] fullBmp)
     {
         ArgumentNullException.ThrowIfNull(fullBmp);
@@ -119,32 +117,6 @@ internal sealed class PreparedResourceImage
         return digest;
     }
 
-    /// <summary>Renders captured indexed or bitmap inputs with their existing complete-image policy.</summary>
-    /// <param name="cancellationToken">Cancels before decoding, during indexed rendering and after decoding.</param>
-    /// <returns>A caller-owned decoded image, disposed internally if cancellation arrives before publication.</returns>
-    internal Image<Rgba32> Render(CancellationToken cancellationToken)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-        var image = _mode switch
-        {
-            RenderMode.Indexed => PalettedImageRenderer.Render(_payload, _width, _height, _palette,
-                cancellationToken),
-            RenderMode.Bitmap => LoadBitmap(),
-            RenderMode.Mask => throw new InvalidOperationException("Mask resources use owned RGBA rendering"),
-            _ => throw new InvalidOperationException("Unknown prepared resource image mode")
-        };
-        try
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            return image;
-        }
-        catch
-        {
-            image.Dispose();
-            throw;
-        }
-    }
-
     /// <summary>Renders captured indexed pixels without a complete-image compatibility container.</summary>
     /// <param name="cancellationToken">Cancels pixel allocation, row expansion and result publication.</param>
     /// <returns>Independent RGBA8 pixels; the retained payload, palette and digest stay unchanged.</returns>
@@ -182,18 +154,9 @@ internal sealed class PreparedResourceImage
             PngExporter.WriteAsync(RenderMask(cancellationToken), destination, cancellationToken).GetAwaiter().GetResult();
             return;
         }
-        using var image = Render(cancellationToken);
+        using var source = new MemoryStream(_payload, writable: false);
+        PngExporter.NormalizeAsync(source, destination, cancellationToken).GetAwaiter().GetResult();
         cancellationToken.ThrowIfCancellationRequested();
-        PngExporter.WriteImage(image, destination, cancellationToken);
-        cancellationToken.ThrowIfCancellationRequested();
-    }
-
-    /// <summary>Uses the original stream-based bitmap decoder without copying the owned BMP bytes.</summary>
-    /// <returns>The caller-owned decoded bitmap.</returns>
-    private Image<Rgba32> LoadBitmap()
-    {
-        using var stream = new MemoryStream(_payload);
-        return Image.Load<Rgba32>(stream);
     }
 
     /// <summary>Appends bytes in bounded segments, checking cancellation on both sides of each hash update.</summary>

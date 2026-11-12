@@ -11,7 +11,6 @@
         "type": "Project",
         "dependencies": {
           "MeltySynth": "[2.4.1, )",
-          "SixLabors.ImageSharp": "[3.1.12, )",
           "Slfx77.Multitool.Core": "[0.1.0-preview.20260910.1, )",
           "Slfx77.Multitool.Media": "[0.1.0-preview.20260910.1, )"
         }
@@ -29,7 +28,6 @@
           "CommunityToolkit.HighPerformance": "[8.4.0, )",
           "Magick.NET-Q16-AnyCPU": "[15.0.0, )",
           "SharpGLTF.Core": "[1.0.6, )",
-          "SixLabors.ImageSharp": "[3.1.12, )",
           "Slfx77.Multitool.Core": "[0.1.0-preview.20260910.1, )",
           "Slfx77.Multitool.Media.Processing": "[0.1.0-preview.20260910.1, )"
         }
@@ -69,12 +67,6 @@
         "requested": "[2.4.1, )",
         "resolved": "2.4.1",
         "contentHash": "5Rzqh2H8bSZ+bna5hMbsQwEdqdaCEIkBaWzCSyKa5VV5oDZ9Zfi53dkGrUqdkQGT45Ltmv1WSzFlgmI9cD1I1w=="
-      },
-      "SixLabors.ImageSharp": {
-        "type": "CentralTransitive",
-        "requested": "[3.1.12, )",
-        "resolved": "3.1.12",
-        "contentHash": "iAg6zifihXEFS/t7fiHhZBGAdCp3FavsF4i2ZIDp0JfeYeDVzvmlbY1CNhhIKimaIzrzSi5M/NBFcWvZT2rB/A=="
       }
     }
   }

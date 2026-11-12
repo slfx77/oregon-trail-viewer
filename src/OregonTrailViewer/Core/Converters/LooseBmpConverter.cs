@@ -1,5 +1,5 @@
-using SixLabors.ImageSharp;
 using Slfx77.Multitool.Core.IO;
+using Slfx77.Multitool.Core.Operations;
 using Slfx77.Multitool.Media.Images;
 
 namespace OregonTrailViewer.Core.Converters;
@@ -35,9 +35,9 @@ public static class LooseBmpConverter
 
             using var input = node.OpenLooseRead(cancellationToken);
             using var cursor = new BorrowedReadOnlyRangeStream(input, 0, input.Length, cancellationToken);
-            using var image = Image.Load(cursor);
-            cancellationToken.ThrowIfCancellationRequested();
-            PngExporter.WriteImage(image, outPath, cancellationToken);
+            StagedStreamExport.WriteGeneratedAsync(outPath,
+                (destination, token) => PngExporter.NormalizeAsync(cursor, destination, token),
+                overwrite: true, cancellationToken: cancellationToken).GetAwaiter().GetResult();
             cancellationToken.ThrowIfCancellationRequested();
 
             return ConversionResult.Ok(node, outPath);
