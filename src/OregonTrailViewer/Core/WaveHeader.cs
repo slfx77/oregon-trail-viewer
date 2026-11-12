@@ -44,7 +44,7 @@ public readonly record struct WaveHeader(int SampleRate, int Channels, int BitsP
             var haveFmt = false;
             var haveData = false;
 
-            while (stream.Position < stream.Length - 8)
+            while (stream.Position <= stream.Length - 8)
             {
                 var id = ReadAscii(reader, 4);
                 var size = reader.ReadUInt32();
@@ -53,8 +53,9 @@ public readonly record struct WaveHeader(int SampleRate, int Channels, int BitsP
                 {
                     if (size < 16) return null;
                     var fmtBytes = reader.ReadBytes(16);
-                    if (fmtBytes.Length < 16 || size - 16L > stream.Length - stream.Position) return null;
-                    stream.Position += size - 16L;
+                    var remainingFormatBytes = size - 16L + size % 2;
+                    if (fmtBytes.Length < 16 || remainingFormatBytes > stream.Length - stream.Position) return null;
+                    stream.Position += remainingFormatBytes;
                     channels = BinaryPrimitives.ReadUInt16LittleEndian(fmtBytes.AsSpan(2, 2));
                     sampleRate = (int)BinaryPrimitives.ReadUInt32LittleEndian(fmtBytes.AsSpan(4, 4));
                     byteRate = BinaryPrimitives.ReadUInt32LittleEndian(fmtBytes.AsSpan(8, 4));

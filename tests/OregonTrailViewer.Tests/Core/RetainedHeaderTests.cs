@@ -60,6 +60,43 @@ public sealed class RetainedHeaderTests : IDisposable
         Assert.Equal(5, sparse.Position);
     }
 
+    /// <summary>A final complete data header is recognized even when the WAVE contains no sample frames.</summary>
+    [Fact]
+    public void EmptyWaveDataAtEndOfInputIsRecognized()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var path = HeaderFixtures.WriteWave(_root, "empty.wav", 8000, 1, 8, 0);
+        using var stream = File.OpenRead(path);
+        stream.Position = 3;
+
+        Assert.Equal(new WaveHeader(8000, 1, 8, 0), WaveHeader.TryRead(stream, token));
+        Assert.Equal(3, stream.Position);
+        Assert.True(stream.CanRead);
+    }
+
+    /// <summary>An odd-sized format extension consumes its RIFF pad before reading the following data header.</summary>
+    [Fact]
+    public void OddWaveFormatExtensionSkipsRiffPadding()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var path = HeaderFixtures.WriteWave(_root, "odd-format.wav", 8000, 1, 8, 100);
+        var original = File.ReadAllBytes(path);
+        var bytes = new byte[original.Length + 4];
+        original.AsSpan(0, 36).CopyTo(bytes);
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(4, 4), (uint)(bytes.Length - 8));
+        BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(16, 4), 19);
+        BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(36, 2), 1);
+        bytes[38] = 0x5A;
+        bytes[39] = 0;
+        original.AsSpan(36).CopyTo(bytes.AsSpan(40));
+        using var stream = new MemoryStream(bytes, writable: false);
+        stream.Position = 5;
+
+        Assert.Equal(new WaveHeader(8000, 1, 8, 100), WaveHeader.TryRead(stream, token));
+        Assert.Equal(5, stream.Position);
+        Assert.True(stream.CanRead);
+    }
+
     /// <summary>Invokes the actual typed probe without transferring stream ownership.</summary>
     /// <param name="kind">The selected header family.</param>
     /// <param name="input">The borrowed whole-file cursor.</param>
