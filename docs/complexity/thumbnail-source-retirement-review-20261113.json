@@ -1,0 +1,215 @@
+{
+  "schema": "scoped-callable-review-v1",
+  "recordedUtc": "2026-11-13T11:57:10.124128+00:00",
+  "baseCommit": "f9e3bf116f0f1f0b544ffe5ee9e5060c1cdab905",
+  "sharedCommit": "715bdc576c40f90524617fbcca4f513972b9a001",
+  "manifestSha256": "036a1d96ca8eecb1666c20000e0c99d6424e86597842c5cbb04b2fc0eba117fe",
+  "sourceFiles": [
+    {
+      "path": "src/OregonTrailViewer/App/Pages/BatchConverterPage.Thumbnails.cs",
+      "beforeSha256": "d6627e2745f49abd8d3abadfd8a432da700826fe4d031b2162fde7be05702b51",
+      "afterSha256": "7272b6bad60be3251e55aa972b01aa071b493d11f7c4f6c523b8ec382480b3b9",
+      "beforeBytes": 13822,
+      "afterBytes": 18473,
+      "lineEndings": "CRLF"
+    },
+    {
+      "path": "src/OregonTrailViewer/App/Pages/BatchConverterPage.xaml.cs",
+      "beforeSha256": "ccf8e9c2ccb6ab10ef41df3ac34927951a6c3601e1e7fc40b7911cd6fc294ded",
+      "afterSha256": "b50d07f7724338a4965421dac95a404894abb931c1cfa2689d66c6ffa60f2dfe",
+      "beforeBytes": 59491,
+      "afterBytes": 59717,
+      "lineEndings": "LF"
+    },
+    {
+      "path": "src/OregonTrailViewer/Core/BorrowedResourceContainer.cs",
+      "beforeSha256": "24a7bef359b3552508fe8e6f3a1536c08ef56312794a4ea209bfe86d9685c14a",
+      "afterSha256": "05975c582d9650efe7b5fd359aab1d618a83e24e9707351711f23071d71d4c17",
+      "beforeBytes": 4254,
+      "afterBytes": 4555,
+      "lineEndings": "LF"
+    },
+    {
+      "path": "src/OregonTrailViewer/Core/Browsing/OregonAssetSource.cs",
+      "beforeSha256": "0158ad77d5c3ccbfa31094a94a48f50c453da4bfa7965f6f11d3b6915d3db0d1",
+      "afterSha256": "d449bb5a630d68e6bc9b5bc14ffa1da52a994543f6d731d98266ed97fa73028b",
+      "beforeBytes": 8660,
+      "afterBytes": 8991,
+      "lineEndings": "LF"
+    }
+  ],
+  "scope": "OTV thumbnail source replacement and shutdown retirement, plus two captured-resource field dispositions. One affected Full Windows build passes; whole M6 and GUI acceptance remain open.",
+  "diagnosticBasis": {
+    "path": "C:\\dev\\Multitool\\OTWINRe\\TestOutput\\quality-20261113\\scan-tree-null-contracts\\qualification-windows-r1\\OTV-windows-msbuild.log",
+    "sha256": "de54de78c728f791195a0b6472734d3a62b88fa4c617782496f1200be0126a59",
+    "profile": "Full Windows",
+    "finding": "CA2213 at BatchConverterPage.Thumbnails.cs:24 (_thumbnailLoader) motivated actual source inspection. OTV discarded the loader reference, kept a permanently faulted Task.WhenAll chain, skipped gallery disposal after failure, and omitted thumbnail cleanup from the shutdown gate. The patch repairs behavior rather than suppressing this field warning.",
+    "otherNamedDispositions": [
+      "CA2213 BorrowedResourceContainer._source: session borrower only",
+      "CA2213 OregonAssetSource._resources: awaited delegated retirement"
+    ]
+  },
+  "reviewedCallables": [
+    {
+      "methods": [
+        "ResetThumbnailSource",
+        "CreateThumbnailLoader catch path",
+        "BeginThumbnailRetirement",
+        "CompleteThumbnailRetirementAsync"
+      ],
+      "ownership": "RetainedAsyncDisposal.Own registers only the detached loader or the untransferred source lease. The current loader field is cleared after registration and before disposal callbacks. The initial-drain marker is published before cleanup begins; reentrant source changes append to the published generation. Shared owns identity and failed-release retry bookkeeping.",
+      "cost": "O(1) page bookkeeping per detached owner plus existing Task.WhenAll join; one marker per first cleanup. Shared metadata scales with unfinished owners and removes successful ones. No additional decode, pixel copy, cache allowance, worker or timer."
+    },
+    {
+      "methods": [
+        "ResumeThumbnailsAfterRetirementAsync",
+        "RetryThumbnailInputsAsync"
+      ],
+      "ownership": "Initial attempts drain before failed-only retry. Shared attempts all failed siblings independently and shares an active retry; live current loaders are never registered. The gate resets only after successful retry and a reference-equal current drain generation. New source replacement during await forces another drain observation. Failed worker drainage remains fail-closed inside ThumbnailLoader.",
+      "cancellation": "Existing source and per-tile cancellation remain unchanged. A request observing the first asynchronous fault reports it through RunPageWorkAsync; a later request encountering a failed gate can retry cleanup. No action is replayed or source reopened by cleanup.",
+      "cost": "O(pending failed owners) per explicit retry plus awaits for current initial attempts. No polling loop; the generation loop repeats only when another source change actually appended a drain."
+    },
+    {
+      "methods": [
+        "HasPendingThumbnailCleanup",
+        "DisposeThumbnailBrowserAsync",
+        "RetryThumbnailBrowserCleanupAsync",
+        "DisposeThumbnailGallery",
+        "HasPendingShutdownCleanup",
+        "RetryShutdownInputCleanupAsync"
+      ],
+      "ownership": "Thumbnail owners, current drain and unattempted/failed gallery cleanup prevent closure. Original page disposal outcome stays unchanged. Shutdown retry runs directly after initial teardown, bypassing the closed page-work admission gate. Gallery cleanup follows successful worker/input retirement exactly once. A native gallery disposal failure remains retained and is rethrown without replaying partial teardown. Incomplete initial detachment remains explicitly blocked.",
+      "failureOrdering": "The page records thumbnail retry failure and still attempts preview, batch and native cleanup. Shared RetryFailedAsync attempts every captured independent failed input even if an earlier one fails. Successful owners are not redisposed.",
+      "cost": "Constant-time shutdown admission; bounded retained errors and existing owner cleanup costs. No new cancellation or native lifecycle framework."
+    }
+  ],
+  "existingContractTests": [
+    {
+      "path": "C:\\dev\\Multitool\\OTWINRe\\shared\\Multitool.Shared\\tests\\Slfx77.Multitool.Core.Tests\\Lifetime\\RetainedAsyncDisposalTests.cs",
+      "sha256": "3568919e674f742b73d982df1605d9126a8bf0c318a677327af80b616ac933d2",
+      "selectedCases": [
+        "ReentrantAndConcurrentHandleCallsJoinThePublishedAttempt",
+        "RetryJoinsReentrantlyAndDoesNotReleaseActiveOrNewResources",
+        "RetryAttemptsEveryFailedOwnerAndRetainsOnlyUnfinishedOnes(false)",
+        "RetryAttemptsEveryFailedOwnerAndRetainsOnlyUnfinishedOnes(true)",
+        "FailedCleanupPreservesOriginalCauseUntilExplicitRetry(false)",
+        "FailedCleanupPreservesOriginalCauseUntilExplicitRetry(true)"
+      ]
+    },
+    {
+      "path": "C:\\dev\\Multitool\\OTWINRe\\shared\\Multitool.Shared\\tests\\Slfx77.Multitool.Core.Tests\\ThumbnailLoaderOwnershipTests.cs",
+      "sha256": "7e24d0b7e1939dd2cbd6304876a3e24c13a1ba33367f7f24a60ee4c494cdbec8",
+      "selectedCases": [
+        "RetainedCleanupRetriesDetachedLoaderWithoutReleasingLiveLoader",
+        "FailedWorkerDrainRetainsBothOwnersAndDoesNotRetry",
+        "OwnerReleaseCanRetryWithoutReopeningAdmission(false)",
+        "OwnerReleaseCanRetryWithoutReopeningAdmission(true)"
+      ]
+    }
+  ],
+  "heldFieldDispositions": {
+    "review": "C:\\dev\\Multitool\\OTWINRe\\TestOutput\\quality-20261113\\captured-resource-ownership-dispositions\\scoped-callable-ownership-review.json",
+    "sha256": "52f42ffc4629e65e6a10a4526acdde974bbaa5959772a49481f7e90c462ce7fd",
+    "behaviorChanged": false,
+    "existingOtvCases": 15,
+    "dispositions": [
+      {
+        "source": "src/OregonTrailViewer/Core/BorrowedResourceContainer.cs",
+        "field": "BorrowedResourceContainer._source",
+        "diagnostic": "CA2213",
+        "classification": "Intentional nonownership",
+        "ownership": "The IResourceContainer reference is borrowed from the source session. Facade Dispose clears its local reference; Source rejects future facade reads. The captured module remains available to other session borrowers and is retired by the session owner.",
+        "callables": "BorrowedResourceContainer.Dispose and Source getter remain byte-for-byte unchanged.",
+        "cost": "No runtime cost change; local facade disposal remains O(1), with no traversal, allocation or source disposal.",
+        "cancellation": "No cancellation is added. OpenResourceRead continues forwarding the caller token while source/session lifetime remains external.",
+        "existingEvidence": "ResourceModuleRetirementTests.SuccessfulReadRetiresOnlyTheBorrowedFacade proves zero original close attempts and rejects access through the retired facade; snapshot tests cover retained original bytes and facade lifetime."
+      },
+      {
+        "source": "src/OregonTrailViewer/Core/Browsing/OregonAssetSource.cs",
+        "field": "OregonAssetSource._resources",
+        "diagnostic": "CA2213",
+        "classification": "Asynchronous delegated disposal is not recognized by this field diagnostic",
+        "ownership": "This source owns OregonResourceInputs. DisposeAsync shares one retirement attempt; RetireAsync cancels scan lifetime, drains its task, awaits Task.Run(_resources.Dispose), then disposes the lifetime token source. Faulted/canceled retirement is retried on the same source; failed resource disposal is not silently discarded.",
+        "callables": "OregonAssetSource.DisposeAsync, RetireAsync and scan/admission methods remain byte-for-byte unchanged.",
+        "cost": "No runtime cost or scheduling change; existing retirement cost is the scan drain plus disposal of captured inputs. This annotation does not add a Task.Run, additional closure, copied payload or ownership wrapper.",
+        "cancellation": "Existing source retirement cancels and drains the initial scan before disposing captured modules; original terminal scan outcome remains on its retained task. Cleanup failure keeps the owner for retry.",
+        "existingEvidence": "OregonResourceSnapshotTests covers source replacement with retained leases, failed/canceled scans, sealed inputs and original resources. No new direct injected Dispose failure test is claimed for OregonAssetSource; existing source code and retry-owner tests bound this disposition."
+      }
+    ]
+  },
+  "sourceChecks": {
+    "payloadAndPreservedHashes": "Matched; current canonical source observations are listed separately because root may integrate while this staging-only review is prepared.",
+    "canonicalObservation": [
+      {
+        "path": "src/OregonTrailViewer/App/Pages/BatchConverterPage.Thumbnails.cs",
+        "canonicalSha256": "7272b6bad60be3251e55aa972b01aa071b493d11f7c4f6c523b8ec382480b3b9",
+        "state": "root-applied"
+      },
+      {
+        "path": "src/OregonTrailViewer/App/Pages/BatchConverterPage.xaml.cs",
+        "canonicalSha256": "b50d07f7724338a4965421dac95a404894abb931c1cfa2689d66c6ffa60f2dfe",
+        "state": "root-applied"
+      },
+      {
+        "path": "src/OregonTrailViewer/Core/BorrowedResourceContainer.cs",
+        "canonicalSha256": "05975c582d9650efe7b5fd359aab1d618a83e24e9707351711f23071d71d4c17",
+        "state": "root-applied"
+      },
+      {
+        "path": "src/OregonTrailViewer/Core/Browsing/OregonAssetSource.cs",
+        "canonicalSha256": "d449bb5a630d68e6bc9b5bc14ffa1da52a994543f6d731d98266ed97fa73028b",
+        "state": "root-applied"
+      }
+    ],
+    "lineEndings": "Original CRLF for Thumbnails.cs and LF for the other three sources preserved. No format sweep.",
+    "xml": "All XML documentation blocks in both staged page files parse; added parameter names were checked against the actual signatures.",
+    "sharedChanges": false,
+    "newTests": false
+  },
+  "validation": {
+    "status": "Independent/root source review and one affected Full Windows build passed; GUI failure/retry acceptance remains open.",
+    "sdkOrTestsRun": true,
+    "canonicalEditedByThisAgent": false,
+    "wholeM6Acceptance": false,
+    "limitation": "Current OTV tests target net10.0 and exclude App code. Existing Shared tests establish the reused contract but do not exercise the new page wiring. No WinUI test harness was introduced.",
+    "testsRun": false,
+    "reasonNoPortableRerun": "No portable runtime behavior changed. Existing Shared ownership contract and OTV resource tests were not repeated; App wiring is excluded from the current portable test target.",
+    "result": {
+      "shared": "715bdc576c40f90524617fbcca4f513972b9a001",
+      "elapsedSeconds": 48.42,
+      "exitCode": 0,
+      "profile": "Full",
+      "framework": "net10.0-windows10.0.19041.0",
+      "warnings": 536,
+      "errors": 0,
+      "sourceGuards": "All four postimages, four inherited paths, locks and retained test/source inputs unchanged",
+      "outputCopies": [
+        {
+          "source": "src\\OregonTrailViewer\\obj\\Release\\net10.0-windows10.0.19041.0\\win-x64\\OregonTrailViewer.dll",
+          "output": "src\\OregonTrailViewer\\bin\\Release\\net10.0-windows10.0.19041.0\\win-x64\\OregonTrailViewer.dll",
+          "sha256": "495730a7cd32e2651013d52193d3353ebafcf92a258fa028079ea8f8effe2b14"
+        },
+        {
+          "source": "src\\OregonTrailViewer\\obj\\Release\\net10.0-windows10.0.19041.0\\win-x64\\OregonTrailViewer.pdb",
+          "output": "src\\OregonTrailViewer\\bin\\Release\\net10.0-windows10.0.19041.0\\win-x64\\OregonTrailViewer.pdb",
+          "sha256": "d2c22b16eee880fd9cfdf719f10c27ddb3ab3dd1ed985efb185ffa6b0084d2cc"
+        }
+      ],
+      "namedCA2213Absent": [
+        "BorrowedResourceContainer._source",
+        "OregonAssetSource._resources"
+      ],
+      "buildLogSha256": "d4a2f48d44b52a061ebd731865a542cba3adc533cffea87d766bd251e107eee9",
+      "scope": "Affected Full Windows build; dependencies reused. This is not a fresh whole-repository diagnostic baseline or GUI fault/retry acceptance."
+    },
+    "remainingDiagnostic": "BatchConverterPage._thumbnailLoader CA2213 still reports because cleanup is transferred through the retained-owner handle. The actual retry/shutdown defect is repaired; no additional suppression or broad diagnostic closure is claimed."
+  },
+  "requiredAcceptance": [
+    "One affected Full Windows build with the exact four postimages; confirm both named Core CA2213 dispositions and record remaining warnings accurately.",
+    "Normal source replacement and cancellation: obsolete workers drain, latest-source thumbnails resume, no stale artwork publishes.",
+    "Transient detached-loader input close failure: first failure remains observable, later cleanup retry resumes thumbnails and releases the original source without touching a live current loader.",
+    "Multiple failed owners: earlier retry failure does not prevent later independent owners from receiving cleanup attempts; overlapping/reentrant requests do not duplicate release.",
+    "Shutdown after thumbnail failure: window stays mounted while owners remain, direct retry releases a previously skipped gallery exactly once, initial disposal history remains unchanged.",
+    "Gallery disposal failure or failed worker drainage remains blocking; neither is relabeled successfully retired."
+  ]
+}
