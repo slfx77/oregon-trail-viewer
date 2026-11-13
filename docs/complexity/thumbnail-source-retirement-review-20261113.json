@@ -38,7 +38,7 @@
       "lineEndings": "LF"
     }
   ],
-  "scope": "OTV thumbnail source replacement and shutdown retirement, plus two captured-resource field dispositions. One affected Full Windows build passes; whole M6 and GUI acceptance remain open.",
+  "scope": "OTV thumbnail source replacement and shutdown retirement, plus two captured-resource field dispositions, passed the historical affected Full Windows build. The later thumbnail-loader field disposition awaits compilation; whole M6 and GUI acceptance remain open.",
   "diagnosticBasis": {
     "path": "C:\\dev\\Multitool\\OTWINRe\\TestOutput\\quality-20261113\\scan-tree-null-contracts\\qualification-windows-r1\\OTV-windows-msbuild.log",
     "sha256": "de54de78c728f791195a0b6472734d3a62b88fa4c617782496f1200be0126a59",
@@ -167,7 +167,7 @@
     "newTests": false
   },
   "validation": {
-    "status": "Independent/root source review and one affected Full Windows build passed; GUI failure/retry acceptance remains open.",
+    "status": "Historical ownership source review and affected Full Windows builds passed for the recorded sourceFiles. The later annotationDisposition source hash awaits compilation; GUI failure/retry acceptance remains open.",
     "sdkOrTestsRun": true,
     "canonicalEditedByThisAgent": false,
     "wholeM6Acceptance": false,
@@ -202,7 +202,7 @@
       "buildLogSha256": "d4a2f48d44b52a061ebd731865a542cba3adc533cffea87d766bd251e107eee9",
       "scope": "Affected Full Windows build; dependencies reused. This is not a fresh whole-repository diagnostic baseline or GUI fault/retry acceptance."
     },
-    "remainingDiagnostic": "BatchConverterPage._thumbnailLoader CA2213 still reports because cleanup is transferred through the retained-owner handle. The actual retry/shutdown defect is repaired; no additional suppression or broad diagnostic closure is claimed."
+    "remainingDiagnostic": "The retained Full logs still report BatchConverterPage._thumbnailLoader CA2213 because cleanup is transferred through the retained-owner handle. The later field-only annotation is recorded in annotationDisposition; its new-source compilation and emitted diagnostic result remain pending. No broad diagnostic closure is claimed."
   },
   "requiredAcceptance": [
     "One affected Full Windows build with the exact four postimages; confirm both named Core CA2213 dispositions and record remaining warnings accurately.",
@@ -229,5 +229,29 @@
       "pdb": "498e9c13434293a1d537151317ae77cc9b398c54989550c011a0de204c4394f9"
     },
     "scope": "Affected shared WinUI seek-intent integration; original retirement acceptance and source hashes above are unchanged. Native GUI gestures and broader diagnostic closure remain open. No unchanged portable tests repeated."
+  },
+  "annotationDisposition": {
+    "recordedUtc": "2026-11-13T17:41:04.622206+00:00",
+    "diagnostic": "CA2213",
+    "classification": "Awaited delegated retirement is not recognized by the field diagnostic.",
+    "sources": [
+      {
+        "path": "src/OregonTrailViewer/App/Pages/BatchConverterPage.Thumbnails.cs",
+        "field": "BatchConverterPage._thumbnailLoader",
+        "beforeSha256": "7272b6bad60be3251e55aa972b01aa071b493d11f7c4f6c523b8ec382480b3b9",
+        "afterSha256": "16fa6112ee55be7a6a9b88cbd11263c85fab9a922d0131224fb32117aaed3070",
+        "lineEndings": "CRLF",
+        "justification": "ResetThumbnailSource transfers the loader to _thumbnailInputs before clearing it; awaited cleanup retains failed owners for RetryThumbnailInputsAsync."
+      }
+    ],
+    "retainedFullDiagnosticLog": "TestOutput/shared-seek-adoption-20261113/build-msbuild.log",
+    "retainedFullDiagnosticLogSha256": "083d95a70423a287ad918280b6e2f6586c250446d4240b8cc887ee801cd7e36b",
+    "retainedFullDiagnosticLines": [
+      12223
+    ],
+    "behaviorChanged": false,
+    "review": "Field-level annotations only. Existing transfer-before-clear, initial retirement barriers, retained failed owners and explicit retry paths remain byte-for-byte unchanged. No direct duplicate disposal, broad suppression or new callable was added.",
+    "compilation": "Pending for these new source hashes. Group with the next required quality/final qualification; historical builds above cover only their recorded earlier source hashes. No SDK, tests or GUI run for this annotation follow-up, and removal from newly emitted diagnostics is not yet verified.",
+    "guiAcceptance": "Unchanged and open; annotations do not establish application failure/retry acceptance."
   }
 }

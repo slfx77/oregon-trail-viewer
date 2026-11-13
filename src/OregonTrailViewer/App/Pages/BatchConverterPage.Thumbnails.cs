@@ -22,6 +22,8 @@ public sealed partial class BatchConverterPage
     private readonly Dictionary<ScanNode, ScanBrowserTile> _thumbnailTiles = new(ReferenceEqualityComparer.Instance);
     private readonly ObservableCollection<ScanBrowserTile> _visibleThumbnails = [];
     private ApplicationThumbnailCache? _thumbnailCache;
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Usage", "CA2213",
+        Justification = "ResetThumbnailSource transfers the loader to _thumbnailInputs before clearing it; awaited cleanup retains failed owners for RetryThumbnailInputsAsync.")]
     private ThumbnailLoader<ScanNode>? _thumbnailLoader;
     private Task _thumbnailRetirement = Task.CompletedTask;
     private readonly RetainedAsyncDisposal _thumbnailInputs = new();
