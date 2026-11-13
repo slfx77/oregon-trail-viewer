@@ -1,0 +1,336 @@
+{
+  "schema": "scoped-callable-review-v1",
+  "recordedUtc": "2026-11-13T07:22:19.741937+00:00",
+  "baseCommit": "82eae57961e9775dde6ac768b6120c9b336e4953",
+  "sharedPin": "db0501cefdc127c5fa5891d07f0e6aca595970ef",
+  "scope": "OTV DLS public borrowed-input validation only: eight token-aware readers/searches and their eight delegating overloads. Five source files; nine prior CA1062 diagnostics; ten guards. Not a whole-application callable, documentation, analyzer, performance or M6 closure.",
+  "sourceBinding": "Exact applied candidate hashes below; checkpoint base remains the recorded commit until the integrator commits this batch.",
+  "sourceFiles": [
+    {
+      "path": "src/OregonTrailViewer/Core/Dls/DlsArticulation.cs",
+      "sha256": "2925ca576b72bed39ceb0419b9377bc7f2e98549038275ada0a9c27c08f2e3f0",
+      "bytes": 6515
+    },
+    {
+      "path": "src/OregonTrailViewer/Core/Dls/DlsInstrument.cs",
+      "sha256": "a99f4e6a0659fa5b16988cdff86bb7086b44ce070df78869c7e27bd3699cd298",
+      "bytes": 4980
+    },
+    {
+      "path": "src/OregonTrailViewer/Core/Dls/DlsRegion.cs",
+      "sha256": "64ab9acf4ffbb7a503605bc8820f537a6297d71050a494365d86963ab1c33054",
+      "bytes": 5120
+    },
+    {
+      "path": "src/OregonTrailViewer/Core/Dls/DlsSample.cs",
+      "sha256": "faf95a4a584d6ba687c9e1701bb00b9a792d81fd587b56d4cdb3d9dafa3e20d1",
+      "bytes": 14258
+    },
+    {
+      "path": "src/OregonTrailViewer/Core/Dls/RiffChunk.cs",
+      "sha256": "4b069cdf336ec8f474e1370e21b7344c5987f00e0304956a1934f89cc287dd38",
+      "bytes": 17109
+    },
+    {
+      "path": "tests/OregonTrailViewer.Tests/Core/DlsCancellationTests.cs",
+      "sha256": "f27aa2687a8c78f73d21f72f7560415a065d5adf83d5dfaf6b55e9ed544252f6",
+      "bytes": 15547,
+      "role": "unchanged focused tests"
+    },
+    {
+      "path": "tests/OregonTrailViewer.Tests/Core/DlsPcmAdmissionTests.cs",
+      "sha256": "eec2063004e6e19900c0fb0abe3162723acc421867760f47f13443fcd3e10728",
+      "bytes": 16482,
+      "role": "unchanged focused tests"
+    },
+    {
+      "path": "tests/OregonTrailViewer.Tests/Core/DlsInputStreamTests.cs",
+      "sha256": "073a4322bac7d1686bf5ecc1a3c1c79f151e9a37943285d11be4ee58b1525dd8",
+      "bytes": 12150,
+      "role": "unchanged focused tests"
+    }
+  ],
+  "callables": [
+    {
+      "source": "src/OregonTrailViewer/Core/Dls/DlsArticulation.cs",
+      "callable": "DlsArticulation.ReadFrom(IReadOnlyList<RiffChunk>, CancellationToken)",
+      "guardedArguments": [
+        "siblings"
+      ],
+      "complexityChange": "O(1) time and O(1) auxiliary space; no loops or nesting added. Runtime source complexity otherwise unchanged.",
+      "manualDisposition": "Retains sibling/child/connection order, lart/lar2 selection, nonstandard-header admission and complete-record tail handling. The constant-time guard precedes result allocation and borrowed-sequence enumeration.",
+      "cancellation": "Existing initial ThrowIfCancellationRequested executes before all new argument checks; subsequent checks remain in their original positions.",
+      "xmlContract": "Token and compatibility overloads document ArgumentNullException with the exact argument names; compatibility overload still delegates to the token overload."
+    },
+    {
+      "source": "src/OregonTrailViewer/Core/Dls/DlsInstrument.cs",
+      "callable": "DlsInstrument.Read(IReadOnlyList<DlsSample>, RiffChunk, CancellationToken)",
+      "guardedArguments": [
+        "samples",
+        "chunk"
+      ],
+      "complexityChange": "O(1) time and O(1) auxiliary space; no loops or nesting added. Runtime source complexity otherwise unchanged.",
+      "manualDisposition": "Retains bank/program interpretation, INFO naming, articulation and region ordering/count tolerance. Both borrowed arguments are admitted before inspecting the chunk, including the existing no-region-list path.",
+      "cancellation": "Existing initial ThrowIfCancellationRequested executes before all new argument checks; subsequent checks remain in their original positions.",
+      "xmlContract": "Token and compatibility overloads document ArgumentNullException with the exact argument names; compatibility overload still delegates to the token overload."
+    },
+    {
+      "source": "src/OregonTrailViewer/Core/Dls/DlsRegion.cs",
+      "callable": "DlsRegion.Read(IReadOnlyList<DlsSample>, RiffChunk, CancellationToken)",
+      "guardedArguments": [
+        "samples",
+        "chunk"
+      ],
+      "complexityChange": "O(1) time and O(1) auxiliary space; no loops or nesting added. Runtime source complexity otherwise unchanged.",
+      "manualDisposition": "Retains unsupported/incomplete-region skips for valid inputs, wave-table range checks, inherited defaults and key/velocity clamping. No sample access or collection traversal was added.",
+      "cancellation": "Existing initial ThrowIfCancellationRequested executes before all new argument checks; subsequent checks remain in their original positions.",
+      "xmlContract": "Token and compatibility overloads document ArgumentNullException with the exact argument names; compatibility overload still delegates to the token overload."
+    },
+    {
+      "source": "src/OregonTrailViewer/Core/Dls/DlsSample.cs",
+      "callable": "DlsSample.Read(RiffChunk, CancellationToken)",
+      "guardedArguments": [
+        "waveChunk"
+      ],
+      "complexityChange": "O(1) time and O(1) auxiliary space; no loops or nesting added. Runtime source complexity otherwise unchanged.",
+      "manualDisposition": "Retains mono PCM admission, format/sample/frame checks, optional metadata and borrowed data lifetime. The guard precedes header access and adds no sample copy.",
+      "cancellation": "Existing initial ThrowIfCancellationRequested executes before all new argument checks; subsequent checks remain in their original positions.",
+      "xmlContract": "Token and compatibility overloads document ArgumentNullException with the exact argument names; compatibility overload still delegates to the token overload."
+    },
+    {
+      "source": "src/OregonTrailViewer/Core/Dls/DlsSample.cs",
+      "callable": "DlsWaveSample.Read(RiffChunk, CancellationToken)",
+      "guardedArguments": [
+        "wsmp"
+      ],
+      "complexityChange": "O(1) time and O(1) auxiliary space; no loops or nesting added. Runtime source complexity otherwise unchanged.",
+      "manualDisposition": "Retains header extent checks, numeric decoding and complete-loop tail tolerance. Each original 16-byte loop step and cancellation point is unchanged.",
+      "cancellation": "Existing initial ThrowIfCancellationRequested executes before all new argument checks; subsequent checks remain in their original positions.",
+      "xmlContract": "Token and compatibility overloads document ArgumentNullException with the exact argument names; compatibility overload still delegates to the token overload."
+    },
+    {
+      "source": "src/OregonTrailViewer/Core/Dls/DlsSample.cs",
+      "callable": "DlsWaveLink.Read(RiffChunk, CancellationToken)",
+      "guardedArguments": [
+        "wlnk"
+      ],
+      "complexityChange": "O(1) time and O(1) auxiliary space; no loops or nesting added. Runtime source complexity otherwise unchanged.",
+      "manualDisposition": "Retains fixed 12-byte admission and encoded channel/table-index interpretation. The guard adds no allocation, read or ownership transfer on valid input.",
+      "cancellation": "Existing initial ThrowIfCancellationRequested executes before all new argument checks; subsequent checks remain in their original positions.",
+      "xmlContract": "Token and compatibility overloads document ArgumentNullException with the exact argument names; compatibility overload still delegates to the token overload."
+    },
+    {
+      "source": "src/OregonTrailViewer/Core/Dls/RiffChunk.cs",
+      "callable": "RiffChunkExtensions.FindList(IEnumerable<RiffChunk>, string, CancellationToken)",
+      "guardedArguments": [
+        "chunks"
+      ],
+      "complexityChange": "O(1) time and O(1) auxiliary space; no loops or nesting added. Runtime source complexity otherwise unchanged.",
+      "manualDisposition": "Retains exact case-sensitive matching and first-match/empty-sequence behavior; null matching strings retain their previous no-match semantics. The guard precedes enumeration.",
+      "cancellation": "Existing initial ThrowIfCancellationRequested executes before all new argument checks; subsequent checks remain in their original positions.",
+      "xmlContract": "Token and compatibility overloads document ArgumentNullException with the exact argument names; compatibility overload still delegates to the token overload."
+    },
+    {
+      "source": "src/OregonTrailViewer/Core/Dls/RiffChunk.cs",
+      "callable": "RiffChunkExtensions.FindByHeader(IEnumerable<RiffChunk>, string, CancellationToken)",
+      "guardedArguments": [
+        "chunks"
+      ],
+      "complexityChange": "O(1) time and O(1) auxiliary space; no loops or nesting added. Runtime source complexity otherwise unchanged.",
+      "manualDisposition": "Retains exact header matching and first-match/empty-sequence behavior; null matching strings retain their previous no-match semantics. The guard precedes enumeration.",
+      "cancellation": "Existing initial ThrowIfCancellationRequested executes before all new argument checks; subsequent checks remain in their original positions.",
+      "xmlContract": "Token and compatibility overloads document ArgumentNullException with the exact argument names; compatibility overload still delegates to the token overload."
+    }
+  ],
+  "findings": [
+    {
+      "id": "OTV-DLS-NULL-INPUTS",
+      "problem": "Public parser/search entry points dereferenced missing borrowed chunks/collections or accepted a missing sample table on paths that never reached a region, instead of consistently reporting the invalid argument.",
+      "change": "Add named ArgumentNullException guards after existing cancellation admission. Preserve valid-input behavior and document all sixteen public overload contracts.",
+      "retainedDiagnosticCount": 9,
+      "retainedDiagnosticSource": {
+        "path": "TestOutput/resume-windows-delivery-20261111/publish-msbuild.log",
+        "sha256": "058d0b125b0bbf5a28542d33bbc3dfe5bb5a5be4875256f49596cd79767a74b7",
+        "status": "Retained Full assessment, not a new current build",
+        "warnings": [
+          "C:/dev/Multitool/OTWINRe/src/OregonTrailViewer/Core/Dls/DlsArticulation.cs(39,33): warning CA1062: In externally visible method 'DlsArticulation DlsArticulation.ReadFrom(IReadOnlyList<RiffChunk> siblings, CancellationToken cancellationToken)', validate parameter 'siblings' is non-null before using it. If appropriate, throw an 'ArgumentNullException' when the argument is 'null'. (https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca1062)",
+          "C:/dev/Multitool/OTWINRe/src/OregonTrailViewer/Core/Dls/DlsInstrument.cs(42,28): warning CA1062: In externally visible method 'DlsInstrument DlsInstrument.Read(IReadOnlyList<DlsSample> samples, RiffChunk chunk, CancellationToken cancellationToken)', validate parameter 'chunk' is non-null before using it. If appropriate, throw an 'ArgumentNullException' when the argument is 'null'. (https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca1062)",
+          "C:/dev/Multitool/OTWINRe/src/OregonTrailViewer/Core/Dls/DlsRegion.cs(45,24): warning CA1062: In externally visible method 'DlsRegion? DlsRegion.Read(IReadOnlyList<DlsSample> samples, RiffChunk chunk, CancellationToken cancellationToken)', validate parameter 'chunk' is non-null before using it. If appropriate, throw an 'ArgumentNullException' when the argument is 'null'. (https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca1062)",
+          "C:/dev/Multitool/OTWINRe/src/OregonTrailViewer/Core/Dls/DlsRegion.cs(61,63): warning CA1062: In externally visible method 'DlsRegion? DlsRegion.Read(IReadOnlyList<DlsSample> samples, RiffChunk chunk, CancellationToken cancellationToken)', validate parameter 'samples' is non-null before using it. If appropriate, throw an 'ArgumentNullException' when the argument is 'null'. (https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca1062)",
+          "C:/dev/Multitool/OTWINRe/src/OregonTrailViewer/Core/Dls/DlsSample.cs(40,22): warning CA1062: In externally visible method 'DlsSample DlsSample.Read(RiffChunk waveChunk, CancellationToken cancellationToken)', validate parameter 'waveChunk' is non-null before using it. If appropriate, throw an 'ArgumentNullException' when the argument is 'null'. (https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca1062)",
+          "C:/dev/Multitool/OTWINRe/src/OregonTrailViewer/Core/Dls/DlsSample.cs(197,13): warning CA1062: In externally visible method 'DlsWaveSample DlsWaveSample.Read(RiffChunk wsmp, CancellationToken cancellationToken)', validate parameter 'wsmp' is non-null before using it. If appropriate, throw an 'ArgumentNullException' when the argument is 'null'. (https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca1062)",
+          "C:/dev/Multitool/OTWINRe/src/OregonTrailViewer/Core/Dls/DlsSample.cs(272,13): warning CA1062: In externally visible method 'DlsWaveLink DlsWaveLink.Read(RiffChunk wlnk, CancellationToken cancellationToken)', validate parameter 'wlnk' is non-null before using it. If appropriate, throw an 'ArgumentNullException' when the argument is 'null'. (https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca1062)",
+          "C:/dev/Multitool/OTWINRe/src/OregonTrailViewer/Core/Dls/RiffChunk.cs(313,31): warning CA1062: In externally visible method 'RiffChunk? RiffChunkExtensions.FindList(IEnumerable<RiffChunk> chunks, string listType, CancellationToken cancellationToken)', validate parameter 'chunks' is non-null before using it. If appropriate, throw an 'ArgumentNullException' when the argument is 'null'. (https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca1062)",
+          "C:/dev/Multitool/OTWINRe/src/OregonTrailViewer/Core/Dls/RiffChunk.cs(344,31): warning CA1062: In externally visible method 'RiffChunk? RiffChunkExtensions.FindByHeader(IEnumerable<RiffChunk> chunks, string header, CancellationToken cancellationToken)', validate parameter 'chunks' is non-null before using it. If appropriate, throw an 'ArgumentNullException' when the argument is 'null'. (https://learn.microsoft.com/dotnet/fundamentals/code-analysis/quality-rules/ca1062)"
+        ]
+      },
+      "currentDiagnosticResult": {
+        "targets": [
+          "net10.0 portable/test Full build",
+          "net10.0-windows10.0.19041.0 Full build"
+        ],
+        "matchingDlsCA1062WarningsPerTarget": 0,
+        "status": "Confirmed in both completed qualification-r2 logs; nine retained targeted diagnostics absent"
+      }
+    }
+  ],
+  "qualification": {
+    "portableBuild": {
+      "status": "passed",
+      "profile": "Full",
+      "target": "net10.0",
+      "warningCount": 10380,
+      "errorCount": 0,
+      "elapsedSeconds": 220.673,
+      "applicationSourceUniqueWarnings": 325,
+      "applicationSourceWarningsByCode": {
+        "CA1062": 2,
+        "CA1508": 2,
+        "CA2000": 19,
+        "CA2213": 3,
+        "IDE0011": 279,
+        "IDE0055": 20
+      },
+      "matchingDlsCA1062Warnings": 0,
+      "diagnosticCounting": "Unique normalized source path, line, column, rule and message under src/OregonTrailViewer; repeated MSBuild summary diagnostics deduplicated and project/target suffix ignored. Shared and test-source warnings excluded from this application-source count. Overall build warningCount remains the exact MSBuild summary."
+    },
+    "focusedTests": {
+      "status": "passed",
+      "total": 66,
+      "succeeded": 66,
+      "failed": 0,
+      "skipped": 0,
+      "testDurationSeconds": 6.86,
+      "scope": "Existing DLS parsing, PCM admission, streaming and cancellation regressions. No new null-argument test cases were introduced."
+    },
+    "windowsBuild": {
+      "status": "passed",
+      "profile": "Full",
+      "target": "net10.0-windows10.0.19041.0",
+      "warningCount": 2582,
+      "errorCount": 0,
+      "elapsedSeconds": 181.111,
+      "applicationSourceUniqueWarnings": 537,
+      "applicationSourceWarningsByCode": {
+        "CA1062": 3,
+        "CA1508": 2,
+        "CA2000": 25,
+        "CA2213": 15,
+        "IDE0011": 460,
+        "IDE0055": 32
+      },
+      "matchingDlsCA1062Warnings": 0,
+      "diagnosticCounting": "Unique normalized source path, line, column, rule and message under src/OregonTrailViewer; repeated MSBuild summary diagnostics deduplicated and project/target suffix ignored. Shared and test-source warnings excluded from this application-source count. Overall build warningCount remains the exact MSBuild summary."
+    },
+    "evidence": [
+      {
+        "path": "TestOutput/quality-20261113/dls-public-inputs/qualification-r2/source-context.txt",
+        "sha256": "323196f71462de67e35d2e40d252a1ac18af9ad823ace0410b9fdb805652a8d1",
+        "bytes": 319
+      },
+      {
+        "path": "TestOutput/quality-20261113/dls-public-inputs/qualification-r2/OTV-portable-tests-msbuild.log",
+        "sha256": "34bc2e94f0b6836431a64d2c16f39c0850761c64cc5ac2f4403ffa4af2df1634",
+        "bytes": 7458640
+      },
+      {
+        "path": "TestOutput/quality-20261113/dls-public-inputs/qualification-r2/OTV-portable-tests.metrics.json",
+        "sha256": "958a140bb5c747cf8708705621b5d52e2e1948c0a745786cd8b3e1c7d8876b79",
+        "bytes": 386
+      },
+      {
+        "path": "TestOutput/quality-20261113/dls-public-inputs/qualification-r2/OTV-focused-dls-public-inputs.log",
+        "sha256": "813623dc0e754b3ea7c2c7d74d45adb2ef6543cfc5c9e550ebea11345f8d3442",
+        "bytes": 591
+      },
+      {
+        "path": "TestOutput/quality-20261113/dls-public-inputs/qualification-r2/OTV-focused-dls-public-inputs.log.metrics.json",
+        "sha256": "d85af5e4799e7f723bf32a4d68f2a2efd02a4ff1998ca895b45d4506bb441180",
+        "bytes": 277
+      },
+      {
+        "path": "TestOutput/quality-20261113/dls-public-inputs/qualification-r2/OTV-windows-msbuild.log",
+        "sha256": "45491f8ac2c5e9c1225010578a1c47da4ba23aa84d549ec276538678ed7e006d",
+        "bytes": 1866930
+      },
+      {
+        "path": "TestOutput/quality-20261113/dls-public-inputs/qualification-r2/OTV-windows.metrics.json",
+        "sha256": "aafe7771b8ede3b8aeffbd94b9e99e9cf1af818c14c81bb3f3b498cedb1134cf",
+        "bytes": 386
+      }
+    ],
+    "reviewerExecution": "No SDK, test, GUI or WSL invocation; existing root-generated logs were inspected.",
+    "attemptHistory": [
+      {
+        "attempt": "qualification-r1",
+        "result": "Failed before C# compilation",
+        "error": "NETSDK1004: tests/OregonTrailViewer.Tests/obj/project.assets.json missing after reinstall",
+        "warnings": 0,
+        "errors": 1,
+        "disposition": "The integrator corrected missing Full test assets with a locked restore, then completed qualification-r2. This is not counted as a source compilation failure or successful acceptance.",
+        "evidence": {
+          "path": "TestOutput/quality-20261113/dls-public-inputs/qualification-r1/OTV-portable-tests-msbuild.log",
+          "sha256": "b5e8464d7a4d161703b41d400ed6e1e4d22413baa194ab78e407203e92f5a8fe",
+          "bytes": 1002
+        }
+      },
+      {
+        "attempt": "qualification-r2",
+        "result": "Full portable/test and Windows builds plus all 66 focused cases passed",
+        "sourceChangesBetweenAttempts": false,
+        "lockedRestore": true
+      }
+    ]
+  },
+  "remaining": "Whole-scope diagnostic debt, documentation/callable inventories, dependency/duplication/performance obligations and other M6 acceptance remain open. Full portable/test and Windows builds report 10,380 and 2,582 warnings respectively; neither is a clean repository-wide diagnostic pass. This review closes only the named DLS argument-validation/manual-callable slice.",
+  "preservation": {
+    "verifiedUtc": "2026-11-13T07:22:19.744767+00:00",
+    "sourceCandidateHashesMatch": true,
+    "sharedPin": "db0501cefdc127c5fa5891d07f0e6aca595970ef",
+    "sharedPinMatches": true,
+    "inheritedAndLockFiles": [
+      {
+        "path": "README.md",
+        "sha256": "731ea8156cc6081cd20f7c73ad6861652b03dcb1db97ba8b67a3d913621d7fb4",
+        "bytes": 6395
+      },
+      {
+        "path": "docs/compact-navigation.md",
+        "sha256": "de7035fc10758cb77989754ed81e4a5a856c0415716998773aee5faa31151e92",
+        "bytes": 6005
+      },
+      {
+        "path": "docs/modernization.md",
+        "sha256": "59f131d85fe0971b1e1e823901afc8ae5ec94893dba9f03e06f61ab5b0ca0b81",
+        "bytes": 13914
+      },
+      {
+        "path": "tools/scripts/test-explore-smoke.ps1",
+        "sha256": "721af373a788ac3c0c944680bbe05060caafde7c9238fd453fdabd14b9074b24",
+        "bytes": 7357
+      },
+      {
+        "path": "src/OregonTrailViewer/packages.lock.json",
+        "sha256": "86bfae3cc8470fbc28f76f4214a69316cc905971f812fe2855899f50c35cf30a",
+        "bytes": 18021
+      },
+      {
+        "path": "tests/OregonTrailViewer.Tests/packages.lock.json",
+        "sha256": "84fab738bebf3b05470760d9f058c879a7f94c4888c6deafdebf80111d3fec15",
+        "bytes": 8215
+      },
+      {
+        "path": "tools/otassetaudit/packages.lock.json",
+        "sha256": "7b47fb9926322051d31cb8316559d8c790eb6e0598306fb3c6477cd12ee38ea4",
+        "bytes": 2557
+      },
+      {
+        "path": "tools/otnedump/packages.lock.json",
+        "sha256": "7b47fb9926322051d31cb8316559d8c790eb6e0598306fb3c6477cd12ee38ea4",
+        "bytes": 2557
+      }
+    ],
+    "canonicalWritesByReviewer": false,
+    "sourceReviewOnly": "The integrator applied the five source files and performed all builds/tests. This reviewer wrote only this package artifact."
+  }
+}

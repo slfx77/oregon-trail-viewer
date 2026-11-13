@@ -26,15 +26,18 @@ public sealed class DlsArticulation
     /// <summary>Reads the original lart/lar2 connection blocks in sibling and child order.</summary>
     /// <param name="siblings">The borrowed instrument or region child chunks.</param>
     /// <returns>The original complete connections, retaining tolerant malformed-tail handling.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="siblings"/> is null.</exception>
     public static DlsArticulation ReadFrom(IReadOnlyList<RiffChunk> siblings) => ReadFrom(siblings, default);
 
     /// <summary>Reads articulation with cancellation through sibling, child and connection iteration.</summary>
     /// <param name="siblings">The borrowed instrument or region child chunks.</param>
     /// <param name="cancellationToken">Cancellation checked during parsing and before result publication.</param>
     /// <returns>The original complete connections in their original order.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="siblings"/> is null.</exception>
     public static DlsArticulation ReadFrom(IReadOnlyList<RiffChunk> siblings, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        ArgumentNullException.ThrowIfNull(siblings);
         var result = new DlsArticulation();
         foreach (var sibling in siblings)
         {

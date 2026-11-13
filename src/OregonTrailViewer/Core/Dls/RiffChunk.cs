@@ -297,6 +297,7 @@ public static class RiffChunkExtensions
     /// <param name="chunks">The borrowed sequence searched in its original order.</param>
     /// <param name="listType">The exact, case-sensitive list type.</param>
     /// <returns>The first original matching chunk or null.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="chunks"/> is null.</exception>
     public static RiffChunk? FindList(this IEnumerable<RiffChunk> chunks, string listType) =>
         FindList(chunks, listType, default);
 
@@ -305,10 +306,12 @@ public static class RiffChunkExtensions
     /// <param name="listType">The exact, case-sensitive list type.</param>
     /// <param name="cancellationToken">Cancellation for search and result publication.</param>
     /// <returns>The first original matching chunk or null.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="chunks"/> is null.</exception>
     public static RiffChunk? FindList(this IEnumerable<RiffChunk> chunks, string listType,
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        ArgumentNullException.ThrowIfNull(chunks);
         RiffChunk? match = null;
         foreach (var chunk in chunks)
         {
@@ -328,6 +331,7 @@ public static class RiffChunkExtensions
     /// <param name="chunks">The borrowed sequence searched in its original order.</param>
     /// <param name="header">The exact, case-sensitive chunk header.</param>
     /// <returns>The first original matching chunk or null.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="chunks"/> is null.</exception>
     public static RiffChunk? FindByHeader(this IEnumerable<RiffChunk> chunks, string header) =>
         FindByHeader(chunks, header, default);
 
@@ -336,10 +340,12 @@ public static class RiffChunkExtensions
     /// <param name="header">The exact, case-sensitive chunk header.</param>
     /// <param name="cancellationToken">Cancellation for search and result publication.</param>
     /// <returns>The first original matching chunk or null.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="chunks"/> is null.</exception>
     public static RiffChunk? FindByHeader(this IEnumerable<RiffChunk> chunks, string header,
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        ArgumentNullException.ThrowIfNull(chunks);
         RiffChunk? match = null;
         foreach (var chunk in chunks)
         {
