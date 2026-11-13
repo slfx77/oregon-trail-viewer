@@ -149,6 +149,26 @@ public sealed class ScanCheckSelectionTests : IDisposable
         Assert.Equal(0, current.Checks.SelectedCount);
     }
 
+    /// <summary>An event without a published snapshot is rejected without disturbing the current checked catalog.</summary>
+    [Fact]
+    public async Task MissingCurrentSnapshotRejectsEventWithoutChangingSelection()
+    {
+        var token = TestContext.Current.CancellationToken;
+        HeaderFixtures.WriteWave(_root, "sound.wav", 22050, 1, 8, 20);
+        await using var workspace = new ExploreWorkspace();
+        await workspace.OpenAsync(_root, cancellationToken: token);
+        var snapshot = workspace.Session.Current!;
+        var selection = await ScanCheckSelection.CreateAsync(snapshot, token);
+        var leaf = Assert.Single(selection.Content.Scan.Root.Children);
+        selection.Checks.SetChecked(snapshot, leaf, true);
+
+        Assert.False(selection.ContainsCurrentNode(null, leaf));
+
+        Assert.True(selection.ContainsCurrentNode(snapshot, leaf));
+        Assert.True(leaf.IsChecked);
+        Assert.Same(leaf, Assert.Single(selection.CaptureSelected(snapshot)));
+    }
+
     /// <summary>Captured converter nodes remain stable after clear/replacement while the export caller retains its own lease.</summary>
     [Fact]
     public async Task CapturedConversionKeepsOriginalNodesAndLeaseAfterReplacement()

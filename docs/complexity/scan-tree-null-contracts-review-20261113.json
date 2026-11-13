@@ -1,0 +1,154 @@
+{
+  "schema": "scoped-callable-review-v1",
+  "recordedUtc": "2026-11-13T11:22:49.826344+00:00",
+  "baseCommit": "4e79b90f650ef0eb02eaf3dc0fbb76d1e7124dbc",
+  "sharedWorkingCommit": "715bdc576c40f90524617fbcca4f513972b9a001",
+  "sharedRecordedPin": "ba2b346c351f467ae0bce81b7da115813f3e5053",
+  "scope": "Two OTV scan-tree boundary methods only. Source/XML review, Full portable build and 20 focused cases, and Full Windows build complete. Not whole M6 acceptance.",
+  "sourceFiles": [
+    {
+      "path": "src/OregonTrailViewer/Core/ScanNode.cs",
+      "sha256": "b984d78188e80e10cdd4a06b4ac84669aaebe3d06ca9c533cc9379ae93306dac"
+    },
+    {
+      "path": "src/OregonTrailViewer/Core/Browsing/ScanCheckSelection.cs",
+      "sha256": "8aa1947efaa01dab7e712bfd8628be411e73088a14d6a4237c4b0e3ae9ac04ba"
+    }
+  ],
+  "focusedTestSources": [
+    {
+      "path": "tests/OregonTrailViewer.Tests/Core/ScanNodeTests.cs",
+      "sha256": "02265f69d3b67757c2d540e79cbca6732b4cada86e1d03892626fe4730de509e",
+      "declaredCases": 12
+    },
+    {
+      "path": "tests/OregonTrailViewer.Tests/Core/ScanCheckSelectionTests.cs",
+      "sha256": "03110f59478966013053989b2078b337be30972a27acb529491d804488da3b73",
+      "declaredCases": 8
+    }
+  ],
+  "callables": [
+    {
+      "source": "src/OregonTrailViewer/Core/ScanNode.cs",
+      "callable": "ScanNode.AddChild(ScanNode child)",
+      "change": "Reject null with ArgumentNullException(child) before parent assignment or collection mutation. Existing null call already failed before mutation, but with NullReferenceException.",
+      "cost": "Added validation is O(1) time and O(1) auxiliary space; valid insertion remains amortized O(1) excluding existing ObservableCollection notifications and subscriber work. No added successful-path allocation.",
+      "ownership": "No disposable ownership or source lifetime changes; successful calls retain the same parent assignment and collection append.",
+      "cancellation": "Synchronous topology mutation has no cancellation token; unchanged.",
+      "xml": "Summary, actual child parameter and ArgumentNullException contract documented.",
+      "edges": "Null is rejected before touching an existing child collection. Existing reparenting, duplicate insertion and notification exceptions retain their behavior; no adjacent tree-policy changes.",
+      "acceptance": "Existing valid insertion plus new null-argument/no-mutation regression; named CA1062 absent in qualified Full portable and Windows builds."
+    },
+    {
+      "source": "src/OregonTrailViewer/Core/Browsing/ScanCheckSelection.cs",
+      "callable": "ScanCheckSelection.ContainsCurrentNode(BrowserSnapshot? currentSnapshot, ScanNode node)",
+      "change": "Make the existing null-snapshot=false behavior explicit through the nullable annotation and a leading null check. The retained analyzer finding arose through ReferenceEquals short-circuit reasoning; it is not evidence of a runtime null-snapshot crash.",
+      "cost": "One additional O(1) null comparison, followed by unchanged reference/cancellation checks and average O(1) node dictionary lookup. O(1) auxiliary space, no added allocations or traversal.",
+      "ownership": "Borrows snapshot and node; acquires/disposes no leases and mutates no selection state.",
+      "cancellation": "Retired/cancelled snapshot still returns false rather than throwing. Node validation remains delegated only for this active snapshot.",
+      "xml": "Nullable snapshot, false return for absence, and existing conditional null-node exception documented using real parameter names.",
+      "edges": "Missing/foreign/cancelled snapshots short-circuit false. Null node still throws only for this active snapshot through Shared ContainsNode; late/foreign nodes remain false.",
+      "acceptance": "Existing refresh/late-node checks plus new missing-snapshot checked-selection regression; named CA1062 absent in qualified Full portable and Windows builds."
+    }
+  ],
+  "retainedBaseline": {
+    "path": "C:\\dev\\Multitool\\OTWINRe\\TestOutput\\quality-20261113\\resource-module-retirement\\qualification-r1",
+    "portableLogSha256": "0252e34a164bd98e41687b26b28054bf872a85f00eff9757b6c1fa00a255cdcb",
+    "windowsLogSha256": "b83f2826b2d676cef39ab171a1fb8f308f7c9a59fac20abdff8a5b30daa1f1c5",
+    "portableWarnings": 655,
+    "portableErrors": 0,
+    "windowsWarnings": 538,
+    "windowsErrors": 0,
+    "unrelatedRetirementTestCases": 36,
+    "namedProductionCA1062Sites": 2,
+    "historicalSharedPin": "db0501cefdc127c5fa5891d07f0e6aca595970ef",
+    "scopeLimit": "Retained Full baseline only, not validation of these postimages or the current Shared pin."
+  },
+  "validation": {
+    "status": "Passed: Full portable build and 20 focused cases; Full Windows build",
+    "focusedTestFilter": "FullyQualifiedName~OregonTrailViewer.Tests.Core.ScanNodeTests|FullyQualifiedName~OregonTrailViewer.Tests.Core.ScanCheckSelectionTests",
+    "expectedCases": 20,
+    "portable": {
+      "baseHead": "4e79b90f650ef0eb02eaf3dc0fbb76d1e7124dbc",
+      "sharedCommit": "594982dfae74929503af787f573fcbcc9d3286e3",
+      "manifestSha256": "fe6f2f71b8a57d0b2c03debc6d0239d7f1288c1c95fcfcd26d4a491b1b0326b9",
+      "runnerSha256": "9c478dc78313213231249c9117de43ee2c3f912582d71ccef8a3b5a257a93621",
+      "output": "C:\\dev\\Multitool\\OTWINRe\\TestOutput\\quality-20261113\\scan-tree-null-contracts\\qualification-portable-r1",
+      "analyzerProfile": "Full",
+      "warnings": 10399,
+      "errors": 0,
+      "buildElapsedSeconds": 117.32,
+      "wrapperElapsedSeconds": 120.059,
+      "observedPeakOwnedPrivateBytes": 844017664,
+      "tests": {
+        "total": 20,
+        "passed": 20,
+        "failed": 0,
+        "skipped": 0,
+        "reportedElapsedSeconds": 2.031
+      },
+      "namedCA1062": {
+        "ScanNode.AddChild": 0,
+        "ScanCheckSelection.ContainsCurrentNode": 0
+      },
+      "postimageAndPreservationGuards": "Integrator runner passed before and after build/test; four postimages rechecked during staged review update.",
+      "evidence": [
+        {
+          "path": "C:\\dev\\Multitool\\OTWINRe\\TestOutput\\quality-20261113\\scan-tree-null-contracts\\qualification-portable-r1\\source-context.txt",
+          "sha256": "a2e46f9d4ea9e394c9ae24ec92648b6899512fc46ae06bef25ce805315c3f93e"
+        },
+        {
+          "path": "C:\\dev\\Multitool\\OTWINRe\\TestOutput\\quality-20261113\\scan-tree-null-contracts\\qualification-portable-r1\\OTV-portable-tests-msbuild.log",
+          "sha256": "4133371e8917594f322d1407fe244790a599f8508fcb25ab2134776eee06f45b"
+        },
+        {
+          "path": "C:\\dev\\Multitool\\OTWINRe\\TestOutput\\quality-20261113\\scan-tree-null-contracts\\qualification-portable-r1\\OTV-portable-tests.metrics.json",
+          "sha256": "3a1c72d51f4ef9a0b53b3abe26195a9a077d8395dab86db8d6202bf9ea945f6c"
+        },
+        {
+          "path": "C:\\dev\\Multitool\\OTWINRe\\TestOutput\\quality-20261113\\scan-tree-null-contracts\\qualification-portable-r1\\OTV-focused-scan-tree-null-contracts.log",
+          "sha256": "82b62f88c7a415c58e0303ac1f9e6827a90f6e52fd8b63ab80213ae611bbea4f"
+        },
+        {
+          "path": "C:\\dev\\Multitool\\OTWINRe\\TestOutput\\quality-20261113\\scan-tree-null-contracts\\qualification-portable-r1\\OTV-focused-scan-tree-null-contracts.log.metrics.json",
+          "sha256": "b60bf21e34c602d6956cb846a92c4cd22cd06a78d8fce75e29aa24139bc2ffe4"
+        }
+      ]
+    },
+    "windows": {
+      "status": "passed",
+      "sharedCommit": "715bdc576c40f90524617fbcca4f513972b9a001",
+      "manifestSha256": "fe6f2f71b8a57d0b2c03debc6d0239d7f1288c1c95fcfcd26d4a491b1b0326b9",
+      "runnerSha256": "9c478dc78313213231249c9117de43ee2c3f912582d71ccef8a3b5a257a93621",
+      "output": "C:\\dev\\Multitool\\OTWINRe\\TestOutput\\quality-20261113\\scan-tree-null-contracts\\qualification-windows-r1",
+      "analyzerProfile": "Full",
+      "warnings": 12332,
+      "errors": 0,
+      "buildElapsedSeconds": 175.57,
+      "wrapperElapsedSeconds": 178.373,
+      "observedPeakOwnedPrivateBytes": 840392704,
+      "namedCA1062": {
+        "ScanNode.AddChild": 0,
+        "ScanCheckSelection.ContainsCurrentNode": 0
+      },
+      "postimageAndPreservationGuards": "Passed before/after runner; all four postimages and eight preserved entries rechecked before commit.",
+      "evidence": [
+        {
+          "path": "C:\\dev\\Multitool\\OTWINRe\\TestOutput\\quality-20261113\\scan-tree-null-contracts\\qualification-windows-r1\\source-context.txt",
+          "sha256": "c26154eeac8b45b3dc0c6a18d69573feba19d47e2e501319bcfd9aa98d1aa8c6"
+        },
+        {
+          "path": "C:\\dev\\Multitool\\OTWINRe\\TestOutput\\quality-20261113\\scan-tree-null-contracts\\qualification-windows-r1\\OTV-windows-msbuild.log",
+          "sha256": "de54de78c728f791195a0b6472734d3a62b88fa4c617782496f1200be0126a59"
+        },
+        {
+          "path": "C:\\dev\\Multitool\\OTWINRe\\TestOutput\\quality-20261113\\scan-tree-null-contracts\\qualification-windows-r1\\OTV-windows.metrics.json",
+          "sha256": "a66ba7529afeae40172f4f43963afb67f69d3b9a6ff756a8d6ce12056d76f4a0"
+        }
+      ]
+    },
+    "noWorkloadsExecutedByReviewer": true,
+    "wholeM6Acceptance": false,
+    "warningScope": "10399 portable and 12332 Windows are entire emitted Full build summaries, including dependencies and tests, not unique OTV defects. Only the two named production CA1062 absences are accepted here."
+  }
+}
