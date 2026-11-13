@@ -26,6 +26,7 @@ public sealed class DlsSample
     /// <summary>Reads the original sample metadata and borrows its encoded data slice.</summary>
     /// <param name="waveChunk">The retained LIST/wave chunk.</param>
     /// <returns>The original sample defaults, optional name and loop metadata.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="waveChunk"/> is null.</exception>
     public static DlsSample Read(RiffChunk waveChunk) => Read(waveChunk, default);
 
     /// <summary>Reads a supported mono PCM sample with cancellation during chunk searches and metadata iteration.</summary>
@@ -34,9 +35,11 @@ public sealed class DlsSample
     /// <returns>The original sample defaults, optional name and loop metadata.</returns>
     /// <exception cref="NotSupportedException">The encoded format is not mono PCM with eight-bit or sixteen-bit samples.</exception>
     /// <exception cref="InvalidDataException">Required metadata, the sample rate, block alignment or complete-frame extent is invalid.</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="waveChunk"/> is null.</exception>
     public static DlsSample Read(RiffChunk waveChunk, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        ArgumentNullException.ThrowIfNull(waveChunk);
         var isWave = waveChunk.Header == "LIST" && waveChunk.ListType == "wave";
         cancellationToken.ThrowIfCancellationRequested();
         if (!isWave)
@@ -186,6 +189,7 @@ public sealed class DlsWaveSample
     /// <param name="wsmp">The borrowed wave-sample metadata chunk.</param>
     /// <returns>The defaults and loops, preserving tolerant truncated-loop handling.</returns>
     /// <exception cref="InvalidDataException">The chunk or its declared header extent is invalid.</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="wsmp"/> is null.</exception>
     public static DlsWaveSample Read(RiffChunk wsmp) => Read(wsmp, default);
 
     /// <summary>Reads wave defaults with cancellation before each loop and result publication.</summary>
@@ -193,9 +197,11 @@ public sealed class DlsWaveSample
     /// <param name="cancellationToken">Cancellation for header and loop parsing.</param>
     /// <returns>The defaults and complete loops in their original order.</returns>
     /// <exception cref="InvalidDataException">The chunk or its declared header extent is invalid.</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="wsmp"/> is null.</exception>
     public static DlsWaveSample Read(RiffChunk wsmp, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        ArgumentNullException.ThrowIfNull(wsmp);
         if (wsmp.Header != "wsmp")
         {
             throw new InvalidDataException($"Expected wsmp chunk, got {wsmp.Header}");
@@ -266,15 +272,18 @@ public sealed class DlsWaveLink
     /// <summary>Reads the original wave-table reference and channel metadata.</summary>
     /// <param name="wlnk">The borrowed wave-link chunk.</param>
     /// <returns>The original wave-link fields.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="wlnk"/> is null.</exception>
     public static DlsWaveLink Read(RiffChunk wlnk) => Read(wlnk, default);
 
     /// <summary>Reads a wave link with cancellation before parsing and result publication.</summary>
     /// <param name="wlnk">The borrowed wave-link chunk.</param>
     /// <param name="cancellationToken">Cancellation for this synchronous header parse.</param>
     /// <returns>The original wave-link fields.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="wlnk"/> is null.</exception>
     public static DlsWaveLink Read(RiffChunk wlnk, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        ArgumentNullException.ThrowIfNull(wlnk);
         if (wlnk.Header != "wlnk")
         {
             throw new InvalidDataException($"Expected wlnk chunk, got {wlnk.Header}");

@@ -30,6 +30,7 @@ public sealed class DlsRegion
     /// <param name="samples">The sample table providing wave references and inherited sample defaults.</param>
     /// <param name="chunk">The borrowed candidate region chunk.</param>
     /// <returns>The original region representation, or null for an unsupported or incomplete region.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="samples"/> or <paramref name="chunk"/> is null.</exception>
     public static DlsRegion? Read(IReadOnlyList<DlsSample> samples, RiffChunk chunk) =>
         Read(samples, chunk, default);
 
@@ -38,10 +39,13 @@ public sealed class DlsRegion
     /// <param name="chunk">The borrowed candidate region chunk.</param>
     /// <param name="cancellationToken">Cancellation during searches, subordinate parsing and result publication.</param>
     /// <returns>The original region representation, or null for an unsupported or incomplete region.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="samples"/> or <paramref name="chunk"/> is null.</exception>
     public static DlsRegion? Read(IReadOnlyList<DlsSample> samples, RiffChunk chunk,
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        ArgumentNullException.ThrowIfNull(samples);
+        ArgumentNullException.ThrowIfNull(chunk);
         var isRegion = chunk.Header == "LIST" && (chunk.ListType == "rgn " || chunk.ListType == "rgn2");
         cancellationToken.ThrowIfCancellationRequested();
         if (!isRegion)

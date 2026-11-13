@@ -27,6 +27,7 @@ public sealed class DlsInstrument
     /// <param name="samples">The original sample table used by region wave links.</param>
     /// <param name="chunk">The retained LIST/ins chunk.</param>
     /// <returns>The instrument with existing region-count and missing-list tolerance.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="samples"/> or <paramref name="chunk"/> is null.</exception>
     public static DlsInstrument Read(IReadOnlyList<DlsSample> samples, RiffChunk chunk) =>
         Read(samples, chunk, default);
 
@@ -35,10 +36,13 @@ public sealed class DlsInstrument
     /// <param name="chunk">The retained LIST/ins chunk.</param>
     /// <param name="cancellationToken">Cancellation checked during iteration and before publishing the instrument.</param>
     /// <returns>The instrument with original defaults, ordering and tolerant parsing behavior.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="samples"/> or <paramref name="chunk"/> is null.</exception>
     public static DlsInstrument Read(IReadOnlyList<DlsSample> samples, RiffChunk chunk,
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        ArgumentNullException.ThrowIfNull(samples);
+        ArgumentNullException.ThrowIfNull(chunk);
         var isInstrument = chunk.Header == "LIST" && chunk.ListType == "ins ";
         cancellationToken.ThrowIfCancellationRequested();
         if (!isInstrument)
