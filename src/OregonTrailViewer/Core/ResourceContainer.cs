@@ -155,6 +155,42 @@ public static class ResourceContainer
         }
     }
 
+    /// <summary>Reads independent data from an owned module and retires it before publishing the result.</summary>
+    /// <typeparam name="TResult">An independent result that does not require the module to remain open.</typeparam>
+    /// <param name="module">The module or borrowed facade transferred to this synchronous operation.</param>
+    /// <param name="read">The original read operation; it must not return a cursor borrowing this module.</param>
+    /// <returns>The original result after successful module retirement.</returns>
+    /// <remarks>
+    /// Read and cancellation failures remain primary. A failed close is retained under the existing input
+    /// retirement key and is never retried implicitly or mistaken for an ordinary unsupported resource.
+    /// </remarks>
+    internal static TResult ReadOwned<TResult>(IResourceContainer module, Func<IResourceContainer, TResult> read)
+    {
+        ArgumentNullException.ThrowIfNull(module);
+        TResult result;
+        try
+        {
+            ArgumentNullException.ThrowIfNull(read);
+            result = read(module);
+        }
+        catch (Exception failure)
+        {
+            RetireFailedInput(module, failure);
+            throw;
+        }
+
+        try
+        {
+            module.Dispose();
+        }
+        catch (Exception failure)
+        {
+            RetainFailedInput(module, failure);
+            throw;
+        }
+        return result;
+    }
+
     /// <summary>Attempts synchronous retirement without hiding the original preparation or cancellation failure.</summary>
     /// <param name="owner">The current cursor or module owner, retained on cleanup failure.</param>
     /// <param name="failure">The original exception that remains authoritative.</param>
@@ -165,16 +201,24 @@ public static class ResourceContainer
         {
             failure.Data[InputCleanupFailureDataKey] = failure.Data[InputCleanupFailureDataKey] is Exception earlier
                 ? new AggregateException(earlier, cleanup) : cleanup;
-            var retained = failure.Data[InputRetirementDataKey];
-            if (ReferenceEquals(retained, owner)) return;
-            failure.Data[InputRetirementDataKey] = retained switch
-            {
-                IDisposable synchronous => new MediaInputOwner(new OregonSynchronousInput(synchronous),
-                    new OregonSynchronousInput(owner)),
-                IAsyncDisposable asynchronous => new MediaInputOwner(asynchronous, new OregonSynchronousInput(owner)),
-                _ => owner
-            };
+            RetainFailedInput(owner, failure);
         }
+    }
+
+    /// <summary>Retains an already failed owner without repeating disposal or replacing an earlier retained owner.</summary>
+    /// <param name="owner">The exact module or cursor whose retirement remains unfinished.</param>
+    /// <param name="failure">The primary failure carrying existing ordered retirement state.</param>
+    private static void RetainFailedInput(IDisposable owner, Exception failure)
+    {
+        var retained = failure.Data[InputRetirementDataKey];
+        if (ReferenceEquals(retained, owner)) return;
+        failure.Data[InputRetirementDataKey] = retained switch
+        {
+            IDisposable synchronous => new MediaInputOwner(new OregonSynchronousInput(synchronous),
+                new OregonSynchronousInput(owner)),
+            IAsyncDisposable asynchronous => new MediaInputOwner(asynchronous, new OregonSynchronousInput(owner)),
+            _ => owner
+        };
     }
 
     /// <summary>Identifies failed input or associated output cleanup that must not become an ordinary format failure.</summary>

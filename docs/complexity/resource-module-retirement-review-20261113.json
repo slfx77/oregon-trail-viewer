@@ -1,0 +1,242 @@
+{
+  "schema": "scoped-callable-review-v1",
+  "recordedUtc": "2026-11-13T08:07:45.942254+00:00",
+  "baseCommit": "97b575727a3755b352aa6df3bbfabd808ea80217",
+  "sharedPin": "db0501cefdc127c5fa5891d07f0e6aca595970ef",
+  "scope": "OTV captured-resource module retirement: five production files, five acquisition/read scopes and three lifetime helper callables. Source review and scoped build/test acceptance; not whole-application or M6 closure.",
+  "sourceBinding": "Exact post-apply hashes, checked by the integrator qualification runner before and after every build/test phase; base remains the recorded commit until integration is committed.",
+  "sourceFiles": [
+    {
+      "path": "src/OregonTrailViewer/Core/Converters/EmbeddedWaveConverter.cs",
+      "sha256": "2706ca7d693212360c3ad9801ed2ff3bbd982cbb86b879d5c1148f1b4826e792",
+      "bytes": 5213
+    },
+    {
+      "path": "src/OregonTrailViewer/Core/Converters/PalettedImageRenderer.cs",
+      "sha256": "c38daabe6d5ae4b2f1d8e7645c67177210dfc3bd93254339a6645dedfebb66d9",
+      "bytes": 16343
+    },
+    {
+      "path": "src/OregonTrailViewer/Core/Converters/RawBitmapConverter.cs",
+      "sha256": "034699c801d448b875a6eeb9f4148dcb04e49ed9570d2bf7c6d4e52574288966",
+      "bytes": 9630
+    },
+    {
+      "path": "src/OregonTrailViewer/Core/GameFolderScanner.cs",
+      "sha256": "45a168a9c2117e55f37ed814c56746f2f392369b77bced0071102c3babe6dde5",
+      "bytes": 37158
+    },
+    {
+      "path": "src/OregonTrailViewer/Core/ResourceContainer.cs",
+      "sha256": "30176b7de764ed3c445d198d610065f9bdf5a87bfa50bc82470a3440556065ef",
+      "bytes": 15886
+    }
+  ],
+  "focusedTestSources": [
+    {
+      "path": "tests/OregonTrailViewer.Tests/Core/ResourceModuleRetirementTests.cs",
+      "sha256": "230e46eaa8a02b94242b1bf79d05d788a99cb2aeeb5ce1461ac1c66e628bc641",
+      "declaredCases": 7
+    },
+    {
+      "path": "tests/OregonTrailViewer.Tests/Core/ResourceInputCleanupTests.cs",
+      "sha256": "104bb37b7e09f6c67c424e3d41f1e73d4f7df2db985f2f57e7c46c4ca744c23e",
+      "declaredCases": 3
+    },
+    {
+      "path": "tests/OregonTrailViewer.Tests/Core/PaletteIdentityTests.cs",
+      "sha256": "73ad9924ea7df91c24553a38362299f865583a573f525c5b2c6dab69d5af5556",
+      "declaredCases": 7
+    },
+    {
+      "path": "tests/OregonTrailViewer.Tests/Core/GameFolderScannerTests.cs",
+      "sha256": "354a804cd5085baccd643fd06d8e3a1364d381b8f3c94610bc30889a47081592",
+      "declaredCases": 5
+    },
+    {
+      "path": "tests/OregonTrailViewer.Tests/Core/RawBitmapConverterTests.cs",
+      "sha256": "506d2910e49f49b8bde31f653ad9735f69fc1f88d772f6060044090f2a7321c8",
+      "declaredCases": 4
+    },
+    {
+      "path": "tests/OregonTrailViewer.Tests/Core/EmbeddedWaveConverterTests.cs",
+      "sha256": "3b229ec0c02ca81c142408f44fd2b9945a994a56f12bbe3c9e6516e4a6171880",
+      "declaredCases": 2
+    },
+    {
+      "path": "tests/OregonTrailViewer.Tests/Core/EmbeddedWaveStreamTests.cs",
+      "sha256": "24e5fe14dd7e7dcec9df1da7a429a8787f746db269a9b21fc0aaf256757492aa",
+      "declaredCases": 8
+    }
+  ],
+  "callables": [
+    {
+      "source": "src/OregonTrailViewer/Core/ResourceContainer.cs",
+      "callable": "ResourceContainer.ReadOwned<TResult>(IResourceContainer, Func<IResourceContainer, TResult>)",
+      "change": "New internal boundary transfers one module or borrowed facade, invokes the original reader and attempts immediate retirement once before returning. Read/cancellation failure remains primary; close-only failure remains primary after successful read. Failed ownership is retained for explicit retry. Null reader admission occurs inside the ownership boundary so an acquired module is retired on argument failure.",
+      "complexity": "O(1) control and auxiliary space beyond the unchanged synchronous read/dispose; one delegate invocation, no loop, no payload copy or new scheduler.",
+      "xml": "New summary, type parameter, parameters, return and remarks state independent result, ownership transfer, failure precedence and explicit retry.",
+      "acceptance": "Seven new ResourceModuleRetirementTests cases; compilation and execution pending."
+    },
+    {
+      "source": "src/OregonTrailViewer/Core/ResourceContainer.cs",
+      "callable": "ResourceContainer.RetireFailedInput(IDisposable, Exception)",
+      "change": "Existing one-attempt cleanup path delegates retained-owner merging to RetainFailedInput. Original primary exception and accumulated cleanup diagnostics remain unchanged.",
+      "complexity": "O(1) control/allocation per attempted merge beyond unchanged Dispose; no new iteration.",
+      "xml": "Existing owner and primary-failure contracts retained."
+    },
+    {
+      "source": "src/OregonTrailViewer/Core/ResourceContainer.cs",
+      "callable": "ResourceContainer.RetainFailedInput(IDisposable, Exception)",
+      "change": "Extracts the existing ordered MediaInputOwner merge unchanged. Identity-equal owner is not duplicated. Synchronous or asynchronous earlier owner remains first; the current owner follows. Does not retry Dispose.",
+      "complexity": "O(1) for one two-owner merge; downstream traversal/retry retains the existing MediaInputOwner behavior.",
+      "xml": "New summary and both parameters state the already-failed exact owner and primary exception."
+    },
+    {
+      "source": "src/OregonTrailViewer/Core/Converters/PalettedImageRenderer.cs",
+      "callable": "PalettedImageRenderer.LoadPaletteWithFallback(IResourceContainer, string, OregonResourceInputs?, CancellationToken)",
+      "change": "Only sibling module lifetime changes: the existing read runs through ReadOwned. Current module remains borrowed. Sibling discovery/order, palette validation/cache identity and language selection are unchanged. Existing HasPendingRetirement catch filter now sees failed module closure and cannot treat it as a missing palette.",
+      "complexity": "One O(1) wrapper/closure per visited sibling, with existing traversal and decode costs unchanged. No added payload or palette copy.",
+      "xml": "Existing selected-module, optional source inputs, cancellation, return and missing-palette contracts remain accurate.",
+      "cancellation": "Existing checks and exact cancellation token preserved; failed cleanup cannot replace cancellation."
+    },
+    {
+      "source": "src/OregonTrailViewer/Core/Converters/RawBitmapConverter.cs",
+      "callable": "RawBitmapConverter.PrepareImage(ScanNode, IResourceContainer?, CancellationToken)",
+      "change": "The existing independent PreparedResourceImage is returned only after the acquired module/facade retires. Original audit modules remain behind BorrowedResourceContainer, including nonowning language views. Payload selection, dimensions and palette policy are unchanged.",
+      "complexity": "O(1) wrapper/closure beyond original read and existing palette snapshot. No new copy or native ownership.",
+      "xml": "Existing preparation and borrowed-input documentation remains accurate; no public signature changed.",
+      "cancellation": "Existing admission and post-read checks remain in their original order."
+    },
+    {
+      "source": "src/OregonTrailViewer/Core/Converters/EmbeddedWaveConverter.cs",
+      "callable": "EmbeddedWaveConverter.LoadBytes(ScanNode, CancellationToken)",
+      "change": "Returns the same independently copied selected resource bytes after one successful module/facade closure. Existing streaming OpenRead route is unchanged.",
+      "complexity": "O(1) wrapper/closure beyond existing resource byte read; no additional copy.",
+      "xml": "Existing exact resource identity, cancellable capture and independent byte-result contract remains accurate.",
+      "cancellation": "Preserves existing admission and post-read cancellation checks."
+    },
+    {
+      "source": "src/OregonTrailViewer/Core/GameFolderScanner.cs",
+      "callable": "GameFolderScanner.BuildResourceContainerNode(string, FileInfo, ContainerFormat, OregonResourceInputs?, CancellationToken)",
+      "change": "Existing metadata/child construction is enclosed by ReadOwned. Resource order, identities, nonowning language views and source-input references are preserved. Previously handled unsupported enumeration still returns null; closure must then succeed before publishing that result. Escaping read/cancellation failures retain precedence if closure also fails.",
+      "complexity": "O(1) wrapper/closure beyond original resource sorting/traversal and node allocation. Returned nodes retain original source inputs, not the temporary module facade.",
+      "xml": "Existing original tree, cancellation and no-supported-children return contracts remain accurate.",
+      "cancellation": "All original checks retained; no new catch swallowing requested cancellation."
+    },
+    {
+      "source": "src/OregonTrailViewer/Core/GameFolderScanner.cs",
+      "callable": "GameFolderScanner.IsSiblingWithPalette(string, string, OregonResourceInputs?, CancellationToken)",
+      "change": "Existing palette-presence probe is enclosed by ReadOwned. The existing failure filter skips ordinary unsupported siblings but propagates failed module retirement. Path comparison, extension/format admission and sibling order are unchanged.",
+      "complexity": "O(1) wrapper/closure beyond original resource enumeration. No repeated read or additional scan.",
+      "xml": "Existing supported-sibling, source inputs and cancellation contracts remain accurate.",
+      "cancellation": "Original checks retained; unsuccessful closure cannot replace the primary cancellation."
+    }
+  ],
+  "finding": {
+    "id": "OTV-MODULE-RETIREMENT-FALLBACK",
+    "problem": "Ordinary using statements around module reads can replace a primary read/cancellation failure with Dispose failure. A Dispose failure also carries no ResourceContainer retirement owner, so palette/scanner/conversion fallback can discard it as an ordinary unsupported resource and lose the retryable captured module.",
+    "fix": "Use ResourceContainer.ReadOwned at five module scopes. The existing RetireFailedInput contract keeps primary read/cancellation failure and attaches cleanup diagnostics; the new shared retention helper preserves existing ordered owners without a second immediate Dispose attempt. Successful reads publish only after one successful close.",
+    "diagnosticDisposition": "Retained Full ownership warnings motivated inspection. This is a demonstrated failure/ownership semantics fix, not a suppression or numeric analyzer-clearance claim. Existing ownership-transfer analysis may continue reporting CA2000; compare the completed candidate logs before claiming reduction.",
+    "baselineReferences": [
+      {
+        "path": "TestOutput/quality-20261113/dls-public-inputs/qualification-r2/OTV-portable-tests-msbuild.log",
+        "sha256": "34bc2e94f0b6836431a64d2c16f39c0850761c64cc5ac2f4403ffa4af2df1634"
+      },
+      {
+        "path": "TestOutput/quality-20261113/dls-public-inputs/qualification-r2/OTV-windows-msbuild.log",
+        "sha256": "45491f8ac2c5e9c1225010578a1c47da4ba23aa84d549ec276538678ed7e006d"
+      }
+    ],
+    "coverageLimit": "Real palette/scanner sibling acquisition uses static ResourceContainer.Load or sealed OregonResourceInputs.Load; no existing close-failure injection hook. The new tests cover the ReadOwned ownership contract. They do not establish injected close failure at those real call sites. Existing caller regression classes are included for output/palette/scan behavior."
+  },
+  "qualification": {
+    "status": "Prepared; no SDK or tests executed by this reviewer",
+    "runner": "TestOutput/quality-20261113/resource-module-retirement/run-qualification.ps1",
+    "order": [
+      "Full locked portable/test build",
+      "36 focused cases with zero failed/skipped",
+      "Full locked Windows build"
+    ],
+    "focusedTestFilter": "FullyQualifiedName~ResourceModuleRetirementTests|FullyQualifiedName~ResourceInputCleanupTests|FullyQualifiedName~PaletteIdentityTests|FullyQualifiedName~GameFolderScannerTests|FullyQualifiedName~RawBitmapConverterTests|FullyQualifiedName~EmbeddedWaveConverterTests|FullyQualifiedName~EmbeddedWaveStreamTests",
+    "declaredCases": 36,
+    "newCases": 7,
+    "portableTarget": "net10.0",
+    "windowsTarget": "net10.0-windows10.0.19041.0",
+    "memoryPolicy": "Existing bounded runner unchanged: 3 GiB compiler heap, 3.5 GiB owned private limit, 4.5 GiB commit headroom, 1 GiB physical floor, 1200 second build limit. Tests: 1 GiB heap/private, 1.5 GiB commit headroom, 1 GiB physical floor, 600 second limit. Heavy slot remains integrator-owned.",
+    "runtimeResults": null
+  },
+  "preservation": {
+    "baseCommit": "97b575727a3755b352aa6df3bbfabd808ea80217",
+    "sharedPin": "db0501cefdc127c5fa5891d07f0e6aca595970ef",
+    "inheritedAndLockFiles": [
+      {
+        "path": "README.md",
+        "sha256": "731ea8156cc6081cd20f7c73ad6861652b03dcb1db97ba8b67a3d913621d7fb4",
+        "bytes": 6395
+      },
+      {
+        "path": "docs/compact-navigation.md",
+        "sha256": "de7035fc10758cb77989754ed81e4a5a856c0415716998773aee5faa31151e92",
+        "bytes": 6005
+      },
+      {
+        "path": "docs/modernization.md",
+        "sha256": "59f131d85fe0971b1e1e823901afc8ae5ec94893dba9f03e06f61ab5b0ca0b81",
+        "bytes": 13914
+      },
+      {
+        "path": "tools/scripts/test-explore-smoke.ps1",
+        "sha256": "721af373a788ac3c0c944680bbe05060caafde7c9238fd453fdabd14b9074b24",
+        "bytes": 7357
+      },
+      {
+        "path": "src/OregonTrailViewer/packages.lock.json",
+        "sha256": "86bfae3cc8470fbc28f76f4214a69316cc905971f812fe2855899f50c35cf30a",
+        "bytes": 18021
+      },
+      {
+        "path": "tests/OregonTrailViewer.Tests/packages.lock.json",
+        "sha256": "84fab738bebf3b05470760d9f058c879a7f94c4888c6deafdebf80111d3fec15",
+        "bytes": 8215
+      },
+      {
+        "path": "tools/otassetaudit/packages.lock.json",
+        "sha256": "7b47fb9926322051d31cb8316559d8c790eb6e0598306fb3c6477cd12ee38ea4",
+        "bytes": 2557
+      },
+      {
+        "path": "tools/otnedump/packages.lock.json",
+        "sha256": "7b47fb9926322051d31cb8316559d8c790eb6e0598306fb3c6477cd12ee38ea4",
+        "bytes": 2557
+      }
+    ],
+    "sourcePayloads": "No source payload or candidate manifest changed in this documentation/runner preparation. Canonical product edits are integrator-only.",
+    "afterHashVerification": "Runner requires applied candidate hashes, not original before hashes, and verifies every focused test source."
+  },
+  "remaining": "Whole-scope analyzer, documentation, callable inventories, dependency/duplication/performance work and other M6 criteria remain open. Current locks and inherited files were preserved.",
+  "validation": {
+    "source": "base97b575727a3755b352aa6df3bbfabd808ea80217 plus seven manifest-bound paths",
+    "sharedPin": "db0501cefdc127c5fa5891d07f0e6aca595970ef",
+    "portable": {
+      "profile": "Full incremental",
+      "warnings": 655,
+      "errors": 0,
+      "seconds": 36.614
+    },
+    "windows": {
+      "profile": "Full incremental",
+      "warnings": 538,
+      "errors": 0,
+      "seconds": 48.191
+    },
+    "focused": {
+      "passed": 36,
+      "failed": 0,
+      "skipped": 0,
+      "seconds": 3.614
+    },
+    "evidence": "TestOutput/quality-20261113/resource-module-retirement/qualification-r1",
+    "limits": "Incremental emitted counts do not retire existing whole-repository diagnostic debt. Helper fault-injection covers retirement semantics; no sibling-loader disposal injection seam was added."
+  }
+}

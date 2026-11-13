@@ -74,10 +74,12 @@ public static class EmbeddedWaveConverter
             throw new InvalidOperationException("Missing resource type/name ids");
         }
 
-        using var module = node.OpenResources(cancellationToken);
-        var bytes = module.LoadResourceBytesById(node.ResourceIdentity!.Value);
-        cancellationToken.ThrowIfCancellationRequested();
-        return bytes;
+        return ResourceContainer.ReadOwned(node.OpenResources(cancellationToken), module =>
+        {
+            var bytes = module.LoadResourceBytesById(node.ResourceIdentity!.Value);
+            cancellationToken.ThrowIfCancellationRequested();
+            return bytes;
+        });
     }
 
     /// <summary>Opens the retained WAVE resource, or captures a legacy path-based occurrence, through one owning cursor.</summary>

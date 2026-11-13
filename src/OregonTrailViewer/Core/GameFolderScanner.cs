@@ -244,13 +244,13 @@ public static class GameFolderScanner
             return null;
         }
 
-        using (module)
+        return ResourceContainer.ReadOwned<ScanNode?>(module, captured =>
         {
             IReadOnlyList<ResourceEntry> entries;
             try
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                entries = module.EnumerateResources();
+                entries = captured.EnumerateResources();
                 cancellationToken.ThrowIfCancellationRequested();
             }
             catch (Exception error) when (!ResourceContainer.HasPendingRetirement(error)
@@ -277,10 +277,10 @@ public static class GameFolderScanner
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 if (entry.Type.IsName || (entry.Name.IsName && entry.Type.Id != PeResources.RtRcData)) continue;
-                var scoped = module;
+                var scoped = captured;
                 if (entry.LanguageId is { } language && !languages.TryGetValue(language, out scoped))
                 {
-                    scoped = new LanguageResourceContainer(module, language);
+                    scoped = new LanguageResourceContainer(captured, language);
                     languages.Add(language, scoped);
                 }
                 var child = TryBuildChildNode(scoped, entry, path, hasPalette, format);
@@ -298,7 +298,7 @@ public static class GameFolderScanner
 
             container.Detail = BuildContainerDetail(container, format);
             return container;
-        }
+        });
     }
 
     private static ScanNode? TryBuildChildNode(
@@ -805,12 +805,15 @@ public static class GameFolderScanner
             && ResourceContainer.DetectFormat(sibling, cancellationToken) is null) return false;
         try
         {
-            using var sibMod = inputs is null ? ResourceContainer.Load(sibling, null, cancellationToken)
+            var sibMod = inputs is null ? ResourceContainer.Load(sibling, null, cancellationToken)
                 : inputs.Load(sibling, null, cancellationToken);
-            var found = sibMod.EnumerateResources().Any(e =>
-                !e.Type.IsName && !e.Name.IsName && e.Type.Id == PeResources.PaletteType);
-            cancellationToken.ThrowIfCancellationRequested();
-            return found;
+            return ResourceContainer.ReadOwned(sibMod, captured =>
+            {
+                var found = captured.EnumerateResources().Any(e =>
+                    !e.Type.IsName && !e.Name.IsName && e.Type.Id == PeResources.PaletteType);
+                cancellationToken.ThrowIfCancellationRequested();
+                return found;
+            });
         }
         catch (Exception error) when (!ResourceContainer.HasPendingRetirement(error)
             && (error is not OperationCanceledException || !cancellationToken.IsCancellationRequested))
