@@ -211,5 +211,23 @@
     "Multiple failed owners: earlier retry failure does not prevent later independent owners from receiving cleanup attempts; overlapping/reentrant requests do not duplicate release.",
     "Shutdown after thumbnail failure: window stays mounted while owners remain, direct retry releases a previously skipped gallery exactly once, initial disposal history remains unchanged.",
     "Gallery disposal failure or failed worker drainage remains blocking; neither is relabeled successfully retired."
-  ]
+  ],
+  "laterSharedAdoption": {
+    "date": "2026-11-13",
+    "sharedCommit": "b13c6335a8e93c3846513ded02633550a5d32b2b",
+    "profile": "Full",
+    "framework": "net10.0-windows10.0.19041.0",
+    "lockedRestore": true,
+    "seconds": 219.34,
+    "warnings": 12345,
+    "errors": 0,
+    "log": "TestOutput/shared-seek-adoption-20261113/build-msbuild.log",
+    "logSha256": "083d95a70423a287ad918280b6e2f6586c250446d4240b8cc887ee801cd7e36b",
+    "MSB3026": 0,
+    "matchingObjBinSha256": {
+      "dll": "91791ad11ff7ef79d17aa162416aadf0051703498ca3cab64c99f77d9637adb0",
+      "pdb": "498e9c13434293a1d537151317ae77cc9b398c54989550c011a0de204c4394f9"
+    },
+    "scope": "Affected shared WinUI seek-intent integration; original retirement acceptance and source hashes above are unchanged. Native GUI gestures and broader diagnostic closure remain open. No unchanged portable tests repeated."
+  }
 }
