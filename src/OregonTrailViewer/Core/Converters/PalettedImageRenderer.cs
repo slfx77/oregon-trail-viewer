@@ -124,10 +124,10 @@ public static class PalettedImageRenderer
         {
             try
             {
-                using var sibMod = inputs is null
+                var sibMod = inputs is null
                     ? ResourceContainer.Load(sibling, module.PreferredLanguage, cancellationToken)
                     : inputs.Load(sibling, module.PreferredLanguage, cancellationToken);
-                return LoadPalette(sibMod, cancellationToken);
+                return ResourceContainer.ReadOwned(sibMod, captured => LoadPalette(captured, cancellationToken));
             }
             catch (Exception error) when (!ResourceContainer.HasPendingRetirement(error)
                                           && !(error is OperationCanceledException && cancellationToken.IsCancellationRequested))

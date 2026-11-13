@@ -141,12 +141,15 @@ public static class RawBitmapConverter
 
         var borrowed = originalModule is not null && node.ResourceLanguageId is { } language
             ? new LanguageResourceContainer(originalModule, language) : originalModule;
-        using var module = borrowed is null ? node.OpenResources(cancellationToken)
+        var module = borrowed is null ? node.OpenResources(cancellationToken)
             : new BorrowedResourceContainer(borrowed);
-        var palette = PalettedImageRenderer.GetPalette(module, node, cancellationToken);
-        var pixels = LoadPixels(module, node);
-        cancellationToken.ThrowIfCancellationRequested();
-        return PreparedResourceImage.TakeIndexed(pixels, width, height, palette);
+        return ResourceContainer.ReadOwned(module, captured =>
+        {
+            var palette = PalettedImageRenderer.GetPalette(captured, node, cancellationToken);
+            var pixels = LoadPixels(captured, node);
+            cancellationToken.ThrowIfCancellationRequested();
+            return PreparedResourceImage.TakeIndexed(pixels, width, height, palette);
+        });
     }
 
     private static byte[] LoadPixels(IResourceContainer module, ScanNode node)
