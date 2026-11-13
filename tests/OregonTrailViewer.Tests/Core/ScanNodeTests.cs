@@ -17,6 +17,23 @@ public sealed class ScanNodeTests
         Assert.Single(parent.Children);
     }
 
+    /// <summary>A missing child is rejected before the existing tree or its change notifications are touched.</summary>
+    [Fact]
+    public void AddChild_NullRejectsBeforeTreeMutation()
+    {
+        var parent = new ScanNode(NodeKind.Folder, "root", "/root");
+        var child = new ScanNode(NodeKind.LooseBmp, "a.bmp", "/root/a.bmp");
+        parent.AddChild(child);
+        var changes = 0;
+        parent.Children.CollectionChanged += (_, _) => changes++;
+
+        Assert.Throws<ArgumentNullException>("child", () => parent.AddChild(null!));
+
+        Assert.Same(child, Assert.Single(parent.Children));
+        Assert.Same(parent, child.Parent);
+        Assert.Equal(0, changes);
+    }
+
     [Fact]
     public void Descendants_VisitsAllDepthFirst()
     {

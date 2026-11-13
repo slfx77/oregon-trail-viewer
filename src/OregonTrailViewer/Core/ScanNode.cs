@@ -148,8 +148,12 @@ public sealed class ScanNode : INotifyPropertyChanged
         }
     }
 
+    /// <summary>Appends a child and records this node as its parent.</summary>
+    /// <param name="child">The node to append to this node's children.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="child"/> is null.</exception>
     public void AddChild(ScanNode child)
     {
+        ArgumentNullException.ThrowIfNull(child);
         child.Parent = this;
         Children.Add(child);
     }

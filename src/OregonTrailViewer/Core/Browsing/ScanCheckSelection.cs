@@ -55,12 +55,15 @@ public sealed class ScanCheckSelection
     }
 
     /// <summary>Rejects delayed check or preview events from retired, foreign or late-discovered nodes.</summary>
-    /// <param name="currentSnapshot">The window's currently published source opening.</param>
+    /// <param name="currentSnapshot">The window's published source opening, or null when none is current.</param>
     /// <param name="node">The exact object carried by the view event.</param>
-    /// <returns>Whether this current fixed tree contains the node.</returns>
-    public bool ContainsCurrentNode(BrowserSnapshot currentSnapshot, ScanNode node) =>
-        ReferenceEquals(currentSnapshot, Checks.Snapshot) && !currentSnapshot.CancellationToken.IsCancellationRequested &&
-        Checks.ContainsNode(node);
+    /// <returns>Whether this active fixed tree contains the node; false when no snapshot is current.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="node"/> is null and <paramref name="currentSnapshot"/> is this active snapshot.
+    /// </exception>
+    public bool ContainsCurrentNode(BrowserSnapshot? currentSnapshot, ScanNode node) =>
+        currentSnapshot is not null && ReferenceEquals(currentSnapshot, Checks.Snapshot) &&
+        !currentSnapshot.CancellationToken.IsCancellationRequested && Checks.ContainsNode(node);
 
     /// <summary>Captures checked conversion nodes in tree order, preserving each catalog resource language.</summary>
     /// <param name="currentSnapshot">The exact source opening already retained by the conversion caller.</param>
