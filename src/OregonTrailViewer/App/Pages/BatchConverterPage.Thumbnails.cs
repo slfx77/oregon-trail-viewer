@@ -7,6 +7,7 @@ using OregonTrailViewer.Core.Browsing;
 using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Caching;
 using Slfx77.Multitool.Core.Documents;
+using Slfx77.Multitool.Core.Lifetime;
 using Slfx77.Multitool.Core.Settings;
 using Slfx77.Multitool.WinUI.Browsing;
 using Slfx77.Multitool.WinUI.Images;
@@ -23,6 +24,10 @@ public sealed partial class BatchConverterPage
     private ApplicationThumbnailCache? _thumbnailCache;
     private ThumbnailLoader<ScanNode>? _thumbnailLoader;
     private Task _thumbnailRetirement = Task.CompletedTask;
+    private readonly RetainedAsyncDisposal _thumbnailInputs = new();
+    private bool _thumbnailShutdownStarted;
+    private bool _thumbnailGalleryCleanupAttempted;
+    private Exception? _thumbnailGalleryCleanupFailure;
     private double _treeScrollOffset;
     private bool _waitingForThumbnailRetirement;
 
@@ -179,12 +184,19 @@ public sealed partial class BatchConverterPage
     {
         try
         {
-            Task retirement;
-            do
+            if (_thumbnailRetirement.IsFaulted || _thumbnailRetirement.IsCanceled)
             {
-                retirement = _thumbnailRetirement;
-                await retirement;
-            } while (!ReferenceEquals(retirement, _thumbnailRetirement));
+                await RetryThumbnailInputsAsync();
+            }
+            else
+            {
+                Task retirement;
+                do
+                {
+                    retirement = _thumbnailRetirement;
+                    await retirement;
+                } while (!ReferenceEquals(retirement, _thumbnailRetirement));
+            }
         }
         finally { _waitingForThumbnailRetirement = false; }
         if (_disposed || AssetThumbnails.ViewMode != BrowserViewMode.Thumbnails) return;
@@ -215,8 +227,7 @@ public sealed partial class BatchConverterPage
         }
         catch
         {
-            _thumbnailRetirement = Task.WhenAll(_thumbnailRetirement,
-                loader?.DisposeAsync().AsTask() ?? lease!.DisposeAsync().AsTask());
+            BeginThumbnailRetirement(_thumbnailInputs.Own(loader is not null ? loader : lease!)!);
             throw;
         }
     }
@@ -248,14 +259,85 @@ public sealed partial class BatchConverterPage
     /// <summary>Detaches old presentation immediately and retains every asynchronous drain through page shutdown.</summary>
     private void ResetThumbnailSource()
     {
-        var loader = _thumbnailLoader;
+        var cleanup = _thumbnailInputs.Own(_thumbnailLoader);
         _thumbnailLoader = null;
-        if (loader is not null) _thumbnailRetirement = Task.WhenAll(_thumbnailRetirement, loader.DisposeAsync().AsTask());
+        if (cleanup is not null) BeginThumbnailRetirement(cleanup);
         foreach (var tile in _thumbnailTiles.Values) tile.ClearExportCheck();
         _thumbnailTiles.Clear();
         _visibleThumbnails.Clear();
         _treeScrollOffset = 0;
         AssetThumbnails.ResetScrollPositions();
+    }
+
+    /// <summary>Begins the first cleanup attempt after registration and detachment from current presentation.</summary>
+    /// <param name="cleanup">Shared's handle retaining the exact detached loader or untransferred lease across failure.</param>
+    private void BeginThumbnailRetirement(IAsyncDisposable cleanup)
+    {
+        var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _thumbnailRetirement = Task.WhenAll(_thumbnailRetirement, completion.Task);
+        _ = CompleteThumbnailRetirementAsync(cleanup, completion);
+    }
+
+    /// <summary>Observes one first cleanup attempt after its drain marker is visible to reentrant source changes.</summary>
+    /// <param name="cleanup">The Shared handle that owns failed-cleanup retry bookkeeping.</param>
+    /// <param name="completion">The marker already joined into the page's current drain generation.</param>
+    /// <returns>Completion after the original cleanup outcome is published without losing the retained owner.</returns>
+    private static async Task CompleteThumbnailRetirementAsync(IAsyncDisposable cleanup, TaskCompletionSource completion)
+    {
+        try { await cleanup.DisposeAsync(); completion.SetResult(); }
+        catch (Exception failure) { completion.SetException(failure); }
+    }
+
+    /// <summary>Drains initial attempts and retries every failed independent input without replaying successful cleanup.</summary>
+    /// <returns>Completion after the current detached inputs retire; later source replacements join before admission resumes.</returns>
+    /// <remarks>Shared preserves worker-drain failures and serializes overlapping owner retries. Historical task faults
+    /// are cleared only after retry succeeds; a failed retry keeps the original owners and blocks new thumbnail work.</remarks>
+    private async Task RetryThumbnailInputsAsync()
+    {
+        Task retirement;
+        do
+        {
+            retirement = _thumbnailRetirement;
+            await retirement.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext |
+                                            ConfigureAwaitOptions.SuppressThrowing);
+            await _thumbnailInputs.RetryFailedAsync();
+        } while (!ReferenceEquals(retirement, _thumbnailRetirement));
+        _thumbnailRetirement = Task.CompletedTask;
+    }
+
+    /// <summary>Gets whether detached inputs or incomplete native gallery cleanup still prevent safe window closure.</summary>
+    private bool HasPendingThumbnailCleanup =>
+        _thumbnailInputs.HasPending || !_thumbnailRetirement.IsCompletedSuccessfully ||
+        (_disposed && (!_thumbnailShutdownStarted || !_thumbnailGalleryCleanupAttempted ||
+                       _thumbnailGalleryCleanupFailure is not null));
+
+    /// <summary>Retries failed thumbnail inputs after initial teardown and releases a previously skipped gallery once.</summary>
+    /// <returns>Completion after retryable inputs and the gallery retire; partially failed gallery disposal remains blocking.</returns>
+    /// <exception cref="InvalidOperationException">Initial thumbnail detachment did not complete.</exception>
+    private async Task RetryThumbnailBrowserCleanupAsync()
+    {
+        if (!_thumbnailShutdownStarted)
+            throw new InvalidOperationException("Initial thumbnail teardown must complete before input-cleanup retry.");
+        await RetryThumbnailInputsAsync();
+        DisposeThumbnailGallery();
+    }
+
+    /// <summary>Releases the native gallery once, retaining a partial disposal failure instead of replaying native teardown.</summary>
+    private void DisposeThumbnailGallery()
+    {
+        if (_thumbnailGalleryCleanupAttempted)
+        {
+            if (_thumbnailGalleryCleanupFailure is { } failure)
+                System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(failure).Throw();
+            return;
+        }
+        _thumbnailGalleryCleanupAttempted = true;
+        try { AssetThumbnails.Dispose(); }
+        catch (Exception failure)
+        {
+            _thumbnailGalleryCleanupFailure = failure;
+            throw;
+        }
     }
 
     /// <summary>Drains source-owned decoders before disposing the shared gallery and its native subscriptions.</summary>
@@ -266,7 +348,8 @@ public sealed partial class BatchConverterPage
         AssetThumbnails.ThumbnailRequested -= OnThumbnailRequested;
         AssetThumbnails.ItemsView.SelectionChanged -= OnThumbnailSelectionChanged;
         ResetThumbnailSource();
+        _thumbnailShutdownStarted = true;
         await _thumbnailRetirement;
-        AssetThumbnails.Dispose();
+        DisposeThumbnailGallery();
     }
 }

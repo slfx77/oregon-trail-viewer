@@ -1,3 +1,5 @@
+using System.Diagnostics.CodeAnalysis;
+
 namespace OregonTrailViewer.Core;
 
 /// <summary>Exposes a session-owned resource module without transferring its captured payload ownership.</summary>
@@ -5,6 +7,9 @@ namespace OregonTrailViewer.Core;
 /// <remarks>The source session must outlive all borrowed facades and their resource cursors.</remarks>
 internal sealed class BorrowedResourceContainer(IResourceContainer source) : IResourceContainer
 {
+    /// <summary>Borrows the session-owned module until this facade is closed.</summary>
+    [SuppressMessage("Usage", "CA2213", Justification =
+        "The source session owns this module; disposing the borrowed facade must only clear its local reference.")]
     private IResourceContainer? _source = source;
 
     /// <summary>Gets the original format without changing resource ownership.</summary>

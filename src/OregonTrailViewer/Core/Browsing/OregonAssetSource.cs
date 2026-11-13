@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 using Slfx77.Multitool.Core.Assets;
 
@@ -8,6 +9,9 @@ public sealed class OregonAssetSource : IAssetSource
 {
     private readonly object _gate = new();
     private readonly CancellationTokenSource _lifetime = new();
+    /// <summary>Owns captured inputs until the awaited, retryable source retirement drains them.</summary>
+    [SuppressMessage("Usage", "CA2213", Justification =
+        "RetireAsync awaits Task.Run(_resources.Dispose) after the scan drains; failed cleanup retains this owner for retry.")]
     private readonly OregonResourceInputs _resources = new();
     private readonly string? _excludedDirectory;
     private Task<ExploreContent>? _content;

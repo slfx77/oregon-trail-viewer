@@ -331,7 +331,8 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
 
     /// <summary>Gets whether unfinished page inputs or native retirement still prevent safe coordinated closure.</summary>
     internal bool HasPendingShutdownCleanup =>
-        _disposeTask is { IsCompleted: false } || HasPendingPreviewInputCleanup || _failedBatchInputs.Count != 0 ||
+        _disposeTask is { IsCompleted: false } || HasPendingPreviewInputCleanup || HasPendingThumbnailCleanup ||
+        _failedBatchInputs.Count != 0 ||
         _conversionJobs.IsRunning || _pageWork.Count != 0 || _nativeShutdownFailure is not null;
 
     /// <summary>Retries unfinished inputs after initial teardown and retires a previously skipped native view once.</summary>
@@ -353,6 +354,11 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
         await _disposeTask.ConfigureAwait(ConfigureAwaitOptions.ContinueOnCapturedContext |
                                           ConfigureAwaitOptions.SuppressThrowing);
         List<Exception> failures = [];
+        if (HasPendingThumbnailCleanup)
+        {
+            try { await RetryThumbnailBrowserCleanupAsync(); }
+            catch (Exception failure) { failures.Add(failure); }
+        }
         if (HasPendingPreviewInputCleanup)
         {
             try
