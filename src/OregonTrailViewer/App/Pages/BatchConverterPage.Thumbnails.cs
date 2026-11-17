@@ -26,6 +26,7 @@ public sealed partial class BatchConverterPage
     private Exception? _thumbnailGalleryCleanupFailure;
     private double _treeScrollOffset;
     private bool _waitingForThumbnailRetirement;
+    private double _thumbnailLoaderScale;
 
     /// <summary>Connects window-owned services once and restores only the browser's saved view preference.</summary>
     /// <param name="localization">The existing window's live display bindings.</param>
@@ -43,6 +44,7 @@ public sealed partial class BatchConverterPage
         _thumbnailCache = cache;
         AssetThumbnails.ItemsView.ItemsSource = _visibleThumbnails;
         AssetThumbnails.ViewModeChanged += OnBrowserViewModeChanged;
+        AssetThumbnails.ThumbnailScaleChanged += OnThumbnailScaleChanged;
         AssetThumbnails.ThumbnailRequested += OnThumbnailRequested;
         AssetThumbnails.ItemsView.SelectionChanged += OnThumbnailSelectionChanged;
         BrowserFilters.SettingsFailed += OnBrowserSettingsFailed;
@@ -54,6 +56,47 @@ public sealed partial class BatchConverterPage
     private void OnBrowserSettingsFailed(object? sender, Exception error)
     {
         if (!_disposed) SetLocalizedText(PreviewDetailText, "Settings.Error", error.Message);
+    }
+
+    /// <summary>Rebinds only thumbnail artwork when the shared gallery moves to another display scale.</summary>
+    /// <param name="sender">The retained asset gallery.</param>
+    /// <param name="args">The changed display scale.</param>
+    private void OnThumbnailScaleChanged(object? sender, EventArgs args)
+    {
+        if (!_disposed)
+        {
+            _ = RunPageWorkAsync(RebindThumbnailScaleAsync);
+        }
+    }
+
+    /// <summary>Retains the catalog and native rows while obsolete pixel work drains through its existing owner.</summary>
+    /// <returns>The existing retirement/resume operation, or immediate completion when no replacement is needed.</returns>
+    private Task RebindThumbnailScaleAsync()
+    {
+        if (_disposed || CurrentSelection() is not { } selection ||
+            (_thumbnailSources.Current is not null && _thumbnailLoaderScale == AssetThumbnails.ThumbnailScale))
+        {
+            return Task.CompletedTask;
+        }
+
+        _thumbnailSources.Detach();
+        foreach (var tile in _thumbnailTiles.Values.ToArray())
+        {
+            if (_disposed || !ReferenceEquals(selection, CurrentSelection()))
+            {
+                return Task.CompletedTask;
+            }
+
+            tile.Reset();
+        }
+
+        if (_disposed || !ReferenceEquals(selection, CurrentSelection()) || _waitingForThumbnailRetirement)
+        {
+            return Task.CompletedTask;
+        }
+
+        _waitingForThumbnailRetirement = true;
+        return ResumeThumbnailsAfterRetirementAsync();
     }
 
     /// <summary>Creates exact-occurrence tiles and borrows the existing recursive check owner.</summary>
@@ -192,9 +235,25 @@ public sealed partial class BatchConverterPage
             }
         }
         finally { _waitingForThumbnailRetirement = false; }
-        if (_disposed || AssetThumbnails.ViewMode != BrowserViewMode.Thumbnails) return;
-        foreach (var tile in _visibleThumbnails)
-            if (tile.IsRealized) OnThumbnailRequested(this, tile);
+        if (_disposed || AssetThumbnails.ViewMode != BrowserViewMode.Thumbnails ||
+            CurrentSelection() is not { } selection)
+        {
+            return;
+        }
+
+        foreach (var tile in _visibleThumbnails.ToArray())
+        {
+            if (_disposed || !ReferenceEquals(selection, CurrentSelection()) ||
+                AssetThumbnails.ViewMode != BrowserViewMode.Thumbnails)
+            {
+                return;
+            }
+
+            if (tile.IsRealized)
+            {
+                OnThumbnailRequested(this, tile);
+            }
+        }
     }
 
     /// <summary>Transfers the exact source lease to the shared loader, which retires it after all decoder work.</summary>
@@ -207,7 +266,7 @@ public sealed partial class BatchConverterPage
         ThumbnailLoader<ScanNode>? loader = null;
         try
         {
-            var scale = XamlRoot is { RasterizationScale: > 0 } root ? root.RasterizationScale : 1;
+            var scale = AssetThumbnails.ThumbnailScale;
             var producer = new ScanThumbnailProducer(snapshot.Source.Id, selection.Content.Catalog,
                 _thumbnailCache ?? throw new InvalidOperationException("Thumbnail services are not configured."));
             loader = new ThumbnailLoader<ScanNode>(DispatcherQueue,
@@ -216,6 +275,7 @@ public sealed partial class BatchConverterPage
             loader.BeginContentSession((node, pixels, token) => ProduceThumbnail(producer, node, pixels, token),
                 snapshot.CancellationToken);
             _thumbnailSources.Adopt(loader);
+            _thumbnailLoaderScale = scale;
             return loader;
         }
         catch
@@ -302,6 +362,7 @@ public sealed partial class BatchConverterPage
     {
         BrowserFilters.SettingsFailed -= OnBrowserSettingsFailed;
         AssetThumbnails.ViewModeChanged -= OnBrowserViewModeChanged;
+        AssetThumbnails.ThumbnailScaleChanged -= OnThumbnailScaleChanged;
         AssetThumbnails.ThumbnailRequested -= OnThumbnailRequested;
         AssetThumbnails.ItemsView.SelectionChanged -= OnThumbnailSelectionChanged;
         ResetThumbnailSource();
