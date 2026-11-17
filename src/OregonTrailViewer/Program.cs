@@ -12,9 +12,11 @@ public static class Program
     /// <summary>Runs the existing native or console entry point with one process-owned cancellation boundary.</summary>
     /// <param name="args">The unchanged GUI or portable command-line arguments.</param>
     /// <returns>The existing exit code, including 1 for unresolved original input or aggregate cleanup failure.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="args"/> is null.</exception>
     [STAThread]
     public static int Main(string[] args)
     {
+        ArgumentNullException.ThrowIfNull(args);
 #if WINDOWS
         if (args.Length == 0) return GuiEntryPoint.Run();
         if (args[0] == "--gui")

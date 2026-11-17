@@ -3,17 +3,28 @@ using System.Globalization;
 
 namespace OregonTrailViewer.Core;
 
+/// <summary>Builds the supported conversion tree from loose metadata and captured resource modules.</summary>
 public static class GameFolderScanner
 {
     private static readonly ConcurrentDictionary<string, bool>
         SiblingPaletteCache = new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>Scans the original source with the standalone path-based policy.</summary>
+    /// <param name="rootPath">The original file or directory.</param>
+    /// <returns>The naming root and supported conversion tree.</returns>
     public static ScanResult Scan(string rootPath) => Scan(rootPath, default);
 
     /// <summary>Scans a file or directory with cancellation through resource metadata and payload capture.</summary>
+    /// <param name="rootPath">The original file or directory.</param>
+    /// <param name="cancellationToken">Cancels discovery and resource preparation.</param>
+    /// <returns>The naming root and supported conversion tree.</returns>
     public static ScanResult Scan(string rootPath, CancellationToken cancellationToken) => Scan(rootPath, null, cancellationToken);
 
     /// <summary>Scans while excluding an output directory from recursive discovery.</summary>
+    /// <param name="rootPath">The original file or directory.</param>
+    /// <param name="excludedDirectory">The optional output subtree omitted from discovery.</param>
+    /// <param name="cancellationToken">Cancels discovery and resource preparation.</param>
+    /// <returns>The naming root and supported conversion tree.</returns>
     public static ScanResult Scan(string rootPath, string? excludedDirectory, CancellationToken cancellationToken) =>
         Scan(rootPath, excludedDirectory, null, cancellationToken);
 
@@ -90,6 +101,9 @@ public static class GameFolderScanner
         return node;
     }
 
+    /// <summary>Tests this node and then descendants, stopping at the first supported conversion.</summary>
+    /// <param name="node">A scanner-built, acyclic subtree.</param>
+    /// <returns>Whether the subtree should remain in the conversion tree.</returns>
     private static bool HasConvertibleDescendant(ScanNode node)
     {
         if (node.IsConvertible || node.Kind == NodeKind.LooseWav) return true;
@@ -301,6 +315,13 @@ public static class GameFolderScanner
         });
     }
 
+    /// <summary>Dispatches one numeric resource type to its existing metadata classifier.</summary>
+    /// <param name="module">The borrowed module or language facade.</param>
+    /// <param name="entry">The original resource occurrence.</param>
+    /// <param name="containerPath">The original module's diagnostic path.</param>
+    /// <param name="hasPalette">Whether the existing palette policy admits paletted resource kinds.</param>
+    /// <param name="format">The module format used for string-table layout.</param>
+    /// <returns>A supported child, or null for an unsupported resource.</returns>
     private static ScanNode? TryBuildChildNode(
         IResourceContainer module,
         ResourceEntry entry,
@@ -326,6 +347,11 @@ public static class GameFolderScanner
         };
     }
 
+    /// <summary>Reads a DIB header prefix and records the existing bitmap metadata.</summary>
+    /// <param name="module">The borrowed module.</param>
+    /// <param name="entry">The original bitmap occurrence.</param>
+    /// <param name="containerPath">The original module path.</param>
+    /// <returns>A bitmap node, or null when the prefix or dimensions fail admission.</returns>
     private static ScanNode? BuildStandardBitmapNode(
         IResourceContainer module,
         ResourceEntry entry,
@@ -337,7 +363,10 @@ public static class GameFolderScanner
         var width = System.Buffers.Binary.BinaryPrimitives.ReadInt32LittleEndian(header.AsSpan(4));
         var height = System.Buffers.Binary.BinaryPrimitives.ReadInt32LittleEndian(header.AsSpan(8));
         var bitCount = System.Buffers.Binary.BinaryPrimitives.ReadUInt16LittleEndian(header.AsSpan(14));
-        if (width <= 0 || height == 0) return null;
+        if (width <= 0 || height is 0 or int.MinValue)
+        {
+            return null;
+        }
 
         var size = module.GetResourceSize(entry);
         return new ScanNode(
@@ -355,6 +384,11 @@ public static class GameFolderScanner
         };
     }
 
+    /// <summary>Inspects the first icon-group entry and its referenced resource size.</summary>
+    /// <param name="module">The borrowed module.</param>
+    /// <param name="entry">The original group occurrence.</param>
+    /// <param name="containerPath">The original module path.</param>
+    /// <returns>The first icon's metadata, or null under the existing failure fallback.</returns>
     private static ScanNode? BuildIconNode(
         IResourceContainer module,
         ResourceEntry entry,
@@ -397,6 +431,11 @@ public static class GameFolderScanner
         }
     }
 
+    /// <summary>Builds positioned-bitmap metadata when its descriptor and pixel reference are present.</summary>
+    /// <param name="module">The borrowed module.</param>
+    /// <param name="entry">The numeric descriptor occurrence.</param>
+    /// <param name="containerPath">The original module path.</param>
+    /// <returns>The descriptor node, or null when the descriptor is not admitted.</returns>
     private static ScanNode? BuildDescriptorNode(
         IResourceContainer module,
         ResourceEntry entry,
@@ -416,6 +455,12 @@ public static class GameFolderScanner
         };
     }
 
+    /// <summary>Records a string block's extent and format without decoding its strings.</summary>
+    /// <param name="module">The borrowed module.</param>
+    /// <param name="entry">The original string-block occurrence.</param>
+    /// <param name="containerPath">The original module path.</param>
+    /// <param name="format">Selects the existing PE or NE string layout.</param>
+    /// <returns>The string-block node.</returns>
     private static ScanNode BuildStringTableNode(
         IResourceContainer module,
         ResourceEntry entry,
@@ -441,6 +486,12 @@ public static class GameFolderScanner
         };
     }
 
+    /// <summary>Classifies raw resource data as WAVE, a registered bitmap, or bounded text.</summary>
+    /// <param name="module">The borrowed module.</param>
+    /// <param name="entry">The original raw-data occurrence.</param>
+    /// <param name="containerPath">The original module path.</param>
+    /// <param name="hasPalette">Whether registered paletted bitmaps are eligible.</param>
+    /// <returns>The first admitted resource kind, or null.</returns>
     private static ScanNode? BuildRcDataNode(
         IResourceContainer module,
         ResourceEntry entry,
@@ -485,6 +536,10 @@ public static class GameFolderScanner
         return null;
     }
 
+    /// <summary>Counts immediate children and renders the fixed resource-kind summary.</summary>
+    /// <param name="container">The newly built container node.</param>
+    /// <param name="format">Whether to include the NE format label.</param>
+    /// <returns>The existing invariant summary text.</returns>
     private static string BuildContainerDetail(ScanNode container, ContainerFormat format)
     {
         var countsByKind = container.Children
@@ -507,6 +562,12 @@ public static class GameFolderScanner
         };
     }
 
+    /// <summary>Combines an authored bitmap definition with the original payload extent.</summary>
+    /// <param name="module">The borrowed module.</param>
+    /// <param name="entry">The named or numeric raw-data occurrence.</param>
+    /// <param name="definition">The trusted registry dimensions and labels.</param>
+    /// <param name="containerPath">The original module path.</param>
+    /// <returns>The bitmap metadata, or null for an empty or indivisible payload.</returns>
     private static ScanNode? BuildRawBitmapNode(
         IResourceContainer module,
         ResourceEntry entry,
@@ -555,6 +616,10 @@ public static class GameFolderScanner
         };
     }
 
+    /// <summary>Checks only the RIFF/WAVE signature in a twelve-byte resource preview.</summary>
+    /// <param name="module">The borrowed module.</param>
+    /// <param name="entry">The original occurrence to probe.</param>
+    /// <returns>Whether the complete signature is present; this does not validate WAVE chunks.</returns>
     internal static bool IsRiffWaveResource(IResourceContainer module, ResourceEntry entry)
     {
         var header = module.LoadResourcePreview(entry, 12);
@@ -563,6 +628,10 @@ public static class GameFolderScanner
             && header[8] == (byte)'W' && header[9] == (byte)'A' && header[10] == (byte)'V' && header[11] == (byte)'E';
     }
 
+    /// <summary>Applies the existing printable-byte and word-diversity heuristic to small resources.</summary>
+    /// <param name="module">The borrowed module.</param>
+    /// <param name="entry">The original occurrence to probe.</param>
+    /// <returns>Whether a resource of at most 4096 bytes passes its at-most-256-byte preview check.</returns>
     internal static bool IsLikelyTextResource(IResourceContainer module, ResourceEntry entry)
     {
         // Bitmap-shaped RT_RCDATA can pass a simple "high ASCII ratio" test
@@ -611,6 +680,11 @@ public static class GameFolderScanner
         return spaces >= 3 && distinctLower.Count >= 10;
     }
 
+    /// <summary>Builds text-resource metadata without decoding or retaining the payload.</summary>
+    /// <param name="module">The borrowed module.</param>
+    /// <param name="entry">The original raw-data occurrence.</param>
+    /// <param name="containerPath">The original module path.</param>
+    /// <returns>The existing resource label and extent.</returns>
     private static ScanNode BuildRcDataTextNode(
         IResourceContainer module,
         ResourceEntry entry,
@@ -631,6 +705,10 @@ public static class GameFolderScanner
         };
     }
 
+    /// <summary>Maps known text-resource identifier ranges to invariant display labels.</summary>
+    /// <param name="nameId">The numeric resource identifier used by the existing classifier.</param>
+    /// <param name="size">The byte count used by the generic fallback.</param>
+    /// <returns>The display label and detail text.</returns>
     private static (string Label, string Detail) LabelTextResource(ushort nameId, uint size)
     {
         // Map the documented id ranges to recognizable labels; everything
@@ -658,6 +736,11 @@ public static class GameFolderScanner
         return ("RCDATA text", $"text payload, {size} bytes");
     }
 
+    /// <summary>Records a nonempty resource already admitted by the WAVE signature probe.</summary>
+    /// <param name="module">The borrowed module.</param>
+    /// <param name="entry">The original WAVE occurrence.</param>
+    /// <param name="containerPath">The original module path.</param>
+    /// <returns>The WAVE node, or null for an empty extent.</returns>
     private static ScanNode? BuildEmbeddedWavNode(
         IResourceContainer module,
         ResourceEntry entry,
@@ -679,6 +762,11 @@ public static class GameFolderScanner
         };
     }
 
+    /// <summary>Inspects the first cursor-group entry and its referenced resource size.</summary>
+    /// <param name="module">The borrowed module.</param>
+    /// <param name="entry">The original group occurrence.</param>
+    /// <param name="containerPath">The original module path.</param>
+    /// <returns>The existing cursor metadata, or null under the existing failure fallback.</returns>
     private static ScanNode? BuildCursorNode(
         IResourceContainer module,
         ResourceEntry entry,
@@ -694,15 +782,19 @@ public static class GameFolderScanner
             if (count == 0) return null;
 
             var firstEntry = group.AsSpan(6, 14);
-            int width = firstEntry[0] == 0 ? 256 : firstEntry[0];
-            int heightStacked = firstEntry[1] == 0 ? 256 : firstEntry[1];
+            var storedWidth = System.Buffers.Binary.BinaryPrimitives.ReadUInt16LittleEndian(firstEntry);
+            var storedHeight = System.Buffers.Binary.BinaryPrimitives.ReadUInt16LittleEndian(firstEntry[2..]);
+            var width = storedWidth == 0 ? 256 : storedWidth;
             var cursorId = (ushort)(firstEntry[12] | (firstEntry[13] << 8));
             var pixelSize = module.GetResourceSize(PeResources.RtCursor, cursorId);
             if (pixelSize == 0) return null;
 
-            // The stacked height in the directory entry is XOR + AND (so the
-            // displayed height is half). Round toward the visible image.
-            var visibleHeight = heightStacked / 2;
+            // CURSORDIR uses WORD dimensions, unlike ICONRESDIR's bytes. The
+            // original masked cursor's group height matches its stacked DIB height
+            // (OREGON32 group 0x0960: 32x64 for a visible 32x32 cursor).
+            // Zero is the metadata sentinel for 256 visible pixels; resource
+            // writers preserve it instead of doubling it to a stacked height.
+            var visibleHeight = storedHeight == 0 ? 256 : storedHeight / 2;
             var suffix = count > 1 ? $" (+{count - 1} more)" : string.Empty;
 
             return new ScanNode(
@@ -725,6 +817,11 @@ public static class GameFolderScanner
         }
     }
 
+    /// <summary>Reads the positioned-bitmap dimensions and verifies its local pixel-resource reference.</summary>
+    /// <param name="module">The borrowed module or language facade.</param>
+    /// <param name="descriptorId">The numeric descriptor identifier.</param>
+    /// <param name="info">The admitted dimensions and pixel extent, or default on failure.</param>
+    /// <returns>Whether the descriptor is accepted under the existing failure fallback.</returns>
     private static bool TryReadDescriptor(
         IResourceContainer module, ushort descriptorId, out DescriptorInfo info)
     {

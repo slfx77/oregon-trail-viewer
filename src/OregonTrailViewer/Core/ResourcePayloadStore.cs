@@ -9,6 +9,9 @@ namespace OregonTrailViewer.Core;
 /// Larger captures and captures exceeding that allowance use Shared's delete-on-close
 /// snapshot and a 64 KiB copy buffer. Range metadata scales with resource count; an individual Read
 /// still allocates its requested result. Original offsets remain the lookup identity after compaction.
+/// The caller serializes access to the borrowed input throughout Capture. The store lock protects Read
+/// and OpenRead admission, not later operations on returned cursors: finish and dispose every borrowed
+/// cursor before retiring this store or refunding its payload allowance.
 /// </remarks>
 internal sealed class ResourcePayloadStore : IDisposable
 {
@@ -136,7 +139,7 @@ internal sealed class ResourcePayloadStore : IDisposable
         }
     }
 
-    /// <summary>Serializes retirement with reads and deletes private backing storage; repeated calls are harmless.</summary>
+    /// <summary>Serializes retirement with Read/OpenRead admission and deletes private storage; callers first drain borrowed cursors.</summary>
     public void Dispose()
     {
         lock (_gate)

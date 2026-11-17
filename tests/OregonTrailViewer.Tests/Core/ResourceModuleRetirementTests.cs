@@ -7,6 +7,9 @@ namespace OregonTrailViewer.Tests.Core;
 /// <summary>Checks failure precedence and retry ownership before captured resource results are published.</summary>
 public sealed class ResourceModuleRetirementTests
 {
+    private static readonly string[] BorrowedCatalogOrder = ["size", "returned"];
+    private static readonly string[] OwnedCatalogOrder = ["size", "close", "returned"];
+
     /// <summary>A successful read is published only after the module has closed exactly once.</summary>
     [Fact]
     public void SuccessfulReadClosesBeforePublishingIndependentBytes()
@@ -132,5 +135,97 @@ public sealed class ResourceModuleRetirementTests
         Assert.Equal(new[] { "earlier", "module" }, order);
         Assert.Equal(1, earlier.CloseAttempts);
         Assert.Equal(2, module.CloseAttempts);
+    }
+
+    /// <summary>The catalog's real enumeration boundary preserves primary metadata failure or cancellation when close also fails.</summary>
+    /// <param name="canceled">Whether cancellation occurs before reading the next entry's extent.</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void CatalogEnumerationFailureKeepsExactRetirementOwner(bool canceled)
+    {
+        var token = canceled ? new CancellationToken(true) : TestContext.Current.CancellationToken;
+        var readFailure = new InvalidDataException("catalog resource extent failed");
+        var cleanup = new IOException("catalog module close failed");
+        using var module = new ResourceRetirementTestContainer(() => throw readFailure,
+            attempt =>
+            {
+                if (attempt == 1)
+                {
+                    throw cleanup;
+                }
+            });
+        var root = Path.Combine(Path.GetTempPath(), "OtvCatalog");
+        var file = Path.Combine(root, "module.dll");
+        var earlier = new AssetCatalogEntry("earlier", "earlier.bin", "File", 1, null, file, null);
+        var output = new List<AssetCatalogEntry> { earlier };
+
+        var failure = Record.Exception(() => AssetCatalog.AppendModuleEntries(module, root, file, "module.dll",
+            new Dictionary<string, ScanNode>(StringComparer.Ordinal), output, token));
+
+        Assert.NotNull(failure);
+        if (canceled)
+        {
+            Assert.Equal(token, Assert.IsType<OperationCanceledException>(failure).CancellationToken);
+        }
+        else
+        {
+            Assert.Same(readFailure, failure);
+        }
+        Assert.Same(cleanup, failure.Data[ResourceContainer.InputCleanupFailureDataKey]);
+        Assert.Same(module, failure.Data[ResourceContainer.InputRetirementDataKey]);
+        Assert.Equal(canceled ? 0 : 1, module.ReadCalls);
+        Assert.Equal(1, module.CloseAttempts);
+        Assert.False(module.Closed);
+        Assert.Same(earlier, Assert.Single(output));
+
+        Assert.IsAssignableFrom<IDisposable>(failure.Data[ResourceContainer.InputRetirementDataKey]).Dispose();
+        Assert.True(module.Closed);
+        Assert.Equal(2, module.CloseAttempts);
+    }
+
+    /// <summary>Catalog insertion preserves prior entries and node identity while retiring only the transferred ownership.</summary>
+    /// <param name="borrowed">Whether the catalog receives a source-session facade instead of the original module.</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void CatalogEnumerationPreservesAppendOrderAndBorrowedSource(bool borrowed)
+    {
+        var order = new List<string>();
+        using var original = new ResourceRetirementTestContainer(() =>
+        {
+            order.Add("size");
+            return [3, 5, 8];
+        }, _ => order.Add("close"));
+        using IResourceContainer? borrowedModule = borrowed ? new BorrowedResourceContainer(original) : null;
+        var module = borrowedModule ?? original;
+        var root = Path.Combine(Path.GetTempPath(), "OtvCatalog");
+        var file = Path.Combine(root, "module.dll");
+        const string id = "module.dll#type=id:000a&name=id:0001&language=none";
+        var node = new ScanNode(NodeKind.RcDataText, "original text", file);
+        var earlier = new AssetCatalogEntry("earlier", "earlier.bin", "File", 1, null, file, null);
+        var output = new List<AssetCatalogEntry> { earlier };
+
+        AssetCatalog.AppendModuleEntries(module, root, file, "module.dll",
+            new Dictionary<string, ScanNode>(StringComparer.Ordinal) { [id] = node }, output,
+            TestContext.Current.CancellationToken);
+        order.Add("returned");
+
+        Assert.Equal(borrowed ? BorrowedCatalogOrder : OwnedCatalogOrder, order);
+        Assert.Collection(output,
+            entry => Assert.Same(earlier, entry),
+            entry =>
+            {
+                Assert.Equal(id, entry.Id);
+                Assert.Equal("module.dll", entry.RelativePath);
+                Assert.Equal("RcDataText", entry.Kind);
+                Assert.Equal(3, entry.SizeBytes);
+                Assert.Equal(new ResourceEntry(ResourceId.FromId(10), ResourceId.FromId(1)), entry.Resource);
+                Assert.Equal(file, entry.SourcePath);
+                Assert.Same(node, entry.ConvertibleNode);
+            });
+        Assert.Equal(borrowed ? 0 : 1, original.CloseAttempts);
+        Assert.Equal(!borrowed, original.Closed);
+        Assert.Throws<ObjectDisposedException>(() => module.LoadResource(10, 1));
     }
 }
