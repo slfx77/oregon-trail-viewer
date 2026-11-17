@@ -292,6 +292,65 @@ public sealed class ThumbnailSourceLifetimeTests
         Assert.Equal(0, replacementClose.Attempts);
     }
 
+    /// <summary>Repeated display rebinds drain one loader while preserving the actual browser opening for its successor.</summary>
+    [Fact]
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Reliability", "CA2000:Dispose objects before losing scope",
+        Justification = "The source delegates cleanup to Fixture; BrowserSession owns its published wrapper, and fixture-owned inputs retain the original and replacement browser leases through loader retirement.")]
+    public async Task SameSourceRebindDrainsOneLoaderWithoutReplacingTheBrowserOpening()
+    {
+        await using var fixture = new Fixture();
+        await using var session = new BrowserSession();
+        var sourceClose = fixture.Create();
+        await session.ReplaceAsync(new Source("same-opening", sourceClose), TestContext.Current.CancellationToken);
+        var snapshot = session.Current!;
+        var lease = snapshot.AcquireLease();
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var original = fixture.Create(async _ =>
+        {
+            await release.Task;
+            await lease.DisposeAsync();
+        });
+        fixture.Lifetime.Adopt(original);
+        try
+        {
+            fixture.Lifetime.Detach();
+            var retirement = fixture.Lifetime.Retirement;
+            fixture.Lifetime.Detach();
+
+            Assert.Same(retirement, fixture.Lifetime.Retirement);
+            Assert.False(retirement.IsCompleted);
+            Assert.Equal(1, original.Attempts);
+            Assert.Same(snapshot, session.Current);
+            Assert.False(snapshot.CancellationToken.IsCancellationRequested);
+            Assert.Equal(0, sourceClose.Attempts);
+        }
+        finally
+        {
+            release.TrySetResult();
+        }
+
+        await CompleteAsync(fixture.Lifetime.WaitAsync());
+        var replacementLease = snapshot.AcquireLease();
+        var replacement = fixture.Create(_ => replacementLease.DisposeAsync());
+        fixture.Lifetime.Adopt(replacement);
+        try
+        {
+            Assert.Same(replacement, fixture.Lifetime.Current);
+            Assert.Same(snapshot, session.Current);
+            Assert.False(snapshot.CancellationToken.IsCancellationRequested);
+            Assert.Equal(0, sourceClose.Attempts);
+        }
+        finally
+        {
+            fixture.Lifetime.Detach();
+            await CompleteAsync(fixture.Lifetime.WaitAsync());
+        }
+
+        Assert.Equal(1, original.Attempts);
+        Assert.Equal(1, replacement.Attempts);
+        Assert.Equal(0, sourceClose.Attempts);
+    }
+
     /// <summary>Bounds waits so a regression fails the focused case instead of stalling the test process.</summary>
     /// <param name="operation">The actual controller operation being observed.</param>
     /// <returns>The unchanged result or a bounded wait failure.</returns>
