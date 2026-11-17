@@ -270,3 +270,85 @@ Raw SHA-256 identities for this scope, under `src/OregonTrailViewer/`:
 This completes the CLI entry group's authored-callable review by reuse plus the
 bounded gaps above. It does not close transitive scanner/parser/codec review,
 whole-application XML coverage, current runtime/platform qualification or release gates.
+
+## Captured resource storage review — November 16, 2026
+
+The three source-session capture owners below have been reviewed together, including
+all declared callable/accessor bodies and both capture/sort lambdas. No concrete
+defect was found. The payload-store comments now distinguish synchronous read
+locking from borrowed-cursor lifetime; callers drain those cursors before disposal
+or returning the payload allowance. Non-comment source is unchanged.
+
+Let N be declared ranges, R merged ranges, L captured bytes and C requested read
+bytes. Enumeration callbacks, filesystem operations, stream work and lock contention
+are additional costs without a wall-clock bound here.
+
+| Callable group | Cost and ownership |
+| --- | --- |
+| Budget construction/accessors, reserve/release; reservation construction/disposal | O(1) local work/state. Allocate the reservation before charging the budget; atomic exchange refunds exactly once. |
+| Store construction and `StoredLength` | O(1), transferring completed storage without a payload copy. |
+| Both `Capture` overloads, `MergeRanges`, comparison lambda | O(N log N + L) plus enumeration/I/O; O(N) scratch metadata and O(R) retained map. A capture uses L memory bytes only when at most 1 MiB and admitted, otherwise L temporary-file bytes. |
+| `CopyRanges` and snapshot-writer lambda | O(R + L) plus stream and snapshot hashing/flushing. Requests one pooled 64 KiB buffer, clearing its actual rented capacity on return. |
+| `Resolve` / `OpenRead` | O(log R) lookup and O(1) cursor creation. Cursors borrow storage; cancellation covers admission. |
+| `Read` | O(log R + C) work and O(C) returned allocation. The store lock covers synchronous snapshot reading. |
+| Store disposal | O(1) local work plus backing-file retirement. A failed snapshot disposal retains its owner for retry. |
+
+Cancellation cannot interrupt caller enumeration, sorting or an active synchronous
+I/O call. The payload allowance excludes range metadata, returned copies, pooled
+scratch and snapshot storage. This review covers these owners, not every transitive
+stream implementation or a measured memory/performance gate. No new build or test
+was required for the comment-only change.
+
+Current raw SHA-256 under `src/OregonTrailViewer/Core/`:
+
+| File | SHA-256 |
+| --- | --- |
+| `ResourceCaptureBudget.cs` | `61a51ace2913d1a646424e30eca392af0c321d32edfe96009d65f3185131b78a` |
+| `ResourceCaptureReservation.cs` | `4e2a1a4f5b946c709a01f80ed047eb4d6b05063bbb971713f527820fa7d6eaa3` |
+| `ResourcePayloadStore.cs` (comments only) | `c4a445277470ac12bc95eefe2406d72a79da2c91b70613bbf16c6b6de80f9e3b` |
+
+## Scanner and catalog review — November 16, 2026
+
+All 30 authored scanner methods and the catalog's callable groups/lambdas were
+reviewed. Three corrections form one source-complete batch: cursor-group
+metadata reads WORD dimensions; an invalid minimum DIB height skips that child
+without losing later resources; catalog enumeration uses `ReadOwned` to preserve
+primary read/cancellation failures and the exact failed-retirement owner.
+The existing retirement review supplies the unchanged cleanup contract.
+
+The original OREGON32.DLL cursor group stores 32 by 64, matching its stacked DIB
+and yielding 32 by 32 visible pixels. Zero height is separately treated as 256,
+following [Microsoft's CURSORDIR contract](https://learn.microsoft.com/en-us/windows/win32/menurc/cursordir)
+and [LLVM's resource writer](https://github.com/llvm/llvm-project/blob/main/llvm/tools/llvm-rc/ResourceFileWriter.cpp#L867-L899),
+which doubles ordinary cursor heights while preserving zero. This is a metadata
+rule; the bounded Windows selection probe did not establish native rendering.
+
+Let T be discovered nodes, F files, N catalog entries, R module resources,
+U languages, H folder depth and L compared/constructed path or label length.
+Filesystem, resource providers, capture, codecs and callbacks remain additional.
+
+| Callable group | Cost and retained state |
+| --- | --- |
+| Scanner `Scan`, `BuildFolderNode`, `HasConvertibleDescendant` | Per-directory sorting plus discovery; repeated descendant checks can reach O(T*H). Tree, sort storage and O(H) traversal state remain. |
+| Classification, loose-node builders, bitmap/WAVE/MIDI/channel descriptions | Path/label work plus the invoked cursor/header reader; no independent constant-time I/O guarantee. |
+| Resource-container construction and child dispatch | O(R log R*L) sorting, O(U) language facades and O(R) nodes/counts. Module closure finishes before return; nodes retain the source owner. Dispatch is fixed-size. |
+| Standard bitmap, RIFF and text probes | Requests 40, 12 and at most 256 bytes respectively; text probes only payloads at most 4096 bytes. Fixed alphabet storage. |
+| Icon/cursor/descriptor readers and named raw bitmap | Whole group/descriptor or raw payload reads remain; no blanket fixed-buffer claim. Other descriptor/string-table/RCDATA/WAVE summaries add metadata/label/provider work. |
+| Sibling palette lookup and cached factory | K modules can each revisit S siblings: O(K*S) cached probes. Concurrent factories may repeat, and the static directory cache persists across file-only scans. These are recorded limits, not new fixes. |
+| Catalog forwarding, core scan and ordering lambdas | Expected O(T*L + F log F*L + N log N*L), plus scanner/capture/provider work. O(T+F+N) references, path strings and captured storage remain; hash collisions can worsen dictionary bounds. |
+| Source-root/identity/token helpers and recursive enumeration | Path/text/filesystem costs; O(H) recursion, skipping reparse points. Discovery is not atomic. |
+| `AppendModuleEntries` | O(R*L) plus provider/retirement work, appending to the existing list without a per-module copy. Borrowed sources stay open; failed owned closure remains retryable. |
+
+Cancellation is checked between entries/probes, not inside sorting or every
+synchronous helper. Registry/cache internals, codecs and mutable UI callbacks
+are dependencies, not newly reviewed here. Current production SHA-256:
+`AssetCatalog.cs` d43c47847a3f6db48d95169687708e420dd32e610bf65f3e171503d77dd26efa;
+`GameFolderScanner.cs` 111bff3f9b9be37747f63fa79700447ec622a4669b88ca3bde585d2ae9a5150b.
+The first Full build passed in 9m47.41s, and all 23 scanner/retirement cases
+passed with zero failures/skips, including 11 new cases. The borrowed-facade correction is compiled and all 23 cases pass again.
+The final caller change documents immediate ownership transfer with a statement-
+scoped CA2000 annotation. Its Full check passed in 1m00.98s: all 23 cases pass
+with zero skips, four source/PDB checks match and changed-line diagnostics are zero. ReadOwned retains
+failed-close ownership, so an extra caller-side Dispose would be incorrect. The scanner's two inherited indentation
+warnings remain unchanged. This batch also includes the entry-point null guard
+and resource-storage comment clarification; no native or platform-wide gate closes.
