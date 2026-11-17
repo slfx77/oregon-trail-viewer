@@ -220,3 +220,53 @@ leases reopen original module/bank paths are superseded by the later adapters
 and current code. The older route census and September package/runtime acceptance
 are references, not a fresh census or current acceptance result. The original
 standalone viewer's reconstruction/layout ideas remain separate domain work.
+
+## Portable CLI callable review — November 16, 2026
+
+The [existing CLI review](../shared/Multitool.Shared/docs/complexity/otv-cli-localization-20261018.json)
+matches the pre-comment `ViewerCli.cs` bytes (`60ec620c…b216179`). Its routing,
+parsing, local value reader, selection, formatting and lambda analysis is reused.
+The present review completes that file's retirement, failure-classification,
+serialization and initialization gaps. `WriteAsync` and `Parse` now have XML
+contracts; `Value` has a structured local comment. Removing comment-only lines
+leaves the complete file unchanged. No new correctness defect was found, and no
+build, test or native acceptance is claimed.
+
+Here `V/E` count distinct exception objects/declared links, `R` retained owners,
+`F` expanded exception-tree occurrences, `H` nesting depth, `N` catalog entries,
+`L` identity characters, `B` copied bytes and `J` serialized characters.
+External source/codec, writer, filesystem, cleanup and scheduling work is additional;
+none has a wall-clock bound supplied by this review.
+
+| Method group | Source-derived cost and ownership |
+| --- | --- |
+| Three `RunAsync` overloads, `RunSourceCommandAsync`, `ExecuteSourceCommandAsync`, `Parse`/`Value`, `RenderMessage` and their lambdas | Reuse the exact-source review above. Borrowed writers remain alive through output and source retirement. Catalog, selections, conversion arrays and results remain materialized; command cancellation does not interrupt serialization or an uncancellable writer. |
+| `RetireCommandSourceAsync` | O(V+E+R) projection plus ordered cleanup; O(V+E+R) retained traversal/owner state. Failed prerequisites remain before the source. A new aggregate retains the primary failure and exact retry owner without replacing the primary's metadata. |
+| `IsRecoverableExtractionFailure` and its recursive predicate | O(F*H) worst-case repeated marker/tree traversal, O(H) stack. A shared subtree can be revisited, so this is not graph-linear in V. Only nonempty aggregates of ordinary leaves without pending retirement continue to the next item. |
+| `RetireMarkedInputAsync` | O(V+E+R) projection plus one current cleanup attempt. A missing owner or failed cleanup rethrows the original exception; later cleanup failure is attached separately. No operation or source opening is replayed. |
+| `WriteAsync<T>` | O(J) serialization/string storage plus writer work. Produces a complete indented JSON string before invoking the borrowed writer; it is not streamed JSON. |
+| `JsonOptions`, `CliOptions`, `OperationResult` | Fixed-size initial configuration and object state; option auto-accessors are O(1). Distinct ID storage grows with parsed identifiers. Compiler-generated record/async machinery is not an additional authored implementation. |
+| Registered extraction, source read and batch forwarding | `OregonOperations` performs fixed registry routing. `AssetExtractionOperation` runs on a worker, keeping marked ownership failures; its synchronous bridge waits there for source admission. `OregonAssetSource.OpenReadAsync` validates source/occurrence, then scans the retained catalog in O(N*L) before resource/loose cursor opening. A source lease must outlive that cursor. `BatchConversionOperation` forwards one captured batch; converter costs remain external. |
+| `AssetExtractor` direct helpers | Reuse [staging/copy/close review](../shared/Multitool.Shared/docs/complexity/otv-extraction-staging-20261015.json) for unchanged bodies. Public forwarding is O(1); resource-segment escaping is proportional to token/path text. Original opening transfers one cursor. Copying is O(B) plus reads and I/O, requesting 64 KiB scratch; source closure completes before publication. Failed closure retains its exact owner. |
+
+The changed extraction projection is already reviewed at its current hash in
+[retirement adapters](complexity/retirement-adapters-20261023.json): wrapper links
+are reference-visited before ordered Shared projection. The source's retained
+read/retirement contract and unchanged cleanup bodies are also dispositioned in
+[source retirement](complexity/thumbnail-source-retirement-review-20261113.json).
+These are reused dependencies, not a second decoder or UI review.
+
+Raw SHA-256 identities for this scope, under `src/OregonTrailViewer/`:
+
+| File | SHA-256 |
+| --- | --- |
+| `CLI/ViewerCli.cs` (comments added only) | `0f2b1c9e7117f893d0f8a4662367404fce6dfa1c7ecba02252d4d32c4f33a369` |
+| `Core/AssetExtractor.cs` | `67754d9815f6ea7fb8c1f7e9cc7e153f10fe854ccdd9524620647bee0f15a68a` |
+| `Core/Operations/AssetExtractionOperation.cs` | `3b6f3e923c60cacc0c54c0b894b36cd38e175fbeedea9ce8281b1dde52d3c3ab` |
+| `Core/Operations/OregonOperations.cs` | `f2245a8cae99503368c14851f2394513b7315103eb1bd3061f8da5533e780aef` |
+| `Core/Operations/BatchConversionOperation.cs` | `1ea9f03697fe5880b60d2b9680a8c3f703aeaeaac955e6204d50ec01ebc546c2` |
+| `Core/Browsing/OregonAssetSource.cs` (direct admission/read boundary) | `d449bb5a630d68e6bc9b5bc14ffa1da52a994543f6d731d98266ed97fa73028b` |
+
+This completes the CLI entry group's authored-callable review by reuse plus the
+bounded gaps above. It does not close transitive scanner/parser/codec review,
+whole-application XML coverage, current runtime/platform qualification or release gates.

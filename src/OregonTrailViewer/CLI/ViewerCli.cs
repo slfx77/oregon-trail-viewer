@@ -253,6 +253,12 @@ public static class ViewerCli
         }
     }
 
+    /// <summary>Serializes one complete machine result before writing it through the borrowed output.</summary>
+    /// <typeparam name="T">The existing command result shape.</typeparam>
+    /// <param name="output">The caller-owned writer, retained until its returned task completes.</param>
+    /// <param name="value">The result serialized with the existing indented JSON options.</param>
+    /// <returns>The writer's completion task; serialization errors occur before that task is returned.</returns>
+    /// <remarks>Materializes the complete JSON string and does not dispose the writer or cancel an in-flight write.</remarks>
     private static Task WriteAsync<T>(TextWriter output, T value) => output.WriteLineAsync(JsonSerializer.Serialize(value, JsonOptions));
 
     /// <summary>Formats a human-only command message through the existing deferred display descriptor.</summary>
@@ -263,6 +269,12 @@ public static class ViewerCli
     private static string RenderMessage(IStringCatalog strings, string key, params object?[] arguments) =>
         LocalizedMessage.FromKey(key, arguments).Render(strings);
 
+    /// <summary>Captures and validates the existing command grammar without opening an asset source.</summary>
+    /// <param name="args">The nonnull argument array supplied by the command host.</param>
+    /// <param name="strings">The catalog used only for human-readable argument diagnostics.</param>
+    /// <returns>Captured command options with distinct, ordinal asset identifiers.</returns>
+    /// <exception cref="ArgumentException">The command, argument combination or required value is invalid.</exception>
+    /// <remarks>Help takes precedence wherever its flag appears. Path validation resolves source and output names without scanning their contents.</remarks>
     private static CliOptions Parse(string[] args, IStringCatalog strings)
     {
         if (args.Length == 0 || args.Any(a => a is "--help" or "-h")) return new CliOptions { Command = "help" };
@@ -272,6 +284,8 @@ public static class ViewerCli
         var remaining = new Queue<string>(args.Skip(1));
         while (remaining.TryDequeue(out var argument))
         {
+            // Consumes one value for the current option. Missing values and a following
+            // long-option token fail immediately; the caller retains the original text.
             string Value()
             {
                 if (!remaining.TryDequeue(out var value) || value.StartsWith("--", StringComparison.Ordinal)) throw new ArgumentException(RenderMessage(strings, "Cli.MissingValue", argument));
