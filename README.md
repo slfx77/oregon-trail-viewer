@@ -36,6 +36,14 @@ The sample disc under `Sample/` is intentionally ignored by git so local referen
 
 The viewer follows the layout conventions of `NeversoftMultitool` — unpackaged WinUI 3, code-behind + `x:Bind`, xUnit 3 — but is Oregon Trail-specific and has no runtime dependency on that project.
 
+The viewer also provides portable `scan`, `inspect`, `extract`, `convert`, `capabilities`, and
+`preferences` commands. Its Windows Explore shell opens one folder or file for Data (original
+resource metadata) and Assets (preview, selection, and batch conversion). No arguments opens the
+GUI; `--gui <source>` opens a particular file or folder. Application settings persist theme and
+language, with the same values available through `preferences --theme dark --language en-US`.
+See [operations and verification](docs/modernization.md) for source selection, original-resource
+extraction, conversion, shared package setup, and platform boundaries.
+
 ## Build
 
 ### Native (C++)
@@ -61,7 +69,7 @@ dotnet run --project src/OregonTrailViewer -f net10.0-windows10.0.19041.0
 
 Inside the viewer, use **Open Dump Folder...** and select `tools/ghidra/otwin32/output/trail_descriptor_dump/` (produced by `otresdump`) to browse decoded descriptors and preview bitmaps.
 
-MIDI files are rendered to WAV offline via DirectMusic + Windows' built-in Microsoft GS Wavetable Synthesizer (`gm.dls`), so converted WAVs sound the same as the in-app MCI preview. No external soundfont or bank file required.
+MIDI files are rendered to WAV offline through MeltySynth. Windows uses its local `gm.dls` by default; CLI callers can provide an SF2 or DLS bank explicitly, including on other platforms. Interactive MIDI preview remains Windows MCI playback.
 
 ## Usage
 
