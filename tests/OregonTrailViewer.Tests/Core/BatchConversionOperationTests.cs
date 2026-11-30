@@ -253,7 +253,9 @@ public sealed class BatchConversionOperationTests : IDisposable
     /// <returns>The original block node consumed by the converter.</returns>
     private static ScanNode StringNode(string path, int block, ushort language) => new(NodeKind.StringTable, "strings", path)
     {
-        ResourceTypeId = PeResources.RtString, ResourceNameId = block, ResourceLanguageId = language,
+        ResourceTypeId = PeResources.RtString,
+        ResourceNameId = block,
+        ResourceLanguageId = language,
         StringTableLayout = StringTableLayout.Utf16Block16
     };
 

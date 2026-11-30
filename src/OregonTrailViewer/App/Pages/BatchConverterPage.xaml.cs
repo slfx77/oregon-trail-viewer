@@ -709,11 +709,15 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
         }
         element.SetBinding(ToolTipService.ToolTipProperty, new Binding
         {
-            Source = tile, Path = new PropertyPath(nameof(ScanBrowserTile.PresentationMetadata)), Mode = BindingMode.OneWay
+            Source = tile,
+            Path = new PropertyPath(nameof(ScanBrowserTile.PresentationMetadata)),
+            Mode = BindingMode.OneWay
         });
         element.SetBinding(AutomationProperties.HelpTextProperty, new Binding
         {
-            Source = tile, Path = new PropertyPath(nameof(ScanBrowserTile.PresentationMetadata)), Mode = BindingMode.OneWay
+            Source = tile,
+            Path = new PropertyPath(nameof(ScanBrowserTile.PresentationMetadata)),
+            Mode = BindingMode.OneWay
         });
     }
 

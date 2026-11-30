@@ -418,7 +418,7 @@ public static class GameFolderScanner
             {
                 ResourceTypeId = entry.Type.Id,
                 ResourceNameId = entry.Name.Id,
-            ResourceNameString = entry.Name.IsName ? entry.Name.Name : null,
+                ResourceNameString = entry.Name.IsName ? entry.Name.Name : null,
                 SizeBytes = pixelSize,
                 BitmapWidth = width,
                 BitmapHeight = height,
@@ -804,7 +804,7 @@ public static class GameFolderScanner
             {
                 ResourceTypeId = entry.Type.Id,
                 ResourceNameId = entry.Name.Id,
-            ResourceNameString = entry.Name.IsName ? entry.Name.Name : null,
+                ResourceNameString = entry.Name.IsName ? entry.Name.Name : null,
                 SizeBytes = pixelSize,
                 BitmapWidth = width,
                 BitmapHeight = visibleHeight,

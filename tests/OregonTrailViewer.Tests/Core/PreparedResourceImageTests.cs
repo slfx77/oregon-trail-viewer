@@ -240,7 +240,9 @@ public sealed class PreparedResourceImageTests : IDisposable
         {
             ResourceTypeId = kind == NodeKind.RawBitmap ? PeResources.RtRcData : PeResources.PositionedBitmapType,
             ResourceNameId = kind == NodeKind.RawBitmap ? 7 : 1,
-            ResourceLanguageId = 0x407, BitmapWidth = 3, BitmapHeight = 2
+            ResourceLanguageId = 0x407,
+            BitmapWidth = 3,
+            BitmapHeight = 2
         };
         Rgba32[] expected = [new(220, 30, 40, 255), new(20, 210, 50, 255), new(220, 30, 40, 255),
             new(20, 210, 50, 255), new(0, 0, 0, 255), new(220, 30, 40, 255)];

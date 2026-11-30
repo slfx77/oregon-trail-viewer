@@ -30,7 +30,9 @@ public sealed class ResourceCaptureTests
         using var input = new ResourceCaptureTestStream(LargeImageLength,
             (0, bytes[..PeFixtures.ResourceOffset]), (resourceOffset, bytes[PeFixtures.ResourceOffset..]))
         {
-            Position = 13, ReadBudget = 65536, FillByte = 0xcc
+            Position = 13,
+            ReadBudget = 65536,
+            FillByte = 0xcc
         };
 
         using var module = PeResources.PeModule.Parse(input, TestContext.Current.CancellationToken);
@@ -111,7 +113,10 @@ public sealed class ResourceCaptureTests
         using var input = new ResourceCaptureTestStream(LargeImageLength,
             (offset, [1]), (offset + length / 2, [2]), (offset + length - 1, [3]))
         {
-            Position = 91, FragmentBytes = 4093, FillByte = 0x5a, ReadBudget = length
+            Position = 91,
+            FragmentBytes = 4093,
+            FillByte = 0x5a,
+            ReadBudget = length
         };
         using var store = ResourcePayloadStore.Capture(input, [(offset, length)], TestContext.Current.CancellationToken);
         var expected = new byte[length];

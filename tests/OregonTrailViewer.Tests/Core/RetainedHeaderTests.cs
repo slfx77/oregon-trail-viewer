@@ -52,7 +52,8 @@ public sealed class RetainedHeaderTests : IDisposable
         const int formatBytes = 64 * 1024 * 1024;
         BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(16, 4), formatBytes);
         using var sparse = new ResourceCaptureTestStream(20L + formatBytes + 808,
-            (0, bytes[..36]), (20L + formatBytes, bytes[36..])) { ReadBudget = 44 };
+            (0, bytes[..36]), (20L + formatBytes, bytes[36..]))
+        { ReadBudget = 44 };
         sparse.Position = 5;
         Assert.Equal(new WaveHeader(8000, 1, 8, 100), WaveHeader.TryRead(sparse, token));
         Assert.Equal(44, sparse.BytesRead);

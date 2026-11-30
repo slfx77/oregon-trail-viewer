@@ -86,7 +86,9 @@ public sealed class ResourceReadStreamTests : IDisposable
         var token = TestContext.Current.CancellationToken;
         using var input = new ResourceCaptureTestStream(length + 8L, (length + 7L, [3]))
         {
-            FillByte = 0x5a, FragmentBytes = 4093, ReadBudget = length
+            FillByte = 0x5a,
+            FragmentBytes = 4093,
+            ReadBudget = length
         };
         using var store = ResourcePayloadStore.Capture(input, [(8, length)], token);
         using (var warmup = store.OpenRead(8, 1, token)) Assert.Equal(0x5a, warmup.ReadByte());

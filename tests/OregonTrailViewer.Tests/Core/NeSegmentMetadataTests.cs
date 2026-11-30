@@ -17,7 +17,9 @@ public sealed class NeSegmentMetadataTests
     {
         using var input = new ResourceCaptureTestStream(8L * 1024 * 1024 * 1024, (0, NeMetadataFixture.Headers()))
         {
-            FragmentBytes = fragmentBytes, ReadBudget = 128, Position = 29
+            FragmentBytes = fragmentBytes,
+            ReadBudget = 128,
+            Position = 29
         };
 
         var segments = AuditProgram.EnumerateNeSegments(input);

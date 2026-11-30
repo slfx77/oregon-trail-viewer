@@ -69,7 +69,9 @@ public sealed class CatalogContentPreparationTests : IDisposable
         Assert.Equal(3, catalog.Count);
         var expected = new Dictionary<ResourceEntry, byte[]>
         {
-            [numeric] = Payload, [german] = GermanPayload, [named] = NamedPayload
+            [numeric] = Payload,
+            [german] = GermanPayload,
+            [named] = NamedPayload
         };
         foreach (var entry in catalog)
         {

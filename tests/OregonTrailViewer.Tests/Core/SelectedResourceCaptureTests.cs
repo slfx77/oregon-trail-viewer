@@ -26,7 +26,8 @@ public sealed class SelectedResourceCaptureTests
         using var sparse = new ResourceCaptureTestStream(fixture.Length,
             (0, fixture.Metadata), (Fixture.SelectedOffset, fixture.Selected))
         {
-            Position = 17, ReadBudget = 65536
+            Position = 17,
+            ReadBudget = 65536
         };
         using var input = new ResourceReadTestStream(sparse, (offset, count) =>
         {
@@ -66,7 +67,8 @@ public sealed class SelectedResourceCaptureTests
         var fixture = Fixture.Sparse(format);
         var original = new IOException("Unrelated original payload cannot be read.");
         using var input = new ResourceReadTestStream(new ResourceCaptureTestStream(fixture.Length,
-            (0, fixture.Metadata), (Fixture.SelectedOffset, fixture.Selected)) { Position = 23 }, (offset, count) =>
+            (0, fixture.Metadata), (Fixture.SelectedOffset, fixture.Selected))
+        { Position = 23 }, (offset, count) =>
         {
             if (count > 0 && offset >= fixture.UnrelatedOffset)
             {
@@ -96,7 +98,8 @@ public sealed class SelectedResourceCaptureTests
         var original = new IOException("Selected original payload cannot be read.");
         original.Data["fixture-evidence"] = "original";
         using var input = new ResourceReadTestStream(new ResourceCaptureTestStream(fixture.Length,
-            (0, fixture.Metadata), (Fixture.SelectedOffset, fixture.Selected)) { Position = 19 }, (offset, count) =>
+            (0, fixture.Metadata), (Fixture.SelectedOffset, fixture.Selected))
+        { Position = 19 }, (offset, count) =>
         {
             if (count > 0 && offset >= Fixture.SelectedOffset)
             {
@@ -131,7 +134,8 @@ public sealed class SelectedResourceCaptureTests
             cancellation.Cancel();
         }
         using var sparse = new ResourceCaptureTestStream(fixture.Length,
-            (0, fixture.Metadata), (Fixture.SelectedOffset, fixture.Selected)) { Position = 29, ReadBudget = 65536 };
+            (0, fixture.Metadata), (Fixture.SelectedOffset, fixture.Selected))
+        { Position = 29, ReadBudget = 65536 };
         using var input = new ResourceReadTestStream(sparse, (offset, count) =>
         {
             if (count > 0 && (phase == "metadata" || phase == "payload" && offset >= Fixture.SelectedOffset))
@@ -268,7 +272,8 @@ public sealed class SelectedResourceCaptureTests
             PeFixtures.U32(fixture.Metadata, PeFixtures.ResourceOffset + 20, 0x80000000);
         }
         using var input = new ResourceReadTestStream(new ResourceCaptureTestStream(fixture.Length,
-            (0, fixture.Metadata), (Fixture.SelectedOffset, fixture.Selected)) { Position = 11 }, (offset, count) =>
+            (0, fixture.Metadata), (Fixture.SelectedOffset, fixture.Selected))
+        { Position = 11 }, (offset, count) =>
         {
             Assert.True(count == 0 || offset < Fixture.SelectedOffset);
         });

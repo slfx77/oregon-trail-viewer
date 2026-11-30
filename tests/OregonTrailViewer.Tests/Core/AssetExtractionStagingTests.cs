@@ -56,7 +56,7 @@ public sealed class AssetExtractionStagingTests : IDisposable
         var original = new IOException("Original extraction read failed.");
         var cleanup = new IOException("Original cursor close failed.");
         using var source = new AssetExtractionInputTestStream([1, 2, 3])
-            { ReadFailure = original, DisposeFailure = cleanup };
+        { ReadFailure = original, DisposeFailure = cleanup };
         try
         {
             var failure = Assert.Throws<IOException>(() => AssetExtractor.Extract(CreateEntry(), _root,

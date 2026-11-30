@@ -93,7 +93,8 @@ public sealed class CatalogDocumentPreparationTests
         var snapshot = session.Current!;
         var node = new ScanNode(NodeKind.LooseBmp, "original", "not-a-readable-file")
         {
-            IsChecked = true, Detail = "original detail"
+            IsChecked = true,
+            Detail = "original detail"
         };
         var entry = new AssetCatalogEntry("original.bmp", "original.bmp", "File", 7, null, node.FilePath, node);
         var originalJson = JsonSerializer.Serialize(entry, OriginalOutputJson);

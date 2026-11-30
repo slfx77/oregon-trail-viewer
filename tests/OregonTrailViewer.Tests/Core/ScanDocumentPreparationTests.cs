@@ -78,12 +78,14 @@ public sealed class ScanDocumentPreparationTests : IDisposable
         await using var lease = snapshot.AcquireLease();
         var node = new ScanNode(NodeKind.StringTable, "legacy", path)
         {
-            ResourceNameId = 3, StringTableLayout = StringTableLayout.NePascalAscii
+            ResourceNameId = 3,
+            StringTableLayout = StringTableLayout.NePascalAscii
         };
         var document = await ScanDocumentPreparation.PrepareAsync(node, snapshot, token);
         var emptyNode = new ScanNode(NodeKind.StringTable, "empty", path)
         {
-            ResourceNameId = 4, StringTableLayout = StringTableLayout.NePascalAscii
+            ResourceNameId = 4,
+            StringTableLayout = StringTableLayout.NePascalAscii
         };
         var empty = await ScanDocumentPreparation.PrepareAsync(emptyNode, snapshot, token);
         var catalog = AppStrings.Create(CultureInfo.InvariantCulture);
@@ -207,15 +209,20 @@ public sealed class ScanDocumentPreparationTests : IDisposable
     private static ScanNode StringNode(string path, int blockId, ushort language) =>
         new(NodeKind.StringTable, "  String {block}  ", path)
         {
-            ResourceTypeId = PeResources.RtString, ResourceNameId = blockId,
-            ResourceLanguageId = language, Detail = "\tDetail {0}\r\n"
+            ResourceTypeId = PeResources.RtString,
+            ResourceNameId = blockId,
+            ResourceLanguageId = language,
+            Detail = "\tDetail {0}\r\n"
         };
 
     /// <summary>Constructs the same named-resource language identity used by the portable resource fixtures.</summary>
     private static ScanNode TextNode(string path, ushort language) => new(NodeKind.RcDataText, "Credits {raw}", path)
     {
-        ResourceTypeId = PeResources.RtRcData, ResourceNameId = 0, ResourceNameString = "CREDITS",
-        ResourceLanguageId = language, Detail = " source detail "
+        ResourceTypeId = PeResources.RtRcData,
+        ResourceNameId = 0,
+        ResourceNameString = "CREDITS",
+        ResourceLanguageId = language,
+        Detail = " source detail "
     };
 
     /// <summary>Encodes original UTF-16 slots, including empty positions, without using the production parser.</summary>

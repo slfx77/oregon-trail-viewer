@@ -54,13 +54,21 @@ public sealed class ScanBrowserProjectionTests
     {
         var english = new ScanNode(NodeKind.RcDataText, "same name", "/source/resources.dll")
         {
-            ResourceTypeId = 10, ResourceNameId = 7, ResourceNameString = "CREDITS", ResourceLanguageId = 0x409,
-            Detail = "English detail", IsChecked = true
+            ResourceTypeId = 10,
+            ResourceNameId = 7,
+            ResourceNameString = "CREDITS",
+            ResourceLanguageId = 0x409,
+            Detail = "English detail",
+            IsChecked = true
         };
         var german = new ScanNode(NodeKind.RcDataText, "same name", "/source/resources.dll")
         {
-            ResourceTypeId = 10, ResourceNameId = 7, ResourceNameString = "CREDITS", ResourceLanguageId = 0x407,
-            Detail = "German detail", IsChecked = null
+            ResourceTypeId = 10,
+            ResourceNameId = 7,
+            ResourceNameString = "CREDITS",
+            ResourceLanguageId = 0x407,
+            Detail = "German detail",
+            IsChecked = null
         };
         var container = Node(NodeKind.Container, "resources.dll", english, german);
         using var projection = new ScanBrowserProjection();

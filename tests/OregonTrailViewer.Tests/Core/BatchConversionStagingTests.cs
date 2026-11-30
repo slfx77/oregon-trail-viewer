@@ -201,7 +201,7 @@ public sealed class BatchConversionStagingTests : IDisposable
         var replacement = Directory.CreateDirectory(Path.Combine(_root, "replacement")).FullName;
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(token);
         using var output = new AssetExtractionInputTestStream([])
-            { DisposeFailure = new IOException("Shared output cleanup remains pending.") };
+        { DisposeFailure = new IOException("Shared output cleanup remains pending.") };
         using var cursor = new AssetExtractionInputTestStream([]);
         var outputOwner = new MediaInputOwner(new OregonSynchronousInput(output));
         Exception primary = new IOException("Original conversion failed.");
@@ -290,7 +290,7 @@ public sealed class BatchConversionStagingTests : IDisposable
         var primary = new IOException("Original prepared input read failure.");
         var closeFailure = new IOException("Prepared input close remains pending.");
         var input = new AssetExtractionInputTestStream(PreparedPayload)
-            { FragmentBytes = 3, DisposeFailure = closeFailure };
+        { FragmentBytes = 3, DisposeFailure = closeFailure };
         var triggered = false;
         input.AfterRead = count =>
         {

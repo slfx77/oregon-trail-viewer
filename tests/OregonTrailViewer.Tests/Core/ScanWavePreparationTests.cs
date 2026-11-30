@@ -230,7 +230,9 @@ public sealed class ScanWavePreparationTests : IDisposable
     /// <returns>An original embedded node accepted by the existing converter.</returns>
     private static ScanNode EmbeddedNode(string path, ushort language) => new(NodeKind.EmbeddedWav, "sound", path)
     {
-        ResourceTypeId = PeResources.RtRcData, ResourceNameId = 0, ResourceNameString = "sound",
+        ResourceTypeId = PeResources.RtRcData,
+        ResourceNameId = 0,
+        ResourceNameString = "sound",
         ResourceLanguageId = language
     };
 }

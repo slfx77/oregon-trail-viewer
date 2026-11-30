@@ -299,18 +299,18 @@ public sealed class BatchConverter
     /// <returns>The original converter result without changing output names or quantization.</returns>
     private static ConversionResult ConvertOne(ScanNode node, string output, MidiRenderOptions midi,
         Func<SoundFont>? loadMidiBank, CancellationToken token) => node.Kind switch
-    {
-        NodeKind.BitmapDescriptor => BitmapResourceConverter.Convert(node, output, token),
-        NodeKind.RawBitmap => RawBitmapConverter.Convert(node, output, token),
-        NodeKind.StandardBitmap => StandardBitmapConverter.Convert(node, output, token),
-        NodeKind.Cursor => CursorConverter.Convert(node, output, token),
-        NodeKind.Icon => IconConverter.Convert(node, output, token),
-        NodeKind.EmbeddedWav => EmbeddedWaveConverter.Convert(node, output, token),
-        NodeKind.LooseBmp => LooseBmpConverter.Convert(node, output, token),
-        NodeKind.LooseMid => MidiToWavConverter.Convert(node, output, midi, loadMidiBank!, token),
-        NodeKind.LooseWav => WaveAudioConverter.Convert(node, output, token),
-        _ => ConversionResult.Fail(node, $"Unsupported node kind: {node.Kind}")
-    };
+        {
+            NodeKind.BitmapDescriptor => BitmapResourceConverter.Convert(node, output, token),
+            NodeKind.RawBitmap => RawBitmapConverter.Convert(node, output, token),
+            NodeKind.StandardBitmap => StandardBitmapConverter.Convert(node, output, token),
+            NodeKind.Cursor => CursorConverter.Convert(node, output, token),
+            NodeKind.Icon => IconConverter.Convert(node, output, token),
+            NodeKind.EmbeddedWav => EmbeddedWaveConverter.Convert(node, output, token),
+            NodeKind.LooseBmp => LooseBmpConverter.Convert(node, output, token),
+            NodeKind.LooseMid => MidiToWavConverter.Convert(node, output, midi, loadMidiBank!, token),
+            NodeKind.LooseWav => WaveAudioConverter.Convert(node, output, token),
+            _ => ConversionResult.Fail(node, $"Unsupported node kind: {node.Kind}")
+        };
 
     private static string CommonRoot(ScanNode[] nodes)
     {

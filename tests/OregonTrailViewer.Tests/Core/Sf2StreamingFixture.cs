@@ -49,14 +49,25 @@ internal static class Sf2StreamingFixture
         font.Samples.Clear();
         font.Samples.Add(new Sf2Sample
         {
-            Name = "Long sample name beyond twenty é", Data = Pattern(131074, 3),
-            StartLoop = 11, EndLoop = 999999, SampleRate = 22050, OriginalPitch = 47,
-            PitchCorrection = -17, SampleType = Sf2SampleType.Left
+            Name = "Long sample name beyond twenty é",
+            Data = Pattern(131074, 3),
+            StartLoop = 11,
+            EndLoop = 999999,
+            SampleRate = 22050,
+            OriginalPitch = 47,
+            PitchCorrection = -17,
+            SampleType = Sf2SampleType.Left
         });
         font.Samples.Add(new Sf2Sample
         {
-            Name = "Right\0voice", Data = Pattern(258, 91), StartLoop = 300, EndLoop = 1,
-            SampleRate = 44100, OriginalPitch = 84, PitchCorrection = 12, SampleType = Sf2SampleType.Right
+            Name = "Right\0voice",
+            Data = Pattern(258, 91),
+            StartLoop = 300,
+            EndLoop = 1,
+            SampleRate = 44100,
+            OriginalPitch = 84,
+            PitchCorrection = 12,
+            SampleType = Sf2SampleType.Right
         });
         font.Samples.Add(new Sf2Sample { Name = "Empty", StartLoop = 2, EndLoop = 7, SampleRate = 8000 });
         var instrument = font.Instruments[0];

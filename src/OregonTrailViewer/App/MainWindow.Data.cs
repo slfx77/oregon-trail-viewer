@@ -37,7 +37,8 @@ public sealed partial class MainWindow
         _metadata.MaxHeight = 260;
         var metadata = new Expander
         {
-            Content = _metadata, HorizontalAlignment = HorizontalAlignment.Stretch,
+            Content = _metadata,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
             HorizontalContentAlignment = HorizontalAlignment.Stretch
         };
         AutomationProperties.SetAutomationId(metadata, "Explore.MetadataPanel");
@@ -59,8 +60,11 @@ public sealed partial class MainWindow
         _catalog.CheckedSelectionChanged += OnCatalogChecksChanged;
         _dataPanels = new BrowserWorkspace
         {
-            HasInspector = false, BrowserContent = browser, PreviewContent = _assetContents,
-            InitialBrowserWidth = new GridLength(420), BrowserMinimumWidth = 240,
+            HasInspector = false,
+            BrowserContent = browser,
+            PreviewContent = _assetContents,
+            InitialBrowserWidth = new GridLength(420),
+            BrowserMinimumWidth = 240,
             PreviewMinimumWidth = 400
         };
         _dataPanels.Initialize(Localization, "Data.Catalog", null, "Explore.Data");

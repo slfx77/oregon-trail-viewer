@@ -300,7 +300,8 @@ public sealed class BatchConversionRetainedResultsTests : IDisposable
         ScanNode Node(NodeKind kind, int id, string label) => new(kind, label, path)
         {
             ResourceTypeId = kind == NodeKind.StringTable ? PeResources.RtString : PeResources.RtRcData,
-            ResourceNameId = id, ResourceLanguageId = 0x409,
+            ResourceNameId = id,
+            ResourceLanguageId = 0x409,
             StringTableLayout = kind == NodeKind.StringTable ? StringTableLayout.Utf16Block16 : null
         };
     }

@@ -270,7 +270,9 @@ public sealed class EmbeddedWaveStreamTests : IDisposable
     private static ScanNode EmbeddedNode(string path, ushort? language = null, string? name = null) =>
         new(NodeKind.EmbeddedWav, "sound", path)
         {
-            ResourceTypeId = PeResources.RtRcData, ResourceNameId = name is null ? 7 : 0,
-            ResourceNameString = name, ResourceLanguageId = language
+            ResourceTypeId = PeResources.RtRcData,
+            ResourceNameId = name is null ? 7 : 0,
+            ResourceNameString = name,
+            ResourceLanguageId = language
         };
 }
