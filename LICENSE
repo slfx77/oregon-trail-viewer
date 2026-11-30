@@ -16,3 +16,11 @@ Third-party code
 Portions of this repository are third-party code or data under their own
 licenses; see THIRD-PARTY-NOTICES.md for recorded obligations. Those components
 retain their own applicable licenses, not the terms above.
+
+Recovered Oregon Trail source
+
+The source recovered from MECC's Oregon Trail program and library (src/otwin,
+including src/otwin/_exact), the recovery records under docs/recovery and the
+reverse-engineering notes and tables that describe the original programs are a
+separate project, published separately. They are not offered under the terms
+above, and the Oregon Trail viewer's delivered source archive leaves them out.
