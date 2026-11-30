@@ -39,7 +39,9 @@ public sealed class PeResourceMetadataTests
         var named = new ResourceEntry(ResourceId.FromName("CUSTOM"), ResourceId.FromName("../image"), 0);
         var payloads = new Dictionary<ResourceEntry, byte[]>
         {
-            [english] = [1, 2], [german] = [3], [named] = [4, 5, 6]
+            [english] = [1, 2],
+            [german] = [3],
+            [named] = [4, 5, 6]
         };
         var bytes = PeFixtures.Build(payloads.Select(pair => (pair.Key, pair.Value)).ToArray());
         using var input = new MemoryStream(bytes, writable: false) { Position = 11 };
@@ -66,7 +68,9 @@ public sealed class PeResourceMetadataTests
         var bytes = PeFixtures.Build([(entry, payload)]);
         using var sparse = new ResourceCaptureTestStream(5L * 1024 * 1024 * 1024, (0, bytes))
         {
-            FragmentBytes = 7, ReadBudget = 4096, Position = 17
+            FragmentBytes = 7,
+            ReadBudget = 4096,
+            Position = 17
         };
         using var input = new ResourceReadTestStream(sparse, (offset, count) =>
         {
@@ -91,10 +95,10 @@ public sealed class PeResourceMetadataTests
         byte[] payload = [1];
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         using var input = new ResourceReadTestStream(new MemoryStream(PeFixtures.Build([(entry, payload)]), writable: false)
-            { Position = 19 }, (offset, count) =>
-            {
-                if (count > 0 && offset >= PeFixtures.ResourceOffset) cancellation.Cancel();
-            });
+        { Position = 19 }, (offset, count) =>
+        {
+            if (count > 0 && offset >= PeFixtures.ResourceOffset) cancellation.Cancel();
+        });
 
         var failure = Assert.ThrowsAny<OperationCanceledException>(() => PeResources.ReadMetadata(input, cancellation.Token));
 

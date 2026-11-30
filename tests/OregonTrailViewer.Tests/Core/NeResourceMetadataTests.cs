@@ -18,7 +18,9 @@ public sealed class NeResourceMetadataTests
     {
         using var sparse = new ResourceCaptureTestStream(8L * 1024 * 1024 * 1024, (0, NeMetadataFixture.Headers()))
         {
-            FragmentBytes = fragmentBytes, ReadBudget = 512, Position = 37
+            FragmentBytes = fragmentBytes,
+            ReadBudget = 512,
+            Position = 37
         };
         using var input = new ResourceReadTestStream(sparse, (offset, count) =>
         {

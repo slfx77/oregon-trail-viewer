@@ -70,11 +70,17 @@ public static class ViewerCli
             }
             if (options.Command == "capabilities")
             {
-                await WriteAsync(output, new { SchemaVersion = 1, Commands = (string[])["scan", "inspect", "extract", "convert", "preferences"],
+                await WriteAsync(output, new
+                {
+                    SchemaVersion = 1,
+                    Commands = (string[])["scan", "inspect", "extract", "convert", "preferences"],
                     Containers = (string[])["PE32", "PE32+", "NE (numeric resources)"],
                     Conversion = (string[])["PNG", "CSV", "WAVE extraction", "MIDI to PCM WAV"],
                     Midi = "An explicit SF2/DLS bank is required outside Windows; Windows defaults to its local gm.dls.",
-                    Gui = "Windows only", Playback = "Windows GUI only", MeshVideoAndMapRendering = false });
+                    Gui = "Windows only",
+                    Playback = "Windows GUI only",
+                    MeshVideoAndMapRendering = false
+                });
                 return 0;
             }
             cancellationToken.ThrowIfCancellationRequested();

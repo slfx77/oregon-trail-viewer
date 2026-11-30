@@ -24,7 +24,7 @@ public sealed partial class MainWindow
     private readonly CheckBox _replaceExtraction = new();
     private readonly TextBlock _extractionStatus = new() { TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true };
     private readonly TextBlock _extractionContext = new()
-        { TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true, Visibility = Visibility.Collapsed };
+    { TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true, Visibility = Visibility.Collapsed };
     private readonly TextBlock _checkedOriginals = new() { TextWrapping = TextWrapping.Wrap };
     private readonly HashSet<IAsyncDisposable> _failedExtractionInputs = [];
     private ExportJobPresenter<AssetExtractionRequest, OperationAttempt<string>>? _extractionJobs;
@@ -71,7 +71,9 @@ public sealed partial class MainWindow
         resultText.Children.Add(_extractionStatus);
         var statusArea = new ScrollViewer
         {
-            Content = resultText, MaxHeight = 96, IsTabStop = true,
+            Content = resultText,
+            MaxHeight = 96,
+            IsTabStop = true,
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
             HorizontalScrollMode = ScrollMode.Disabled

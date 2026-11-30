@@ -59,7 +59,9 @@ public sealed class ConverterCancellationTests : IDisposable
         await File.WriteAllBytesAsync(path, PeFixtures.Build([(entry, bmp[14..])]), token);
         var node = new ScanNode(NodeKind.StandardBitmap, "image", path)
         {
-            ResourceTypeId = PeResources.RtBitmap, ResourceNameId = 7, ResourceLanguageId = 0x409
+            ResourceTypeId = PeResources.RtBitmap,
+            ResourceNameId = 7,
+            ResourceLanguageId = 0x409
         };
         using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(token);
         var original = new OperationCanceledException(cancellation.Token);
@@ -138,7 +140,9 @@ public sealed class ConverterCancellationTests : IDisposable
 
         ScanNode Node(int id) => new(kind, "text", path)
         {
-            ResourceTypeId = type, ResourceNameId = id, ResourceLanguageId = 0x409,
+            ResourceTypeId = type,
+            ResourceNameId = id,
+            ResourceLanguageId = 0x409,
             StringTableLayout = kind == NodeKind.StringTable ? StringTableLayout.Utf16Block16 : null
         };
     }

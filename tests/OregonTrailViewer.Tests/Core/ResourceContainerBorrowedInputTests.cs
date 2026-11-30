@@ -25,7 +25,8 @@ public sealed class ResourceContainerBorrowedInputTests
             : NeFixtures.BuildMinimalNe(4, [new NeFixtures.ResourceSpec(10, 7, payload)]);
         using var input = new ResourceCaptureTestStream(image.Length, (0, image))
         {
-            FragmentBytes = fragmentBytes, Position = 17
+            FragmentBytes = fragmentBytes,
+            Position = 17
         };
         var token = TestContext.Current.CancellationToken;
 

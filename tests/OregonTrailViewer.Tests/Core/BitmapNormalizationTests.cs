@@ -145,7 +145,9 @@ public sealed class BitmapNormalizationTests : IDisposable
     /// <summary>Creates the resource occurrence whose German payload must win over an English alternative.</summary>
     private static ScanNode ResourceNode(string path) => new(NodeKind.StandardBitmap, "bitmap", path)
     {
-        ResourceTypeId = PeResources.RtBitmap, ResourceNameId = 7, ResourceLanguageId = 0x407
+        ResourceTypeId = PeResources.RtBitmap,
+        ResourceNameId = 7,
+        ResourceLanguageId = 0x407
     };
 
     /// <summary>Builds padded RGB, indexed or V4 bitfield BMPs without using either decoder or an encoder.</summary>

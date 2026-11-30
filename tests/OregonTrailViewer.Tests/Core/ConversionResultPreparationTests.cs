@@ -23,11 +23,11 @@ public sealed class ConversionResultPreparationTests : IDisposable
     {
         var path = Path.Combine(_root, "missing module.dll");
         var numeric = new ScanNode(NodeKind.StringTable, "same", path)
-            { ResourceTypeId = 6, ResourceNameId = 12, ResourceLanguageId = 0x409 };
+        { ResourceTypeId = 6, ResourceNameId = 12, ResourceLanguageId = 0x409 };
         var named = new ScanNode(NodeKind.StringTable, "same", path)
-            { ResourceTypeId = 6, ResourceNameId = 12, ResourceNameString = "12", ResourceLanguageId = 0x409 };
+        { ResourceTypeId = 6, ResourceNameId = 12, ResourceNameString = "12", ResourceLanguageId = 0x409 };
         var neutral = new ScanNode(NodeKind.StringTable, "same", path)
-            { ResourceTypeId = 6, ResourceNameId = 12, ResourceLanguageId = 0 };
+        { ResourceTypeId = 6, ResourceNameId = 12, ResourceLanguageId = 0 };
         var output = Path.Combine(_root, "output.csv");
         const string error = "Exact error {0}\r\nsecond line";
         var results = new List<ConversionResult>

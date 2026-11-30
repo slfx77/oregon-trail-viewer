@@ -93,7 +93,8 @@ public sealed class ScanThumbnailProducerTests : IDisposable
         var largeFile = new ScanNode(NodeKind.LooseBmp, "oversized", path);
         var dimensions = new ScanNode(NodeKind.RawBitmap, "dimensions", Path.Combine(_root, "not-read.dll"))
         {
-            BitmapWidth = ScanThumbnailProducer.MaximumDecodedEdge + 1, BitmapHeight = 1
+            BitmapWidth = ScanThumbnailProducer.MaximumDecodedEdge + 1,
+            BitmapHeight = 1
         };
         var producer = Producer(largeFile, dimensions);
         Assert.Throws<NotSupportedException>(() => producer.ProduceImage(largeFile, 64, TestContext.Current.CancellationToken));
@@ -144,8 +145,10 @@ public sealed class ScanThumbnailProducerTests : IDisposable
         ]));
         var node = new ScanNode(NodeKind.RawBitmap, "large image", path)
         {
-            ResourceTypeId = PeResources.RtRcData, ResourceNameId = 7,
-            BitmapWidth = 1024, BitmapHeight = 768
+            ResourceTypeId = PeResources.RtRcData,
+            ResourceNameId = 7,
+            BitmapWidth = 1024,
+            BitmapHeight = 768
         };
         long coldTicks = 0, warmTicks = 0, coldBytes = 0, warmBytes = 0;
         const int MeasuredRequests = 5;
@@ -174,10 +177,14 @@ public sealed class ScanThumbnailProducerTests : IDisposable
         Assert.Equal(MeasuredRequests + 1, CacheFiles().Length);
         TestContext.Current.TestOutputHelper!.WriteLine(JsonSerializer.Serialize(new
         {
-            measuredRequests = MeasuredRequests, width = 1024, height = 768, cellPixels = 128,
+            measuredRequests = MeasuredRequests,
+            width = 1024,
+            height = 768,
+            cellPixels = 128,
             coldMilliseconds = coldTicks * 1000.0 / Stopwatch.Frequency,
             warmMilliseconds = warmTicks * 1000.0 / Stopwatch.Frequency,
-            coldCurrentThreadAllocatedBytes = coldBytes, warmCurrentThreadAllocatedBytes = warmBytes
+            coldCurrentThreadAllocatedBytes = coldBytes,
+            warmCurrentThreadAllocatedBytes = warmBytes
         }));
     }
 
@@ -251,14 +258,21 @@ public sealed class ScanThumbnailProducerTests : IDisposable
     /// <summary>Builds a named raw bitmap fixture that uses the original preferred-language palette resolution.</summary>
     private static ScanNode RawNode(string path, ushort language) => new(NodeKind.RawBitmap, "same name", path)
     {
-        ResourceTypeId = PeResources.RtRcData, ResourceNameId = 0, ResourceNameString = "tile",
-        ResourceLanguageId = language, BitmapWidth = 1, BitmapHeight = 1, IsChecked = true
+        ResourceTypeId = PeResources.RtRcData,
+        ResourceNameId = 0,
+        ResourceNameString = "tile",
+        ResourceLanguageId = language,
+        BitmapWidth = 1,
+        BitmapHeight = 1,
+        IsChecked = true
     };
 
     /// <summary>Builds one exact embedded-audio occurrence without conflating its language variant.</summary>
     private static ScanNode WaveNode(string path, ushort language) => new(NodeKind.EmbeddedWav, "same name", path)
     {
-        ResourceTypeId = PeResources.RtRcData, ResourceNameId = 7, ResourceLanguageId = language
+        ResourceTypeId = PeResources.RtRcData,
+        ResourceNameId = 7,
+        ResourceLanguageId = language
     };
 
     /// <summary>Identifies the named raw payload selected by the raw converter.</summary>
