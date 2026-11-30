@@ -18,6 +18,9 @@ This initial pass sets up three things:
 
 The sample disc under `Sample/` is intentionally ignored by git so local reference media does not become part of source control by default.
 
+What the viewer supports for each build and media type, and what remains to reach Supported, is in
+[docs/game-compatibility.md](docs/game-compatibility.md).
+
 ## Layout
 
 - `src/otwin/<subsystem>/`: recovered Oregon Trail source by subsystem (app, audio, graphics, hunt, river, trail). Product source must be pure C++ accepted by the original VC4 compiler; companion `*_notes.cpp` files hold readable documentation.
