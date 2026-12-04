@@ -106,7 +106,7 @@
   "Data.CheckOriginal": "Check original: {0}",
   "Data.ClearChecks": "Clear all checks",
   "Data.ExtractChecked": "Extract checked originals...",
-  "Data.CheckedCount": "{0} originals checked",
+  "Data.CheckedCount": "{0} checked for extraction",
   "Data.ExtractionContext": "Source: {0}\nOutput: {1}",
   "Data.Column.Identity": "Identity",
   "Data.Column.Kind": "Kind",
