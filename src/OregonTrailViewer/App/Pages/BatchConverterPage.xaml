@@ -173,21 +173,21 @@
                                 x:Name="NameHeaderButton"
                                 tables:FileTableBehavior.SortProperty="Content.DisplayName"
                                 AutomationProperties.AutomationId="Assets.Sort.Name"
-                                Style="{StaticResource SortableColumnHeaderButtonStyle}"
+                                Style="{StaticResource MultitoolSortableColumnHeaderButtonStyle}"
                                 Margin="0,0,8,0" />
                             <Button
                                 Grid.Column="1"
                                 x:Name="DetailsHeaderButton"
                                 tables:FileTableBehavior.SortProperty="Content.Detail"
                                 AutomationProperties.AutomationId="Assets.Sort.Detail"
-                                Style="{StaticResource SortableColumnHeaderButtonStyle}"
+                                Style="{StaticResource MultitoolSortableColumnHeaderButtonStyle}"
                                 Margin="0,0,8,0" />
                             <Button
                                 Grid.Column="2"
                                 x:Name="SizeHeaderButton"
                                 tables:FileTableBehavior.SortProperty="Content.SizeBytes"
                                 AutomationProperties.AutomationId="Assets.Sort.Size"
-                                Style="{StaticResource SortableColumnHeaderButtonStyle}"
+                                Style="{StaticResource MultitoolSortableColumnHeaderButtonStyle}"
                                 Margin="0,0,8,0"
                                 HorizontalContentAlignment="Right" />
                         </Grid>
