@@ -43,15 +43,15 @@
                                   Click="OnVisibleCheckBoxClick"
                                   AutomationProperties.AutomationId="Explore.Catalog.CheckVisible" />
                         <Button x:Name="IdentityHeader" Grid.Column="1" Margin="8,0,8,0"
-                                Style="{StaticResource SortableColumnHeaderButtonStyle}"
+                                Style="{StaticResource MultitoolSortableColumnHeaderButtonStyle}"
                                 tables:FileTableBehavior.SortProperty="Id"
                                 AutomationProperties.AutomationId="Explore.Catalog.Identity" />
                         <Button x:Name="KindHeader" Grid.Column="2" Margin="8,0,8,0"
-                                Style="{StaticResource SortableColumnHeaderButtonStyle}"
+                                Style="{StaticResource MultitoolSortableColumnHeaderButtonStyle}"
                                 tables:FileTableBehavior.SortProperty="Kind"
                                 AutomationProperties.AutomationId="Explore.Catalog.Kind" />
                         <Button x:Name="SizeHeader" Grid.Column="3" Margin="8,0,8,0"
-                                Style="{StaticResource SortableColumnHeaderButtonStyle}"
+                                Style="{StaticResource MultitoolSortableColumnHeaderButtonStyle}"
                                 HorizontalContentAlignment="Right"
                                 tables:FileTableBehavior.SortProperty="SizeBytes"
                                 AutomationProperties.AutomationId="Explore.Catalog.SizeBytes" />

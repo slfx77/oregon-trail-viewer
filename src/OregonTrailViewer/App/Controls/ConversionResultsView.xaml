@@ -37,19 +37,19 @@
                             <ColumnDefinition Width="*" MinWidth="160" />
                         </Grid.ColumnDefinitions>
                         <Button x:Name="IdentityHeader" Margin="8,0,8,0"
-                                Style="{StaticResource SortableColumnHeaderButtonStyle}"
+                                Style="{StaticResource MultitoolSortableColumnHeaderButtonStyle}"
                                 tables:FileTableBehavior.SortProperty="Identity"
                                 AutomationProperties.AutomationId="Assets.ConversionResults.Identity" />
                         <Button x:Name="StatusHeader" Grid.Column="1" Margin="8,0,8,0"
-                                Style="{StaticResource SortableColumnHeaderButtonStyle}"
+                                Style="{StaticResource MultitoolSortableColumnHeaderButtonStyle}"
                                 tables:FileTableBehavior.SortProperty="Success"
                                 AutomationProperties.AutomationId="Assets.ConversionResults.Status" />
                         <Button x:Name="OutputHeader" Grid.Column="2" Margin="8,0,8,0"
-                                Style="{StaticResource SortableColumnHeaderButtonStyle}"
+                                Style="{StaticResource MultitoolSortableColumnHeaderButtonStyle}"
                                 tables:FileTableBehavior.SortProperty="OutputPath"
                                 AutomationProperties.AutomationId="Assets.ConversionResults.Output" />
                         <Button x:Name="ErrorHeader" Grid.Column="3" Margin="8,0,8,0"
-                                Style="{StaticResource SortableColumnHeaderButtonStyle}"
+                                Style="{StaticResource MultitoolSortableColumnHeaderButtonStyle}"
                                 tables:FileTableBehavior.SortProperty="Message"
                                 AutomationProperties.AutomationId="Assets.ConversionResults.Error" />
                     </Grid>
