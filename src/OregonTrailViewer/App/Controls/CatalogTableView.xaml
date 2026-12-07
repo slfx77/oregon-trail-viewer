@@ -29,28 +29,30 @@
                       ScrollViewer.HorizontalScrollBarVisibility="Auto"
                       AutomationProperties.AutomationId="Explore.Catalog">
                 <ListView.Header>
+                    <!-- The shared header style pads 8 on each side; rows repeat that padding so columns share edges. -->
                     <Grid x:Name="ColumnHeader" MinWidth="560"
-                          Background="{ThemeResource CardBackgroundBrush}">
+                          Style="{StaticResource MultitoolColumnHeaderGridStyle}">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="40" MinWidth="40" MaxWidth="40" />
                             <ColumnDefinition Width="264" MinWidth="96" />
                             <ColumnDefinition Width="112" MinWidth="80" />
                             <ColumnDefinition Width="*" MinWidth="96" />
                         </Grid.ColumnDefinitions>
-                        <CheckBox x:Name="VisibleCheckBox" MinWidth="0" Margin="8,0,4,0"
+                        <CheckBox x:Name="VisibleCheckBox" MinWidth="0" Margin="0,0,4,0"
                                   IsEnabled="False" IsThreeState="True" VerticalAlignment="Center"
                                   Click="OnVisibleCheckBoxClick"
                                   AutomationProperties.AutomationId="Explore.Catalog.CheckVisible" />
-                        <Button x:Name="IdentityHeader" Grid.Column="1" HorizontalAlignment="Stretch"
-                                HorizontalContentAlignment="Left" Padding="8,8,12,8"
+                        <Button x:Name="IdentityHeader" Grid.Column="1" Margin="8,0,8,0"
+                                Style="{StaticResource SortableColumnHeaderButtonStyle}"
                                 tables:FileTableBehavior.SortProperty="Id"
                                 AutomationProperties.AutomationId="Explore.Catalog.Identity" />
-                        <Button x:Name="KindHeader" Grid.Column="2" HorizontalAlignment="Stretch"
-                                HorizontalContentAlignment="Left" Padding="8,8,12,8"
+                        <Button x:Name="KindHeader" Grid.Column="2" Margin="8,0,8,0"
+                                Style="{StaticResource SortableColumnHeaderButtonStyle}"
                                 tables:FileTableBehavior.SortProperty="Kind"
                                 AutomationProperties.AutomationId="Explore.Catalog.Kind" />
-                        <Button x:Name="SizeHeader" Grid.Column="3" HorizontalAlignment="Stretch"
-                                HorizontalContentAlignment="Right" Padding="8,8,12,8"
+                        <Button x:Name="SizeHeader" Grid.Column="3" Margin="8,0,8,0"
+                                Style="{StaticResource SortableColumnHeaderButtonStyle}"
+                                HorizontalContentAlignment="Right"
                                 tables:FileTableBehavior.SortProperty="SizeBytes"
                                 AutomationProperties.AutomationId="Explore.Catalog.SizeBytes" />
                     </Grid>
@@ -65,7 +67,8 @@
                 </ListView.ItemContainerStyle>
                 <ListView.ItemTemplate>
                     <DataTemplate x:DataType="core:AssetCatalogEntry">
-                        <Grid MinWidth="560" MinHeight="36" Padding="0,4"
+                        <Grid MinWidth="560" MinHeight="32" Padding="8,0"
+                              Style="{StaticResource MultitoolListItemRowGridStyle}"
                               tables:FileTableBehavior.IsRow="True">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="40" MinWidth="40" MaxWidth="40" />
@@ -73,21 +76,21 @@
                                 <ColumnDefinition Width="112" MinWidth="80" />
                                 <ColumnDefinition Width="*" MinWidth="96" />
                             </Grid.ColumnDefinitions>
-                            <CheckBox x:Name="RowCheckBox" MinWidth="0" Margin="8,0,4,0"
+                            <CheckBox x:Name="RowCheckBox" MinWidth="0" Margin="0,0,4,0"
                                       VerticalAlignment="Center" IsEnabled="False"
                                       Click="OnRowCheckBoxClick" Loaded="OnRowCheckBoxLoaded" Unloaded="OnRowCheckBoxUnloaded"
                                       PointerPressed="OnRowCheckBoxPointer" PointerReleased="OnRowCheckBoxPointer"
                                       Tapped="OnRowCheckBoxTapped"
                                       AutomationProperties.AutomationId="Explore.Catalog.Check" />
                             <!-- Catalog records are immutable; replacing a row binds its new original entry. -->
-                            <TextBlock Grid.Column="1" Text="{x:Bind Id, Mode=OneTime}" Margin="8,0,12,0"
-                                       VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                            <TextBlock Grid.Column="2" Text="{x:Bind Kind, Mode=OneTime}" Margin="8,0,12,0"
-                                       VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Grid.Column="1" Text="{x:Bind Id, Mode=OneTime}" Margin="8,0,8,0"
+                                       Style="{StaticResource MultitoolTableCellTextStyle}" />
+                            <TextBlock Grid.Column="2" Text="{x:Bind Kind, Mode=OneTime}" Margin="8,0,8,0"
+                                       Style="{StaticResource MultitoolTableCellTextStyle}" />
                             <TextBlock Grid.Column="3"
                                        Text="{x:Bind local:CatalogTableView.FormatSizeBytes(SizeBytes), Mode=OneTime}"
-                                       Margin="8,0,12,0" VerticalAlignment="Center"
-                                       TextAlignment="Right" TextTrimming="CharacterEllipsis" />
+                                       Margin="8,0,8,0" TextAlignment="Right"
+                                       Style="{StaticResource MultitoolTableCellTextStyle}" />
                         </Grid>
                     </DataTemplate>
                 </ListView.ItemTemplate>
