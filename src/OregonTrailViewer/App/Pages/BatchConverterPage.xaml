@@ -131,7 +131,7 @@
 
         <layout:BrowserWorkspace Grid.Row="3" x:Name="PreviewPanels"
                                  HasInspector="False"
-                                 InitialBrowserWidth="360" BrowserMinimumWidth="280"
+                                 InitialBrowserWidth="520" BrowserMinimumWidth="280"
                                  PreviewMinimumWidth="420"
                                  BrowserSplitterAutomationId="Assets.PreviewSplitter">
             <layout:BrowserWorkspace.BrowserContent>
@@ -156,14 +156,13 @@
                         </Grid.RowDefinitions>
                         <Grid
                             x:Name="TreeHeaders"
-                            Padding="0,0,16,0"
-                            Margin="0,0,0,4"
-                            Background="{ThemeResource SystemControlBackgroundListLowBrush}"
-                            CornerRadius="4">
-                            <!-- Right padding equals the TreeView's vertical
-                                 scrollbar width so this header's right edge lines
-                                 up with the right edge of rows (which the
-                                 scrollbar trims from inside). -->
+                            Style="{StaticResource MultitoolColumnHeaderGridStyle}">
+                            <!-- The shared header style pads 8 on each side. Rows
+                                 end 4 short of the tree's right edge (the native
+                                 item presenter margin) and add 4 of right padding,
+                                 so header and row columns end on the same edge.
+                                 The shared table behavior aligns the leading edge
+                                 with the native indentation. -->
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="2*" MinWidth="112" />
                                 <ColumnDefinition Width="*" MinWidth="80" />
@@ -174,33 +173,22 @@
                                 x:Name="NameHeaderButton"
                                 tables:FileTableBehavior.SortProperty="Content.DisplayName"
                                 AutomationProperties.AutomationId="Assets.Sort.Name"
-                                Background="Transparent"
-                                BorderThickness="0"
-                                CornerRadius="4"
-                                Padding="12,6,12,6"
-                                HorizontalAlignment="Stretch"
-                                HorizontalContentAlignment="Left" />
+                                Style="{StaticResource SortableColumnHeaderButtonStyle}"
+                                Margin="0,0,8,0" />
                             <Button
                                 Grid.Column="1"
                                 x:Name="DetailsHeaderButton"
                                 tables:FileTableBehavior.SortProperty="Content.Detail"
                                 AutomationProperties.AutomationId="Assets.Sort.Detail"
-                                Background="Transparent"
-                                BorderThickness="0"
-                                CornerRadius="4"
-                                Padding="12,6,12,6"
-                                HorizontalAlignment="Stretch"
-                                HorizontalContentAlignment="Left" />
+                                Style="{StaticResource SortableColumnHeaderButtonStyle}"
+                                Margin="0,0,8,0" />
                             <Button
                                 Grid.Column="2"
                                 x:Name="SizeHeaderButton"
                                 tables:FileTableBehavior.SortProperty="Content.SizeBytes"
                                 AutomationProperties.AutomationId="Assets.Sort.Size"
-                                Background="Transparent"
-                                BorderThickness="0"
-                                CornerRadius="4"
-                                Padding="12,6,4,6"
-                                HorizontalAlignment="Stretch"
+                                Style="{StaticResource SortableColumnHeaderButtonStyle}"
+                                Margin="0,0,8,0"
                                 HorizontalContentAlignment="Right" />
                         </Grid>
 
@@ -221,13 +209,14 @@
                             <controls:TreeView.ItemTemplate>
                                 <DataTemplate>
                                     <!-- Native indentation stays with TreeView; Shared aligns the three schema columns. -->
-                                    <Grid Padding="0,2" tables:FileTableBehavior.IsRow="True"
+                                    <Grid Style="{StaticResource MultitoolListItemRowGridStyle}"
+                                          Padding="0,0,4,0" tables:FileTableBehavior.IsRow="True"
                                           Loaded="NodeMetadata_Loaded"
                                           DataContextChanged="NodeMetadata_DataContextChanged"
                                           Unloaded="NodeMetadata_Unloaded">
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="2*" MinWidth="112" />
-                                            <ColumnDefinition Width="*" MinWidth="60" />
+                                            <ColumnDefinition Width="*" MinWidth="80" />
                                             <ColumnDefinition Width="80" MinWidth="80" />
                                         </Grid.ColumnDefinitions>
                                         <Grid>
@@ -251,25 +240,21 @@
                                             <TextBlock
                                                 Grid.Column="1"
                                                 Text="{Binding Content.DisplayName}"
-                                                VerticalAlignment="Center"
-                                                Margin="0,0,12,0"
-                                                TextTrimming="CharacterEllipsis" />
+                                                Style="{StaticResource MultitoolTableCellTextStyle}"
+                                                Margin="0,0,8,0" />
                                         </Grid>
                                         <TextBlock
                                             Grid.Column="1"
                                             Text="{Binding Content.Detail}"
-                                            VerticalAlignment="Center"
-                                            FontSize="11"
-                                            Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                            TextTrimming="CharacterEllipsis" />
+                                            Style="{StaticResource MultitoolTableCellTextStyle}"
+                                            Margin="0,0,8,0"
+                                            Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                                         <TextBlock
                                             Grid.Column="2"
                                             Text="{Binding Content.SizeDisplay}"
-                                            VerticalAlignment="Center"
+                                            Style="{StaticResource MultitoolTableCellTextStyle}"
                                             HorizontalAlignment="Right"
-                                            Margin="0,0,4,0"
-                                            FontSize="11"
-                                            TextTrimming="Clip"
+                                            Margin="0,0,8,0"
                                             Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
                                     </Grid>
                                 </DataTemplate>

@@ -27,28 +27,29 @@
                       ScrollViewer.VerticalScrollBarVisibility="Auto"
                       AutomationProperties.AutomationId="Assets.ConversionResults">
                 <ListView.Header>
+                    <!-- The shared header style pads 8 on each side; rows repeat that padding so columns share edges. -->
                     <Grid x:Name="ColumnHeader" MinWidth="960"
-                          Background="{ThemeResource CardBackgroundBrush}">
+                          Style="{StaticResource MultitoolColumnHeaderGridStyle}">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="264" MinWidth="96" />
                             <ColumnDefinition Width="112" MinWidth="80" />
                             <ColumnDefinition Width="320" MinWidth="128" />
                             <ColumnDefinition Width="*" MinWidth="160" />
                         </Grid.ColumnDefinitions>
-                        <Button x:Name="IdentityHeader" HorizontalAlignment="Stretch"
-                                HorizontalContentAlignment="Left" Padding="8,8,12,8"
+                        <Button x:Name="IdentityHeader" Margin="8,0,8,0"
+                                Style="{StaticResource SortableColumnHeaderButtonStyle}"
                                 tables:FileTableBehavior.SortProperty="Identity"
                                 AutomationProperties.AutomationId="Assets.ConversionResults.Identity" />
-                        <Button x:Name="StatusHeader" Grid.Column="1" HorizontalAlignment="Stretch"
-                                HorizontalContentAlignment="Left" Padding="8,8,12,8"
+                        <Button x:Name="StatusHeader" Grid.Column="1" Margin="8,0,8,0"
+                                Style="{StaticResource SortableColumnHeaderButtonStyle}"
                                 tables:FileTableBehavior.SortProperty="Success"
                                 AutomationProperties.AutomationId="Assets.ConversionResults.Status" />
-                        <Button x:Name="OutputHeader" Grid.Column="2" HorizontalAlignment="Stretch"
-                                HorizontalContentAlignment="Left" Padding="8,8,12,8"
+                        <Button x:Name="OutputHeader" Grid.Column="2" Margin="8,0,8,0"
+                                Style="{StaticResource SortableColumnHeaderButtonStyle}"
                                 tables:FileTableBehavior.SortProperty="OutputPath"
                                 AutomationProperties.AutomationId="Assets.ConversionResults.Output" />
-                        <Button x:Name="ErrorHeader" Grid.Column="3" HorizontalAlignment="Stretch"
-                                HorizontalContentAlignment="Left" Padding="8,8,12,8"
+                        <Button x:Name="ErrorHeader" Grid.Column="3" Margin="8,0,8,0"
+                                Style="{StaticResource SortableColumnHeaderButtonStyle}"
                                 tables:FileTableBehavior.SortProperty="Message"
                                 AutomationProperties.AutomationId="Assets.ConversionResults.Error" />
                     </Grid>
@@ -63,7 +64,8 @@
                 </ListView.ItemContainerStyle>
                 <ListView.ItemTemplate>
                     <DataTemplate x:DataType="presentation:ConversionResultRow">
-                        <Grid MinWidth="960" MinHeight="36" Padding="0,4"
+                        <Grid MinWidth="960" MinHeight="32" Padding="8,0"
+                              Style="{StaticResource MultitoolListItemRowGridStyle}"
                               tables:FileTableBehavior.IsRow="True">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="264" MinWidth="96" />
@@ -72,14 +74,14 @@
                                 <ColumnDefinition Width="*" MinWidth="160" />
                             </Grid.ColumnDefinitions>
                             <!-- Result values are immutable; live status captions are window-localized separately. -->
-                            <TextBlock Text="{x:Bind Identity, Mode=OneTime}" Margin="8,0,12,0"
-                                       VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                            <TextBlock x:Name="ResultStatus" Grid.Column="1" Margin="8,0,12,0"
-                                       VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                            <TextBlock Grid.Column="2" Text="{x:Bind OutputPath, Mode=OneTime}" Margin="8,0,12,0"
-                                       VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                            <TextBlock Grid.Column="3" Text="{x:Bind Message, Mode=OneTime}" Margin="8,0,12,0"
-                                       VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                            <TextBlock Text="{x:Bind Identity, Mode=OneTime}" Margin="8,0,8,0"
+                                       Style="{StaticResource MultitoolTableCellTextStyle}" />
+                            <TextBlock x:Name="ResultStatus" Grid.Column="1" Margin="8,0,8,0"
+                                       Style="{StaticResource MultitoolTableCellTextStyle}" />
+                            <TextBlock Grid.Column="2" Text="{x:Bind OutputPath, Mode=OneTime}" Margin="8,0,8,0"
+                                       Style="{StaticResource MultitoolTableCellTextStyle}" />
+                            <TextBlock Grid.Column="3" Text="{x:Bind Message, Mode=OneTime}" Margin="8,0,8,0"
+                                       Style="{StaticResource MultitoolTableCellTextStyle}" />
                         </Grid>
                     </DataTemplate>
                 </ListView.ItemTemplate>
