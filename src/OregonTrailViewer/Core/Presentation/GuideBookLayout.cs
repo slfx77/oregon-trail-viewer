@@ -4,7 +4,7 @@ using Slfx77.Multitool.Core.Media;
 
 namespace OregonTrailViewer.Core.Presentation;
 
-internal sealed record GuideBookPage(string Title, string Body);
+internal sealed record GuideBookPage(AssetCatalogEntry Entry, string Title, string Body);
 
 internal sealed record GuideBookButton(uint ControlId, DecodedImage Image);
 
@@ -50,13 +50,14 @@ internal sealed record GuideBookLayout(string RecordId, string Module, Win32Dial
                 Path.GetFileName(entry.RelativePath).Equals("Oregon32.exe", StringComparison.OrdinalIgnoreCase) &&
                 StringComparer.Ordinal.Equals(Path.GetDirectoryName(entry.RelativePath), folder)).ToArray();
 
-            var pageNodes = Enumerable.Range(FirstPageData, PageCount)
-                .Select(id => FindResource(library, PeResources.RtRcData, (ushort)id, language)?.ConvertibleNode)
-                .OfType<ScanNode>().Where(node => node.Kind == NodeKind.RcDataText).ToArray();
+            var pageEntries = Enumerable.Range(FirstPageData, PageCount)
+                .Select(id => FindResource(library, PeResources.RtRcData, (ushort)id, language))
+                .OfType<AssetCatalogEntry>()
+                .Where(entry => entry.ConvertibleNode?.Kind == NodeKind.RcDataText).ToArray();
             var buttonNodes = ButtonResources.Select(button =>
                 (button.ControlId, Node: FindResource(executable, PeResources.PositionedBitmapType,
                     button.ResourceId, language)?.ConvertibleNode)).ToArray();
-            if (pageNodes.Length != PageCount || buttonNodes.Any(button => button.Node?.Kind != NodeKind.BitmapDescriptor))
+            if (pageEntries.Length != PageCount || buttonNodes.Any(button => button.Node?.Kind != NodeKind.BitmapDescriptor))
             {
                 continue;
             }
@@ -72,14 +73,14 @@ internal sealed record GuideBookLayout(string RecordId, string Module, Win32Dial
             var pages = new GuideBookPage[PageCount];
             for (var index = 0; index < pages.Length; index++)
             {
-                var body = RcDataTextConverter.LoadText(pageNodes[index], token);
+                var body = RcDataTextConverter.LoadText(pageEntries[index].ConvertibleNode!, token);
                 var end = body.IndexOf('\0');
                 if (end >= 0)
                 {
                     body = body[..end];
                 }
 
-                pages[index] = new GuideBookPage(titles.GetValueOrDefault(FirstPageTitle + index, ""), body);
+                pages[index] = new GuideBookPage(pageEntries[index], titles.GetValueOrDefault(FirstPageTitle + index, ""), body);
             }
 
             var buttons = buttonNodes.Select(button => new GuideBookButton(button.ControlId,

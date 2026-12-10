@@ -30,6 +30,7 @@ internal sealed class CatalogDataView
     private readonly DataTabHost _tabs = new();
     private readonly DialogRecordsPage _dialogRecords;
     private LayoutsView? _layouts;
+    private LayoutCatalog _layoutCatalog = LayoutCatalog.Empty;
     private IReadOnlyList<AssetCatalogEntry> _entries = [];
     private bool _presentationActive;
     private readonly HashSet<IAsyncDisposable> _unsubmittedOwners = [];
@@ -51,7 +52,7 @@ internal sealed class CatalogDataView
         _windowServices = windowServices;
         _extraction = new CatalogExtractionPanel(session, windowServices, _catalog, () => _dataSnapshot, isClosing);
         _browser = BuildDataView();
-        _dialogRecords = new DialogRecordsPage(Localization);
+        _dialogRecords = new DialogRecordsPage(Localization, ShowGuideBookPageAsync);
         _tabs.Initialize(Localization);
         _tabs.SelectionChanged += OnDataTabChanged;
         DataTabSpec[] tabs =
@@ -123,7 +124,24 @@ internal sealed class CatalogDataView
             return;
         }
 
-        _layouts!.SetSource(snapshot, new LayoutCatalog(new[] { new GuideBookLayoutProvider(books) }));
+        _layoutCatalog = new LayoutCatalog([new GuideBookLayoutProvider(books)]);
+        _layouts!.SetSource(snapshot, _layoutCatalog);
+    }
+
+    private async Task ShowGuideBookPageAsync(string bookId, int page)
+    {
+        if (_dataSnapshot is not { } snapshot || !_session.IsCurrent(snapshot))
+        {
+            return;
+        }
+
+        var fill = await _tabs.SelectAndFillAsync(DataTabKeys.Layouts);
+        if (fill.Outcome == DataTabFillOutcome.Filled && _tabs.SelectedKey == DataTabKeys.Layouts &&
+            ReferenceEquals(snapshot, _dataSnapshot) && _session.IsCurrent(snapshot) &&
+            _layoutCatalog.FindForRecord(bookId) is { } layout)
+        {
+            _layouts!.Show(layout, page);
+        }
     }
 
     internal void RefreshLocalization(DisplayLanguage language)
@@ -214,6 +232,7 @@ internal sealed class CatalogDataView
         _extraction.RefreshAvailability();
         var drained = _tabs.ResetSourceAsync();
         _dialogRecords.Clear();
+        _layoutCatalog = LayoutCatalog.Empty;
         _layouts?.SetSource(null, null);
         return drained;
     }
