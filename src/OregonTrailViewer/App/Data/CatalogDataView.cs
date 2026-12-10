@@ -9,6 +9,8 @@ using Slfx77.Multitool.Core.Documents;
 using Slfx77.Multitool.Core.Localization;
 using OregonTrailViewer.Core.Browsing;
 using Slfx77.Multitool.Core.Media;
+using Slfx77.Multitool.Core.Presentation.DataTabs;
+using Slfx77.Multitool.WinUI.Data;
 using Slfx77.Multitool.WinUI.Documents;
 using Slfx77.Multitool.WinUI.Layout;
 using Slfx77.Multitool.WinUI.Localization;
@@ -22,6 +24,11 @@ internal sealed class CatalogDataView
     private readonly CatalogTableView _catalog = new();
     private readonly StructuredDetailsView _metadata = new();
     private readonly AssetContentView _assetContents = new();
+    private readonly BrowserWorkspace _browser;
+    private readonly DataTabHost _tabs = new();
+    private readonly DialogRecordsPage _dialogRecords;
+    private IReadOnlyList<AssetCatalogEntry> _entries = [];
+    private bool _presentationActive;
     private readonly HashSet<IAsyncDisposable> _unsubmittedOwners = [];
     private readonly BrowserSession _session;
     private readonly WindowWorkflowServices _windowServices;
@@ -40,19 +47,51 @@ internal sealed class CatalogDataView
         _session = session;
         _windowServices = windowServices;
         _extraction = new CatalogExtractionPanel(session, windowServices, _catalog, () => _dataSnapshot, isClosing);
-        View = BuildDataView();
+        _browser = BuildDataView();
+        _dialogRecords = new DialogRecordsPage(Localization);
+        _tabs.Initialize(Localization);
+        _tabs.SelectionChanged += OnDataTabChanged;
+        DataTabSpec[] tabs =
+        [
+            new(DataTabKeys.Overview, DataTabKeys.CaptionKey(DataTabKeys.Overview), () => _browser),
+            new(DataTabKeys.Records, DataTabKeys.CaptionKey(DataTabKeys.Records), _dialogRecords.CreateView, FillRecordsAsync)
+        ];
+        _tabs.SetTabs(tabs);
     }
 
-    internal BrowserWorkspace View { get; }
+    internal FrameworkElement View => _tabs;
     internal bool HasUnmappedShutdownFailure => _dataShutdownUnmappedFailure;
     private LocalizationController Localization => _windowServices.Localization;
 
-    internal void SetPresentationActive(bool active) => _assetContents.SetPresentationActive(active);
+    internal void SetPresentationActive(bool active)
+    {
+        _presentationActive = active;
+        UpdateAssetPresentation();
+    }
+
+    private void OnDataTabChanged(object? sender, string? key) => UpdateAssetPresentation();
+
+    private void UpdateAssetPresentation() =>
+        _assetContents.SetPresentationActive(_presentationActive && _tabs.SelectedKey == DataTabKeys.Overview);
 
     internal void SetCatalog(BrowserSnapshot snapshot, IReadOnlyList<AssetCatalogEntry> entries)
     {
         _dataSnapshot = snapshot;
+        _entries = entries;
         _catalog.SetSource(new CatalogCheckSelection(snapshot, entries));
+        _tabs.MarkSourceReady();
+    }
+
+    private async Task FillRecordsAsync(DataTabFillContext context)
+    {
+        if (_dataSnapshot is not { } snapshot || !_session.IsCurrent(snapshot))
+        {
+            return;
+        }
+
+        await using var lease = snapshot.AcquireLease();
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(context.Token, snapshot.CancellationToken);
+        await _dialogRecords.FillAsync(snapshot.Source, _entries, context, linked.Token);
     }
 
     internal void RefreshLocalization(DisplayLanguage language)
@@ -133,13 +172,17 @@ internal sealed class CatalogDataView
     private void OnCatalogChecksChanged(object? sender, EventArgs args) => _extraction.RefreshAvailabilityIfOpen();
 
     /// <summary>Invalidates the old catalog and immediately cancels its reader before asynchronous scanning begins.</summary>
-    internal void ClearCatalog()
+    internal Task ClearCatalogAsync()
     {
         _dataSnapshot = null;
+        _entries = [];
         _catalog.SetSource(null);
         _metadata.Clear();
         QueueDataContent(null, null);
         _extraction.RefreshAvailability();
+        var drained = _tabs.ResetSourceAsync();
+        _dialogRecords.Clear();
+        return drained;
     }
 
     /// <summary>Admits the newest exact selection while its original preparation lease is captured before clearance callbacks.</summary>
@@ -375,6 +418,8 @@ internal sealed class CatalogDataView
         _dataShutdownStarted = true;
         ++_dataRevision;
         _dataSnapshot = null;
+        _entries = [];
+        _tabs.SelectionChanged -= OnDataTabChanged;
         _catalog.SelectionChanged -= OnCatalogSelectionChanged;
         _catalog.CheckedSelectionChanged -= OnCatalogChecksChanged;
         _assetContents.Failed -= OnDataContentFailed;
@@ -387,6 +432,18 @@ internal sealed class CatalogDataView
             var retirement = RetireDataReaderAsync();
             var extraction = _extraction.DisposeAsync();
             var catalog = _catalog.DisposeAsync().AsTask();
+            try { await _tabs.ResetSourceAsync(); }
+            catch (Exception error)
+            {
+                _dataShutdownUnmappedFailure = true;
+                failures.Add(error);
+            }
+            try { await _dialogRecords.DisposeAsync(); }
+            catch (Exception error)
+            {
+                _dataShutdownUnmappedFailure = true;
+                failures.Add(error);
+            }
             try { await preparation; }
             catch (Exception error)
             {
@@ -423,7 +480,7 @@ internal sealed class CatalogDataView
                 _dataShutdownUnmappedFailure = true;
                 failures.Add(error);
             }
-            try { View.Dispose(); }
+            try { _browser.Dispose(); }
             catch (Exception error)
             {
                 _dataShutdownUnmappedFailure = true;
