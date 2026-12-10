@@ -6,6 +6,7 @@ using OregonTrailViewer.Core.Presentation;
 using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Concurrency;
 using Slfx77.Multitool.Core.Documents;
+using Slfx77.Multitool.Core.Layouts;
 using Slfx77.Multitool.Core.Localization;
 using OregonTrailViewer.Core.Browsing;
 using Slfx77.Multitool.Core.Media;
@@ -13,6 +14,7 @@ using Slfx77.Multitool.Core.Presentation.DataTabs;
 using Slfx77.Multitool.WinUI.Data;
 using Slfx77.Multitool.WinUI.Documents;
 using Slfx77.Multitool.WinUI.Layout;
+using Slfx77.Multitool.WinUI.Layouts;
 using Slfx77.Multitool.WinUI.Localization;
 using Slfx77.Multitool.WinUI.Workflows;
 
@@ -27,6 +29,7 @@ internal sealed class CatalogDataView
     private readonly BrowserWorkspace _browser;
     private readonly DataTabHost _tabs = new();
     private readonly DialogRecordsPage _dialogRecords;
+    private LayoutsView? _layouts;
     private IReadOnlyList<AssetCatalogEntry> _entries = [];
     private bool _presentationActive;
     private readonly HashSet<IAsyncDisposable> _unsubmittedOwners = [];
@@ -54,7 +57,8 @@ internal sealed class CatalogDataView
         DataTabSpec[] tabs =
         [
             new(DataTabKeys.Overview, DataTabKeys.CaptionKey(DataTabKeys.Overview), () => _browser),
-            new(DataTabKeys.Records, DataTabKeys.CaptionKey(DataTabKeys.Records), _dialogRecords.CreateView, FillRecordsAsync)
+            new(DataTabKeys.Records, DataTabKeys.CaptionKey(DataTabKeys.Records), _dialogRecords.CreateView, FillRecordsAsync),
+            new(DataTabKeys.Layouts, DataTabKeys.CaptionKey(DataTabKeys.Layouts), CreateLayoutsView, FillLayoutsAsync)
         ];
         _tabs.SetTabs(tabs);
     }
@@ -92,6 +96,34 @@ internal sealed class CatalogDataView
         await using var lease = snapshot.AcquireLease();
         using var linked = CancellationTokenSource.CreateLinkedTokenSource(context.Token, snapshot.CancellationToken);
         await _dialogRecords.FillAsync(snapshot.Source, _entries, context, linked.Token);
+    }
+
+    private UIElement CreateLayoutsView()
+    {
+        _layouts = new LayoutsView();
+        _layouts.Initialize(Localization);
+        return _layouts;
+    }
+
+    private async Task FillLayoutsAsync(DataTabFillContext context)
+    {
+        if (_dataSnapshot is not { } snapshot || !_session.IsCurrent(snapshot))
+        {
+            return;
+        }
+
+        var entries = _entries;
+        await using var lease = snapshot.AcquireLease();
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(context.Token, snapshot.CancellationToken);
+        var books = await Task.Run(() => GuideBookLayout.ReadAsync(snapshot.Source, entries, linked.Token), linked.Token);
+        linked.Token.ThrowIfCancellationRequested();
+        if (books.Count == 0)
+        {
+            context.MarkEmpty(DocumentText.Resource("Data.Layout.GuideBookAbsent"));
+            return;
+        }
+
+        _layouts!.SetSource(snapshot, new LayoutCatalog(new[] { new GuideBookLayoutProvider(books) }));
     }
 
     internal void RefreshLocalization(DisplayLanguage language)
@@ -182,6 +214,7 @@ internal sealed class CatalogDataView
         _extraction.RefreshAvailability();
         var drained = _tabs.ResetSourceAsync();
         _dialogRecords.Clear();
+        _layouts?.SetSource(null, null);
         return drained;
     }
 
@@ -443,6 +476,15 @@ internal sealed class CatalogDataView
             {
                 _dataShutdownUnmappedFailure = true;
                 failures.Add(error);
+            }
+            if (_layouts is not null)
+            {
+                try { await _layouts.DisposeAsync(); }
+                catch (Exception error)
+                {
+                    _dataShutdownUnmappedFailure = true;
+                    failures.Add(error);
+                }
             }
             try { await preparation; }
             catch (Exception error)
