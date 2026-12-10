@@ -7,7 +7,7 @@ using Microsoft.UI.Xaml.Shapes;
 using OregonTrailViewer.Core;
 using OregonTrailViewer.Core.Presentation;
 using Slfx77.Multitool.Core.Browsing;
-using Slfx77.Multitool.Core.Maps;
+using TrailMapLayer = Slfx77.Multitool.Core.Maps.MapLayer;
 using Slfx77.Multitool.Core.Worlds;
 using Slfx77.Multitool.WinUI.Workflows;
 using Slfx77.Multitool.WinUI.Worlds;
@@ -141,7 +141,7 @@ internal sealed class TrailMapsPane
         finally { await _host.DisposeAsync(); }
     }
 
-    private MapLayer? VisibleRoute => _host.Map.Document?.Layers.FirstOrDefault(layer =>
+    private TrailMapLayer? VisibleRoute => _host.Map.Document?.Layers.FirstOrDefault(layer =>
         layer.ExclusiveGroupId == TrailMapGeometry.RouteGroup && _host.Map.VisibleLayers.Contains(layer.Id));
 
     private void OnMapDocumentChanged(object? sender, EventArgs args)
