@@ -7,6 +7,7 @@
   "Maps.Route.1": "Fort Walla Walla",
   "Maps.Route.2": "Fort Bridger",
   "Maps.Route.3": "Direct route",
+  "Maps.Route.Hide": "Hide route",
   "Maps.Distance": "{0} miles",
   "Maps.Scrub": "Trail distance",
   "Maps.Next": "Next {0}",

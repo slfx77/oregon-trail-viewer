@@ -50,6 +50,14 @@ internal sealed class TrailMapSource : IWorldDocumentSource
         _routes.GetValueOrDefault(entry)?.FirstOrDefault(route => ReferenceEquals(route.Layer, layer))?.Visits
             .FirstOrDefault(visit => visit.Miles > miles).Stop;
 
+    internal IReadOnlyList<TrailRouteStop> PreviewStops(WorldEntry entry, MapLayer? layer)
+    {
+        var route = _routes.GetValueOrDefault(entry)?.FirstOrDefault(candidate => ReferenceEquals(candidate.Layer, layer));
+        return route is not null
+            ? route.Visits.Select(static visit => visit.Stop).ToArray()
+            : _stops.GetValueOrDefault(entry)?.Values.OrderBy(static stop => stop.Id).ToArray() ?? [];
+    }
+
     internal ScanNode? FindArtwork(WorldEntry entry, int resourceId, string slugPrefix)
     {
         if (!_maps.TryGetValue(entry, out var map)) return null;
@@ -88,13 +96,23 @@ internal sealed class TrailMapSource : IWorldDocumentSource
         var stops = await TrailRouteStops.ReadAsync(_snapshot.Source, _assets, node, token).ConfigureAwait(false);
         var routes = await TrailMapGeometry.ReadLayersAsync(_snapshot.Source, _assets, node,
             image.Width, image.Height, stops, token).ConfigureAwait(false);
+        var layers = new List<MapLayer> { art };
+        layers.AddRange(routes.Select(static route => route.Layer));
+        if (routes.Count > 0)
+        {
+            layers.Add(new MapLayer("route-none", "Hide route", [], [], visible: false, labelResourceKey: "Maps.Route.Hide")
+            {
+                ExclusiveGroupId = TrailMapGeometry.RouteGroup
+            });
+        }
+
         token.ThrowIfCancellationRequested();
         _stops[entry] = stops;
         _routes[entry] = routes;
         var domain = new InspectionDomain(_snapshot.Source, CurrentGeneration, entry, this, node,
             routes.Sum(static route => route.Layer.Markers.Count));
         return new WorldMapPresentation(entry, new MapDocument(domain, coordinates, bounds,
-            [art, .. routes.Select(static route => route.Layer)]));
+            layers));
     }
 
     public ValueTask<WorldScenePresentation?> LoadSceneAsync(WorldEntry entry,

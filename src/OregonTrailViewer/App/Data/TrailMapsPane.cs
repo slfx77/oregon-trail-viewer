@@ -40,6 +40,8 @@ internal sealed class TrailMapsPane
     private readonly StackPanel _heading;
     private BrowserSnapshot? _snapshot;
     private TrailMapSource? _source;
+    private WorldEntry? _previewEntry;
+    private TrailMapLayer? _previewRoute;
     private bool _updatingEditions;
 
     internal TrailMapsPane(WindowWorkflowServices services)
@@ -142,10 +144,12 @@ internal sealed class TrailMapsPane
     }
 
     private TrailMapLayer? VisibleRoute => _host.Map.Document?.Layers.FirstOrDefault(layer =>
-        layer.ExclusiveGroupId == TrailMapGeometry.RouteGroup && _host.Map.VisibleLayers.Contains(layer.Id));
+        layer.ExclusiveGroupId == TrailMapGeometry.RouteGroup && layer.Shapes.Count > 0 &&
+        _host.Map.VisibleLayers.Contains(layer.Id));
 
     private void OnMapDocumentChanged(object? sender, EventArgs args)
     {
+        _previewEntry = null;
         _distance.Value = 0;
         RefreshTimeline();
     }
@@ -162,6 +166,14 @@ internal sealed class TrailMapsPane
     private void RefreshTimeline()
     {
         var route = VisibleRoute;
+        var entry = _host.CurrentEntry;
+        if (!ReferenceEquals(_previewRoute, route) || !ReferenceEquals(_previewEntry, entry))
+        {
+            _previewRoute = route;
+            _previewEntry = entry;
+            _detail.SetStops(entry is null ? [] : _source?.PreviewStops(entry, route) ?? []);
+        }
+
         _timeline.Visibility = route is null ? Visibility.Collapsed : Visibility.Visible;
         if (route is not null)
         {
@@ -203,6 +215,9 @@ internal sealed class TrailMapsPane
         try { _editions.SelectedItem = args.Entry; }
         finally { _updatingEditions = false; }
         _detail.SetEntry(_snapshot, _source, args.Entry);
+        _previewEntry = null;
+        _previewRoute = null;
+        RefreshTimeline();
     }
 
     private void OnMarkerSelected(object? sender, WorldViewerSelectionEventArgs args)
