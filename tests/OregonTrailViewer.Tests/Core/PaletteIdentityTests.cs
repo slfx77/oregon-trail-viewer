@@ -137,6 +137,27 @@ public sealed class PaletteIdentityTests : IDisposable
         return bytes;
     }
 
+    [Fact]
+    public void SpriteFrameKeepsFullRowsAndAppliesOnlyItsTransparencyKey()
+    {
+        PaletteColor green = new(58, 250, 0);
+        PaletteColor white = new(252, 252, 252);
+        PaletteColor[] palette = [green, white, white];
+        byte[] strip = [0, 1, 2, 1, 0, 99, 99, 99, 0, 2, 1, 2, 0, 99, 99, 99];
+        var token = TestContext.Current.CancellationToken;
+
+        var hunt = PalettedImageRenderer.RenderRgbaRegion(strip, 5, 2, palette, 1, 3, 1, null, token);
+        Assert.Equal((3, 2), (hunt.Width, hunt.Height));
+        Assert.Equal(new byte[] { 255, 0, 255, 0, 255, 0 }, hunt.Pixels.Span.ToArray().Where((_, index) => index % 4 == 3));
+
+        var wagon = PalettedImageRenderer.RenderRgbaRegion(strip, 5, 2, palette, 0, 5, null, green, token);
+        Assert.Equal(new byte[] { 0, 255, 255, 255, 0, 0, 255, 255, 255, 0 },
+            wagon.Pixels.Span.ToArray().Where((_, index) => index % 4 == 3));
+
+        var original = PalettedImageRenderer.RenderRgba(strip, 5, 2, palette, token);
+        Assert.All(original.Pixels.Span.ToArray().Where((_, index) => index % 4 == 3), alpha => Assert.Equal(255, alpha));
+    }
+
     /// <summary>Checks actual rendered RGBA pixels, including the decoder's existing opaque alpha behavior.</summary>
     /// <param name="path">The current container file.</param>
     /// <param name="expected">The expected first indexed pixel.</param>

@@ -127,6 +127,15 @@ internal sealed class PreparedResourceImage
         return PalettedImageRenderer.RenderRgba(_payload, _width, _height, _palette, cancellationToken);
     }
 
+    /// <summary>Renders a horizontal frame from a raw indexed image with its preview transparency.</summary>
+    internal DecodedImage RenderIndexedFrame(int frameWidth, byte? transparentIndex, PaletteColor? transparentColor,
+        CancellationToken cancellationToken)
+    {
+        if (_mode != RenderMode.Indexed) throw new InvalidOperationException("The prepared resource is not an indexed bitmap");
+        return PalettedImageRenderer.RenderRgbaRegion(_payload, _width, _height, _palette, 0, frameWidth,
+            transparentIndex, transparentColor, cancellationToken);
+    }
+
     /// <summary>Decodes a captured icon or cursor without a complete-image compatibility container.</summary>
     /// <param name="cancellationToken">Cancels mask admission and bounded pixel composition.</param>
     /// <returns>Independent RGBA8 pixels; the retained payload and its digest stay unchanged.</returns>
