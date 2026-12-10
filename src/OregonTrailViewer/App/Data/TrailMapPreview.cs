@@ -21,14 +21,19 @@ internal sealed class TrailMapPreview : IAsyncDisposable
     private readonly ComboBox _time = new();
     private readonly ComboBox _weather = new();
     private readonly ComboBox _ford = new();
-    private readonly TextBlock _title = new() { VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap };
+    private readonly ComboBox _landmark = new() { DisplayMemberPath = nameof(TrailRouteStop.Name) };
+    private readonly ComboBox _crossing = new() { DisplayMemberPath = nameof(TrailRouteStop.Name) };
+    private readonly TextBlock _title = new()
+    {
+        VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed
+    };
     private readonly StackPanel _pictures = new() { Orientation = Orientation.Horizontal, Spacing = 8 };
     private BrowserSnapshot? _snapshot;
     private TrailMapSource? _source;
     private WorldEntry? _entry;
-    private TrailRouteStop? _stop;
     private TrailRouteStop? _nextStop;
     private int _miles;
+    private bool _updatingStops;
 
     internal TrailMapPreview(WindowWorkflowServices window)
     {
@@ -38,9 +43,16 @@ internal sealed class TrailMapPreview : IAsyncDisposable
         AddChoices(_weather, "Weather", ["Clear", "PartlyCloudy", "Cloudy", "Rainy", "VeryRainy", "Snowy",
             "VerySnowy", "Thunderstorm", "Blizzard", "Hail", "DustStorm", "Fog"]);
         AddChoices(_ford, "CrossingMode", ["Ford", "Float", "Ferry"]);
+        RegisterStops(_landmark, "Landmark");
+        RegisterStops(_crossing, "Crossing");
         AutomationProperties.SetAutomationId(_title, "Oregon.Maps.DetailTitle");
         View = new StackPanel { Spacing = 6, Visibility = Visibility.Collapsed, Children = { _mode, _title } };
-        View.Children.Add(new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { _time, _weather, _ford } });
+        View.Children.Add(new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 8,
+            Children = { _time, _landmark, _crossing, _weather, _ford }
+        });
         View.Children.Add(new ScrollViewer
         {
             Content = _pictures,
@@ -60,10 +72,10 @@ internal sealed class TrailMapPreview : IAsyncDisposable
         _snapshot = snapshot;
         _source = source;
         _entry = entry;
-        _stop = null;
         _nextStop = null;
         _miles = 0;
         _mode.SelectedIndex = 0;
+        SetStops([]);
         _pictures.Children.Clear();
         _window.Localization.SetRaw(_title, TextBlock.TextProperty, "");
         View.Visibility = entry is null ? Visibility.Collapsed : Visibility.Visible;
@@ -79,9 +91,28 @@ internal sealed class TrailMapPreview : IAsyncDisposable
 
     internal void SelectStop(TrailRouteStop stop)
     {
-        _stop = stop;
-        _mode.SelectedIndex = (int)(stop.IsCrossing ? Detail.Crossing : Detail.Landmark);
+        _updatingStops = true;
+        try
+        {
+            (stop.IsCrossing ? _crossing : _landmark).SelectedItem = stop;
+            _mode.SelectedIndex = (int)(stop.IsCrossing ? Detail.Crossing : Detail.Landmark);
+        }
+        finally { _updatingStops = false; }
+
         _ = RefreshAsync();
+    }
+
+    internal void SetStops(IReadOnlyList<TrailRouteStop> stops)
+    {
+        _updatingStops = true;
+        try
+        {
+            SetStopChoices(_landmark, stops.Where(static stop => !stop.IsCrossing).ToArray());
+            SetStopChoices(_crossing, stops.Where(static stop => stop.IsCrossing).ToArray());
+        }
+        finally { _updatingStops = false; }
+
+        if (_mode.SelectedIndex is (int)Detail.Landmark or (int)Detail.Crossing) _ = RefreshAsync();
     }
 
     public async ValueTask DisposeAsync()
@@ -101,19 +132,45 @@ internal sealed class TrailMapPreview : IAsyncDisposable
             box.Items.Add(item);
         }
         box.SelectedIndex = 0;
-        box.SelectionChanged += (_, _) => _ = RefreshAsync();
+        box.SelectionChanged += OnChoiceChanged;
+    }
+
+    private void RegisterStops(ComboBox box, string name)
+    {
+        AutomationProperties.SetAutomationId(box, $"Oregon.Maps.Stop.{name}");
+        _window.Localization.Bind(box, AutomationProperties.NameProperty, $"Maps.Details.{name}");
+        box.SelectionChanged += OnChoiceChanged;
+    }
+
+    private void OnChoiceChanged(object sender, SelectionChangedEventArgs args)
+    {
+        if (!_updatingStops) _ = RefreshAsync();
+    }
+
+    private static void SetStopChoices(ComboBox box, IReadOnlyList<TrailRouteStop> choices)
+    {
+        var previous = box.SelectedItem as TrailRouteStop;
+        box.ItemsSource = choices;
+        box.SelectedItem = choices.FirstOrDefault(stop => stop.Id == previous?.Id) ?? choices.FirstOrDefault();
     }
 
     private async Task RefreshAsync()
     {
         var detail = (Detail)_mode.SelectedIndex;
+        var stop = detail switch
+        {
+            Detail.Travel => _nextStop,
+            Detail.Landmark => _landmark.SelectedItem as TrailRouteStop,
+            Detail.Crossing => _crossing.SelectedItem as TrailRouteStop,
+            _ => null
+        };
         SetControlVisibility(detail);
         _pictures.Children.Clear();
-        if (detail == Detail.Travel && _nextStop is { } next)
-            _window.Localization.Bind(_title, TextBlock.TextProperty, "Maps.Next", next.Name);
+        _title.Visibility = detail == Detail.Travel && stop is not null ? Visibility.Visible : Visibility.Collapsed;
+        if (detail == Detail.Travel && stop is not null)
+            _window.Localization.Bind(_title, TextBlock.TextProperty, "Maps.Next", stop.Name);
         else
-            _window.Localization.SetRaw(_title, TextBlock.TextProperty,
-                detail is Detail.Landmark or Detail.Crossing ? _stop?.Name ?? "" : "");
+            _window.Localization.SetRaw(_title, TextBlock.TextProperty, "");
         if (detail == Detail.Map || _snapshot is not { } snapshot || _source is not { } source || _entry is not { } entry)
         {
             _load.Cancel();
@@ -124,7 +181,6 @@ internal sealed class TrailMapPreview : IAsyncDisposable
         var night = _time.SelectedIndex == 1;
         var crossingMode = _ford.SelectedIndex;
         var miles = _miles;
-        var stop = detail == Detail.Travel ? _nextStop : _stop;
         try
         {
             await _load.RunOnContextAsync(async token =>
@@ -155,6 +211,8 @@ internal sealed class TrailMapPreview : IAsyncDisposable
     private void SetControlVisibility(Detail detail)
     {
         _time.Visibility = detail == Detail.Travel ? Visibility.Visible : Visibility.Collapsed;
+        _landmark.Visibility = detail == Detail.Landmark ? Visibility.Visible : Visibility.Collapsed;
+        _crossing.Visibility = detail == Detail.Crossing ? Visibility.Visible : Visibility.Collapsed;
         _weather.Visibility = detail is Detail.Travel or Detail.Landmark or Detail.Crossing ? Visibility.Visible : Visibility.Collapsed;
         _ford.Visibility = detail == Detail.Crossing ? Visibility.Visible : Visibility.Collapsed;
     }

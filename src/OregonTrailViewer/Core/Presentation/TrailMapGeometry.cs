@@ -15,6 +15,7 @@ internal static class TrailMapGeometry
     private const ushort PolylineType = 0x07D9;
     internal const string RouteGroup = "route";
     internal const int MilesPerPoint = 10;
+    private static readonly MapMarkerStyle StopMarkers = new() { LabelMinimumScale = 3.25 };
     private static readonly string[] RouteNames =
     [
         "Fort Bridger and Fort Walla Walla", "Fort Walla Walla", "Fort Bridger", "Direct route"
@@ -80,6 +81,7 @@ internal static class TrailMapGeometry
                 visible: index == RouteNames.Length - 1, labelResourceKey: $"Maps.Route.{index}")
             {
                 ExclusiveGroupId = RouteGroup,
+                MarkerStyle = StopMarkers,
                 Markers = visits.Select(visit => new MapMarker(((ulong)id << 16) | (uint)visit.Stop.Id,
                     points[Math.Min(visit.Miles / MilesPerPoint, points.Length - 1)], visit.Stop.Name)).ToArray()
             };
