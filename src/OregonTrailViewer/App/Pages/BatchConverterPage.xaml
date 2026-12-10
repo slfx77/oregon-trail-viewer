@@ -286,6 +286,7 @@
                     </Grid>
                     <browsing:ThumbnailGallery x:Name="AssetThumbnails" Grid.Row="1" Grid.RowSpan="2"
                                                ViewMode="List" Visibility="Collapsed"
+                                               RevealUncheckedCheckForSelection="False"
                                                AutomationProperties.AutomationId="Assets.Thumbnails" />
                 </Grid>
             </layout:BrowserWorkspace.BrowserContent>
