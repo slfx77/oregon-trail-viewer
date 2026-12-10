@@ -58,12 +58,16 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
     private bool _disposed;
     private Task? _disposeTask;
     private readonly HashSet<Task> _pageWork = [];
+    private readonly ScanFolderNavigation _folders;
+    private readonly HashSet<ScanNode> _displayedAssets = new(ReferenceEqualityComparer.Instance);
     private ScanNodeSortColumn _sortColumn = ScanNodeSortColumn.Name;
     private bool _sortDescending;
 
     public BatchConverterPage()
     {
         InitializeComponent();
+        _folders = new ScanFolderNavigation(FolderPane, FolderTree, FolderToggle,
+            node => !_disposed && _browser.Contains(node), ApplyBrowserProjection);
         _nativeMedia = new NativeMediaSession(NativeAudioPreview);
         _nativeMedia.Failed += OnNativeMediaFailed;
         BrowserFilters.SearchChanged += OnSearchChanged;
@@ -247,16 +251,12 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
         _disposed = true;
         _nativeMedia.Failed -= OnNativeMediaFailed;
         RetireSelection();
-        FolderTree.SelectionChanged -= FolderTree_SelectionChanged;
-        FolderPane.SizeChanged -= FolderPane_SizeChanged;
-        FolderToggle.Click -= FolderToggle_Click;
-        FolderTree.RootNodes.Clear();
-        _folderScope = null;
         Unloaded -= OnUnloaded;
         FilesTree.SelectionChanged -= FilesTree_SelectionChanged;
         BrowserFilters.SearchChanged -= OnSearchChanged;
         _browser.Changed -= OnBrowserChanged;
         var failures = new List<Exception>();
+        Release(_folders.Dispose, failures);
         Release(() => FileTableBehavior.SetIsEnabled(TreeTable, false), failures);
         Task? nativeRetirement = null;
         Task? batchRetirement = null;
@@ -467,7 +467,7 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
         _snapshot = snapshot;
         _scan = null;
         _focusedNode = null;
-        BuildFolderTree(null);
+        _folders.SetRoot(null);
         ResetThumbnailSource();
         _browser.Clear();
         _treeNodes.Clear();
@@ -488,7 +488,7 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
         selection.Checks.Changed += OnChecksChanged;
         var scan = selection.Content.Scan;
         _scan = scan;
-        BuildFolderTree(scan.Root);
+        _folders.SetRoot(scan.Root);
         PrepareThumbnailSource(selection);
         GameFolderPathText.Text = scan.RootPath;
         SetLocalizedText(SummaryText, "Assets.ConvertibleCount", CountConvertible(scan.Root));
@@ -568,7 +568,7 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
                 foreach (var child in source.Children.Where(_browser.IsVisible).OrderBy(node => node, comparer))
                     wrapper.Children.Add(_treeNodes[child]);
             }
-            var scope = _folderScope ?? _scan.Root;
+            var scope = _folders.Scope ?? _scan.Root;
             var roots = scope.Kind == NodeKind.Folder ? scope.Children.AsEnumerable() : [scope];
             foreach (var root in roots.Where(_browser.IsVisible).OrderBy(node => node, comparer))
                 FilesTree.RootNodes.Add(_treeNodes[root]);
