@@ -11,7 +11,8 @@ using Slfx77.Multitool.WinUI.Records;
 
 namespace OregonTrailViewer.Data;
 
-internal sealed class DialogRecordsPage(LocalizationController localization) : IAsyncDisposable
+internal sealed class DialogRecordsPage(LocalizationController localization, Func<string, int, Task> showInLayouts)
+    : IAsyncDisposable
 {
     private RecordBrowserView? _view;
 
@@ -20,6 +21,7 @@ internal sealed class DialogRecordsPage(LocalizationController localization) : I
         var view = new RecordBrowserView();
         view.Initialize(localization);
         view.SelectionChanged += OnSelectionChanged;
+        view.LinkInvoked += OnLinkInvoked;
         _view = view;
         return view;
     }
@@ -27,14 +29,19 @@ internal sealed class DialogRecordsPage(LocalizationController localization) : I
     internal async Task FillAsync(IAssetSource source, IReadOnlyList<AssetCatalogEntry> catalog,
         DataTabFillContext context, CancellationToken token)
     {
-        var entries = await Task.Run(() => ReadDialogsAsync(source, catalog, token), token);
+        var records = await Task.Run(async () =>
+        {
+            var dialogs = await ReadDialogsAsync(source, catalog, token).ConfigureAwait(false);
+            var books = await GuideBookLayout.ReadAsync(source, catalog, token).ConfigureAwait(false);
+            return (Dialogs: dialogs, Books: books);
+        }, token);
         token.ThrowIfCancellationRequested();
-        if (entries.Count == 0)
+        if (records.Dialogs.Count == 0 && records.Books.Count == 0)
         {
             context.MarkEmpty(DocumentText.Resource("Data.Dialog.None"));
         }
 
-        _view!.SetRecords(entries.Select(ToRecordNode).ToArray());
+        _view!.SetRecords(records.Dialogs.Select(ToRecordNode).Concat(records.Books.Select(ToBookNode)).ToArray());
     }
 
     internal void Clear() => _view?.SetRecords([]);
@@ -44,6 +51,7 @@ internal sealed class DialogRecordsPage(LocalizationController localization) : I
         if (_view is not null)
         {
             _view.SelectionChanged -= OnSelectionChanged;
+            _view.LinkInvoked -= OnLinkInvoked;
             await _view.DisposeAsync();
             _view = null;
         }
@@ -81,10 +89,73 @@ internal sealed class DialogRecordsPage(LocalizationController localization) : I
 
     private void OnSelectionChanged(object? sender, RecordSelection? selection)
     {
-        if (sender is RecordBrowserView view && selection?.Record.Data is DialogRecord record)
+        if (sender is RecordBrowserView view && selection is not null)
         {
-            view.ShowRecord(selection, CreateDocument(record));
+            switch (selection.Record.Data)
+            {
+                case DialogRecord dialog:
+                    view.ShowRecord(selection, CreateDocument(dialog));
+                    break;
+                case GuidePageRecord page:
+                    view.ShowRecord(selection, CreateGuidePageDocument(page));
+                    break;
+            }
         }
+    }
+
+    private async void OnLinkInvoked(object? sender, RecordLinkInvokedEventArgs e)
+    {
+        if (e.LinkTarget is GuidePageRecord page)
+        {
+            await showInLayouts(page.BookId, page.Index);
+        }
+    }
+
+    private RecordNode ToBookNode(GuideBookLayout book)
+    {
+        var nodes = book.Pages.Select((page, index) =>
+        {
+            var record = new GuidePageRecord(book.RecordId, index, book.Pages.Count, page);
+            return new RecordNode(page.Entry.Id, PageTitle(record))
+            {
+                Id = $"0x{page.Entry.Resource!.Value.Name.Id:X4}",
+                Kind = Text("Data.GuideBook.Entry"),
+                Detail = Text("Data.GuideBook.Page", index + 1, book.Pages.Count),
+                Data = record
+            };
+        }).ToArray();
+        return new RecordNode($"{book.RecordId}/pages", Text("Data.GuideBook.Entries"))
+        {
+            Detail = book.Module,
+            Count = nodes.Length,
+            LoadChildrenAsync = token =>
+            {
+                token.ThrowIfCancellationRequested();
+                return ValueTask.FromResult<IReadOnlyList<RecordNode>>(nodes);
+            }
+        };
+    }
+
+    private string PageTitle(GuidePageRecord record) => string.IsNullOrWhiteSpace(record.Page.Title)
+        ? Text("Data.GuideBook.Page", record.Index + 1, record.Count)
+        : record.Page.Title;
+
+    private RecordDocument CreateGuidePageDocument(GuidePageRecord record)
+    {
+        var resource = record.Page.Entry.Resource!.Value;
+        RecordSection[] sections =
+        [
+            new(Text("Data.GuideBook.Entry"), [
+                new RecordField("", Text("Data.GuideBook.ViewInLayouts")) { LinkTarget = record },
+                new RecordField("", record.Page.Body)
+            ]),
+            new(Text("Data.GuideBook.Source"), [
+                Field("Data.Property.RelativePath", record.Page.Entry.RelativePath),
+                Field("Data.Property.ResourceName", $"RT_RCDATA 0x{resource.Name.Id:X4}"),
+                Field("Data.Property.ResourceLanguage", $"0x{resource.LanguageId:X4}")
+            ])
+        ];
+        return new RecordDocument(PageTitle(record), Text("Data.GuideBook.Page", record.Index + 1, record.Count), sections);
     }
 
     private RecordDocument CreateDocument(DialogRecord record)
@@ -156,4 +227,6 @@ internal sealed class DialogRecordsPage(LocalizationController localization) : I
 
         internal string Title => Template is { Title.Length: > 0 } template ? template.Title : Resource.Name.ToString();
     }
+
+    private sealed record GuidePageRecord(string BookId, int Index, int Count, GuideBookPage Page);
 }
