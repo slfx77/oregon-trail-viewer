@@ -10,6 +10,7 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Automation;
 using OregonTrailViewer.Core;
 using OregonTrailViewer.Core.Browsing;
+using OregonTrailViewer.Data;
 using OregonTrailViewer.Core.Localization;
 using Slfx77.Multitool.Core.Caching;
 using Slfx77.Multitool.Core.Localization;
@@ -34,8 +35,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
     private readonly ApplicationThumbnailCache _thumbnailCache = new(ViewerPreferences.ApplicationId);
     private readonly DisplayLanguage _displayLanguage = new(AppStrings.Create);
     private NavigationViewItem? _exploreItem;
-    private readonly CatalogTableView _catalog = new();
-    private readonly Slfx77.Multitool.WinUI.Documents.StructuredDetailsView _metadata = new();
+    private readonly CatalogDataView _catalogData;
     private readonly SourceToolbar _sourceToolbar = new();
     private ExploreShell? _shell;
     private FrameworkElement? _settingsPage;
@@ -86,6 +86,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
             static (workflow, exception) => System.Diagnostics.Trace.TraceError(
                 "Window workflow '{0}' failed: {1}", workflow, exception));
         BatchConverterPageContent.ConfigureWindow(Workspace.Session, _windowServices, () => _closed || _lifetime.IsClosing);
+        _catalogData = new CatalogDataView(Workspace.Session, _windowServices, () => _closed || _lifetime.IsClosing);
         BuildShell();
         var workflowPath = Path.Combine(Path.GetDirectoryName(SettingsLocation.ForApplication(ViewerPreferences.ApplicationId))!, "workflow.json");
         BatchConverterPageContent.ConfigureThumbnailBrowser(Localization,
@@ -116,10 +117,17 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         Title = _displayLanguage.GetString("Application.Title");
         ApplicationFrame.Title = Title;
         ShellHost.Children.Remove(BatchConverterPageContent);
-        var shell = new ExploreShell { AssetsContent = BatchConverterPageContent };
+        var shell = new ExploreShell();
         _shell = shell;
-        shell.SetViewAvailable("maps", false);
-        shell.DataContent = BuildDataView();
+        shell.RegisterPane(new ExplorePaneRegistration("Catalog", () => _catalogData.View,
+            _catalogData.SetPresentationActive));
+        shell.RegisterPane(new ExplorePaneRegistration("Converter", () => BatchConverterPageContent));
+        shell.RegisterRoute(new ExploreRouteRegistration("catalog", "data", new ExplorePresentation("Catalog"),
+            IsDefault: true));
+        shell.RegisterRoute(new ExploreRouteRegistration("converter", "assets", new ExplorePresentation("Converter"),
+            IsDefault: true));
+        shell.ApplyAvailability(new ExploreAvailability(["maps"], [],
+            new Dictionary<string, ExplorePresentation>()));
         _sourceToolbar.Margin = new Thickness(0, 0, 0, 8);
         _sourceToolbar.SetLocalization(Localization, "Source.Empty");
         _sourceToolbar.AddCommand("Source.OpenFolder", "Explore.OpenFolder", new SymbolIcon(Symbol.OpenFile), OpenFolder_Click);
@@ -143,17 +151,18 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
     private async void OnNavigationChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
     {
         if (_shell is null || _settingsPage is null) return;
-        if (_shell.TrySelectView(args.SelectedItem))
+        if (_shell.TrySelectNavigationItem(args.SelectedItem))
         {
             _shell.Visibility = Visibility.Visible;
             _settingsPage.Visibility = Visibility.Collapsed;
+            _shell.SetHostActive(true);
         }
         else if (ReferenceEquals(args.SelectedItem, _settingsItem))
         {
+            _shell.SetHostActive(false);
             _shell.Visibility = Visibility.Collapsed;
             _settingsPage.Visibility = Visibility.Visible;
         }
-        _assetContents.SetPresentationActive(_shell.Visibility == Visibility.Visible && _shell.SelectedView == "data");
         if (ReferenceEquals(args.SelectedItem, _settingsItem) && _sharedSettings is not null && !_closed && !_lifetime.IsClosing)
         {
             try { await _sharedSettings.RefreshAsync(); }
@@ -211,14 +220,13 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         {
             _sourceToolbar.SourcePath = Workspace.Input ?? "";
             if (_refreshButton is not null) _refreshButton.IsEnabled = true;
-            ClearDataCatalog();
+            _catalogData.ClearCatalog();
             BatchConverterPageContent.ResetSource(snapshot);
             SetLocalizedStatus("Source.Scanning");
             var selection = await ScanCheckSelection.CreateAsync(snapshot, snapshot.CancellationToken);
             if (_closed || !Workspace.Session.IsCurrent(snapshot)) return;
             var content = selection.Content;
-            _dataSnapshot = snapshot;
-            _catalog.SetSource(new CatalogCheckSelection(snapshot, content.Catalog));
+            _catalogData.SetCatalog(snapshot, content.Catalog);
             BatchConverterPageContent.SetSelection(selection);
             SetLocalizedStatus("Source.Loaded", content.Catalog.Count);
         }
@@ -235,7 +243,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         Workspace.Changed -= OnSourceChanged;
         _displayLanguage.Changed -= OnDisplayLanguageChanged;
         List<Exception> failures = [];
-        try { await DisposeDataAsync(); }
+        try { await _catalogData.DisposeAsync(); }
         catch (Exception exception)
         {
             _dataShutdownFailure = exception;
@@ -261,8 +269,8 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
     /// <summary>Retains the mounted native window while page inputs, source cleanup or unmapped Data owners remain unresolved.</summary>
     /// <returns>True only after the known input-owner groups have retired successfully.</returns>
     private bool CanCloseAfterShutdown() =>
-        !BatchConverterPageContent.HasPendingShutdownCleanup && _unsubmittedOwners.Count == 0 &&
-        _failedExtractionInputs.Count == 0 && !_workspaceCleanupPending && !HasPendingDataCleanup;
+        !BatchConverterPageContent.HasPendingShutdownCleanup && !_workspaceCleanupPending &&
+        !_catalogData.HasPendingCleanup;
 
     /// <summary>Retries unfinished input owners in source-last order without rerunning initial window or page teardown.</summary>
     /// <returns>Completion after every cleanup group is attempted; historical first-dispose faults remain unchanged.</returns>
@@ -271,15 +279,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         List<Exception> failures = [];
         try
         {
-            await RetryDataInputCleanupAsync();
-        }
-        catch (Exception failure)
-        {
-            failures.Add(failure);
-        }
-        try
-        {
-            await RetireExtractionInputsAsync();
+            await _catalogData.RetryInputCleanupAsync();
         }
         catch (Exception failure)
         {
@@ -304,7 +304,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
             _workspaceCleanupPending = true;
             failures.Add(failure);
         }
-        if (_dataShutdownUnmappedFailure && _dataShutdownFailure is { } dataFailure)
+        if (_catalogData.HasUnmappedShutdownFailure && _dataShutdownFailure is { } dataFailure)
         {
             // Input-only retries cannot clear unrelated initial Data teardown failures; preserve their historical report.
             failures.Add(dataFailure);
@@ -342,8 +342,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
             AutomationProperties.SetName(_exploreItem, shared.GetString("Explore.Title"));
         }
         _sourceToolbar.SourcePath = Workspace.Input ?? "";
-        AutomationProperties.SetName(_catalog, _displayLanguage.GetString("Data.Catalog"));
-        AutomationProperties.SetName(_metadata, _displayLanguage.GetString("Data.Metadata"));
+        _catalogData.RefreshLocalization(_displayLanguage);
         BatchConverterPageContent.RefreshLocalization(_displayLanguage);
     }
 

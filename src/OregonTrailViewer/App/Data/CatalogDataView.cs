@@ -6,17 +6,26 @@ using OregonTrailViewer.Core.Presentation;
 using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Concurrency;
 using Slfx77.Multitool.Core.Documents;
+using Slfx77.Multitool.Core.Localization;
+using OregonTrailViewer.Core.Browsing;
 using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.WinUI.Documents;
 using Slfx77.Multitool.WinUI.Layout;
+using Slfx77.Multitool.WinUI.Localization;
+using Slfx77.Multitool.WinUI.Workflows;
 
-namespace OregonTrailViewer;
+namespace OregonTrailViewer.Data;
 
-public sealed partial class MainWindow
+/// <summary>Owns the retained catalog, original-byte preview, metadata, and extraction presentation.</summary>
+internal sealed class CatalogDataView
 {
+    private readonly CatalogTableView _catalog = new();
+    private readonly StructuredDetailsView _metadata = new();
     private readonly AssetContentView _assetContents = new();
     private readonly HashSet<IAsyncDisposable> _unsubmittedOwners = [];
-    private BrowserWorkspace? _dataPanels;
+    private readonly BrowserSession _session;
+    private readonly WindowWorkflowServices _windowServices;
+    private readonly CatalogExtractionPanel _extraction;
     private BrowserSnapshot? _dataSnapshot;
     private readonly LatestOnlyJob _dataJobs = new(1);
     private bool _dataShutdownStarted;
@@ -25,6 +34,32 @@ public sealed partial class MainWindow
     private bool _dataPreparationCleanupPending;
     private bool _dataShutdownUnmappedFailure;
     private long _dataRevision;
+
+    internal CatalogDataView(BrowserSession session, WindowWorkflowServices windowServices, Func<bool> isClosing)
+    {
+        _session = session;
+        _windowServices = windowServices;
+        _extraction = new CatalogExtractionPanel(session, windowServices, _catalog, () => _dataSnapshot, isClosing);
+        View = BuildDataView();
+    }
+
+    internal BrowserWorkspace View { get; }
+    internal bool HasUnmappedShutdownFailure => _dataShutdownUnmappedFailure;
+    private LocalizationController Localization => _windowServices.Localization;
+
+    internal void SetPresentationActive(bool active) => _assetContents.SetPresentationActive(active);
+
+    internal void SetCatalog(BrowserSnapshot snapshot, IReadOnlyList<AssetCatalogEntry> entries)
+    {
+        _dataSnapshot = snapshot;
+        _catalog.SetSource(new CatalogCheckSelection(snapshot, entries));
+    }
+
+    internal void RefreshLocalization(DisplayLanguage language)
+    {
+        AutomationProperties.SetName(_catalog, language.GetString("Data.Catalog"));
+        AutomationProperties.SetName(_metadata, language.GetString("Data.Metadata"));
+    }
 
     /// <summary>Composes the original catalog and metadata with Shared's retained native byte inspector.</summary>
     /// <returns>The shared two-pane layout with session-only widths and collapse state.</returns>
@@ -51,14 +86,14 @@ public sealed partial class MainWindow
         browser.Children.Add(_catalog);
         Grid.SetRow(metadata, 1);
         browser.Children.Add(metadata);
-        var extraction = BuildExtractionCommands();
+        var extraction = _extraction.BuildCommands();
         Grid.SetRow(extraction, 2);
         browser.Children.Add(extraction);
         _assetContents.Initialize(Localization, "Explore.Content");
         _assetContents.Failed += OnDataContentFailed;
         _catalog.SelectionChanged += OnCatalogSelectionChanged;
         _catalog.CheckedSelectionChanged += OnCatalogChecksChanged;
-        _dataPanels = new BrowserWorkspace
+        var panels = new BrowserWorkspace
         {
             HasInspector = false,
             BrowserContent = browser,
@@ -67,8 +102,8 @@ public sealed partial class MainWindow
             BrowserMinimumWidth = 240,
             PreviewMinimumWidth = 400
         };
-        _dataPanels.Initialize(Localization, "Data.Catalog", null, "Explore.Data");
-        return _dataPanels;
+        panels.Initialize(Localization, "Data.Catalog", null, "Explore.Data");
+        return panels;
     }
 
     /// <summary>Presents exact catalog metadata while replacing only the selected raw-byte dependency.</summary>
@@ -76,10 +111,10 @@ public sealed partial class MainWindow
     /// <param name="args">The native selection-change notification.</param>
     private void OnCatalogSelectionChanged(object? sender, EventArgs args)
     {
-        if (_closed) return;
+        if (_dataShutdownStarted) return;
         var entry = _catalog.SelectedItem;
         _metadata.Clear();
-        if (entry is not null && _dataSnapshot is { } snapshot && Workspace.Session.IsCurrent(snapshot))
+        if (entry is not null && _dataSnapshot is { } snapshot && _session.IsCurrent(snapshot))
         {
             try
             {
@@ -92,17 +127,19 @@ public sealed partial class MainWindow
             }
         }
         QueueDataContent(_dataSnapshot, entry);
-        RefreshExtractionAvailability();
+        _extraction.RefreshAvailability();
     }
 
+    private void OnCatalogChecksChanged(object? sender, EventArgs args) => _extraction.RefreshAvailabilityIfOpen();
+
     /// <summary>Invalidates the old catalog and immediately cancels its reader before asynchronous scanning begins.</summary>
-    private void ClearDataCatalog()
+    internal void ClearCatalog()
     {
         _dataSnapshot = null;
         _catalog.SetSource(null);
         _metadata.Clear();
         QueueDataContent(null, null);
-        RefreshExtractionAvailability();
+        _extraction.RefreshAvailability();
     }
 
     /// <summary>Admits the newest exact selection while its original preparation lease is captured before clearance callbacks.</summary>
@@ -181,9 +218,9 @@ public sealed partial class MainWindow
                     failure.Data["CatalogContent.ClearanceFailure"] = cleanup;
                 }
             }
-            if (!_closed && revision == _dataRevision)
+            if (!_dataShutdownStarted && revision == _dataRevision)
             {
-                SetLocalizedStatus("Preview.Error", failure.Message);
+                _windowServices.SetStatusResource("Preview.Error", failure.Message);
             }
             System.Diagnostics.Trace.TraceError("Catalog content transition failed: {0}", failure);
         }
@@ -236,9 +273,9 @@ public sealed partial class MainWindow
             if (error is not OperationCanceledException ||
                 (!token.IsCancellationRequested && snapshot?.CancellationToken.IsCancellationRequested != true))
             {
-                if (!_closed && revision == _dataRevision)
+                if (!_dataShutdownStarted && revision == _dataRevision)
                 {
-                    SetLocalizedStatus("Preview.Error", error.Message);
+                    _windowServices.SetStatusResource("Preview.Error", error.Message);
                 }
                 System.Diagnostics.Trace.TraceError("Catalog content preparation failed: {0}", error);
             }
@@ -260,7 +297,7 @@ public sealed partial class MainWindow
     /// <param name="revision">The selection generation admitted by the request.</param>
     /// <returns>Whether the open window still displays that exact source and selection.</returns>
     private bool IsCurrentData(BrowserSnapshot snapshot, AssetCatalogEntry entry, long revision) =>
-        !_closed && revision == _dataRevision && Workspace.Session.IsCurrent(snapshot)
+        !_dataShutdownStarted && revision == _dataRevision && _session.IsCurrent(snapshot)
         && ReferenceEquals(snapshot, _dataSnapshot) && ReferenceEquals(entry, _catalog.SelectedItem);
 
     /// <summary>Retries failed stale-reader cleanup before another factory can retain additional resources.</summary>
@@ -279,13 +316,14 @@ public sealed partial class MainWindow
     /// <param name="error">The current read or retirement failure.</param>
     private void OnDataContentFailed(object? sender, Exception error)
     {
-        if (!_closed && _dataSnapshot is { } snapshot && Workspace.Session.IsCurrent(snapshot))
-            SetLocalizedStatus("Preview.Error", error.Message);
+        if (!_dataShutdownStarted && _dataSnapshot is { } snapshot && _session.IsCurrent(snapshot))
+            _windowServices.SetStatusResource("Preview.Error", error.Message);
     }
 
     /// <summary>Gets whether Data still has known pending inputs or an unmapped initial shutdown failure.</summary>
     /// <remarks>Historical initial disposal failure alone does not keep closure blocked after input-only retry succeeds.</remarks>
-    private bool HasPendingDataCleanup =>
+    internal bool HasPendingCleanup =>
+        _extraction.HasPendingCleanup ||
         !_dataShutdownCompleted || _dataReaderCleanupPending || _dataPreparationCleanupPending ||
         _unsubmittedOwners.Count != 0 ||
         _dataShutdownUnmappedFailure;
@@ -294,7 +332,7 @@ public sealed partial class MainWindow
     /// <returns>Completion after retryable Data inputs retire, with all current cleanup failures preserved.</returns>
     /// <exception cref="InvalidOperationException">Initial Data teardown has not completed.</exception>
     /// <remarks>The factory scheduler, metadata, catalog, extraction action and layout teardown never replay.</remarks>
-    private async Task RetryDataInputCleanupAsync()
+    internal async Task RetryInputCleanupAsync()
     {
         if (!_dataShutdownStarted || !_dataShutdownCompleted)
         {
@@ -314,6 +352,8 @@ public sealed partial class MainWindow
             try { await RetireDataReaderAsync(); }
             catch (Exception error) { failures.Add(error); }
         }
+        try { await _extraction.RetireInputsAsync(); }
+        catch (Exception error) { failures.Add(error); }
         if (failures.Count > 0)
         {
             throw new AggregateException("Catalog input cleanup remains pending.", failures);
@@ -330,7 +370,7 @@ public sealed partial class MainWindow
 
     /// <summary>Cancels and drains factories and native reads before window source and localization retirement.</summary>
     /// <returns>The initial ordered teardown result; retryable reader inputs remain reachable independently of that history.</returns>
-    private async Task DisposeDataAsync()
+    internal async Task DisposeAsync()
     {
         _dataShutdownStarted = true;
         ++_dataRevision;
@@ -345,7 +385,7 @@ public sealed partial class MainWindow
             var preparation = _dataJobs.DisposeAsync().AsTask();
             _dataReaderCleanupPending = true;
             var retirement = RetireDataReaderAsync();
-            var extraction = DisposeExtractionAsync();
+            var extraction = _extraction.DisposeAsync();
             var catalog = _catalog.DisposeAsync().AsTask();
             try { await preparation; }
             catch (Exception error)
@@ -383,7 +423,7 @@ public sealed partial class MainWindow
                 _dataShutdownUnmappedFailure = true;
                 failures.Add(error);
             }
-            try { _dataPanels?.Dispose(); }
+            try { View.Dispose(); }
             catch (Exception error)
             {
                 _dataShutdownUnmappedFailure = true;
