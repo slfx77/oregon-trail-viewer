@@ -13,10 +13,14 @@ using Slfx77.Multitool.Core.Operations;
 using Slfx77.Multitool.Core.Workflows;
 using Slfx77.Multitool.WinUI.Layout;
 using Slfx77.Multitool.WinUI.Operations;
+using Slfx77.Multitool.WinUI.Localization;
+using Slfx77.Multitool.WinUI.Workflows;
 
-namespace OregonTrailViewer;
+namespace OregonTrailViewer.Data;
 
-public sealed partial class MainWindow
+/// <summary>Owns original-asset extraction commands and their retained input leases.</summary>
+internal sealed class CatalogExtractionPanel(BrowserSession session, WindowWorkflowServices windowServices,
+    CatalogTableView catalog, Func<BrowserSnapshot?> currentSnapshot, Func<bool> isClosing)
 {
     private readonly Button _extractOriginal = new() { HorizontalAlignment = HorizontalAlignment.Stretch, IsEnabled = false };
     private readonly Button _extractChecked = new() { HorizontalAlignment = HorizontalAlignment.Stretch, IsEnabled = false };
@@ -31,9 +35,12 @@ public sealed partial class MainWindow
     private ExclusiveWorkflowOperation? _extractionAction;
     private Exception? _extractionInputFailure;
 
+    internal bool HasPendingCleanup => _failedExtractionInputs.Count != 0;
+    private LocalizationController Localization => windowServices.Localization;
+
     /// <summary>Mounts native original-byte actions beside the catalog and delegates job status to Shared.</summary>
     /// <returns>The responsive contextual command stack, independent of conversion checkboxes.</returns>
-    private StackPanel BuildExtractionCommands()
+    internal StackPanel BuildCommands()
     {
         BindExtractionCaption(_extractOriginal, "Data.Extract", "Explore.ExtractOriginal");
         BindExtractionCaption(_extractChecked, "Data.ExtractChecked", "Explore.ExtractChecked");
@@ -51,12 +58,12 @@ public sealed partial class MainWindow
             AssetExtractionOperation.IsRecoverableFailure);
         _extractionJobs = new ExportJobPresenter<AssetExtractionRequest, OperationAttempt<string>>(extraction,
             progress, _extractionStatus, _cancelExtraction, Localization, static result => result.IsSuccess);
-        _extractionAction = new ExclusiveWorkflowOperation(RefreshExtractionAvailability,
-            RefreshLiveExtractionAvailability, ReportExtractionFailure);
+        _extractionAction = new ExclusiveWorkflowOperation(RefreshAvailability,
+            RefreshAvailabilityIfOpen, ReportExtractionFailure);
         var commands = new StackPanel { Spacing = 4 };
         AutomationProperties.SetAutomationId(_checkedOriginals, "Explore.CheckedOriginalCount");
         AutomationProperties.SetLiveSetting(_checkedOriginals, AutomationLiveSetting.Polite);
-        Localization.Bind(_checkedOriginals, TextBlock.TextProperty, "Data.CheckedCount", _catalog.SelectedCount);
+        Localization.Bind(_checkedOriginals, TextBlock.TextProperty, "Data.CheckedCount", catalog.SelectedCount);
         commands.Children.Add(_checkedOriginals);
         var actions = new ResponsiveCommandPanel();
         actions.Children.Add(_extractOriginal);
@@ -112,38 +119,38 @@ public sealed partial class MainWindow
     /// <returns>The admitted action and callbacks, or immediate completion while busy or closing.</returns>
     private Task BeginExtractionAsync(bool checkedOnly)
     {
-        if (_closed || _lifetime.IsClosing || _extractionAction is not { } action || _extractionJobs is null)
+        if (isClosing() || _extractionAction is not { } action || _extractionJobs is null)
             return Task.CompletedTask;
         return action.RunAsync(() => ExtractOriginalAsync(checkedOnly));
     }
 
     /// <summary>Refreshes idle command availability only while its original window presentation remains live.</summary>
-    private void RefreshLiveExtractionAvailability()
+    internal void RefreshAvailabilityIfOpen()
     {
-        if (!_closed && !_lifetime.IsClosing) RefreshExtractionAvailability();
+        if (!isClosing()) RefreshAvailability();
     }
 
     /// <summary>Captures original catalog occurrences and options before the picker, retaining their source through drain.</summary>
     /// <param name="checkedOnly">Selects independent checked originals or the one preview-focused original.</param>
     private async Task ExtractOriginalAsync(bool checkedOnly)
     {
-        if (_closed || _lifetime.IsClosing || _dataSnapshot is not { } snapshot) return;
-        BrowserLease? lease = Workspace.Session.AcquireCurrent();
+        if (isClosing() || currentSnapshot() is not { } snapshot) return;
+        BrowserLease? lease = session.AcquireCurrent();
         if (lease is null) return;
         BrowserLease? jobLease = null;
         Func<Task> execute = async () =>
         {
             if (!ReferenceEquals(lease.Snapshot, snapshot) || snapshot.Source is not OregonAssetSource source) return;
             IReadOnlyList<AssetCatalogEntry> entries;
-            if (checkedOnly) entries = _catalog.CaptureChecked(snapshot);
-            else entries = _catalog.SelectedItem is { } entry ? [entry] : Array.Empty<AssetCatalogEntry>();
+            if (checkedOnly) entries = catalog.CaptureChecked(snapshot);
+            else entries = catalog.SelectedItem is { } entry ? [entry] : Array.Empty<AssetCatalogEntry>();
             if (entries.Count == 0) return;
             var sourceRoot = source.SourceRoot;
             var overwrite = _replaceExtraction.IsChecked == true;
-            await RetireExtractionInputsAsync();
-            if (_closed || _lifetime.IsClosing) return;
-            var outputRoot = await _windowServices.PickFolderAsync();
-            if (_closed || _lifetime.IsClosing || string.IsNullOrEmpty(outputRoot)) return;
+            await RetireInputsAsync();
+            if (isClosing()) return;
+            var outputRoot = await windowServices.PickFolderAsync();
+            if (isClosing() || string.IsNullOrEmpty(outputRoot)) return;
             var requests = entries.Select(item => new AssetExtractionRequest(item, sourceRoot, outputRoot, overwrite, source));
             var plan = new SequentialOperationRequest<AssetExtractionRequest, OperationAttempt<string>>(requests);
             var status = RecoverableExportStatus.Create<AssetExtractionRequest, string>(static _ => true,
@@ -169,7 +176,7 @@ public sealed partial class MainWindow
             {
                 ExceptionDispatchInfo.Capture(inputFailure).Throw();
             }
-            if (!_closed && !_lifetime.IsClosing && result.Operation.Outcome == OperationJobOutcome.Completed &&
+            if (!isClosing() && result.Operation.Outcome == OperationJobOutcome.Completed &&
                 !checkedOnly && result.Operation.Results.Single().Result is { IsSuccess: true } attempt)
             {
                 var message = LocalizedMessage.FromKey("Data.Extracted", attempt.Value);
@@ -198,7 +205,7 @@ public sealed partial class MainWindow
             }
             if (jobLease is not null || lease is not null)
             {
-                await RetireExtractionInputsAsync();
+                await RetireInputsAsync();
             }
         }
         catch (Exception cleanupFailure)
@@ -236,23 +243,15 @@ public sealed partial class MainWindow
     }
 
     /// <summary>Enables capture only for the currently displayed source and keeps admitted options fixed.</summary>
-    private void RefreshExtractionAvailability()
+    internal void RefreshAvailability()
     {
-        var idle = !_closed && !_lifetime.IsClosing && _extractionAction?.IsBusy != true;
-        _extractOriginal.IsEnabled = idle && _catalog.SelectedItem is not null
-            && _dataSnapshot is { } snapshot && Workspace.Session.IsCurrent(snapshot);
-        _extractChecked.IsEnabled = idle && _catalog.SelectedCount > 0
-            && _dataSnapshot is { } checkedSnapshot && Workspace.Session.IsCurrent(checkedSnapshot);
+        var idle = !isClosing() && _extractionAction?.IsBusy != true;
+        _extractOriginal.IsEnabled = idle && catalog.SelectedItem is not null
+            && currentSnapshot() is { } snapshot && session.IsCurrent(snapshot);
+        _extractChecked.IsEnabled = idle && catalog.SelectedCount > 0
+            && currentSnapshot() is { } checkedSnapshot && session.IsCurrent(checkedSnapshot);
         _replaceExtraction.IsEnabled = idle;
-        Localization.Bind(_checkedOriginals, TextBlock.TextProperty, "Data.CheckedCount", _catalog.SelectedCount);
-    }
-
-    /// <summary>Updates extraction admission and counts without changing the preview or its source lease.</summary>
-    /// <param name="sender">The catalog's independent checked selection.</param>
-    /// <param name="args">A committed check change or source replacement.</param>
-    private void OnCatalogChecksChanged(object? sender, EventArgs args)
-    {
-        if (!_closed && !_lifetime.IsClosing) RefreshExtractionAvailability();
+        Localization.Bind(_checkedOriginals, TextBlock.TextProperty, "Data.CheckedCount", catalog.SelectedCount);
     }
 
     /// <summary>Requests Shared cancellation while retaining the active input and completed output.</summary>
@@ -265,13 +264,13 @@ public sealed partial class MainWindow
     private void ReportExtractionFailure(Exception error)
     {
         System.Diagnostics.Trace.TraceError("Original extraction failed: {0}", error);
-        if (_closed || _lifetime.IsClosing) return;
+        if (isClosing()) return;
         var message = LocalizedMessage.FromKey("Data.ExtractionFailed", error.Message);
         Localization.Bind(_extractionStatus, TextBlock.TextProperty, message.Render);
     }
 
     /// <summary>Retries every retained failed input release, removing only successfully retired owners.</summary>
-    private async Task RetireExtractionInputsAsync()
+    internal async Task RetireInputsAsync()
     {
         List<Exception> failures = [];
         foreach (var owner in _failedExtractionInputs.ToArray())
@@ -283,7 +282,7 @@ public sealed partial class MainWindow
     }
 
     /// <summary>Stops presentation and drains the job and pending picker before the window releases its sources.</summary>
-    private async Task DisposeExtractionAsync()
+    internal async Task DisposeAsync()
     {
         _extractOriginal.Click -= ExtractOriginal_Click;
         _extractChecked.Click -= ExtractChecked_Click;
@@ -295,7 +294,7 @@ public sealed partial class MainWindow
         catch (Exception error) { failures.Add(error); }
         try { await actionDrain; }
         catch (Exception error) { failures.Add(error); }
-        try { await RetireExtractionInputsAsync(); }
+        try { await RetireInputsAsync(); }
         catch (Exception error) { failures.Add(error); }
         if (failures.Count > 0) throw new AggregateException("Original extraction cleanup failed.", failures);
     }
