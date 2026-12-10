@@ -38,6 +38,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
     private readonly DisplayLanguage _displayLanguage = new(AppStrings.Create);
     private NavigationViewItem? _exploreItem;
     private readonly CatalogDataView _catalogData;
+    private readonly TrailMapsPane _trailMaps;
     private readonly SourceToolbar _sourceToolbar = new();
     private ExploreShell? _shell;
     private FrameworkElement? _settingsPage;
@@ -92,6 +93,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
                 "Window workflow '{0}' failed: {1}", workflow, exception));
         BatchConverterPageContent.ConfigureWindow(Workspace.Session, _windowServices, () => _closed || _lifetime.IsClosing);
         _catalogData = new CatalogDataView(Workspace.Session, _windowServices, () => _closed || _lifetime.IsClosing);
+        _trailMaps = new TrailMapsPane(_windowServices);
         BuildShell();
         var workflowPath = Path.Combine(Path.GetDirectoryName(SettingsLocation.ForApplication(ViewerPreferences.ApplicationId))!, "workflow.json");
         BatchConverterPageContent.ConfigureThumbnailBrowser(Localization,
@@ -125,17 +127,19 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         var workspace = new Grid();
         workspace.Children.Add(_catalogData.View);
         workspace.Children.Add(BatchConverterPageContent);
+        workspace.Children.Add(_trailMaps.View);
         var shell = new ExploreShell { WorkspaceContent = workspace };
         _shell = shell;
         shell.RegisterPane(new ExplorePaneRegistration("Catalog", () => _catalogData.View,
             _catalogData.SetPresentationActive));
         shell.RegisterPane(new ExplorePaneRegistration("Converter", () => BatchConverterPageContent));
+        shell.RegisterPane(new ExplorePaneRegistration("TrailMaps", () => _trailMaps.View, _trailMaps.SetPresentationActive));
         shell.RegisterRoute(new ExploreRouteRegistration("catalog", "data", new ExplorePresentation("Catalog"),
             IsDefault: true));
         shell.RegisterRoute(new ExploreRouteRegistration("converter", "assets", new ExplorePresentation("Converter"),
             IsDefault: true));
-        shell.ApplyAvailability(new ExploreAvailability(["maps"], [],
-            new Dictionary<string, ExplorePresentation>()));
+        shell.RegisterRoute(new ExploreRouteRegistration("trail", "maps", new ExplorePresentation("TrailMaps"),
+            IsDefault: true));
         _sourceToolbar.Margin = new Thickness(0, 0, 0, 8);
         _sourceToolbar.SetLocalization(Localization, "Source.Empty");
         _sourceToolbar.AddCommand("Source.OpenFolder", "Explore.OpenFolder", new SymbolIcon(Symbol.OpenFile), OpenFolder_Click);
@@ -229,16 +233,18 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
             _sourceToolbar.SourcePath = Workspace.Input ?? "";
             if (_refreshButton is not null) _refreshButton.IsEnabled = true;
             var oldData = _catalogData.ClearCatalogAsync();
+            var oldMaps = _trailMaps.ClearSourceAsync();
             BatchConverterPageContent.ResetSource(snapshot);
             SetLocalizedStatus("Source.Scanning");
             var scan = ScanCheckSelection.CreateAsync(snapshot, snapshot.CancellationToken);
-            await Task.WhenAll(oldData, scan);
+            await Task.WhenAll(oldData, oldMaps, scan);
             var selection = await scan;
             if (_closed || !Workspace.Session.IsCurrent(snapshot)) return;
             var content = selection.Content;
             _catalogData.SetCatalog(snapshot, content.Catalog);
             BatchConverterPageContent.SetSelection(selection);
             SetLocalizedStatus("Source.Loaded", content.Catalog.Count);
+            await _trailMaps.SetSourceAsync(snapshot, content.Catalog);
         }
         catch (OperationCanceledException) when (snapshot.CancellationToken.IsCancellationRequested) { return; }
         catch (Exception ex) { if (!_closed && Workspace.Session.IsCurrent(snapshot)) SetLocalizedStatus("Source.Error", ex.Message); }
@@ -254,6 +260,8 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         Workspace.Changed -= OnSourceChanged;
         _displayLanguage.Changed -= OnDisplayLanguageChanged;
         List<Exception> failures = [];
+        try { await _trailMaps.DisposeAsync(); }
+        catch (Exception exception) { failures.Add(exception); }
         try { await _catalogData.DisposeAsync(); }
         catch (Exception exception)
         {

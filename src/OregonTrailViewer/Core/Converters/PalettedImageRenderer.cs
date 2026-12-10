@@ -24,25 +24,40 @@ public static class PalettedImageRenderer
     /// <param name="cancellationToken">Cancels before allocation, between rows and before returning.</param>
     /// <returns>Top-left RGBA pixels with the existing index-zero and missing-color fallbacks and opaque alpha.</returns>
     internal static DecodedImage RenderRgba(ReadOnlySpan<byte> pixels, int width, int height,
-        IReadOnlyList<PaletteColor> palette, CancellationToken cancellationToken)
+        IReadOnlyList<PaletteColor> palette, CancellationToken cancellationToken) =>
+        RenderRgbaRegion(pixels, width, height, palette, 0, width, null, null, cancellationToken);
+
+    /// <summary>Reads a complete horizontal sprite frame and applies its authored transparency key.</summary>
+    internal static DecodedImage RenderRgbaRegion(ReadOnlySpan<byte> pixels, int width, int height,
+        IReadOnlyList<PaletteColor> palette, int left, int regionWidth, byte? transparentIndex,
+        PaletteColor? transparentColor, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (width <= 0 || height <= 0)
         {
             throw new InvalidDataException($"Invalid bitmap dimensions {width}x{height}");
         }
+        if (left < 0 || regionWidth <= 0 || left > width - regionWidth)
+        {
+            throw new ArgumentOutOfRangeException(nameof(regionWidth));
+        }
 
         var stride = ((long)width + 3) / 4 * 4;
-        var rgba = new byte[checked(width * height * 4)];
+        var rgba = new byte[checked(regionWidth * height * 4)];
         for (var row = 0; row < height; row++)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            var sourceOffset = (height - 1L - row) * stride;
-            var targetOffset = row * width * 4;
-            for (var col = 0; col < width; col++)
+            var sourceOffset = (height - 1L - row) * stride + left;
+            var targetOffset = row * regionWidth * 4;
+            for (var col = 0; col < regionWidth; col++)
             {
                 var index = sourceOffset + col < pixels.Length ? pixels[(int)(sourceOffset + col)] : (byte)0;
                 var rgb = index < palette.Count ? palette[index] : new PaletteColor(0, 0, 0);
+                if (index == transparentIndex || rgb == transparentColor)
+                {
+                    targetOffset += 4;
+                    continue;
+                }
                 rgba[targetOffset++] = rgb.R;
                 rgba[targetOffset++] = rgb.G;
                 rgba[targetOffset++] = rgb.B;
@@ -50,7 +65,7 @@ public static class PalettedImageRenderer
             }
         }
         cancellationToken.ThrowIfCancellationRequested();
-        return new DecodedImage(width, height, rgba);
+        return new DecodedImage(regionWidth, height, rgba);
     }
 
     /// <summary>Resolves current container or sibling palette bytes before reusing immutable decoded colors.</summary>
