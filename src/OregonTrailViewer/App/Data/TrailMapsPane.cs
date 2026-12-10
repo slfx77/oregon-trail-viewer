@@ -17,7 +17,7 @@ namespace OregonTrailViewer.Data;
 /// <summary>Retains the map viewer and an edition selector without taking space from the map at narrow widths.</summary>
 internal sealed class TrailMapsPane
 {
-    private readonly WorldViewerHost _host = new() { ShowCatalog = false };
+    private readonly WorldViewerHost _host = new() { ShowCatalogPane = false };
     private readonly ComboBox _editions = new() { DisplayMemberPath = nameof(WorldEntry.Label) };
     private readonly Border _badge = new() { Padding = new Thickness(8, 2, 8, 2), CornerRadius = new CornerRadius(8) };
     private readonly TextBlock _platform = new();
