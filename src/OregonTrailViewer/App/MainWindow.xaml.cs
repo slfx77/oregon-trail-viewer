@@ -228,10 +228,12 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         {
             _sourceToolbar.SourcePath = Workspace.Input ?? "";
             if (_refreshButton is not null) _refreshButton.IsEnabled = true;
-            _catalogData.ClearCatalog();
+            var oldData = _catalogData.ClearCatalogAsync();
             BatchConverterPageContent.ResetSource(snapshot);
             SetLocalizedStatus("Source.Scanning");
-            var selection = await ScanCheckSelection.CreateAsync(snapshot, snapshot.CancellationToken);
+            var scan = ScanCheckSelection.CreateAsync(snapshot, snapshot.CancellationToken);
+            await Task.WhenAll(oldData, scan);
+            var selection = await scan;
             if (_closed || !Workspace.Session.IsCurrent(snapshot)) return;
             var content = selection.Content;
             _catalogData.SetCatalog(snapshot, content.Catalog);
