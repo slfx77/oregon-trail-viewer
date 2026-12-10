@@ -49,7 +49,8 @@ public sealed class PortableCliLocalizationTests : IDisposable
         using var output = new StringWriter(CultureInfo.InvariantCulture);
         using var error = new StringWriter(CultureInfo.InvariantCulture);
         Assert.Equal(0, await ViewerCli.RunAsync(["--help"], output, error, new CancellationToken(true)));
-        Assert.Equal(expected + Environment.NewLine, output.ToString());
+        // The catalog uses LF internally regardless of the source checkout's line endings.
+        Assert.Equal(expected.ReplaceLineEndings("\n") + Environment.NewLine, output.ToString());
         Assert.Empty(error.ToString());
     }
 
