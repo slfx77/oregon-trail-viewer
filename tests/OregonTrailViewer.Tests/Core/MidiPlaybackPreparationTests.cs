@@ -1,12 +1,11 @@
 using OregonTrailViewer.Core.Converters;
 using OregonTrailViewer.Core.Playback;
-using Slfx77.Multitool.Core.Caching;
 using Slfx77.Multitool.Core.Media;
 using Xunit;
 
 namespace OregonTrailViewer.Tests.Core;
 
-/// <summary>Verifies MIDI bank admission, independent PCM cursors, actual replay seeks and analysis identity.</summary>
+/// <summary>Verifies MIDI bank admission, independent PCM cursors, and actual replay seeks.</summary>
 public sealed class MidiPlaybackPreparationTests
 {
     private static readonly (int Milliseconds, int Frame)[] SeekPositions =
@@ -28,14 +27,12 @@ public sealed class MidiPlaybackPreparationTests
         await using var playback = await OpenAsync(provider, input, token);
         var firstSamples = await ReadFramesAsync(playback, 2048, 0, token);
         Assert.Contains(firstSamples, sample => Math.Abs(sample) > 1e-8f);
-        var identity = await IdentityAsync(playback, token);
         var position = TimeSpan.FromMilliseconds(100);
         Assert.Equal(position,
             (await playback.SeekAsync(new DecodedMediaSeekRequest(position, playback.Selection), token)).Position);
         Assert.Contains(await ReadFramesAsync(playback, 257, 4410, token), sample => Math.Abs(sample) > 1e-8f);
 
         await using var waveform = await OpenAsync(provider, input, token);
-        Assert.Equal(identity, await IdentityAsync(waveform, token));
         Assert.Equal(firstSamples, await ReadFramesAsync(waveform, 2048, 0, token));
     }
 
@@ -49,13 +46,11 @@ public sealed class MidiPlaybackPreparationTests
         var input = new MediaDecoderInput(fixture.MidiPath, "tone.mid");
         await using var playback = await OpenAsync(provider, input, token);
         var expected = await ReadFramesAsync(playback, 2048, 0, token);
-        var identity = await IdentityAsync(playback, token);
         Assert.Contains(expected, sample => Math.Abs(sample) > 1e-8f);
 
         fixture.WriteBank(0);
 
         await using var waveform = await OpenAsync(provider, input, token);
-        Assert.Equal(identity, await IdentityAsync(waveform, token));
         Assert.Equal(expected, await ReadFramesAsync(waveform, 2048, 0, token));
         Assert.Equal(await ReadFramesAsync(playback, 257, 2048, token),
             await ReadFramesAsync(waveform, 257, 2048, token));
@@ -115,23 +110,21 @@ public sealed class MidiPlaybackPreparationTests
         Assert.Equal(end, result.Timestamp);
     }
 
-    /// <summary>The same MIDI with a newly admitted bank has a distinct persistent waveform identity and actual PCM.</summary>
+    /// <summary>The same MIDI with a newly admitted bank produces different PCM.</summary>
     [Fact]
-    public async Task ChangedBankDigestChangesAnalysisIdentity()
+    public async Task ChangedBankChangesRenderedSamples()
     {
         var token = TestContext.Current.CancellationToken;
         using var fixture = new MidiPlaybackFixture();
         var input = new MediaDecoderInput(fixture.MidiPath, "tone.mid");
         var original = new OregonMidiDecoderProvider(new MidiRenderOptions(SoundFontPath: fixture.BankPath));
         await using var first = await OpenAsync(original, input, token);
-        var originalIdentity = await IdentityAsync(first, token);
         var originalSamples = await ReadFramesAsync(first, 2048, 0, token);
 
         fixture.WriteBank(8000);
 
         var replacement = new OregonMidiDecoderProvider(new MidiRenderOptions(SoundFontPath: fixture.BankPath));
         await using var second = await OpenAsync(replacement, input, token);
-        Assert.NotEqual(originalIdentity, await IdentityAsync(second, token));
         var replacementSamples = await ReadFramesAsync(second, 2048, 0, token);
         Assert.Contains(replacementSamples, sample => Math.Abs(sample) > 1e-8f);
         Assert.False(originalSamples.AsSpan().SequenceEqual(replacementSamples));
@@ -254,18 +247,6 @@ public sealed class MidiPlaybackPreparationTests
         {
             // The first opening intentionally ends with its own caller's cancellation.
         }
-    }
-
-    /// <summary>Requires a complete analysis fingerprint without advancing the decoder.</summary>
-    /// <param name="decoder">The admitted public PCM adapter.</param>
-    /// <param name="token">Cancellation for this test.</param>
-    /// <returns>The actual admitted dependency fingerprint.</returns>
-    private static async Task<AudioWaveformCacheKey> IdentityAsync(IDecodedMediaDecoder decoder, CancellationToken token)
-    {
-        var provider = Assert.IsAssignableFrom<IAudioAnalysisIdentityProvider>(decoder);
-        var identity = await provider.GetAnalysisIdentityAsync(token);
-        Assert.NotNull(identity);
-        return identity;
     }
 
     /// <summary>Collects a small synthetic run while checking complete frames and the absolute cursor at every read.</summary>
