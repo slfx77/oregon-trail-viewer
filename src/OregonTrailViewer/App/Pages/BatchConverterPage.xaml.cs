@@ -152,6 +152,8 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
         SetCaption(BatchConvertButton, "Batch.Convert");
         SetLocalizedText(ReplaceExistingOutputsText, "Batch.ReplaceExistingOutputs");
         SetAccessibility(ReplaceExistingOutputsCheckBox, "Batch.ReplaceExistingOutputs", "Assets.ReplaceExistingOutputs");
+        SetAccessibility(FolderToggle, "Assets.ToggleFolders", "Assets.Folders.Toggle");
+        SetAccessibility(FolderTree, "Assets.Folders", "Assets.Folders");
         SetAccessibility(CancelConvertButton, "Batch.Cancel", "Assets.CancelConversion");
         SetAccessibility(BatchConvertButton, "Batch.Convert", "Assets.BatchConvert");
         SetAccessibility(FilesTree, "Assets.Tree", "Assets.Tree");
@@ -245,6 +247,11 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
         _disposed = true;
         _nativeMedia.Failed -= OnNativeMediaFailed;
         RetireSelection();
+        FolderTree.SelectionChanged -= FolderTree_SelectionChanged;
+        FolderPane.SizeChanged -= FolderPane_SizeChanged;
+        FolderToggle.Click -= FolderToggle_Click;
+        FolderTree.RootNodes.Clear();
+        _folderScope = null;
         Unloaded -= OnUnloaded;
         FilesTree.SelectionChanged -= FilesTree_SelectionChanged;
         BrowserFilters.SearchChanged -= OnSearchChanged;
@@ -460,6 +467,7 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
         _snapshot = snapshot;
         _scan = null;
         _focusedNode = null;
+        BuildFolderTree(null);
         ResetThumbnailSource();
         _browser.Clear();
         _treeNodes.Clear();
@@ -480,6 +488,7 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
         selection.Checks.Changed += OnChecksChanged;
         var scan = selection.Content.Scan;
         _scan = scan;
+        BuildFolderTree(scan.Root);
         PrepareThumbnailSource(selection);
         GameFolderPathText.Text = scan.RootPath;
         SetLocalizedText(SummaryText, "Assets.ConvertibleCount", CountConvertible(scan.Root));
@@ -559,12 +568,13 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
                 foreach (var child in source.Children.Where(_browser.IsVisible).OrderBy(node => node, comparer))
                     wrapper.Children.Add(_treeNodes[child]);
             }
-            var roots = _scan.Root.Kind == NodeKind.Folder ? _scan.Root.Children.AsEnumerable() : [_scan.Root];
+            var scope = _folderScope ?? _scan.Root;
+            var roots = scope.Kind == NodeKind.Folder ? scope.Children.AsEnumerable() : [scope];
             foreach (var root in roots.Where(_browser.IsVisible).OrderBy(node => node, comparer))
                 FilesTree.RootNodes.Add(_treeNodes[root]);
-            if (_focusedNode is not null && _browser.IsVisible(_focusedNode))
-                FilesTree.SelectedNode = _treeNodes[_focusedNode];
             ApplyThumbnailProjection();
+            if (_focusedNode is not null && _displayedAssets.Contains(_focusedNode))
+                FilesTree.SelectedNode = _treeNodes[_focusedNode];
         }
         finally
         {
