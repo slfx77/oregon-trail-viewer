@@ -6,41 +6,16 @@ using Slfx77.Multitool.Core.IO;
 
 namespace OregonTrailViewer.Core.Playback;
 
-/// <summary>Owns one privately parsed MIDI bank and the hashes of its captured original and SoundFont bytes.</summary>
+/// <summary>Loads a privately parsed MIDI bank for independent synthesizers.</summary>
 /// <remarks>
 /// Encoded capture uses Shared's bounded temporary snapshot and closes the original file before parsing.
-/// Converted SoundFont bytes are written and hashed sequentially into a second temporary snapshot.
+/// Converted SoundFont bytes are written sequentially into a second temporary snapshot.
 /// SoundFont parsing owns its decoded data; DLS sample payloads and conversion still allocate complete sample representations.
 /// Consumers share the private bank between fresh synthesizers, never a synthesizer's mutable playback state.
 /// </remarks>
-internal sealed class MidiSoundBank
+internal static class MidiSoundBank
 {
     private const long MaximumSoundFontBytes = (long)uint.MaxValue + 8;
-
-    /// <summary>Retains parsed data after encoded inputs have been closed.</summary>
-    /// <param name="bank">The private parsed SoundFont shared by independent synthesizers.</param>
-    /// <param name="originalHash">The lowercase SHA-256 of the exact admitted file.</param>
-    /// <param name="soundFontHash">The lowercase SHA-256 of the SoundFont passed to the parser.</param>
-    /// <param name="isDls">Whether the admitted original required DLS conversion.</param>
-    private MidiSoundBank(SoundFont bank, string originalHash, string soundFontHash, bool isDls)
-    {
-        Bank = bank;
-        OriginalHash = originalHash;
-        SoundFontHash = soundFontHash;
-        IsDls = isDls;
-    }
-
-    /// <summary>Gets the privately owned bank for creating independent synthesis cursors.</summary>
-    internal SoundFont Bank { get; }
-
-    /// <summary>Gets the lowercase SHA-256 of the original captured SF2 or DLS bytes.</summary>
-    internal string OriginalHash { get; }
-
-    /// <summary>Gets the lowercase SHA-256 of the parsed original or converted SF2 bytes.</summary>
-    internal string SoundFontHash { get; }
-
-    /// <summary>Gets whether the caller explicitly selected a DLS bank.</summary>
-    internal bool IsDls { get; }
 
     /// <summary>Preserves the existing mutually exclusive explicit-bank option contract.</summary>
     /// <param name="options">The caller's unchanged SF2, DLS or Windows-default selection.</param>
@@ -57,12 +32,12 @@ internal sealed class MidiSoundBank
     /// <param name="options">One explicit bank or the original Windows default policy.</param>
     /// <param name="maximumBytes">The caller's encoded-file admission limit, independent of decoded allocations.</param>
     /// <param name="cancellationToken">Cancels copying, conversion and parser reads, with checks around synchronous parsing.</param>
-    /// <returns>Private parsed data and content hashes after encoded storage retires.</returns>
+    /// <returns>The private parsed SoundFont after encoded storage retires.</returns>
     /// <exception cref="ArgumentOutOfRangeException">The encoded-file limit is negative.</exception>
     /// <exception cref="InvalidOperationException">No bank was supplied outside Windows.</exception>
     /// <exception cref="OperationCanceledException">The caller canceled admission or parsing.</exception>
     /// <remarks>Independent cleanup failures retain their original owner under the existing resource/snapshot failure-data keys.</remarks>
-    internal static MidiSoundBank Load(MidiRenderOptions options, long maximumBytes, CancellationToken cancellationToken)
+    internal static SoundFont Load(MidiRenderOptions options, long maximumBytes, CancellationToken cancellationToken)
     {
         ValidateOptions(options);
         ArgumentOutOfRangeException.ThrowIfNegative(maximumBytes);
@@ -136,14 +111,13 @@ internal sealed class MidiSoundBank
     /// <param name="snapshot">The private original bytes, retained until this method finishes.</param>
     /// <param name="isDls">Whether the existing DLS-to-SF2 conversion is required.</param>
     /// <param name="token">Cancellation for borrowed reads, conversion writes and synchronous parser boundaries.</param>
-    /// <returns>A parsed bank with original and derived content fingerprints.</returns>
-    private static MidiSoundBank Parse(SeekableInputSnapshot snapshot, bool isDls, CancellationToken token)
+    /// <returns>The parsed SoundFont.</returns>
+    private static SoundFont Parse(SeekableInputSnapshot snapshot, bool isDls, CancellationToken token)
     {
         using var source = new BorrowedReadOnlyRangeStream(snapshot.Stream, 0, snapshot.Length, token);
         if (!isDls)
         {
-            var bank = ReadSoundFont(source, token);
-            return new MidiSoundBank(bank, snapshot.Sha256, snapshot.Sha256, false);
+            return ReadSoundFont(source, token);
         }
         var dls = DownloadableSounds.Parse(source, token);
         token.ThrowIfCancellationRequested();
@@ -158,7 +132,7 @@ internal sealed class MidiSoundBank
             }
             converted.Dispose();
             token.ThrowIfCancellationRequested();
-            return new MidiSoundBank(convertedBank, snapshot.Sha256, converted.Sha256, true);
+            return convertedBank;
         }
         catch (Exception failure)
         {
