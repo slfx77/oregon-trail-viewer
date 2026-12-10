@@ -1,5 +1,10 @@
 {
   "Application.Title": "Oregon Trail Viewer",
+  "KeyboardShortcuts.Title": "Keyboard shortcuts",
+  "KeyboardShortcuts.Hint": "Keyboard shortcuts (F1)",
+  "KeyboardShortcuts.Open": "Show keyboard shortcuts",
+  "KeyboardShortcuts.OriginalBytes": "Original bytes in Data",
+  "KeyboardShortcuts.Close": "Close",
   "Assets.Categories": "Categories",
   "Assets.CategoriesDescription": "Select All uses checked categories. Changing a category updates its asset selections.",
   "Assets.CategoriesAutomationName": "Batch selection categories",
