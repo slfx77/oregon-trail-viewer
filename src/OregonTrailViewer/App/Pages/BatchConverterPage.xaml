@@ -129,7 +129,19 @@
             </Grid>
         </Border>
 
-        <layout:BrowserWorkspace Grid.Row="3" x:Name="PreviewPanels"
+        <SplitView Grid.Row="3" x:Name="FolderPane" OpenPaneLength="224"
+                   DisplayMode="Overlay" SizeChanged="FolderPane_SizeChanged">
+            <SplitView.Pane>
+                <controls:TreeView x:Name="FolderTree" SelectionMode="Single"
+                                   SelectionChanged="FolderTree_SelectionChanged">
+                    <controls:TreeView.ItemTemplate>
+                        <DataTemplate>
+                            <TextBlock Text="{Binding Content.DisplayName}" TextTrimming="CharacterEllipsis" />
+                        </DataTemplate>
+                    </controls:TreeView.ItemTemplate>
+                </controls:TreeView>
+            </SplitView.Pane>
+            <layout:BrowserWorkspace x:Name="PreviewPanels"
                                  HasInspector="False"
                                  InitialBrowserWidth="520" BrowserMinimumWidth="280"
                                  PreviewMinimumWidth="420"
@@ -142,12 +154,23 @@
                         <RowDefinition Height="*" />
                     </Grid.RowDefinitions>
 
-                    <browsing:BrowserFilterToolbar x:Name="BrowserFilters" Margin="0,0,0,8"
-                                                   AutomationProperties.AutomationId="Assets.SearchToolbar">
-                        <browsing:BrowserFilterToolbar.Filters>
-                            <browsing:BrowserTypeFilterControl x:Name="VisibilityFilters" />
-                        </browsing:BrowserFilterToolbar.Filters>
-                    </browsing:BrowserFilterToolbar>
+                    <Grid Margin="0,0,0,8" ColumnSpacing="8">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <ToggleButton x:Name="FolderToggle" IsEnabled="False" VerticalAlignment="Bottom"
+                                      IsChecked="{x:Bind FolderPane.IsPaneOpen, Mode=OneWay}"
+                                      Click="FolderToggle_Click">
+                            <FontIcon Glyph="&#xE8B7;" FontSize="16" />
+                        </ToggleButton>
+                        <browsing:BrowserFilterToolbar x:Name="BrowserFilters" Grid.Column="1"
+                                                       AutomationProperties.AutomationId="Assets.SearchToolbar">
+                            <browsing:BrowserFilterToolbar.Filters>
+                                <browsing:BrowserTypeFilterControl x:Name="VisibilityFilters" />
+                            </browsing:BrowserFilterToolbar.Filters>
+                        </browsing:BrowserFilterToolbar>
+                    </Grid>
 
                     <Grid x:Name="TreeTable" Grid.Row="1" Grid.RowSpan="2" MinWidth="0">
                         <Grid.RowDefinitions>
@@ -337,7 +360,8 @@
                         TextWrapping="Wrap" />
                 </Grid>
             </layout:BrowserWorkspace.PreviewContent>
-        </layout:BrowserWorkspace>
+            </layout:BrowserWorkspace>
+        </SplitView>
 
         <Grid Grid.Row="4" Margin="0,8,0,0" RowSpacing="4">
             <Grid.RowDefinitions>

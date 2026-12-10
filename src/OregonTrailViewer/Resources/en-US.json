@@ -61,6 +61,8 @@
   "Assets.DurationUnknown": "Duration unknown",
   "Assets.ResourceLanguage": "Resource language",
   "Assets.ThumbnailDeclined": "Thumbnail unavailable: {0}",
+  "Assets.Folders": "File tree",
+  "Assets.ToggleFolders": "Toggle file tree",
   "Preview.Title": "Preview",
   "Preview.Empty": "Select a bitmap, audio file, or text resource to preview",
   "Preview.Id": "ID",
