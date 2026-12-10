@@ -72,7 +72,7 @@ internal sealed class MidiSynthesisInput
     /// <param name="bank">The privately parsed sound bank.</param>
     /// <param name="token">Cancellation checked around synchronous parsing.</param>
     /// <returns>Parsed content for independent MIDI cursors.</returns>
-    private static MidiSynthesisInput Parse(Stream input, long length, MidiSoundBank bank,
+    private static MidiSynthesisInput Parse(Stream input, long length, SoundFont bank,
         CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
@@ -81,6 +81,6 @@ internal sealed class MidiSynthesisInput
         using var buffered = new BufferedStream(midiStream, 65536);
         var midi = new MidiFile(buffered);
         token.ThrowIfCancellationRequested();
-        return new MidiSynthesisInput(bank.Bank, midi);
+        return new MidiSynthesisInput(bank, midi);
     }
 }

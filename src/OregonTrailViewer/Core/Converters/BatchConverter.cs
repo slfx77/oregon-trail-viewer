@@ -281,7 +281,7 @@ public sealed class BatchConverter
     {
         token.ThrowIfCancellationRequested();
         if (!items.Any(node => node.Kind == NodeKind.LooseMid)) return null;
-        var bank = new Lazy<SoundFont>(() => MidiSoundBank.Load(options, long.MaxValue, token).Bank);
+        var bank = new Lazy<SoundFont>(() => MidiSoundBank.Load(options, long.MaxValue, token));
         try { _ = bank.Value; }
         catch (Exception error) when (error is not OperationCanceledException && !ResourceContainer.HasPendingRetirement(error))
         {

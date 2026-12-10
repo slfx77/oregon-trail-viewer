@@ -22,7 +22,7 @@ public static class MidiToWavConverter
     /// <returns>The original single-item conversion result.</returns>
     internal static ConversionResult Convert(ScanNode node, string outputRoot, SoundFontCache cache) =>
         ConvertCore(node, outputRoot,
-            () => MidiSoundBank.Load(new MidiRenderOptions(SoundFontPath: cache.GetOrCreate()), long.MaxValue, default).Bank, default);
+            () => MidiSoundBank.Load(new MidiRenderOptions(SoundFontPath: cache.GetOrCreate()), long.MaxValue, default), default);
 
     /// <summary>Renders with an explicit SF2 or DLS bank; cancellation leaves no incomplete WAV.</summary>
     public static ConversionResult Convert(ScanNode node, string outputRoot, MidiRenderOptions options,
@@ -30,7 +30,7 @@ public static class MidiToWavConverter
     {
         MidiSoundBank.ValidateOptions(options);
         return ConvertCore(node, outputRoot,
-            () => MidiSoundBank.Load(options, long.MaxValue, cancellationToken).Bank, cancellationToken);
+            () => MidiSoundBank.Load(options, long.MaxValue, cancellationToken), cancellationToken);
     }
 
     /// <summary>Renders one MIDI with an execution-owned bank and an independent synthesizer.</summary>
