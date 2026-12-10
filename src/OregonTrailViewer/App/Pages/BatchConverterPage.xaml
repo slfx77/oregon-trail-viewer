@@ -129,11 +129,9 @@
             </Grid>
         </Border>
 
-        <SplitView Grid.Row="3" x:Name="FolderPane" OpenPaneLength="224"
-                   DisplayMode="Overlay" SizeChanged="FolderPane_SizeChanged">
+        <SplitView Grid.Row="3" x:Name="FolderPane" OpenPaneLength="224" DisplayMode="Overlay">
             <SplitView.Pane>
-                <controls:TreeView x:Name="FolderTree" SelectionMode="Single"
-                                   SelectionChanged="FolderTree_SelectionChanged">
+                <controls:TreeView x:Name="FolderTree" SelectionMode="Single">
                     <controls:TreeView.ItemTemplate>
                         <DataTemplate>
                             <TextBlock Text="{Binding Content.DisplayName}" TextTrimming="CharacterEllipsis" />
@@ -160,8 +158,7 @@
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
                         <ToggleButton x:Name="FolderToggle" IsEnabled="False" VerticalAlignment="Bottom"
-                                      IsChecked="{x:Bind FolderPane.IsPaneOpen, Mode=OneWay}"
-                                      Click="FolderToggle_Click">
+                                      IsChecked="{x:Bind FolderPane.IsPaneOpen, Mode=OneWay}">
                             <FontIcon Glyph="&#xE8B7;" FontSize="16" />
                         </ToggleButton>
                         <browsing:BrowserFilterToolbar x:Name="BrowserFilters" Grid.Column="1"
