@@ -35,8 +35,6 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
     private bool IsWindowClosing => _disposed || _isWindowClosing?.Invoke() == true;
     private readonly NativeMediaSession _nativeMedia;
     private readonly DecodedMediaProviderChain _waveDecoders = OregonAudioDecoderProviders.ForWave();
-    private readonly MediaWaveformCacheOptions? _waveformCache =
-        MediaWaveformCacheOptions.ForApplication(ViewerPreferences.ApplicationId);
 
     private ScanResult? _scan;
     private BrowserSnapshot? _snapshot;
@@ -1093,8 +1091,8 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
             var decoders = isMidi ? OregonAudioDecoderProviders.ForMidi(midiOptions) : _waveDecoders;
             // A file codec cannot honor a caller-selected synthesis bank. Keep the native player but supply its PCM.
             if (isMidi && (midiOptions.SoundFontPath is not null || midiOptions.DlsPath is not null))
-                return await WindowsFirstMediaInput.CreateDecodedAsync(input, owner, decoders, _waveformCache, cancellationToken);
-            return await WindowsFirstMediaInput.CreateAsync(input, owner, decoders, _waveformCache, cancellationToken);
+                return await WindowsFirstMediaInput.CreateDecodedAsync(input, owner, decoders, cancellationToken);
+            return await WindowsFirstMediaInput.CreateAsync(input, owner, decoders, cancellationToken);
         }
         catch (Exception failure)
         {

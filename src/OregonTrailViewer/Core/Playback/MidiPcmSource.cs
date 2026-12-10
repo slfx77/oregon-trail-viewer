@@ -1,16 +1,14 @@
 using MeltySynth;
-using Slfx77.Multitool.Core.Caching;
 using Slfx77.Multitool.Core.Media;
 
 namespace OregonTrailViewer.Core.Playback;
 
 /// <summary>Adapts an exclusively positioned MeltySynth renderer to bounded normalized stereo PCM.</summary>
 /// <remarks>Callers serialize reads. The managed renderer owns no native handles; parsed MIDI and bank data remain shared and immutable.</remarks>
-internal sealed class MidiPcmSource : IAudioSource, IAudioAnalysisIdentityProvider
+internal sealed class MidiPcmSource : IAudioSource
 {
     internal const int BlockFrames = 4096;
     private readonly IAudioRenderer _renderer;
-    private readonly AudioWaveformCacheKey? _identity;
     private readonly float[] _left = new float[BlockFrames];
     private readonly float[] _right = new float[BlockFrames];
     private long _position;
@@ -19,14 +17,12 @@ internal sealed class MidiPcmSource : IAudioSource, IAudioAnalysisIdentityProvid
     /// <summary>Owns one renderer positioned at zero, without adding a release tail or changing synthesizer defaults.</summary>
     /// <param name="renderer">An independent renderer that no other cursor advances.</param>
     /// <param name="frames">The exact nonnegative source extent, excluding a synthetic release tail.</param>
-    /// <param name="identity">Actual bank, MIDI, renderer and settings identity; null disables persisted analysis.</param>
-    internal MidiPcmSource(IAudioRenderer renderer, long frames, AudioWaveformCacheKey? identity = null)
+    internal MidiPcmSource(IAudioRenderer renderer, long frames)
     {
         ArgumentNullException.ThrowIfNull(renderer);
         ArgumentOutOfRangeException.ThrowIfNegative(frames);
         _renderer = renderer;
         FrameCount = frames;
-        _identity = identity;
     }
 
     /// <summary>The application's established synthesis rate.</summary>
@@ -57,14 +53,6 @@ internal sealed class MidiPcmSource : IAudioSource, IAudioAnalysisIdentityProvid
         }
         _position += frames;
         return ValueTask.FromResult(frames * Channels);
-    }
-
-    /// <summary>Returns admitted content and synthesis identity without advancing the renderer.</summary>
-    public ValueTask<AudioWaveformCacheKey?> GetAnalysisIdentityAsync(CancellationToken cancellationToken = default)
-    {
-        ObjectDisposedException.ThrowIf(_disposed, this);
-        cancellationToken.ThrowIfCancellationRequested();
-        return ValueTask.FromResult(_identity);
     }
 
     /// <summary>Rejects further rendering; the managed synthesizer has no external resource to drain.</summary>
