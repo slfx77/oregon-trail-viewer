@@ -117,7 +117,10 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         Title = _displayLanguage.GetString("Application.Title");
         ApplicationFrame.Title = Title;
         ShellHost.Children.Remove(BatchConverterPageContent);
-        var shell = new ExploreShell();
+        var workspace = new Grid();
+        workspace.Children.Add(_catalogData.View);
+        workspace.Children.Add(BatchConverterPageContent);
+        var shell = new ExploreShell { WorkspaceContent = workspace };
         _shell = shell;
         shell.RegisterPane(new ExplorePaneRegistration("Catalog", () => _catalogData.View,
             _catalogData.SetPresentationActive));
