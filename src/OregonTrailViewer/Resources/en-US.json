@@ -108,6 +108,7 @@
   "Batch.ProgressAutomationName": "Conversion progress",
   "Data.Catalog": "Source assets",
   "Data.Dialog.None": "This source has no Win32 dialog templates.",
+  "Data.Layout.GuideBookAbsent": "This source does not contain the complete Win32 Guide Book.",
   "Data.Dialog.Template": "Dialog template",
   "Data.Dialog.Invalid": "This dialog template could not be read.",
   "Data.Dialog.Controls": "Controls",
