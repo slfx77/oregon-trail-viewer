@@ -212,23 +212,37 @@ public sealed class SelectedResourceCaptureTests
         Assert.Equal(13, input.Position);
     }
 
-    /// <summary>Named NE metadata remains visible but selected opening retains its original unsupported-identity failure.</summary>
-    [Fact]
-    public void NeNamedSelectionRemainsUnsupported()
+    /// <summary>Both named NE identities resolve the sector-rounded original bytes through each reader.</summary>
+    /// <param name="namedType">Whether the original type and name are both strings.</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void NeNamedSelectionPreservesOriginalBytes(bool namedType)
     {
         var bytes = NeFixtures.BuildMinimalNe(4,
             [new NeFixtures.ResourceSpec(10, 7, English), new NeFixtures.ResourceSpec(10, 8, German)]);
         Fixture.U16(bytes, 0x90, 0x24);
         ReadOnlySpan<byte> name = [4, (byte)'N', (byte)'A', (byte)'M', (byte)'E'];
         name.CopyTo(bytes.AsSpan(0xA4));
+        if (namedType)
+        {
+            Fixture.U16(bytes, 0x82, 0x2A);
+            ReadOnlySpan<byte> type = [4, (byte)'T', (byte)'Y', (byte)'P', (byte)'E'];
+            type.CopyTo(bytes.AsSpan(0xAA));
+        }
         using var module = NeResources.NeModule.Parse(bytes, "named-ne", TestContext.Current.CancellationToken);
         var named = Assert.Single(module.EnumerateResources(), entry => entry.Name.IsName);
         Assert.Equal("NAME", named.Name.Name);
+        Assert.Equal(namedType ? ResourceId.FromName("TYPE") : ResourceId.FromId(10), named.Type);
+        var expected = new byte[16];
+        English.CopyTo(expected, 0);
+        IResourceContainer reader = module;
+        Assert.Equal(16u, reader.GetResourceSize(named));
+        Assert.Equal(expected, reader.LoadResourceBytesById(named));
+        Assert.Equal(expected[..2], reader.LoadResourcePreview(named, 2));
         using var input = new MemoryStream(bytes, writable: false) { Position = 7 };
-        Assert.Throws<NotSupportedException>(() =>
-        {
-            using var selected = Open(input, "NE", named, TestContext.Current.CancellationToken);
-        });
+        using var selected = Open(input, "NE", named, TestContext.Current.CancellationToken);
+        AssertBytes(selected, expected);
         Assert.Equal(7, input.Position);
         Assert.True(input.CanRead);
     }

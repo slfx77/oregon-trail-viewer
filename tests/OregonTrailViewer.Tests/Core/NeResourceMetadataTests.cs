@@ -55,7 +55,8 @@ public sealed class NeResourceMetadataTests
         Assert.Equal(module.EnumerateResources(), metadata.Select(row => row.Entry));
         Assert.Equal(48u, module.GetResourceSize(10, 7)); // Numeric lookup keeps the last occurrence.
         Assert.Throws<InvalidDataException>(() => module.LoadResource(10, 7));
-        Assert.Throws<NotSupportedException>(() => module.LoadResourceBytesById(metadata[2].Entry));
+        Assert.Throws<InvalidDataException>(() => module.GetResourceSize(metadata[2].Entry));
+        Assert.Throws<InvalidDataException>(() => module.LoadResourceBytesById(metadata[2].Entry));
         Assert.Equal(13, input.Position);
         Assert.True(input.CanRead);
     }
