@@ -128,11 +128,7 @@ internal sealed class DialogRecordsPage(LocalizationController localization, Fun
         {
             Detail = book.Module,
             Count = nodes.Length,
-            LoadChildrenAsync = token =>
-            {
-                token.ThrowIfCancellationRequested();
-                return ValueTask.FromResult<IReadOnlyList<RecordNode>>(nodes);
-            }
+            KnownChildren = nodes
         };
     }
 
