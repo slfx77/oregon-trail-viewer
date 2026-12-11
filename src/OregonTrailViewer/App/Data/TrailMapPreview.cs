@@ -38,6 +38,7 @@ internal sealed class TrailMapPreview : IAsyncDisposable
     private TrailMapSource? _source;
     private WorldEntry? _entry;
     private TrailRouteStop? _nextStop;
+    private TrailRouteStop? _huntStop;
     private int _miles;
     private bool _updatingStops;
 
@@ -84,6 +85,7 @@ internal sealed class TrailMapPreview : IAsyncDisposable
         _source = source;
         _entry = entry;
         _nextStop = null;
+        _huntStop = null;
         _miles = 0;
         _mode.SelectedIndex = 0;
         SetStops([]);
@@ -92,12 +94,17 @@ internal sealed class TrailMapPreview : IAsyncDisposable
         View.Visibility = entry is null ? Visibility.Collapsed : Visibility.Visible;
     }
 
-    internal void SetDistance(int miles, TrailRouteStop? nextStop)
+    internal void SetDistance(int miles, TrailRouteStop? nextStop, TrailRouteStop? huntStop)
     {
-        if (_miles == miles && ReferenceEquals(_nextStop, nextStop)) return;
+        if (_miles == miles && ReferenceEquals(_nextStop, nextStop) && ReferenceEquals(_huntStop, huntStop)) return;
+        var huntChanged = !ReferenceEquals(_huntStop, huntStop)
+            || huntStop is { Id: <= 2 }
+            && (_miles <= TrailHuntBackdrop.OpeningMileLimit) != (miles <= TrailHuntBackdrop.OpeningMileLimit);
         _miles = miles;
         _nextStop = nextStop;
-        if (_mode.SelectedIndex == (int)Detail.Travel) _ = RefreshAsync();
+        _huntStop = huntStop;
+        if (_mode.SelectedIndex == (int)Detail.Travel || (_mode.SelectedIndex == (int)Detail.Hunting && huntChanged))
+            _ = RefreshAsync();
     }
 
     internal void SelectStop(TrailRouteStop stop)
@@ -173,6 +180,7 @@ internal sealed class TrailMapPreview : IAsyncDisposable
             Detail.Travel => _nextStop,
             Detail.Landmark => _landmark.SelectedItem as TrailRouteStop,
             Detail.Crossing => _crossing.SelectedItem as TrailRouteStop,
+            Detail.Hunting => _huntStop,
             _ => null
         };
         SetControlVisibility(detail);
@@ -245,7 +253,8 @@ internal sealed class TrailMapPreview : IAsyncDisposable
         _time.Visibility = detail == Detail.Travel ? Visibility.Visible : Visibility.Collapsed;
         _landmark.Visibility = detail == Detail.Landmark ? Visibility.Visible : Visibility.Collapsed;
         _crossing.Visibility = detail == Detail.Crossing ? Visibility.Visible : Visibility.Collapsed;
-        _weather.Visibility = detail is Detail.Travel or Detail.Landmark or Detail.Crossing ? Visibility.Visible : Visibility.Collapsed;
+        _weather.Visibility = detail is Detail.Travel or Detail.Landmark or Detail.Crossing or Detail.Hunting
+            ? Visibility.Visible : Visibility.Collapsed;
         _ford.Visibility = detail == Detail.Crossing ? Visibility.Visible : Visibility.Collapsed;
     }
 
@@ -253,6 +262,7 @@ internal sealed class TrailMapPreview : IAsyncDisposable
         TrailRouteStop? stop, int miles, int weather, bool night, int crossingMode, CancellationToken token)
     {
         var images = new List<DecodedImage>();
+        var snow = weather is 5 or 6 or 8;
         if (detail == Detail.Travel && source.FindArtwork(entry, 0x3B2E, "travel_") is { } background &&
             source.FindArtwork(entry, 0x3B2F, "travel_") is { } foreground &&
             source.FindArtwork(entry, 0x3AFE + miles / 10 % 5, "travel_frame_") is { } wagon)
@@ -263,7 +273,7 @@ internal sealed class TrailMapPreview : IAsyncDisposable
         }
         if (detail is Detail.Travel or Detail.Landmark or Detail.Crossing && stop is not null)
         {
-            var variant = weather is 5 or 6 or 8 ? 4 : 0;
+            var variant = snow ? 4 : 0;
             Add(stop.Illustrations[variant + (weather == 0 ? 0 : 1)], "location_");
         }
         if (detail == Detail.Crossing)
@@ -273,7 +283,12 @@ internal sealed class TrailMapPreview : IAsyncDisposable
         }
         if (detail == Detail.Hunting)
         {
-            Add(0x4B00, "hunt_bg_");
+            foreach (var id in TrailHuntBackdrop.ResourceCandidates(stop, miles, snow))
+            {
+                if (source.FindArtwork(entry, id, "hunt_bg_") is not { } backdrop) continue;
+                images.Add(TrailMapArt.DecodeMap(backdrop, token));
+                break;
+            }
             foreach (var id in new[] { 0x07D3, 0x07D5, 0x07D0, 0x07D4 })
             {
                 if (source.FindArtwork(entry, id, "hunt_target_") is { } hunt) images.Add(TrailMapArt.DecodeHuntTarget(hunt, token));

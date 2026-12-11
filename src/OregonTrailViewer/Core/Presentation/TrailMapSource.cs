@@ -46,9 +46,15 @@ internal sealed class TrailMapSource : IWorldDocumentSource
     internal TrailRouteStop? GetStop(WorldEntry entry, ulong markerId) =>
         _stops.GetValueOrDefault(entry)?.GetValueOrDefault((int)(markerId & 0xFFFF));
 
-    internal TrailRouteStop? UpcomingStop(WorldEntry entry, MapLayer layer, int miles) =>
-        _routes.GetValueOrDefault(entry)?.FirstOrDefault(route => ReferenceEquals(route.Layer, layer))?.Visits
-            .FirstOrDefault(visit => visit.Miles > miles).Stop;
+    internal (TrailRouteStop? NextStop, TrailRouteStop? HuntStop) RouteProgress(WorldEntry entry, MapLayer layer, int miles)
+    {
+        var route = _routes.GetValueOrDefault(entry)?.FirstOrDefault(candidate => ReferenceEquals(candidate.Layer, layer));
+        if (route is null) return default;
+
+        // The active route descriptor during a leg is the destination. At the end, keep the final region.
+        var next = route.Visits.FirstOrDefault(visit => visit.Miles > miles).Stop;
+        return (next, next ?? route.Visits.LastOrDefault().Stop);
+    }
 
     internal IReadOnlyList<TrailRouteStop> PreviewStops(WorldEntry entry, MapLayer? layer)
     {

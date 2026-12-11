@@ -174,9 +174,9 @@ internal sealed class TrailMapsPane
     private void UpdateTravelPosition()
     {
         var miles = (int)_distance.Value;
-        var next = _host.CurrentEntry is { } entry && VisibleRoute is { } route
-            ? _source?.UpcomingStop(entry, route, miles) : null;
-        _detail.SetDistance(miles, next);
+        var progress = _host.CurrentEntry is { } entry && VisibleRoute is { } route
+            ? _source?.RouteProgress(entry, route, miles) : null;
+        _detail.SetDistance(miles, progress?.NextStop, progress?.HuntStop);
     }
 
     private void PlaceProgress()
