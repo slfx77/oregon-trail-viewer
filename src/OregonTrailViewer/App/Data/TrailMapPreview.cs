@@ -1,6 +1,7 @@
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Media.Imaging;
 using OregonTrailViewer.Core.Presentation;
 using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Concurrency;
@@ -14,6 +15,10 @@ namespace OregonTrailViewer.Data;
 /// <summary>Shows one optional trail preview at a time and retires its reads on source replacement.</summary>
 internal sealed class TrailMapPreview : IAsyncDisposable
 {
+    private const double PictureMaxWidth = 300;
+    private const double PictureMaxHeight = 112;
+    private const double MinimumHuntingScale = 0.6;
+
     private enum Detail { Map, Travel, Landmark, Crossing, Hunting }
     private readonly WindowWorkflowServices _window;
     private readonly LatestOnlyJob _load = new(1);
@@ -28,6 +33,7 @@ internal sealed class TrailMapPreview : IAsyncDisposable
         VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.Wrap, Visibility = Visibility.Collapsed
     };
     private readonly StackPanel _pictures = new() { Orientation = Orientation.Horizontal, Spacing = 8 };
+    private readonly ScrollViewer _pictureStrip;
     private BrowserSnapshot? _snapshot;
     private TrailMapSource? _source;
     private WorldEntry? _entry;
@@ -53,14 +59,19 @@ internal sealed class TrailMapPreview : IAsyncDisposable
             Spacing = 8,
             Children = { _time, _landmark, _crossing, _weather, _ford }
         });
-        View.Children.Add(new ScrollViewer
+        _pictureStrip = new ScrollViewer
         {
             Content = _pictures,
             HorizontalScrollMode = ScrollMode.Auto,
             HorizontalScrollBarVisibility = ScrollBarVisibility.Auto,
             VerticalScrollMode = ScrollMode.Disabled,
             VerticalScrollBarVisibility = ScrollBarVisibility.Disabled
-        });
+        };
+        _pictureStrip.SizeChanged += (_, args) =>
+        {
+            if (args.NewSize.Width != args.PreviousSize.Width) FitHuntingPictures();
+        };
+        View.Children.Add(_pictureStrip);
         SetControlVisibility(Detail.Map);
     }
 
@@ -196,15 +207,36 @@ internal sealed class TrailMapPreview : IAsyncDisposable
                     _pictures.Children.Add(new Image
                     {
                         Source = BitmapHelper.CreateFromRgba(image.Width, image.Height, image.Pixels.Span),
-                        MaxWidth = 300,
-                        MaxHeight = 112
+                        MaxWidth = PictureMaxWidth,
+                        MaxHeight = PictureMaxHeight
                     });
                 }
+
+                FitHuntingPictures();
             }, snapshot.CancellationToken);
         }
         catch (Exception failure)
         {
             if (ReferenceEquals(_snapshot, snapshot)) _window.ReportFailure(nameof(TrailMapPreview), failure);
+        }
+    }
+
+    private void FitHuntingPictures()
+    {
+        if (_mode.SelectedIndex != (int)Detail.Hunting || _pictures.Children.Count == 0 || _pictureStrip.ActualWidth <= 0)
+            return;
+
+        var pictures = _pictures.Children.OfType<Image>().ToArray();
+        var fullWidth = pictures.Sum(static picture => picture.Source is BitmapSource { PixelHeight: > 0 } bitmap
+            ? Math.Min(PictureMaxWidth, PictureMaxHeight * bitmap.PixelWidth / bitmap.PixelHeight)
+            : PictureMaxWidth);
+        // Leave one DIP per image for layout rounding. Keep the strip scrollable below the readable scale.
+        var space = _pictures.Spacing * (pictures.Length - 1) + pictures.Length;
+        var scale = Math.Clamp((_pictureStrip.ActualWidth - space) / fullWidth, MinimumHuntingScale, 1);
+        foreach (var picture in pictures)
+        {
+            picture.MaxWidth = PictureMaxWidth * scale;
+            picture.MaxHeight = PictureMaxHeight * scale;
         }
     }
 
