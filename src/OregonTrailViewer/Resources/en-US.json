@@ -151,6 +151,8 @@
   "Data.GuideBook.Source": "Source",
   "Data.GuideBook.ViewInLayouts": "View in Layouts",
   "Data.Layout.GuideBookAbsent": "This source does not contain the complete Win32 Guide Book.",
+  "Data.Reports.Empty": "This source has no assets to report.",
+  "Data.Reports.Exported": "Exported {0} reports to {1}.",
   "Data.Dialog.Template": "Dialog template",
   "Data.Dialog.Invalid": "This dialog template could not be read.",
   "Data.Dialog.Controls": "Controls",
