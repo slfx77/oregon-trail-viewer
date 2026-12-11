@@ -117,18 +117,18 @@ public static class NeResources
     {
         private readonly ResourcePayloadStore _payloads;
         private readonly long _sourceLength;
-        private readonly Dictionary<(ushort Type, ushort Name), NeResource> _index;
+        private readonly Dictionary<(ResourceId Type, ResourceId Name), NeResource> _index;
         private readonly IReadOnlyList<ResourceEntry> _entries;
 
         /// <summary>Accepts the completed payload capture and the parser's original resource identities.</summary>
         /// <param name="payloads">The immutable payload owner transferred to this module.</param>
         /// <param name="sourceLength">The original file extent used for deferred resource-overrun diagnostics.</param>
-        /// <param name="index">The last numeric occurrence of each resource identity.</param>
-        /// <param name="entries">All enumerated occurrences, including unsupported named resources.</param>
+        /// <param name="index">The last occurrence of each numeric or named resource identity.</param>
+        /// <param name="entries">All enumerated occurrences, including named resources and duplicates.</param>
         private NeModule(
             ResourcePayloadStore payloads,
             long sourceLength,
-            Dictionary<(ushort Type, ushort Name), NeResource> index,
+            Dictionary<(ResourceId Type, ResourceId Name), NeResource> index,
             IReadOnlyList<ResourceEntry> entries)
         {
             _payloads = payloads;
@@ -155,8 +155,7 @@ public static class NeResources
         /// <exception cref="InvalidDataException">The requested resource extends beyond the original file.</exception>
         public byte[] LoadResource(ushort typeId, ushort nameId)
         {
-            var res = FindResource(_index, typeId, nameId);
-            return CopyResourceBytes(res, (int)res.Length);
+            return LoadResourceBytesById(new ResourceEntry(ResourceId.FromId(typeId), ResourceId.FromId(nameId)));
         }
 
         /// <summary>Returns the declared sector-rounded size without reading or validating the payload.</summary>
@@ -165,7 +164,17 @@ public static class NeResources
         /// <returns>The indexed size, or zero when the identity is missing.</returns>
         public uint GetResourceSize(ushort typeId, ushort nameId)
         {
-            return _index.TryGetValue((typeId, nameId), out var res) ? res.Length : 0u;
+            return _index.TryGetValue((ResourceId.FromId(typeId), ResourceId.FromId(nameId)), out var res) ? res.Length : 0u;
+        }
+
+        /// <summary>Validates the declared size of an exact resource without opening the payload.</summary>
+        /// <param name="entry">The resource identity returned by enumeration; NE does not distinguish languages.</param>
+        /// <returns>The indexed sector-rounded size.</returns>
+        public uint GetResourceSize(ResourceEntry entry)
+        {
+            var resource = ResolveResource(_index, entry);
+            ValidateResourceRange(resource, (int)resource.Length, _sourceLength);
+            return resource.Length;
         }
 
         /// <summary>Copies at most the requested prefix while retaining deferred full-resource range validation.</summary>
@@ -176,27 +185,35 @@ public static class NeResources
         public byte[] LoadResourcePreview(ushort typeId, ushort nameId, int maxBytes)
         {
             if (maxBytes <= 0) return [];
-            if (!_index.TryGetValue((typeId, nameId), out var res)) return [];
+            if (!_index.TryGetValue((ResourceId.FromId(typeId), ResourceId.FromId(nameId)), out var res)) return [];
             var count = Math.Min(maxBytes, (int)res.Length);
             return count <= 0 ? [] : CopyResourceBytes(res, count);
         }
 
-        /// <summary>Loads an exact numeric identity while preserving the existing rejection of named NE resources.</summary>
+        /// <summary>Loads an exact numeric or named resource identity.</summary>
         /// <param name="entry">The resource identity returned by enumeration.</param>
         /// <returns>The complete sector-rounded resource bytes.</returns>
-        /// <exception cref="NotSupportedException">The type or name is a string identity.</exception>
         public byte[] LoadResourceBytesById(ResourceEntry entry)
         {
-            if (entry.Type.IsName || entry.Name.IsName)
-            {
-                throw new NotSupportedException("Named resource types/names are not supported here");
-            }
-
-            return LoadResource(entry.Type.Id, entry.Name.Id);
+            var res = ResolveResource(_index, entry);
+            return CopyResourceBytes(res, (int)res.Length);
         }
 
-        /// <summary>Opens a numeric resource cursor after the same identity and extent checks as the full byte API.</summary>
-        /// <param name="entry">The original numeric resource identity; named identities remain unsupported.</param>
+        /// <summary>Copies a bounded prefix while retaining the exact-entry API's full extent validation.</summary>
+        /// <param name="entry">The original numeric or named resource.</param>
+        /// <param name="maxBytes">The maximum prefix length.</param>
+        /// <returns>The requested original prefix.</returns>
+        public byte[] LoadResourcePreview(ResourceEntry entry, int maxBytes)
+        {
+            if (maxBytes <= 0) return [];
+            var res = ResolveResource(_index, entry);
+            var length = (int)res.Length;
+            ValidateResourceRange(res, length, _sourceLength);
+            return _payloads.Read(res.Offset, Math.Min(maxBytes, length));
+        }
+
+        /// <summary>Opens an original resource cursor after the same identity and extent checks as the full byte API.</summary>
+        /// <param name="entry">The original numeric or named resource identity.</param>
         /// <param name="cancellationToken">Cancels cursor admission; subsequent reads accept their own tokens.</param>
         /// <returns>A read-only cursor borrowing this module's captured sector-rounded payload.</returns>
         /// <remarks>The caller must retain this module until the cursor is closed.</remarks>
@@ -209,31 +226,16 @@ public static class NeResources
             return _payloads.OpenRead(resource.Offset, count, cancellationToken);
         }
 
-        /// <summary>Applies the existing numeric-identity policy before looking up the final NE occurrence.</summary>
-        /// <param name="index">The original numeric resource index.</param>
+        /// <summary>Resolves the final occurrence of an exact identity.</summary>
+        /// <param name="index">The original resource index.</param>
         /// <param name="entry">The selected resource identity; language remains irrelevant for NE.</param>
-        /// <returns>The last indexed numeric resource range.</returns>
-        private static NeResource ResolveResource(Dictionary<(ushort Type, ushort Name), NeResource> index,
+        /// <returns>The last indexed resource range.</returns>
+        private static NeResource ResolveResource(Dictionary<(ResourceId Type, ResourceId Name), NeResource> index,
             ResourceEntry entry)
         {
-            if (entry.Type.IsName || entry.Name.IsName)
+            if (!index.TryGetValue((entry.Type, entry.Name), out var resource))
             {
-                throw new NotSupportedException("Named resource types/names are not supported here");
-            }
-            return FindResource(index, entry.Type.Id, entry.Name.Id);
-        }
-
-        /// <summary>Resolves the final occurrence of a numeric identity with the established missing-resource diagnostic.</summary>
-        /// <param name="index">The original numeric resource index.</param>
-        /// <param name="typeId">The original numeric resource type.</param>
-        /// <param name="nameId">The original numeric resource name.</param>
-        /// <returns>The indexed sector-expanded resource range.</returns>
-        private static NeResource FindResource(Dictionary<(ushort Type, ushort Name), NeResource> index,
-            ushort typeId, ushort nameId)
-        {
-            if (!index.TryGetValue((typeId, nameId), out var resource))
-            {
-                throw new InvalidOperationException($"Resource not found type=0x{typeId:X4} name=0x{nameId:X4}");
+                throw new InvalidOperationException($"Resource not found type={entry.Type} name={entry.Name}");
             }
             return resource;
         }
@@ -314,10 +316,10 @@ public static class NeResources
         internal static NeModule Parse(Stream input, string path, ResourceCaptureBudget? budget,
             CancellationToken cancellationToken) => ParseCore(input, path, null, budget, cancellationToken);
 
-        /// <summary>Parses the complete original NE table and captures only the final selected numeric occurrence.</summary>
+        /// <summary>Parses the complete original NE table and captures only the final selected occurrence.</summary>
         /// <param name="input">The borrowed whole image; its incoming position and ownership remain unchanged.</param>
         /// <param name="path">The original path used in established parser diagnostics.</param>
-        /// <param name="entry">The selected numeric identity; named-resource refusal remains unchanged.</param>
+        /// <param name="entry">The selected numeric or named identity.</param>
         /// <param name="cancellationToken">Cancels metadata parsing, selected capture, and cursor admission.</param>
         /// <returns>An independent owning stream retaining the original sector-rounded payload.</returns>
         internal static Stream OpenRead(Stream input, string path, ResourceEntry entry,
@@ -339,7 +341,7 @@ public static class NeResources
             using var source = new BorrowedReadOnlyRangeStream(input, 0, input.Length, cancellationToken);
             var reader = new BorrowedBinaryReader(source, cancellationToken);
             var resources = ReadResourceTable(reader, path);
-            Dictionary<(ushort Type, ushort Name), NeResource> index = resources?.Index ?? [];
+            Dictionary<(ResourceId Type, ResourceId Name), NeResource> index = resources?.Index ?? [];
             IReadOnlyList<ResourceEntry> entries = resources is null ? [] : resources.Entries;
 
             cancellationToken.ThrowIfCancellationRequested();
@@ -359,13 +361,13 @@ public static class NeResources
         /// <summary>Captures requested ranges while retaining deferred extent checks for unselected NE resources.</summary>
         /// <param name="input">The borrowed original image.</param>
         /// <param name="sourceLength">The original module extent used for selected-resource validation.</param>
-        /// <param name="index">The complete parsed numeric resource index.</param>
+        /// <param name="index">The complete parsed resource index.</param>
         /// <param name="selectedEntry">The sole selected resource, or null for full-module capture.</param>
         /// <param name="budget">The optional aggregate allowance for complete-module capture.</param>
         /// <param name="cancellationToken">Cancels bounded payload capture.</param>
         /// <returns>An independent owner of the selected payload or the complete indexed range union.</returns>
         private static ResourcePayloadStore CapturePayloads(Stream input, long sourceLength,
-            Dictionary<(ushort Type, ushort Name), NeResource> index, ResourceEntry? selectedEntry,
+            Dictionary<(ResourceId Type, ResourceId Name), NeResource> index, ResourceEntry? selectedEntry,
             ResourceCaptureBudget? budget, CancellationToken cancellationToken)
         {
             if (selectedEntry is not { } entry)
@@ -384,10 +386,10 @@ public static class NeResources
     private sealed class NeResourceReader
     {
         private readonly ICollection<NeResourceMetadata>? _metadata;
-        internal readonly Dictionary<(ushort Type, ushort Name), NeResource> Index = new();
+        internal readonly Dictionary<(ResourceId Type, ResourceId Name), NeResource> Index = new();
         internal readonly List<ResourceEntry> Entries = new();
 
-        /// <summary>Enumerates table entries and indexes only numeric identities, retaining the last duplicate.</summary>
+        /// <summary>Enumerates table entries and indexes numeric and named identities, retaining the last duplicate.</summary>
         /// <param name="reader">The borrowed metadata reader covering the whole module.</param>
         /// <param name="resourceTableOffset">The absolute table offset relative to the NE module's beginning.</param>
         /// <param name="metadata">The metadata-only sink, or null to retain the original index and entry lists.</param>
@@ -448,10 +450,7 @@ public static class NeResources
                 else
                 {
                     Entries.Add(entry);
-                    if (!typeId.IsName && !nameId.IsName)
-                    {
-                        Index[(typeId.Id, nameId.Id)] = new NeResource(absOffset, absLength, rnFlags);
-                    }
+                    Index[(typeId, nameId)] = new NeResource(absOffset, absLength, rnFlags);
                 }
             }
 
@@ -493,7 +492,7 @@ public static class NeResources
         }
     }
 
-    /// <summary>Retains the original sector-expanded range and flags for a numeric resource.</summary>
+    /// <summary>Retains the original sector-expanded range and flags for a resource.</summary>
     /// <param name="Offset">The original unsigned, shifted payload offset.</param>
     /// <param name="Length">The original unsigned, shifted payload length.</param>
     /// <param name="Flags">The unchanged NE resource flags.</param>
