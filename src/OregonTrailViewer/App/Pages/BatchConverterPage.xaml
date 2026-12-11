@@ -336,6 +336,8 @@
                             AutomationProperties.AutomationId="Assets.DocumentPreview"
                             Visibility="Collapsed" />
 
+                        <documents:AssetContentView x:Name="OriginalAssetContents" Visibility="Collapsed" />
+
                         <TextBlock
                             x:Name="PreviewPlaceholder"
                             MaxWidth="240"
@@ -367,6 +369,7 @@
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
             <ProgressBar
                 Grid.Row="0"
@@ -382,6 +385,8 @@
                 VerticalAlignment="Center"
                 TextWrapping="Wrap"
                 Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+            <ContentControl Grid.Row="2" x:Name="OriginalExtractionHost"
+                            HorizontalContentAlignment="Stretch" />
         </Grid>
 
         <layout:ResponsiveCommandPanel Grid.Row="5" Margin="0,12,0,0">

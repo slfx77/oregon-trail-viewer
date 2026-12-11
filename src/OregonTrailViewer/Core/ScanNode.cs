@@ -34,6 +34,9 @@ public sealed class ScanNode : INotifyPropertyChanged
     /// <summary>The source-session owner of this node's module, sibling resources or retained loose file.</summary>
     internal OregonResourceInputs? ResourceInputs { get; set; }
 
+    /// <summary>The original occurrence represented by an Assets row with no conversion.</summary>
+    internal AssetCatalogEntry? RawOriginal { get; set; }
+
     /// <summary>Opens the original module through its retained session, or the existing path-based compatibility route.</summary>
     /// <param name="cancellationToken">Cancels module admission without becoming part of its retained lifetime.</param>
     /// <returns>A caller-disposed module; retained-session facades do not release the original capture.</returns>
@@ -57,6 +60,7 @@ public sealed class ScanNode : INotifyPropertyChanged
     {
         get
         {
+            if (RawOriginal?.Resource is { } original) return original;
             if (ResourceTypeId is not { } type || ResourceNameId is not { } name) return null;
             var resourceName = ResourceNameString is { } text ? ResourceId.FromName(text) : ResourceId.FromId((ushort)name);
             return new ResourceEntry(ResourceId.FromId((ushort)type), resourceName, ResourceLanguageId);
@@ -116,9 +120,16 @@ public sealed class ScanNode : INotifyPropertyChanged
 
     public bool IsExpandable => Children.Count > 0;
 
-    public bool IsCheckable => IsConvertible || Children.Count > 0;
+    public bool IsCheckable => IsConvertible || RawOriginal is not null || Children.Count > 0;
 
-    public string SizeDisplay => SizeBytes > 0 ? FormatSize(SizeBytes) : string.Empty;
+    public string SizeDisplay
+    {
+        get
+        {
+            var size = RawOriginal?.SizeBytes ?? SizeBytes;
+            return size > 0 ? FormatSize(size) : string.Empty;
+        }
+    }
 
     public event PropertyChangedEventHandler? PropertyChanged;
 

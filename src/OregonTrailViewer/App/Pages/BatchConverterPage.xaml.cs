@@ -9,7 +9,9 @@ using OregonTrailViewer.Core.Converters;
 using OregonTrailViewer.Core.Localization;
 using OregonTrailViewer.Core.Playback;
 using OregonTrailViewer.Core.Presentation;
+using OregonTrailViewer.Data;
 using Slfx77.Multitool.Core.Assets;
+using Slfx77.Multitool.Core.Documents;
 using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Core.Concurrency;
 using Slfx77.Multitool.Media.Playback;
@@ -30,6 +32,8 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
     private BrowserSession? _session;
     private IWindowWorkflowServices? _windowServices;
     private Func<bool>? _isWindowClosing;
+    private CatalogExtractionPanel? _originalExtraction;
+    private bool _originalContentsCleanupPending;
 
     /// <summary>Rejects admission and late presentation when the original window or this page is retiring.</summary>
     private bool IsWindowClosing => _disposed || _isWindowClosing?.Invoke() == true;
@@ -97,6 +101,14 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
         _session = session;
         _windowServices = services;
         _isWindowClosing = isClosing;
+        _originalExtraction = new CatalogExtractionPanel(session, services,
+            () => _focusedNode is { } node ? CurrentSelection()?.FindOriginal(node) : null,
+            () => CurrentSelection()?.Checks.SelectedCount ?? 0,
+            snapshot => CurrentSelection()?.CaptureOriginals(snapshot) ?? [],
+            () => _snapshot, () => IsWindowClosing, "Assets");
+        OriginalExtractionHost.Content = _originalExtraction.BuildCommands(showCount: false);
+        OriginalAssetContents.Initialize(services.Localization, "Assets.Contents", alignCommands: true);
+        OriginalAssetContents.Failed += OnOriginalContentsFailed;
         FolderLocation.Initialize(services.Localization);
         ConversionResults.Initialize(services.Localization);
         InitializeTreeTable(services);
@@ -251,6 +263,7 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
         if (_disposed) return;
         _disposed = true;
         _nativeMedia.Failed -= OnNativeMediaFailed;
+        OriginalAssetContents.Failed -= OnOriginalContentsFailed;
         RetireSelection();
         Unloaded -= OnUnloaded;
         FilesTree.SelectionChanged -= FilesTree_SelectionChanged;
@@ -269,6 +282,9 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
         _previewRevision = checked(_previewRevision + 1);
         _previewInputCleanupPending = true;
         try { await _previewJobs.DisposeAsync(); }
+        catch (Exception exception) { failures.Add(exception); }
+        _originalContentsCleanupPending = true;
+        try { await DisposeOriginalContentsAsync(); }
         catch (Exception exception) { failures.Add(exception); }
         try
         {
@@ -310,6 +326,11 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
             try { await batchRetirement; }
             catch (Exception exception) { failures.Add(exception); }
         }
+        if (_originalExtraction is { } extraction)
+        {
+            try { await extraction.DisposeAsync(); }
+            catch (Exception exception) { failures.Add(exception); }
+        }
         await Task.WhenAll(_pageWork.ToArray());
         try { await RetireFailedBatchInputsAsync(); }
         catch (Exception exception) { failures.Add(exception); }
@@ -338,7 +359,7 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
     /// <summary>Gets whether unfinished page inputs or native retirement still prevent safe coordinated closure.</summary>
     internal bool HasPendingShutdownCleanup =>
         _disposeTask is { IsCompleted: false } || HasPendingPreviewInputCleanup || HasPendingThumbnailCleanup ||
-        _failedBatchInputs.Count != 0 ||
+        _failedBatchInputs.Count != 0 || _originalExtraction?.HasPendingCleanup == true || _originalContentsCleanupPending ||
         _conversionJobs.IsRunning || _pageWork.Count != 0 || _nativeShutdownFailure is not null;
 
     /// <summary>Retries unfinished inputs after initial teardown and retires a previously skipped native view once.</summary>
@@ -384,6 +405,16 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
         catch (Exception failure)
         {
             failures.Add(failure);
+        }
+        if (_originalExtraction is { HasPendingCleanup: true } extraction)
+        {
+            try { await extraction.RetireInputsAsync(); }
+            catch (Exception failure) { failures.Add(failure); }
+        }
+        if (_originalContentsCleanupPending)
+        {
+            try { await DisposeOriginalContentsAsync(); }
+            catch (Exception failure) { failures.Add(failure); }
         }
         if (_nativeShutdownFailure is not null)
         {
@@ -604,7 +635,7 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
     {
         var selection = CurrentSelection();
         if (selection is null) return;
-        selection.Checks.Apply(_snapshot!, _displayedAssets.Where(node => node.IsConvertible)
+        selection.Checks.Apply(_snapshot!, _displayedAssets.Where(node => selection.FindOriginal(node) is not null)
             .Select(node => new AssetCheckChange<ScanNode>(node, true)));
     }
 
@@ -787,6 +818,7 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
         {
             return;
         }
+        _originalExtraction?.RefreshAvailability();
         var snapshot = selection.Checks.Snapshot;
         var revision = checked(++_previewRevision);
         _previewToken = default;
@@ -842,6 +874,7 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
     {
         // Retry old failed owners before beginning another decode; this request's lease is already registered.
         await RetireFailedPreviewInputsAsync();
+        await ClearOriginalPreviewAsync();
         cancellationToken.ThrowIfCancellationRequested();
         if (!IsCurrentPreview(snapshot, node, revision))
         {
@@ -901,10 +934,72 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
                 await ShowDocumentPreviewAsync(node, snapshot, cancellationToken);
                 break;
 
+            case NodeKind.Unsupported when node.RawOriginal is { } original:
+                await ShowOriginalPreviewAsync(original, node, snapshot, revision, cancellationToken);
+                break;
+
             default:
                 ClearPreview();
                 break;
         }
+    }
+
+    private async Task ShowOriginalPreviewAsync(AssetCatalogEntry entry, ScanNode node, BrowserSnapshot snapshot,
+        long revision, CancellationToken token)
+    {
+        AssetContentReader? reader = null;
+        try
+        {
+            reader = await CatalogContentPreparation.CreateAsync(snapshot, entry, token);
+            token.ThrowIfCancellationRequested();
+            if (!IsCurrentPreview(snapshot, node, revision)) return;
+            ImagePreview.Visibility = Visibility.Collapsed;
+            AudioPreviewPanel.Visibility = Visibility.Collapsed;
+            AudioTransportPanel.Visibility = Visibility.Collapsed;
+            PreviewPlaceholder.Visibility = Visibility.Collapsed;
+            OriginalAssetContents.Visibility = Visibility.Visible;
+            OriginalAssetContents.SetPresentationActive(true);
+            var transferred = reader;
+            reader = null;
+            await OriginalAssetContents.SetReaderAsync(transferred);
+        }
+        catch (Exception failure)
+        {
+            if (failure.Data[CatalogContentPreparation.RetirementDataKey] is MediaInputOwner owner)
+                _rejectedPreviewInputs.TryAdd(owner, failure);
+            throw;
+        }
+        finally
+        {
+            if (reader is not null)
+            {
+                try { await reader.DisposeAsync(); }
+                catch (Exception failure)
+                {
+                    _rejectedPreviewInputs.Add(new MediaInputOwner(reader), failure);
+                    throw;
+                }
+            }
+        }
+    }
+
+    private Task ClearOriginalPreviewAsync()
+    {
+        OriginalAssetContents.Visibility = Visibility.Collapsed;
+        OriginalAssetContents.SetPresentationActive(false);
+        return OriginalAssetContents.ClearAsync();
+    }
+
+    private async Task DisposeOriginalContentsAsync()
+    {
+        await OriginalAssetContents.DisposeAsync();
+        _originalContentsCleanupPending = false;
+    }
+
+    private void OnOriginalContentsFailed(object? sender, Exception failure)
+    {
+        if (!IsWindowClosing && OriginalAssetContents.Visibility == Visibility.Visible)
+            SetLocalizedText(PreviewDetailText, "Preview.Error", failure.Message);
     }
 
     /// <summary>Invalidates visible publication and asks Shared to cancel without releasing an active preparation's input.</summary>
@@ -1046,6 +1141,8 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
 
     private void ClearPreview()
     {
+        _ = RunPageWorkAsync(ClearOriginalPreviewAsync);
+        _originalExtraction?.RefreshAvailability();
         TeardownMediaPlayer();
         PreviewPlaceholder.Visibility = Visibility.Visible;
         ImagePreview.Visibility = Visibility.Collapsed;
@@ -1163,11 +1260,13 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
 
     private void UpdateSelectionText()
     {
-        var selected = CurrentSelection()?.Checks.SelectedCount ?? 0;
+        var selection = CurrentSelection();
+        var selected = selection?.Checks.SelectedCount ?? 0;
         SetMessage(SelectionText, selected == 1 ? LocalizedMessage.FromKey("Assets.OneSelected")
             : LocalizedMessage.FromKey("Assets.ManySelected", selected));
-        BatchConvertButton.IsEnabled = selected > 0 && !_batchActive;
+        BatchConvertButton.IsEnabled = !_batchActive && selection?.HasCheckedConversions == true;
         ReplaceExistingOutputsCheckBox.IsEnabled = !_batchActive;
+        _originalExtraction?.RefreshAvailability();
     }
 
     private void ApplyTypeFilters()
