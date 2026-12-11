@@ -51,7 +51,8 @@ internal sealed class CatalogDataView
     {
         _session = session;
         _windowServices = windowServices;
-        _extraction = new CatalogExtractionPanel(session, windowServices, _catalog, () => _dataSnapshot, isClosing);
+        _extraction = new CatalogExtractionPanel(session, windowServices, () => _catalog.SelectedItem,
+            () => _catalog.SelectedCount, _catalog.CaptureChecked, () => _dataSnapshot, isClosing);
         _browser = BuildDataView();
         _dialogRecords = new DialogRecordsPage(Localization, ShowGuideBookPageAsync);
         _reports = new OregonReportsPage(windowServices);
@@ -188,7 +189,7 @@ internal sealed class CatalogDataView
         var extraction = _extraction.BuildCommands();
         Grid.SetRow(extraction, 2);
         browser.Children.Add(extraction);
-        _assetContents.Initialize(Localization, "Explore.Content");
+        _assetContents.Initialize(Localization, "Explore.Content", alignCommands: true);
         _assetContents.Failed += OnDataContentFailed;
         _catalog.SelectionChanged += OnCatalogSelectionChanged;
         _catalog.CheckedSelectionChanged += OnCatalogChecksChanged;
