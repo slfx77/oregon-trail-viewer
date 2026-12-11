@@ -50,7 +50,8 @@ internal sealed class CatalogDataView
     {
         _session = session;
         _windowServices = windowServices;
-        _extraction = new CatalogExtractionPanel(session, windowServices, _catalog, () => _dataSnapshot, isClosing);
+        _extraction = new CatalogExtractionPanel(session, windowServices, () => _catalog.SelectedItem,
+            () => _catalog.SelectedCount, _catalog.CaptureChecked, () => _dataSnapshot, isClosing);
         _browser = BuildDataView();
         _dialogRecords = new DialogRecordsPage(Localization, ShowGuideBookPageAsync);
         _tabs.Initialize(Localization);

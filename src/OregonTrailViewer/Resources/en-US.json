@@ -57,7 +57,7 @@
   "Assets.Category.LooseBmp": "Loose BMPs",
   "Assets.Category.LooseMid": "MIDI files",
   "Assets.Category.LooseWav": "WAVE audio",
-  "Assets.Category.Unsupported": "Unsupported resources",
+  "Assets.Category.Unsupported": "Other originals",
   "Assets.DurationUnknown": "Duration unknown",
   "Assets.ResourceLanguage": "Resource language",
   "Assets.ThumbnailDeclined": "Thumbnail unavailable: {0}",

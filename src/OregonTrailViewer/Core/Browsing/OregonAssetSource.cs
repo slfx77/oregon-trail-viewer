@@ -72,6 +72,7 @@ public sealed class OregonAssetSource : IAssetSource
             token.ThrowIfCancellationRequested();
             var scan = GameFolderScanner.Scan(Input, _excludedDirectory, _resources, token);
             var catalog = AssetCatalog.Scan(Input, _excludedDirectory, scan, _resources, token);
+            ScanOriginalAssets.Attach(scan, catalog, token);
             token.ThrowIfCancellationRequested();
             _resources.Seal();
             return new ExploreContent(scan, catalog);
