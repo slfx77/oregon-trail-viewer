@@ -1,4 +1,6 @@
 using Slfx77.Multitool.WinUI.Browsing;
+using Slfx77.Multitool.Core.Browsing;
+using Slfx77.Multitool.WinUI.Layout;
 using Slfx77.Multitool.WinUI.Localization;
 using Slfx77.Multitool.WinUI.Settings;
 using Slfx77.Multitool.WinUI.Workflows;
@@ -40,6 +42,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
     private readonly CatalogDataView _catalogData;
     private readonly TrailMapsPane _trailMaps;
     private readonly SourceToolbar _sourceToolbar = new();
+    private readonly ExplorePageHeader _sourceHeader = new();
     private ExploreShell? _shell;
     private FrameworkElement? _settingsPage;
     private NavigationViewItem? _settingsItem;
@@ -93,7 +96,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
                 "Window workflow '{0}' failed: {1}", workflow, exception));
         BatchConverterPageContent.ConfigureWindow(Workspace.Session, _windowServices, () => _closed || _lifetime.IsClosing);
         _catalogData = new CatalogDataView(Workspace.Session, _windowServices, () => _closed || _lifetime.IsClosing);
-        _trailMaps = new TrailMapsPane(_windowServices);
+        _trailMaps = new TrailMapsPane(_windowServices, OnTrailEditionDetected);
         BuildShell();
         var workflowPath = Path.Combine(Path.GetDirectoryName(SettingsLocation.ForApplication(ViewerPreferences.ApplicationId))!, "workflow.json");
         BatchConverterPageContent.ConfigureThumbnailBrowser(Localization,
@@ -140,13 +143,13 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
             IsDefault: true));
         shell.RegisterRoute(new ExploreRouteRegistration("trail", "maps", new ExplorePresentation("TrailMaps"),
             IsDefault: true));
-        _sourceToolbar.Margin = new Thickness(0, 0, 0, 8);
         _sourceToolbar.SetLocalization(Localization, "Source.Empty");
         _sourceToolbar.AddCommand("Source.OpenFolder", "Explore.OpenFolder", new SymbolIcon(Symbol.OpenFile), OpenFolder_Click);
         _sourceToolbar.AddCommand("Source.OpenFile", "Explore.OpenFile", new SymbolIcon(Symbol.Library), OpenFile_Click);
         _refreshButton = _sourceToolbar.AddCommand("Source.Refresh", "Explore.Refresh", new SymbolIcon(Symbol.Refresh), Refresh_Click);
         _refreshButton.IsEnabled = false;
-        shell.SourceHeader = _sourceToolbar;
+        _sourceHeader.Toolbar = _sourceToolbar;
+        shell.SourceHeader = _sourceHeader;
         ShellHost.Children.Add(shell);
         var explore = ApplicationFrame.ExploreNavigationItem;
         foreach (var item in shell.NavigationItems) explore.MenuItems.Add(item);
@@ -231,6 +234,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         try
         {
             _sourceToolbar.SourcePath = Workspace.Input ?? "";
+            SetSourceDetection(null);
             if (_refreshButton is not null) _refreshButton.IsEnabled = true;
             var oldData = _catalogData.ClearCatalogAsync();
             var oldMaps = _trailMaps.ClearSourceAsync();
@@ -248,6 +252,17 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         }
         catch (OperationCanceledException) when (snapshot.CancellationToken.IsCancellationRequested) { return; }
         catch (Exception ex) { if (!_closed && Workspace.Session.IsCurrent(snapshot)) SetLocalizedStatus("Source.Error", ex.Message); }
+    }
+
+    private void OnTrailEditionDetected(BrowserSnapshot snapshot, string? platform)
+    {
+        if (!_closed && Workspace.Session.IsCurrent(snapshot)) SetSourceDetection(platform);
+    }
+
+    private void SetSourceDetection(string? platform)
+    {
+        _sourceHeader.PlatformLabel = platform;
+        _sourceHeader.SourceLabel = platform is null ? string.Empty : _displayLanguage.GetString("Maps.GameTitle");
     }
 
     /// <summary>Drains retained owners through the shared window lifetime before native destruction.</summary>
@@ -389,6 +404,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
             AutomationProperties.SetName(_exploreItem, shared.GetString("Explore.Title"));
         }
         _sourceToolbar.SourcePath = Workspace.Input ?? "";
+        SetSourceDetection(_sourceHeader.PlatformLabel);
         _catalogData.RefreshLocalization(_displayLanguage);
         BatchConverterPageContent.RefreshLocalization(_displayLanguage);
     }
