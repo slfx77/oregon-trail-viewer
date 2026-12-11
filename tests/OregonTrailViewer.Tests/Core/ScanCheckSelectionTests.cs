@@ -19,7 +19,7 @@ public sealed class ScanCheckSelectionTests : IDisposable
     /// <summary>Removes this instance's synthetic files after all source leases have been disposed.</summary>
     public void Dispose() => Directory.Delete(_root, true);
 
-    /// <summary>Folder checks and a later leaf exclusion aggregate once without selecting unsupported catalog entries.</summary>
+    /// <summary>Folder checks retain originals without adding nonconvertible files to conversion batches.</summary>
     [Fact]
     public async Task FolderAndLeafExclusionUseOneCoherentSharedBatch()
     {
@@ -28,6 +28,8 @@ public sealed class ScanCheckSelectionTests : IDisposable
         HeaderFixtures.WriteWave(nested, "first.wav", 22050, 1, 8, 20);
         HeaderFixtures.WriteWave(nested, "second.wav", 22050, 1, 8, 30);
         await File.WriteAllTextAsync(Path.Combine(nested, "unsupported.txt"), "Original catalog only", token);
+        var rawOnly = Directory.CreateDirectory(Path.Combine(nested, "only-raw")).FullName;
+        await File.WriteAllTextAsync(Path.Combine(rawOnly, "notes.txt"), "Nested original without a converter", token);
         await using var workspace = new ExploreWorkspace();
         await workspace.OpenAsync(_root, cancellationToken: token);
         var snapshot = workspace.Session.Current!;
@@ -39,7 +41,7 @@ public sealed class ScanCheckSelectionTests : IDisposable
         {
             batches.Add(args);
             Assert.All(args.Changes, change => Assert.Equal(change.IsChecked, change.Node.IsChecked));
-            Assert.Equal(args.SelectedCount, selection.CaptureSelected(snapshot).Count);
+            Assert.Equal(args.SelectedCount, selection.CaptureOriginals(snapshot).Count);
         };
         selection.Checks.Apply(snapshot, [new(folder, true), new(excluded, false)]);
         Assert.Single(batches);
@@ -48,7 +50,11 @@ public sealed class ScanCheckSelectionTests : IDisposable
         Assert.True(folder.Children[0].IsChecked);
         Assert.False(excluded.IsChecked);
         Assert.Same(folder.Children[0], Assert.Single(selection.CaptureSelected(snapshot)));
-        Assert.Equal(3, selection.Content.Catalog.Count);
+        var originals = selection.CaptureOriginals(snapshot);
+        Assert.Equal(3, originals.Count);
+        Assert.Contains(originals, entry => entry.RelativePath == "nested/unsupported.txt");
+        Assert.Contains(originals, entry => entry.RelativePath == "nested/only-raw/notes.txt");
+        Assert.Equal(4, selection.Content.Catalog.Count);
         selection.Checks.Apply(snapshot, [new(folder, true), new(excluded, false)]);
         Assert.Single(batches);
     }

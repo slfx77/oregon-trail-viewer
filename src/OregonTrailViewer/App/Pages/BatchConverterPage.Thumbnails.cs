@@ -122,11 +122,15 @@ public sealed partial class BatchConverterPage
     private void ApplyThumbnailProjection()
     {
         _visibleThumbnails.Clear();
+        _displayedAssets.Clear();
         var pending = new Stack<TreeViewNode>(FilesTree.RootNodes.Reverse());
         while (pending.TryPop(out var node))
         {
             if (node.Content is ScanNode source && _thumbnailTiles.TryGetValue(source, out var tile))
+            {
+                _displayedAssets.Add(source);
                 _visibleThumbnails.Add(tile);
+            }
             for (var index = node.Children.Count - 1; index >= 0; index--) pending.Push(node.Children[index]);
         }
         SynchronizeThumbnailFocus();
@@ -139,7 +143,7 @@ public sealed partial class BatchConverterPage
         _updatingTree = true;
         try
         {
-            AssetThumbnails.ItemsView.SelectedItem = _focusedNode is not null && _browser.IsVisible(_focusedNode)
+            AssetThumbnails.ItemsView.SelectedItem = _focusedNode is not null && _displayedAssets.Contains(_focusedNode)
                 && _thumbnailTiles.TryGetValue(_focusedNode, out var tile) ? tile : null;
         }
         finally { _updatingTree = previous; }
@@ -316,6 +320,7 @@ public sealed partial class BatchConverterPage
         foreach (var tile in _thumbnailTiles.Values) tile.ClearExportCheck();
         _thumbnailTiles.Clear();
         _visibleThumbnails.Clear();
+        _displayedAssets.Clear();
         _treeScrollOffset = 0;
         AssetThumbnails.ResetScrollPositions();
     }

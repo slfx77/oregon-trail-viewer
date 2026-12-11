@@ -7,8 +7,9 @@ namespace OregonTrailViewer.Core.Browsing;
 /// <remarks>Topology is fixed at attachment. Source refresh creates new nodes and a new adapter; expansion is only presentation.</remarks>
 public sealed class ScanCheckSelection
 {
-    /// <summary>Maps opaque catalog identities back to the exact nodes expected by the existing converters.</summary>
-    private readonly Dictionary<string, ScanNode> _exportNodes = new(StringComparer.Ordinal);
+    /// <summary>Maps opaque checked identities back to the captured original catalog entries.</summary>
+    private readonly Dictionary<string, AssetCatalogEntry> _originals = new(StringComparer.Ordinal);
+    private readonly Dictionary<ScanNode, AssetCatalogEntry> _entries = new(ReferenceEqualityComparer.Instance);
 
     /// <summary>Attaches the completed catalog supplied by this exact source opening.</summary>
     /// <param name="snapshot">The source opening retained by the caller while this adapter is constructed.</param>
@@ -16,17 +17,18 @@ public sealed class ScanCheckSelection
     private ScanCheckSelection(BrowserSnapshot snapshot, ExploreContent content)
     {
         Content = content;
-        var identities = new Dictionary<ScanNode, AssetReference>(ReferenceEqualityComparer.Instance);
         foreach (var entry in content.Catalog)
         {
-            if (entry.ConvertibleNode is not { } node) continue;
-            var identity = new AssetReference(snapshot.Source.Id, entry.Id);
-            identities.Add(node, identity);
-            _exportNodes.Add(identity.Path, node);
+            _originals.Add(entry.Id, entry);
+            if (entry.ConvertibleNode is { } convertible) _entries.Add(convertible, entry);
+        }
+        foreach (var node in content.Scan.Root.Descendants().Prepend(content.Scan.Root))
+        {
+            if (node.RawOriginal is { } original) _entries.Add(node, original);
+            node.IsChecked = false;
         }
         Checks = new AssetCheckSelection<ScanNode>(snapshot, [content.Scan.Root], static node => node.Children,
-            node => node.IsConvertible ? identities[node] : null);
-        foreach (var node in content.Scan.Root.Descendants().Prepend(content.Scan.Root)) node.IsChecked = false;
+            node => _entries.TryGetValue(node, out var entry) ? new AssetReference(snapshot.Source.Id, entry.Id) : null);
         Checks.Changed += OnChecksChanged;
     }
 
@@ -69,7 +71,15 @@ public sealed class ScanCheckSelection
     /// <param name="currentSnapshot">The exact source opening already retained by the conversion caller.</param>
     /// <returns>A stable node list independent of later check changes or source replacement.</returns>
     public IReadOnlyList<ScanNode> CaptureSelected(BrowserSnapshot currentSnapshot) =>
-        Array.AsReadOnly(Checks.CaptureSelected(currentSnapshot).Select(identity => _exportNodes[identity.Path]).ToArray());
+        Array.AsReadOnly(CaptureOriginals(currentSnapshot).Select(entry => entry.ConvertibleNode).OfType<ScanNode>().ToArray());
+
+    /// <summary>Captures every checked original in tree order, including nonconvertible and filtered entries.</summary>
+    public IReadOnlyList<AssetCatalogEntry> CaptureOriginals(BrowserSnapshot currentSnapshot) =>
+        Array.AsReadOnly(Checks.CaptureSelected(currentSnapshot).Select(identity => _originals[identity.Path]).ToArray());
+
+    internal AssetCatalogEntry? FindOriginal(ScanNode node) => _entries.GetValueOrDefault(node);
+
+    internal bool HasCheckedConversions => _entries.Keys.Any(static node => node.IsConvertible && node.IsChecked == true);
 
     /// <summary>Mirrors only final changed states into existing one-way native checkbox bindings.</summary>
     /// <param name="sender">The attached shared controller.</param>

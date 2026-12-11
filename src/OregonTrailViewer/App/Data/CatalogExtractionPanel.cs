@@ -19,8 +19,10 @@ using Slfx77.Multitool.WinUI.Workflows;
 namespace OregonTrailViewer.Data;
 
 /// <summary>Owns original-asset extraction commands and their retained input leases.</summary>
-internal sealed class CatalogExtractionPanel(BrowserSession session, WindowWorkflowServices windowServices,
-    CatalogTableView catalog, Func<BrowserSnapshot?> currentSnapshot, Func<bool> isClosing)
+internal sealed class CatalogExtractionPanel(BrowserSession session, IWindowWorkflowServices windowServices,
+    Func<AssetCatalogEntry?> selectedOriginal, Func<int> checkedCount,
+    Func<BrowserSnapshot, IReadOnlyList<AssetCatalogEntry>> captureChecked,
+    Func<BrowserSnapshot?> currentSnapshot, Func<bool> isClosing, string automationPrefix = "Explore")
 {
     private readonly Button _extractOriginal = new() { HorizontalAlignment = HorizontalAlignment.Stretch, IsEnabled = false };
     private readonly Button _extractChecked = new() { HorizontalAlignment = HorizontalAlignment.Stretch, IsEnabled = false };
@@ -40,15 +42,15 @@ internal sealed class CatalogExtractionPanel(BrowserSession session, WindowWorkf
 
     /// <summary>Mounts native original-byte actions beside the catalog and delegates job status to Shared.</summary>
     /// <returns>The responsive contextual command stack, independent of conversion checkboxes.</returns>
-    internal StackPanel BuildCommands()
+    internal StackPanel BuildCommands(bool showCount = true)
     {
-        BindExtractionCaption(_extractOriginal, "Data.Extract", "Explore.ExtractOriginal");
-        BindExtractionCaption(_extractChecked, "Data.ExtractChecked", "Explore.ExtractChecked");
-        BindExtractionCaption(_cancelExtraction, "Data.CancelExtraction", "Explore.CancelExtraction");
-        BindExtractionCaption(_replaceExtraction, "Data.ReplaceOriginal", "Explore.ReplaceOriginal");
-        AutomationProperties.SetAutomationId(_extractionStatus, "Explore.ExtractionStatus");
+        BindExtractionCaption(_extractOriginal, "Data.Extract", automationPrefix + ".ExtractOriginal");
+        BindExtractionCaption(_extractChecked, "Data.ExtractChecked", automationPrefix + ".ExtractChecked");
+        BindExtractionCaption(_cancelExtraction, "Data.CancelExtraction", automationPrefix + ".CancelExtraction");
+        BindExtractionCaption(_replaceExtraction, "Data.ReplaceOriginal", automationPrefix + ".ReplaceOriginal");
+        AutomationProperties.SetAutomationId(_extractionStatus, automationPrefix + ".ExtractionStatus");
         var progress = new ProgressBar { Visibility = Visibility.Collapsed };
-        AutomationProperties.SetAutomationId(progress, "Explore.ExtractionProgress");
+        AutomationProperties.SetAutomationId(progress, automationPrefix + ".ExtractionProgress");
         Localization.Bind(progress, AutomationProperties.NameProperty, "Data.ExtractionProgress");
         _extractOriginal.Click += ExtractOriginal_Click;
         _extractChecked.Click += ExtractChecked_Click;
@@ -61,10 +63,13 @@ internal sealed class CatalogExtractionPanel(BrowserSession session, WindowWorkf
         _extractionAction = new ExclusiveWorkflowOperation(RefreshAvailability,
             RefreshAvailabilityIfOpen, ReportExtractionFailure);
         var commands = new StackPanel { Spacing = 4 };
-        AutomationProperties.SetAutomationId(_checkedOriginals, "Explore.CheckedOriginalCount");
-        AutomationProperties.SetLiveSetting(_checkedOriginals, AutomationLiveSetting.Polite);
-        Localization.Bind(_checkedOriginals, TextBlock.TextProperty, "Data.CheckedCount", catalog.SelectedCount);
-        commands.Children.Add(_checkedOriginals);
+        if (showCount)
+        {
+            AutomationProperties.SetAutomationId(_checkedOriginals, automationPrefix + ".CheckedOriginalCount");
+            AutomationProperties.SetLiveSetting(_checkedOriginals, AutomationLiveSetting.Polite);
+            Localization.Bind(_checkedOriginals, TextBlock.TextProperty, "Data.CheckedCount", checkedCount());
+            commands.Children.Add(_checkedOriginals);
+        }
         var actions = new ResponsiveCommandPanel();
         actions.Children.Add(_extractOriginal);
         actions.Children.Add(_extractChecked);
@@ -73,7 +78,7 @@ internal sealed class CatalogExtractionPanel(BrowserSession session, WindowWorkf
         commands.Children.Add(actions);
         commands.Children.Add(progress);
         var resultText = new StackPanel { Spacing = 4 };
-        AutomationProperties.SetAutomationId(_extractionContext, "Explore.ExtractionContext");
+        AutomationProperties.SetAutomationId(_extractionContext, automationPrefix + ".ExtractionContext");
         resultText.Children.Add(_extractionContext);
         resultText.Children.Add(_extractionStatus);
         var statusArea = new ScrollViewer
@@ -85,7 +90,7 @@ internal sealed class CatalogExtractionPanel(BrowserSession session, WindowWorkf
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
             HorizontalScrollMode = ScrollMode.Disabled
         };
-        AutomationProperties.SetAutomationId(statusArea, "Explore.ExtractionStatusScroll");
+        AutomationProperties.SetAutomationId(statusArea, automationPrefix + ".ExtractionStatusScroll");
         Localization.Bind(statusArea, AutomationProperties.NameProperty, "Data.ExtractionStatus");
         commands.Children.Add(statusArea);
         return commands;
@@ -142,8 +147,8 @@ internal sealed class CatalogExtractionPanel(BrowserSession session, WindowWorkf
         {
             if (!ReferenceEquals(lease.Snapshot, snapshot) || snapshot.Source is not OregonAssetSource source) return;
             IReadOnlyList<AssetCatalogEntry> entries;
-            if (checkedOnly) entries = catalog.CaptureChecked(snapshot);
-            else entries = catalog.SelectedItem is { } entry ? [entry] : Array.Empty<AssetCatalogEntry>();
+            if (checkedOnly) entries = captureChecked(snapshot);
+            else entries = selectedOriginal() is { } entry ? [entry] : Array.Empty<AssetCatalogEntry>();
             if (entries.Count == 0) return;
             var sourceRoot = source.SourceRoot;
             var overwrite = _replaceExtraction.IsChecked == true;
@@ -246,12 +251,12 @@ internal sealed class CatalogExtractionPanel(BrowserSession session, WindowWorkf
     internal void RefreshAvailability()
     {
         var idle = !isClosing() && _extractionAction?.IsBusy != true;
-        _extractOriginal.IsEnabled = idle && catalog.SelectedItem is not null
+        _extractOriginal.IsEnabled = idle && selectedOriginal() is not null
             && currentSnapshot() is { } snapshot && session.IsCurrent(snapshot);
-        _extractChecked.IsEnabled = idle && catalog.SelectedCount > 0
+        _extractChecked.IsEnabled = idle && checkedCount() > 0
             && currentSnapshot() is { } checkedSnapshot && session.IsCurrent(checkedSnapshot);
         _replaceExtraction.IsEnabled = idle;
-        Localization.Bind(_checkedOriginals, TextBlock.TextProperty, "Data.CheckedCount", catalog.SelectedCount);
+        Localization.Bind(_checkedOriginals, TextBlock.TextProperty, "Data.CheckedCount", checkedCount());
     }
 
     /// <summary>Requests Shared cancellation while retaining the active input and completed output.</summary>
