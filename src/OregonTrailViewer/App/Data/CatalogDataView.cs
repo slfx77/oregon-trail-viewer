@@ -29,6 +29,7 @@ internal sealed class CatalogDataView
     private readonly BrowserWorkspace _browser;
     private readonly DataTabHost _tabs = new();
     private readonly DialogRecordsPage _dialogRecords;
+    private readonly OregonReportsPage _reports;
     private LayoutsView? _layouts;
     private LayoutCatalog _layoutCatalog = LayoutCatalog.Empty;
     private IReadOnlyList<AssetCatalogEntry> _entries = [];
@@ -53,13 +54,15 @@ internal sealed class CatalogDataView
         _extraction = new CatalogExtractionPanel(session, windowServices, _catalog, () => _dataSnapshot, isClosing);
         _browser = BuildDataView();
         _dialogRecords = new DialogRecordsPage(Localization, ShowGuideBookPageAsync);
+        _reports = new OregonReportsPage(windowServices);
         _tabs.Initialize(Localization);
         _tabs.SelectionChanged += OnDataTabChanged;
         DataTabSpec[] tabs =
         [
             new(DataTabKeys.Overview, DataTabKeys.CaptionKey(DataTabKeys.Overview), () => _browser),
             new(DataTabKeys.Records, DataTabKeys.CaptionKey(DataTabKeys.Records), _dialogRecords.CreateView, FillRecordsAsync),
-            new(DataTabKeys.Layouts, DataTabKeys.CaptionKey(DataTabKeys.Layouts), CreateLayoutsView, FillLayoutsAsync)
+            new(DataTabKeys.Layouts, DataTabKeys.CaptionKey(DataTabKeys.Layouts), CreateLayoutsView, FillLayoutsAsync),
+            new(DataTabKeys.Reports, DataTabKeys.CaptionKey(DataTabKeys.Reports), _reports.CreateView, FillReportsAsync)
         ];
         _tabs.SetTabs(tabs);
     }
@@ -76,8 +79,11 @@ internal sealed class CatalogDataView
 
     private void OnDataTabChanged(object? sender, string? key) => UpdateAssetPresentation();
 
-    private void UpdateAssetPresentation() =>
+    private void UpdateAssetPresentation()
+    {
         _assetContents.SetPresentationActive(_presentationActive && _tabs.SelectedKey == DataTabKeys.Overview);
+        _reports.SetPresentationActive(_presentationActive && _tabs.SelectedKey == DataTabKeys.Reports);
+    }
 
     internal void SetCatalog(BrowserSnapshot snapshot, IReadOnlyList<AssetCatalogEntry> entries)
     {
@@ -143,6 +149,10 @@ internal sealed class CatalogDataView
             _layouts!.Show(layout, page);
         }
     }
+
+    private Task FillReportsAsync(DataTabFillContext context) =>
+        _dataSnapshot is { } snapshot && _session.IsCurrent(snapshot)
+            ? _reports.FillAsync(snapshot, _entries, context) : Task.CompletedTask;
 
     internal void RefreshLocalization(DisplayLanguage language)
     {
@@ -234,7 +244,7 @@ internal sealed class CatalogDataView
         _dialogRecords.Clear();
         _layoutCatalog = LayoutCatalog.Empty;
         _layouts?.SetSource(null, null);
-        return drained;
+        return Task.WhenAll(drained, _reports.ClearAsync());
     }
 
     /// <summary>Admits the newest exact selection while its original preparation lease is captured before clearance callbacks.</summary>
@@ -491,6 +501,12 @@ internal sealed class CatalogDataView
                 failures.Add(error);
             }
             try { await _dialogRecords.DisposeAsync(); }
+            catch (Exception error)
+            {
+                _dataShutdownUnmappedFailure = true;
+                failures.Add(error);
+            }
+            try { await _reports.DisposeAsync(); }
             catch (Exception error)
             {
                 _dataShutdownUnmappedFailure = true;
