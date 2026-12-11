@@ -169,7 +169,9 @@
                         </browsing:BrowserFilterToolbar>
                     </Grid>
 
-                    <Grid x:Name="TreeTable" Grid.Row="1" Grid.RowSpan="2" MinWidth="0">
+                    <browsing:BrowserLocationBar x:Name="FolderLocation" Grid.Row="1" Margin="0,0,0,4" />
+
+                    <Grid x:Name="TreeTable" Grid.Row="2" MinWidth="0">
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="*" />
@@ -281,7 +283,7 @@
                             </controls:TreeView.ItemTemplate>
                         </controls:TreeView>
                     </Grid>
-                    <browsing:ThumbnailGallery x:Name="AssetThumbnails" Grid.Row="1" Grid.RowSpan="2"
+                    <browsing:ThumbnailGallery x:Name="AssetThumbnails" Grid.Row="2"
                                                ViewMode="List" Visibility="Collapsed"
                                                RevealUncheckedCheckForSelection="False"
                                                AutomationProperties.AutomationId="Assets.Thumbnails" />

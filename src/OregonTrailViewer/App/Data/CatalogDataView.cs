@@ -178,7 +178,7 @@ internal sealed class CatalogDataView
         var extraction = _extraction.BuildCommands();
         Grid.SetRow(extraction, 2);
         browser.Children.Add(extraction);
-        _assetContents.Initialize(Localization, "Explore.Content");
+        _assetContents.Initialize(Localization, "Explore.Content", alignCommands: true);
         _assetContents.Failed += OnDataContentFailed;
         _catalog.SelectionChanged += OnCatalogSelectionChanged;
         _catalog.CheckedSelectionChanged += OnCatalogChecksChanged;
