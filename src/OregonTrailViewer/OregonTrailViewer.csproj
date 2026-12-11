@@ -5,6 +5,7 @@
     <OutputType>Exe</OutputType>
     <RootNamespace>OregonTrailViewer</RootNamespace>
     <AssemblyName>OregonTrailViewer</AssemblyName>
+    <Version>0.1.0-alpha.1</Version>
     <Platforms>x64;AnyCPU</Platforms>
   </PropertyGroup>
 
