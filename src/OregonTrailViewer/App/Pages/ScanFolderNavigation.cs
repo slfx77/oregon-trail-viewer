@@ -34,6 +34,8 @@ internal sealed class ScanFolderNavigation : IDisposable
         _scopeChanged = scopeChanged;
         _selectFolderContents = selectFolderContents;
         _location.AcceleratorScope = pane;
+        _location.IncludeSubfolders = true;
+        _location.IncludeSubfoldersChanged += OnIncludeSubfoldersChanged;
         _location.UpRequested += OnUpRequested;
         _location.SelectFolderContentsRequested += OnSelectFolderContents;
         _tree.SelectionChanged += OnFolderSelected;
@@ -42,6 +44,7 @@ internal sealed class ScanFolderNavigation : IDisposable
     }
 
     internal ScanNode? Scope { get; private set; }
+    internal bool IncludeSubfolders => _location.IncludeSubfolders;
 
     internal void SetRoot(ScanNode? root)
     {
@@ -96,6 +99,7 @@ internal sealed class ScanFolderNavigation : IDisposable
         _location.SelectFolderContentsVisible = node is not null;
         var children = node?.Children.Where(_folders.ContainsKey)
             .OrderBy(child => child.DisplayName, StringComparer.OrdinalIgnoreCase).ToArray() ?? [];
+        _location.IncludeSubfoldersVisible = children.Length > 0;
         _location.ShowChildLocations(children, static child => child.DisplayName, OpenFolder);
     }
 
@@ -118,6 +122,8 @@ internal sealed class ScanFolderNavigation : IDisposable
     {
         if ((Scope ?? _root) is { } scope && _isCurrent(scope)) _selectFolderContents(scope);
     }
+
+    private void OnIncludeSubfoldersChanged(object? sender, EventArgs args) => _scopeChanged();
 
     private void OnToggle(object sender, RoutedEventArgs args)
     {
@@ -149,6 +155,7 @@ internal sealed class ScanFolderNavigation : IDisposable
         _location.AcceleratorScope = null;
         _location.UpRequested -= OnUpRequested;
         _location.SelectFolderContentsRequested -= OnSelectFolderContents;
+        _location.IncludeSubfoldersChanged -= OnIncludeSubfoldersChanged;
         _tree.RootNodes.Clear();
         _folders.Clear();
         _root = null;

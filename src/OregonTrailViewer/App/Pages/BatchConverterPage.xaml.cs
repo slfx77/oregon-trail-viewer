@@ -553,7 +553,7 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
         UpdateSelectionText();
     }
 
-    /// <summary>Attaches original source nodes once; visibility changes reuse their native wrappers and expansion.</summary>
+    /// <summary>Attaches original asset rows once; visibility changes reuse their native wrappers.</summary>
     private void PopulateTree()
     {
         if (_scan is null) return;
@@ -561,11 +561,7 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
         _treeNodes.Clear();
         foreach (var node in AllNodes())
         {
-            _treeNodes.Add(node, new TreeViewNode
-            {
-                Content = node,
-                IsExpanded = node.Kind is NodeKind.Folder or NodeKind.Container
-            });
+            if (node.Kind != NodeKind.Folder) _treeNodes.Add(node, new TreeViewNode { Content = node });
         }
         _browser.Attach(_scan);
     }
@@ -582,35 +578,29 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
         if (!_disposed) ApplyBrowserProjection();
     }
 
-    /// <summary>Reuses source wrappers, sorting visible siblings while retaining focus and session-only expansion.</summary>
+    /// <summary>Publishes the same scoped asset rows in Details and Thumbnails while retaining focus.</summary>
     private void ApplyBrowserProjection()
     {
-        var expansion = _treeNodes.Values.Select(node => (Node: node, Expanded: node.IsExpanded)).ToArray();
         _updatingTree = true;
         try
         {
             FilesTree.RootNodes.Clear();
-            foreach (var node in _treeNodes.Values) node.Children.Clear();
+            _visibleThumbnails.Clear();
+            _displayedAssets.Clear();
             if (_scan is null) return;
-            var comparer = GetNodeComparer();
-            foreach (var source in _browser.VisibleItems)
-            {
-                if (ReferenceEquals(source, _scan.Root) && source.Kind == NodeKind.Folder) continue;
-                var wrapper = _treeNodes[source];
-                foreach (var child in source.Children.Where(_browser.IsVisible).OrderBy(node => node, comparer))
-                    wrapper.Children.Add(_treeNodes[child]);
-            }
             var scope = _folders.Scope ?? _scan.Root;
-            var roots = scope.Kind == NodeKind.Folder ? scope.Children.AsEnumerable() : [scope];
-            foreach (var root in roots.Where(_browser.IsVisible).OrderBy(node => node, comparer))
-                FilesTree.RootNodes.Add(_treeNodes[root]);
-            ApplyThumbnailProjection();
+            foreach (var asset in _browser.AssetRows(scope, _folders.IncludeSubfolders, GetNodeComparer()))
+            {
+                FilesTree.RootNodes.Add(_treeNodes[asset]);
+                _visibleThumbnails.Add(_thumbnailTiles[asset]);
+                _displayedAssets.Add(asset);
+            }
+            SynchronizeThumbnailFocus();
             if (_focusedNode is not null && _displayedAssets.Contains(_focusedNode))
                 FilesTree.SelectedNode = _treeNodes[_focusedNode];
         }
         finally
         {
-            foreach (var entry in expansion) entry.Node.IsExpanded = entry.Expanded;
             _updatingTree = false;
         }
     }

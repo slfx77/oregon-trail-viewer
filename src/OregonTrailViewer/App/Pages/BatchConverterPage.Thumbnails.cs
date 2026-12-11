@@ -107,6 +107,7 @@ public sealed partial class BatchConverterPage
         var snapshot = selection.Checks.Snapshot;
         foreach (var node in selection.Content.Scan.Root.Descendants().Prepend(selection.Content.Scan.Root))
         {
+            if (node.Kind == NodeKind.Folder) continue;
             var tile = new ScanBrowserTile(node, _strings);
             if (node.IsCheckable)
                 tile.BindExportGroupCheck(() => node.IsChecked, value =>
@@ -116,24 +117,6 @@ public sealed partial class BatchConverterPage
                 });
             _thumbnailTiles.Add(node, tile);
         }
-    }
-
-    /// <summary>Copies visible native tree order into retained shared tiles without changing any export check.</summary>
-    private void ApplyThumbnailProjection()
-    {
-        _visibleThumbnails.Clear();
-        _displayedAssets.Clear();
-        var pending = new Stack<TreeViewNode>(FilesTree.RootNodes.Reverse());
-        while (pending.TryPop(out var node))
-        {
-            if (node.Content is ScanNode source && _thumbnailTiles.TryGetValue(source, out var tile))
-            {
-                _displayedAssets.Add(source);
-                _visibleThumbnails.Add(tile);
-            }
-            for (var index = node.Children.Count - 1; index >= 0; index--) pending.Push(node.Children[index]);
-        }
-        SynchronizeThumbnailFocus();
     }
 
     /// <summary>Mirrors logical preview focus without opening another decoder or initiating playback.</summary>

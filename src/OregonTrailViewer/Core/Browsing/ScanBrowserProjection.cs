@@ -105,6 +105,35 @@ public sealed class ScanBrowserProjection : IDisposable
     /// <returns>Whether this exact object is a match or retained ancestor context.</returns>
     public bool IsVisible(ScanNode node) => !_disposed && _visible.Contains(node);
 
+    /// <summary>Lists matching assets in the current location without adding directory rows.</summary>
+    /// <param name="scope">The exact current folder, container or standalone file.</param>
+    /// <param name="includeSubfolders">Whether to walk into descendant locations.</param>
+    /// <param name="comparer">The existing sibling sort used by both result modes.</param>
+    /// <returns>The original asset nodes in result order.</returns>
+    internal IReadOnlyList<ScanNode> AssetRows(ScanNode scope, bool includeSubfolders, IComparer<ScanNode> comparer)
+    {
+        if (!Contains(scope)) return [];
+
+        var rows = new List<ScanNode>();
+        var pending = new Stack<ScanNode>();
+        pending.Push(scope);
+        while (pending.TryPop(out var node))
+        {
+            var isScope = ReferenceEquals(node, scope);
+            if (node.Kind != NodeKind.Folder && (!isScope || node.Kind != NodeKind.Container) && IsVisible(node))
+            {
+                rows.Add(node);
+            }
+
+            if ((isScope || includeSubfolders) && _children[node] is { Length: > 0 } children)
+            {
+                foreach (var child in children.Where(IsVisible).OrderBy(child => child, comparer).Reverse())
+                    pending.Push(child);
+            }
+        }
+        return rows;
+    }
+
     /// <summary>Releases projection references and callbacks without disposing borrowed nodes or source leases.</summary>
     public void Dispose()
     {

@@ -7,6 +7,36 @@ namespace OregonTrailViewer.Tests.Core;
 /// <summary>Checks Oregon metadata, source identity and export independence through the actual shared projection.</summary>
 public sealed class ScanBrowserProjectionTests
 {
+    [Fact]
+    public void AssetRowsKeepModulesAndUseLocationToControlDirectoryRecursion()
+    {
+        var resource = Node(NodeKind.RcDataText, "credits");
+        var archive = Node(NodeKind.Container, "original.dll", resource);
+        var nestedFile = Node(NodeKind.LooseBmp, "map.bmp");
+        var folder = Node(NodeKind.Folder, "artwork", nestedFile);
+        var rootFile = Node(NodeKind.LooseWav, "sound.wav");
+        var root = Node(NodeKind.Folder, "root", folder, archive, rootFile);
+        var comparer = Comparer<ScanNode>.Create((left, right) =>
+            StringComparer.Ordinal.Compare(left.DisplayName, right.DisplayName));
+        using var projection = new ScanBrowserProjection();
+        projection.Attach(new ScanResult("/source", root));
+
+        Assert.Equal([archive, rootFile], projection.AssetRows(root, includeSubfolders: false, comparer));
+        Assert.Equal([nestedFile, archive, resource, rootFile],
+            projection.AssetRows(root, includeSubfolders: true, comparer));
+        Assert.Equal([nestedFile], projection.AssetRows(folder, includeSubfolders: false, comparer));
+        Assert.Equal([resource], projection.AssetRows(archive, includeSubfolders: false, comparer));
+        Assert.True(projection.IsVisible(folder));
+
+        projection.SetQuery("map.bmp");
+        Assert.Empty(projection.AssetRows(root, includeSubfolders: false, comparer));
+        Assert.Equal([nestedFile], projection.AssetRows(root, includeSubfolders: true, comparer));
+        var standalone = Node(NodeKind.LooseBmp, "map.bmp");
+        projection.Attach(new ScanResult("/replacement", standalone));
+        Assert.Empty(projection.AssetRows(root, includeSubfolders: true, comparer));
+        Assert.Equal([standalone], projection.AssetRows(standalone, includeSubfolders: false, comparer));
+    }
+
     /// <summary>Search preserves nested context while independent type choices hide only their original assets.</summary>
     [Fact]
     public void NestedSearchAndTypeDecisionsRetainOnlyRequiredContext()
