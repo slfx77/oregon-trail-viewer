@@ -37,7 +37,7 @@
   "Assets.Title": "Oregon Trail Converter",
   "Assets.Instructions": "Select a game folder. Supported files and resources are detected automatically. Check the items to convert.",
   "Assets.OpenFolder": "Open game folder...",
-  "Assets.SelectAll": "Select all",
+  "Assets.SelectAll": "Select visible",
   "Assets.DeselectAll": "Clear selection",
   "Assets.Name": "Name",
   "Assets.Details": "Details",

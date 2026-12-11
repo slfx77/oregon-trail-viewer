@@ -66,8 +66,8 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
     public BatchConverterPage()
     {
         InitializeComponent();
-        _folders = new ScanFolderNavigation(FolderPane, FolderTree, FolderToggle,
-            node => !_disposed && _browser.Contains(node), ApplyBrowserProjection);
+        _folders = new ScanFolderNavigation(FolderPane, FolderTree, FolderToggle, FolderLocation,
+            node => !_disposed && _browser.Contains(node), ApplyBrowserProjection, SelectFolderContents);
         _nativeMedia = new NativeMediaSession(NativeAudioPreview);
         _nativeMedia.Failed += OnNativeMediaFailed;
         BrowserFilters.SearchChanged += OnSearchChanged;
@@ -97,6 +97,7 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
         _session = session;
         _windowServices = services;
         _isWindowClosing = isClosing;
+        FolderLocation.Initialize(services.Localization);
         ConversionResults.Initialize(services.Localization);
         InitializeTreeTable(services);
         RefreshLocalization(_strings);
@@ -603,8 +604,16 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
     {
         var selection = CurrentSelection();
         if (selection is null) return;
-        selection.Checks.Apply(_snapshot!, AllNodes().Where(node => node.IsConvertible && NodePassesFilters(node))
+        selection.Checks.Apply(_snapshot!, _displayedAssets.Where(node => node.IsConvertible)
             .Select(node => new AssetCheckChange<ScanNode>(node, true)));
+    }
+
+    private void SelectFolderContents(ScanNode folder)
+    {
+        if (CurrentSelection() is { } selection && selection.ContainsCurrentNode(_snapshot, folder))
+        {
+            selection.Checks.SetChecked(selection.Checks.Snapshot, folder, true);
+        }
     }
 
     private void DeselectAll_Click(object sender, RoutedEventArgs e)
