@@ -144,6 +144,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         shell.RegisterRoute(new ExploreRouteRegistration("trail", "maps", new ExplorePresentation("TrailMaps"),
             IsDefault: true));
         _sourceToolbar.SetLocalization(Localization, "Source.Empty");
+        _sourceToolbar.SetDetectionAutomationIds(platformAutomationId: "Oregon.Maps.Platform");
         _sourceToolbar.AddCommand("Source.OpenFolder", "Explore.OpenFolder", new SymbolIcon(Symbol.OpenFile), OpenFolder_Click);
         _sourceToolbar.AddCommand("Source.OpenFile", "Explore.OpenFile", new SymbolIcon(Symbol.Library), OpenFile_Click);
         _refreshButton = _sourceToolbar.AddCommand("Source.Refresh", "Explore.Refresh", new SymbolIcon(Symbol.Refresh), Refresh_Click);
