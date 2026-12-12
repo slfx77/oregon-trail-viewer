@@ -23,6 +23,9 @@ public sealed class PortableCliTests : IDisposable
         Assert.Equal(0, await ViewerCli.RunAsync(["capabilities"], output, error, TestContext.Current.CancellationToken));
         using var json = JsonDocument.Parse(output.ToString());
         Assert.Equal(1, json.RootElement.GetProperty("SchemaVersion").GetInt32());
+        var containers = json.RootElement.GetProperty("Containers").EnumerateArray().Select(item => item.GetString());
+        Assert.Contains("NE (numeric resources)", containers);
+        Assert.Contains("NE (named resources)", containers);
         Assert.Equal(2, await ViewerCli.RunAsync(["convert", _root], output, error, TestContext.Current.CancellationToken));
         Assert.Equal(2, await ViewerCli.RunAsync(["wat"], output, error, TestContext.Current.CancellationToken));
         Assert.Equal(130, await ViewerCli.RunAsync(["scan", _root], output, error, new CancellationToken(true)));

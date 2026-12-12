@@ -74,7 +74,7 @@ public static class ViewerCli
                 {
                     SchemaVersion = 1,
                     Commands = (string[])["scan", "inspect", "extract", "convert", "preferences"],
-                    Containers = (string[])["PE32", "PE32+", "NE (numeric resources)"],
+                    Containers = (string[])["PE32", "PE32+", "NE (numeric resources)", "NE (named resources)"],
                     Conversion = (string[])["PNG", "CSV", "WAVE extraction", "MIDI to PCM WAV"],
                     Midi = "An explicit SF2/DLS bank is required outside Windows; Windows defaults to its local gm.dls.",
                     Gui = "Windows only",
