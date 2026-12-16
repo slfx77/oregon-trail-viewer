@@ -1,41 +1,34 @@
 namespace OregonTrailViewer.Core.Presentation;
 
-/// <summary>Selects available original Hunting backdrops for a route stretch.</summary>
+/// <summary>
+///     Picks the hunting backdrop of a stretch of the trail by the original's rule (Hunt::Background, CD edition). The
+///     original draws lots between the scenes of a stretch; the viewer shows the same one every time.
+/// </summary>
 internal static class TrailHuntBackdrop
 {
-    internal const int OpeningMileLimit = 400;
-
-    internal static IEnumerable<int> ResourceCandidates(TrailRouteStop? stop, int miles, bool snow)
+    /// <summary>The numbers of the backdrops for a hunt, best first; the rest stand in for missing pictures.</summary>
+    /// <param name="stop">The next landmark; null without a trail.</param>
+    /// <param name="wet">
+    ///     Whether much rain has fallen. The original asks on the first stretch for more than 400 of collected rain, of
+    ///     which a tenth drains away each day.
+    /// </param>
+    /// <param name="snow">Whether snow lies on the ground.</param>
+    internal static IEnumerable<int> ResourceCandidates(TrailRouteStop? stop, bool wet, bool snow)
     {
-        const int fallback = 0x4B00;
-        var routeId = stop?.Id;
-        // Oregon32's OtChooseHuntSceneResourceId chooses from these base IDs and adds three for snow.
-        // The viewer has no journey RNG state, so choose a stable ordering for each route segment.
-        int[] bases = routeId switch
+        int[] scenes = stop?.Id switch
         {
-            null => [fallback],
-            <= 2 when miles <= OpeningMileLimit => [0x4B0A, 0x4B5A],
-            <= 2 => [0x4B1E, fallback],
-            <= 4 => [0x4B46],
-            5 => [0x4B14, 0x4B46],
-            <= 9 => [0x4B28, 0x4B14, 0x4B3C],
-            <= 13 => [0x4B28, 0x4B32],
-            _ => [0x4B28, 0x4B32, 0x4B46, 0x4B50]
+            null => [HuntBackgrounds.Hills],
+            <= 2 when wet => [HuntBackgrounds.Pond, HuntBackgrounds.Hills],
+            <= 2 => [HuntBackgrounds.RockyPlain, HuntBackgrounds.Prairie],
+            <= 4 => [HuntBackgrounds.River],
+            5 => [HuntBackgrounds.RedRocks, HuntBackgrounds.River],
+            <= 9 => [HuntBackgrounds.Creek, HuntBackgrounds.RedRocks, HuntBackgrounds.Mesas],
+            <= 13 => [HuntBackgrounds.Creek, HuntBackgrounds.Foothills],
+            _ => [HuntBackgrounds.Creek, HuntBackgrounds.Foothills, HuntBackgrounds.River, HuntBackgrounds.Meadow]
         };
-        var start = (routeId ?? 0) % bases.Length;
-        if (snow)
-        {
-            for (var index = 0; index < bases.Length; index++)
-            {
-                yield return bases[(start + index) % bases.Length] + 3;
-            }
-        }
-
-        for (var index = 0; index < bases.Length; index++)
-        {
-            yield return bases[(start + index) % bases.Length];
-        }
-
-        if (!bases.Contains(fallback)) yield return fallback;
+        var first = (stop?.Id ?? 0) % scenes.Length;
+        var ordered = scenes[first..].Concat(scenes[..first]).ToArray();
+        var snowy = snow ? ordered.Select(static scene => scene + HuntBackgrounds.Snow) : [];
+        return snowy.Concat(ordered).Append(HuntBackgrounds.Hills).Distinct();
     }
 }

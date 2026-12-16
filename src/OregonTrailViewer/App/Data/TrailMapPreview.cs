@@ -2,6 +2,7 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media.Imaging;
+using OregonTrailViewer.Core;
 using OregonTrailViewer.Core.Presentation;
 using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Concurrency;
@@ -97,9 +98,7 @@ internal sealed class TrailMapPreview : IAsyncDisposable
     internal void SetDistance(int miles, TrailRouteStop? nextStop, TrailRouteStop? huntStop)
     {
         if (_miles == miles && ReferenceEquals(_nextStop, nextStop) && ReferenceEquals(_huntStop, huntStop)) return;
-        var huntChanged = !ReferenceEquals(_huntStop, huntStop)
-            || huntStop is { Id: <= 2 }
-            && (_miles <= TrailHuntBackdrop.OpeningMileLimit) != (miles <= TrailHuntBackdrop.OpeningMileLimit);
+        var huntChanged = !ReferenceEquals(_huntStop, huntStop);
         _miles = miles;
         _nextStop = nextStop;
         _huntStop = huntStop;
@@ -273,8 +272,7 @@ internal sealed class TrailMapPreview : IAsyncDisposable
         }
         if (detail is Detail.Travel or Detail.Landmark or Detail.Crossing && stop is not null)
         {
-            var variant = snow ? 4 : 0;
-            Add(stop.Illustrations[variant + (weather == 0 ? 0 : 1)], "location_");
+            Add(stop.Illustrations[PlacePictures.Index(snow, clear: weather == 0)], "location_");
         }
         if (detail == Detail.Crossing)
         {
@@ -283,7 +281,7 @@ internal sealed class TrailMapPreview : IAsyncDisposable
         }
         if (detail == Detail.Hunting)
         {
-            foreach (var id in TrailHuntBackdrop.ResourceCandidates(stop, miles, snow))
+            foreach (var id in TrailHuntBackdrop.ResourceCandidates(stop, wet: weather == 4, snow))
             {
                 if (source.FindArtwork(entry, id, "hunt_bg_") is not { } backdrop) continue;
                 images.Add(TrailMapArt.DecodeMap(backdrop, token));
