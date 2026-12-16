@@ -17,7 +17,7 @@ public sealed class PeRawBitmapRegistryTests
     [InlineData(0x0BB8, 541, 384, "Rafting background")]
     [InlineData(0x0C1C, 432, 61, "Rafting sprite")]
     [InlineData(0x0C20, 11, 11, "Rafting sprite")]
-    [InlineData(0x0C21, 576, 152, "Rafting river strip")]
+    [InlineData(0x0C21, 576, 152, "Rafting cliffs")]
     [InlineData(0x0898, 5, 5, "Hunt projectile")]
     [InlineData(0x3B60, 300, 133, "Trail map")]
     [InlineData(0x3B2E, 637, 14, "Overland travel background")]
@@ -39,12 +39,12 @@ public sealed class PeRawBitmapRegistryTests
     }
 
     [Theory]
-    [InlineData(0x07D0, 23, "Hunt target rabbit primary", "hunt_target_rabbit_primary")]
-    [InlineData(0x07D5, 43, "Hunt target antelope primary", "hunt_target_antelope_primary")]
-    [InlineData(0x07D9, 30, "Hunt target upland_bird primary", "hunt_target_upland_bird_primary")]
-    [InlineData(0x0834, 20, "Hunt target rabbit mirror", "hunt_target_rabbit_mirror")]
-    [InlineData(0x0839, 40, "Hunt target antelope mirror", "hunt_target_antelope_mirror")]
-    [InlineData(0x083D, 26, "Hunt target upland_bird mirror", "hunt_target_upland_bird_mirror")]
+    [InlineData(0x07D0, 23, "Hunt target rabbit (near)", "hunt_target_rabbit_near")]
+    [InlineData(0x07D5, 43, "Hunt target pronghorn (near)", "hunt_target_pronghorn_near")]
+    [InlineData(0x07D9, 30, "Hunt target mallard (near)", "hunt_target_mallard_near")]
+    [InlineData(0x0834, 20, "Hunt target rabbit (far)", "hunt_target_rabbit_far")]
+    [InlineData(0x0839, 40, "Hunt target pronghorn (far)", "hunt_target_pronghorn_far")]
+    [InlineData(0x083D, 26, "Hunt target mallard (far)", "hunt_target_mallard_far")]
     public void Registry_HuntTargetSpritesHaveDynamicWidth(int id, int height, string displayPrefix, string slug)
     {
         Assert.True(PeRawBitmapRegistry.TryGet((ushort)id, out var def));
@@ -56,10 +56,10 @@ public sealed class PeRawBitmapRegistryTests
     }
 
     [Theory]
-    [InlineData(0x4B00, "hunt_bg_terrain0_v0")]
-    [InlineData(0x4B05, "hunt_bg_terrain0_v5")]
-    [InlineData(0x4B0A, "hunt_bg_terrain1_v0")]
-    [InlineData(0x4B5F, "hunt_bg_terrain9_v5")]
+    [InlineData(0x4B00, "hunt_bg_hills_view1")]
+    [InlineData(0x4B05, "hunt_bg_hills_view3_snow")]
+    [InlineData(0x4B0A, "hunt_bg_rocky_plain_view1")]
+    [InlineData(0x4B5F, "hunt_bg_prairie_view3_snow")]
     [InlineData(0x0898, "hunt_projectile")]
     public void Registry_HuntBackgroundsHaveProgrammaticSlugs(int id, string expectedSlug)
     {
@@ -75,11 +75,11 @@ public sealed class PeRawBitmapRegistryTests
     [InlineData(0x3F35, false)]  // trade portrait — direct code reference
     [InlineData(0x3F37, true)]   // guidebook illustration — review candidate
     [InlineData(0x3F4B, true)]   // last guidebook illustration — review candidate
-    [InlineData(0x4B5E, true)]   // hunt terrain 9 variant 4 — outside recovered selector range
-    [InlineData(0x4B5F, true)]   // hunt terrain 9 variant 5 — outside recovered selector range
-    [InlineData(0x3C68, true)]   // independence rock extra — review candidate
-    [InlineData(0x4EF1, true)]   // gap event id — review candidate
-    [InlineData(0x4F09, true)]   // gap event id — review candidate
+    [InlineData(0x4B5E, false)]  // snowy prairie, view 2 — the Move button of the hunt
+    [InlineData(0x4B5F, false)]  // snowy prairie, view 3 — the Move button of the hunt
+    [InlineData(0x3C68, true)]   // independence rock in autumn — its list names the bare picture twice
+    [InlineData(0x4EF1, true)]   // fifth in the list of its event, where nothing looks
+    [InlineData(0x4F09, false)]  // help from an Indian past Fort Boise
     [InlineData(0x4E36, false)]  // river crossing backdrop — referenced from code
     [InlineData(0x4B00, false)]  // hunt background — referenced from spawn table
     [InlineData(0x4EE8, false)]  // event "Fog" — referenced from event table
@@ -133,7 +133,7 @@ public sealed class PeRawBitmapRegistryTests
         Assert.True(byCategory["Location background"] > 0);
         Assert.Equal(1, byCategory["Rafting background"]);
         Assert.Equal(5, byCategory["Rafting sprite"]);
-        Assert.Equal(1, byCategory["Rafting river strip"]);
+        Assert.Equal(1, byCategory["Rafting cliffs"]);
         Assert.Equal(1, byCategory["Hunt projectile"]);
         Assert.Equal(1, byCategory["Trail map"]);
         Assert.Equal(2, byCategory["Overland travel background"]);
@@ -145,7 +145,8 @@ public sealed class PeRawBitmapRegistryTests
         Assert.Equal(2, byCategory["River crossing layer"]);
         Assert.Equal(6, byCategory["River crossing wagon"]);
         Assert.Equal(4, byCategory["River crossing crash piece"]);
-        Assert.Equal(23, byCategory["Guidebook illustration"]);
+        Assert.Equal(14, byCategory["Guidebook illustration"]);
+        Assert.Equal(9, byCategory["Trader portrait"]);
         Assert.Equal(4, byCategory["Splash illustration"]);
         Assert.Equal(1, byCategory["Trail incident illustration"]);
     }

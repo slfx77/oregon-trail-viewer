@@ -54,7 +54,7 @@ public sealed class RawBitmapManifestWriterTests : IDisposable
             foreach (var (id, slug) in new (string Id, string Slug)[]
                 {
                     ("0x3B11", "travel_transition_frame"),
-                    ("0x3C68", "location_independence_rock_extra_v1"),
+                    ("0x3C68", "location_independence_rock_autumn_clear"),
                     ("0x3F37", "guidebook_illustration_02"),
                 })
             {
