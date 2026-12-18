@@ -97,7 +97,10 @@ internal sealed class ScanFolderNavigation : IDisposable
 
     private void OnLanguageChanged(object? sender, EventArgs args)
     {
-        if (_localization is null) return;
+        if (_localization is null)
+        {
+            return;
+        }
         var shared = SharedCatalog(_localization.Language.Catalog);
         _results.FilterLabel = shared.GetString("Browser.Filters");
         _results.Shortcuts.SetCaptions(shared);
@@ -137,14 +140,20 @@ internal sealed class ScanFolderNavigation : IDisposable
 
     private void Unbind()
     {
-        if (!_bound) return;
+        if (!_bound)
+        {
+            return;
+        }
         _bound = false;
         _tree.Unbind();
     }
 
     private void OnTreeSelectionChanged(object? sender, AssetTreeEventArgs args)
     {
-        if (args.Node is ScanNode node && IsLevel(node)) OpenFolder(node, reveal: false);
+        if (args.Node is ScanNode node && IsLevel(node))
+        {
+            OpenFolder(node, reveal: false);
+        }
     }
 
     private void OnTreeUpRequested(object? sender, AssetTreeEventArgs args) => args.Handled = GoUp();
@@ -155,7 +164,10 @@ internal sealed class ScanFolderNavigation : IDisposable
     /// <returns>False at the root.</returns>
     private bool GoUp()
     {
-        if ((Scope ?? _root)?.Parent is not { } parent) return false;
+        if ((Scope ?? _root)?.Parent is not { } parent)
+        {
+            return false;
+        }
         OpenFolder(parent, reveal: true);
         return true;
     }
@@ -165,23 +177,38 @@ internal sealed class ScanFolderNavigation : IDisposable
     /// <param name="reveal">Whether the tree selects its row too, as for a breadcrumb or chip.</param>
     private void OpenFolder(ScanNode folder, bool reveal)
     {
-        if (_root is null || !_isCurrent(folder)) return;
+        if (_root is null || !_isCurrent(folder))
+        {
+            return;
+        }
         var scope = ReferenceEquals(folder, _root) ? null : folder;
         var changed = !ReferenceEquals(scope, Scope);
         Scope = scope;
-        if (reveal && _bound) _tree.Reveal(folder);
+        if (reveal && _bound)
+        {
+            _tree.Reveal(folder);
+        }
         UpdateLocation();
-        if (changed) _scopeChanged();
+        if (changed)
+        {
+            _scopeChanged();
+        }
     }
 
     private void UpdateLocation()
     {
         var node = Scope ?? _root;
         var steps = new List<ScanNode>();
-        for (var step = node; step is not null; step = step.Parent) steps.Insert(0, step);
+        for (var step = node; step is not null; step = step.Parent)
+        {
+            steps.Insert(0, step);
+        }
         _location.Show(steps, static step => step.DisplayName, step => OpenFolder(step, reveal: true));
         _location.Up.IsEnabled = node?.Parent is not null;
-        if (_bound) _tree.RefreshCommands();
+        if (_bound)
+        {
+            _tree.RefreshCommands();
+        }
         var children = node?.Children.Where(IsLevel).OrderBy(child => child.DisplayName, StringComparer.OrdinalIgnoreCase).ToArray() ?? [];
         _results.Recursive.Visibility = children.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
         _results.SelectFolder.Visibility = node is null ? Visibility.Collapsed : Visibility.Visible;
@@ -191,7 +218,10 @@ internal sealed class ScanFolderNavigation : IDisposable
 
     private void OnSelectFolderContents(object sender, RoutedEventArgs args)
     {
-        if ((Scope ?? _root) is { } scope && _isCurrent(scope)) _selectFolderContents(scope);
+        if ((Scope ?? _root) is { } scope && _isCurrent(scope))
+        {
+            _selectFolderContents(scope);
+        }
     }
 
     private void OnIncludeSubfoldersChanged(object sender, RoutedEventArgs args) => _scopeChanged();
@@ -206,7 +236,10 @@ internal sealed class ScanFolderNavigation : IDisposable
         _results.Recursive.Checked -= OnIncludeSubfoldersChanged;
         _results.Recursive.Unchecked -= OnIncludeSubfoldersChanged;
         _results.SelectFolder.Click -= OnSelectFolderContents;
-        if (_localization is not null) _localization.Language.Changed -= OnLanguageChanged;
+        if (_localization is not null)
+        {
+            _localization.Language.Changed -= OnLanguageChanged;
+        }
         _results.Shortcuts.Show<ScanNode>([], static child => child.DisplayName, static _ => { });
         _root = null;
         _checks = null;

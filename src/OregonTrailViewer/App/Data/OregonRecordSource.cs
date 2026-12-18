@@ -39,7 +39,7 @@ internal sealed class OregonRecordSource : IWorkspaceRecordSource
     public IReadOnlyList<RecordTypeFamily> Families { get; private set; } = [];
 
     /// <inheritdoc />
-    public string First => _dialogs.Count > 0 ? _dialogs[0].Id : _guide.Count > 0 ? _guide[0].Id : string.Empty;
+    public string First => _dialogs.FirstOrDefault()?.Id ?? _guide.FirstOrDefault()?.Id ?? string.Empty;
 
     /// <inheritdoc />
     public IReadOnlyList<string> Orders => [Text("Data.Records.Order.Name"), Text("Data.Records.Order.Id"), Text("Data.Records.Order.Details")];
@@ -68,7 +68,12 @@ internal sealed class OregonRecordSource : IWorkspaceRecordSource
 
     /// <inheritdoc />
     public string OrderColumn(string type, int order) =>
-        order == 1 ? Text("Data.Records.Id") : type == Guide ? Text("Data.Records.Page") : Text("Data.Records.Module");
+        (order, type) switch
+        {
+            (1, _) => Text("Data.Records.Id"),
+            (_, Guide) => Text("Data.Records.Page"),
+            _ => Text("Data.Records.Module")
+        };
 
     /// <inheritdoc />
     public string SearchHint(string type) => Text(type == Guide ? "Data.Records.FindGuide" : "Data.Records.FindDialog");

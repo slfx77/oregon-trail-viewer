@@ -150,8 +150,14 @@ public sealed partial class CatalogTableView : UserControl, IAsyncDisposable
     /// <summary>Previews the first shown row while no row is previewed, so the reader and details are never blank.</summary>
     public void SelectFirst()
     {
-        if (_disposed || _selectedItem is not null || _filter.VisibleItems.Count == 0) return;
-        if (_filter.VisibleItems[0] is not AssetCatalogEntry first || !_sourceItems.Contains(first)) return;
+        if (_disposed || _selectedItem is not null || _filter.VisibleItems.Count == 0)
+        {
+            return;
+        }
+        if (_filter.VisibleItems[0] is not AssetCatalogEntry first || !_sourceItems.Contains(first))
+        {
+            return;
+        }
         _selectedItem = first;
         RestoreNativeSelection();
         SelectionChanged?.Invoke(this, EventArgs.Empty);
@@ -179,7 +185,10 @@ public sealed partial class CatalogTableView : UserControl, IAsyncDisposable
     /// <param name="kind">The kind to keep, or null for every kind.</param>
     public void SetQuery(string query, string? kind)
     {
-        if (_disposed) return;
+        if (_disposed)
+        {
+            return;
+        }
         _filter.SetFilter(query, kind is null ? null : entry => string.Equals(entry.Kind, kind, StringComparison.Ordinal));
         RebuildVisibleChecks();
         RefreshChecks();

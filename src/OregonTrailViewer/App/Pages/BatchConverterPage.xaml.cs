@@ -591,7 +591,10 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
     /// <summary>Changes only visible membership, leaving the original check tree and preview owner intact.</summary>
     private void OnSearchTextChanged(object sender, TextChangedEventArgs args)
     {
-        if (!_disposed) _browser.SetQuery(_results.Search.Text);
+        if (!_disposed)
+        {
+            _browser.SetQuery(_results.Search.Text);
+        }
     }
 
     /// <summary>Publishes committed search or type-filter results without interpreting them as user selection.</summary>
@@ -666,8 +669,16 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
         var selection = CurrentSelection();
         var shown = selection is null ? [] : _displayedAssets.Where(node => selection.FindOriginal(node) is not null).ToArray();
         _results.SelectVisible.IsEnabled = shown.Length > 0;
-        _results.SelectVisible.IsChecked = shown.Length == 0 || shown.All(static node => node.IsChecked != true) ? false
-            : shown.All(static node => node.IsChecked == true) ? true : null;
+        bool? state = null;
+        if (shown.Length == 0 || shown.All(static node => node.IsChecked != true))
+        {
+            state = false;
+        }
+        else if (shown.All(static node => node.IsChecked == true))
+        {
+            state = true;
+        }
+        _results.SelectVisible.IsChecked = state;
     }
 
     private void SelectFolderContents(ScanNode folder)

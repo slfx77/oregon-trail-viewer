@@ -193,7 +193,10 @@ internal sealed class CatalogExtractionPanel(BrowserSession session, IWindowWork
             if (outputRoot.Length == 0)
             {
                 outputRoot = await windowServices.PickFolderAsync() ?? string.Empty;
-                if (outputRoot.Length > 0) _outputFolder.Text = outputRoot;
+                if (outputRoot.Length > 0)
+                {
+                    _outputFolder.Text = outputRoot;
+                }
             }
             if (isClosing() || string.IsNullOrEmpty(outputRoot)) return;
             var requests = entries.Select(item => new AssetExtractionRequest(item, sourceRoot, outputRoot, overwrite, source));

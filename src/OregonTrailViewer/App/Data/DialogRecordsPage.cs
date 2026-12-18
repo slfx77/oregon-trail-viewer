@@ -112,13 +112,17 @@ internal sealed class DialogRecordsPage(LocalizationController localization, Fun
                 Field("Data.Property.ResourceLanguage", $"0x{resource.LanguageId:X4}")
             ])
         ];
-        return new WorkspaceRecord(page.Entry.Id, string.IsNullOrWhiteSpace(page.Title) ? place : page.Title,
-            $"{Text("Data.GuideBook.Entry")} · {place}", sections, new Dictionary<string, string>(StringComparer.Ordinal)
-            {
-                [Text("Data.Records.Id")] = id,
-                [Text("Data.Records.Page")] = (index + 1).ToString(CultureInfo.CurrentCulture),
-                [Text("Data.Records.Text")] = line.Length > 48 ? line[..47] + "…" : line
-            }) { Editor = id };
+        var fields = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            [Text("Data.Records.Id")] = id,
+            [Text("Data.Records.Page")] = (index + 1).ToString(CultureInfo.CurrentCulture),
+            [Text("Data.Records.Text")] = line.Length > 48 ? line[..47] + "…" : line
+        };
+        var name = string.IsNullOrWhiteSpace(page.Title) ? place : page.Title;
+        return new WorkspaceRecord(page.Entry.Id, name, $"{Text("Data.GuideBook.Entry")} · {place}", sections, fields)
+        {
+            Editor = id
+        };
     });
 
     private WorkspaceRecord DialogRecord(DialogEntry record)
@@ -138,7 +142,10 @@ internal sealed class DialogRecordsPage(LocalizationController localization, Fun
             fields[Text("Data.Dialog.ExtendedStyle")] = $"0x{template.ExtendedStyle:X8}";
         }
         return new WorkspaceRecord(record.Entry.Id, record.Title, $"{Text("Data.Dialog.Template")} · {module}",
-            CreateDocument(record), fields) { Editor = record.Resource.Name.ToString() };
+            CreateDocument(record), fields)
+        {
+            Editor = record.Resource.Name.ToString()
+        };
     }
 
     private RecordSection[] CreateDocument(DialogEntry record)

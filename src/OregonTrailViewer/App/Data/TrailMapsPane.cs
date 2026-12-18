@@ -215,7 +215,10 @@ internal sealed class TrailMapsPane
     {
         var miles = (int)_distance.Value;
         var stops = StopMiles().Where(stop => stop > miles && stop <= _distance.Maximum).ToArray();
-        if (stops.Length > 0) _distance.Value = stops.Min();
+        if (stops.Length > 0)
+        {
+            _distance.Value = stops.Min();
+        }
     }
 
     private void PlaceProgress()
