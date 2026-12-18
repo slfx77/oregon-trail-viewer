@@ -1,165 +1,237 @@
 // SPDX-License-Identifier: 0BSD
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Automation;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Controls.Primitives;
 using OregonTrailViewer.Core;
+using Slfx77.Multitool.Core.Browsing;
+using Slfx77.Multitool.Core.Localization;
 using Slfx77.Multitool.WinUI.Browsing;
+using Slfx77.Multitool.WinUI.Layout;
+using Slfx77.Multitool.WinUI.Localization;
 
 namespace OregonTrailViewer;
 
-/// <summary>Shows the source hierarchy and owns only the current browsing location.</summary>
+/// <summary>
+///     The Files page's folder tree (Shared <see cref="AssetTreePane" />, with the source's three-state checks), its
+///     location bar and the gallery's folder chips. Folders and modules are the levels; their files stay in the gallery.
+/// </summary>
 internal sealed class ScanFolderNavigation : IDisposable
 {
-    private const double DockFoldersAtWidth = 952;
-    private readonly SplitView _pane;
-    private readonly TreeView _tree;
-    private readonly ToggleButton _toggle;
-    private readonly BrowserLocationBar _location;
-    private readonly Dictionary<ScanNode, TreeViewNode> _folders = new(ReferenceEqualityComparer.Instance);
+    private const string FolderGlyph = "";
+    private const string ModuleGlyph = "";
+    private readonly AssetTreePane _tree = new();
+    private readonly AssetLocationBar _location = new();
+    private readonly AssetResultsView _results;
     private readonly Func<ScanNode, bool> _isCurrent;
     private readonly Action _scopeChanged;
     private readonly Action<ScanNode> _selectFolderContents;
+    private readonly FolderSource _source;
+    private LocalizationController? _localization;
     private ScanNode? _root;
-    private bool _buildingFolders;
-    private bool? _wideFolderPreference;
+    private AssetCheckSelection<ScanNode>? _checks;
+    private int _fileCount;
+    private bool _bound;
 
-    internal ScanFolderNavigation(SplitView pane, TreeView tree, ToggleButton toggle, BrowserLocationBar location,
-        Func<ScanNode, bool> isCurrent, Action scopeChanged, Action<ScanNode> selectFolderContents)
+    /// <summary>Drives the layout's folder tree and location bar.</summary>
+    /// <param name="acceleratorScope">The element whose keyboard shortcuts include Alt+Up.</param>
+    /// <param name="results">The gallery's header: its Recursive box, folder chips and Select all.</param>
+    /// <param name="isCurrent">Whether a node belongs to the current opening.</param>
+    /// <param name="scopeChanged">Called after the listed folder changes.</param>
+    /// <param name="selectFolderContents">Checks everything in a folder.</param>
+    internal ScanFolderNavigation(UIElement acceleratorScope, AssetResultsView results, Func<ScanNode, bool> isCurrent,
+        Action scopeChanged, Action<ScanNode> selectFolderContents)
     {
-        _pane = pane;
-        _tree = tree;
-        _toggle = toggle;
-        _location = location;
+        _results = results;
         _isCurrent = isCurrent;
         _scopeChanged = scopeChanged;
         _selectFolderContents = selectFolderContents;
-        _location.AcceleratorScope = pane;
-        _location.IncludeSubfolders = true;
-        _location.IncludeSubfoldersChanged += OnIncludeSubfoldersChanged;
-        _location.UpRequested += OnUpRequested;
-        _location.SelectFolderContentsRequested += OnSelectFolderContents;
-        _tree.SelectionChanged += OnFolderSelected;
-        _pane.SizeChanged += OnSizeChanged;
-        _toggle.Click += OnToggle;
+        _source = new FolderSource(this);
+        _tree.AcceleratorScope = acceleratorScope;
+        _tree.SelectionChanged += OnTreeSelectionChanged;
+        _tree.UpRequested += OnTreeUpRequested;
+        _location.Up.Click += OnUpClicked;
+        AutomationProperties.SetAutomationId(_location.Up, "Browser.Up");
+        AutomationProperties.SetAutomationId(_location.Path, "Browser.Location");
+        _results.Recursive.IsChecked = true;
+        _results.Recursive.Checked += OnIncludeSubfoldersChanged;
+        _results.Recursive.Unchecked += OnIncludeSubfoldersChanged;
+        _results.SelectFolder.Click += OnSelectFolderContents;
+        AutomationProperties.SetAutomationId(_results.Recursive, "Browser.IncludeSubfolders");
+        AutomationProperties.SetAutomationId(_results.SelectFolder, "Browser.SelectFolderContents");
     }
 
+    /// <summary>The folder tree, for the layout's tree pane.</summary>
+    internal AssetTreePane Tree => _tree;
+
+    /// <summary>Up and the steps from the source's root to the listed folder, for the layout's location bar.</summary>
+    internal AssetLocationBar Location => _location;
+
+    /// <summary>The listed folder, or null for the root.</summary>
     internal ScanNode? Scope { get; private set; }
-    internal bool IncludeSubfolders => _location.IncludeSubfolders;
 
-    internal void SetRoot(ScanNode? root)
+    /// <summary>Whether the gallery lists the files of the folders under the listed one too.</summary>
+    internal bool IncludeSubfolders => _results.Recursive.IsChecked == true;
+
+    internal void Initialize(LocalizationController localization)
     {
-        _buildingFolders = true;
-        try
-        {
-            Scope = null;
-            _root = root;
-            _folders.Clear();
-            _tree.RootNodes.Clear();
-            if (root is not null)
-            {
-                var node = CreateFolder(root, expanded: true);
-                _tree.RootNodes.Add(node);
-                _tree.SelectedNode = node;
-            }
-            _toggle.IsEnabled = root is not null;
-            UpdateFolderPane();
-            UpdateLocation();
-        }
-        finally { _buildingFolders = false; }
+        _localization = localization;
+        _tree.Initialize(localization, "Assets");
+        BindShared(_location.Up, AutomationProperties.NameProperty, "Browser.Up");
+        BindShared(_location.Up, ToolTipService.ToolTipProperty, "Browser.Up");
+        BindShared(_results.Recursive, ContentControl.ContentProperty, "Browser.IncludeSubfolders");
+        BindShared(_results.Recursive, ToolTipService.ToolTipProperty, "Browser.IncludeSubfoldersHelp");
+        BindShared(_results.SelectFolder, ContentControl.ContentProperty, "Browser.SelectFolderContents");
+        BindShared(_results.SelectFolder, ToolTipService.ToolTipProperty, "Browser.SelectFolderContentsHelp");
+        BindShared(_results.FoldersHeading, TextBlock.TextProperty, "Browser.ChildLocations");
+        localization.Bind(_results.Search, TextBox.PlaceholderTextProperty, "Assets.SearchLocation");
+        localization.Bind(_results.Search, AutomationProperties.NameProperty, "Assets.SearchLocation");
+        localization.Language.Changed += OnLanguageChanged;
+        OnLanguageChanged(null, EventArgs.Empty);
     }
 
-    private TreeViewNode CreateFolder(ScanNode source, bool expanded = false)
+    private IStringCatalog SharedCatalog(IStringCatalog catalog) =>
+        SharedStrings.Create(catalog.Culture, _localization!.Language.IsPseudoLocalized);
+
+    private void BindShared(DependencyObject target, DependencyProperty property, string key) =>
+        _localization!.Bind(target, property, catalog => SharedCatalog(catalog).GetString(key));
+
+    private void OnLanguageChanged(object? sender, EventArgs args)
     {
-        var item = new TreeViewNode { Content = source, IsExpanded = expanded };
-        _folders.Add(source, item);
-        foreach (var child in source.Children)
-        {
-            if (child.Kind is NodeKind.Folder or NodeKind.Container)
-                item.Children.Add(CreateFolder(child));
-        }
-        return item;
+        if (_localization is null) return;
+        var shared = SharedCatalog(_localization.Language.Catalog);
+        _results.FilterLabel = shared.GetString("Browser.Filters");
+        _results.Shortcuts.SetCaptions(shared);
     }
 
-    private void OnFolderSelected(TreeView sender, TreeViewSelectionChangedEventArgs args)
+    /// <summary>Shows a new opening's folders with its checks, and lists its root.</summary>
+    /// <param name="root">The scan's root, or null while nothing is open.</param>
+    /// <param name="checks">The opening's check owner, or null.</param>
+    internal void SetRoot(ScanNode? root, AssetCheckSelection<ScanNode>? checks)
     {
-        if (_buildingFolders || sender.SelectedNode?.Content is not ScanNode scope || !_isCurrent(scope)) return;
-        Scope = scope;
+        Unbind();
+        Scope = null;
+        _root = root;
+        _checks = checks;
+        _fileCount = root is null ? 0 : CountFiles(root);
+        if (root is not null)
+        {
+            _tree.Bind(_source);
+            _bound = true;
+            _tree.Reveal(root, unfold: true);
+        }
+        _tree.IsEnabled = root is not null;
         UpdateLocation();
-        _scopeChanged();
-        if (_pane.DisplayMode == SplitViewDisplayMode.Overlay)
-            _pane.IsPaneOpen = false;
+    }
+
+    private static int CountFiles(ScanNode node)
+    {
+        var count = 0;
+        foreach (var child in node.Children)
+        {
+            count += IsLevel(child) ? CountFiles(child) : 1;
+        }
+        return count;
+    }
+
+    private static bool IsLevel(ScanNode node) => node.Kind is NodeKind.Folder or NodeKind.Container;
+
+    private void Unbind()
+    {
+        if (!_bound) return;
+        _bound = false;
+        _tree.Unbind();
+    }
+
+    private void OnTreeSelectionChanged(object? sender, AssetTreeEventArgs args)
+    {
+        if (args.Node is ScanNode node && IsLevel(node)) OpenFolder(node, reveal: false);
+    }
+
+    private void OnTreeUpRequested(object? sender, AssetTreeEventArgs args) => args.Handled = GoUp();
+
+    private void OnUpClicked(object sender, RoutedEventArgs args) => GoUp();
+
+    /// <summary>Lists the parent folder.</summary>
+    /// <returns>False at the root.</returns>
+    private bool GoUp()
+    {
+        if ((Scope ?? _root)?.Parent is not { } parent) return false;
+        OpenFolder(parent, reveal: true);
+        return true;
+    }
+
+    /// <summary>Lists a folder or module.</summary>
+    /// <param name="folder">A level of the current opening.</param>
+    /// <param name="reveal">Whether the tree selects its row too, as for a breadcrumb or chip.</param>
+    private void OpenFolder(ScanNode folder, bool reveal)
+    {
+        if (_root is null || !_isCurrent(folder)) return;
+        var scope = ReferenceEquals(folder, _root) ? null : folder;
+        var changed = !ReferenceEquals(scope, Scope);
+        Scope = scope;
+        if (reveal && _bound) _tree.Reveal(folder);
+        UpdateLocation();
+        if (changed) _scopeChanged();
     }
 
     private void UpdateLocation()
     {
         var node = Scope ?? _root;
-        _location.Location = node?.DisplayName ?? "";
-        _location.CanGoUp = node?.Parent is not null;
-        _location.UpDestination = node?.Parent?.DisplayName;
-        _location.SelectFolderContentsVisible = node is not null;
-        var children = node?.Children.Where(_folders.ContainsKey)
-            .OrderBy(child => child.DisplayName, StringComparer.OrdinalIgnoreCase).ToArray() ?? [];
-        _location.IncludeSubfoldersVisible = children.Length > 0;
-        _location.ShowChildLocations(children, static child => child.DisplayName, OpenFolder);
+        var steps = new List<ScanNode>();
+        for (var step = node; step is not null; step = step.Parent) steps.Insert(0, step);
+        _location.Show(steps, static step => step.DisplayName, step => OpenFolder(step, reveal: true));
+        _location.Up.IsEnabled = node?.Parent is not null;
+        if (_bound) _tree.RefreshCommands();
+        var children = node?.Children.Where(IsLevel).OrderBy(child => child.DisplayName, StringComparer.OrdinalIgnoreCase).ToArray() ?? [];
+        _results.Recursive.Visibility = children.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        _results.SelectFolder.Visibility = node is null ? Visibility.Collapsed : Visibility.Visible;
+        _results.Shortcuts.Show(children, static child => child.DisplayName, child => OpenFolder(child, reveal: true),
+            isContainer: static child => child.Kind == NodeKind.Container);
     }
 
-    private void OpenFolder(ScanNode node)
-    {
-        if (!_isCurrent(node) || !_folders.TryGetValue(node, out var item)) return;
-        if (node.Parent is { } parent && _folders.TryGetValue(parent, out var parentItem))
-        {
-            parentItem.IsExpanded = true;
-        }
-        _tree.SelectedNode = item;
-    }
-
-    private void OnUpRequested(object? sender, EventArgs args)
-    {
-        if (Scope?.Parent is { } parent) OpenFolder(parent);
-    }
-
-    private void OnSelectFolderContents(object? sender, EventArgs args)
+    private void OnSelectFolderContents(object sender, RoutedEventArgs args)
     {
         if ((Scope ?? _root) is { } scope && _isCurrent(scope)) _selectFolderContents(scope);
     }
 
-    private void OnIncludeSubfoldersChanged(object? sender, EventArgs args) => _scopeChanged();
-
-    private void OnToggle(object sender, RoutedEventArgs args)
-    {
-        _pane.IsPaneOpen = _toggle.IsChecked == true;
-        if (_pane.DisplayMode == SplitViewDisplayMode.Inline)
-            _wideFolderPreference = _pane.IsPaneOpen;
-    }
-
-    private void OnSizeChanged(object sender, SizeChangedEventArgs args) => UpdateFolderPane();
-
-    private void UpdateFolderPane()
-    {
-        var mode = _pane.ActualWidth >= DockFoldersAtWidth
-            ? SplitViewDisplayMode.Inline : SplitViewDisplayMode.Overlay;
-        if (_pane.DisplayMode != mode)
-        {
-            _pane.IsPaneOpen = false;
-            _pane.DisplayMode = mode;
-        }
-        if (!_toggle.IsEnabled || mode == SplitViewDisplayMode.Inline)
-            _pane.IsPaneOpen = _toggle.IsEnabled && (_wideFolderPreference ?? true);
-    }
+    private void OnIncludeSubfoldersChanged(object sender, RoutedEventArgs args) => _scopeChanged();
 
     public void Dispose()
     {
-        _tree.SelectionChanged -= OnFolderSelected;
-        _pane.SizeChanged -= OnSizeChanged;
-        _toggle.Click -= OnToggle;
-        _location.AcceleratorScope = null;
-        _location.UpRequested -= OnUpRequested;
-        _location.SelectFolderContentsRequested -= OnSelectFolderContents;
-        _location.IncludeSubfoldersChanged -= OnIncludeSubfoldersChanged;
-        _tree.RootNodes.Clear();
-        _folders.Clear();
+        _tree.SelectionChanged -= OnTreeSelectionChanged;
+        _tree.UpRequested -= OnTreeUpRequested;
+        _tree.AcceleratorScope = null;
+        Unbind();
+        _location.Up.Click -= OnUpClicked;
+        _results.Recursive.Checked -= OnIncludeSubfoldersChanged;
+        _results.Recursive.Unchecked -= OnIncludeSubfoldersChanged;
+        _results.SelectFolder.Click -= OnSelectFolderContents;
+        if (_localization is not null) _localization.Language.Changed -= OnLanguageChanged;
+        _results.Shortcuts.Show<ScanNode>([], static child => child.DisplayName, static _ => { });
         _root = null;
+        _checks = null;
         Scope = null;
-        UpdateLocation();
+    }
+
+    /// <summary>The Files tree as the shared pane reads it: folders and modules are the levels.</summary>
+    private sealed class FolderSource(ScanFolderNavigation owner) : IBrowserTreeSource<ScanNode>
+    {
+        public ScanNode Root => owner._root!;
+        public bool StartsExpanded => true;
+        public string SourceLabel => owner._root?.DisplayName ?? string.Empty;
+        public int FileCount => owner._fileCount;
+        public int ShownFileCount => owner._fileCount;
+        public AssetCheckSelection<ScanNode>? Checks => owner._checks;
+        public ScanNode? ListedLevel => owner.Scope ?? owner._root;
+
+        public bool Contains(ScanNode node) => owner._root is not null && owner._isCurrent(node);
+        public IReadOnlyList<ScanNode> Children(ScanNode node) => [.. node.Children.Where(IsLevel)];
+        public bool HasChildren(ScanNode node) => node.Children.Any(IsLevel);
+        public ScanNode? Parent(ScanNode node) => node.Parent;
+        public string Name(ScanNode node) => node.DisplayName;
+        public string? Glyph(ScanNode node) => node.Kind == NodeKind.Container ? ModuleGlyph : FolderGlyph;
+        bool IBrowserTreeSource<ScanNode>.IsLevel(ScanNode node) => ScanFolderNavigation.IsLevel(node);
+        public bool CanCheck(ScanNode node) => owner._checks is not null && node.IsCheckable;
+        public bool CanOpen(ScanNode node) => false;
     }
 }

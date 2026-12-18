@@ -21,9 +21,11 @@ public static class Program
         if (args.Length == 0) return GuiEntryPoint.Run();
         if (args[0] == "--gui")
         {
-            if (args.Length > 2 || (args.Length == 2 && !File.Exists(args[1]) && !Directory.Exists(args[1])))
+            App.Picture = PagePicture.Parse(args);
+            var sources = PagePicture.Sources(args[1..]);
+            if (sources.Length > 1 || (sources.Length == 1 && !File.Exists(sources[0]) && !Directory.Exists(sources[0])))
             { Console.Error.WriteLine("--gui accepts one existing source file or folder."); return 2; }
-            App.StartupSource = args.Length == 2 ? args[1] : null;
+            App.StartupSource = sources.Length == 1 ? sources[0] : null;
             return GuiEntryPoint.Run();
         }
 #endif

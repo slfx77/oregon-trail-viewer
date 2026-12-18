@@ -47,9 +47,9 @@ public sealed partial class BatchConverterPage
         AssetThumbnails.ThumbnailScaleChanged += OnThumbnailScaleChanged;
         AssetThumbnails.ThumbnailRequested += OnThumbnailRequested;
         AssetThumbnails.ItemsView.SelectionChanged += OnThumbnailSelectionChanged;
-        BrowserFilters.SettingsFailed += OnBrowserSettingsFailed;
-        VisibilityFilters.Initialize(_browser.Types, localization, "Assets.Visibility");
-        _ = RunPageWorkAsync(() => BrowserFilters.InitializeAsync(AssetThumbnails, localization, settings));
+        _views.SettingsFailed += OnBrowserSettingsFailed;
+        _typeFilter.Initialize(_browser.Types, localization, "Assets.Visibility");
+        _ = RunPageWorkAsync(() => _views.InitializeAsync(AssetThumbnails, localization, settings));
     }
 
     /// <summary>Reports persisted view-mode failures without changing the active source or preview.</summary>
@@ -348,7 +348,7 @@ public sealed partial class BatchConverterPage
     /// <summary>Drains source-owned decoders before disposing the shared gallery and its native subscriptions.</summary>
     private async Task DisposeThumbnailBrowserAsync()
     {
-        BrowserFilters.SettingsFailed -= OnBrowserSettingsFailed;
+        _views.SettingsFailed -= OnBrowserSettingsFailed;
         AssetThumbnails.ViewModeChanged -= OnBrowserViewModeChanged;
         AssetThumbnails.ThumbnailScaleChanged -= OnThumbnailScaleChanged;
         AssetThumbnails.ThumbnailRequested -= OnThumbnailRequested;

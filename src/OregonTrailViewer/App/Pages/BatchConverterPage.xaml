@@ -22,11 +22,7 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
         <StackPanel Grid.Row="0" Margin="0,0,0,12" Visibility="Collapsed">
@@ -61,235 +57,136 @@
                 Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
         </Grid>
 
-        <Border Grid.Row="2" Margin="0,0,0,12" Padding="8"
-                Style="{StaticResource MultitoolCardBorderStyle}">
-            <Grid ColumnSpacing="8">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-                <DropDownButton x:Name="CategoriesButton" AutomationProperties.AutomationId="Assets.Categories">
-                    <DropDownButton.Flyout>
-                        <Flyout>
-                            <StackPanel Width="260" Spacing="8">
-                                <TextBlock x:Name="CategoriesDescription" TextWrapping="Wrap" />
-                                <ScrollViewer MaxHeight="360" VerticalScrollBarVisibility="Auto"
-                                              HorizontalScrollBarVisibility="Disabled">
-                                    <StackPanel Spacing="4">
-                                    <CheckBox x:Name="BitmapFilterToggle"
-                                              IsChecked="True" Click="TypeFilter_Click" Tag="BitmapDescriptor" />
-                                    <CheckBox x:Name="RawBitmapFilterToggle"
-                                              IsChecked="True" Click="TypeFilter_Click" Tag="RawBitmap" />
-                                    <CheckBox x:Name="StandardBitmapFilterToggle"
-                                              IsChecked="True" Click="TypeFilter_Click" Tag="StandardBitmap" />
-                                    <CheckBox x:Name="CursorFilterToggle"
-                                              IsChecked="True" Click="TypeFilter_Click" Tag="Cursor" />
-                                    <CheckBox x:Name="IconFilterToggle"
-                                              IsChecked="True" Click="TypeFilter_Click" Tag="Icon" />
-                                    <CheckBox x:Name="EmbeddedWavFilterToggle"
-                                              IsChecked="True" Click="TypeFilter_Click" Tag="EmbeddedWav" />
-                                    <CheckBox x:Name="StringsFilterToggle"
-                                              IsChecked="True" Click="TypeFilter_Click" Tag="StringTable" />
-                                    <CheckBox x:Name="RcDataTextFilterToggle"
-                                              IsChecked="True" Click="TypeFilter_Click" Tag="RcDataText" />
-                                    <CheckBox x:Name="LooseBmpFilterToggle"
-                                              IsChecked="True" Click="TypeFilter_Click" Tag="LooseBmp" />
-                                    <CheckBox x:Name="MidiFilterToggle"
-                                              IsChecked="True" Click="TypeFilter_Click" Tag="LooseMid" />
-                                    <CheckBox x:Name="WaveFilterToggle"
-                                              IsChecked="True" Click="TypeFilter_Click" Tag="LooseWav" />
-                                    </StackPanel>
-                                </ScrollViewer>
-                            </StackPanel>
-                        </Flyout>
-                    </DropDownButton.Flyout>
-                </DropDownButton>
-                <DropDownButton Grid.Column="1" x:Name="MidiOptionsButton" HorizontalAlignment="Left"
-                                AutomationProperties.AutomationId="Assets.MidiOptions">
-                    <DropDownButton.Flyout>
-                        <Flyout>
-                            <StackPanel Width="380" Spacing="8">
-                                <TextBlock x:Name="MidiBankDescription" TextWrapping="Wrap" />
-                                <TextBox x:Name="MidiBankPathText" AutomationProperties.AutomationId="Assets.MidiBankPath" />
-                                <StackPanel Spacing="8">
-                                    <Button x:Name="MidiBrowseButton" Click="MidiBrowse_Click" AutomationProperties.AutomationId="Assets.MidiBankBrowse" />
-                                    <Button x:Name="MidiApplyButton" Click="MidiApply_Click" AutomationProperties.AutomationId="Assets.MidiBankApply" />
-                                    <Button x:Name="MidiDefaultButton" Click="MidiDefault_Click" AutomationProperties.AutomationId="Assets.MidiBankDefault" />
-                                </StackPanel>
-                                <TextBlock x:Name="MidiBankStatus" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
-                            </StackPanel>
-                        </Flyout>
-                    </DropDownButton.Flyout>
-                </DropDownButton>
-                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8">
-                    <Button x:Name="SelectAllButton" Click="SelectAll_Click" AutomationProperties.AutomationId="Assets.SelectAll" />
-                    <Button x:Name="DeselectAllButton" Click="DeselectAll_Click" AutomationProperties.AutomationId="Assets.DeselectAll" />
-                </StackPanel>
-            </Grid>
-        </Border>
+        <!--
+          Explore > Assets on Shared's asset browser: the source's folders and modules | the gallery | the preview,
+          with Extraction settings on the preview's rail and Select none and Batch convert under the gallery.
+        -->
+        <layout:AssetBrowserLayout Grid.Row="2" x:Name="FilesLayout" UseExploreLayout="True">
+            <layout:AssetBrowserLayout.GalleryContent>
+                <Grid x:Name="FilesGalleryHost">
+                    <Grid x:Name="FilesResults">
+                            <Grid x:Name="TreeTable" MinWidth="0">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="*" />
+                                </Grid.RowDefinitions>
+                                <Grid
+                                    x:Name="TreeHeaders"
+                                    Visibility="Collapsed"
+                                    Style="{StaticResource MultitoolColumnHeaderGridStyle}">
+                                    <!-- The shared header style pads 8 on each side. Rows
+                                         end 4 short of the tree's right edge (the native
+                                         item presenter margin) and add 4 of right padding,
+                                         so header and row columns end on the same edge.
+                                         The shared table behavior aligns the leading edge
+                                         with the native indentation. -->
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="2*" MinWidth="112" />
+                                        <ColumnDefinition Width="*" MinWidth="80" />
+                                        <ColumnDefinition Width="80" MinWidth="80" />
+                                    </Grid.ColumnDefinitions>
+                                    <Button
+                                        Grid.Column="0"
+                                        x:Name="NameHeaderButton"
+                                        tables:FileTableBehavior.SortProperty="Content.DisplayName"
+                                        AutomationProperties.AutomationId="Assets.Sort.Name"
+                                        Style="{StaticResource MultitoolSortableColumnHeaderButtonStyle}"
+                                        Margin="0,0,8,0" />
+                                    <Button
+                                        Grid.Column="1"
+                                        x:Name="DetailsHeaderButton"
+                                        tables:FileTableBehavior.SortProperty="Content.Detail"
+                                        AutomationProperties.AutomationId="Assets.Sort.Detail"
+                                        Style="{StaticResource MultitoolSortableColumnHeaderButtonStyle}"
+                                        Margin="0,0,8,0" />
+                                    <Button
+                                        Grid.Column="2"
+                                        x:Name="SizeHeaderButton"
+                                        tables:FileTableBehavior.SortProperty="Content.SizeBytes"
+                                        AutomationProperties.AutomationId="Assets.Sort.Size"
+                                        Style="{StaticResource MultitoolSortableColumnHeaderButtonStyle}"
+                                        Margin="0,0,8,0"
+                                        HorizontalContentAlignment="Right" />
+                                </Grid>
 
-        <SplitView Grid.Row="3" x:Name="FolderPane" OpenPaneLength="224" DisplayMode="Overlay">
-            <SplitView.Pane>
-                <controls:TreeView x:Name="FolderTree" SelectionMode="Single">
-                    <controls:TreeView.ItemTemplate>
-                        <DataTemplate>
-                            <TextBlock Text="{Binding Content.DisplayName}" TextTrimming="CharacterEllipsis" />
-                        </DataTemplate>
-                    </controls:TreeView.ItemTemplate>
-                </controls:TreeView>
-            </SplitView.Pane>
-            <layout:BrowserWorkspace x:Name="PreviewPanels"
-                                 HasInspector="False"
-                                 InitialBrowserWidth="520" BrowserMinimumWidth="280"
-                                 PreviewMinimumWidth="420"
-                                 BrowserSplitterAutomationId="Assets.PreviewSplitter">
-            <layout:BrowserWorkspace.BrowserContent>
-                <Grid Margin="4">
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="*" />
-                    </Grid.RowDefinitions>
-
-                    <Grid Margin="0,0,0,8" ColumnSpacing="8">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="*" />
-                        </Grid.ColumnDefinitions>
-                        <ToggleButton x:Name="FolderToggle" IsEnabled="False" VerticalAlignment="Bottom"
-                                      IsChecked="{x:Bind FolderPane.IsPaneOpen, Mode=OneWay}">
-                            <FontIcon Glyph="&#xE8B7;" FontSize="16" />
-                        </ToggleButton>
-                        <browsing:BrowserFilterToolbar x:Name="BrowserFilters" Grid.Column="1"
-                                                       AutomationProperties.AutomationId="Assets.SearchToolbar">
-                            <browsing:BrowserFilterToolbar.Filters>
-                                <browsing:BrowserTypeFilterControl x:Name="VisibilityFilters" />
-                            </browsing:BrowserFilterToolbar.Filters>
-                        </browsing:BrowserFilterToolbar>
+                                <controls:TreeView
+                                    Grid.Row="1"
+                                    x:Name="FilesTree"
+                                    Visibility="Collapsed"
+                                    SelectionMode="Single"
+                                    CanDragItems="False"
+                                    CanReorderItems="False"
+                                    ScrollViewer.HorizontalScrollMode="Disabled"
+                                    ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                    SelectionChanged="FilesTree_SelectionChanged">
+                                    <controls:TreeView.ItemContainerStyle>
+                                        <Style TargetType="controls:TreeViewItem">
+                                            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                        </Style>
+                                    </controls:TreeView.ItemContainerStyle>
+                                    <controls:TreeView.ItemTemplate>
+                                        <DataTemplate>
+                                            <!-- Native indentation stays with TreeView; Shared aligns the three schema columns. -->
+                                            <Grid Style="{StaticResource MultitoolListItemRowGridStyle}"
+                                                  Padding="0,0,4,0" tables:FileTableBehavior.IsRow="True"
+                                                  Loaded="NodeMetadata_Loaded"
+                                                  DataContextChanged="NodeMetadata_DataContextChanged"
+                                                  Unloaded="NodeMetadata_Unloaded">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="2*" MinWidth="112" />
+                                                    <ColumnDefinition Width="*" MinWidth="80" />
+                                                    <ColumnDefinition Width="80" MinWidth="80" />
+                                                </Grid.ColumnDefinitions>
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="Auto" />
+                                                        <ColumnDefinition Width="*" MinWidth="80" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <CheckBox
+                                                        Grid.Column="0"
+                                                        MinWidth="20"
+                                                        Margin="0,0,8,0"
+                                                        IsThreeState="True"
+                                                        sharedControls:CheckBoxState.Value="{Binding Content.IsChecked, Mode=OneWay}"
+                                                        Visibility="{Binding Content.IsCheckable, Converter={StaticResource BoolToVisibility}}"
+                                                        AutomationProperties.Name="{Binding Content.DisplayName}"
+                                                        AutomationProperties.AutomationId="Assets.Tree.Check"
+                                                        Loaded="NodeCheckBox_Loaded"
+                                                        DataContextChanged="NodeMetadata_DataContextChanged"
+                                                        Unloaded="NodeMetadata_Unloaded"
+                                                        Click="NodeCheckBox_Click" />
+                                                    <TextBlock
+                                                        Grid.Column="1"
+                                                        Text="{Binding Content.DisplayName}"
+                                                        Style="{StaticResource MultitoolTableCellTextStyle}"
+                                                        Margin="0,0,8,0" />
+                                                </Grid>
+                                                <TextBlock
+                                                    Grid.Column="1"
+                                                    Text="{Binding Content.Detail}"
+                                                    Style="{StaticResource MultitoolTableCellTextStyle}"
+                                                    Margin="0,0,8,0"
+                                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                                <TextBlock
+                                                    Grid.Column="2"
+                                                    Text="{Binding Content.SizeDisplay}"
+                                                    Style="{StaticResource MultitoolTableCellTextStyle}"
+                                                    HorizontalAlignment="Right"
+                                                    Margin="0,0,8,0"
+                                                    Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                                            </Grid>
+                                        </DataTemplate>
+                                    </controls:TreeView.ItemTemplate>
+                                </controls:TreeView>
+                            </Grid>
+                            <browsing:ThumbnailGallery x:Name="AssetThumbnails"
+                                                       ViewMode="Thumbnails"
+                                                       RevealUncheckedCheckForSelection="False"
+                                                       AutomationProperties.AutomationId="Assets.Thumbnails" />
                     </Grid>
-
-                    <browsing:BrowserLocationBar x:Name="FolderLocation" Grid.Row="1" Margin="0,0,0,4" />
-
-                    <Grid x:Name="TreeTable" Grid.Row="2" MinWidth="0">
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="*" />
-                        </Grid.RowDefinitions>
-                        <Grid
-                            x:Name="TreeHeaders"
-                            Style="{StaticResource MultitoolColumnHeaderGridStyle}">
-                            <!-- The shared header style pads 8 on each side. Rows
-                                 end 4 short of the tree's right edge (the native
-                                 item presenter margin) and add 4 of right padding,
-                                 so header and row columns end on the same edge.
-                                 The shared table behavior aligns the leading edge
-                                 with the native indentation. -->
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="2*" MinWidth="112" />
-                                <ColumnDefinition Width="*" MinWidth="80" />
-                                <ColumnDefinition Width="80" MinWidth="80" />
-                            </Grid.ColumnDefinitions>
-                            <Button
-                                Grid.Column="0"
-                                x:Name="NameHeaderButton"
-                                tables:FileTableBehavior.SortProperty="Content.DisplayName"
-                                AutomationProperties.AutomationId="Assets.Sort.Name"
-                                Style="{StaticResource MultitoolSortableColumnHeaderButtonStyle}"
-                                Margin="0,0,8,0" />
-                            <Button
-                                Grid.Column="1"
-                                x:Name="DetailsHeaderButton"
-                                tables:FileTableBehavior.SortProperty="Content.Detail"
-                                AutomationProperties.AutomationId="Assets.Sort.Detail"
-                                Style="{StaticResource MultitoolSortableColumnHeaderButtonStyle}"
-                                Margin="0,0,8,0" />
-                            <Button
-                                Grid.Column="2"
-                                x:Name="SizeHeaderButton"
-                                tables:FileTableBehavior.SortProperty="Content.SizeBytes"
-                                AutomationProperties.AutomationId="Assets.Sort.Size"
-                                Style="{StaticResource MultitoolSortableColumnHeaderButtonStyle}"
-                                Margin="0,0,8,0"
-                                HorizontalContentAlignment="Right" />
-                        </Grid>
-
-                        <controls:TreeView
-                            Grid.Row="1"
-                            x:Name="FilesTree"
-                            SelectionMode="Single"
-                            CanDragItems="False"
-                            CanReorderItems="False"
-                            ScrollViewer.HorizontalScrollMode="Disabled"
-                            ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                            SelectionChanged="FilesTree_SelectionChanged">
-                            <controls:TreeView.ItemContainerStyle>
-                                <Style TargetType="controls:TreeViewItem">
-                                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-                                </Style>
-                            </controls:TreeView.ItemContainerStyle>
-                            <controls:TreeView.ItemTemplate>
-                                <DataTemplate>
-                                    <!-- Native indentation stays with TreeView; Shared aligns the three schema columns. -->
-                                    <Grid Style="{StaticResource MultitoolListItemRowGridStyle}"
-                                          Padding="0,0,4,0" tables:FileTableBehavior.IsRow="True"
-                                          Loaded="NodeMetadata_Loaded"
-                                          DataContextChanged="NodeMetadata_DataContextChanged"
-                                          Unloaded="NodeMetadata_Unloaded">
-                                        <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="2*" MinWidth="112" />
-                                            <ColumnDefinition Width="*" MinWidth="80" />
-                                            <ColumnDefinition Width="80" MinWidth="80" />
-                                        </Grid.ColumnDefinitions>
-                                        <Grid>
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="Auto" />
-                                                <ColumnDefinition Width="*" MinWidth="80" />
-                                            </Grid.ColumnDefinitions>
-                                            <CheckBox
-                                                Grid.Column="0"
-                                                MinWidth="20"
-                                                Margin="0,0,8,0"
-                                                IsThreeState="True"
-                                                sharedControls:CheckBoxState.Value="{Binding Content.IsChecked, Mode=OneWay}"
-                                                Visibility="{Binding Content.IsCheckable, Converter={StaticResource BoolToVisibility}}"
-                                                AutomationProperties.Name="{Binding Content.DisplayName}"
-                                                AutomationProperties.AutomationId="Assets.Tree.Check"
-                                                Loaded="NodeCheckBox_Loaded"
-                                                DataContextChanged="NodeMetadata_DataContextChanged"
-                                                Unloaded="NodeMetadata_Unloaded"
-                                                Click="NodeCheckBox_Click" />
-                                            <TextBlock
-                                                Grid.Column="1"
-                                                Text="{Binding Content.DisplayName}"
-                                                Style="{StaticResource MultitoolTableCellTextStyle}"
-                                                Margin="0,0,8,0" />
-                                        </Grid>
-                                        <TextBlock
-                                            Grid.Column="1"
-                                            Text="{Binding Content.Detail}"
-                                            Style="{StaticResource MultitoolTableCellTextStyle}"
-                                            Margin="0,0,8,0"
-                                            Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                                        <TextBlock
-                                            Grid.Column="2"
-                                            Text="{Binding Content.SizeDisplay}"
-                                            Style="{StaticResource MultitoolTableCellTextStyle}"
-                                            HorizontalAlignment="Right"
-                                            Margin="0,0,8,0"
-                                            Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
-                                    </Grid>
-                                </DataTemplate>
-                            </controls:TreeView.ItemTemplate>
-                        </controls:TreeView>
-                    </Grid>
-                    <browsing:ThumbnailGallery x:Name="AssetThumbnails" Grid.Row="2"
-                                               ViewMode="List" Visibility="Collapsed"
-                                               RevealUncheckedCheckForSelection="False"
-                                               AutomationProperties.AutomationId="Assets.Thumbnails" />
                 </Grid>
-            </layout:BrowserWorkspace.BrowserContent>
-            <layout:BrowserWorkspace.PreviewContent>
+            </layout:AssetBrowserLayout.GalleryContent>
+            <layout:AssetBrowserLayout.PreviewContent>
                 <Grid Margin="12">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
@@ -361,53 +258,91 @@
                         Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                         TextWrapping="Wrap" />
                 </Grid>
-            </layout:BrowserWorkspace.PreviewContent>
-            </layout:BrowserWorkspace>
-        </SplitView>
-
-        <Grid Grid.Row="4" Margin="0,8,0,0" RowSpacing="4">
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
-            </Grid.RowDefinitions>
-            <ProgressBar
-                Grid.Row="0"
-                x:Name="ConversionProgress"
-                Minimum="0"
-                Maximum="100"
-                Value="0"
-                VerticalAlignment="Center"
-                Visibility="Collapsed" />
-            <TextBlock
-                Grid.Row="1"
-                x:Name="ProgressText"
-                VerticalAlignment="Center"
-                TextWrapping="Wrap"
-                Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-            <ContentControl Grid.Row="2" x:Name="OriginalExtractionHost"
-                            HorizontalContentAlignment="Stretch" />
-        </Grid>
-
-        <layout:ResponsiveCommandPanel Grid.Row="5" Margin="0,12,0,0">
-            <TextBlock
-                x:Name="SelectionText"
-                VerticalAlignment="Center"
-                TextWrapping="Wrap"
-                Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-            <CheckBox x:Name="ReplaceExistingOutputsCheckBox" IsChecked="False"
-                      VerticalAlignment="Center"
-                      AutomationProperties.AutomationId="Assets.ReplaceExistingOutputs">
-                <TextBlock x:Name="ReplaceExistingOutputsText" TextWrapping="Wrap" />
-            </CheckBox>
-            <Button x:Name="CancelConvertButton" Visibility="Collapsed" Click="CancelConvert_Click" />
-            <Button
-                x:Name="BatchConvertButton"
-                IsEnabled="False"
-                Style="{StaticResource AccentButtonStyle}"
-                Click="BatchConvert_Click" />
-        </layout:ResponsiveCommandPanel>
-        <local:ConversionResultsView x:Name="ConversionResults" Grid.Row="6" Margin="0,8,0,0"
-                                     AutomationProperties.AutomationId="Assets.ConversionResultsHost" />
+            </layout:AssetBrowserLayout.PreviewContent>
+            <layout:AssetBrowserLayout.RailPages>
+                <layout:PanelRailPage x:Name="ExtractionPage" CaptionKey="Assets.ExtractionSettings" Glyph="&#xEDE1;"
+                                      AutomationId="Assets.Panel.Extraction">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <StackPanel Spacing="12" Margin="12">
+                            <DropDownButton x:Name="CategoriesButton" AutomationProperties.AutomationId="Assets.Categories">
+                                <DropDownButton.Flyout>
+                                    <Flyout>
+                                        <StackPanel Width="260" Spacing="8">
+                                            <TextBlock x:Name="CategoriesDescription" TextWrapping="Wrap" />
+                                            <ScrollViewer MaxHeight="360" VerticalScrollBarVisibility="Auto"
+                                                          HorizontalScrollBarVisibility="Disabled">
+                                                <StackPanel Spacing="4">
+                                                <CheckBox x:Name="BitmapFilterToggle"
+                                                          IsChecked="True" Click="TypeFilter_Click" Tag="BitmapDescriptor" />
+                                                <CheckBox x:Name="RawBitmapFilterToggle"
+                                                          IsChecked="True" Click="TypeFilter_Click" Tag="RawBitmap" />
+                                                <CheckBox x:Name="StandardBitmapFilterToggle"
+                                                          IsChecked="True" Click="TypeFilter_Click" Tag="StandardBitmap" />
+                                                <CheckBox x:Name="CursorFilterToggle"
+                                                          IsChecked="True" Click="TypeFilter_Click" Tag="Cursor" />
+                                                <CheckBox x:Name="IconFilterToggle"
+                                                          IsChecked="True" Click="TypeFilter_Click" Tag="Icon" />
+                                                <CheckBox x:Name="EmbeddedWavFilterToggle"
+                                                          IsChecked="True" Click="TypeFilter_Click" Tag="EmbeddedWav" />
+                                                <CheckBox x:Name="StringsFilterToggle"
+                                                          IsChecked="True" Click="TypeFilter_Click" Tag="StringTable" />
+                                                <CheckBox x:Name="RcDataTextFilterToggle"
+                                                          IsChecked="True" Click="TypeFilter_Click" Tag="RcDataText" />
+                                                <CheckBox x:Name="LooseBmpFilterToggle"
+                                                          IsChecked="True" Click="TypeFilter_Click" Tag="LooseBmp" />
+                                                <CheckBox x:Name="MidiFilterToggle"
+                                                          IsChecked="True" Click="TypeFilter_Click" Tag="LooseMid" />
+                                                <CheckBox x:Name="WaveFilterToggle"
+                                                          IsChecked="True" Click="TypeFilter_Click" Tag="LooseWav" />
+                                                </StackPanel>
+                                            </ScrollViewer>
+                                        </StackPanel>
+                                    </Flyout>
+                                </DropDownButton.Flyout>
+                            </DropDownButton>
+                            <DropDownButton x:Name="MidiOptionsButton" HorizontalAlignment="Left"
+                                            AutomationProperties.AutomationId="Assets.MidiOptions">
+                                <DropDownButton.Flyout>
+                                    <Flyout>
+                                        <StackPanel Width="380" Spacing="8">
+                                            <TextBlock x:Name="MidiBankDescription" TextWrapping="Wrap" />
+                                            <TextBox x:Name="MidiBankPathText" AutomationProperties.AutomationId="Assets.MidiBankPath" />
+                                            <StackPanel Spacing="8">
+                                                <Button x:Name="MidiBrowseButton" Click="MidiBrowse_Click" AutomationProperties.AutomationId="Assets.MidiBankBrowse" />
+                                                <Button x:Name="MidiApplyButton" Click="MidiApply_Click" AutomationProperties.AutomationId="Assets.MidiBankApply" />
+                                                <Button x:Name="MidiDefaultButton" Click="MidiDefault_Click" AutomationProperties.AutomationId="Assets.MidiBankDefault" />
+                                            </StackPanel>
+                                            <TextBlock x:Name="MidiBankStatus" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+                                        </StackPanel>
+                                    </Flyout>
+                                </DropDownButton.Flyout>
+                            </DropDownButton>
+                            <CheckBox x:Name="ReplaceExistingOutputsCheckBox" IsChecked="False"
+                                      AutomationProperties.AutomationId="Assets.ReplaceExistingOutputs">
+                                <TextBlock x:Name="ReplaceExistingOutputsText" TextWrapping="Wrap" />
+                            </CheckBox>
+                            <ProgressBar x:Name="ConversionProgress" Minimum="0" Maximum="100" Value="0"
+                                         Visibility="Collapsed" />
+                            <TextBlock x:Name="ProgressText" TextWrapping="Wrap"
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            <ContentControl x:Name="OriginalExtractionHost" HorizontalContentAlignment="Stretch" />
+                            <local:ConversionResultsView x:Name="ConversionResults"
+                                                         AutomationProperties.AutomationId="Assets.ConversionResultsHost" />
+                        </StackPanel>
+                    </ScrollViewer>
+                </layout:PanelRailPage>
+            </layout:AssetBrowserLayout.RailPages>
+            <layout:AssetBrowserLayout.BottomCommands>
+                <layout:ResponsiveCommandPanel>
+                    <Button x:Name="DeselectAllButton" Click="DeselectAll_Click" AutomationProperties.AutomationId="Assets.DeselectAll" />
+                    <Button x:Name="CancelConvertButton" Visibility="Collapsed" Click="CancelConvert_Click" />
+                    <Button
+                        x:Name="BatchConvertButton"
+                        IsEnabled="False"
+                        Style="{StaticResource AccentButtonStyle}"
+                        Click="BatchConvert_Click" />
+                </layout:ResponsiveCommandPanel>
+            </layout:AssetBrowserLayout.BottomCommands>
+        </layout:AssetBrowserLayout>
     </Grid>
 </UserControl>

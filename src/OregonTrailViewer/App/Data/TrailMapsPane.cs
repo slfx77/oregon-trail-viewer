@@ -17,12 +17,14 @@ namespace OregonTrailViewer.Data;
 /// <summary>Retains the map viewer and reports the detected edition to the shared source header.</summary>
 internal sealed class TrailMapsPane
 {
-    private readonly WorldViewerHost _host = new() { ShowCatalogPane = false, IsInspectorPanelCollapsed = true };
+    private readonly WorldViewerHost _host = new() { ShowCatalogPane = false };
     private readonly ComboBox _editions = new() { DisplayMemberPath = nameof(WorldEntry.Label), Visibility = Visibility.Collapsed };
     private readonly Grid _view = new() { RowSpacing = 8, Margin = new Thickness(4) };
     private readonly Grid _timeline = new() { ColumnSpacing = 8, Visibility = Visibility.Collapsed };
     private readonly Slider _distance = new() { StepFrequency = TrailMapGeometry.MilesPerPoint, IsThumbToolTipEnabled = false };
-    private readonly TextBlock _miles = new() { VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock _miles = new() { VerticalAlignment = VerticalAlignment.Center, MinWidth = 72, TextAlignment = TextAlignment.Right };
+    private readonly Button _previousStop = new();
+    private readonly Button _nextStop = new();
     private readonly Canvas _progressCover = new() { IsHitTestVisible = false };
     private readonly Ellipse _progress = new()
     {
@@ -57,11 +59,23 @@ internal sealed class TrailMapsPane
         _view.Children.Add(_editions);
         Grid.SetRow(_host, 1);
         _view.Children.Add(_host);
+        _timeline.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         _timeline.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         _timeline.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        _timeline.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        _timeline.Children.Add(_previousStop);
+        Grid.SetColumn(_distance, 1);
         _timeline.Children.Add(_distance);
-        Grid.SetColumn(_miles, 1);
+        Grid.SetColumn(_nextStop, 2);
+        _timeline.Children.Add(_nextStop);
+        Grid.SetColumn(_miles, 3);
         _timeline.Children.Add(_miles);
+        AutomationProperties.SetAutomationId(_previousStop, "Oregon.Maps.PreviousStop");
+        AutomationProperties.SetAutomationId(_nextStop, "Oregon.Maps.NextStop");
+        services.Localization.Bind(_previousStop, ContentControl.ContentProperty, "Maps.PreviousStop");
+        services.Localization.Bind(_nextStop, ContentControl.ContentProperty, "Maps.NextStop");
+        _previousStop.Click += OnPreviousStop;
+        _nextStop.Click += OnNextStop;
         Grid.SetRow(_timeline, 2);
         _view.Children.Add(_timeline);
         Grid.SetRow(_detail.View, 3);
@@ -122,6 +136,8 @@ internal sealed class TrailMapsPane
         _source = null;
         _editions.SelectionChanged -= OnEditionChanged;
         _distance.ValueChanged -= OnDistanceChanged;
+        _previousStop.Click -= OnPreviousStop;
+        _nextStop.Click -= OnNextStop;
         _host.EntryChanged -= OnEntryChanged;
         _host.SelectionChanged -= OnMarkerSelected;
         _host.Map.DocumentChanged -= OnMapDocumentChanged;
@@ -177,6 +193,29 @@ internal sealed class TrailMapsPane
         var progress = _host.CurrentEntry is { } entry && VisibleRoute is { } route
             ? _source?.RouteProgress(entry, route, miles) : null;
         _detail.SetDistance(miles, progress?.NextStop, progress?.HuntStop);
+        var stops = StopMiles();
+        _previousStop.IsEnabled = stops.Any(stop => stop < miles);
+        _nextStop.IsEnabled = stops.Any(stop => stop > miles && stop <= _distance.Maximum);
+    }
+
+    /// <summary>The miles at which the shown route reaches each of its stops.</summary>
+    private IReadOnlyList<int> StopMiles() => _host.CurrentEntry is { } entry && VisibleRoute is { } route
+        ? _source?.StopMiles(entry, route) ?? [] : [];
+
+    /// <summary>Moves back to the last stop before the current distance.</summary>
+    private void OnPreviousStop(object sender, RoutedEventArgs args)
+    {
+        var miles = (int)_distance.Value;
+        var stops = StopMiles().Where(stop => stop < miles).ToArray();
+        _distance.Value = stops.Length == 0 ? 0 : stops.Max();
+    }
+
+    /// <summary>Moves on to the next stop after the current distance.</summary>
+    private void OnNextStop(object sender, RoutedEventArgs args)
+    {
+        var miles = (int)_distance.Value;
+        var stops = StopMiles().Where(stop => stop > miles && stop <= _distance.Maximum).ToArray();
+        if (stops.Length > 0) _distance.Value = stops.Min();
     }
 
     private void PlaceProgress()

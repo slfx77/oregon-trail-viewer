@@ -17,6 +17,7 @@ using Slfx77.Multitool.WinUI.Layout;
 using Slfx77.Multitool.WinUI.Layouts;
 using Slfx77.Multitool.WinUI.Localization;
 using Slfx77.Multitool.WinUI.Workflows;
+using Slfx77.Multitool.WinUI.Workspaces;
 
 namespace OregonTrailViewer.Data;
 
@@ -26,7 +27,11 @@ internal sealed class CatalogDataView
     private readonly CatalogTableView _catalog = new();
     private readonly StructuredDetailsView _metadata = new();
     private readonly AssetContentView _assetContents = new();
-    private readonly BrowserWorkspace _browser;
+    private readonly ScanWorkspace _browser;
+    private readonly ComboBox _kinds = new() { HorizontalAlignment = HorizontalAlignment.Stretch };
+    private readonly Button _copyId = new();
+    private string[] _kindKeys = [];
+    private ReaderPane? _reader;
     private readonly DataTabHost _tabs = new();
     private readonly DialogRecordsPage _dialogRecords;
     private readonly OregonReportsPage _reports;
@@ -69,6 +74,11 @@ internal sealed class CatalogDataView
     }
 
     internal FrameworkElement View => _tabs;
+
+    /// <summary>Shows a Data tab by its key, such as Records.</summary>
+    /// <param name="key">The tab's key.</param>
+    /// <returns>True when the tab is present.</returns>
+    internal bool SelectTab(string key) => _tabs.TrySelect(key);
     internal bool HasUnmappedShutdownFailure => _dataShutdownUnmappedFailure;
     private LocalizationController Localization => _windowServices.Localization;
 
@@ -91,7 +101,34 @@ internal sealed class CatalogDataView
         _dataSnapshot = snapshot;
         _entries = entries;
         _catalog.SetSource(new CatalogCheckSelection(snapshot, entries));
+        FillKinds();
+        _catalog.SelectFirst();
         _tabs.MarkSourceReady();
+    }
+
+    // "All kinds (1,129)", then each kind with its count.
+    private void FillKinds()
+    {
+        var language = Localization.Language;
+        var groups = _entries.GroupBy(entry => entry.Kind).OrderBy(group => group.Key, StringComparer.Ordinal).ToArray();
+        _kindKeys = [.. groups.Select(group => group.Key)];
+        _kinds.ItemsSource = new[] { language.Format("Data.Kinds.All", _entries.Count) }
+            .Concat(groups.Select(group => language.Format("Data.Kinds.One", group.Key, group.Count()))).ToArray();
+        _kinds.SelectedIndex = 0;
+        Filter();
+    }
+
+    private void Filter()
+    {
+        var kind = _kinds.SelectedIndex > 0 && _kinds.SelectedIndex <= _kindKeys.Length ? _kindKeys[_kinds.SelectedIndex - 1] : null;
+        _catalog.SetQuery(_browser.Search.Text, kind);
+        Count();
+    }
+
+    private void Count()
+    {
+        var (visible, total) = _catalog.Counts;
+        _browser.Count = Localization.Language.Format("Data.CatalogCount", visible, total, _catalog.SelectedCount);
     }
 
     private async Task FillRecordsAsync(DataTabFillContext context)
@@ -157,53 +194,62 @@ internal sealed class CatalogDataView
 
     internal void RefreshLocalization(DisplayLanguage language)
     {
+        if (_entries.Count > 0)
+        {
+            var index = _kinds.SelectedIndex;
+            FillKinds();
+            _kinds.SelectedIndex = index;
+        }
         AutomationProperties.SetName(_catalog, language.GetString("Data.Catalog"));
         AutomationProperties.SetName(_metadata, language.GetString("Data.Metadata"));
     }
 
-    /// <summary>Composes the original catalog and metadata with Shared's retained native byte inspector.</summary>
-    /// <returns>The shared two-pane layout with session-only widths and collapse state.</returns>
-    private BrowserWorkspace BuildDataView()
+    /// <summary>Composes Shared's scan layout: the source assets, the selected asset's bytes, its details and the output line.</summary>
+    /// <returns>The page.</returns>
+    private ScanWorkspace BuildDataView()
     {
         _catalog.Initialize(Localization);
+        _catalog.UseOuterSearch();
         AutomationProperties.SetAutomationId(_catalog, "Explore.CatalogHost");
         AutomationProperties.SetAutomationId(_metadata, "Explore.Metadata");
+        AutomationProperties.SetAutomationId(_kinds, "Explore.Catalog.Kinds");
+        AutomationProperties.SetAutomationId(_copyId, "Explore.Content.CopyId");
         Slfx77.Multitool.WinUI.Localization.Localization.SetContext(_metadata, Localization);
-        _metadata.MaxHeight = 260;
-        var metadata = new Expander
-        {
-            Content = _metadata,
-            HorizontalAlignment = HorizontalAlignment.Stretch,
-            HorizontalContentAlignment = HorizontalAlignment.Stretch
-        };
-        AutomationProperties.SetAutomationId(metadata, "Explore.MetadataPanel");
-        Localization.Bind(metadata, Expander.HeaderProperty, "Data.Metadata");
-        Localization.Bind(metadata, AutomationProperties.NameProperty, "Data.Metadata");
-        var browser = new Grid { RowSpacing = 8, Margin = new Thickness(4) };
-        browser.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-        browser.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        browser.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-        browser.Children.Add(_catalog);
-        Grid.SetRow(metadata, 1);
-        browser.Children.Add(metadata);
-        var extraction = _extraction.BuildCommands();
-        Grid.SetRow(extraction, 2);
-        browser.Children.Add(extraction);
+        Localization.Bind(_kinds, AutomationProperties.NameProperty, "Data.Column.Kind");
+        Localization.Bind(_copyId, ContentControl.ContentProperty, "Data.CopyId");
         _assetContents.Initialize(Localization, "Explore.Content", alignCommands: true);
         _assetContents.Failed += OnDataContentFailed;
         _catalog.SelectionChanged += OnCatalogSelectionChanged;
         _catalog.CheckedSelectionChanged += OnCatalogChecksChanged;
-        var panels = new BrowserWorkspace
+        var details = new StackPanel { Spacing = 8 };
+        details.Children.Add(_metadata);
+        var reader = new ReaderPane(_assetContents, _copyId);
+        _reader = reader;
+        var page = new ScanWorkspace(Localization, new ScanWorkspaceParts
         {
-            HasInspector = false,
-            BrowserContent = browser,
-            PreviewContent = _assetContents,
-            InitialBrowserWidth = new GridLength(420),
-            BrowserMinimumWidth = 240,
-            PreviewMinimumWidth = 400
+            Table = _catalog,
+            ListTitle = catalog => catalog.GetString("Data.Catalog"),
+            ListCommand = _catalog.ClearChecks,
+            Kinds = _kinds,
+            Stage = reader,
+            Details = details,
+            SearchHint = catalog => catalog.GetString("Data.SearchCatalog"),
+            Sizes = new WorkspaceColumnSizes(List: 440, Panel: 249, Main: 374, ListMinimum: 260, MainMinimum: 260, PanelMinimum: 220)
+        }, "Explore.Data");
+        details.Children.Add(_extraction.BuildOutput(page.Output));
+        page.Search.TextChanged += (_, _) => Filter();
+        _kinds.SelectionChanged += (_, _) => Filter();
+        _copyId.IsEnabled = false;
+        _copyId.Click += (_, _) =>
+        {
+            if (_catalog.SelectedItem is { } entry)
+            {
+                var package = new Windows.ApplicationModel.DataTransfer.DataPackage();
+                package.SetText(entry.Id);
+                Windows.ApplicationModel.DataTransfer.Clipboard.SetContent(package);
+            }
         };
-        panels.Initialize(Localization, "Data.Catalog", null, "Explore.Data");
-        return panels;
+        return page;
     }
 
     /// <summary>Presents exact catalog metadata while replacing only the selected raw-byte dependency.</summary>
@@ -213,6 +259,8 @@ internal sealed class CatalogDataView
     {
         if (_dataShutdownStarted) return;
         var entry = _catalog.SelectedItem;
+        _reader?.ShowName(entry?.Id ?? string.Empty);
+        _copyId.IsEnabled = entry is not null;
         _metadata.Clear();
         if (entry is not null && _dataSnapshot is { } snapshot && _session.IsCurrent(snapshot))
         {
@@ -230,7 +278,11 @@ internal sealed class CatalogDataView
         _extraction.RefreshAvailability();
     }
 
-    private void OnCatalogChecksChanged(object? sender, EventArgs args) => _extraction.RefreshAvailabilityIfOpen();
+    private void OnCatalogChecksChanged(object? sender, EventArgs args)
+    {
+        _extraction.RefreshAvailabilityIfOpen();
+        Count();
+    }
 
     /// <summary>Invalidates the old catalog and immediately cancels its reader before asynchronous scanning begins.</summary>
     internal Task ClearCatalogAsync()
@@ -558,7 +610,7 @@ internal sealed class CatalogDataView
                 _dataShutdownUnmappedFailure = true;
                 failures.Add(error);
             }
-            try { _browser.Dispose(); }
+            try { await _browser.DisposeAsync(); }
             catch (Exception error)
             {
                 _dataShutdownUnmappedFailure = true;

@@ -16,10 +16,20 @@ public partial class App : Application
     public Window? MainWindow { get; private set; }
     public static string? StartupSource { get; set; }
 
+    /// <summary>A developer request to draw one page into a file outside the desktop, or null for an ordinary start.</summary>
+    internal static PagePicture? Picture { get; set; }
+
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
         MainWindow = new MainWindow();
-        MainWindow.Activate();
+        if (Picture is null)
+        {
+            MainWindow.Activate();
+        }
+        else
+        {
+            Slfx77.Multitool.WinUI.Shell.WindowPicture.ShowOutsideDesktop(MainWindow);
+        }
     }
 
     private static void App_UnhandledException(object sender, UnhandledExceptionEventArgs e)

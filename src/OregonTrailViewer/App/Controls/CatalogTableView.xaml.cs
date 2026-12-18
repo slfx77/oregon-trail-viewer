@@ -147,6 +147,44 @@ public sealed partial class CatalogTableView : UserControl, IAsyncDisposable
         RaiseCheckedSelectionChanged();
     }
 
+    /// <summary>Previews the first shown row while no row is previewed, so the reader and details are never blank.</summary>
+    public void SelectFirst()
+    {
+        if (_disposed || _selectedItem is not null || _filter.VisibleItems.Count == 0) return;
+        if (_filter.VisibleItems[0] is not AssetCatalogEntry first || !_sourceItems.Contains(first)) return;
+        _selectedItem = first;
+        RestoreNativeSelection();
+        SelectionChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>The Clear checks command, for a page that shows it in its own header.</summary>
+    public Button ClearChecks => ClearChecksButton;
+
+    /// <summary>The rows the search and kind leave, and all the source's rows.</summary>
+    public (int Visible, int Total) Counts => (_filter.VisibleItems.Count, _filter.SourceCount);
+
+    /// <summary>Hides the table's own search line; the page's search box and kind choice filter through <see cref="SetQuery" />.</summary>
+    public void UseOuterSearch()
+    {
+        FilterToolbar.Actions = null;
+        FilterToolbar.Visibility = Visibility.Collapsed;
+        if (Content is Grid root)
+        {
+            root.RowSpacing = 0;
+        }
+    }
+
+    /// <summary>Filters by the page's search text and one kind, or every kind.</summary>
+    /// <param name="query">The search text.</param>
+    /// <param name="kind">The kind to keep, or null for every kind.</param>
+    public void SetQuery(string query, string? kind)
+    {
+        if (_disposed) return;
+        _filter.SetFilter(query, kind is null ? null : entry => string.Equals(entry.Kind, kind, StringComparison.Ordinal));
+        RebuildVisibleChecks();
+        RefreshChecks();
+    }
+
     /// <summary>Formats a raw machine byte count identically across display-language changes.</summary>
     /// <param name="sizeBytes">The original byte count from catalog metadata.</param>
     /// <returns>The invariant decimal representation without rounding or unit conversion.</returns>

@@ -18,6 +18,7 @@ using Slfx77.Multitool.Media.Playback;
 using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Localization;
 using Slfx77.Multitool.Core.Playback;
+using Slfx77.Multitool.WinUI.Browsing;
 using Slfx77.Multitool.WinUI.Layout;
 using Slfx77.Multitool.WinUI.Playback;
 using Slfx77.Multitool.WinUI.Tables;
@@ -63,6 +64,12 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
     private Task? _disposeTask;
     private readonly HashSet<Task> _pageWork = [];
     private readonly ScanFolderNavigation _folders;
+    private readonly BrowserViewSelector _views = new(thumbnailsFirst: true);
+    private readonly BrowserTypeFilterControl _typeFilter = new();
+    private readonly AssetResultsView _results;
+
+    /// <summary>The checked count under the gallery.</summary>
+    private TextBlock SelectionText => _results.CheckedStatus;
     private readonly HashSet<ScanNode> _displayedAssets = new(ReferenceEqualityComparer.Instance);
     private ScanNodeSortColumn _sortColumn = ScanNodeSortColumn.Name;
     private bool _sortDescending;
@@ -70,11 +77,26 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
     public BatchConverterPage()
     {
         InitializeComponent();
-        _folders = new ScanFolderNavigation(FolderPane, FolderTree, FolderToggle, FolderLocation,
+        FilesGalleryHost.Children.Remove(FilesResults);
+        _results = new AssetResultsView(_views, FilesResults);
+        _results.Filter.Flyout = new Flyout { Content = _typeFilter };
+        _results.SelectVisible.Click += SelectVisible_Click;
+        AutomationProperties.SetAutomationId(_results, "Assets.SearchToolbar");
+        AutomationProperties.SetAutomationId(_results.Search, "Browser.Search");
+        AutomationProperties.SetAutomationId(_results.Filter, "Browser.Filters");
+        AutomationProperties.SetAutomationId(_results.ToggleTree, "Assets.Folders.Toggle");
+        AutomationProperties.SetAutomationId(_results.SelectVisible, "Assets.SelectAll");
+        AutomationProperties.SetAutomationId(_results.Status, "Assets.Status");
+        AutomationProperties.SetAutomationId(_results.CheckedStatus, "Assets.CheckedCount");
+        FilesLayout.GalleryContent = _results;
+        FilesLayout.UseTreeToolbarButton(_results.ToggleTree);
+        _folders = new ScanFolderNavigation(FilesLayout, _results,
             node => !_disposed && _browser.Contains(node), ApplyBrowserProjection, SelectFolderContents);
+        FilesLayout.LocationBar = _folders.Location;
+        FilesLayout.TreeContent = _folders.Tree;
         _nativeMedia = new NativeMediaSession(NativeAudioPreview);
         _nativeMedia.Failed += OnNativeMediaFailed;
-        BrowserFilters.SearchChanged += OnSearchChanged;
+        _results.Search.TextChanged += OnSearchTextChanged;
         _browser.Changed += OnBrowserChanged;
         _categoryActivity = new PresentationActivity(this, DismissCategories);
         SetLocalizedText(PreviewTitleText, "Preview.Title");
@@ -109,7 +131,8 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
         OriginalExtractionHost.Content = _originalExtraction.BuildCommands(showCount: false);
         OriginalAssetContents.Initialize(services.Localization, "Assets.Contents", alignCommands: true);
         OriginalAssetContents.Failed += OnOriginalContentsFailed;
-        FolderLocation.Initialize(services.Localization);
+        _folders.Initialize(services.Localization);
+        FilesLayout.Initialize(services.Localization, null, "Assets");
         ConversionResults.Initialize(services.Localization);
         InitializeTreeTable(services);
         RefreshLocalization(_strings);
@@ -155,7 +178,7 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
             SetCaption(toggle, key);
             AutomationProperties.SetAutomationId(toggle, key);
         }
-        SetCaption(SelectAllButton, "Assets.SelectAll");
+        SetCaption(_results.SelectVisible, "Assets.SelectAll");
         SetCaption(DeselectAllButton, "Assets.DeselectAll");
         if (_windowServices is null)
         {
@@ -169,8 +192,6 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
         SetCaption(BatchConvertButton, "Batch.Convert");
         SetLocalizedText(ReplaceExistingOutputsText, "Batch.ReplaceExistingOutputs");
         SetAccessibility(ReplaceExistingOutputsCheckBox, "Batch.ReplaceExistingOutputs", "Assets.ReplaceExistingOutputs");
-        SetAccessibility(FolderToggle, "Assets.ToggleFolders", "Assets.Folders.Toggle");
-        SetAccessibility(FolderTree, "Assets.Folders", "Assets.Folders");
         SetAccessibility(CancelConvertButton, "Batch.Cancel", "Assets.CancelConversion");
         SetAccessibility(BatchConvertButton, "Batch.Convert", "Assets.BatchConvert");
         SetAccessibility(FilesTree, "Assets.Tree", "Assets.Tree");
@@ -179,7 +200,6 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
         if (_windowServices is { } services)
         {
             ImagePreview.SetLocalization(services.Localization);
-            PreviewPanels.Initialize(services.Localization, "Assets.Tree", null, "Assets");
         }
         foreach (var tile in _thumbnailTiles.Values) tile.SetDisplayCatalog(strings);
     }
@@ -267,7 +287,8 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
         RetireSelection();
         Unloaded -= OnUnloaded;
         FilesTree.SelectionChanged -= FilesTree_SelectionChanged;
-        BrowserFilters.SearchChanged -= OnSearchChanged;
+        _results.Search.TextChanged -= OnSearchTextChanged;
+        _results.SelectVisible.Click -= SelectVisible_Click;
         _browser.Changed -= OnBrowserChanged;
         var failures = new List<Exception>();
         Release(_folders.Dispose, failures);
@@ -298,7 +319,7 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
             _nativeShutdownFailure = exception;
             failures.Add(exception);
         }
-        Release(VisibilityFilters.Dispose, failures);
+        Release(_typeFilter.Dispose, failures);
         try { await DisposeThumbnailBrowserAsync(); }
         catch (Exception exception) { failures.Add(exception); }
         Release(_browser.Dispose, failures);
@@ -306,7 +327,7 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
         Release(ConversionResults.Dispose, failures);
         _treeNodes.Clear();
         _focusedNode = null;
-        try { await BrowserFilters.DisposeAsync(); }
+        try { await _views.DisposeAsync(); }
         catch (Exception exception) { failures.Add(exception); }
         Release(_categoryActivity.Dispose, failures);
         Release(DismissCategories, failures);
@@ -345,7 +366,8 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
             }
         }
         Release(ImagePreview.Clear, failures);
-        Release(PreviewPanels.Dispose, failures);
+        try { await FilesLayout.DisposeAsync(); }
+        catch (Exception exception) { failures.Add(exception); }
         try { _shutdown.Dispose(); }
         catch (Exception exception) { failures.Add(exception); }
         if (failures.Count > 0) throw new AggregateException("Asset page owner cleanup failed.", failures);
@@ -499,7 +521,7 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
         _snapshot = snapshot;
         _scan = null;
         _focusedNode = null;
-        _folders.SetRoot(null);
+        _folders.SetRoot(null, null);
         ResetThumbnailSource();
         _browser.Clear();
         _treeNodes.Clear();
@@ -520,7 +542,7 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
         selection.Checks.Changed += OnChecksChanged;
         var scan = selection.Content.Scan;
         _scan = scan;
-        _folders.SetRoot(scan.Root);
+        _folders.SetRoot(scan.Root, selection.Checks);
         PrepareThumbnailSource(selection);
         GameFolderPathText.Text = scan.RootPath;
         SetLocalizedText(SummaryText, "Assets.ConvertibleCount", CountConvertible(scan.Root));
@@ -567,9 +589,9 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
     }
 
     /// <summary>Changes only visible membership, leaving the original check tree and preview owner intact.</summary>
-    private void OnSearchChanged(object? sender, EventArgs args)
+    private void OnSearchTextChanged(object sender, TextChangedEventArgs args)
     {
-        if (!_disposed) _browser.SetQuery(BrowserFilters.Query);
+        if (!_disposed) _browser.SetQuery(_results.Search.Text);
     }
 
     /// <summary>Publishes committed search or type-filter results without interpreting them as user selection.</summary>
@@ -602,6 +624,8 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
         finally
         {
             _updatingTree = false;
+            SetLocalizedText(_results.Status, "Assets.Items", _displayedAssets.Count);
+            UpdateVisibleCheck();
         }
     }
 
@@ -621,12 +645,29 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
         }
     }
 
-    private void SelectAll_Click(object sender, RoutedEventArgs e)
+    /// <summary>Checks every shown item, or clears them when all are checked already.</summary>
+    private void SelectVisible_Click(object sender, RoutedEventArgs e)
     {
         var selection = CurrentSelection();
-        if (selection is null) return;
-        selection.Checks.Apply(_snapshot!, _displayedAssets.Where(node => selection.FindOriginal(node) is not null)
-            .Select(node => new AssetCheckChange<ScanNode>(node, true)));
+        if (selection is null)
+        {
+            UpdateVisibleCheck();
+            return;
+        }
+        var shown = _displayedAssets.Where(node => selection.FindOriginal(node) is not null).ToArray();
+        var check = !shown.All(static node => node.IsChecked == true);
+        selection.Checks.Apply(_snapshot!, shown.Select(node => new AssetCheckChange<ScanNode>(node, check)));
+        UpdateVisibleCheck();
+    }
+
+    /// <summary>Shows whether none, some or all of the shown items are checked.</summary>
+    private void UpdateVisibleCheck()
+    {
+        var selection = CurrentSelection();
+        var shown = selection is null ? [] : _displayedAssets.Where(node => selection.FindOriginal(node) is not null).ToArray();
+        _results.SelectVisible.IsEnabled = shown.Length > 0;
+        _results.SelectVisible.IsChecked = shown.Length == 0 || shown.All(static node => node.IsChecked != true) ? false
+            : shown.All(static node => node.IsChecked == true) ? true : null;
     }
 
     private void SelectFolderContents(ScanNode folder)
@@ -1255,6 +1296,7 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
         SetMessage(SelectionText, selected == 1 ? LocalizedMessage.FromKey("Assets.OneSelected")
             : LocalizedMessage.FromKey("Assets.ManySelected", selected));
         BatchConvertButton.IsEnabled = !_batchActive && selection?.HasCheckedConversions == true;
+        UpdateVisibleCheck();
         ReplaceExistingOutputsCheckBox.IsEnabled = !_batchActive;
         _originalExtraction?.RefreshAvailability();
     }

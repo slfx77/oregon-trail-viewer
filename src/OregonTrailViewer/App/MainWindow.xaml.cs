@@ -38,15 +38,14 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
     private SettingsView? _sharedSettings;
     private readonly ApplicationThumbnailCache _thumbnailCache = new(ViewerPreferences.ApplicationId);
     private readonly DisplayLanguage _displayLanguage = new(AppStrings.Create);
-    private NavigationViewItem? _exploreItem;
     private readonly CatalogDataView _catalogData;
     private readonly TrailMapsPane _trailMaps;
-    private readonly SourceToolbar _sourceToolbar = new();
-    private readonly ExplorePageHeader _sourceHeader = new();
+    private Slfx77.Multitool.WinUI.Workspaces.SourceBar? _sourceBar;
+    private string? _platform;
     private ExploreShell? _shell;
     private FrameworkElement? _settingsPage;
     private NavigationViewItem? _settingsItem;
-    private AppBarButton? _refreshButton;
+    private Button? _refreshButton;
     private ContentDialog? _keyboardShortcutsDialog;
     private bool _closed;
     private Exception? _dataShutdownFailure;
@@ -143,18 +142,14 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
             IsDefault: true));
         shell.RegisterRoute(new ExploreRouteRegistration("trail", "maps", new ExplorePresentation("TrailMaps"),
             IsDefault: true));
-        _sourceToolbar.SetLocalization(Localization, "Source.Empty");
-        _sourceToolbar.SetDetectionAutomationIds(platformAutomationId: "Oregon.Maps.Platform");
-        _sourceToolbar.AddCommand("Source.OpenFolder", "Explore.OpenFolder", new SymbolIcon(Symbol.OpenFile), OpenFolder_Click);
-        _sourceToolbar.AddCommand("Source.OpenFile", "Explore.OpenFile", new SymbolIcon(Symbol.Library), OpenFile_Click);
-        _refreshButton = _sourceToolbar.AddCommand("Source.Refresh", "Explore.Refresh", new SymbolIcon(Symbol.Refresh), Refresh_Click);
+        _sourceBar = new Slfx77.Multitool.WinUI.Workspaces.SourceBar(Localization, "Source.Empty");
+        _sourceBar.AddCommand("Source.OpenFile", "Explore.OpenFile", OpenFile_Click);
+        _sourceBar.AddCommand("Source.OpenFolder", "Explore.OpenFolder", OpenFolder_Click);
+        _refreshButton = _sourceBar.AddCommand("Source.Refresh", "Explore.Refresh", Refresh_Click, "\uE72C");
         _refreshButton.IsEnabled = false;
-        _sourceHeader.Toolbar = _sourceToolbar;
-        shell.SourceHeader = _sourceHeader;
+        shell.SourceHeader = _sourceBar;
         ShellHost.Children.Add(shell);
-        var explore = ApplicationFrame.ExploreNavigationItem;
-        foreach (var item in shell.NavigationItems) explore.MenuItems.Add(item);
-        _exploreItem = explore;
+        ApplicationFrame.MountExploreNavigation(shell);
         _settingsItem = ApplicationFrame.SettingsNavigationItem;
         _settingsPage = BuildSettingsPage();
         _settingsPage.Visibility = Visibility.Collapsed;
@@ -197,6 +192,38 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
             if (App.StartupSource is { } input) await Workspace.OpenAsync(input);
         }
         catch (Exception ex) { if (!_closed) SetLocalizedStatus("Settings.Error", ex.Message); }
+        if (App.Picture is { } picture && !_closed)
+        {
+            await TakePictureAsync(picture);
+        }
+    }
+
+    /// <summary>Opens the requested page, lets it fill, writes its picture and closes the window.</summary>
+    /// <param name="request">The page, the window size and the file.</param>
+    /// <returns>Completion after the picture is written and the window starts closing.</returns>
+    private async Task TakePictureAsync(PagePicture request)
+    {
+        Slfx77.Multitool.WinUI.Shell.WindowPicture.Resize(this, request.Width, request.Height);
+        if (string.Equals(request.Page, "settings", StringComparison.OrdinalIgnoreCase))
+        {
+            NavView.SelectedItem = _settingsItem;
+        }
+        else if (_shell is not null)
+        {
+            // "catalog/Records" opens a Data tab once the source has filled it.
+            var parts = request.Page.Split('/', 2);
+            _shell.SelectRoute(parts[0]);
+            NavView.SelectedItem = _shell.SelectedNavigationItem;
+            if (parts.Length == 2)
+            {
+                await Task.Delay(TimeSpan.FromSeconds(2));
+                _catalogData.SelectTab(parts[1]);
+            }
+        }
+        await Task.Delay(request.Wait);
+        await Slfx77.Multitool.WinUI.Shell.WindowPicture.SaveAsync(ApplicationFrame, request.Path, request.Width);
+        Console.WriteLine($"[OregonTrailViewer] Picture of {request.Page}: {request.Path}");
+        await _lifetime.CloseAsync();
     }
 
     private async void OpenFolder_Click(object sender, RoutedEventArgs args)
@@ -234,7 +261,7 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         var snapshot = lease.Snapshot;
         try
         {
-            _sourceToolbar.SourcePath = Workspace.Input ?? "";
+            _sourceBar?.SourcePath = Workspace.Input ?? "";
             SetSourceDetection(null);
             if (_refreshButton is not null) _refreshButton.IsEnabled = true;
             var oldData = _catalogData.ClearCatalogAsync();
@@ -262,8 +289,8 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
 
     private void SetSourceDetection(string? platform)
     {
-        _sourceHeader.PlatformLabel = platform;
-        _sourceHeader.SourceLabel = platform is null ? string.Empty : _displayLanguage.GetString("Maps.GameTitle");
+        _platform = platform;
+        _sourceBar?.SetDetection(platform is null ? null : _displayLanguage.GetString("Maps.GameTitle"), platform);
     }
 
     /// <summary>Drains retained owners through the shared window lifetime before native destruction.</summary>
@@ -354,6 +381,8 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
     /// <returns>The retained common settings view.</returns>
     private SettingsView BuildSettingsPage()
         => _sharedSettings = new SettingsView(Localization, ViewerPreferences.ApplicationId, WindowRoot)
+            .UseExploreLayout()
+            .AddRestoreDefaults()
             .AddAppearance()
             .AddLanguage()
             .AddThumbnailCache(_thumbnailCache);
@@ -399,13 +428,9 @@ public sealed partial class MainWindow : Window, IAsyncDisposable
         ApplicationFrame.Title = Title;
         var shared = SharedStrings.Create(_displayLanguage.Culture, _displayLanguage.IsPseudoLocalized);
         _shell?.RefreshLocalization(shared);
-        if (_exploreItem is not null)
-        {
-            _exploreItem.Content = shared.GetString("Explore.Title");
-            AutomationProperties.SetName(_exploreItem, shared.GetString("Explore.Title"));
-        }
-        _sourceToolbar.SourcePath = Workspace.Input ?? "";
-        SetSourceDetection(_sourceHeader.PlatformLabel);
+        ApplicationFrame.ExploreNavigationItem.Content = shared.GetString("Explore.Title");
+        _sourceBar?.SourcePath = Workspace.Input ?? "";
+        SetSourceDetection(_platform);
         _catalogData.RefreshLocalization(_displayLanguage);
         BatchConverterPageContent.RefreshLocalization(_displayLanguage);
     }

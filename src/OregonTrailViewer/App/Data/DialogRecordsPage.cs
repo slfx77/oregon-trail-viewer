@@ -1,5 +1,6 @@
-using System.Globalization;
+﻿using System.Globalization;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
 using OregonTrailViewer.Core;
 using OregonTrailViewer.Core.Presentation;
 using Slfx77.Multitool.Core.Assets;
@@ -7,24 +8,18 @@ using Slfx77.Multitool.Core.Documents;
 using Slfx77.Multitool.WinUI.Localization;
 using Slfx77.Multitool.Core.Records;
 using Slfx77.Multitool.WinUI.Data;
-using Slfx77.Multitool.WinUI.Records;
+using Slfx77.Multitool.WinUI.Workspaces;
 
 namespace OregonTrailViewer.Data;
 
+/// <summary>The Records tab: Shared's Records page over the Guide Book's entries and the dialog templates.</summary>
 internal sealed class DialogRecordsPage(LocalizationController localization, Func<string, int, Task> showInLayouts)
     : IAsyncDisposable
 {
-    private RecordBrowserView? _view;
+    private readonly Border _host = new();
+    private RecordsPage? _page;
 
-    internal UIElement CreateView()
-    {
-        var view = new RecordBrowserView();
-        view.Initialize(localization);
-        view.SelectionChanged += OnSelectionChanged;
-        view.LinkInvoked += OnLinkInvoked;
-        _view = view;
-        return view;
-    }
+    internal UIElement CreateView() => _host;
 
     internal async Task FillAsync(IAssetSource source, IReadOnlyList<AssetCatalogEntry> catalog,
         DataTabFillContext context, CancellationToken token)
@@ -39,122 +34,114 @@ internal sealed class DialogRecordsPage(LocalizationController localization, Fun
         if (records.Dialogs.Count == 0 && records.Books.Count == 0)
         {
             context.MarkEmpty(DocumentText.Resource("Data.Dialog.None"));
+            return;
         }
 
-        _view!.SetRecords(records.Dialogs.Select(ToRecordNode).Concat(records.Books.Select(ToBookNode)).ToArray());
-    }
-
-    internal void Clear() => _view?.SetRecords([]);
-
-    public async ValueTask DisposeAsync()
-    {
-        if (_view is not null)
+        var data = new OregonRecordSource([.. records.Books.SelectMany(GuideRecords)], [.. records.Dialogs.Select(DialogRecord)],
+            localization, OpenLinkAsync);
+        var page = await RecordsPage.CreateAsync(data, localization, _page?.View.SelectedType);
+        if (token.IsCancellationRequested)
         {
-            _view.SelectionChanged -= OnSelectionChanged;
-            _view.LinkInvoked -= OnLinkInvoked;
-            await _view.DisposeAsync();
-            _view = null;
+            await page.DisposeAsync();
+            token.ThrowIfCancellationRequested();
+        }
+        await RetireAsync();
+        _page = page;
+        _host.Child = page.View;
+    }
+
+    internal async void Clear() => await RetireAsync();
+
+    public ValueTask DisposeAsync() => RetireAsync();
+
+    private ValueTask RetireAsync()
+    {
+        var page = _page;
+        _page = null;
+        _host.Child = null;
+        return page?.DisposeAsync() ?? ValueTask.CompletedTask;
+    }
+
+    private async Task OpenLinkAsync(object target)
+    {
+        if (target is GuidePageRecord page)
+        {
+            await showInLayouts(page.BookId, page.Index);
         }
     }
 
-    private static async Task<IReadOnlyList<DialogRecord>> ReadDialogsAsync(IAssetSource source,
+    private static async Task<IReadOnlyList<DialogEntry>> ReadDialogsAsync(IAssetSource source,
         IReadOnlyList<AssetCatalogEntry> catalog, CancellationToken token)
     {
-        var entries = new List<DialogRecord>();
+        var entries = new List<DialogEntry>();
         foreach (var entry in catalog.Where(Win32DialogRecords.IsDialog))
         {
             token.ThrowIfCancellationRequested();
             try
             {
                 var template = await Win32DialogRecords.ReadAsync(source, entry, token).ConfigureAwait(false);
-                entries.Add(new DialogRecord(entry, template));
+                entries.Add(new DialogEntry(entry, template));
             }
             catch (Exception ex) when (ex is InvalidDataException or EndOfStreamException)
             {
                 // Keep the source identity visible even if this one template cannot be interpreted.
-                entries.Add(new DialogRecord(entry, null));
+                entries.Add(new DialogEntry(entry, null));
             }
         }
 
         return entries;
     }
 
-    private static RecordNode ToRecordNode(DialogRecord record) => new(record.Entry.Id, record.Title)
+    // One row per page: its ID, place in the book and the start of its text, compared in the table.
+    private IEnumerable<WorkspaceRecord> GuideRecords(GuideBookLayout book) => book.Pages.Select((page, index) =>
     {
-        Id = record.Resource.Name.ToString(),
-        Detail = record.Entry.RelativePath,
-        Count = record.Template?.Controls.Count,
-        Data = record
-    };
-
-    private void OnSelectionChanged(object? sender, RecordSelection? selection)
-    {
-        if (sender is RecordBrowserView view && selection is not null)
-        {
-            switch (selection.Record.Data)
-            {
-                case DialogRecord dialog:
-                    view.ShowRecord(selection, CreateDocument(dialog));
-                    break;
-                case GuidePageRecord page:
-                    view.ShowRecord(selection, CreateGuidePageDocument(page));
-                    break;
-            }
-        }
-    }
-
-    private async void OnLinkInvoked(object? sender, RecordLinkInvokedEventArgs e)
-    {
-        if (e.LinkTarget is GuidePageRecord page)
-        {
-            await showInLayouts(page.BookId, page.Index);
-        }
-    }
-
-    private RecordNode ToBookNode(GuideBookLayout book)
-    {
-        var nodes = book.Pages.Select((page, index) =>
-        {
-            var record = new GuidePageRecord(book.RecordId, index, book.Pages.Count, page);
-            return new RecordNode(page.Entry.Id, PageTitle(record))
-            {
-                Id = $"0x{page.Entry.Resource!.Value.Name.Id:X4}",
-                Kind = Text("Data.GuideBook.Entry"),
-                Detail = Text("Data.GuideBook.Page", index + 1, book.Pages.Count),
-                Data = record
-            };
-        }).ToArray();
-        return new RecordNode($"{book.RecordId}/pages", Text("Data.GuideBook.Entries"))
-        {
-            Detail = book.Module,
-            Count = nodes.Length,
-            KnownChildren = nodes
-        };
-    }
-
-    private string PageTitle(GuidePageRecord record) => string.IsNullOrWhiteSpace(record.Page.Title)
-        ? Text("Data.GuideBook.Page", record.Index + 1, record.Count)
-        : record.Page.Title;
-
-    private RecordDocument CreateGuidePageDocument(GuidePageRecord record)
-    {
-        var resource = record.Page.Entry.Resource!.Value;
+        var record = new GuidePageRecord(book.RecordId, index, book.Pages.Count, page);
+        var resource = page.Entry.Resource!.Value;
+        var id = $"0x{resource.Name.Id:X4}";
+        var place = Text("Data.GuideBook.Page", index + 1, book.Pages.Count);
+        var line = string.Join(' ', page.Body.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
         RecordSection[] sections =
         [
             new(Text("Data.GuideBook.Entry"), [
                 new RecordField("", Text("Data.GuideBook.ViewInLayouts")) { LinkTarget = record },
-                new RecordField("", record.Page.Body)
+                new RecordField("", page.Body)
             ]),
             new(Text("Data.GuideBook.Source"), [
-                Field("Data.Property.RelativePath", record.Page.Entry.RelativePath),
-                Field("Data.Property.ResourceName", $"RT_RCDATA 0x{resource.Name.Id:X4}"),
+                Field("Data.Property.RelativePath", page.Entry.RelativePath),
+                Field("Data.Property.ResourceName", $"RT_RCDATA {id}"),
                 Field("Data.Property.ResourceLanguage", $"0x{resource.LanguageId:X4}")
             ])
         ];
-        return new RecordDocument(PageTitle(record), Text("Data.GuideBook.Page", record.Index + 1, record.Count), sections);
+        return new WorkspaceRecord(page.Entry.Id, string.IsNullOrWhiteSpace(page.Title) ? place : page.Title,
+            $"{Text("Data.GuideBook.Entry")} · {place}", sections, new Dictionary<string, string>(StringComparer.Ordinal)
+            {
+                [Text("Data.Records.Id")] = id,
+                [Text("Data.Records.Page")] = (index + 1).ToString(CultureInfo.CurrentCulture),
+                [Text("Data.Records.Text")] = line.Length > 48 ? line[..47] + "…" : line
+            }) { Editor = id };
+    });
+
+    private WorkspaceRecord DialogRecord(DialogEntry record)
+    {
+        var module = Path.GetFileName(record.Entry.RelativePath);
+        var fields = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            [Text("Data.Records.Id")] = record.Resource.Name.ToString(),
+            [Text("Data.Records.Module")] = module,
+            [Text("Data.Property.ResourceLanguage")] = $"0x{record.Resource.LanguageId:X4}"
+        };
+        if (record.Template is { } template)
+        {
+            fields[Text("Data.Dialog.Controls")] = template.Controls.Count.ToString(CultureInfo.CurrentCulture);
+            fields[Text("Data.Records.Bounds")] = Bounds(template.Bounds);
+            fields[Text("Data.Dialog.Style")] = $"0x{template.Style:X8}";
+            fields[Text("Data.Dialog.ExtendedStyle")] = $"0x{template.ExtendedStyle:X8}";
+        }
+        return new WorkspaceRecord(record.Entry.Id, record.Title, $"{Text("Data.Dialog.Template")} · {module}",
+            CreateDocument(record), fields) { Editor = record.Resource.Name.ToString() };
     }
 
-    private RecordDocument CreateDocument(DialogRecord record)
+    private RecordSection[] CreateDocument(DialogEntry record)
     {
         var fields = new List<RecordField>
         {
@@ -165,8 +152,7 @@ internal sealed class DialogRecordsPage(LocalizationController localization, Fun
         if (record.Template is not { } template)
         {
             fields.Add(Field("Data.Dialog.Template", Text("Data.Dialog.Invalid")));
-            var section = new RecordSection(Text("Data.Dialog.Template"), fields);
-            return new RecordDocument(record.Title, null, new[] { section });
+            return [new RecordSection(Text("Data.Dialog.Template"), fields)];
         }
 
         fields.Add(Field("Data.Dialog.Bounds", Bounds(template.Bounds)));
@@ -194,12 +180,11 @@ internal sealed class DialogRecordsPage(LocalizationController localization, Fun
                 Children = properties
             };
         }).ToArray();
-        RecordSection[] sections =
+        return
         [
             new(Text("Data.Dialog.Template"), fields),
             new(Text("Data.Dialog.Controls"), controls) { Count = controls.Length }
         ];
-        return new RecordDocument(record.Title, null, sections);
     }
 
     private void AddResourceField(List<RecordField> fields, string key, ResourceId? id)
@@ -217,7 +202,7 @@ internal sealed class DialogRecordsPage(LocalizationController localization, Fun
     private static string Bounds(DialogBounds bounds) =>
         string.Create(CultureInfo.InvariantCulture, $"({bounds.X}, {bounds.Y}) {bounds.Width} × {bounds.Height}");
 
-    private sealed record DialogRecord(AssetCatalogEntry Entry, Win32DialogTemplate? Template)
+    private sealed record DialogEntry(AssetCatalogEntry Entry, Win32DialogTemplate? Template)
     {
         internal ResourceEntry Resource => Entry.Resource!.Value;
 

@@ -30,7 +30,7 @@ internal sealed class TrailMapSource : IWorldDocumentSource
                 continue;
             }
 
-            var platform = format == ContainerFormat.Pe ? "Win95" : "Win 3.1";
+            var platform = format == ContainerFormat.Pe ? "Windows 95" : "Windows 3.1";
             var entry = new WorldEntry(asset.Id, platform, WorldEntryKind.Exterior, TrailGroup,
                 WorldCapabilities.Map2D, CurrentGeneration);
             _maps.Add(entry, map);
@@ -55,6 +55,13 @@ internal sealed class TrailMapSource : IWorldDocumentSource
         var next = route.Visits.FirstOrDefault(visit => visit.Miles > miles).Stop;
         return (next, next ?? route.Visits.LastOrDefault().Stop);
     }
+
+    /// <summary>The miles along a route at which it reaches each stop, in travel order.</summary>
+    /// <param name="entry">The shown edition.</param>
+    /// <param name="layer">The shown route.</param>
+    internal IReadOnlyList<int> StopMiles(WorldEntry entry, MapLayer layer) =>
+        _routes.GetValueOrDefault(entry)?.FirstOrDefault(candidate => ReferenceEquals(candidate.Layer, layer)) is { } route
+            ? route.Visits.Select(static visit => visit.Miles).ToArray() : [];
 
     internal IReadOnlyList<TrailRouteStop> PreviewStops(WorldEntry entry, MapLayer? layer)
     {

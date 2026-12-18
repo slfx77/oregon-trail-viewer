@@ -15,14 +15,16 @@ internal sealed class OregonReportsPage(WindowWorkflowServices window) : IAsyncD
 {
     private ReportsView? _view;
 
-    internal UIElement CreateView() => _view = new ReportsView(window.Localization, ExportAsync);
+    internal UIElement CreateView() =>
+        _view = new ReportsView(window.Localization, ExportAsync, useReader: true) { ExportFocusedWhenUnchecked = true };
 
     internal Task FillAsync(BrowserSnapshot snapshot, IReadOnlyList<AssetCatalogEntry> assets, DataTabFillContext context)
     {
         context.Token.ThrowIfCancellationRequested();
         var reports = OregonReportCatalog.Create(assets);
         if (reports.Count == 0) context.MarkEmpty(DocumentText.Resource("Data.Reports.Empty"));
-        return _view!.SetReportsAsync(snapshot, reports);
+        var first = reports.OrderBy(static report => report.FileName, StringComparer.OrdinalIgnoreCase).FirstOrDefault();
+        return _view!.SetReportsAsync(snapshot, reports, first);
     }
 
     internal void SetPresentationActive(bool active) => _view?.SetPresentationActive(active);

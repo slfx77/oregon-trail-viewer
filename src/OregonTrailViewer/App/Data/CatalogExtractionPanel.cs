@@ -15,6 +15,7 @@ using Slfx77.Multitool.WinUI.Layout;
 using Slfx77.Multitool.WinUI.Operations;
 using Slfx77.Multitool.WinUI.Localization;
 using Slfx77.Multitool.WinUI.Workflows;
+using Slfx77.Multitool.WinUI.Workspaces;
 
 namespace OregonTrailViewer.Data;
 
@@ -28,6 +29,8 @@ internal sealed class CatalogExtractionPanel(BrowserSession session, IWindowWork
     private readonly Button _extractChecked = new() { HorizontalAlignment = HorizontalAlignment.Stretch, IsEnabled = false };
     private readonly Button _cancelExtraction = new() { Visibility = Visibility.Collapsed, HorizontalAlignment = HorizontalAlignment.Stretch };
     private readonly CheckBox _replaceExtraction = new();
+    private readonly TextBox _outputFolder = new() { MinWidth = 0 };
+    private readonly Button _browseOutput = new();
     private readonly TextBlock _extractionStatus = new() { TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true };
     private readonly TextBlock _extractionContext = new()
     { TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true, Visibility = Visibility.Collapsed };
@@ -42,6 +45,37 @@ internal sealed class CatalogExtractionPanel(BrowserSession session, IWindowWork
 
     /// <summary>Mounts native original-byte actions beside the catalog and delegates job status to Shared.</summary>
     /// <returns>The responsive contextual command stack, independent of conversion checkboxes.</returns>
+    /// <summary>Mounts the commands on a page's output line: the folder, Browse, Replace and the two extractions.</summary>
+    /// <param name="output">The page's output line.</param>
+    /// <returns>The progress and the last extraction's status, for the page to place.</returns>
+    internal StackPanel BuildOutput(OutputBar output)
+    {
+        var commands = BuildCommands(showCount: false);
+        var actions = (ResponsiveCommandPanel)commands.Children[0];
+        actions.Children.Clear();
+        commands.Children.RemoveAt(0);
+        Localization.Bind(_outputFolder, TextBox.PlaceholderTextProperty, "Data.OutputHint");
+        Localization.Bind(_browseOutput, ContentControl.ContentProperty, "Data.Browse");
+        AutomationProperties.SetAutomationId(_outputFolder, automationPrefix + ".OutputFolder");
+        AutomationProperties.SetAutomationId(_browseOutput, automationPrefix + ".BrowseOutput");
+        _browseOutput.Click += BrowseOutput_Click;
+        foreach (var button in new[] { _extractOriginal, _extractChecked, _cancelExtraction })
+        {
+            button.HorizontalAlignment = HorizontalAlignment.Left;
+        }
+        output.Show(Localization, catalog => catalog.GetString("Data.Output"), _outputFolder, _browseOutput, _replaceExtraction,
+            _extractOriginal, _extractChecked, _cancelExtraction);
+        return commands;
+    }
+
+    private async void BrowseOutput_Click(object sender, RoutedEventArgs args)
+    {
+        if (await windowServices.PickFolderAsync() is { Length: > 0 } folder && !isClosing())
+        {
+            _outputFolder.Text = folder;
+        }
+    }
+
     internal StackPanel BuildCommands(bool showCount = true)
     {
         BindExtractionCaption(_extractOriginal, "Data.Extract", automationPrefix + ".ExtractOriginal");
@@ -154,7 +188,13 @@ internal sealed class CatalogExtractionPanel(BrowserSession session, IWindowWork
             var overwrite = _replaceExtraction.IsChecked == true;
             await RetireInputsAsync();
             if (isClosing()) return;
-            var outputRoot = await windowServices.PickFolderAsync();
+            // The folder on the output line, or one picked now and kept there.
+            var outputRoot = _outputFolder.Text.Trim();
+            if (outputRoot.Length == 0)
+            {
+                outputRoot = await windowServices.PickFolderAsync() ?? string.Empty;
+                if (outputRoot.Length > 0) _outputFolder.Text = outputRoot;
+            }
             if (isClosing() || string.IsNullOrEmpty(outputRoot)) return;
             var requests = entries.Select(item => new AssetExtractionRequest(item, sourceRoot, outputRoot, overwrite, source));
             var plan = new SequentialOperationRequest<AssetExtractionRequest, OperationAttempt<string>>(requests);
@@ -256,6 +296,8 @@ internal sealed class CatalogExtractionPanel(BrowserSession session, IWindowWork
         _extractChecked.IsEnabled = idle && checkedCount() > 0
             && currentSnapshot() is { } checkedSnapshot && session.IsCurrent(checkedSnapshot);
         _replaceExtraction.IsEnabled = idle;
+        _outputFolder.IsEnabled = idle;
+        _browseOutput.IsEnabled = idle;
         Localization.Bind(_checkedOriginals, TextBlock.TextProperty, "Data.CheckedCount", checkedCount());
     }
 
@@ -292,6 +334,7 @@ internal sealed class CatalogExtractionPanel(BrowserSession session, IWindowWork
         _extractOriginal.Click -= ExtractOriginal_Click;
         _extractChecked.Click -= ExtractChecked_Click;
         _cancelExtraction.Click -= CancelExtraction_Click;
+        _browseOutput.Click -= BrowseOutput_Click;
         List<Exception> failures = [];
         // Close admission before cancellation can reenter, then drain the same complete picker/action.
         var actionDrain = _extractionAction?.DisposeAsync() ?? ValueTask.CompletedTask;
