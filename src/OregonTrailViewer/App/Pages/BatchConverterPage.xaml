@@ -191,15 +191,15 @@
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="*" />
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
 
-                    <TextBlock
-                        Grid.Row="0"
-                        x:Name="PreviewTitleText"
-                        Style="{StaticResource BodyStrongTextBlockStyle}"
-                        Margin="0,0,0,8" />
+                    <!-- The kind, the file's name and its facts, as Shared's AssetInspectorView heads a preview. -->
+                    <StackPanel Grid.Row="0" Spacing="4" Margin="0,0,0,12">
+                        <TextBlock x:Name="PreviewKindText" Style="{StaticResource ExploreMetadataStyle}" Visibility="Collapsed" />
+                        <TextBlock x:Name="PreviewTitleText" Style="{StaticResource ExploreSectionHeadingStyle}"
+                                   FontSize="18" LineHeight="24" TextWrapping="Wrap" Visibility="Collapsed" />
+                        <TextBlock x:Name="PreviewDetailText" Style="{StaticResource ExploreMetadataStyle}" TextWrapping="Wrap" />
+                    </StackPanel>
 
                     <Grid Grid.Row="1">
                         <images:ImagePreviewControl
@@ -208,25 +208,6 @@
                             ContinuousZoomEnabled="True"
                             FilteringEnabled="True"
                             Visibility="Collapsed" />
-
-                        <Border
-                            x:Name="AudioPreviewPanel"
-                            Visibility="Collapsed"
-                            Style="{StaticResource MultitoolCardBorderStyle}"
-                            Padding="16">
-                            <StackPanel Spacing="8" VerticalAlignment="Center">
-                                <FontIcon
-                                    Glyph="&#xE8D6;"
-                                    FontSize="48"
-                                    Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
-                                <TextBlock
-                                    x:Name="AudioPreviewInfoText"
-                                    HorizontalAlignment="Center"
-                                    TextAlignment="Center"
-                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                                    FontSize="11" />
-                            </StackPanel>
-                        </Border>
 
                         <documents:StructuredDetailsView
                             x:Name="DocumentPreview"
@@ -245,18 +226,10 @@
                             TextAlignment="Center" />
                     </Grid>
 
-                    <Grid Grid.Row="2" x:Name="AudioTransportPanel"
-                          Visibility="Collapsed" Margin="0,12,0,0">
-                        <playback:NativeMediaPreview x:Name="NativeAudioPreview" AutomationProperties.AutomationId="Assets.NativePlayback" IsAudioOnly="True" ShowAudioWaveform="True" Visibility="Collapsed" />
+                    <Grid Grid.Row="1" x:Name="AudioTransportPanel"
+                          Visibility="Collapsed" VerticalAlignment="Top">
+                        <playback:NativeMediaPreview x:Name="NativeAudioPreview" AutomationProperties.AutomationId="Assets.NativePlayback" IsAudioOnly="True" ShowAudioWaveform="True" FitsPanel="True" ShowsVolume="True" Visibility="Collapsed" />
                     </Grid>
-
-                    <TextBlock
-                        Grid.Row="3"
-                        x:Name="PreviewDetailText"
-                        Margin="0,8,0,0"
-                        FontSize="11"
-                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                        TextWrapping="Wrap" />
                 </Grid>
             </layout:AssetBrowserLayout.PreviewContent>
             <layout:AssetBrowserLayout.RailPages>

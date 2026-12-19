@@ -102,7 +102,6 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
         _results.Search.TextChanged += OnSearchTextChanged;
         _browser.Changed += OnBrowserChanged;
         _categoryActivity = new PresentationActivity(this, DismissCategories);
-        SetLocalizedText(PreviewTitleText, "Preview.Title");
         UpdateSelectionText();
         RefreshLocalization(_strings);
         Unloaded += OnUnloaded;
@@ -139,7 +138,6 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
         ConversionResults.Initialize(services.Localization);
         InitializeTreeTable(services);
         RefreshLocalization(_strings);
-        SetLocalizedText(PreviewTitleText, "Preview.Title");
         UpdateSelectionText();
     }
 
@@ -961,6 +959,15 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
         PreviewTitleText.Visibility = Visibility.Visible;
         SetSourceText(PreviewTitleText, node.DisplayName);
         SetSourceText(PreviewDetailText, node.Detail);
+        if (node.Kind is NodeKind.Folder or NodeKind.Container)
+        {
+            PreviewKindText.Visibility = Visibility.Collapsed;
+        }
+        else
+        {
+            PreviewKindText.Visibility = Visibility.Visible;
+            SetLocalizedText(PreviewKindText, "Assets.Category." + node.Kind);
+        }
         TeardownMediaPlayer();
         ResetTransportUi();
         cancellationToken.ThrowIfCancellationRequested();
@@ -1028,7 +1035,6 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
             token.ThrowIfCancellationRequested();
             if (!IsCurrentPreview(snapshot, node, revision)) return;
             ImagePreview.Visibility = Visibility.Collapsed;
-            AudioPreviewPanel.Visibility = Visibility.Collapsed;
             AudioTransportPanel.Visibility = Visibility.Collapsed;
             PreviewPlaceholder.Visibility = Visibility.Collapsed;
             OriginalAssetContents.Visibility = Visibility.Visible;
@@ -1158,7 +1164,6 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
 
         PreviewPlaceholder.Visibility = Visibility.Collapsed;
         ImagePreview.Visibility = Visibility.Collapsed;
-        AudioPreviewPanel.Visibility = Visibility.Collapsed;
         AudioTransportPanel.Visibility = Visibility.Collapsed;
 
         try
@@ -1197,18 +1202,13 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
         PreviewPlaceholder.Visibility = Visibility.Collapsed;
         ImagePreview.Visibility = Visibility.Collapsed;
         DocumentPreview.Visibility = Visibility.Collapsed;
-        AudioPreviewPanel.Visibility = Visibility.Visible;
         AudioTransportPanel.Visibility = Visibility.Visible;
-        SetSourceText(AudioPreviewInfoText, string.IsNullOrEmpty(node.Detail)
-            ? node.DisplayName
-            : $"{node.DisplayName}  ·  {node.Detail}");
     }
 
     private void ShowImagePreview()
     {
         PreviewPlaceholder.Visibility = Visibility.Collapsed;
         ImagePreview.Visibility = Visibility.Visible;
-        AudioPreviewPanel.Visibility = Visibility.Collapsed;
         AudioTransportPanel.Visibility = Visibility.Collapsed;
         DocumentPreview.Visibility = Visibility.Collapsed;
     }
@@ -1221,12 +1221,12 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
         PreviewPlaceholder.Visibility = Visibility.Visible;
         ImagePreview.Visibility = Visibility.Collapsed;
         ImagePreview.Clear();
-        AudioPreviewPanel.Visibility = Visibility.Collapsed;
         AudioTransportPanel.Visibility = Visibility.Collapsed;
         DocumentPreview.Visibility = Visibility.Collapsed;
         DocumentPreview.Clear();
-        PreviewTitleText.Visibility = Visibility.Visible;
-        SetLocalizedText(PreviewTitleText, "Preview.Title");
+        // With nothing open the pane shows only its placeholder; the tab already says Preview.
+        PreviewKindText.Visibility = Visibility.Collapsed;
+        PreviewTitleText.Visibility = Visibility.Collapsed;
         SetSourceText(PreviewDetailText, string.Empty);
         ResetTransportUi();
     }
