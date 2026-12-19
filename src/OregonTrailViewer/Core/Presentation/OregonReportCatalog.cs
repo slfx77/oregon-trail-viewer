@@ -10,9 +10,17 @@ internal static class OregonReportCatalog
         ? []
         :
         [
-            new("original-assets", "original-assets.csv", "CSV", (writer, token) => WriteAssets(writer, assets, token)),
-            new("resource-summary", "resource-summary.csv", "CSV", (writer, token) => WriteResources(writer, assets, token))
+            Sized(new("original-assets", "original-assets.csv", "CSV", (writer, token) => WriteAssets(writer, assets, token))),
+            Sized(new("resource-summary", "resource-summary.csv", "CSV", (writer, token) => WriteResources(writer, assets, token)))
         ];
+
+    // The reports list shows each report's size; writing it once to a counter keeps nothing in memory or on disk.
+    private static ReportEntry Sized(ReportEntry entry)
+    {
+        using var counter = new ByteCounter();
+        ReportContent.WriteUtf8(entry, counter);
+        return entry with { SizeBytes = counter.Length };
+    }
 
     private static void WriteAssets(TextWriter writer, IReadOnlyList<AssetCatalogEntry> assets, CancellationToken token)
     {
@@ -50,6 +58,32 @@ internal static class OregonReportCatalog
 
     private static string Language(ushort? id) => id is { } value
         ? string.Create(CultureInfo.InvariantCulture, $"0x{value:X4}") : "";
+
+    private sealed class ByteCounter : Stream
+    {
+        private long _length;
+
+        public override bool CanRead => false;
+        public override bool CanSeek => false;
+        public override bool CanWrite => true;
+        public override long Length => _length;
+
+        public override long Position
+        {
+            get => _length;
+            set => throw new NotSupportedException();
+        }
+
+        public override void Flush()
+        {
+        }
+
+        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => _length += count;
+        public override void Write(ReadOnlySpan<byte> buffer) => _length += buffer.Length;
+    }
 
     private static void WriteRow(TextWriter writer, params string[] fields)
     {
