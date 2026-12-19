@@ -157,7 +157,7 @@
       "otassetaudit": {
         "type": "Project",
         "dependencies": {
-          "OregonTrailViewer": "[0.1.0-alpha.1, )"
+          "OregonTrailViewer": "[0.1.0-alpha.2, )"
         }
       },
       "sharpgltf.core": {
