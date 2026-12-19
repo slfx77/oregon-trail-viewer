@@ -52,6 +52,9 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
     private readonly CancellationTokenSource _shutdown = new();
     private readonly PresentationActivity _categoryActivity;
     private readonly LatestOnlyJob _previewJobs = new(1);
+
+    /// <summary>Whether the next listing with rows opens its first file, after a new source or another folder.</summary>
+    private bool _openFirst;
     private readonly Dictionary<MediaInputOwner, Exception> _rejectedPreviewInputs =
         new(ReferenceEqualityComparer.Instance);
     private CancellationToken _previewToken;
@@ -91,7 +94,7 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
         FilesLayout.GalleryContent = _results;
         FilesLayout.UseTreeToolbarButton(_results.ToggleTree);
         _folders = new ScanFolderNavigation(FilesLayout, _results,
-            node => !_disposed && _browser.Contains(node), ApplyBrowserProjection, SelectFolderContents);
+            node => !_disposed && _browser.Contains(node), OnScopeChanged, SelectFolderContents);
         FilesLayout.LocationBar = _folders.Location;
         FilesLayout.TreeContent = _folders.Tree;
         _nativeMedia = new NativeMediaSession(NativeAudioPreview);
@@ -539,6 +542,7 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
             _session?.IsCurrent(snapshot) != true) return;
         RetireSelection();
         _selection = selection;
+        _openFirst = true;
         selection.Checks.Changed += OnChecksChanged;
         var scan = selection.Content.Scan;
         _scan = scan;
@@ -603,6 +607,13 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
         if (!_disposed) ApplyBrowserProjection();
     }
 
+    /// <summary>Lists another folder, or the same folder with or without its subfolders, starting on its first file.</summary>
+    private void OnScopeChanged()
+    {
+        _openFirst = true;
+        ApplyBrowserProjection();
+    }
+
     /// <summary>Publishes the same scoped asset rows in Details and Thumbnails while retaining focus.</summary>
     private void ApplyBrowserProjection()
     {
@@ -620,6 +631,7 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
                 _visibleThumbnails.Add(_thumbnailTiles[asset]);
                 _displayedAssets.Add(asset);
             }
+            OpenFirstFile();
             SynchronizeThumbnailFocus();
             if (_focusedNode is not null && _displayedAssets.Contains(_focusedNode))
                 FilesTree.SelectedNode = _treeNodes[_focusedNode];
@@ -629,6 +641,26 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
             _updatingTree = false;
             SetLocalizedText(_results.Status, "Assets.Items", _displayedAssets.Count);
             UpdateVisibleCheck();
+        }
+    }
+
+    /// <summary>Previews the first listed file of a new source or folder unless a listed file is already open.</summary>
+    private void OpenFirstFile()
+    {
+        if (!_openFirst || _displayedAssets.Count == 0)
+        {
+            return;
+        }
+        _openFirst = false;
+        if (_focusedNode is not null && _displayedAssets.Contains(_focusedNode))
+        {
+            return;
+        }
+        if (_displayedAssets.FirstOrDefault(static node => node.Kind is not (NodeKind.Folder or NodeKind.Container)) is { } first)
+        {
+            // The preview method reports its own failures on the page.
+            _focusedNode = first;
+            _ = UpdatePreviewAsync(first);
         }
     }
 

@@ -53,7 +53,6 @@ internal sealed class ScanFolderNavigation : IDisposable
         _location.Up.Click += OnUpClicked;
         AutomationProperties.SetAutomationId(_location.Up, "Browser.Up");
         AutomationProperties.SetAutomationId(_location.Path, "Browser.Location");
-        _results.Recursive.IsChecked = true;
         _results.Recursive.Checked += OnIncludeSubfoldersChanged;
         _results.Recursive.Unchecked += OnIncludeSubfoldersChanged;
         _results.SelectFolder.Click += OnSelectFolderContents;
