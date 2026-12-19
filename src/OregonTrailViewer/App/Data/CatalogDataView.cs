@@ -6,6 +6,7 @@ using OregonTrailViewer.Core.Presentation;
 using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Concurrency;
 using Slfx77.Multitool.Core.Documents;
+using Slfx77.Multitool.Core.Documents.Hex;
 using Slfx77.Multitool.Core.Layouts;
 using Slfx77.Multitool.Core.Localization;
 using OregonTrailViewer.Core.Browsing;
@@ -13,6 +14,7 @@ using Slfx77.Multitool.Core.Media;
 using Slfx77.Multitool.Core.Presentation.DataTabs;
 using Slfx77.Multitool.WinUI.Data;
 using Slfx77.Multitool.WinUI.Documents;
+using Slfx77.Multitool.WinUI.Documents.Hex;
 using Slfx77.Multitool.WinUI.Layout;
 using Slfx77.Multitool.WinUI.Layouts;
 using Slfx77.Multitool.WinUI.Localization;
@@ -26,7 +28,8 @@ internal sealed class CatalogDataView
 {
     private readonly CatalogTableView _catalog = new();
     private readonly StructuredDetailsView _metadata = new();
-    private readonly AssetContentView _assetContents = new();
+    // The selected asset's bytes in Shared's hex reader, as the Overview design draws them.
+    private readonly HexView _assetContents = HexView.CreateDocumentView();
     private readonly ScanWorkspace _browser;
     private readonly ComboBox _kinds = new() { HorizontalAlignment = HorizontalAlignment.Stretch };
     private readonly Button _copyId = new();
@@ -217,7 +220,7 @@ internal sealed class CatalogDataView
         Slfx77.Multitool.WinUI.Localization.Localization.SetContext(_metadata, Localization);
         Localization.Bind(_kinds, AutomationProperties.NameProperty, "Data.Column.Kind");
         Localization.Bind(_copyId, ContentControl.ContentProperty, "Data.CopyId");
-        _assetContents.Initialize(Localization, "Explore.Content", alignCommands: true);
+        _assetContents.Initialize(Localization, "Explore.Content");
         _assetContents.Failed += OnDataContentFailed;
         _catalog.SelectionChanged += OnCatalogSelectionChanged;
         _catalog.CheckedSelectionChanged += OnCatalogChecksChanged;
@@ -419,7 +422,9 @@ internal sealed class CatalogDataView
             }
             var transferred = reader;
             reader = null; // Shared takes ownership immediately, including rejection or failed retirement.
-            await _assetContents.SetReaderAsync(transferred);
+#pragma warning disable CA2000 // Immediate ownership transfer: the hex view disposes the source, and the source its reader.
+            await _assetContents.SetSourceAsync(new AssetContentByteSource(transferred));
+#pragma warning restore CA2000
         }
         catch (Exception error)
         {
