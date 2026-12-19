@@ -30,13 +30,13 @@
                       AutomationProperties.AutomationId="Explore.Catalog">
                 <ListView.Header>
                     <!-- The shared header style pads 8 on each side; rows repeat that padding so columns share edges. -->
-                    <Grid x:Name="ColumnHeader" MinWidth="560"
+                    <Grid x:Name="ColumnHeader" MinWidth="288"
                           Style="{StaticResource MultitoolColumnHeaderGridStyle}">
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="40" MinWidth="40" MaxWidth="40" />
-                            <ColumnDefinition Width="264" MinWidth="96" />
-                            <ColumnDefinition Width="112" MinWidth="80" />
-                            <ColumnDefinition Width="*" MinWidth="96" />
+                            <ColumnDefinition Width="32" MinWidth="32" MaxWidth="32" />
+                            <ColumnDefinition Width="*" MinWidth="80" />
+                            <ColumnDefinition Width="76" MinWidth="64" />
+                            <ColumnDefinition Width="80" MinWidth="64" />
                         </Grid.ColumnDefinitions>
                         <CheckBox x:Name="VisibleCheckBox" MinWidth="0" Margin="0,0,4,0"
                                   IsEnabled="False" IsThreeState="True" VerticalAlignment="Center"
@@ -67,14 +67,14 @@
                 </ListView.ItemContainerStyle>
                 <ListView.ItemTemplate>
                     <DataTemplate x:DataType="core:AssetCatalogEntry">
-                        <Grid MinWidth="560" MinHeight="32" Padding="8,0"
+                        <Grid MinWidth="288" MinHeight="32" Padding="8,0"
                               Style="{StaticResource MultitoolListItemRowGridStyle}"
                               tables:FileTableBehavior.IsRow="True">
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="40" MinWidth="40" MaxWidth="40" />
-                                <ColumnDefinition Width="264" MinWidth="96" />
-                                <ColumnDefinition Width="112" MinWidth="80" />
-                                <ColumnDefinition Width="*" MinWidth="96" />
+                                <ColumnDefinition Width="32" MinWidth="32" MaxWidth="32" />
+                                <ColumnDefinition Width="*" MinWidth="80" />
+                                <ColumnDefinition Width="76" MinWidth="64" />
+                                <ColumnDefinition Width="80" MinWidth="64" />
                             </Grid.ColumnDefinitions>
                             <CheckBox x:Name="RowCheckBox" MinWidth="0" Margin="0,0,4,0"
                                       VerticalAlignment="Center" IsEnabled="False"
@@ -83,12 +83,11 @@
                                       Tapped="OnRowCheckBoxTapped"
                                       AutomationProperties.AutomationId="Explore.Catalog.Check" />
                             <!-- Catalog records are immutable; replacing a row binds its new original entry. -->
-                            <TextBlock Grid.Column="1" Text="{x:Bind Id, Mode=OneTime}" Margin="8,0,8,0"
+                            <TextBlock Grid.Column="1" Text="{x:Bind Id, Mode=OneTime}" Margin="8,4,8,4" TextWrapping="Wrap" MaxLines="2"
                                        Style="{StaticResource MultitoolTableCellTextStyle}" />
                             <TextBlock Grid.Column="2" Text="{x:Bind Kind, Mode=OneTime}" Margin="8,0,8,0"
                                        Style="{StaticResource MultitoolTableCellTextStyle}" />
-                            <TextBlock Grid.Column="3"
-                                       Text="{x:Bind local:CatalogTableView.FormatSizeBytes(SizeBytes), Mode=OneTime}"
+                            <TextBlock x:Name="SizeCell" Grid.Column="3"
                                        Margin="8,0,8,0" TextAlignment="Right"
                                        Style="{StaticResource MultitoolTableCellTextStyle}" />
                         </Grid>

@@ -8,6 +8,7 @@ using OregonTrailViewer.Core;
 using OregonTrailViewer.Core.Browsing;
 using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Localization;
+using Slfx77.Multitool.Core.Presentation;
 using Slfx77.Multitool.WinUI.Localization;
 using Slfx77.Multitool.WinUI.Tables;
 using DisplayLocalization = Slfx77.Multitool.WinUI.Localization.Localization;
@@ -93,7 +94,7 @@ public sealed partial class CatalogTableView : UserControl, IAsyncDisposable
         localization.Bind(CatalogList, AutomationProperties.NameProperty, "Data.Catalog");
         localization.Bind(IdentityHeader, ContentControl.ContentProperty, "Data.Column.Identity");
         localization.Bind(KindHeader, ContentControl.ContentProperty, "Data.Column.Kind");
-        localization.Bind(SizeHeader, ContentControl.ContentProperty, "Data.Column.SizeBytes");
+        localization.Bind(SizeHeader, ContentControl.ContentProperty, "Data.Column.Size");
         localization.Bind(VisibleCheckBox, AutomationProperties.NameProperty, "Data.CheckVisible");
         localization.Bind(VisibleCheckBox, ToolTipService.ToolTipProperty, "Data.CheckVisible");
         localization.Bind(ClearChecksButton, ContentControl.ContentProperty, "Data.ClearChecks");
@@ -288,6 +289,14 @@ public sealed partial class CatalogTableView : UserControl, IAsyncDisposable
         if (!ReferenceEquals(container.Content, entry)) return;
         if (args.Phase != 0 && container.ContentTemplateRoot is Grid cells && cells.FindName("RowCheckBox") is CheckBox checkBox)
             BindRowCheck(checkBox, entry);
+        if (container.ContentTemplateRoot is Grid sizeCells && sizeCells.FindName("SizeCell") is TextBlock sizeCell)
+        {
+            // The column reads in KB and MB like every other size; the tooltip keeps the exact byte count.
+            var size = entry.SizeBytes;
+            var localization = _localization;
+            localization.Bind(sizeCell, TextBlock.TextProperty,
+                catalog => SizeText.Format(size, SharedStrings.Create(catalog.Culture, localization.Language.IsPseudoLocalized)));
+        }
 
         // Capture display values only, so recycled tooltips cannot retain an entry's source-related metadata.
         var identity = entry.Id;
