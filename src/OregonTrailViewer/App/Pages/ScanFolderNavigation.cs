@@ -30,6 +30,7 @@ internal sealed class ScanFolderNavigation : IDisposable
     private ScanNode? _root;
     private AssetCheckSelection<ScanNode>? _checks;
     private int _fileCount;
+    private (int Loose, int Modules, int Resources) _census;
     private bool _bound;
 
     /// <summary>Drives the layout's folder tree and location bar.</summary>
@@ -116,6 +117,7 @@ internal sealed class ScanFolderNavigation : IDisposable
         _root = root;
         _checks = checks;
         _fileCount = root is null ? 0 : CountFiles(root);
+        _census = root is null ? default : Census(root, inModule: false);
         if (root is not null)
         {
             _tree.Bind(_source);
@@ -134,6 +136,31 @@ internal sealed class ScanFolderNavigation : IDisposable
             count += IsLevel(child) ? CountFiles(child) : 1;
         }
         return count;
+    }
+
+    // Loose files apart from the modules and the resources they hold, as the tree's count line names them.
+    private static (int Loose, int Modules, int Resources) Census(ScanNode node, bool inModule)
+    {
+        var (loose, modules, resources) = (0, 0, 0);
+        foreach (var child in node.Children)
+        {
+            if (IsLevel(child))
+            {
+                var inner = Census(child, inModule || child.Kind == NodeKind.Container);
+                loose += inner.Loose;
+                modules += inner.Modules + (child.Kind == NodeKind.Container ? 1 : 0);
+                resources += inner.Resources;
+            }
+            else if (inModule)
+            {
+                resources++;
+            }
+            else
+            {
+                loose++;
+            }
+        }
+        return (loose, modules, resources);
     }
 
     private static bool IsLevel(ScanNode node) => node.Kind is NodeKind.Folder or NodeKind.Container;
@@ -266,5 +293,18 @@ internal sealed class ScanFolderNavigation : IDisposable
         bool IBrowserTreeSource<ScanNode>.IsLevel(ScanNode node) => ScanFolderNavigation.IsLevel(node);
         public bool CanCheck(ScanNode node) => owner._checks is not null && node.IsCheckable;
         public bool CanOpen(ScanNode node) => false;
+
+        // The line follows the window's language through the viewer's own catalog, where these captions live.
+        public string? CountLine(IStringCatalog strings)
+        {
+            if (owner._census is not { Modules: > 0 } census || owner._localization is not { } localization)
+            {
+                return null;
+            }
+            var catalog = localization.Language.Catalog;
+            return census.Modules == 1
+                ? catalog.Format("Files.Tree.Census.OneModule", census.Loose, census.Resources)
+                : catalog.Format("Files.Tree.Census", census.Loose, census.Modules, census.Resources);
+        }
     }
 }

@@ -20,7 +20,7 @@ public sealed class OregonReportCatalogTests
         foreach (var report in reports)
         {
             using var written = new MemoryStream();
-            ReportContent.WriteUtf8(report, written);
+            ReportContent.WriteUtf8(report, written, TestContext.Current.CancellationToken);
             Assert.Equal(written.Length, report.SizeBytes);
         }
     }
