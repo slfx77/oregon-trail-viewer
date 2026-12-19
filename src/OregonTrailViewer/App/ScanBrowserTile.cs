@@ -2,6 +2,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using OregonTrailViewer.Core;
 using Slfx77.Multitool.Core.Localization;
+using Slfx77.Multitool.Core.Presentation;
 using Slfx77.Multitool.WinUI.Images;
 
 namespace OregonTrailViewer;
@@ -10,27 +11,35 @@ namespace OregonTrailViewer;
 internal sealed class ScanBrowserTile : ThumbnailItem<ScanNode>
 {
     private IStringCatalog _catalog;
+    private IStringCatalog _sizes;
 
     /// <summary>Retains the exact source occurrence and its original display name.</summary>
     /// <param name="node">The original scanned node, including its native resource and language identity.</param>
     /// <param name="catalog">The owning window's current application display catalog.</param>
-    /// <exception cref="ArgumentNullException">The source node or display catalog is null.</exception>
+    /// <param name="sizes">Shared's texts in the same language, for the file's size.</param>
+    /// <exception cref="ArgumentNullException">The source node or a catalog is null.</exception>
     [SetsRequiredMembers]
-    internal ScanBrowserTile(ScanNode node, IStringCatalog catalog)
+    internal ScanBrowserTile(ScanNode node, IStringCatalog catalog, IStringCatalog sizes)
     {
         ArgumentNullException.ThrowIfNull(node);
         ArgumentNullException.ThrowIfNull(catalog);
+        ArgumentNullException.ThrowIfNull(sizes);
         Reference = node;
         DisplayName = node.DisplayName;
         _catalog = catalog;
+        _sizes = sizes;
         RefreshMetadata(catalog);
     }
 
-    /// <summary>Shows inspected audio duration, known image dimensions, or the original source detail.</summary>
+    /// <summary>Shows inspected audio duration, known image dimensions, "Module" for a module, or the original source detail.</summary>
     public override string Caption
     {
         get
         {
+            if (Reference.Kind == NodeKind.Container)
+            {
+                return _catalog.GetString("Files.Tile.Module");
+            }
             if (IsAudio)
                 return MediaMetadata?.Duration is { } duration
                     ? FormatDuration(duration) : _catalog.GetString("Assets.DurationUnknown");
@@ -64,6 +73,19 @@ internal sealed class ScanBrowserTile : ThumbnailItem<ScanNode>
         _ => "\uE7C3"
     };
 
+    /// <summary>A module shows as a box named by its file type, as the designs draw DLL and EXE files.</summary>
+    public override bool IsContainer => Reference.Kind == NodeKind.Container;
+
+    /// <summary>The module's file type, such as DLL; other files show their picture or glyph.</summary>
+    public override string TypeLabel => Reference.Kind == NodeKind.Container
+        ? Path.GetExtension(Reference.DisplayName).TrimStart('.').ToUpperInvariant()
+        : string.Empty;
+
+    /// <summary>The file's size at the end of the caption line; folders and modules show none.</summary>
+    public override string Detail => Reference.Kind is NodeKind.Folder or NodeKind.Container || Reference.SizeBytes <= 0
+        ? string.Empty
+        : SizeText.Format(Reference.SizeBytes, _sizes);
+
     /// <summary>No provenance or operation badge is inferred from a source kind.</summary>
     public override string Badge => string.Empty;
 
@@ -93,11 +115,14 @@ internal sealed class ScanBrowserTile : ThumbnailItem<ScanNode>
 
     /// <summary>Refreshes only display bindings while retaining source identity, artwork and borrowed check callbacks.</summary>
     /// <param name="catalog">The owning window's replacement application catalog.</param>
-    /// <exception cref="ArgumentNullException">The display catalog is null.</exception>
-    internal void SetDisplayCatalog(IStringCatalog catalog)
+    /// <param name="sizes">Shared's texts in the same language, for the file's size.</param>
+    /// <exception cref="ArgumentNullException">A catalog is null.</exception>
+    internal void SetDisplayCatalog(IStringCatalog catalog, IStringCatalog sizes)
     {
         ArgumentNullException.ThrowIfNull(catalog);
+        ArgumentNullException.ThrowIfNull(sizes);
         _catalog = catalog;
+        _sizes = sizes;
         RefreshMetadata(catalog);
     }
 

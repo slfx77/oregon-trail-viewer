@@ -7,6 +7,7 @@ using OregonTrailViewer.Core.Browsing;
 using Slfx77.Multitool.Core.Browsing;
 using Slfx77.Multitool.Core.Caching;
 using Slfx77.Multitool.Core.Documents;
+using Slfx77.Multitool.Core.Localization;
 using Slfx77.Multitool.Core.Settings;
 using Slfx77.Multitool.WinUI.Browsing;
 using Slfx77.Multitool.WinUI.Images;
@@ -43,6 +44,7 @@ public sealed partial class BatchConverterPage
         _browserInitialized = true;
         _thumbnailCache = cache;
         AssetThumbnails.ItemsView.ItemsSource = _visibleThumbnails;
+        AssetThumbnails.UseExploreTiles();
         AssetThumbnails.ViewModeChanged += OnBrowserViewModeChanged;
         AssetThumbnails.ThumbnailScaleChanged += OnThumbnailScaleChanged;
         AssetThumbnails.ThumbnailRequested += OnThumbnailRequested;
@@ -105,10 +107,11 @@ public sealed partial class BatchConverterPage
     {
         ResetThumbnailSource();
         var snapshot = selection.Checks.Snapshot;
+        var sizes = SizeStrings();
         foreach (var node in selection.Content.Scan.Root.Descendants().Prepend(selection.Content.Scan.Root))
         {
             if (node.Kind == NodeKind.Folder) continue;
-            var tile = new ScanBrowserTile(node, _strings);
+            var tile = new ScanBrowserTile(node, _strings, sizes);
             if (node.IsCheckable)
                 tile.BindExportGroupCheck(() => node.IsChecked, value =>
                 {
@@ -120,6 +123,10 @@ public sealed partial class BatchConverterPage
     }
 
     /// <summary>Mirrors logical preview focus without opening another decoder or initiating playback.</summary>
+    /// <summary>Shared's texts in the window's language, for the sizes on the tiles.</summary>
+    private IStringCatalog SizeStrings() =>
+        SharedStrings.Create(_strings.Culture, _windowServices?.Localization.Language.IsPseudoLocalized == true);
+
     private void SynchronizeThumbnailFocus()
     {
         var previous = _updatingTree;
@@ -279,7 +286,10 @@ public sealed partial class BatchConverterPage
         try
         {
             var audio = producer.InspectAudio(node, cancellationToken);
-            if (audio is not null) return new ThumbnailContent(null, mediaMetadata: audio);
+            if (audio is not null)
+            {
+                return new ThumbnailContent(producer.ProduceWaveform(node, pixels, cancellationToken), mediaMetadata: audio);
+            }
             try
             {
                 var image = producer.ProduceImage(node, pixels, cancellationToken);

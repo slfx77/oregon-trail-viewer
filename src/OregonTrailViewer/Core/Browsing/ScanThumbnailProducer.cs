@@ -127,6 +127,56 @@ public sealed class ScanThumbnailProducer
         return InspectWave(wave, cancellationToken);
     }
 
+    /// <summary>Draws a WAVE occurrence's waveform for its tile, as the designs draw sounds in a gallery.</summary>
+    /// <param name="node">An exact attached catalog node, including an embedded WAVE's language.</param>
+    /// <param name="cellPixels">The tile's cell width in device pixels; the picture is two fifths as high.</param>
+    /// <param name="cancellationToken">The worker request's linked source and realization cancellation.</param>
+    /// <returns>The picture, or null for other kinds and for encodings the shared reader does not decode.</returns>
+    /// <exception cref="NotSupportedException">Resource input exceeds its byte budget.</exception>
+    public DecodedImage? ProduceWaveform(ScanNode node, int cellPixels, CancellationToken cancellationToken)
+    {
+        _ = Identity(node, cancellationToken);
+        ArgumentOutOfRangeException.ThrowIfLessThan(cellPixels, 1);
+        var width = Math.Min(cellPixels, MaximumCellPixels);
+        var height = Math.Max(1, width * 2 / 5);
+        if (node.Kind == NodeKind.LooseWav)
+        {
+            using var input = node.OpenLooseRead(cancellationToken);
+            return DrawWave(input, width, height, cancellationToken);
+        }
+        if (node.Kind != NodeKind.EmbeddedWav)
+        {
+            return null;
+        }
+        using var source = OpenBoundedResource(node, MaximumEncodedBytes, cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
+        using var wave = EmbeddedWaveConverter.OpenRead(node, cancellationToken);
+        if (wave.Length > MaximumEncodedBytes)
+        {
+            throw new NotSupportedException("The embedded audio exceeds the gallery input byte budget.");
+        }
+        return DrawWave(wave, width, height, cancellationToken);
+    }
+
+    /// <summary>Reads a borrowed WAVE stream through the shared decoder on a worker and draws its peaks.</summary>
+    /// <param name="input">A borrowed, exclusive seekable stream at its RIFF header; it stays open.</param>
+    /// <param name="width">The picture's width in device pixels.</param>
+    /// <param name="height">The picture's height in device pixels.</param>
+    /// <param name="token">Cancels decoding.</param>
+    /// <returns>The picture, or null for an encoding the shared reader does not decode.</returns>
+    private static DecodedImage? DrawWave(Stream input, int width, int height, CancellationToken token)
+    {
+        try
+        {
+            return AudioWaveformPicture.DrawAsync(next => PcmWaveReader.OpenAsync(input, leaveOpen: true, next), width, height, token)
+                .AsTask().GetAwaiter().GetResult();
+        }
+        catch (NotSupportedException)
+        {
+            return null;
+        }
+    }
+
     /// <summary>Adapts the shared asynchronous header reader on a worker, retaining unknown codec durations explicitly.</summary>
     /// <param name="input">A borrowed, exclusive seekable stream at its RIFF header.</param>
     /// <param name="token">Cancellation checked during common header inspection and before returning metadata.</param>

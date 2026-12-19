@@ -202,7 +202,11 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
         {
             ImagePreview.SetLocalization(services.Localization);
         }
-        foreach (var tile in _thumbnailTiles.Values) tile.SetDisplayCatalog(strings);
+        var sizes = SizeStrings();
+        foreach (var tile in _thumbnailTiles.Values)
+        {
+            tile.SetDisplayCatalog(strings, sizes);
+        }
     }
 
     /// <summary>Returns the existing category controls, including those whose flyout has never opened.</summary>

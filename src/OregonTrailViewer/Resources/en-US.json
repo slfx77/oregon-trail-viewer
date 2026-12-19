@@ -87,6 +87,7 @@
   "Assets.Tree": "Source assets",
   "Files.Tree.Census": "{0:N0} loose files · {1:N0} modules holding {2:N0} resources",
   "Files.Tree.Census.OneModule": "{0:N0} loose files · 1 module holding {1:N0} resources",
+  "Files.Tile.Module": "Module",
   "Assets.ConvertibleCount": "{0} convertible items",
   "Assets.OneSelected": "1 item selected",
   "Assets.ManySelected": "{0} items selected",
