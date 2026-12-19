@@ -31,6 +31,7 @@ internal sealed class CatalogExtractionPanel(BrowserSession session, IWindowWork
     private readonly CheckBox _replaceExtraction = new();
     private readonly TextBox _outputFolder = new() { MinWidth = 0 };
     private readonly Button _browseOutput = new();
+    private Button? _extractOpened;
     private readonly TextBlock _extractionStatus = new() { TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true };
     private readonly TextBlock _extractionContext = new()
     { TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true, Visibility = Visibility.Collapsed };
@@ -134,6 +135,21 @@ internal sealed class CatalogExtractionPanel(BrowserSession session, IWindowWork
     /// <param name="control">The retained button or checkbox.</param>
     /// <param name="key">The application string key.</param>
     /// <param name="automationId">The stable automation identifier.</param>
+    /// <summary>A second Extract command for the file's preview, where the designs place "Extract this file" under it.</summary>
+    /// <returns>A button that extracts the opened original, enabled with the panel's own Extract.</returns>
+    internal Button BuildExtractOpened()
+    {
+        if (_extractOpened is { } existing)
+        {
+            return existing;
+        }
+        _extractOpened = new Button { IsEnabled = false };
+        BindExtractionCaption(_extractOpened, "Files.ExtractThisFile", automationPrefix + ".ExtractOpened");
+        _extractOpened.Click += ExtractOriginal_Click;
+        RefreshAvailability();
+        return _extractOpened;
+    }
+
     private void BindExtractionCaption(ContentControl control, string key, string automationId)
     {
         var caption = new TextBlock { TextWrapping = TextWrapping.Wrap };
@@ -296,6 +312,10 @@ internal sealed class CatalogExtractionPanel(BrowserSession session, IWindowWork
         var idle = !isClosing() && _extractionAction?.IsBusy != true;
         _extractOriginal.IsEnabled = idle && selectedOriginal() is not null
             && currentSnapshot() is { } snapshot && session.IsCurrent(snapshot);
+        if (_extractOpened is { } opened)
+        {
+            opened.IsEnabled = _extractOriginal.IsEnabled;
+        }
         _extractChecked.IsEnabled = idle && checkedCount() > 0
             && currentSnapshot() is { } checkedSnapshot && session.IsCurrent(checkedSnapshot);
         _replaceExtraction.IsEnabled = idle;

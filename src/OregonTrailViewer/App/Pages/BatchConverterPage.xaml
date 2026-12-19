@@ -190,7 +190,8 @@
                 <Grid Margin="12">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
-                        <RowDefinition Height="*" />
+                        <RowDefinition x:Name="PreviewBodyRow" Height="*" />
+                        <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
 
                     <!-- The kind, the file's name and its facts, as Shared's AssetInspectorView heads a preview. -->
@@ -230,6 +231,9 @@
                           Visibility="Collapsed" VerticalAlignment="Top">
                         <playback:NativeMediaPreview x:Name="NativeAudioPreview" AutomationProperties.AutomationId="Assets.NativePlayback" IsAudioOnly="True" ShowAudioWaveform="True" FitsPanel="True" ShowsVolume="True" Visibility="Collapsed" />
                     </Grid>
+
+                    <!-- Extract this file, under the preview as the designs place it. -->
+                    <ContentControl Grid.Row="2" x:Name="PreviewActionsHost" Margin="0,12,0,0" Visibility="Collapsed" />
                 </Grid>
             </layout:AssetBrowserLayout.PreviewContent>
             <layout:AssetBrowserLayout.RailPages>

@@ -131,6 +131,7 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
             snapshot => CurrentSelection()?.CaptureOriginals(snapshot) ?? [],
             () => _snapshot, () => IsWindowClosing, "Assets");
         OriginalExtractionHost.Content = _originalExtraction.BuildCommands(showCount: false);
+        PreviewActionsHost.Content = _originalExtraction.BuildExtractOpened();
         OriginalAssetContents.Initialize(services.Localization, "Assets.Contents", alignCommands: true);
         OriginalAssetContents.Failed += OnOriginalContentsFailed;
         _folders.Initialize(services.Localization);
@@ -963,13 +964,16 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
         PreviewTitleText.Visibility = Visibility.Visible;
         SetSourceText(PreviewTitleText, node.DisplayName);
         SetSourceText(PreviewDetailText, node.Detail);
+        PreviewBodyRow.Height = new GridLength(1, GridUnitType.Star);
         if (node.Kind is NodeKind.Folder or NodeKind.Container)
         {
             PreviewKindText.Visibility = Visibility.Collapsed;
+            PreviewActionsHost.Visibility = Visibility.Collapsed;
         }
         else
         {
             PreviewKindText.Visibility = Visibility.Visible;
+            PreviewActionsHost.Visibility = Visibility.Visible;
             SetLocalizedText(PreviewKindText, "Assets.Category." + node.Kind);
         }
         TeardownMediaPlayer();
@@ -1207,6 +1211,8 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
         ImagePreview.Visibility = Visibility.Collapsed;
         DocumentPreview.Visibility = Visibility.Collapsed;
         AudioTransportPanel.Visibility = Visibility.Visible;
+        // The player keeps its own height, so Extract this file stands right under it.
+        PreviewBodyRow.Height = GridLength.Auto;
     }
 
     private void ShowImagePreview()
@@ -1231,6 +1237,8 @@ public sealed partial class BatchConverterPage : UserControl, IDisposable, IAsyn
         // With nothing open the pane shows only its placeholder; the tab already says Preview.
         PreviewKindText.Visibility = Visibility.Collapsed;
         PreviewTitleText.Visibility = Visibility.Collapsed;
+        PreviewActionsHost.Visibility = Visibility.Collapsed;
+        PreviewBodyRow.Height = new GridLength(1, GridUnitType.Star);
         SetSourceText(PreviewDetailText, string.Empty);
         ResetTransportUi();
     }
