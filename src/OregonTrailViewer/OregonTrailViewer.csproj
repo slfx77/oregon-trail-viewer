@@ -9,8 +9,11 @@
     <Platforms>x64;AnyCPU</Platforms>
   </PropertyGroup>
 
+  <!-- The command line publishes as one compressed file, like the other Multitool applications. -->
   <PropertyGroup Condition="!$(TargetFramework.Contains('windows'))">
     <RuntimeIdentifiers>win-x64;linux-x64</RuntimeIdentifiers>
+    <PublishSingleFile>true</PublishSingleFile>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
   </PropertyGroup>
 
   <PropertyGroup Condition="$(TargetFramework.Contains('windows'))">
